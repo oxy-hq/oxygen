@@ -178,6 +178,7 @@ fn analytics() -> ReactAnalytics {
         semantic_only: false,
         advisor: false,
         preagg: None,
+        can_ask: true,
     })
 }
 

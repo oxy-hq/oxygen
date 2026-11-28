@@ -35,6 +35,8 @@ use uuid::Uuid;
 pub(super) struct Script {
     decisions: Arc<Mutex<VecDeque<Decision>>>,
     seen: Arc<Mutex<Vec<Transcript>>>,
+    /// The tool names offered on each call, in call order.
+    offered: Arc<Mutex<Vec<Vec<String>>>>,
 }
 
 #[async_trait]
@@ -42,10 +44,12 @@ impl Engine for Script {
     async fn decide(
         &self,
         transcript: &Transcript,
-        _: &[ToolDef],
+        tools: &[ToolDef],
         _: &EventSink,
     ) -> Result<Decision, EngineError> {
         self.seen.lock().unwrap().push(transcript.clone());
+        let names = tools.iter().map(|t| t.name.to_string()).collect();
+        self.offered.lock().unwrap().push(names);
         let next = self.decisions.lock().unwrap().pop_front();
         next.ok_or_else(|| EngineError::Fatal("the scripted engine ran past its script".into()))
     }
@@ -180,6 +184,11 @@ impl Host {
 
     pub(super) fn seen(&self) -> Vec<Transcript> {
         self.script.seen.lock().unwrap().clone()
+    }
+
+    /// The tool names the model was offered on each call.
+    pub(super) fn offered(&self) -> Vec<Vec<String>> {
+        self.script.offered.lock().unwrap().clone()
     }
 }
 

@@ -74,17 +74,69 @@ pub(crate) fn resume_input(run_id: &str, data: &SuspendedRunData, answer: &str) 
     }
 }
 
-/// The thinking mode `run_id` started with, from its metadata (parsed as
-/// `ChatStart::from_run` parses it). A resume rebuilds on the model the
-/// start ran, so the turns it recorded, thinking blocks included, replay into
-/// the model that wrote them. An unreadable row resumes at `Auto`.
-pub(crate) async fn started_thinking_mode(db: &DatabaseConnection, run_id: &str) -> ThinkingMode {
+/// What a resume rebuilds a react run with, as its start recorded it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Started {
+    /// The thinking mode the run started with ([`recorded_thinking_mode`]).
+    pub thinking_mode: ThinkingMode,
+    /// Whether a person can answer the run's `ask_user` ([`recorded_can_ask`]).
+    pub can_ask: bool,
+}
+
+/// What `run_id` started with, from its metadata. A resume rebuilds on the
+/// model the start ran, so the turns it recorded, thinking blocks included,
+/// replay into the model that wrote them. It rebuilds with the start's
+/// `ask_user` too: a resume is driven with no human-input provider, so a run
+/// no person can answer would otherwise get one back and could park. An
+/// unreadable row resumes at `Auto`, with no `ask_user`: a run that cannot
+/// say whether a person is there never parks.
+pub(crate) async fn started_with(db: &DatabaseConnection, run_id: &str) -> Started {
     match agentic_runtime::crud::get_run(db, run_id).await {
-        Ok(run) => recorded_thinking_mode(run.and_then(|r| r.metadata).as_ref()),
+        Ok(run) => recorded_start(run.and_then(|r| r.metadata).as_ref()),
         Err(e) => {
-            tracing::warn!(run_id, error = %e, "react resume: run row unreadable; thinking auto");
-            ThinkingMode::Auto
+            tracing::warn!(
+                run_id,
+                error = %e,
+                "react resume: run row unreadable; thinking auto, no ask_user"
+            );
+            Started {
+                thinking_mode: ThinkingMode::Auto,
+                can_ask: false,
+            }
         }
+    }
+}
+
+/// [`started_with`] from a row's metadata.
+pub(crate) fn recorded_start(metadata: Option<&Value>) -> Started {
+    Started {
+        thinking_mode: recorded_thinking_mode(metadata),
+        can_ask: recorded_can_ask(metadata),
+    }
+}
+
+/// `metadata.can_ask`: `false` only where the start stamped it
+/// ([`no_person_stamp`]). Absent, the run can ask: every react run recorded
+/// before the key existed was one a person could answer.
+pub(crate) fn recorded_can_ask(metadata: Option<&Value>) -> bool {
+    let recorded = metadata.and_then(|m| m.get(CAN_ASK_KEY)?.as_bool());
+    recorded.unwrap_or(true)
+}
+
+/// The run metadata key that records a react run no person can answer
+/// (`can_ask: false`), stamped beside `runtime: react`.
+pub(crate) const CAN_ASK_KEY: &str = "can_ask";
+
+/// `patch` (a `runtime` stamp) with `can_ask: false` added when the run is
+/// on react and no person can answer it, so a resume rebuilds it without
+/// `ask_user` ([`started_with`]). Any other patch is returned as it is.
+pub(crate) fn no_person_stamp(patch: Option<Value>, react: bool, can_ask: bool) -> Option<Value> {
+    match (patch, react && !can_ask) {
+        (Some(Value::Object(mut keys)), true) => {
+            keys.insert(CAN_ASK_KEY.into(), Value::Bool(false));
+            Some(Value::Object(keys))
+        }
+        (patch, _) => patch,
     }
 }
 

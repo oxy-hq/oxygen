@@ -515,6 +515,7 @@ impl PipelineBuilder {
             agent_id,
             run_id,
             can_ask: self.human_input.is_none(),
+            sql_mode: self.analytics_sql_mode,
             existing_run: skip_db_insert,
             recorded: &self.recorded_runtime,
         })
@@ -568,6 +569,7 @@ impl PipelineBuilder {
                 project_model: project_model.clone(),
                 domain_docs: domain_docs.clone(),
                 thinking_mode: self.thinking_mode,
+                can_ask: self.human_input.is_none(),
             };
             let platform = self.platform.as_ref();
             let check = react_served::ServeCheck {
@@ -709,6 +711,10 @@ impl PipelineBuilder {
             let input = react_resume::resume_input(run_id, &resume_data, &answer);
             let (databases, connectors) =
                 platform::react_connectors(&*self.platform, &config, base_dir).await;
+            // Rebuilt as it started: its thinking mode, and no `ask_user`
+            // for a run no person can answer (this builder has no
+            // human-input provider whoever the run was for).
+            let started = react_resume::started_with(db, run_id).await;
             let inputs = react_served::ServedInputs {
                 agent_id: agent_id.to_string(),
                 workspace_id: self.workspace_id,
@@ -716,7 +722,8 @@ impl PipelineBuilder {
                 databases,
                 project_model,
                 domain_docs,
-                thinking_mode: react_resume::started_thinking_mode(db, run_id).await,
+                thinking_mode: started.thinking_mode,
+                can_ask: started.can_ask,
             };
             let run = react_served::ServedRun {
                 run_id,

@@ -9,7 +9,8 @@ use super::{FSM, REACT, RUNTIME_KEY};
 use crate::PipelineError;
 use crate::platform::PlatformContext;
 use crate::react_resume::{
-    PriorLog, RecordedRuntime, holds_react, prior_log, react_stamp, read_log, runtime_of,
+    PriorLog, RecordedRuntime, holds_react, no_person_stamp, prior_log, react_stamp, read_log,
+    runtime_of,
 };
 
 /// What [`decide`] reads.
@@ -19,8 +20,14 @@ pub(crate) struct PickInput<'a> {
     pub agent_id: &'a str,
     pub run_id: &'a str,
     /// Whether the run can put a question to a person (no injected human
-    /// input: not a delegation child, not an auto-accept chat).
+    /// input). `false` for an auto-accept chat, a delegation child (an
+    /// automation step) and a scheduled or backfill agent run: they run on
+    /// react too, with no `ask_user`, and the stamp records it.
     pub can_ask: bool,
+    /// The automation step asked for SQL back (`output: { mode: sql }`,
+    /// `PipelineBuilder::analytics_sql_mode`): only the FSM returns SQL
+    /// without running it, so the run stays on the FSM.
+    pub sql_mode: bool,
     /// Whether the run row exists already (`skip_db_insert`).
     pub existing_run: bool,
     pub recorded: &'a RecordedRuntime,
@@ -40,10 +47,12 @@ pub(crate) struct Pick {
 }
 
 /// Decided before the insert: a react run's row says so from its first
-/// moment (`runtime: react`), which is what a resume routes on. A re-driven
+/// moment (`runtime: react`, and `can_ask: false` for a run no person can
+/// answer), which is what a resume routes on and rebuilds with. A re-driven
 /// run whose log holds a react attempt stays on react, whatever the flag or
-/// the agent's key now say. On an existing row the stamp is merged here: a
-/// `react` stamp that fails fails the start (a resume routes on it); an
+/// the agent's key now say, a run no person can answer included (a
+/// re-claimed automation step). On an existing row the stamp is merged here:
+/// a `react` stamp that fails fails the start (a resume routes on it); an
 /// `fsm` one is logged and the start goes on.
 pub(crate) async fn decide(input: PickInput<'_>) -> Result<Pick, PipelineError> {
     let PickInput {
@@ -52,20 +61,22 @@ pub(crate) async fn decide(input: PickInput<'_>) -> Result<Pick, PipelineError> 
         agent_id,
         run_id,
         can_ask,
+        sql_mode,
         existing_run,
         recorded,
     } = input;
-    let recorded = match existing_run && can_ask {
+    let recorded = match existing_run {
         true => runtime_of(db, run_id, recorded).await,
         false => None,
     };
     let log = prior_log(recorded.as_deref(), || read_log(db, run_id)).await;
     let continued = log.as_ref().is_some_and(holds_react);
-    let react = continued || picks_served(platform, agent_id, can_ask).await;
+    let react = continued || picks_served(platform, agent_id, sql_mode).await;
     let patch = match continued {
         true => Some(react_stamp()),
         false => runtime_patch(react, existing_run),
     };
+    let patch = no_person_stamp(patch, react, can_ask);
     if existing_run && let Some(patch) = patch.clone() {
         stamp_existing_run(db, run_id, patch, react).await?;
     }
@@ -78,24 +89,29 @@ pub(crate) async fn decide(input: PickInput<'_>) -> Result<Pick, PipelineError> 
 }
 
 /// Whether this served run goes to the react runtime: the org's
-/// `react_runtime` flag is on, and the run can put a question to a person
-/// (`can_ask`: not a delegation child, not an auto-accept chat, which have no
-/// one to answer `ask_user`). The flag is the only switch: an agent's
-/// `runtime:` key is read by `oxy test` alone, so turning react off never
-/// needs a pull request. An agent react cannot serve falls back to the FSM
-/// once its connectors are built ([`serves_react`]).
+/// `react_runtime` flag is on, and the run does not want SQL back
+/// (`sql_mode`: an automation step with `output: { mode: sql }`, which only
+/// the FSM can answer without running the SQL). A run no person can answer
+/// (an auto-accept chat, a delegation child, a scheduled or backfill run)
+/// goes to react as a chat does, built with no `ask_user`
+/// ([`crate::react_run::build_react_run_for`]): its parent reads only the
+/// answer text, which react returns as the FSM does. The flag is the only
+/// switch: an agent's `runtime:` key is read by `oxy test` alone, so turning
+/// react off never needs a pull request. An agent react cannot serve falls
+/// back to the FSM once its connectors are built ([`serves_react`]).
 pub(crate) async fn picks_served(
     platform: &dyn PlatformContext,
     agent_id: &str,
-    can_ask: bool,
+    sql_mode: bool,
 ) -> bool {
     if !platform.react_runtime_enabled().await {
         return false;
     }
-    if !can_ask {
+    if sql_mode {
         tracing::info!(
             agent_id,
-            "react_runtime is on; this run cannot ask a person, so it uses the fsm"
+            "react_runtime is on; this run asks for SQL back (output: sql), which only the \
+             fsm returns without running it, so it uses the fsm"
         );
         return false;
     }

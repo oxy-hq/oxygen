@@ -253,6 +253,7 @@ pub(super) async fn served(host: TreeHost) -> ReactRun {
         project_model: None,
         domain_docs: None,
         thinking_mode: ThinkingMode::Auto,
+        can_ask: true,
     };
     // Memory is off on this host, so the build never reads the database.
     let db = sea_orm::DatabaseConnection::default();

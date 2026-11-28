@@ -13,6 +13,7 @@
 //!   cargo nextest run -p agentic-pipeline --test integration -E 'test(react_resume)'
 
 mod host;
+mod no_person;
 mod prior_turns;
 mod read_only_swap;
 mod readiness;

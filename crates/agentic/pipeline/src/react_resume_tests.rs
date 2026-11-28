@@ -199,10 +199,51 @@ fn react_resume_keeps_the_started_thinking_mode() {
         project_model: None,
         domain_docs: None,
         thinking_mode: recorded_thinking_mode(Some(&extended)),
+        can_ask: true,
     };
     let ctx =
         crate::react_served::build_context(&crate::react_run::tests::NoPlatform, &config, inputs);
     assert_eq!(ctx.model_override.as_deref(), Some("deep"));
+}
+
+/// A run no person can answer is stamped `can_ask: false` beside its react
+/// stamp, and a resume rebuilds it with no `ask_user`. A row with no key (every
+/// react run recorded before it, every chat) can ask; an FSM stamp never
+/// carries the key.
+#[test]
+fn react_resume_keeps_a_run_no_person_can_answer_without_ask_user() {
+    let react = || Some(json!({ "runtime": "react" }));
+    let stamped = no_person_stamp(react(), true, false);
+    assert_eq!(
+        stamped,
+        Some(json!({ "runtime": "react", "can_ask": false }))
+    );
+    assert_eq!(
+        no_person_stamp(react(), true, true),
+        react(),
+        "a person can answer"
+    );
+    let fsm = Some(json!({ "runtime": "fsm" }));
+    assert_eq!(no_person_stamp(fsm.clone(), false, false), fsm);
+    assert_eq!(no_person_stamp(None, false, false), None);
+
+    let unattended = json!({ "agent_id": "a", "runtime": "react", "can_ask": false });
+    assert_eq!(
+        recorded_start(Some(&unattended)),
+        Started {
+            thinking_mode: ThinkingMode::Auto,
+            can_ask: false
+        }
+    );
+    let chat = json!({ "agent_id": "a", "runtime": "react", "thinking_mode": "extended_thinking" });
+    assert_eq!(
+        recorded_start(Some(&chat)),
+        Started {
+            thinking_mode: ThinkingMode::ExtendedThinking,
+            can_ask: true
+        }
+    );
+    assert!(recorded_can_ask(None), "no metadata: the run can ask");
 }
 
 /// A start continues the log instead of starting over once it holds an

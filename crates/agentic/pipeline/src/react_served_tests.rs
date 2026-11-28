@@ -13,7 +13,8 @@ use agentic_core::tools::ToolDef;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::react_run::tests::{NoBackstop, NoPlatform, call, react_run, turn};
+use crate::react_run::build_react_run;
+use crate::react_run::tests::{NoBackstop, NoPlatform, call, react_run, react_run_for, turn};
 
 /// [`NoPlatform`] with the `react_runtime` flag set to `.0`.
 struct Flagged(bool);
@@ -94,15 +95,15 @@ fn count(rows: &[(String, Value)], t: &str) -> usize {
 /// says so.
 #[tokio::test]
 async fn react_start_follows_the_flag_alone() {
-    assert!(!picks_served(&Flagged(false), "a", true).await);
+    assert!(!picks_served(&Flagged(false), "a", false).await);
     assert!(
-        !picks_served(&NoPlatform, "a", true).await,
+        !picks_served(&NoPlatform, "a", false).await,
         "the trait default is off"
     );
-    assert!(picks_served(&Flagged(true), "a", true).await);
+    assert!(picks_served(&Flagged(true), "a", false).await);
     assert!(
-        !picks_served(&Flagged(true), "a", false).await,
-        "a run that cannot put a question to a person stays on the fsm"
+        !picks_served(&Flagged(true), "a", true).await,
+        "a run that wants SQL back (output: sql) stays on the fsm"
     );
 
     let dir = tempfile::tempdir().unwrap();
@@ -128,6 +129,96 @@ async fn react_start_follows_the_flag_alone() {
         runtime_patch(false, true),
         Some(json!({ "runtime": "fsm" })),
         "a re-driven row is re-stamped"
+    );
+}
+
+/// What [`decide`] picks for a fresh run (no row yet, so nothing is read:
+/// the connection is disconnected) on a platform whose flag is `flag`.
+async fn fresh_pick(flag: bool, can_ask: bool, sql_mode: bool) -> Pick {
+    let db = sea_orm::DatabaseConnection::default();
+    let recorded = crate::react_resume::RecordedRuntime::Unread;
+    let input = PickInput {
+        platform: &Flagged(flag),
+        db: &db,
+        agent_id: "a",
+        run_id: RUN_ID,
+        can_ask,
+        sql_mode,
+        existing_run: false,
+        recorded: &recorded,
+    };
+    decide(input)
+        .await
+        .expect("a fresh pick reads and writes nothing")
+}
+
+/// A run no person can answer (an auto-accept chat; a delegation child or a
+/// scheduled run once its row exists) goes to react when the flag is on, as
+/// a chat does, and its stamp records `can_ask: false` for a resume. Flag
+/// off it stays on the FSM, and a run that wants SQL back stays on the FSM
+/// with the flag on.
+#[tokio::test]
+async fn a_run_no_person_can_answer_follows_the_flag_too() {
+    let unattended = fresh_pick(true, false, false).await;
+    assert!(unattended.react && !unattended.continued);
+    assert_eq!(
+        unattended.runtime_patch,
+        Some(json!({ "runtime": "react", "can_ask": false }))
+    );
+
+    let off = fresh_pick(false, false, false).await;
+    assert!(!off.react);
+    assert_eq!(off.runtime_patch, None, "a fresh fsm run carries no key");
+
+    let asked = fresh_pick(true, true, false).await;
+    assert!(asked.react);
+    assert_eq!(
+        asked.runtime_patch,
+        Some(json!({ "runtime": "react" })),
+        "a run a person can answer records no can_ask key"
+    );
+
+    for can_ask in [true, false] {
+        let sql = fresh_pick(true, can_ask, true).await;
+        assert!(
+            !sql.react,
+            "output: sql stays on the fsm (can_ask {can_ask})"
+        );
+        assert_eq!(sql.runtime_patch, None);
+    }
+}
+
+/// A served run no person can answer, driven as the coordinator drives a
+/// child: the toolset has no `ask_user`, so a model that calls it anyway gets
+/// an unknown-tool result and goes on, the run never suspends, and its
+/// outcome is the one an automation parent reads: `Done` with the answer
+/// text, citation markers stripped, and no metadata
+/// (`automation::step_decider` folds `answer` alone).
+#[tokio::test]
+async fn a_run_no_person_can_answer_never_suspends() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask = json!({"question": "Which year?", "suggestions": ["2025", "2026"]});
+    let script = vec![
+        call("ask_user", ask),
+        Decision::Reply(turn("Assuming 2025: 5 {{result:r1}}.", vec![])),
+    ];
+    let run = react_run_for(script, dir.path(), false);
+    assert!(!run.system.contains("ask_user"), "{}", run.system);
+    let (rows, outcome) = drive(Ok(run)).await;
+    assert_eq!(count(&rows, "awaiting_input"), 0, "{rows:?}");
+    assert_eq!(count(&rows, "react_suspended"), 0, "{rows:?}");
+    assert_eq!(count(&rows, "done"), 1, "{rows:?}");
+    let refused = rows
+        .iter()
+        .find(|(t, p)| t == "react_tool_result" && p["name"] == "ask_user");
+    let refused = refused.expect("the stray ask_user got a result").1.clone();
+    assert_eq!(refused["is_error"], true, "{refused}");
+    assert!(
+        matches!(
+            outcome,
+            TaskOutcome::Done { ref answer, metadata: None } if answer == "Assuming 2025: 5."
+        ),
+        "{outcome:?}"
     );
 }
 
@@ -262,6 +353,7 @@ fn inputs(thinking_mode: ThinkingMode) -> ServedInputs {
         project_model: None,
         domain_docs: None,
         thinking_mode,
+        can_ask: true,
     }
 }
 

@@ -39,6 +39,11 @@ pub struct ReactInputs {
     /// The platform's rollups (`BuildContext::preagg`): `query` reads a
     /// covering live one for a `semantic` query. `None` changes nothing.
     pub preagg: Option<agentic_semantic::compile::PreaggContext>,
+    /// A person can answer `ask_user`. `false` (an auto-accept chat, an
+    /// automation step, a scheduled run): the toolset has no `ask_user`, so
+    /// the run never suspends, and the prompt says to pick the most likely
+    /// reading and state it.
+    pub can_ask: bool,
 }
 
 /// What the loop needs to run one analytics question.
@@ -102,9 +107,10 @@ impl ReactAnalytics {
             semantic_only: inputs.semantic_only,
             advisor: inputs.advisor,
             verified: verified.as_slice(),
+            can_ask: inputs.can_ask,
         });
         let results = Arc::new(ResultStore::new());
-        let tools: Vec<Arc<dyn Tool>> = vec![
+        let mut tools: Vec<Arc<dyn Tool>> = vec![
             Arc::new(SearchTool::new(inputs.files.clone())),
             Arc::new(ReadTool::new(inputs.files.clone())),
             Arc::new(QueryTool::new(QueryDeps {
@@ -116,8 +122,12 @@ impl ReactAnalytics {
                 rollups: inputs.preagg.map(Rollups::new),
             })),
             Arc::new(ChartTool::new(results.clone())),
-            Arc::new(AskUser),
         ];
+        // No `Suspend` tool at all when no one can answer: a stray
+        // `ask_user` call is an unknown tool, never a parked run.
+        if inputs.can_ask {
+            tools.push(Arc::new(AskUser));
+        }
         Self {
             toolset: Toolset {
                 system_prompt,
@@ -384,5 +394,53 @@ mod tests {
         let (ty, payload) = rx.recv().await.unwrap();
         assert_eq!(ty, "runtime_selected");
         assert_eq!(payload, serde_json::json!({"runtime": "react"}));
+    }
+
+    fn analytics(can_ask: bool) -> ReactAnalytics {
+        ReactAnalytics::new(ReactInputs {
+            instructions: String::new(),
+            databases: HashMap::new(),
+            catalog: None,
+            default_connector: None,
+            files: Arc::new(WorkspaceFiles::from_entries(vec![])),
+            semantic_only: false,
+            advisor: false,
+            preagg: None,
+            can_ask,
+        })
+    }
+
+    /// A run no person can answer offers no `ask_user` and so no `Suspend`
+    /// tool at all: it can never park waiting for a person. Its prompt says
+    /// to state the reading it chose instead.
+    #[test]
+    fn a_run_no_one_can_answer_has_no_tool_that_suspends() {
+        use agentic_core::react::Effect;
+        let names = |a: &ReactAnalytics| -> Vec<&'static str> {
+            a.toolset.tools.iter().map(|t| t.def().name).collect()
+        };
+        let asking = analytics(true);
+        assert!(names(&asking).contains(&"ask_user"));
+        assert!(asking.toolset.system_prompt.contains("call `ask_user`"));
+
+        let unattended = analytics(false);
+        assert!(
+            !names(&unattended).contains(&"ask_user"),
+            "{:?}",
+            names(&unattended)
+        );
+        assert!(
+            unattended
+                .toolset
+                .tools
+                .iter()
+                .all(|t| t.effect() != Effect::Suspend)
+        );
+        let prompt = &unattended.toolset.system_prompt;
+        assert!(!prompt.contains("ask_user"), "{prompt}");
+        assert!(
+            prompt.contains("state in the answer which reading you chose"),
+            "{prompt}"
+        );
     }
 }

@@ -1,5 +1,8 @@
-//! Analytics on the react runtime, served: a chat run on an org where the
-//! `react_runtime` flag is on, the only switch (`pick::picks_served`).
+//! Analytics on the react runtime, served: a run on an org where the
+//! `react_runtime` flag is on, the only switch (`pick::picks_served`). A chat,
+//! and a run no person can answer (an auto-accept chat, an automation step, a
+//! scheduled or backfill run), which runs with no `ask_user` and so never
+//! suspends. Only an automation step that wants SQL back stays on the FSM.
 //!
 //! The run is built inside `start_analytics` (the context root it reads dies
 //! when the start returns) and the loop runs on its own task behind a
@@ -31,7 +34,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::platform::PlatformContext;
-use crate::react_run::{ReactRun, build_react_run, run_react};
+use crate::react_run::{ReactRun, build_react_run_for, run_react};
 use crate::{ErasedHandle, StartedPipeline, ThinkingMode};
 
 /// The run metadata key a recovery with no suspension routes on.
@@ -51,9 +54,9 @@ pub(crate) struct RowHandle {
 mod memory;
 #[path = "react_served_pick.rs"]
 mod pick;
-pub(crate) use pick::{PickInput, ServeCheck, decide, serves_react, stamp_runtime};
 #[cfg(test)]
-pub(crate) use pick::{cannot_serve, picks_served, runtime_patch};
+pub(crate) use pick::{Pick, cannot_serve, picks_served, runtime_patch};
+pub(crate) use pick::{PickInput, ServeCheck, decide, serves_react, stamp_runtime};
 
 /// What `start_analytics` resolved for the FSM, handed to the react build.
 #[derive(Clone)]
@@ -67,6 +70,12 @@ pub(crate) struct ServedInputs {
     pub domain_docs: Option<Vec<String>>,
     /// The user's extended-thinking toggle, applied as the FSM applies it.
     pub thinking_mode: ThinkingMode,
+    /// A person can answer the run's `ask_user`. `false` (an auto-accept
+    /// chat, a delegation child, a scheduled or backfill run): the run gets
+    /// no `ask_user` and never suspends ([`crate::react_run::build_react_run_for`]).
+    /// A start knows it from the builder; a resume reads what the start
+    /// recorded ([`crate::react_resume::started_with`]).
+    pub can_ask: bool,
 }
 
 /// The question a served run answers, and where.
@@ -180,8 +189,9 @@ pub(crate) async fn build_served(
 ) -> Result<ReactRun, String> {
     let inputs = read_only_inputs(platform, inputs).await;
     let (workspace_id, agent_id) = (inputs.workspace_id, inputs.agent_id.clone());
+    let can_ask = inputs.can_ask;
     let ctx = build_context(platform, config, inputs);
-    let built = build_react_run(platform, config, ctx, base_dir).await?;
+    let built = build_react_run_for(platform, config, ctx, base_dir, can_ask).await?;
     let memory = memory::served_memory(platform, db, workspace_id).await;
     let owner = (memory.writes.is_some())
         .then(|| platform.requester())

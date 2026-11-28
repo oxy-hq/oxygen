@@ -110,6 +110,7 @@ fn the_prompt_lists_verified_queries_and_query_offers_them() {
             semantic_only: false,
             advisor: false,
             preagg: None,
+            can_ask: true,
         })
     };
     let with = build(files());

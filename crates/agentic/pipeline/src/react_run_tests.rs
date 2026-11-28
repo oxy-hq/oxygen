@@ -162,6 +162,15 @@ pub(crate) fn call(name: &str, input: Value) -> Decision {
 }
 
 pub(crate) fn react_run(script: Vec<Decision>, dir: &std::path::Path) -> ReactRun {
+    react_run_for(script, dir, true)
+}
+
+/// [`react_run`] for a run a person can answer (`can_ask`) or not.
+pub(crate) fn react_run_for(
+    script: Vec<Decision>,
+    dir: &std::path::Path,
+    can_ask: bool,
+) -> ReactRun {
     let files = Arc::new(WorkspaceFiles::load(dir, &[], None).unwrap());
     let databases: HashMap<String, Arc<dyn DatabaseConnector>> = HashMap::from([(
         "wh".to_string(),
@@ -176,6 +185,7 @@ pub(crate) fn react_run(script: Vec<Decision>, dir: &std::path::Path) -> ReactRu
         semantic_only: false,
         advisor: false,
         preagg: None,
+        can_ask,
     });
     ReactRun {
         engine: Box::new(Scripted(Mutex::new(script.into()))),

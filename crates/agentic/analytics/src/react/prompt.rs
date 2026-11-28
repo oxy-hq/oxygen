@@ -37,15 +37,28 @@ const ANSWER_RULES: &str = "- Answer from query results only. Never state a numb
     - Compute final figures (averages, ratios, counts, rounding) in a query when it can \
     express them, not by hand in the answer.\n\
     - When the question limits what counts (only some months, records or rows), look at the \
-    rows that limit applies to before answering.\n\
-    - Ask the user only when the context cannot settle an ambiguity. To ask, call \
-    `ask_user`. Never put the question in your answer instead: the run then ends, and \
-    the user gets no prompt to reply to.\n\
+    rows that limit applies to before answering.";
+
+/// For a run a person can answer: when to call `ask_user`.
+const ASK_RULES: &str = "- Ask the user only when the context cannot settle an ambiguity. To \
+    ask, call `ask_user`. Never put the question in your answer instead: the run then ends, \
+    and the user gets no prompt to reply to.\n\
     - When the question depends on who is asking (\"my region\", \"our store\", \"my \
     team\"), ask which one they mean: the data does not say who the user is. Do not \
-    answer for all of them instead.\n\
-    - Call `chart` only when the user asks for a chart, or when the answer is a trend over \
-    time or a comparison across a few categories. Never chart a single number.";
+    answer for all of them instead.";
+
+/// For a run no person can answer (an auto-accept chat, an automation step, a
+/// scheduled run), which has no `ask_user`: pick a reading and say which.
+const NO_ASK_RULES: &str = "- No one can answer a question during this run, so do not ask \
+    one. When the question can be read more than one way, answer the most likely reading, \
+    and state in the answer which reading you chose.\n\
+    - When the question depends on who is asking (\"my region\", \"our store\", \"my \
+    team\"), the data does not say who the user is. Choose the most likely reading, and \
+    state that assumption in the answer.";
+
+const CHART_RULE: &str = "- Call `chart` only when the user asks for a chart, or when the \
+    answer is a trend over time or a comparison across a few categories. Never chart a single \
+    number.";
 
 /// For an agent with an `llm.advisor`. Sonnet-class models cannot be forced
 /// to call it, so the prompt says when. Only when stuck: on BIRD a call on
@@ -63,19 +76,31 @@ pub(crate) const ADVISOR_NUDGE: &str = "[Note from the runtime: you ran 3 querie
     failed. Unless these results already answer the question, call the advisor before your \
     next query.]";
 
-fn tool_rules(semantic_only: bool, advisor: bool, verified: bool) -> String {
-    let source = if semantic_only {
+/// Which rules a run gets, from its [`PromptInput`].
+#[derive(Clone, Copy)]
+struct RuleSet {
+    semantic_only: bool,
+    advisor: bool,
+    verified: bool,
+    can_ask: bool,
+}
+
+fn tool_rules(r: RuleSet) -> String {
+    let source = if r.semantic_only {
         SEMANTIC_ONLY_RULE
     } else {
         SOURCE_RULE
     };
-    let verified = if verified {
+    let verified = if r.verified {
         format!("{VERIFIED_RULE}\n")
     } else {
         String::new()
     };
-    let mut rules = format!("How to work:\n{LOOK_RULE}\n{verified}{source}\n{ANSWER_RULES}");
-    if advisor {
+    let ask = if r.can_ask { ASK_RULES } else { NO_ASK_RULES };
+    let mut rules = format!(
+        "How to work:\n{LOOK_RULE}\n{verified}{source}\n{ANSWER_RULES}\n{ask}\n{CHART_RULE}"
+    );
+    if r.advisor {
         rules.push('\n');
         rules.push_str(ADVISOR_RULE);
     }
@@ -93,6 +118,10 @@ pub struct PromptInput<'a> {
     pub advisor: bool,
     /// The agent's verified queries: listed, with a rule to try them first.
     pub verified: &'a [VerifiedQuery],
+    /// A person can answer `ask_user`. `false`: the rules say to pick the
+    /// most likely reading and state it, and the run offers no `ask_user`
+    /// (`ReactInputs::can_ask`).
+    pub can_ask: bool,
 }
 
 fn kind_label(k: FileKind) -> &'static str {
@@ -168,7 +197,12 @@ pub fn system_prompt(p: PromptInput<'_>) -> String {
     if has_verified {
         parts.push(verified_section(p.verified));
     }
-    parts.push(tool_rules(p.semantic_only, p.advisor, has_verified));
+    parts.push(tool_rules(RuleSet {
+        semantic_only: p.semantic_only,
+        advisor: p.advisor,
+        verified: has_verified,
+        can_ask: p.can_ask,
+    }));
     parts.push(CITATION_RULE.to_string());
     parts.join("\n\n")
 }
@@ -185,6 +219,7 @@ mod tests {
             semantic_only: false,
             advisor: false,
             verified: &[],
+            can_ask: true,
         }
     }
 
@@ -243,6 +278,30 @@ mod tests {
             p.contains("Never put the question in your answer instead"),
             "{p}"
         );
+    }
+
+    /// A run no person can answer is never told to ask: it picks the most
+    /// likely reading and says so, the "who is asking" rule included.
+    #[test]
+    fn a_run_no_one_can_answer_states_its_assumption_instead_of_asking() {
+        let mut i = input(&[], &[]);
+        i.can_ask = false;
+        let p = system_prompt(i);
+        assert!(!p.contains("ask_user"), "{p}");
+        assert!(!p.contains("ask which one they mean"), "{p}");
+        assert!(
+            p.contains("No one can answer a question during this run"),
+            "{p}"
+        );
+        assert!(p.contains("answer the most likely reading"), "{p}");
+        assert!(p.contains("state that assumption in the answer"), "{p}");
+        assert!(
+            p.contains("Never state a number no result returned."),
+            "{p}"
+        );
+        assert!(p.contains("Call `chart` only"), "{p}");
+        let asked = system_prompt(input(&[], &[]));
+        assert!(!asked.contains("No one can answer"), "{asked}");
     }
 
     #[test]

@@ -118,12 +118,28 @@ pub(crate) async fn preflight(config: &AgentConfig, ctx: &BuildContext) -> Resul
 
 /// Assembles a react run from the same inputs the FSM's solver build reads:
 /// the context globs, the injected connectors, the semantic files, and the
-/// agent's model, thinking and timezone.
+/// agent's model, thinking and timezone. A run a person can answer: the
+/// headless entries and the tests; a served run says
+/// ([`build_react_run_for`]).
 pub(crate) async fn build_react_run(
+    platform: &dyn PlatformContext,
+    config: &AgentConfig,
+    ctx: BuildContext,
+    base_dir: &Path,
+) -> Result<ReactRun, String> {
+    build_react_run_for(platform, config, ctx, base_dir, true).await
+}
+
+/// [`build_react_run`] for a run that `can_ask` a person or not. `false`:
+/// no `ask_user` in the toolset, so the run never suspends, and a prompt
+/// that says to pick the most likely reading and state it
+/// (`ReactInputs::can_ask`).
+pub(crate) async fn build_react_run_for(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
     mut ctx: BuildContext,
     base_dir: &Path,
+    can_ask: bool,
 ) -> Result<ReactRun, String> {
     let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
     preflight(config, &ctx).await?;
@@ -163,6 +179,7 @@ pub(crate) async fn build_react_run(
         semantic_only: config.semantic_only,
         advisor: config.llm.advisor.is_some(),
         preagg: ctx.preagg,
+        can_ask,
     });
     let analytics = with_platform_tools(analytics, platform);
     Ok(ReactRun {
