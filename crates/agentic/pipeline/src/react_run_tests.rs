@@ -305,27 +305,32 @@ fn headless_fsm_agent_is_unchanged() {
     assert!(runs_react(&react));
 }
 
-/// Until PR B's per-org `react_runtime` flag exists, only the eval harness
-/// entry may honor `runtime: react`: Slack and the health probe run the FSM.
+/// Slack and the health probe follow the org's flag (the policy decision
+/// itself is pinned with a flagged host in `headless_flag_tests`).
 #[test]
-fn react_opt_in_is_ignored_on_the_slack_and_health_probe_entries() {
+fn the_slack_and_health_probe_entries_follow_the_flag() {
     use super::{EVAL_ENTRY_REACT, STREAMING_ENTRY_REACT};
-    let react = AgentConfig::from_yaml("runtime: react\n").unwrap();
-    assert_eq!(STREAMING_ENTRY_REACT, ReactPolicy::Never);
-    assert_eq!(EVAL_ENTRY_REACT, ReactPolicy::Never);
-    assert!(!picks_react(&react, STREAMING_ENTRY_REACT, "a.agentic.yml"));
-    assert!(!picks_react(&react, EVAL_ENTRY_REACT, "a.agentic.yml"));
+    assert_eq!(STREAMING_ENTRY_REACT, ReactPolicy::Flag);
+    assert_eq!(EVAL_ENTRY_REACT, ReactPolicy::Flag);
 }
 
-#[test]
-fn react_opt_in_is_honored_on_the_eval_harness_entry() {
-    use super::HARNESS_ENTRY_REACT;
+/// The harness honors the agent's opt-in and nothing else: the trait
+/// default's flag is off, and the run keeps `ask_user` with no fallback.
+#[tokio::test]
+async fn react_opt_in_is_honored_on_the_eval_harness_entry() {
+    use super::{HARNESS_ENTRY_REACT, HeadlessReact};
     let react = AgentConfig::from_yaml("runtime: react\n").unwrap();
     assert_eq!(HARNESS_ENTRY_REACT, ReactPolicy::Allow);
-    assert!(picks_react(&react, HARNESS_ENTRY_REACT, "a.agentic.yml"));
+    let picked = picks_react(&NoPlatform, &react, HARNESS_ENTRY_REACT, "a.agentic.yml").await;
+    let asks = HeadlessReact {
+        can_ask: true,
+        falls_back: false,
+    };
+    assert_eq!(picked, Some(asks));
     let fsm = AgentConfig::from_yaml("instructions: hi\n").unwrap();
-    assert!(
-        !picks_react(&fsm, ReactPolicy::Allow, "a.agentic.yml"),
+    assert_eq!(
+        picks_react(&NoPlatform, &fsm, ReactPolicy::Allow, "a.agentic.yml").await,
+        None,
         "Allow honors an opt-in; it never makes an FSM agent react"
     );
 }

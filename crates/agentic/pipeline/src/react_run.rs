@@ -1,5 +1,5 @@
 //! Analytics on the react runtime: the one place a react run is assembled
-//! ([`build_react_run`], shared by the headless and served paths), the run
+//! ([`build_react_run_for`], shared by the headless and served paths), the run
 //! itself ([`run_react`]), and the headless branch that turns its outcome
 //! into the FSM's answer-or-error contract.
 //!
@@ -59,46 +59,73 @@ fn runs_react(config: &AgentConfig) -> bool {
     config.runtime == AgentRuntime::React
 }
 
-/// Whether a headless entry point may honor an agent's `runtime: react`.
-/// Each entry states its own; there is no default, so a new caller has to
-/// choose. The pilot is internal and benchmark only: of the headless entries
-/// only the eval harness allows it. A served chat honors it where the org's
-/// `react_runtime` flag is on (`react_served::decide`).
+/// Whether a headless entry point may run react, and on what. Each entry
+/// states its own; there is no default, so a new caller has to choose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReactPolicy {
-    /// Honor the `.agentic.yml` opt-in (the eval harness, `oxy dev test`).
+    /// Honor the `.agentic.yml` opt-in (the eval harness, `oxy test`), and
+    /// nothing else: no flag, no fallback, and `ask_user` stays, because the
+    /// harness grades a run that asked ([`CLARIFYING_QUESTION_PREFIX`]).
     Allow,
-    /// Run the FSM whatever the agent asks for (Slack, the health probe).
-    Never,
+    /// Follow the org's `react_runtime` flag, as a served chat does
+    /// (`react_served::picks_served`), whatever the agent's `runtime:` key
+    /// says. The run has no person to ask, so it gets no `ask_user`; an agent
+    /// react cannot serve runs on the FSM, with the reason logged (Slack, the
+    /// Workspace Health probe).
+    Flag,
 }
 
-/// [`crate::run_agentic_eval`]'s policy: the Workspace Health probe answers on
-/// the FSM.
-pub(crate) const EVAL_ENTRY_REACT: ReactPolicy = ReactPolicy::Never;
-/// [`crate::run_agentic_streaming`]'s policy: Slack answers on the FSM.
-pub(crate) const STREAMING_ENTRY_REACT: ReactPolicy = ReactPolicy::Never;
-/// [`crate::run_agentic_streaming_with_states`]'s policy: the eval harness is
-/// the one entry that runs the react pilot.
+/// [`crate::run_agentic_eval`]'s policy: the Workspace Health probe follows
+/// the flag, with no person to ask.
+pub(crate) const EVAL_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag;
+/// [`crate::run_agentic_streaming`]'s policy: Slack follows the flag. A Slack
+/// run has no run row to park and no path that takes a thread reply as an
+/// answer, so it gets no `ask_user` either.
+pub(crate) const STREAMING_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag;
+/// [`crate::run_agentic_streaming_with_states`]'s policy: the eval harness
+/// honors the agent's `runtime: react`, and only that.
 pub(crate) const HARNESS_ENTRY_REACT: ReactPolicy = ReactPolicy::Allow;
 
-/// Whether this run goes to the react runtime: the agent opts in and the
-/// entry's `policy` allows it. An opt-in the policy refuses is logged, so a
-/// react agent answering on the FSM is visible rather than silent.
-pub(crate) fn picks_react(config: &AgentConfig, policy: ReactPolicy, agent_ref: &str) -> bool {
-    if !runs_react(config) {
-        return false;
-    }
-    match policy {
-        ReactPolicy::Allow => true,
-        ReactPolicy::Never => {
-            tracing::info!(
-                agent_ref,
-                "agent opts into runtime: react; ignored on this entry point, which runs \
-                 the fsm"
-            );
-            false
+/// How a headless run that [`picks_react`] sends to react is built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct HeadlessReact {
+    /// A person can answer `ask_user` ([`build_react_run_for`]). Only the
+    /// harness: its clarifying question is graded.
+    pub can_ask: bool,
+    /// An agent the react build would refuse runs on the FSM instead
+    /// ([`preflight`]), as a served chat does. Under the flag only: the
+    /// harness asked for react and reports its refusal.
+    pub falls_back: bool,
+}
+
+/// Whether this headless run goes to react under the entry's `policy`, and
+/// how. `Allow`: the agent opts in. `Flag`: the org's flag is on. An opt-in
+/// that does not run react is logged, so a react agent answering on the FSM
+/// is visible rather than silent.
+pub(crate) async fn picks_react(
+    platform: &dyn PlatformContext,
+    config: &AgentConfig,
+    policy: ReactPolicy,
+    agent_ref: &str,
+) -> Option<HeadlessReact> {
+    let (react, how) = match policy {
+        ReactPolicy::Allow => (runs_react(config), (true, false)),
+        ReactPolicy::Flag => {
+            let on = crate::react_served::picks_served(platform, agent_ref, false).await;
+            (on, (false, true))
         }
+    };
+    if !react && runs_react(config) {
+        tracing::info!(
+            agent_ref,
+            "agent opts into runtime: react; the org's react_runtime flag is off, so this \
+             entry runs the fsm"
+        );
     }
+    react.then_some(HeadlessReact {
+        can_ask: how.0,
+        falls_back: how.1,
+    })
 }
 
 /// The refusals a react build makes before any model work: a key react does
@@ -118,9 +145,9 @@ pub(crate) async fn preflight(config: &AgentConfig, ctx: &BuildContext) -> Resul
 
 /// Assembles a react run from the same inputs the FSM's solver build reads:
 /// the context globs, the injected connectors, the semantic files, and the
-/// agent's model, thinking and timezone. A run a person can answer: the
-/// headless entries and the tests; a served run says
-/// ([`build_react_run_for`]).
+/// agent's model, thinking and timezone. A run a person can answer (the
+/// tests); a served run and a headless one say ([`build_react_run_for`]).
+#[cfg(test)]
 pub(crate) async fn build_react_run(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
@@ -141,8 +168,21 @@ pub(crate) async fn build_react_run_for(
     base_dir: &Path,
     can_ask: bool,
 ) -> Result<ReactRun, String> {
-    let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
     preflight(config, &ctx).await?;
+    build_react_run_checked(platform, config, ctx, base_dir, can_ask).await
+}
+
+/// [`build_react_run_for`] for a caller that has already run [`preflight`]
+/// on this same `ctx` and seen it pass (the headless pick under the flag), so
+/// the read-only readiness round trip runs once per run, not twice.
+pub(crate) async fn build_react_run_checked(
+    platform: &dyn PlatformContext,
+    config: &AgentConfig,
+    mut ctx: BuildContext,
+    base_dir: &Path,
+    can_ask: bool,
+) -> Result<ReactRun, String> {
+    let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
     fill_workspace_id(platform, &mut ctx);
     let catalog = load_catalog(config, &ctx, base_dir).map_err(fail)?;
     if config.semantic_only && catalog.is_none() {
@@ -341,21 +381,42 @@ pub(crate) fn row_to_event(event_type: &str, payload: &Value) -> Option<Event<An
     }
 }
 
+/// What [`run_headless`] runs for: the agent, its context root, the eval's
+/// notes, and whether a person can answer `ask_user` ([`HeadlessReact`]).
+pub(crate) struct HeadlessRun<'a> {
+    pub agent_ref: &'a str,
+    pub base_dir: &'a Path,
+    pub memory: &'a EvalMemory,
+    pub can_ask: bool,
+    /// The caller ran [`preflight`] on this context and it passed
+    /// ([`HeadlessReact::falls_back`]), so the build skips it.
+    pub preflighted: bool,
+}
+
 /// The headless branch: build the run, add the eval's `memory` (the only
-/// place a run gets memory), then [`run_react_headless`].
+/// place a headless run gets memory: Slack and the health probe pass none,
+/// so they read and write no notes), then [`run_react_headless`].
 pub(crate) async fn run_headless(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
     mut ctx: BuildContext,
-    run: (&str, &Path, &EvalMemory),
+    run: HeadlessRun<'_>,
     prompt: String,
     destination: EventDestination,
 ) -> Result<String, HeadlessError> {
-    let (agent_ref, base_dir, memory) = run;
+    let HeadlessRun {
+        agent_ref,
+        base_dir,
+        memory,
+        can_ask,
+        preflighted,
+    } = run;
     ctx.genai.agent_name = Some(agent_ref.to_string());
-    let mut run = build_react_run(platform, config, ctx, base_dir)
-        .await
-        .map_err(HeadlessError::Run)?;
+    let built = match preflighted {
+        true => build_react_run_checked(platform, config, ctx, base_dir, can_ask).await,
+        false => build_react_run_for(platform, config, ctx, base_dir, can_ask).await,
+    };
+    let mut run = built.map_err(HeadlessError::Run)?;
     if !memory.is_off() {
         run = run.with_memory(memory.load().await.map_err(HeadlessError::Run)?);
     }

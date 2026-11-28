@@ -130,6 +130,8 @@ pub struct OxyProjectContext {
     /// [`revision_rebuild`]); `None` everywhere else, so an HTTP or preview
     /// context never re-resolves its revision mid-request.
     revision_rebuilder: Option<Arc<dyn revision_rebuild::RevisionRebuilder>>,
+    /// The workspace's org when the caller names it ([`Self::with_org`]).
+    org_id: Option<uuid::Uuid>,
 }
 
 impl OxyProjectContext {
@@ -148,6 +150,7 @@ impl OxyProjectContext {
             hold: oxy_app_core::write_hold::current(),
             own_directory_databases: false,
             revision_rebuilder: None,
+            org_id: None,
         }
     }
 

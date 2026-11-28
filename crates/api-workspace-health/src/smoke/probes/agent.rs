@@ -1,11 +1,18 @@
 //! Agent probe: ask an agentic agent a fixed question and assert it answers.
 //!
 //! This is the widest probe and the only one that spends tokens — it exercises
-//! the LLM key, the FSM pipeline, tool dispatch, and SQL generation in one shot.
+//! the LLM key, the agent runtime, tool dispatch, and SQL generation in one shot.
 //! Any non-error answer passes; the probe does not judge correctness, only that
-//! the round-trip completes. A suspended run (the agent asked a clarifying
+//! the round-trip completes.
+//!
+//! The runtime follows the org's `react_runtime` flag, as a served chat does.
+//! Off, the run is the FSM: a suspended run (the agent asked a clarifying
 //! question) surfaces as an error string from the pipeline, which is the right
-//! outcome: a smoke prompt that can't be answered outright is a broken probe.
+//! outcome there: a smoke prompt that can't be answered outright is a broken
+//! probe. On, the run is react with no `ask_user`: it answers the most likely
+//! reading and states it, so it never suspends; an agent react cannot serve
+//! runs on the FSM. The probe reads no memory and writes no notes either way.
+//! The verdict reads only the result, so both runtimes give the same signal.
 //!
 //! The agent is named by its workspace ref and read the way Ask reads it: from
 //! the compiled revision, falling back to the working copy only on a node that

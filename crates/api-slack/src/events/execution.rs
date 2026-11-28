@@ -125,7 +125,7 @@ pub async fn run_for_slack(req: SlackRunRequest) -> Result<(), SlackError> {
     let upload_charts = crate::config::chart_upload_enabled();
 
     let exec = run_agentic_for_slack(
-        req.workspace_id,
+        (req.workspace_id, req.installation.org_id),
         &req.agent_path,
         &req.question,
         &req.channel_id,
@@ -211,7 +211,7 @@ struct AgentExecOutput {
 
 #[allow(clippy::too_many_arguments)]
 async fn run_agentic_for_slack(
-    workspace_id: Uuid,
+    (workspace_id, org_id): (Uuid, Uuid),
     agent_path: &str,
     question: &str,
     channel_id: &str,
@@ -228,9 +228,13 @@ async fn run_agentic_for_slack(
     // Without the node's cache the agent still answers correctly, it just
     // compiles every semantic query to warehouse SQL rather than reading a
     // rollup, so an absent cache is a slowdown and never a wrong result.
+    // The installation's org is named so the org's `react_runtime` flag reads
+    // for it: this context has no database to look the org up in, and with
+    // the flag on the run answers on react (no `ask_user`, no memory).
     let project_ctx = Arc::new(
         oxy_workspace_runtime::project_ctx::OxyProjectContext::new(workspace_manager)
-            .with_preagg(&preagg),
+            .with_preagg(&preagg)
+            .with_org(org_id),
     );
     let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> = project_ctx;
 
@@ -800,66 +804,9 @@ pub(crate) fn sanitize_filename(input: &str) -> String {
 }
 
 #[cfg(test)]
-mod truncate_tests {
-    use super::truncate;
-
-    #[test]
-    fn passes_through_short_ascii() {
-        assert_eq!(truncate("hi", 50), "hi");
-    }
-
-    #[test]
-    fn truncates_long_ascii() {
-        assert_eq!(truncate("abcdefghij", 5), "abcde...");
-    }
-
-    #[test]
-    fn truncates_multibyte_utf8_without_panic() {
-        let input = "🙂🙂🙂🙂🙂";
-        let out = truncate(input, 2);
-        assert_eq!(out, "🙂🙂...");
-    }
-
-    #[test]
-    fn truncates_cjk_at_character_boundary() {
-        assert_eq!(truncate("你好世界", 2), "你好...");
-    }
-
-    #[test]
-    fn max_len_equal_to_char_count_returns_original() {
-        assert_eq!(truncate("你好", 2), "你好");
-    }
-}
+#[path = "execution_truncate_tests.rs"]
+mod truncate_tests;
 
 #[cfg(test)]
-mod sanitize_filename_tests {
-    use super::sanitize_filename;
-
-    #[test]
-    fn preserves_underscores_in_semantic_query_names() {
-        assert_eq!(
-            sanitize_filename("query_retail_analytics"),
-            "query_retail_analytics"
-        );
-    }
-
-    #[test]
-    fn slugifies_titles_with_punctuation_and_spaces() {
-        assert_eq!(
-            sanitize_filename("Top Stores — Weekly Sales"),
-            "Top_Stores_Weekly_Sales"
-        );
-    }
-
-    #[test]
-    fn alphanumerics_pass_through_unchanged() {
-        assert_eq!(sanitize_filename("abc123"), "abc123");
-    }
-
-    #[test]
-    fn falls_back_to_query_for_empty_or_punctuation_only() {
-        assert_eq!(sanitize_filename(""), "query");
-        assert_eq!(sanitize_filename("   "), "query");
-        assert_eq!(sanitize_filename("!!!"), "query");
-    }
-}
+#[path = "execution_filename_tests.rs"]
+mod sanitize_filename_tests;

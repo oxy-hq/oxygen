@@ -309,7 +309,13 @@ pub(super) async fn headless_on(
         write: None,
     };
     let (tx, mut rx) = tokio::sync::mpsc::channel(256);
-    let run = ("a.agentic.yml", dir.path(), &memory);
+    let run = super::HeadlessRun {
+        agent_ref: "a.agentic.yml",
+        base_dir: dir.path(),
+        memory: &memory,
+        can_ask: true,
+        preflighted: false,
+    };
     let destination = EventDestination::Forward(tx);
     let answer = run_headless(host, &react_config(), ctx, run, "q".into(), destination).await;
     let mut events = Vec::new();

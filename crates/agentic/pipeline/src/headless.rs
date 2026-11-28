@@ -23,7 +23,7 @@ use crate::context_documents;
 use crate::platform::{self, PlatformContext};
 pub use crate::react_run::memory::EvalMemory;
 use crate::react_run::{
-    self, EVAL_ENTRY_REACT, HARNESS_ENTRY_REACT, ReactPolicy, STREAMING_ENTRY_REACT,
+    self, EVAL_ENTRY_REACT, HARNESS_ENTRY_REACT, HeadlessReact, ReactPolicy, STREAMING_ENTRY_REACT,
 };
 pub use memory_merge::merge_eval_notes;
 
@@ -33,9 +33,9 @@ pub use memory_merge::merge_eval_notes;
 /// `ForwardWithStates` forwards the same way and also wires the orchestrator's
 /// own events (`StateEnter` / `StateExit` / `FanOut` / `SubSpec*`), which
 /// `Forward` never carries on an FSM run — the eval harness's timing breakdown
-/// needs them. On a react run, which only the harness entry starts (see
-/// [`HARNESS_ENTRY_REACT`]), every row that maps to an event is forwarded,
-/// core `done` / `error` included.
+/// needs them. On a react run (the harness's opt-in, or Slack and the health
+/// probe under the org's flag), every row that maps to an event is forwarded,
+/// core `done` / `error` included, whichever destination it is.
 pub(crate) enum EventDestination {
     Drain,
     Forward(tokio::sync::mpsc::Sender<Event<AnalyticsEvent>>),
@@ -81,6 +81,12 @@ impl std::error::Error for HeadlessError {}
 /// the host's compile boundary answers, and only a host with none (the CLI,
 /// tests) reads its working copy. The Workspace Health agent probe calls this
 /// from fleet pods that have no files to read.
+///
+/// The org's `react_runtime` flag picks the runtime ([`EVAL_ENTRY_REACT`]):
+/// on, the probe runs react with no `ask_user` (it states an assumption
+/// rather than asking) and no memory; an agent react cannot serve runs on the
+/// FSM. Either way the verdict reads only this result: `Ok` passes, and a
+/// failed run is [`HeadlessError::Run`].
 pub async fn run_agentic_eval(
     platform: Arc<dyn PlatformContext>,
     agent_ref: &str,
@@ -181,6 +187,11 @@ pub async fn run_agentic_answer(
 /// `agent_ref` is read like [`run_agentic_eval`]'s: Slack passes the path its
 /// picker or a saved preference holds, and on a fleet pod that resolves
 /// against the compiled revision, never a file.
+///
+/// Follows the org's `react_runtime` flag as [`run_agentic_eval`] does
+/// ([`STREAMING_ENTRY_REACT`]): a react run gets no `ask_user` and no memory,
+/// and its rows arrive as the FSM's events (`query_executed`) plus react's
+/// own (`result_chart`, `result_table`, `answer_result`).
 pub async fn run_agentic_streaming(
     platform: Arc<dyn PlatformContext>,
     agent_ref: &str,
@@ -204,7 +215,8 @@ pub async fn run_agentic_streaming(
 /// health probe) keep receiving exactly what they did. Used by the eval
 /// harness to time each pipeline state.
 /// It is the one headless entry that honors `runtime: react`
-/// ([`HARNESS_ENTRY_REACT`]); the others run such an agent on the FSM.
+/// ([`HARNESS_ENTRY_REACT`]), and it ignores the org's flag; the others follow
+/// the flag and ignore the key.
 /// `memory` is the eval's notes ([`EvalMemory`]): only a react run reads or
 /// writes them, and an FSM run ignores them.
 pub async fn run_agentic_streaming_with_states(
@@ -243,11 +255,19 @@ async fn run_agentic_headless(
     let base_dir = ctx_root.path().to_path_buf();
 
     let (config, domain_docs) = load_agent(&*platform, agent_ref, &base_dir).await?;
-    let runs_react = react_run::picks_react(&config, react, agent_ref);
-    let ctx = build_context(&*platform, &config, domain_docs, &base_dir, runs_react).await;
-    if runs_react {
+    let agent = (&config, agent_ref);
+    let (picked, ctx) = pick_runtime(&*platform, agent, domain_docs, &base_dir, react).await;
+    if let Some(picked) = picked {
         let memory = memory.cloned().unwrap_or_default();
-        let run = (agent_ref, base_dir.as_path(), &memory);
+        let run = react_run::HeadlessRun {
+            agent_ref,
+            base_dir: base_dir.as_path(),
+            memory: &memory,
+            can_ask: picked.can_ask,
+            // `pick_runtime` already ran `preflight` on `ctx` for a run that
+            // falls back, and kept it on react only because it passed.
+            preflighted: picked.falls_back,
+        };
         return react_run::run_headless(&*platform, &config, ctx, run, prompt, destination).await;
     }
 
@@ -281,6 +301,40 @@ async fn run_agentic_headless(
         .await
         .map(|answer| answer.text)
         .map_err(|e| HeadlessError::Run(orchestrator_error_text(e)))
+}
+
+/// Which runtime the run takes ([`react_run::picks_react`]), and the context
+/// built for it: the react connectors for a react run, the FSM's otherwise.
+/// Under the flag, an agent the react build would refuse (an unsupported key,
+/// no database, no read-only path: [`react_run::preflight`]) runs on the FSM
+/// with the FSM's connectors and the reason logged, as a served chat does
+/// (`react_served::serves_react`), so turning the flag on never breaks an
+/// agent react cannot serve yet.
+async fn pick_runtime(
+    platform: &dyn PlatformContext,
+    (config, agent_ref): (&AgentConfig, &str),
+    domain_docs: Option<Vec<String>>,
+    base_dir: &Path,
+    policy: ReactPolicy,
+) -> (Option<HeadlessReact>, BuildContext) {
+    let picked = react_run::picks_react(platform, config, policy, agent_ref).await;
+    let react = picked.is_some();
+    let ctx = build_context(platform, config, domain_docs.clone(), base_dir, react).await;
+    let Some(fallible) = picked.filter(|p| p.falls_back) else {
+        return (picked, ctx);
+    };
+    match react_run::preflight(config, &ctx).await {
+        Ok(()) => (Some(fallible), ctx),
+        Err(why) => {
+            tracing::info!(
+                agent_ref,
+                reason = %why,
+                "react_runtime is on; this agent runs on the fsm"
+            );
+            let fsm = build_context(platform, config, domain_docs, base_dir, false).await;
+            (None, fsm)
+        }
+    }
 }
 
 /// The agent's definition and the context documents it names.
@@ -364,7 +418,7 @@ async fn build_context(
 /// Workspace Health probe, which carries no subject, does not.
 ///
 /// FSM only. A react run gets the same tools from the same ports where it is
-/// built (`react_run::build_react_run`), for every react host.
+/// built (`react_run::build_react_run_for`), for every react host.
 ///
 /// The served chat's metric sink is not here: it records the measures a run
 /// touched for the agent's Metrics tab, keyed by the run's `analytics.run`
@@ -464,6 +518,10 @@ fn orchestrator_error_text(e: OrchestratorError<AnalyticsDomain>) -> String {
 #[cfg(test)]
 #[path = "headless_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "headless_flag_tests.rs"]
+mod flag_tests;
 
 #[path = "react_memory_merge.rs"]
 pub(crate) mod memory_merge;

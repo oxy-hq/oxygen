@@ -292,6 +292,7 @@ fn render_html_to_png_blocking(html: &str) -> Result<Vec<u8>, OxyError> {
 fn build_render_html(config: &serde_json::Value) -> Result<String, OxyError> {
     let config_json = serde_json::to_string(config)
         .map_err(|e| OxyError::RuntimeError(format!("re-serializing chart config: {e}")))?;
+    let config_json = script_safe_json(&config_json);
     Ok(format!(
         r#"<!DOCTYPE html>
 <html>
@@ -354,3 +355,44 @@ fn build_render_html(config: &serde_json::Value) -> Result<String, OxyError> {
 // and cover the wrong layer. The path-resolution logic above is
 // pure-async-fs and exercised end-to-end by the Slack integration
 // tests when a chart event fires.
+
+/// `json` made safe to inline in a `<script>` block. The chart's title, labels
+/// and values come from the model, and a raw `</script>` (or `<!--`) in one
+/// would end the block and run what follows in the headless browser. `<`,
+/// `>` and `&` only occur inside JSON strings, where `\u003c` and friends
+/// mean the same characters, so the parsed config is unchanged; U+2028 and
+/// U+2029 are escaped too, for older JS parsers.
+fn script_safe_json(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        match c {
+            '<' => out.push_str("\\u003c"),
+            '>' => out.push_str("\\u003e"),
+            '&' => out.push_str("\\u0026"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod script_safety_tests {
+    use super::*;
+
+    /// A model-written title that tries to close the script block renders
+    /// inert: the page holds no second `<script>` and no raw `</script>`
+    /// before the real one, and the escaped JSON parses back to the title.
+    #[test]
+    fn a_title_that_closes_the_script_block_renders_inert() {
+        let title = "x</script><script>alert(1)</script>&\u{2028}";
+        let config = serde_json::json!({"title": title, "series": []});
+        let html = build_render_html(&config).unwrap();
+        assert!(!html.contains("<script>alert"), "{html}");
+        assert_eq!(html.matches("</script>").count(), 2, "{html}");
+        let inlined = script_safe_json(&serde_json::to_string(&config).unwrap());
+        let back: serde_json::Value = serde_json::from_str(&inlined).unwrap();
+        assert_eq!(back["title"], serde_json::json!(title));
+    }
+}

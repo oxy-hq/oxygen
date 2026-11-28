@@ -5,4 +5,5 @@ pub mod artifact_filter;
 pub mod assistant_thread;
 pub mod execution;
 pub mod message;
+mod result_chart;
 pub mod uninstall;

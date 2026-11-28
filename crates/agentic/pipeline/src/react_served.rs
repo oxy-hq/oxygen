@@ -55,8 +55,8 @@ mod memory;
 #[path = "react_served_pick.rs"]
 mod pick;
 #[cfg(test)]
-pub(crate) use pick::{Pick, cannot_serve, picks_served, runtime_patch};
-pub(crate) use pick::{PickInput, ServeCheck, decide, serves_react, stamp_runtime};
+pub(crate) use pick::{Pick, cannot_serve, runtime_patch};
+pub(crate) use pick::{PickInput, ServeCheck, decide, picks_served, serves_react, stamp_runtime};
 
 /// What `start_analytics` resolved for the FSM, handed to the react build.
 #[derive(Clone)]

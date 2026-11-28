@@ -9,6 +9,15 @@ use oxy_feature_flags::{FlagContext, REACT_RUNTIME, is_enabled_for};
 use super::OxyProjectContext;
 
 impl OxyProjectContext {
+    /// Name the workspace's org, for a caller that knows it and attaches no
+    /// database: Slack's run context, built from the installation's org. The
+    /// per-org flags (`react_runtime`) then read for that org; without it, a
+    /// context with no `db` reads every flag off. Nothing else reads it.
+    pub fn with_org(mut self, org_id: Uuid) -> Self {
+        self.org_id = Some(org_id);
+        self
+    }
+
     /// Whether `react_runtime` is on for the workspace's org; off (failing
     /// closed included), the run stays on the FSM.
     pub(super) async fn react_runtime_flag(&self) -> bool {
@@ -16,16 +25,25 @@ impl OxyProjectContext {
     }
 
     /// Whether the per-org flag `key` is on for the workspace's org. Fails
-    /// closed: a context with no database, a workspace with no org, or a
-    /// failed lookup reads `false`, with a warning.
+    /// closed: a context with no database (and no org named), a workspace
+    /// with no org, or a failed lookup reads `false`, with a warning.
     pub(super) async fn org_flag(&self, key: &'static str) -> bool {
         let workspace_id = self.workspace_manager.workspace_id;
-        match self.workspace_org(workspace_id).await {
+        match self.flag_org(workspace_id).await {
             Ok(org_id) => is_enabled_for(key, &FlagContext::org(org_id)),
             Err(reason) => {
                 tracing::warn!(%workspace_id, reason, flag = key, "no org to read the flag for; it reads off");
                 false
             }
+        }
+    }
+
+    /// The org the flags read for: the one the caller named
+    /// ([`OxyProjectContext::with_org`]), else the workspace row's.
+    async fn flag_org(&self, workspace_id: Uuid) -> Result<Uuid, String> {
+        match self.org_id {
+            Some(org_id) => Ok(org_id),
+            None => self.workspace_org(workspace_id).await,
         }
     }
 
@@ -64,5 +82,28 @@ mod tests {
             .await
             .expect("workspace manager");
         assert!(!OxyProjectContext::new(wm).react_runtime_enabled().await);
+    }
+
+    /// A context that names its org (Slack's) reads the flags for that org
+    /// without a database; one that does not still needs the lookup.
+    #[tokio::test]
+    async fn a_named_org_needs_no_database() {
+        let fixture = TestFixture::new().expect("tempdir");
+        fixture
+            .create_file("config.yml", "models: []\ndatabases: []\n")
+            .expect("write config.yml");
+        let workspace_id = uuid::Uuid::new_v4();
+        let wm = WorkspaceBuilder::new(workspace_id)
+            .with_working_copy(fixture.path(), None, oxy::config::OnMissing::Fail)
+            .await
+            .expect("config builder")
+            .build()
+            .await
+            .expect("workspace manager");
+        let org_id = uuid::Uuid::new_v4();
+        let named = OxyProjectContext::new(wm.clone()).with_org(org_id);
+        assert_eq!(named.flag_org(workspace_id).await, Ok(org_id));
+        let unnamed = OxyProjectContext::new(wm);
+        assert!(unnamed.flag_org(workspace_id).await.is_err());
     }
 }
