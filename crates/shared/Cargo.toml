@@ -40,6 +40,8 @@ terminal-light = { workspace = true }
 home = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
+# `ttl_lru`: the bounded, TTL'd cache (moved down from oxy-app-core).
+lru = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 
 # HTTP/API

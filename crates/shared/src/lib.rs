@@ -10,6 +10,7 @@
 //! circular dependencies with core. They will be refactored in a future update.
 
 pub mod claude_pricing;
+pub mod custom_app_environment;
 pub mod db_pool_metrics;
 pub mod domain;
 pub mod duckdb_s3;
@@ -17,6 +18,7 @@ pub mod duration_opt;
 pub mod email;
 pub mod errors;
 pub mod fleet_role;
+pub mod forwarded;
 pub mod http;
 pub mod image_tag;
 pub mod infrastructure;
@@ -24,12 +26,15 @@ pub mod jinja;
 pub mod key_validation;
 pub mod log_noise;
 pub mod openai_config;
+pub mod origin;
 pub mod redact;
 pub mod semantic_error;
 pub mod semantic_pin_seam;
+pub mod shutdown;
 pub mod sql_literal;
 pub mod state_dir;
 pub mod theme;
+pub mod ttl_lru;
 pub mod utils;
 
 // Re-export commonly used items
