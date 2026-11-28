@@ -33,6 +33,7 @@ use oxy_app_core::seams::TaskSeam;
 use oxy_workspace_health::eval_pass::EvalRunners;
 use sea_orm::DatabaseConnection;
 
+pub mod compiled_config;
 pub mod executor;
 pub mod handlers;
 pub mod reconcile_runner;
@@ -89,6 +90,8 @@ pub async fn run_eval_pass_single(
     let runners = EvalRunners {
         reconcile: &reconcile,
         smoke: &smoke,
+        config: &compiled_config::AppCoreCompiledConfig,
+        admin_base_url: oxy_app_core::custom_apps_host_dispatch::admin_base_url(),
         now,
     };
     oxy_workspace_health::eval_pass::run_eval_pass_single(db, workspace_id, force_smoke, runners)

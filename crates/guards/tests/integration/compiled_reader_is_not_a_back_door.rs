@@ -98,11 +98,14 @@ const ALLOWED: &[(&str, &str)] = &[
          before there is a manager.",
     ),
     (
-        "../workspace-health/src/smoke/config.rs",
-        "Reads the compiled config BEFORE building a workspace context, \
-         deliberately — a promoted revision with no `smoke_test` block is \
-         authoritative, and building a context to re-learn that on every eval \
-         pass is the cost this avoids.",
+        "../api-workspace-health/src/compiled_config.rs",
+        "Workspace health's `CompiledConfigReader` adapter. The smoke config \
+         resolution reads the compiled config BEFORE building a workspace \
+         context, deliberately — a promoted revision with no `smoke_test` block \
+         is authoritative, and building a context to re-learn that on every \
+         eval pass is the cost this avoids. (Was \
+         `../workspace-health/src/smoke/config.rs` until that read went \
+         through `oxy_workspace_health::ports`, depth D5 prep, 2026-11-28.)",
     ),
     (
         "../workspace-runtime/src/preview_ctx.rs",

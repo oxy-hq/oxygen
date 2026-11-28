@@ -10,6 +10,7 @@ use oxy::config::health_check::SmokeTestConfig;
 
 use super::SmokeVerdict;
 use super::config::{resolve_compiled_config, smoke_config_from_value};
+use crate::ports::CompiledConfigReader;
 
 #[async_trait]
 pub trait SmokeRunner: Send + Sync {
@@ -52,12 +53,13 @@ pub struct SmokeSettings {
 /// staying opted into health checks is `smoke_test: { enabled: false }`.
 pub async fn resolve_smoke_settings(
     runner: &dyn SmokeRunner,
+    config: &dyn CompiledConfigReader,
     workspace_id: uuid::Uuid,
 ) -> SmokeSettings {
     // A promoted revision is authoritative: if it has no `smoke_test` block, the
     // workspace genuinely has none, and we must not pay to build a workspace
     // context just to re-learn that on every eval pass.
-    let config = match resolve_compiled_config(workspace_id).await {
+    let config = match resolve_compiled_config(config, workspace_id).await {
         Some(compiled) => smoke_config_from_value(Some(&compiled)),
         // No compiled revision (local mode / draft branch) — read the working copy.
         None => runner.working_copy_config(workspace_id).await,

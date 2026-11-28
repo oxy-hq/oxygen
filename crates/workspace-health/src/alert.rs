@@ -131,19 +131,19 @@ fn escape(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// Deep link to this workspace's admin Health tab. `None` when `OXY_API_URL` is
-/// unset or malformed (a cluster we can't name an absolute URL for), in which
-/// case the message falls back to carrying the raw id.
-fn health_tab_url(ws: Uuid) -> Option<String> {
-    let base = oxy_app_core::custom_apps_host_dispatch::admin_base_url()?;
+/// Deep link to this workspace's admin Health tab. `admin_base_url` is `None`
+/// when `OXY_API_URL` is unset or malformed (a cluster we can't name an absolute
+/// URL for), in which case the message falls back to carrying the raw id.
+fn health_tab_url(ws: Uuid, admin_base_url: Option<&str>) -> Option<String> {
+    let base = admin_base_url?;
     Some(format!("{base}/admin/workspaces/{ws}?tab=health"))
 }
 
 /// Render a workspace reference for Slack as a link straight to its Health tab,
 /// so an operator clicks through instead of copying a UUID into the admin search.
 /// The bare id only appears when we can't build an absolute URL.
-fn workspace_ref(ws: Uuid, label: Option<&WorkspaceLabel>) -> String {
-    let url = health_tab_url(ws);
+fn workspace_ref(ws: Uuid, label: Option<&WorkspaceLabel>, admin_base_url: Option<&str>) -> String {
+    let url = health_tab_url(ws, admin_base_url);
     match (label, url) {
         (Some(l), Some(url)) => {
             let name = escape(&l.name);
@@ -187,6 +187,10 @@ pub struct HealthAlert<'a> {
     /// "for 3h 20m" suffix on reminders. `None` on a first-ever eval.
     pub since: Option<DateTime<FixedOffset>>,
     pub now: DateTime<Utc>,
+    /// The deployment's admin console origin
+    /// (`oxy_app_core::custom_apps_host_dispatch::admin_base_url`, read by the
+    /// caller), which the workspace link points into. `None` renders the raw id.
+    pub admin_base_url: Option<&'a str>,
 }
 
 impl HealthAlert<'_> {
@@ -199,7 +203,7 @@ impl HealthAlert<'_> {
     }
 
     fn header(&self) -> Option<String> {
-        let ws_ref = workspace_ref(self.workspace_id, self.label);
+        let ws_ref = workspace_ref(self.workspace_id, self.label, self.admin_base_url);
         let held = self
             .held_for()
             .map(|d| format!(" for {d}"))
@@ -514,51 +518,49 @@ mod tests {
         }
     }
 
+    /// What `admin_base_url` answers for `OXY_API_URL=https://app.oxygen-hq.com/api`
+    /// (that derivation is pinned in `oxy-app-core`'s `config` tests).
+    const BASE: Option<&str> = Some("https://app.oxygen-hq.com");
+
     #[test]
     fn workspace_ref_links_to_the_health_tab() {
-        // SAFETY: nextest gives each test its own process.
-        unsafe { std::env::set_var("OXY_API_URL", "https://app.oxygen-hq.com/api") };
         let ws = Uuid::nil();
         let url = format!("https://app.oxygen-hq.com/admin/workspaces/{ws}?tab=health");
         assert_eq!(
-            workspace_ref(ws, Some(&label(Some("Acme Corp")))),
+            workspace_ref(ws, Some(&label(Some("Acme Corp"))), BASE),
             format!("*<{url}|Acme Analytics>* (Acme Corp)")
         );
         assert_eq!(
-            workspace_ref(ws, Some(&label(None))),
+            workspace_ref(ws, Some(&label(None)), BASE),
             format!("*<{url}|Acme Analytics>*")
         );
         // No label resolved (workspace deleted between sweep and alert): the id is
         // still clickable.
-        assert_eq!(workspace_ref(ws, None), format!("<{url}|{ws}>"));
+        assert_eq!(workspace_ref(ws, None, BASE), format!("<{url}|{ws}>"));
     }
 
     #[test]
     fn workspace_ref_falls_back_to_the_id_without_a_base_url() {
-        // SAFETY: nextest gives each test its own process.
-        unsafe { std::env::remove_var("OXY_API_URL") };
         let ws = Uuid::nil();
         assert_eq!(
-            workspace_ref(ws, Some(&label(Some("Acme Corp")))),
+            workspace_ref(ws, Some(&label(Some("Acme Corp"))), None),
             format!("*Acme Analytics* (Acme Corp) `{ws}`")
         );
         assert_eq!(
-            workspace_ref(ws, Some(&label(None))),
+            workspace_ref(ws, Some(&label(None)), None),
             format!("*Acme Analytics* `{ws}`")
         );
-        assert_eq!(workspace_ref(ws, None), format!("`{ws}`"));
+        assert_eq!(workspace_ref(ws, None, None), format!("`{ws}`"));
     }
 
     #[test]
     fn tenant_names_cannot_break_out_of_the_link() {
-        // SAFETY: nextest gives each test its own process.
-        unsafe { std::env::set_var("OXY_API_URL", "https://app.oxygen-hq.com/api") };
         let ws = Uuid::nil();
         let l = WorkspaceLabel {
             name: "<https://evil.example|click me>".into(),
             org_name: Some("A & B".into()),
         };
-        let rendered = workspace_ref(ws, Some(&l));
+        let rendered = workspace_ref(ws, Some(&l), BASE);
         assert!(rendered.contains("&lt;https://evil.example|click me&gt;"));
         assert!(rendered.contains("(A &amp; B)"));
     }
@@ -574,8 +576,6 @@ mod tests {
 
     #[test]
     fn reminder_header_names_the_duration_and_the_cause() {
-        // SAFETY: nextest gives each test its own process.
-        unsafe { std::env::set_var("OXY_API_URL", "https://app.oxygen-hq.com/api") };
         let now = Utc::now();
         let alert = HealthAlert {
             workspace_id: Uuid::nil(),
@@ -585,6 +585,7 @@ mod tests {
             decision: AlertDecision::Reminder { escalated: true },
             since: Some((now - chrono::Duration::hours(3)).fixed_offset()),
             now,
+            admin_base_url: BASE,
         };
         let header = alert.header().unwrap();
         assert!(header.contains("still unhealthy for 3h 0m — new failures"));
@@ -601,6 +602,7 @@ mod tests {
             decision: AlertDecision::Silent,
             since: None,
             now: Utc::now(),
+            admin_base_url: BASE,
         };
         assert!(alert.header().is_none());
     }

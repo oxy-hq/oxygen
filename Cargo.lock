@@ -11455,7 +11455,6 @@ dependencies = [
  "minijinja",
  "oxy",
  "oxy-airlayer-compat",
- "oxy-app-core",
  "oxy-observability",
  "oxy-shared",
  "oxy-slack-client",

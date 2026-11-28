@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use oxy::config::health_check::{HealthCheckConfig, SmokeTestConfig, resolve_smoke_interval};
 
-use oxy_app_core::compiled_reader::resolve_workspace_config;
+use crate::ports::CompiledConfigReader;
 
 /// Per-probe time budgets and fan-out, env-overridable so ops can retune a
 /// pathological workspace without a redeploy. Every value is clamped to at least
@@ -111,8 +111,12 @@ pub fn smoke_config_from_value(config: Option<&serde_json::Value>) -> Option<Smo
 /// Callers need that distinction: a promoted revision without the block is
 /// authoritative ("this workspace has no smoke config"), whereas no revision at
 /// all means fall through to the working copy.
-pub async fn resolve_compiled_config(workspace_id: uuid::Uuid) -> Option<serde_json::Value> {
-    resolve_workspace_config(workspace_id, None)
+pub async fn resolve_compiled_config(
+    config: &dyn CompiledConfigReader,
+    workspace_id: uuid::Uuid,
+) -> Option<serde_json::Value> {
+    config
+        .workspace_config(workspace_id)
         .await
         .map_err(|e| {
             tracing::warn!(target: "health_eval", %workspace_id, error = %e,

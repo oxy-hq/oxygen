@@ -16,7 +16,10 @@
 //! reconcile and smoke runners, which build a workspace's project context — are
 //! the [`reconcile::ReconcileRunner`] and [`smoke::SmokeRunner`] seams, filled
 //! by `oxy-api-workspace-health`, which also owns the admin routes and the
-//! `health_eval_workspace` task executor. The partner console reads
+//! `health_eval_workspace` task executor. It does not depend on `oxy-app-core`
+//! either: the compiled `config.yml` read is the [`ports::CompiledConfigReader`]
+//! port, and the admin base URL the Slack links use is handed in with the
+//! runners. The partner console reads
 //! [`rollup::health_rollup`] from here directly.
 
 // The release build overflows rustc's default (128) computing the layout of
@@ -29,6 +32,7 @@ pub mod app_availability;
 pub mod eval_pass;
 pub mod evaluator;
 pub mod history;
+pub mod ports;
 pub mod queries;
 pub mod reconcile;
 pub mod rollup;
