@@ -8,7 +8,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { runSetup } from "../fixtures/reset";
 import { applyPathPrefix } from "./backend";
 import { type CostMeter, charge, ensurePriced, reserve, worstCaseUsd } from "./budget";
-import { evaluateExpectations } from "./judge";
+import { evaluateExpectations, JUDGE_INPUT_BYTES, JUDGE_MAX_TOKENS } from "./judge";
 import { computeCost } from "./pricing";
 import { runWaitFor } from "./tool-registry";
 import {
@@ -58,12 +58,8 @@ export interface RuntimeStepDebug {
   error?: string;
 }
 
-// A judge call's input for `worstCaseUsd`, which reads two bytes as a token:
-// judge.ts sends at most 8,000 chars of page text (at most ~8k tokens, even as
-// non-ASCII), its prompt and the claim (~0.5k), and one viewport screenshot
-// (~2k image tokens) — a ~10.5k-token ceiling, written here as its byte count.
-export const JUDGE_INPUT_BYTES = 21_000;
-export const JUDGE_MAX_TOKENS = 256;
+// Defined beside the call they bound; re-exported for release-run.ts.
+export { JUDGE_INPUT_BYTES, JUDGE_MAX_TOKENS };
 
 interface ActStepInput {
   prompt: string;
