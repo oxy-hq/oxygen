@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::constants::{AUTHENTICATION_HEADER_KEY, SESSION_COOKIE_NAME};
+use crate::constants::AUTHENTICATION_HEADER_KEY;
 use oxy_shared::errors::OxyError;
 
 use crate::ports::AuthPlatform;
@@ -169,31 +169,9 @@ impl BuiltInAuthenticator {
     }
 }
 
-/// Look up the `oxy_session` cookie value in the request's `Cookie` header.
-/// Returns `None` if the header is absent or the cookie is missing/empty.
-/// Cookie headers are formatted as `name1=value1; name2=value2; ...` per
-/// RFC 6265.
-///
-/// The canonical `oxy_session` parser — reuse this rather than re-implementing
-/// the RFC 6265 split (callers drifted on the empty-value guard before).
-pub fn extract_session_cookie(header: &axum::http::HeaderMap) -> Option<String> {
-    let prefix = format!("{SESSION_COOKIE_NAME}=");
-    for value in header.get_all("cookie").iter() {
-        let raw = match value.to_str() {
-            Ok(v) => v,
-            Err(_) => continue,
-        };
-        for part in raw.split(';') {
-            let trimmed = part.trim();
-            if let Some(token) = trimmed.strip_prefix(prefix.as_str())
-                && !token.is_empty()
-            {
-                return Some(token.to_string());
-            }
-        }
-    }
-    None
-}
+/// The canonical `oxy_session` parser, now `oxy_shared::session_cookie`
+/// (moved down for the host dispatch, D5); re-exported here at its old path.
+pub use oxy_shared::session_cookie::extract_session_cookie;
 
 #[cfg(test)]
 mod tests {
@@ -204,30 +182,6 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert("cookie", cookie.parse().unwrap());
         h
-    }
-
-    #[test]
-    fn extract_session_cookie_returns_value_when_alone() {
-        let h = make_headers("oxy_session=jwt-token");
-        assert_eq!(extract_session_cookie(&h).as_deref(), Some("jwt-token"));
-    }
-
-    #[test]
-    fn extract_session_cookie_returns_value_when_with_others() {
-        let h = make_headers("foo=bar; oxy_session=jwt-token; baz=qux");
-        assert_eq!(extract_session_cookie(&h).as_deref(), Some("jwt-token"));
-    }
-
-    #[test]
-    fn extract_session_cookie_returns_none_when_missing() {
-        let h = make_headers("foo=bar; baz=qux");
-        assert!(extract_session_cookie(&h).is_none());
-    }
-
-    #[test]
-    fn extract_session_cookie_returns_none_when_empty_value() {
-        let h = make_headers("oxy_session=; foo=bar");
-        assert!(extract_session_cookie(&h).is_none());
     }
 
     #[test]

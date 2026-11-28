@@ -20,10 +20,10 @@ use axum::http::Request;
 use axum::middleware::Next;
 use axum::response::Response;
 use chrono::Utc;
-use oxy_app_core::audit::user_agent;
 use oxy_app_core::forwarded::client_ip;
 use oxy_auth::token::CredentialContext;
 use oxy_auth::token::usage::{self, UsageSample};
+use oxy_shared::forwarded::user_agent;
 use oxy_telemetry::http_trace::RequestTokenId;
 
 pub async fn token_usage_middleware(request: Request<Body>, next: Next) -> Response {

@@ -35,9 +35,11 @@ pub use sink::TxnAuditSink;
 /// The request-id header the outermost middleware stamps (`oxy-shared`'s
 /// `request_id::HEADER`; spelled here because this crate does not depend on it).
 const REQUEST_ID_HEADER: &str = "x-oxy-request-id";
-/// A user agent is client-controlled; keep the audit row bounded. The address
-/// is bounded where it is read (`forwarded::MAX_CLIENT_IP_CHARS`).
-const MAX_USER_AGENT_CHARS: usize = 512;
+/// A user agent is client-controlled; the audit row's is bounded in
+/// `oxy_shared::forwarded` (`MAX_USER_AGENT_CHARS`), as the address is
+/// (`MAX_CLIENT_IP_CHARS`).
+#[cfg(test)]
+use oxy_shared::forwarded::MAX_USER_AGENT_CHARS;
 
 /// The four metadata keys the credential stamp owns.
 pub const TOKEN_ID_KEY: &str = "token_id";
@@ -132,10 +134,9 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
         .filter(|v| !v.is_empty())
 }
 
-/// The user agent, bounded.
-pub fn user_agent(headers: &HeaderMap) -> Option<String> {
-    header(headers, "user-agent").map(|ua| ua.chars().take(MAX_USER_AGENT_CHARS).collect())
-}
+/// The user agent, bounded: `oxy_shared::forwarded::user_agent`, re-exported
+/// at its old path (D5). New code names the `oxy_shared` path.
+pub use oxy_shared::forwarded::user_agent;
 
 /// Where the request came from. The address is the one the load balancer saw
 /// (`forwarded::client_ip`), not the `X-Forwarded-For` hop the caller wrote.

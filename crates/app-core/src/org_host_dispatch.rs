@@ -42,7 +42,7 @@ use entity::prelude::{OrgSubdomains, Organizations};
 use entity::{org_subdomains, organizations};
 use oxy::database::client::establish_connection;
 #[cfg(test)]
-use oxy_auth::constants::SESSION_COOKIE_NAME;
+use oxy_shared::session_cookie::SESSION_COOKIE_NAME;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use std::sync::OnceLock;
@@ -389,7 +389,7 @@ fn has_session_cookie(headers: &HeaderMap) -> bool {
     // Reuse the canonical `oxy_session` parser (oxy-auth) so this presence
     // check can't drift from the value extractor — e.g. on the empty-value
     // guard, where a cleared `oxy_session=` now reads as no session.
-    oxy_auth::built_in::extract_session_cookie(headers).is_some()
+    oxy_shared::session_cookie::extract_session_cookie(headers).is_some()
 }
 
 fn request_base_url(headers: &HeaderMap) -> String {

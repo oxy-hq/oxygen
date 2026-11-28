@@ -26,6 +26,22 @@ const HEADER: &str = "x-forwarded-for";
 /// inside it.
 pub const MAX_CLIENT_IP_CHARS: usize = 64;
 
+/// The bound on a stored user agent.
+pub const MAX_USER_AGENT_CHARS: usize = 512;
+
+/// The request's `User-Agent`, trimmed and bounded. `None` with no header, or
+/// when it is empty or not text. Moved down from `oxy_app_core::audit`, which
+/// re-exports it, so a domain can stamp an audit row or a usage row without
+/// app-core (internal-docs/crate-tiers.md, D5).
+pub fn user_agent(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get("user-agent")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(|ua| ua.chars().take(MAX_USER_AGENT_CHARS).collect())
+}
+
 /// The last `X-Forwarded-For` entry, trimmed and bounded: the address the load
 /// balancer saw connect. `None` with no header, or when that entry is empty or
 /// not text; an earlier entry is never promoted in its place.
@@ -61,6 +77,21 @@ mod tests {
 
     fn client(lines: &[&str]) -> Option<String> {
         client_ip(&forwarded(lines))
+    }
+
+    #[test]
+    fn a_long_user_agent_is_bounded() {
+        let mut headers = HeaderMap::new();
+        headers.insert("user-agent", "x".repeat(4000).parse().unwrap());
+        assert_eq!(user_agent(&headers).unwrap().len(), MAX_USER_AGENT_CHARS);
+    }
+
+    #[test]
+    fn a_blank_user_agent_is_none() {
+        let mut headers = HeaderMap::new();
+        headers.insert("user-agent", "   ".parse().unwrap());
+        assert_eq!(user_agent(&headers), None);
+        assert_eq!(user_agent(&HeaderMap::new()), None);
     }
 
     #[test]
