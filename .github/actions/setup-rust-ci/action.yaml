@@ -126,6 +126,32 @@ runs:
     - name: Install Protoc
       shell: bash
       run: |
-        sudo apt-get update
-        sudo apt-get install -y protobuf-compiler
+        # Install against the runner image's package index first, and only pay
+        # for `apt-get update` when that index is too stale to resolve the
+        # package. Measured on run 46247785526: the step took 6.7s in
+        # `Archive Rust tests` and 8.7s in `Build oxy`, of which the update
+        # alone was 3.5-4.5s -- every Rust job, every PR, to re-fetch an index
+        # for one package that has not changed in years.
+        #
+        # Deliberately NOT guarded on `command -v protoc`: the same run shows
+        # `The following NEW packages will be installed`, so protoc is not on
+        # the image and such a guard would never fire. It would only start
+        # firing on some future image, and then it would silently accept
+        # whatever protoc version that image happened to ship.
+        #
+        # And deliberately NOT `--no-install-recommends`, which an earlier
+        # draft of this step carried. The well-known-type `.proto` files that
+        # `import "google/protobuf/timestamp.proto"` resolves against ship in
+        # libprotobuf-dev, which `protobuf-compiler` only *recommends*, and
+        # nothing here sets PROTOC_INCLUDE -- so dropping recommends can leave
+        # a protoc that runs, answers `--version`, and then fails inside
+        # prost-build/tonic-build (reached via gcp-bigquery-client). The flag
+        # saved nothing measurable either: the win below is skipping
+        # `apt-get update`, not trimming the package set. The repo's three
+        # other protoc installs (ci.yaml, build-oxy-cli, Dockerfile.fleet) are
+        # plain installs, and this one stays one too.
+        sudo apt-get install -y protobuf-compiler \
+          || { sudo apt-get update && sudo apt-get install -y protobuf-compiler; }
+        # Unconditional, so a protoc that did not install still fails here
+        # rather than at some crate's build script.
         protoc --version

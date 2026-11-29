@@ -1477,6 +1477,30 @@ jobs:
           path: target/debug/oxy
           retention-days: 1
 
+      # The test partitions take the binary from the cache on the fleet, for
+      # the reasons on `Save test archive` in cargo-test-archive (Magic Cache
+      # ~1.3 GB/s vs ~11 MB/s for artifacts); the condition is the same on both
+      # sides. The artifact above STAYS: agentic-tests, custom-app-canary and
+      # internal-docs consume it, some from other runs, which a per-run cache
+      # key cannot serve, and it is the rollback transport. The entry is small
+      # (~40-66 MB), so unlike the archive it is no hazard to the cache budget.
+      - name: Save oxy binary
+        if: vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_8X != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: target/debug/oxy
+          key: oxy-binary-${{ github.run_id }}
+      # cache/save stays green when the upload fails; see the lookup on the
+      # test archive. Fail here, not as red partitions re-running cannot fix.
+      - name: Check the oxy binary reached the cache
+        if: vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_8X != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: target/debug/oxy
+          key: oxy-binary-${{ github.run_id }}
+          lookup-only: true
+          fail-on-cache-miss: true
+
   cargo-test-archive:
     name: Archive Rust tests
     concurrency:
@@ -1671,15 +1695,28 @@ jobs:
             *) echo "::error::unknown selection mode '$mode'"; exit 1 ;;
           esac
 
-          cargo nextest archive "${scope[@]}" --archive-file nextest-archive.tar.zst
+          # `--timings` because this step is the largest single item on the CI
+          # critical path (220s on run 46247785526) and the log says nothing
+          # about where it goes: cargo prints no per-unit durations, so the
+          # only thing measurable from a log is which package finishes last.
+          # That pointed at `oxy-api-custom-apps`, whose lib, integration
+          # binary and lib test are the final ~110s with the 8 cores half
+          # idle -- but codegen against link inside that tail is exactly what
+          # a log cannot separate and this report can. Passed through to
+          # cargo; costs nothing measurable.
+          cargo nextest archive "${scope[@]}" --archive-file nextest-archive.tar.zst --timings
           ls -lh nextest-archive.tar.zst
 
-          # One partition per ~1,600 tests, at most 4. Sized by count rather
-          # than by a fixed share of the suite: at ~2,500 a partition, PR subsets
-          # of 5.8k–7.2k tests got 3 partitions of ~5 minutes each and finished
-          # no sooner than the whole suite on 4 (PRs #3815–#3840 on 2026-10-26).
-          # At ~1,600 they get 4 of ~3.5 minutes. Counted after nextest's
-          # default-filter, from the binaries just built.
+          # One partition per ~1,600 tests, at most 10. Sized by count rather
+          # than by a fixed share of the suite. Measured on run 46247785526
+          # (2026-11-29): 15,243 tests on 4 partitions was 3,811 each and 217s
+          # of `Run tests` per partition. `--partition slice:` deals tests
+          # round-robin across every binary, so that time scales near-linearly
+          # with the share: 10 partitions of ~1,525 should take ~90s. The cap
+          # is what bounds the fan-out; each partition pays ~1 minute of fixed
+          # setup (containers, checkout, restore), so past ~10 the fixed cost
+          # is most of the job. Counted after nextest's default-filter, from
+          # the binaries just built.
           tests=$(cargo nextest list "${scope[@]}" --message-format json 2>/dev/null |
             jq '[.["rust-suites"][].testcases[] | select(.["filter-match"].status == "matches")] | length')
           # Never a real answer here: `always-test` alone puts thousands of
@@ -1693,7 +1730,7 @@ jobs:
           fi
           count=$(( (tests + 1599) / 1600 ))
           (( count < 1 )) && count=1
-          (( count > 4 )) && count=4
+          (( count > 10 )) && count=10
           echo "$tests tests in $count partition(s)"
           {
             echo "### Rust test archive"
@@ -1710,6 +1747,18 @@ jobs:
             echo "partition-count=$count"
             echo "partitions=$(jq -cn --argjson n "$count" '[range(1; $n + 1)]')"
           } >>"$GITHUB_OUTPUT"
+
+      # Per-unit build durations for the step above, kept because nothing else
+      # can answer "codegen or link?" about that tail. Not gated on the
+      # transport: it is a handful of KB and wanted on every runner.
+      - name: Upload cargo build timings
+        if: ${{ !cancelled() && steps.archive.outputs.run-tests == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cargo-timings
+          path: target/cargo-timings/
+          if-no-files-found: ignore
+          retention-days: 14
 
       # The archive reaches the partitions through actions/cache on the fleet and
       # through artifacts everywhere else. BOTH transports stay here, and the
@@ -1785,7 +1834,8 @@ jobs:
       (vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_4X_SPOT) ||
       vars.CI_RUST_RUNNER_4X ||
       'ubuntu-24.04-arm' }}
-    # A quarter of a ~16-minute suite plus setup; 30m kills a hang.
+    # A tenth of a ~16-minute suite (~90s measured at 10 partitions) plus
+    # setup; 30m kills a hang.
     timeout-minutes: 30
     env:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -1966,7 +2016,25 @@ jobs:
           tool: nextest@${{ env.NEXTEST_VERSION }}
       # Into target/debug, where the old single job had it: OXY_BIN names it,
       # and oxy-test-utils falls back to that path.
+      # Same two transports and the same condition as the producer's `Save oxy
+      # binary` in cargo-check-and-test: over Magic Cache the binary restores
+      # at ~1 GB/s where download-artifact managed ~11 MB/s (11s for ~50 MB).
+      - name: Restore oxy binary
+        if: vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_8X != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: target/debug/oxy
+          key: oxy-binary-${{ github.run_id }}
+          fail-on-cache-miss: true
+      # A cache restore keeps the mode the saver's tar recorded, but do not
+      # depend on it: the artifact path needs this chmod, and so should this.
+      - name: Make the oxy binary executable and put it on PATH
+        if: vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_8X != ''
+        run: |
+          chmod +x "$GITHUB_WORKSPACE/target/debug/oxy"
+          echo "$GITHUB_WORKSPACE/target/debug" >> "$GITHUB_PATH"
       - name: Download oxy binary
+        if: vars.CI_RUST_RUNNER_4X == '' || vars.CI_RUST_RUNNER_8X == ''
         uses: ./.github/actions/download-oxy-binary
         with:
           destination: target/debug
