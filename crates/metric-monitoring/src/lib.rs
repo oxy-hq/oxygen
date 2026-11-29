@@ -26,6 +26,8 @@
 //!   and the bucketed time-series request with its timezone pad/trim. The
 //!   handlers that call them are `oxy-api-metric-monitoring`'s, which
 //!   re-exports the items at `metric_tree{,_projection}`.
+//!   `metric_tree_series` is pure airlayer query shaping and lives in
+//!   `oxy-airlayer-compat` since depth E9a; it is re-exported here.
 //! - [`notify`] — the `notify:` block: which events a scan should announce,
 //!   the once-per-event claim on them, and the Slack message. Posting it is
 //!   the host's.
@@ -48,7 +50,9 @@ pub mod metric_tree_groups;
 pub mod metric_tree_inputs;
 pub mod metric_tree_projection;
 pub mod metric_tree_scenario;
-pub mod metric_tree_series;
+/// The bucketed time-series request, owned by `oxy-airlayer-compat` since depth
+/// E9a. Re-exported at its old path.
+pub use oxy_airlayer_compat::metric_tree_series;
 pub mod notify;
 pub mod persist;
 pub mod preview;

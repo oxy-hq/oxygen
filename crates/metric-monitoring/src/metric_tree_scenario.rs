@@ -23,14 +23,9 @@ use oxy_airlayer_compat::engine::metric_tree_ops::{
 use crate::metric_tree_baseline::baseline_query_deadline;
 use crate::metric_tree_groups::{SkipKind, SkippedGroup};
 
-/// Minimum distinct entities required behind a segment for `opportunity`
-/// (and `opportunity_drill`) to consider it, per upstream's `n < min_support`
-/// exclusion. Pinned to `1` — which excludes only segments with zero
-/// distinct entities behind them — rather than adopting upstream's new
-/// default of `2`: the pre-bump code had no support floor at all, and a
-/// dependency-version pin is not the place to introduce new refusals. If a
-/// real support-floor product decision is made later, change it here once.
-pub const OPPORTUNITY_MIN_SUPPORT: usize = 1;
+/// The opportunity op's support floor, owned by `oxy-airlayer-compat` beside
+/// `DEFAULT_BENCHMARK_STATISTIC` since depth E9a. Re-exported at its old path.
+pub use oxy_airlayer_compat::metric_tree_runner::OPPORTUNITY_MIN_SUPPORT;
 
 /// Serde hook for the optional `statistic` request field. The default lives
 /// in `oxy-airlayer-compat` beside the trait, so the HTTP surface and the agent

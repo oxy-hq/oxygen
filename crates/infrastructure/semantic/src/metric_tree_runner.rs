@@ -48,6 +48,20 @@ use std::sync::Arc;
 /// is visible in the request rather than frozen in a constant.
 pub const DEFAULT_BENCHMARK_STATISTIC: BenchmarkStatistic = BenchmarkStatistic::P75;
 
+/// Minimum distinct entities required behind a segment for `opportunity`
+/// (and `opportunity_drill`) to consider it, per upstream's `n < min_support`
+/// exclusion. Pinned to `1` — which excludes only segments with zero
+/// distinct entities behind them — rather than adopting upstream's new
+/// default of `2`: the pre-bump code had no support floor at all, and a
+/// dependency-version pin is not the place to introduce new refusals. If a
+/// real support-floor product decision is made later, change it here once.
+///
+/// Beside [`DEFAULT_BENCHMARK_STATISTIC`] for the same reason: the HTTP
+/// surface, the agent tool and the runner in `oxy-workspace-runtime` all pass
+/// it to airlayer's opportunity op. `oxy_metric_monitoring::metric_tree_scenario`
+/// re-exports it at its old path (depth E9a).
+pub const OPPORTUNITY_MIN_SUPPORT: usize = 1;
+
 #[async_trait::async_trait]
 pub trait MetricTreeRunner: Send + Sync {
     /// Load the workspace's semantic model (the same scan path used by the

@@ -24,6 +24,7 @@ use uuid::Uuid;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use entity::workspace_members::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy_airlayer_compat::metric_tree_series::build_time_series_query_request;
 use oxy_metric_monitoring::metric_tree_baseline::{
     BASELINE_TIMEOUT, PartialSplitExecutor, baseline_query_deadline, forward_reachable,
 };
@@ -32,7 +33,6 @@ use oxy_metric_monitoring::metric_tree_projection::{
     parse_monitor_settings, project_one, projection_note, read_series, seasonality_for, validate,
 };
 use oxy_metric_monitoring::metric_tree_scenario::BaselineInstance;
-use oxy_metric_monitoring::metric_tree_series::build_time_series_query_request;
 
 use crate::metric_tree_runner::{OxyMetricTreeRunner, RunnerPreagg, build_query_executor};
 use crate::scan_source::{QueryScanSource, resolve_query_scan_source};

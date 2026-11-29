@@ -684,8 +684,9 @@ aho-corasick = "1.1"
 #     and made the statistic an explicit argument, so **no single value
 #     reproduces the old behaviour**. oxy now passes the constants
 #     `OPPORTUNITY_STATISTIC` (= `P75`) and `OPPORTUNITY_MIN_SUPPORT` (= `1`)
-#     (OPPORTUNITY_MIN_SUPPORT is defined in crates/metric-monitoring/src/
-#     metric_tree_scenario.rs, and the handlers that pass it are
+#     (OPPORTUNITY_MIN_SUPPORT is defined in crates/infrastructure/semantic/
+#     src/metric_tree_runner.rs, beside DEFAULT_BENCHMARK_STATISTIC, and
+#     re-exported by metric-monitoring's metric_tree_scenario; the handlers that pass it are
 #     crates/api-metric-monitoring/src/metric_tree.rs) — P75 as the closest match,
 #     and 1 because the pre-bump code had no support floor at all and
 #     upstream's new default of 2 would introduce refusals nobody asked for.

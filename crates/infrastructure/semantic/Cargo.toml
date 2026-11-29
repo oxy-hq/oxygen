@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 airlayer = { workspace = true }
 async-trait = { workspace = true }   # `MetricTreeRunner`, `AnomalyStore`
+chrono = { workspace = true }        # `metric_tree_series`: the bucket dates and the timezone pad/trim
 lru = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }    # `AnomalyRecord::filters`, the explain cache

@@ -3,10 +3,13 @@
 //! `run_time_series` and the scenario projection's batched query, so the two
 //! cannot drift apart on the workaround. Lowered from `oxy-app`'s
 //! `agentic_wiring::metric_tree_runner` (now `oxy-workspace-runtime`'s), which
-//! runs the request it builds.
+//! runs the request it builds, into `oxy-metric-monitoring`, then here (depth
+//! E9a): it is pure airlayer query shaping, and the runner in
+//! `oxy-workspace-runtime` needs it without a dependency on that domain.
+//! `oxy_metric_monitoring::metric_tree_series` re-exports it at its old path.
 
+use crate::engine::query::QueryRequest;
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime};
-use oxy_airlayer_compat::engine::query::QueryRequest;
 
 /// Parse a `run_time_series` bucket label or period boundary into a calendar
 /// date. Labels come back as `YYYY-MM-DD` (daily granularity) or
@@ -156,11 +159,11 @@ pub fn build_time_series_query_request(
     measures: &[String],
     time_dimension: &str,
     granularity: &str,
-    filters: Vec<oxy_airlayer_compat::engine::query::QueryFilter>,
+    filters: Vec<crate::engine::query::QueryFilter>,
     period: &(String, String),
     timezone: Option<String>,
 ) -> (QueryRequest, Option<(NaiveDate, NaiveDate)>) {
-    use oxy_airlayer_compat::engine::query::{OrderBy, TimeDimensionQuery};
+    use crate::engine::query::{OrderBy, TimeDimensionQuery};
     let (request_period, trim_window) = time_series_request(timezone.as_deref(), period);
     let dim_alias = format!("{time_dimension}.{granularity}");
     let request = QueryRequest {
@@ -184,7 +187,7 @@ pub fn build_time_series_query_request(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_airlayer_compat::SemanticLayer;
+    use crate::SemanticLayer;
 
     #[test]
     fn non_utc_trim_window_is_none_for_utc_equivalent_timezones() {
@@ -292,10 +295,7 @@ measures:
     type: sum
     expr: revenue
 "#;
-        SemanticLayer::new(
-            vec![oxy_airlayer_compat::parse_view_yaml(orders).unwrap()],
-            None,
-        )
+        SemanticLayer::new(vec![crate::parse_view_yaml(orders).unwrap()], None)
     }
 
     #[test]
@@ -368,12 +368,9 @@ measures:
     fn a_date_typed_dimension_compiles_to_clickhouse_without_a_timezone_conversion() {
         let layer = ts_layer();
         let period = ("2026-07-20".to_string(), "2026-07-24".to_string());
-        let dialects = oxy_airlayer_compat::DatasourceDialectMap::with_default(
-            oxy_airlayer_compat::Dialect::ClickHouse,
-        );
+        let dialects = crate::DatasourceDialectMap::with_default(crate::Dialect::ClickHouse);
         let engine =
-            oxy_airlayer_compat::SemanticEngine::from_semantic_layer(layer.clone(), dialects)
-                .expect("engine");
+            crate::SemanticEngine::from_semantic_layer(layer.clone(), dialects).expect("engine");
 
         let compile = |dim: &str| {
             let (request, _) = build_time_series_query_request(

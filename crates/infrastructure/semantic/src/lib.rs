@@ -29,6 +29,7 @@ pub mod engine_cache;
 pub mod layer_cache;
 pub mod lever_conflicts;
 pub mod metric_tree_runner;
+pub mod metric_tree_series;
 mod one_door_guard;
 mod params;
 pub mod predict_dialect;

@@ -8464,7 +8464,7 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_series.rs"
+path = "crates/infrastructure/semantic/src/metric_tree_series.rs"
 qualified = "build_time_series_query_request"
 metric = "nargs"
 value = 6.0
