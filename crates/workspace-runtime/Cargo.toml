@@ -60,9 +60,6 @@ oxy-observability = { workspace = true }
 # `resolver`: the read-only analyst connection a `type: oltp` database
 # translates to (`connector`).
 oxy-oltp = { workspace = true }
-# The registry, DDL and sources guard this
-# crate's own tests' preview Airhouse stand-in (`test_airhouse`) runs.
-oxy-previews = { workspace = true }
 # `metric_tree_exec`: the metric tree a projection validates against.
 oxy-semantic = { workspace = true }
 oxy-shared = { workspace = true }
@@ -105,6 +102,11 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (depth E4): the registry, DDL and sources guard this crate's own
+# preview Airhouse stand-in (`test_airhouse`) runs, and the DDL the
+# `preview_airhouse` tests check. Production reaches them through the
+# `PreviewAirhousePorts` port `oxy-api-previews` implements.
+oxy-previews = { workspace = true }
 # Tests only (depth E3): `src/` reaches the lazy compile and the compile
 # dispatcher through `RuntimeHost`, which `oxy-server` fills. The tests build
 # the real host, and the ones that drive compiles `#[path]`-include
