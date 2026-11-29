@@ -40,6 +40,7 @@ members = [
   "crates/api-data-plane",
   "crates/cli-shim",
   "crates/app-core",
+  "crates/host-dispatch",
   "crates/auth",
   "crates/authz",
   "crates/contracts-authz",
@@ -124,6 +125,7 @@ oxy = { path = "crates/core" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-auth = { path = "crates/auth" }
 oxy-app-core = { path = "crates/app-core" }
+oxy-host-dispatch = { path = "crates/host-dispatch" }
 oxy-tenancy = { path = "crates/tenancy" }
 oxy-identity = { path = "crates/identity" }
 oxy-usage-report = { path = "crates/usage-report" }

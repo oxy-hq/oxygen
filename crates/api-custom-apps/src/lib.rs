@@ -126,12 +126,14 @@ pub mod me_apps;
 /// The OLTP change stream: who made each change to a table an app declares
 /// under `oltpChanges`, signed.
 pub mod oltp_changes;
+pub mod org_directory;
 pub mod seed;
 pub mod seed_apps;
 pub mod seed_fixture;
 pub mod seed_storage;
 pub mod serve;
 pub mod sourcemap;
+pub mod staging_held;
 pub mod webhooks;
 pub mod workspace_custom_apps;
 
@@ -201,6 +203,7 @@ pub mod custom_apps_auth {
 }
 
 pub mod custom_apps_gates;
+pub mod write_record_audit;
 
 /// A staging build's semantic pin and the request that names one.
 pub mod custom_apps_staging_pin {
@@ -252,7 +255,7 @@ pub fn routes() -> Router<AppState> {
     let org_home = Router::new()
         .nest("/orgs/{org_id}/home", home_widgets::layout_routes::router())
         .layer(axum::middleware::from_fn(
-            oxy_app_core::guards::org_context::org_middleware,
+            oxy_server_authz::org_context::org_middleware,
         ));
     Router::new()
         .merge(org_home)

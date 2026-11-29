@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 use std::process::Command;
 
 use allowed::{ALLOWED, ALLOWED_PENDING_PREFIXES};
-use scan::{CENTRAL, Site, repo_root, scan};
+use scan::{Site, is_central, repo_root, scan};
 
 fn is_pending(file: &str) -> bool {
     ALLOWED_PENDING_PREFIXES
@@ -44,7 +44,7 @@ fn every_oxy_env_read_is_central_or_in_the_backlog() {
 
     let new_reads: Vec<&Site> = sites
         .iter()
-        .filter(|(_, file)| !file.starts_with(CENTRAL) && !is_pending(file))
+        .filter(|(_, file)| !is_central(file) && !is_pending(file))
         .filter(|site| !backlog.contains(*site))
         .collect();
     assert!(

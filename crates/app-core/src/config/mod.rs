@@ -138,7 +138,11 @@ impl BootConfig {
         }
         let parsed = Self::from_env();
         parsed.validate()?;
-        Ok(Arc::clone(BOOT.get_or_init(|| Arc::new(parsed))))
+        let stored = Arc::clone(BOOT.get_or_init(|| Arc::new(parsed)));
+        // The host dispatch reads its hosts from its own store (it sits below
+        // this crate); give it the value just validated, so they agree.
+        oxy_host_dispatch::hosts::install(stored.hosts.clone());
+        Ok(stored)
     }
 
     /// This process's configuration: what [`BootConfig::init`] stored, or, in a

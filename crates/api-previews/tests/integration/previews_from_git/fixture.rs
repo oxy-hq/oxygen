@@ -212,7 +212,7 @@ fn api(user: AuthenticatedUser) -> Router {
         .route("/refresh", post(previews::refresh_preview))
         .route("/checks", get(previews::get_checks))
         .layer(middleware::from_fn_with_state(
-            oxy_app_core::app_state::bare_app_state(),
+            oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer()),
             workspace_access_middleware,
         ));
     let compile = Router::new()
@@ -222,7 +222,7 @@ fn api(user: AuthenticatedUser) -> Router {
             get(staging::staging_compile_status),
         )
         .layer(middleware::from_fn_with_state(
-            oxy_app_core::app_state::bare_app_state(),
+            oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer()),
             workspace_access_middleware,
         ));
     Router::new()

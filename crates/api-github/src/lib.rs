@@ -26,8 +26,8 @@ use axum::middleware::from_fn;
 use axum::routing::{delete, get, post};
 
 use oxy_app_core::AppState;
-use oxy_app_core::guards::org_context::org_middleware;
 use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
+use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 pub mod account;
@@ -143,7 +143,9 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state());
+        let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ));
         for (uri, want) in [
             ("/webhooks/github", StatusCode::METHOD_NOT_ALLOWED),
             ("/webhooks/nothing-mounts-this", StatusCode::NOT_FOUND),

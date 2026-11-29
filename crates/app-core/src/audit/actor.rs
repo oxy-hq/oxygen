@@ -30,7 +30,7 @@ use crate::forwarded::client_ip;
 // The kernel audit port's implementation: who acted, added to a domain's row.
 #[path = "sink.rs"]
 mod sink;
-pub use sink::TxnAuditSink;
+pub use sink::{PoolAuditSink, TxnAuditSink};
 
 /// The request-id header the outermost middleware stamps (`oxy-shared`'s
 /// `request_id::HEADER`; spelled here because this crate does not depend on it).

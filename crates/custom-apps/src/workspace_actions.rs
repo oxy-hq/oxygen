@@ -10,7 +10,7 @@
 //!
 //! A web framework is not a dependency of this crate, so a plane that cannot
 //! be read is a `String` here; each door answers it as `409` through
-//! `oxy_app_core::custom_app_env_request::planes_unreadable`.
+//! `oxy_host_dispatch::custom_app_env_request::planes_unreadable`.
 //!
 //! The environment guard (`custom_app_env_request`) is the fourth door: it
 //! reads the plane through [`PlanesWorkspaceActions`], so a `refused`
@@ -22,8 +22,8 @@
 use async_trait::async_trait;
 use entity::apps;
 use http::HeaderMap;
-use oxy_app_core::custom_app_env_request::WorkspaceActions;
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_host_dispatch::custom_app_env_request::WorkspaceActions;
+use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

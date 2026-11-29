@@ -7,6 +7,11 @@
 //! scoping rule, the part with a decision in it, can be driven against a real
 //! database without standing up an isolate (`oxy-app`'s operating-graph and
 //! frontline tests do).
+//!
+//! Up from `oxy_custom_apps::org_directory` (depth D5): it reads app-core's
+//! `audience` and `operating_graph`, and `oxy-custom-apps` no longer depends on
+//! `oxy-app-core`. It is ungated by `custom-app-functions`, so the
+//! operating-graph tests reach it without the isolate.
 
 use oxy_app_core::audience::{Audience, app_audience};
 use sea_orm::DatabaseConnection;

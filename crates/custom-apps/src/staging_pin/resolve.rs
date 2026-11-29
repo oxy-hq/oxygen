@@ -6,7 +6,7 @@
 //! custom_apps_staging_pin::request`; it hands the result to
 //! [`pin_for_environment`]. Everything here reads the database only.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

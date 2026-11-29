@@ -254,7 +254,11 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // Fixture routers for the sandbox-agent-token body assertions.
     "crates/app-core/src/agent_body_tests.rs",
     // Fixture router for the environment guard's held-workspace-action tests.
-    "crates/app-core/src/custom_app_env_request_workspace_actions_tests.rs",
+    "crates/host-dispatch/src/custom_app_env_request_workspace_actions_tests.rs",
+    // Fixture routers for the subdomain rewrite's ordering tests (split out of
+    // `custom_apps_host_dispatch.rs` with depth D5, where they sat under
+    // `#[cfg(test)]` and the walk skipped them).
+    "crates/host-dispatch/src/custom_apps_host_dispatch_tests.rs",
 ];
 
 /// The floor exists so a router refactor the lexical walker can no longer

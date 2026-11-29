@@ -60,7 +60,7 @@
 //! every row queued during the drain window on every rolling deploy. It keeps
 //! flushing on its tick after the signal for as long as the listener may still
 //! be handing it rows: it exits once the queue has been empty for one whole
-//! HTTP drain window (`oxy_app_core::shutdown::GRACEFUL_DRAIN_DEADLINE`, 5 s,
+//! HTTP drain window (`oxy_shared::shutdown::GRACEFUL_DRAIN_DEADLINE`, 5 s,
 //! read from there rather than copied), or at the latest two of them after the
 //! signal (10 s — the hooks' own budget in `drivers/recovery.rs`). Then the
 //! hook's handle completes, `await_shutdown_hooks` returns, and every row a
@@ -309,7 +309,7 @@ pub fn spawn_usage_drain(shutdown: CancellationToken) -> tokio::task::JoinHandle
             // drain window, and they still enqueue. Keep draining until the
             // queue has been quiet for that long; stop regardless at two
             // windows, which is the shutdown hooks' whole budget.
-            let drain_window = oxy_app_core::shutdown::GRACEFUL_DRAIN_DEADLINE;
+            let drain_window = oxy_shared::shutdown::GRACEFUL_DRAIN_DEADLINE;
             let signalled = std::time::Instant::now();
             let mut last_rows = signalled;
             loop {

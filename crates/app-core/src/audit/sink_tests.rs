@@ -15,6 +15,8 @@ fn row(org_id: Option<Uuid>) -> AuditRow {
     AuditRow {
         action: "token.revoked",
         org_id,
+        workspace_id: None,
+        environment: None,
         target_type: Some(TOKEN_TARGET_TYPE.into()),
         target_id: Some("70".into()),
         target_label: Some("deploy".into()),

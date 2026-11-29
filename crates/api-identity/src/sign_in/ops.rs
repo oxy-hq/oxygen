@@ -74,7 +74,13 @@ pub(super) async fn finalize_login(
     user: users::Model,
     connection: &DatabaseConnection,
 ) -> Result<(String, UserInfo, Vec<OrgInfo>), StatusCode> {
-    oxy_app_core::session::finalize_login(&crate::auth_platform(), user, connection).await
+    oxy_app_core::session::finalize_login(
+        &crate::auth_platform(),
+        user,
+        connection,
+        oxy_server_authz::enforcer(),
+    )
+    .await
 }
 
 pub(super) async fn verify_oauth_state(state: &str) -> Result<(), StatusCode> {

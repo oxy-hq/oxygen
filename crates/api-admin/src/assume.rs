@@ -87,9 +87,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use oxy_app_core::AppState;
-use oxy_app_core::assume::may_act_as;
 use oxy_app_core::audit::{self, AuditEntry};
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
+use oxy_server_authz::assume::may_act_as;
 
 // The liveness queries are `oxy-server-authz`'s (`assume_liveness`), which the authz
 // fact loader and the partner tier read too.

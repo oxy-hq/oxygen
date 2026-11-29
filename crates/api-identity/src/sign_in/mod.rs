@@ -30,3 +30,17 @@ pub(crate) use dev_login::dev_login_reachable_by;
 pub use dev_login::{PeerAddr, dev_login, dev_login_get, dev_login_persona_email};
 pub use dev_login::{dev_login_is_loopback_only, dev_login_source, is_dev_login_enabled};
 pub use handlers::*;
+
+/// The caller a token session is: its user under its credential, as
+/// `oxy-server-authz` projects every request's caller, on the port
+/// (`oxy_app_core::session::CallerOf`).
+pub(crate) fn token_session_caller(
+    user: &entity::users::Model,
+    credential: &oxy_auth::token::CredentialContext,
+) -> oxy_server_authz::contract::Caller {
+    oxy_server_authz::Caller::of(
+        &oxy_auth::types::AuthenticatedUser::from(user.clone()),
+        Some(credential),
+    )
+    .into()
+}

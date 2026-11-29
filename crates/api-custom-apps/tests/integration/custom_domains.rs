@@ -74,7 +74,11 @@ async fn a_claim_routes_only_once_proved() {
         .await
         .expect("claim");
     assert_eq!(row.domain, name, "stored normalized");
-    assert!(custom_domain_host::resolve(&name).await.is_none());
+    assert!(
+        custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &name)
+            .await
+            .is_none()
+    );
     assert!(!custom_domains::is_verified(&name).await);
 
     // The wrong token is recorded as the reason, and proves nothing.
@@ -86,7 +90,7 @@ async fn a_claim_routes_only_once_proved() {
     assert!(checked.last_check_error.unwrap().contains("does not match"));
 
     let proved = claim_and_prove(&f, &domain()).await;
-    let ctx = custom_domain_host::resolve(&proved.domain)
+    let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &proved.domain)
         .await
         .expect("a verified domain routes");
     assert_eq!(ctx.app_id, f.app_id);
@@ -129,7 +133,9 @@ async fn one_app_wins_a_contested_name() {
 async fn the_session_token_is_narrow_and_bound_to_its_domain() {
     let f = fixture().await;
     let row = claim_and_prove(&f, &domain()).await;
-    let ctx = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
 
     let ticket = session::open_ticket(&f.db, f.user_id, &ctx)
         .await
@@ -170,13 +176,19 @@ async fn the_session_token_is_narrow_and_bound_to_its_domain() {
 async fn removing_a_domain_ends_routing_and_sessions() {
     let f = fixture().await;
     let row = claim_and_prove(&f, &domain()).await;
-    let ctx = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
     session::open_ticket(&f.db, f.user_id, &ctx).await.unwrap();
 
     custom_domains::remove(&f.db, f.app_id, row.id, f.user_id)
         .await
         .expect("remove");
-    assert!(custom_domain_host::resolve(&row.domain).await.is_none());
+    assert!(
+        custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+            .await
+            .is_none()
+    );
     let token = only_domain_token(&f.db, f.user_id).await;
     assert!(
         token.revoked_at.is_some(),
@@ -192,7 +204,9 @@ async fn removing_a_domain_ends_routing_and_sessions() {
 async fn a_move_ends_the_domains_sessions_and_says_so() {
     let f = fixture().await;
     let row = claim_and_prove(&f, &domain()).await;
-    let ctx = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
     session::open_ticket(&f.db, f.user_id, &ctx).await.unwrap();
 
     let revoked = session::revoke_for_app(
@@ -221,7 +235,9 @@ async fn the_handoff_sees_a_move_this_replicas_cache_has_not() {
 
     let f = fixture().await;
     let row = claim_and_prove(&f, &domain()).await;
-    let cached = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let cached = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
     assert_eq!(cached.project_id, f.workspace_id);
 
     // Another replica moves the app: it invalidates its own cache, not ours.
@@ -234,13 +250,15 @@ async fn the_handoff_sees_a_move_this_replicas_cache_has_not() {
     .update(&f.db)
     .await
     .expect("move the app");
-    let stale = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let stale = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
     assert_eq!(
         stale.project_id, f.workspace_id,
         "precondition: stale cache"
     );
 
-    let fresh = custom_domain_host::resolve_fresh(&row.domain)
+    let fresh = custom_domain_host::resolve_fresh(&oxy_platform::ProcessPlatformDb, &row.domain)
         .await
         .unwrap();
     assert_eq!(fresh.project_id, new_ws);
@@ -260,7 +278,7 @@ async fn the_handoff_sees_a_move_this_replicas_cache_has_not() {
         "the token is minted on the workspace the app now lives in"
     );
     assert_eq!(
-        custom_domain_host::resolve(&row.domain)
+        custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
             .await
             .unwrap()
             .project_id,
@@ -283,7 +301,9 @@ async fn removing_another_apps_pending_claim_leaves_the_sessions_alone() {
         .expect("pending claim");
 
     let row = claim_and_prove(&owner, &name).await;
-    let ctx = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let ctx = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
     session::open_ticket(&owner.db, owner.user_id, &ctx)
         .await
         .unwrap();
@@ -296,7 +316,11 @@ async fn removing_another_apps_pending_claim_leaves_the_sessions_alone() {
         token.revoked_at.is_none(),
         "the verified app's session token survives another app's removal"
     );
-    assert!(custom_domain_host::resolve(&row.domain).await.is_some());
+    assert!(
+        custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+            .await
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -306,7 +330,9 @@ async fn a_token_is_not_reused_after_the_app_moves_workspace() {
 
     let f = fixture().await;
     let row = claim_and_prove(&f, &domain()).await;
-    let before = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let before = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
     let first = session::open_ticket(&f.db, f.user_id, &before)
         .await
         .unwrap();
@@ -325,7 +351,9 @@ async fn a_token_is_not_reused_after_the_app_moves_workspace() {
     .await
     .expect("move the app");
     custom_domain_host::invalidate_all();
-    let after = custom_domain_host::resolve(&row.domain).await.unwrap();
+    let after = custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &row.domain)
+        .await
+        .unwrap();
     assert_eq!(after.project_id, new_ws);
 
     let second = session::open_ticket(&f.db, f.user_id, &after)

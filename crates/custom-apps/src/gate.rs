@@ -115,11 +115,11 @@ impl CustomAppContext {
     }
 
     /// The gate's answer as the plain fields the workspace runtime takes
-    /// (`oxy_app_core::gate_response::GatedCaller`). The one place they are
+    /// (`oxy_host_dispatch::gate_response::GatedCaller`). The one place they are
     /// built: every surface that ran the gate asks this, so the runtime can't
     /// be handed a caller or a staging pin the gate didn't establish.
-    pub fn gated(&self) -> oxy_app_core::gate_response::GatedCaller<'_> {
-        oxy_app_core::gate_response::GatedCaller::from_gate(
+    pub fn gated(&self) -> oxy_host_dispatch::gate_response::GatedCaller<'_> {
+        oxy_host_dispatch::gate_response::GatedCaller::from_gate(
             &self.workspace,
             self.user.id,
             self.project_id,
@@ -247,7 +247,7 @@ impl GateError {
 
     /// Hand this refusal's parts to `render`: the status, the message, the
     /// code and, on a pin refusal, what its `503` names. Every surface passes
-    /// `oxy_app_core::gate_response::gate_refusal`, so the parts are picked
+    /// `oxy_host_dispatch::gate_response::gate_refusal`, so the parts are picked
     /// out here once and this crate stays free of the web framework.
     pub fn render<R>(
         &self,
@@ -255,12 +255,12 @@ impl GateError {
             u16,
             &'a str,
             Option<&'static str>,
-            Option<oxy_app_core::gate_response::NotReady<'a>>,
+            Option<oxy_host_dispatch::gate_response::NotReady<'a>>,
         ) -> R,
     ) -> R {
         let fix = self.pin_not_ready().map(|p| p.fix());
         let not_ready = self.pin_not_ready().zip(fix.as_deref()).map(|(p, fix)| {
-            oxy_app_core::gate_response::NotReady {
+            oxy_host_dispatch::gate_response::NotReady {
                 environment: &p.environment,
                 git_sha: p.git_sha(),
                 fix,
@@ -336,7 +336,8 @@ async fn checker_reads(
     caller: &contracts_authz::Caller,
     project_id: Uuid,
 ) -> bool {
-    let Ok(addressed) = oxy_app_core::custom_app_env_request::request_environment(headers) else {
+    let Ok(addressed) = oxy_host_dispatch::custom_app_env_request::request_environment(headers)
+    else {
         return false;
     };
     let Some(named) = crate::staging_pin::request::app_ref(headers) else {
@@ -390,7 +391,7 @@ async fn gates(
     };
 
     // ── 2. Origin allowlist ───────────────────────────────────────────
-    if !oxy_app_core::origin::is_allowed_origin(headers) {
+    if !oxy_shared::origin::is_allowed_origin(headers) {
         tracing::warn!("custom-app gate: request rejected — origin not in allowlist");
         return Err(GateError::OriginNotAllowed);
     }

@@ -2213,6 +2213,4 @@ fn org_capability_missing(member: &str) -> String {
     )
 }
 
-pub use oxy_custom_apps::org_directory::{
-    org_assignments_directory, org_directory, org_places_directory,
-};
+pub use crate::org_directory::{org_assignments_directory, org_directory, org_places_directory};

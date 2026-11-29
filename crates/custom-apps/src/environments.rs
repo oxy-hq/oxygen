@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::{app_environment_events, app_environments};
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::sea_query::{Expr, OnConflict};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter,

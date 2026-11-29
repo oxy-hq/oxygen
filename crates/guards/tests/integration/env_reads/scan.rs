@@ -27,7 +27,17 @@ use regex::Regex;
 
 const VAR: &str = r"OXY_[A-Z0-9_]+";
 /// Where every literal is a read (rule 4).
-pub const CENTRAL: &str = "crates/app-core/src/config/";
+/// The central config module: `oxy_app_core::config`, and the hosts half that
+/// moved down with the host dispatch (`oxy_host_dispatch::hosts`, depth D5).
+pub const CENTRAL: &[&str] = &[
+    "crates/app-core/src/config/",
+    "crates/host-dispatch/src/hosts.rs",
+];
+
+/// Whether `rel` is in the central config module.
+pub fn is_central(rel: &str) -> bool {
+    CENTRAL.iter().any(|prefix| rel.starts_with(prefix))
+}
 
 static LITERAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(&format!(r#""({VAR})""#)).unwrap());
 static CONST_DECL: LazyLock<Regex> = LazyLock::new(|| {
@@ -73,7 +83,7 @@ pub fn scan(root: &Path) -> BTreeSet<Site> {
             .map(|c| c.as_os_str().to_string_lossy().into_owned())
             .collect::<Vec<_>>()
             .join("/");
-        for var in sites_in(&strip_test_items(&src), rel.starts_with(CENTRAL)) {
+        for var in sites_in(&strip_test_items(&src), is_central(&rel)) {
             sites.insert((var, rel.clone()));
         }
     }

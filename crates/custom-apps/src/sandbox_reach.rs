@@ -39,7 +39,7 @@
 //! ([`PUBLIC_ROUTES`]).
 
 use http::{HeaderMap, Method};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 /// One row of an allow-list: a method and an exact path shape, as the `/api`
@@ -247,8 +247,8 @@ fn on_tenant_host(headers: &HeaderMap) -> bool {
     else {
         return false;
     };
-    oxy_app_core::custom_apps_host_dispatch::parse_app_host(host).is_some()
-        || oxy_app_core::org_host_dispatch::parse_org_subdomain(host).is_some()
+    oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host(host).is_some()
+        || oxy_host_dispatch::org_host_dispatch::parse_org_subdomain(host).is_some()
 }
 
 /// Whether `X-Oxy-App-Env` is present and names an environment a sandbox
@@ -256,7 +256,7 @@ fn on_tenant_host(headers: &HeaderMap) -> bool {
 /// named, or meant by naming nothing.
 fn names_an_agent_environment(headers: &HeaderMap) -> bool {
     headers
-        .get(oxy_app_core::custom_app_env_request::ENV_HEADER)
+        .get(oxy_host_dispatch::custom_app_env_request::ENV_HEADER)
         .and_then(|value| value.to_str().ok())
         .and_then(|name| AppEnvironment::parse(name.trim()))
         .is_some_and(|environment| match environment {

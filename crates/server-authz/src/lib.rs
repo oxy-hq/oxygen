@@ -28,6 +28,8 @@ pub use contracts_authz as contract;
 /// `oxy_server_authz::factory::..` keeps resolving.
 pub use oxy_authz::factory;
 
+pub mod app_scope_guard;
+pub mod assume;
 pub mod assume_authority;
 pub mod assume_liveness;
 pub mod caller;

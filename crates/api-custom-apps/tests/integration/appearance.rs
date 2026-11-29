@@ -83,7 +83,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
     // A server with a sign-in configured, as every cloud one is; without one the
     // caller is the zero-config guest.
     oxy_auth::built_in::set_auth_configured(true);
-    let app = public_routes().with_state(bare_app_state());
+    let app = public_routes().with_state(bare_app_state(oxy_server_authz::enforcer()));
     let path = format!("/projects/{}/shell-context/mode", Uuid::new_v4());
     for (method, body) in [
         ("GET", ""),
@@ -114,7 +114,10 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
 /// (`wrap_outer_service`): the guard decides before any handler runs.
 fn guarded_api() -> Router {
     Router::new()
-        .nest("/api", public_routes().with_state(bare_app_state()))
+        .nest(
+            "/api",
+            public_routes().with_state(bare_app_state(oxy_server_authz::enforcer())),
+        )
         .layer(axum::middleware::from_fn_with_state(
             Arc::new(NoWorkspaceActions) as Arc<dyn WorkspaceActions>,
             environment_guard_middleware,

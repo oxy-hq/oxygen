@@ -140,7 +140,7 @@ async fn policy_for(db: &DatabaseConnection, app: &apps::Model) -> super::Retent
     let resolved = crate::env_resolve::resolve_function_environment(
         db,
         app,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_shared::custom_app_environment::AppEnvironment::Production,
     )
     .await;
     let Some(build_pk) = resolved.ok().and_then(|r| r.build_id) else {
@@ -311,7 +311,7 @@ pub const SWEEP_JOB: &str = "custom_app_storage_sweeper";
 /// Run [`sweep_once`] once per interval across the fleet until shutdown.
 ///
 /// Every replica that runs singleton work starts it (the `oxy worker` fleet,
-/// or an `all`/`ide` process); the [`fleet_claim`](oxy_app_core::fleet_claim)
+/// or an `all`/`ide` process); the [`fleet_claim`](oxy_host_dispatch::fleet_claim)
 /// row makes one of them sweep per interval. Each replica sweeping would
 /// multiply the S3 LIST cost by the replica count for identical results.
 pub fn spawn_periodic_sweep(db: DatabaseConnection, shutdown: tokio_util::sync::CancellationToken) {
@@ -324,7 +324,7 @@ pub fn spawn_periodic_sweep(db: DatabaseConnection, shutdown: tokio_util::sync::
         return;
     }
     let pass_db = db.clone();
-    tokio::spawn(oxy_app_core::fleet_claim::run_claimed(
+    tokio::spawn(oxy_host_dispatch::fleet_claim::run_claimed(
         db,
         SWEEP_JOB,
         interval(),

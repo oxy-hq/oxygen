@@ -27,7 +27,7 @@ use std::time::Duration;
 use oxy_auth::types::AuthenticatedUser;
 use uuid::Uuid;
 
-pub use oxy_app_core::ttl_lru::TtlLru;
+pub use oxy_shared::ttl_lru::TtlLru;
 
 /// Lifetime of cache entries before they need re-fetching. Short enough
 /// that org membership revocations propagate quickly; long enough to

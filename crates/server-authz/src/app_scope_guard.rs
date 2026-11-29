@@ -28,6 +28,9 @@
 //! Those four are the complete exception list. Keep it that way: a new route whose
 //! target org isn't in `{id}` needs its own check, and should say so out loud — #3 is the
 //! worked example of doing that for a target the path can't express.
+//!
+//! Down from `oxy_server_authz::app_scope_guard` (depth D5): it is
+//! authorization plumbing, and app-core no longer depends on this crate.
 
 use std::collections::HashMap;
 
@@ -41,7 +44,7 @@ use oxy_auth::types::AuthenticatedUser;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
-use oxy_server_authz::globals;
+use crate::globals;
 
 /// Enforce the caller's grant scope on whatever app `{id}` names.
 ///
@@ -67,7 +70,7 @@ pub async fn enforce_app_scope(request: Request<Body>, next: Next) -> Result<Res
         return Ok(next.run(request).await);
     };
 
-    let db = match oxy::database::client::establish_connection().await {
+    let db = match oxy_platform::db::establish_connection().await {
         Ok(db) => db,
         // Refuse, exactly as the query arm below does. Pool-acquisition failure and
         // query failure are the SAME outage — which one a request hits is timing — so
@@ -113,7 +116,7 @@ pub async fn enforce_app_scope(request: Request<Body>, next: Next) -> Result<Res
 
     if !globals::platform_reaches(
         &db,
-        &oxy_server_authz::Caller::of_request(request.extensions(), &user),
+        &crate::Caller::of_request(request.extensions(), &user),
         oxy_authz::Cap::ManageApps,
         app.org_id,
     )

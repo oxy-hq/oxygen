@@ -99,7 +99,7 @@ impl PinNotReady {
     }
 
     /// Whether the refusal is planes that do not parse: not retryable, so it is
-    /// answered `409`, not the `503` (`oxy_app_core::gate_response::pin_refused`).
+    /// answered `409`, not the `503` (`oxy_host_dispatch::gate_response::pin_refused`).
     pub fn is_planes_unreadable(&self) -> bool {
         self.cause == NotReadyCause::PlanesUnreadable
     }

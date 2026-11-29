@@ -34,8 +34,12 @@ const ADMIN: &str = "https://app.oxygen-hq.com";
 fn app_host_stack() -> Router {
     Router::new()
         .nest("/api", flat_api())
-        .layer(axum::middleware::from_fn(
-            oxy_app_core::custom_apps_host_dispatch::subdomain_rewrite_middleware,
+        .layer(axum::middleware::from_fn_with_state(
+            oxy_host_dispatch::HostDispatch::new(
+                oxy_host_dispatch::hosts::current(),
+                std::sync::Arc::new(oxy_platform::ProcessPlatformDb),
+            ),
+            oxy_host_dispatch::custom_apps_host_dispatch::subdomain_rewrite_middleware,
         ))
         .layer(axum::middleware::from_fn_with_state(
             std::sync::Arc::new(oxy_app_core::custom_app_env_request::NoWorkspaceActions)

@@ -195,7 +195,7 @@ async fn role_probe(EffectiveWorkspaceRole(role): EffectiveWorkspaceRole) -> Str
 /// lists as a customer's, so the Factory gate does not refuse a read-only token
 /// (which never reaches the Factory, granted or not) before the probe reports it.
 fn app(who: &Who) -> Router {
-    let state = bare_app_state();
+    let state = bare_app_state(oxy_server_authz::enforcer());
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
         middleware::from_fn_with_state(state.clone(), workspace_middleware),
     );

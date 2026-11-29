@@ -52,13 +52,12 @@ pub struct AppState {
     pub semantic_engine_cache: std::sync::Arc<SemanticEngineCache>,
     /// The authorization enforcement driver port (`contracts_authz::AuthzEnforcer`),
     /// for a domain that enforces without depending on `oxy-server-authz`. The host
-    /// builds it with `oxy_server_authz::enforcer()`; every implementation answers
-    /// exactly what the `oxy-server-authz` functions of the same names answer.
-    ///
-    /// Named through `oxy_server_authz::contract` because this crate already depends
-    /// on `oxy-server-authz`, and depending on `contracts-authz` directly would be a
-    /// new T1 → T1 line. D5 re-tiers this crate to T2 and names it directly.
-    pub authz: std::sync::Arc<dyn oxy_server_authz::contract::AuthzEnforcer>,
+    /// builds it with `oxy_server_authz::enforcer()` and hands it in (a required
+    /// argument of [`bare_app_state`], a required field otherwise); every
+    /// implementation answers exactly what the `oxy-server-authz` functions of the
+    /// same names answer. Named directly since depth D5, when this crate stopped
+    /// depending on `oxy-server-authz`.
+    pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
 }
 
 impl AppState {
@@ -80,7 +79,7 @@ impl AppState {
 /// needs the same — the semantic caches are `pub(crate)`, so it cannot build one
 /// itself. Down from `oxy-app`'s `server::router` (decompose R0, 2026-11-23),
 /// which re-exports it.
-pub fn bare_app_state() -> AppState {
+pub fn bare_app_state(authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>) -> AppState {
     AppState {
         enterprise: false,
         internal: false,
@@ -92,7 +91,7 @@ pub fn bare_app_state() -> AppState {
         agentic_state: None,
         semantic_layer_cache: crate::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: crate::workspace_cache::new_semantic_engine_cache(),
-        authz: oxy_server_authz::enforcer(),
+        authz,
     }
 }
 

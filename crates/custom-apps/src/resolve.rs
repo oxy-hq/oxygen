@@ -51,7 +51,7 @@ use std::sync::Arc;
 use tracing::Instrument;
 use uuid::Uuid;
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 
 use crate::agent;
 use crate::auth::{user_cache_key, user_can_access_app};

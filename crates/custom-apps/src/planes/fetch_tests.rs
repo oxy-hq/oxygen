@@ -1,4 +1,4 @@
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use serde_json::json;
 
 use super::{

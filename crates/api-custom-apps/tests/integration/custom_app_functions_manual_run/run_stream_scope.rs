@@ -46,7 +46,7 @@ impl ThreadOwnerLookup for NoThreads {
 }
 
 fn project_routes(t: &Tenant) -> Router {
-    let mut state = bare_app_state();
+    let mut state = bare_app_state(oxy_server_authz::enforcer());
     state.agentic_state = Some(Arc::new(agentic_http::new_agentic_state(
         CancellationToken::new(),
         t.db.clone(),

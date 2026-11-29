@@ -5,12 +5,12 @@
 //! (`may_open_non_production`) gets a 404, as for an app that does not exist.
 //! Scheduled and system runs never appear: staging refuses queued runs, and
 //! their rows carry no user. The row itself is written by
-//! `oxy_custom_apps::staging_held::record_held`.
+//! `crate::staging_held::record_held`.
 //!
 //! A row written before `app_id` was stamped is still found, by
 //! `metadata.app_slug` within the app's org.
 
-pub use oxy_custom_apps::staging_held::{HeldActor, HeldRow, held_entry, record_held};
+pub use crate::staging_held::{HeldActor, HeldRow, held_entry, record_held};
 
 use axum::Json;
 use axum::extract::{Path, Query};

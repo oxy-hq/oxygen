@@ -1,7 +1,7 @@
 //! Assume-role's **authority**: who may act as an org ([`may_act_as`]), and the
 //! role a live session runs with ([`ActingAs`]).
 //!
-//! Moved down from `oxy_app_core::assume` (C2, 2026-11-28), which re-exports both,
+//! Moved down from `oxy_app_core::assume` (C2, 2026-11-28; now `crate::assume`), which re-exports both,
 //! so the enforcement port's implementation ([`crate::ServerAuthz`]) can answer it
 //! without a dependency back on `oxy-app-core`. It reads only this crate's
 //! platform-standing door and partner tier. The refusal of the staff console while

@@ -358,7 +358,7 @@ pub async fn delete_app_assets(app_id: Uuid) -> Result<(), StorageError> {
 /// out. The guard is this function's own, whatever its caller checked.
 pub async fn delete_environment_prefix(
     app_id: Uuid,
-    environment: &oxy_app_core::custom_app_environment::AppEnvironment,
+    environment: &oxy_shared::custom_app_environment::AppEnvironment,
     sub_prefix: &str,
 ) -> Result<(), StorageError> {
     let silo = Silo::for_environment(app_id, environment);
@@ -394,9 +394,9 @@ pub async fn delete_environment_prefix(
 /// function's own, whatever its caller checked.
 pub async fn delete_environment_assets(
     app_id: Uuid,
-    environment: &oxy_app_core::custom_app_environment::AppEnvironment,
+    environment: &oxy_shared::custom_app_environment::AppEnvironment,
 ) -> Result<(), StorageError> {
-    use oxy_app_core::custom_app_environment::AppEnvironment;
+    use oxy_shared::custom_app_environment::AppEnvironment;
     let silo = Silo::for_environment(app_id, environment);
     if !matches!(environment, AppEnvironment::Dev { .. }) || silo.is_production() {
         return Err(StorageError::Denied(format!(

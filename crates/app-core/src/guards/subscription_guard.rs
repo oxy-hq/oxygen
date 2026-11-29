@@ -31,8 +31,8 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::org_context::OrgContext;
 use crate::seams::SubscriptionGate;
+use contracts_authz::org_context::OrgContext;
 
 /// What the guard does with a request once it knows the org.
 enum Gate {

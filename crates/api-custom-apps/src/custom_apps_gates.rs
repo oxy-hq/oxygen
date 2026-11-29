@@ -91,12 +91,12 @@ pub async fn enter_semantic_boundary(
     open_semantic_boundary(app.gated()).await
 }
 
-/// `oxy_custom_apps::reach::reach_for_viewer` for the gate's viewer: the
-/// caller of `ctx.user`, WITH the credential the request arrived with, as the
-/// domain built it before it took a caller (`Caller::from_user`).
+/// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the
+/// credential the request arrived with, as the domain built it before it took
+/// a caller (`Caller::from_user`).
 pub async fn viewer_reach(ctx: &CustomAppContext, project_id: Uuid, app_id: Option<Uuid>) -> Reach {
     let viewer = oxy_server_authz::Caller::from_user(&ctx.user);
-    oxy_custom_apps::reach::reach_for_viewer(
+    reach_of_viewer(
         &ctx.db,
         ctx.org_id,
         viewer.as_contract(),
@@ -104,6 +104,38 @@ pub async fn viewer_reach(ctx: &CustomAppContext, project_id: Uuid, app_id: Opti
         app_id,
     )
     .await
+}
+
+/// The viewer's standing (`oxy_custom_apps::reach::viewer_standing`) and
+/// positions (`held_by`), read together, then the rule (`reach_of`). It only
+/// composes the two: a failed positions read is nowhere, as it always was. The
+/// operating-graph tests pin it against `oxy_api_world_model::customer_app::reach_of_viewer`.
+pub async fn reach_of_viewer(
+    db: &sea_orm::DatabaseConnection,
+    org_id: Uuid,
+    viewer: &oxy_server_authz::contract::Caller,
+    project_id: Uuid,
+    app_id: Option<Uuid>,
+) -> Reach {
+    use oxy_app_core::operating_graph::reach::{Caller, held_by, reach_of};
+    let (standing, held) = tokio::join!(
+        oxy_custom_apps::reach::viewer_standing(db, org_id, viewer, project_id, app_id),
+        held_by(db, org_id, viewer.user_id),
+    );
+    match held {
+        Ok(held) => reach_of(
+            Caller {
+                system: false,
+                app_admin: standing.app_admin,
+                member: standing.member,
+            },
+            &held,
+        ),
+        Err(e) => {
+            tracing::error!("reach lookup failed: {e}");
+            Reach::nowhere()
+        }
+    }
 }
 
 #[cfg(test)]

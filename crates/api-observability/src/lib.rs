@@ -188,7 +188,9 @@ mod tests {
     /// one, without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state());
+        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ));
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,

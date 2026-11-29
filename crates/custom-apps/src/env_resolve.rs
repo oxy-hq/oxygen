@@ -64,7 +64,7 @@
 //! reads it — the build staging's row names.
 
 use entity::{app_environments, apps};
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder};
 use uuid::Uuid;
 

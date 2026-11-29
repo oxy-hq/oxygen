@@ -1,7 +1,7 @@
 //! A silo without the fallback read: the storage plane's `empty` mode
 //! (`internal-docs/2026-11-02-custom-app-branches-design.md` §3, plane 7).
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 
 use super::tests::use_temp_state_dir;
 use super::*;

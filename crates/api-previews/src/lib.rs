@@ -315,7 +315,9 @@ mod tests {
         use axum::body::Body;
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state());
+        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ));
         for (uri, want) in [
             ("/compile/staging", StatusCode::METHOD_NOT_ALLOWED),
             ("/compile/staging/status", StatusCode::METHOD_NOT_ALLOWED),

@@ -25,7 +25,7 @@
 use std::collections::BTreeSet;
 
 use oxy::service::secret_manager::SecretManagerService;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 /// The environment segment of a secret path: `None` for production.

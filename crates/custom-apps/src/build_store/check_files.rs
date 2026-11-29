@@ -104,8 +104,7 @@ pub async fn put(at: &Attempt<'_>, name: &str, bytes: Vec<u8>) -> Result<(), Bui
     // As a publish: the filesystem is this node's disk, so on a deployment of
     // several nodes a file kept here would be missing on the next request.
     if bucket().is_none()
-        && oxy_app_core::process_role::current_process_role()
-            != oxy_app_core::process_role::Role::All
+        && oxy_shared::fleet_role::current_process_role() != oxy_shared::fleet_role::Role::All
     {
         return Err(BuildStoreError::Io(
             "check files need a shared object store on a multi-instance deployment: set \

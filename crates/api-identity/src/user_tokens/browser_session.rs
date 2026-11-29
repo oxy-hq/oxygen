@@ -145,7 +145,8 @@ pub async fn redeem_ticket(
     record_opened(&db, &row, &user, &credential, &session, &headers).await?;
 
     let max_age = Some(session.max_age_secs(now));
-    token_session_response(&headers, &user, &credential, session.jwt, max_age, &db)
+    let caller = crate::sign_in::token_session_caller(&user, &credential);
+    token_session_response(&headers, &user, &caller, session.jwt, max_age, &db)
         .await
         .map_err(|status| TokenError::Internal(format!("token session payload: {status}")))
 }

@@ -5607,13 +5607,13 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-operating-graph/tests/integration/operating_graph.rs"
+path = "crates/server/tests/integration/operating_graph_surfaces.rs"
 qualified = "review_round_two_a_taken_name_a_changed_supervisor_and_a_supervisor_outside_the_audience"
 metric = "abc"
 value = 46.238512086787566
 
 [[entry]]
-path = "crates/api-operating-graph/tests/integration/operating_graph.rs"
+path = "crates/api-operating-graph/tests/integration/operating_graph_fixture.rs"
 qualified = "seed"
 metric = "abc"
 value = 41.19465984809196
@@ -6549,13 +6549,13 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/app-core/src/custom_app_env_request.rs"
+path = "crates/host-dispatch/src/custom_app_env_request.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 731.0
 
 [[entry]]
-path = "crates/app-core/src/custom_apps_host_dispatch.rs"
+path = "crates/host-dispatch/src/custom_apps_host_dispatch.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 657.0
@@ -6597,7 +6597,7 @@ metric = "abc"
 value = 59.91660871578097
 
 [[entry]]
-path = "crates/app-core/src/org_host_dispatch.rs"
+path = "crates/host-dispatch/src/org_host_dispatch.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 612.0

@@ -107,7 +107,7 @@ pub async fn authenticate_and_authorize(
         headers,
         (org_slug, app_slug),
         sandbox_agent,
-        &oxy_app_core::custom_app_environment::AppEnvironment::Production,
+        &oxy_shared::custom_app_environment::AppEnvironment::Production,
         authz,
     )
     .await

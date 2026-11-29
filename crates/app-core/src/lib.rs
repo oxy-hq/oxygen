@@ -21,7 +21,6 @@ pub mod agent_refusal;
 pub mod app_lifecycle;
 pub mod app_platform_seam;
 pub mod app_state;
-pub mod assume;
 pub mod audience;
 pub mod audit;
 pub mod compiled_reader;

@@ -208,7 +208,7 @@ pub async fn api_router_with_state(
         // The composition root wires the one enforcement-port implementation.
         authz: oxy_server_authz::enforcer(),
         // Fresh semantic caches.
-        ..oxy_app_core::app_state::bare_app_state()
+        ..crate::router::bare_app_state()
     };
 
     // Built here rather than at the merge below because `install_declarations`
@@ -413,7 +413,7 @@ pub async fn internal_api_router(
         // The composition root wires the one enforcement-port implementation.
         authz: oxy_server_authz::enforcer(),
         // Fresh semantic caches.
-        ..oxy_app_core::app_state::bare_app_state()
+        ..crate::router::bare_app_state()
     };
     // `api_router` owns startup cleanup, and `serve`'s boot recovery, for the
     // whole process; the internal router shares the same database state, so it

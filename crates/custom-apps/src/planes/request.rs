@@ -9,8 +9,8 @@
 
 use chrono::{DateTime, Utc};
 use entity::app_environments;
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_oltp::env_branches;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DbErr, EntityTrait};
 use serde_json::{Map, Value};
 
@@ -33,7 +33,7 @@ pub struct PlaneContext {
     /// The `semantic` branch the write names, **when the workspace was asked
     /// and has it** ([`PlaneContext::with_existing_branch`]). Not a fact
     /// `load` can read (the lookup is `oxy-app`'s, through
-    /// `oxy_app_core::semantic_pin_seam`), so the route asks the port and
+    /// `oxy_shared::semantic_pin_seam`), so the route asks the port and
     /// records the answer here. Left `None`, a spec that names a branch is
     /// refused: an unchecked branch is never accepted by default.
     pub existing_semantic_branch: Option<String>,

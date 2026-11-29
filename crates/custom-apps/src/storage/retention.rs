@@ -508,7 +508,7 @@ pub const LIFECYCLE_VERIFY_JOB: &str = "custom_app_asset_lifecycle_verify";
 /// storage that quietly never shrinks — is otherwise invisible until the bill.
 ///
 /// Once per build across the fleet: every replica that runs singleton work
-/// starts it, and the [`fleet_claim`](oxy_app_core::fleet_claim) row, keyed by
+/// starts it, and the [`fleet_claim`](oxy_host_dispatch::fleet_claim) row, keyed by
 /// this build's version, lets the first of them make the call. The answer is
 /// the same from every replica; the TTL classes it checks change with the build.
 pub fn spawn_lifecycle_verify(db: sea_orm::DatabaseConnection) {
@@ -528,7 +528,7 @@ pub fn spawn_lifecycle_verify(db: sea_orm::DatabaseConnection) {
             env!("CARGO_PKG_VERSION"),
             option_env!("GITHUB_SHA").unwrap_or("unknown")
         );
-        match oxy_app_core::fleet_claim::claim_once(&db, LIFECYCLE_VERIFY_JOB, &build).await {
+        match oxy_host_dispatch::fleet_claim::claim_once(&db, LIFECYCLE_VERIFY_JOB, &build).await {
             Ok(true) => {}
             Ok(false) => {
                 tracing::debug!(%build, "custom-app asset retention: already verified for this build");

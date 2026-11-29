@@ -6,10 +6,10 @@
 //! (`oxy-api-custom-apps`' `agent_ask_staging`) and a held automation start
 //! (`projects::automation_run`) build the same rows without running a
 //! function. These items are therefore ungated; `data_audit` re-exports them
-//! so its own callers are unchanged.
-
-use oxy_app_core::audit::{ActorType, AuditEntry};
-use uuid::Uuid;
+//! so its own callers are unchanged. The audit-entry builders that pick the
+//! row's actor (`actor_entry`, `app_action_entry`, `with_first_target`) are
+//! `oxy_api_custom_apps::write_record_audit`'s since depth D5: they name
+//! app-core's `AuditEntry`, and this crate no longer depends on app-core.
 
 /// A token that can be a table or verb name, bounded — anything else (a
 /// 4 KB expression, an unquoted fragment) is not recorded at all. This is the
@@ -119,44 +119,6 @@ impl WriteRecord {
         } else {
             format!("{}:{}.{}", self.plane, self.namespace, self.table)
         }
-    }
-}
-
-/// A row's actor: the verified user (`audit_events.actor_user_id`), or the
-/// platform acting for the app (`system:app:<slug>`) when no human called.
-pub fn actor_entry(
-    action: &'static str,
-    user: Option<(Uuid, Option<&str>)>,
-    app_slug: &str,
-) -> AuditEntry {
-    match user {
-        Some((uid, email)) => AuditEntry::new(email.unwrap_or("unknown").to_string(), action)
-            .actor(uid, ActorType::User),
-        None => {
-            let mut e = AuditEntry::new(format!("system:app:{app_slug}"), action);
-            e.actor_type = ActorType::System;
-            e
-        }
-    }
-}
-
-/// The row a platform action an org admin approved for an app writes
-/// (`ctx.frontline.*`, `ctx.sourceUploads.*`): the app's service account acted,
-/// with the app's credential, so `api_key` as for any token. The caller adds the
-/// org, the target, and the app, invocation and person in the metadata.
-pub fn app_action_entry(action: &'static str, account_user_id: Uuid, app_slug: &str) -> AuditEntry {
-    AuditEntry::new(format!("app:{app_slug}"), action).actor(account_user_id, ActorType::ApiKey)
-}
-
-/// The row's target: its first write's table.
-pub fn with_first_target(e: AuditEntry, writes: &[WriteRecord]) -> AuditEntry {
-    match writes.first() {
-        Some(w) => e.target(
-            format!("{}.table", w.plane),
-            w.target(),
-            format!("{} {}", w.verb, w.target()),
-        ),
-        None => e,
     }
 }
 

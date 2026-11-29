@@ -28,7 +28,7 @@
 //!   error is a refusal.
 //!
 //! Every statement the hold refuses is recorded through the one
-//! `app.staging.held` writer (`oxy_custom_apps::staging_held::record_held`) as
+//! `app.staging.held` writer (`crate::staging_held::record_held`) as
 //! `function = "agent"`, under the environment's own name. Cancelling makes the
 //! same decision and reaches only a run this app's ask in this environment
 //! started ([`staging_run_matches`]).
@@ -44,9 +44,9 @@ use oxy_auth::types::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
+use crate::staging_held::{HeldActor, HeldRow, record_held};
 use agentic_pipeline::platform::preview_stamp::RUN_STAMP;
 use oxy_custom_apps::planes::WorkspaceActionsMode;
-use oxy_custom_apps::staging_held::{HeldActor, HeldRow, record_held};
 use oxy_custom_apps::thread_source::{
     PRODUCTION_THREAD_SOURCE, sandbox_thread_source, staging_thread_source,
 };

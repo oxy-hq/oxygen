@@ -19,7 +19,7 @@ use axum::response::{IntoResponse, Response};
 use super::{
     ActionsOpen, is_api_path, is_held_workspace_action, is_preview_run_cancel, request_environment,
 };
-use crate::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 
 /// Whether the `workspace-actions` plane of an environment is `held`.
 #[async_trait]

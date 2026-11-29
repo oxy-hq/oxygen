@@ -28,6 +28,8 @@ sea-orm = { workspace = true }
 axum = { workspace = true }
 # `staff::delegation`: a refusal's JSON body (`message`, `denial`).
 serde_json = { workspace = true }
+# `org_context::org_middleware`'s path parameters (`OrgPath`).
+serde = { workspace = true }
 
 # Identifiers, time, logging
 uuid = { workspace = true }

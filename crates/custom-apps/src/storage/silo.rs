@@ -28,7 +28,7 @@
 //! and answered through the fallback for a read; a key of another app is
 //! refused in every environment.
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 /// Every silo of every app lives under this root.

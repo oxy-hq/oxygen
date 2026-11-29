@@ -315,10 +315,14 @@ pub fn login_response(
 /// Called after every login (Google, Okta, GitHub, magic link verify). Role
 /// and admin status are per-org and appear on `OrgInfo` below — not on
 /// `UserInfo` — so that callers never have to reason about a global role.
+///
+/// `authz` is the enforcement port the session's caller carries
+/// (`oxy_server_authz::enforcer()`, handed in by the sign-in routes).
 pub async fn finalize_login(
     platform: &AuthPlatform,
     user: users::Model,
     connection: &DatabaseConnection,
+    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
 ) -> Result<(String, UserInfo, Vec<OrgInfo>), StatusCode> {
     let token = create_auth_token(platform, user.clone())
         .await
@@ -327,8 +331,11 @@ pub async fn finalize_login(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     // A login is a browser session being born: no key or token is involved.
-    let caller =
-        oxy_server_authz::Caller::without_credential(user.id, user.email.as_deref().unwrap_or(""));
+    let caller = contracts_authz::Caller::without_credential(
+        user.id,
+        user.email.as_deref().unwrap_or(""),
+        authz,
+    );
     let (user_info, orgs) = session_payload(&user, &caller, connection).await?;
     Ok((token, user_info, orgs))
 }
@@ -339,11 +346,12 @@ pub async fn finalize_login(
 /// touches, so the web app lands somewhere the session can actually read.
 pub(super) async fn session_payload(
     user: &users::Model,
-    caller: &oxy_server_authz::Caller,
+    caller: &contracts_authz::Caller,
     connection: &DatabaseConnection,
 ) -> Result<(UserInfo, Vec<OrgInfo>), StatusCode> {
     // Reported on the payload, not decided here — the flag door, not a ring.
-    let standing = oxy_server_authz::globals::platform_standing(connection, caller).await;
+    use contracts_authz::AuthzEnforcer as _;
+    let standing = caller.authz().platform_standing(connection, caller).await;
     let user_info = UserInfo {
         id: user.id.to_string(),
         email: user.label().to_string(),

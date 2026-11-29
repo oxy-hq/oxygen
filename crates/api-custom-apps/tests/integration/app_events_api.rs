@@ -275,7 +275,7 @@ pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (Sta
     }
     .expect("request");
     let response = public_routes()
-        .with_state(bare_app_state())
+        .with_state(bare_app_state(oxy_server_authz::enforcer()))
         .oneshot(request)
         .await
         .expect("oneshot");

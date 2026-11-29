@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use serde::{Deserialize, Serialize};
 
 use super::warehouse::WarehousePlane;

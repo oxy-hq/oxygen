@@ -14,20 +14,22 @@
 //! the tenant routes answer 404 for them (`secrets::staff_only`).
 
 use entity::apps;
-use oxy_app_core::audit::{self, RequestActor};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use entity::audit_sink::{AuditRow, AuditSink};
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use crate::secret_scope as scope;
 
 /// The subject of a `custom_app.secret.*` audit row: which key of which app,
-/// in which environment, and who wrote it. Grouped so a caller cannot misorder
-/// the app's key and environment among positional arguments.
+/// in which environment, and the sink that writes it as the request's actor
+/// (`oxy_app_core::audit::PoolAuditSink::request`, built by the route). Grouped
+/// so a caller cannot misorder the app's key and environment among positional
+/// arguments.
 pub struct WriteAudit<'a> {
     pub app: &'a apps::Model,
     pub environment: &'a AppEnvironment,
     pub key: &'a str,
-    pub actor: &'a RequestActor,
+    pub sink: &'a dyn AuditSink,
 }
 
 impl WriteAudit<'_> {
@@ -35,26 +37,25 @@ impl WriteAudit<'_> {
     /// app secret. Best-effort, like `reveal`'s: failing to write the row must
     /// not fail the write, and the helper logs its own failure. `copied_from`
     /// names the environment a copied value was read from.
-    pub async fn record(
-        &self,
-        db: &DatabaseConnection,
-        action: &'static str,
-        copied_from: Option<&AppEnvironment>,
-    ) {
+    pub async fn record(&self, action: &'static str, copied_from: Option<&AppEnvironment>) {
         let (app, key) = (self.app, self.key);
-        let mut entry = audit::AuditEntry::for_request(self.actor, action)
-            .org(app.org_id)
-            .workspace(app.project_id)
-            .target(
-                "custom_app_secret",
-                scope::secret_name(app.id, self.environment, key),
-                format!("{}/{key}", app.slug),
-            )
-            .environment(self.environment.name());
-        if let Some(source) = copied_from {
-            entry = entry.metadata(serde_json::json!({ "copied_from": source.name() }));
-        }
-        audit::record_best_effort(db, entry).await;
+        let metadata = match copied_from {
+            Some(source) => serde_json::json!({ "copied_from": source.name() }),
+            None => serde_json::json!({}),
+        };
+        let row = AuditRow {
+            action,
+            org_id: Some(app.org_id),
+            workspace_id: Some(app.project_id),
+            environment: Some(self.environment.name()),
+            target_type: Some("custom_app_secret".to_string()),
+            target_id: Some(scope::secret_name(app.id, self.environment, key)),
+            target_label: Some(format!("{}/{key}", app.slug)),
+            metadata,
+            before: None,
+            after: None,
+        };
+        self.sink.record_best_effort(row).await;
     }
 }
 
@@ -84,7 +85,7 @@ pub async fn audit_if_app_secret(
     db: &DatabaseConnection,
     name: &str,
     write: ProjectSecretWrite,
-    actor: &RequestActor,
+    sink: &dyn AuditSink,
 ) {
     let Some((app_id, key)) = scope::production_app_secret(name) else {
         return;
@@ -106,7 +107,7 @@ pub async fn audit_if_app_secret(
         app: &app,
         environment: &AppEnvironment::Production,
         key,
-        actor,
+        sink,
     };
-    audit.record(db, write.action(), None).await;
+    audit.record(write.action(), None).await;
 }

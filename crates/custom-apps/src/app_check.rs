@@ -40,7 +40,7 @@
 //! to the one environment its action names.
 
 use entity::apps;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 
 /// The action and the facet a check of `environment` is decided with; `None`

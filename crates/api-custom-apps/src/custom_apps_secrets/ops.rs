@@ -114,13 +114,14 @@ pub(super) async fn set(
         Some(_) => "custom_app.secret.copied",
         None => "custom_app.secret.set",
     };
+    let sink = audit::PoolAuditSink::request(db, actor);
     let audit = WriteAudit {
         app,
         environment,
         key,
-        actor,
+        sink: &sink,
     };
-    audit.record(db, action, copied_from).await;
+    audit.record(action, copied_from).await;
     env_cache::invalidate(app.id, environment);
     // 201 for a key the app did not have, 204 for a rotation: the write is an
     // upsert, and a client that has to say which one happened ("created" or
@@ -165,13 +166,14 @@ pub(super) async fn delete(
         actor = %actor.label(),
         "app secret deleted"
     );
+    let sink = audit::PoolAuditSink::request(db, actor);
     let audit = WriteAudit {
         app,
         environment,
         key,
-        actor,
+        sink: &sink,
     };
-    audit.record(db, "custom_app.secret.deleted", None).await;
+    audit.record("custom_app.secret.deleted", None).await;
     env_cache::invalidate(app.id, environment);
     Ok(StatusCode::NO_CONTENT)
 }

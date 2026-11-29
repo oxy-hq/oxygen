@@ -23,6 +23,11 @@ use uuid::Uuid;
 
 use crate::common::test_db;
 
+/// The bare app state, carrying the real enforcer.
+fn app_state() -> oxy_app_core::app_state::AppState {
+    bare_app_state(oxy_server_authz::enforcer())
+}
+
 /// A database a `--local` run once touched carries a nil "Local" row in its
 /// org; listed, the post-login dispatcher picks it and the workspace shell
 /// spins on `/meta` 404s forever.
@@ -89,7 +94,7 @@ async fn the_workspace_list_never_offers_the_local_mode_nil_workspace() {
     let Json(listed) = list_workspaces(
         OrgContextExtractor(ctx),
         oxy_server_authz::Caller::without_credential(user.id, ""),
-        State(bare_app_state()),
+        State(app_state()),
     )
     .await
     .expect("list workspaces");

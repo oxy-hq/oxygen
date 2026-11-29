@@ -36,9 +36,8 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::host_call_attrs::{QuerySummary, identifier_like};
-pub(crate) use super::write_record::{
-    SENT_NOTE, SentCall, WriteRecord, actor_entry, plane_for_dialect, with_first_target,
-};
+pub(crate) use super::write_record::{SENT_NOTE, SentCall, WriteRecord, plane_for_dialect};
+pub(crate) use crate::write_record_audit::{actor_entry, with_first_target};
 
 /// Who is running, as far as a write needs to be attributed. Built once per
 /// invocation from the run arguments; the host owns it for the isolate's life.

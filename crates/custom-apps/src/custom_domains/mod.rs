@@ -2,7 +2,7 @@
 //! and the sign-in handoff that gives a browser a session on it.
 //!
 //! The read side every request touches — normalizing a hostname and resolving
-//! a verified one to its app — is `oxy_app_core::custom_domain_host`. This
+//! a verified one to its app — is `oxy_host_dispatch::custom_domain_host`. This
 //! module is the write side and the session:
 //!
 //! - [`claim`] — an app asks for a hostname. A random token is stored; the
@@ -24,7 +24,7 @@ pub mod session;
 use chrono::Utc;
 use entity::app_custom_domains;
 use entity::prelude::AppCustomDomains;
-use oxy_app_core::custom_domain_host::{
+use oxy_host_dispatch::custom_domain_host::{
     self, DomainError, challenge_name, challenge_value, normalize_domain,
 };
 use sea_orm::{
@@ -232,7 +232,9 @@ pub async fn is_verified(domain: &str) -> bool {
     let Some(candidate) = custom_domain_host::candidate_host(domain) else {
         return false;
     };
-    custom_domain_host::resolve(&candidate).await.is_some()
+    custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &candidate)
+        .await
+        .is_some()
 }
 
 #[cfg(test)]

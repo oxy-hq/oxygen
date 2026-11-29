@@ -334,7 +334,9 @@ mod tests {
     /// one, without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state());
+        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ));
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,
@@ -373,7 +375,9 @@ mod tests {
             let router = Router::new()
                 .nest("/{workspace_id}", workspace_routes())
                 .layer(middleware::from_fn(inject))
-                .with_state(oxy_app_core::app_state::bare_app_state());
+                .with_state(oxy_app_core::app_state::bare_app_state(
+                    oxy_server_authz::enforcer(),
+                ));
             let status = router
                 .oneshot(
                     Request::builder()
@@ -436,7 +440,9 @@ mod tests {
     /// from an unmounted one, without running a handler.
     #[tokio::test]
     async fn every_public_route_is_mounted() {
-        let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state());
+        let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ));
         for uri in PUBLIC_MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,

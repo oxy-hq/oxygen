@@ -20,7 +20,7 @@
 use std::collections::BTreeSet;
 
 use entity::app_secret_grants as grants;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect,
     Set, TransactionTrait,

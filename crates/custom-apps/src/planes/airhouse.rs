@@ -8,7 +8,7 @@
 //! may run them. Staging is never torn down, so it keeps `write-only`.
 
 use chrono::{DateTime, Duration, Utc};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 
 use super::AirhouseMode;
 

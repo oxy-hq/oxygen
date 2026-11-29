@@ -251,8 +251,8 @@ pub async fn tls_ask(Query(q): Query<TlsAskQuery>) -> StatusCode {
 /// spray of made-up names costs no reads.
 async fn resolve_domain(domain: &str) -> Option<CustomDomainCtx> {
     let candidate = custom_domain_host::candidate_host(domain)?;
-    custom_domain_host::resolve(&candidate).await?;
-    custom_domain_host::resolve_fresh(&candidate).await
+    custom_domain_host::resolve(&oxy_platform::ProcessPlatformDb, &candidate).await?;
+    custom_domain_host::resolve_fresh(&oxy_platform::ProcessPlatformDb, &candidate).await
 }
 
 /// A path on the same host and nothing else: absolute, not protocol-relative

@@ -213,8 +213,7 @@ pub async fn put_build(
     // per-node-local storage. Only affects deployments that actually use
     // custom apps; `all`-mode (local dev / single process) is unaffected.
     if bucket().is_none()
-        && oxy_app_core::process_role::current_process_role()
-            != oxy_app_core::process_role::Role::All
+        && oxy_shared::fleet_role::current_process_role() != oxy_shared::fleet_role::Role::All
     {
         return Err(BuildStoreError::Io(
             "custom-app publish requires a shared object store on a multi-instance \

@@ -32,7 +32,7 @@
 
 use entity::{documents, folders, org_frontline_members, org_members, org_role_members, users};
 
-use oxy_app_core::assume;
+use oxy_server_authz::assume;
 use sea_orm::{ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

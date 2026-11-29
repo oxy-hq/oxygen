@@ -29,7 +29,7 @@
 //! workspace's data at all.
 
 use http::HeaderMap;
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -59,9 +59,10 @@ pub async fn staging_pin_for_data_request(
     caller: &contracts_authz::Caller,
     project_id: Uuid,
 ) -> Result<Option<Uuid>, PinNotReady> {
-    let Some(non_production) = oxy_app_core::custom_app_env_request::request_environment(headers)
-        .ok()
-        .filter(|environment| *environment != AppEnvironment::Production)
+    let Some(non_production) =
+        oxy_host_dispatch::custom_app_env_request::request_environment(headers)
+            .ok()
+            .filter(|environment| *environment != AppEnvironment::Production)
     else {
         return Ok(None);
     };
@@ -81,7 +82,7 @@ pub fn app_ref(headers: &HeaderMap) -> Option<AppRef> {
         return Some(r);
     }
     let host = header("host")?;
-    let parsed = oxy_app_core::custom_apps_host_dispatch::parse_app_host(host)?;
+    let parsed = oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host(host)?;
     Some(AppRef::Slugs {
         org: parsed.org_slug,
         app: parsed.app_slug,
@@ -97,7 +98,7 @@ pub fn staging_app_ref(headers: &HeaderMap) -> Option<AppRef> {
     let host = headers
         .get(http::header::HOST)
         .and_then(|v| v.to_str().ok())
-        .and_then(oxy_app_core::custom_apps_host_dispatch::parse_app_host);
+        .and_then(oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host);
     match host {
         Some(h) => Some(AppRef::Slugs {
             org: h.org_slug,
@@ -140,7 +141,7 @@ fn app_ref_from_referer(referer: &str) -> Option<AppRef> {
             });
         }
         (Some("a"), Some(app), _) => {
-            let org = oxy_app_core::org_host_dispatch::parse_org_subdomain(uri.host()?)?;
+            let org = oxy_host_dispatch::org_host_dispatch::parse_org_subdomain(uri.host()?)?;
             return Some(AppRef::OrgHostSlug {
                 org,
                 app: app.to_string(),
@@ -148,7 +149,7 @@ fn app_ref_from_referer(referer: &str) -> Option<AppRef> {
         }
         _ => {}
     }
-    let parsed = oxy_app_core::custom_apps_host_dispatch::parse_app_host(uri.host()?)?;
+    let parsed = oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host(uri.host()?)?;
     Some(AppRef::Slugs {
         org: parsed.org_slug,
         app: parsed.app_slug,

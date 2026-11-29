@@ -8,13 +8,18 @@
 //! it with their own `function_or_surface`. One shape, so the list
 //! (`GET /api/customer-apps/{id}/staging/held`, in `oxy-api-custom-apps`) reads
 //! every row the same way.
+//!
+//! Up from `oxy_custom_apps::staging_held` (depth D5): it builds app-core's
+//! `AuditEntry` with its own actor, and `oxy-custom-apps` no longer depends on
+//! app-core.
 
 use oxy_app_core::audit::AuditEntry;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::write_record::{ACTION_STAGING_HELD, WriteRecord, actor_entry, with_first_target};
+use crate::write_record_audit::{actor_entry, with_first_target};
+use oxy_custom_apps::write_record::{ACTION_STAGING_HELD, WriteRecord};
 
 /// Who caused a held row.
 #[derive(Debug, Clone)]

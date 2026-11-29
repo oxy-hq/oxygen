@@ -23,6 +23,8 @@ mod notices_fixture;
 mod notification_fixture;
 #[path = "../../../test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
+#[path = "../../../api-operating-graph/tests/integration/operating_graph_fixture.rs"]
+mod operating_graph_fixture;
 
 // Notifications driven through a custom app: the console's "Test notifications"
 // (`oxy-api-custom-apps`, reading the catalogue through the port the
@@ -30,6 +32,9 @@ mod oltp_fx;
 // notifications surface running an app's function). Each needs both surfaces,
 // and a surface may not depend on another, so they are the composition root's.
 mod console_test_notification;
+// The operating graph's `ctx.org` directory and `ctx.user.reach` cases: they
+// read two surfaces (depth D5).
+mod operating_graph_surfaces;
 // Builds on the demo seed (`oxy_server::dev::seed`), compiled only with
 // `dev-tools` (on by default) since decompose SD.
 #[cfg(feature = "dev-tools")]

@@ -29,6 +29,11 @@ pub struct AuditRow {
     pub action: &'static str,
     /// `None` writes an unchained row with no org.
     pub org_id: Option<Uuid>,
+    /// The workspace the action touched, when there is one.
+    pub workspace_id: Option<Uuid>,
+    /// The custom-app environment the action happened in; `None` (or
+    /// `production`) is production.
+    pub environment: Option<String>,
     pub target_type: Option<String>,
     pub target_id: Option<String>,
     pub target_label: Option<String>,
@@ -40,9 +45,27 @@ pub struct AuditRow {
 /// The future [`AuditSink::record`] returns.
 pub type RecordFuture<'a> = Pin<Box<dyn Future<Output = Result<(), DbErr>> + Send + 'a>>;
 
+/// The future [`AuditSink::record_best_effort`] returns.
+pub type BestEffortFuture<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
+
 /// Writes audit rows for one actor, on one connection.
 pub trait AuditSink: Send + Sync {
     /// Writes `row`. An error means the row was not written, and the caller
     /// must fail what it was recording: nothing is dropped quietly.
     fn record(&self, row: AuditRow) -> RecordFuture<'_>;
+
+    /// Writes `row` for a caller whose change has already happened and must not
+    /// fail on its audit row (a custom-app secret write): a failed write is
+    /// logged at `error`, naming the action, and returns `()`. `error`, so a
+    /// dropped audit row opens a Sentry issue, as `oxy_app_core::audit::
+    /// record_best_effort` (which this replaces for those writes) always did.
+    fn record_best_effort(&self, row: AuditRow) -> BestEffortFuture<'_> {
+        let action = row.action;
+        let write = self.record(row);
+        Box::pin(async move {
+            if let Err(e) = write.await {
+                tracing::error!(action, error = %e, "audit: failed to record event");
+            }
+        })
+    }
 }

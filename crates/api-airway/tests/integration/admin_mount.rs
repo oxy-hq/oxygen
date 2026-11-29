@@ -48,7 +48,9 @@ fn admin_tree() -> Router {
         // `route_layer`, not `layer`: it wraps matched routes only, so an
         // unregistered path still reaches the router's own 404.
         .route_layer(middleware::from_fn(stop_before_the_handler))
-        .with_state(oxy_app_core::app_state::bare_app_state())
+        .with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ))
 }
 
 #[tokio::test]

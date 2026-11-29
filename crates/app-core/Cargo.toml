@@ -18,8 +18,14 @@ oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-authz = { workspace = true }
-# `session`: the login payload's `Caller` and the platform-standing flag door.
-oxy-server-authz = { workspace = true }
+# The host cluster (`custom_apps_host_dispatch`, `org_host_dispatch`,
+# `custom_domain_host`, `custom_app_env_request`, `gate_response`,
+# `fleet_claim`, `config::hosts`), re-exported at the old paths for one release.
+oxy-host-dispatch = { workspace = true }
+# The enforcement port: `AppState.authz`, and the login payload's `Caller`
+# (`session`), whose platform-standing flags it reads. Not `oxy-server-authz`
+# since depth D5: the host hands the enforcer in.
+contracts-authz = { workspace = true }
 oxy-telemetry = { workspace = true }
 entity = { workspace = true }
 
@@ -90,6 +96,8 @@ urlencoding = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `app_state`'s test builds an `AppState` with the real enforcer.
+oxy-server-authz = { workspace = true }
 serde_yaml = { workspace = true }
 tempfile = { workspace = true }
 tower = { workspace = true, features = ["util"] }

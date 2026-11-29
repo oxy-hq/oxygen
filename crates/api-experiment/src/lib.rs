@@ -251,8 +251,9 @@ mod tests {
     /// eagerly on `.route`, which would otherwise surface only as a boot panic.
     #[test]
     fn the_workspace_routes_compose() {
-        let _: Router<()> =
-            workspace_routes().with_state(oxy_app_core::app_state::bare_app_state());
+        let _: Router<()> = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ));
     }
 
     /// Every route is mounted — the half of "declared by a mount" that the
@@ -271,7 +272,9 @@ mod tests {
 
         let router: Router<()> = Router::new()
             .nest("/{workspace_id}", workspace_routes())
-            .with_state(oxy_app_core::app_state::bare_app_state());
+            .with_state(oxy_app_core::app_state::bare_app_state(
+                oxy_server_authz::enforcer(),
+            ));
         let ws = uuid::Uuid::nil();
         let id = uuid::Uuid::nil();
         for (method, path) in [

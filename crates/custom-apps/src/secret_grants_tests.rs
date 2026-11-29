@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::{is_shareable, plan_granted};

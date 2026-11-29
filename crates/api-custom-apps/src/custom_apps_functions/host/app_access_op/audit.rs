@@ -97,7 +97,7 @@ pub(super) async fn record(
         Some(Action::FrontlineDeviceManage) => "frontline_device",
         _ => "source_upload",
     };
-    let entry = oxy_custom_apps::write_record::app_action_entry(
+    let entry = crate::write_record_audit::app_action_entry(
         event,
         credential.principal_user_id,
         &identity.app_slug,

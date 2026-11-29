@@ -39,7 +39,6 @@ oxy-platform = { workspace = true }
 # The DB-backed integration tests reuse the shared harness (`#[path]`-included
 # from crates/test-utils/harness), which clones a per-run template database and
 # needs every migrator `Schema::All` can apply.
-oxy-custom-apps = { workspace = true }     # operating_graph: the `ctx.org` directory reads
 migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }

@@ -218,7 +218,9 @@ fn routes_as(user: &AuthenticatedUser) -> Router {
         .layer(Extension(
             oxy_app_core::seams::SubscriptionGate::billing_off(),
         ))
-        .with_state(oxy_app_core::app_state::bare_app_state())
+        .with_state(oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+        ))
 }
 
 pub async fn call(user: &AuthenticatedUser, req: Request<Body>) -> (StatusCode, Value) {

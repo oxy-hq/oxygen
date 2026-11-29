@@ -30,7 +30,7 @@ pub use ops::{
     origin_named_by_request, pin_org_subdomain_to_app_host, render_session_cookie,
     session_cookie_attributes, validate_return_to_url,
 };
-pub use token_session::{hydrate as hydrate_token_session, token_session_response};
+pub use token_session::{CallerOf, hydrate as hydrate_token_session, token_session_response};
 
 // The kiosk probe (`frontline_devices::device_status`) reports whose session
 // a request's cookie carries, decoded without re-minting it.

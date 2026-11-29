@@ -10,7 +10,7 @@ use oxy_app_core::app_state::bare_app_state;
 use tower::ServiceExt;
 
 fn app() -> axum::Router {
-    public_routes().with_state(bare_app_state())
+    public_routes().with_state(bare_app_state(oxy_server_authz::enforcer()))
 }
 
 #[tokio::test]

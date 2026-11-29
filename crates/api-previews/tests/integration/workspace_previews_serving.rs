@@ -260,7 +260,7 @@ async fn action() -> Json<Value> {
 }
 
 fn app(user: AuthenticatedUser) -> Router {
-    let state = oxy_app_core::app_state::bare_app_state();
+    let state = oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer());
     let inner = Router::new()
         .route("/probe", get(probe))
         .route("/spawn-probe", get(spawn_probe))

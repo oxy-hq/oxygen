@@ -206,6 +206,8 @@ impl Event<'_> {
                 AuditRow {
                     action: self.action,
                     org_id: org,
+                    workspace_id: None,
+                    environment: None,
                     target_type: Some(TOKEN_TARGET_TYPE.to_string()),
                     target_id: Some(self.token.id.to_string()),
                     target_label: Some(self.token.name.clone()),

@@ -41,11 +41,11 @@ use chrono::{DateTime, Duration, Utc};
 use entity::api_tokens;
 use entity::prelude::{ApiTokens, Users};
 use entity::users::{self, UserStatus};
-use oxy_app_core::custom_domain_host::CustomDomainCtx;
 use oxy_auth::token::browser_session::{self, Ticket};
 use oxy_auth::token::credential::{StoredKind, source};
 use oxy_auth::token::personal::{self, GrantSpec, NewToken};
 use oxy_authz::RoleCeiling;
+use oxy_host_dispatch::custom_domain_host::CustomDomainCtx;
 use oxy_shared::errors::OxyError;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
@@ -248,7 +248,7 @@ impl Revoked {
             oxy_auth::token::cache::invalidate_token(id);
         }
         for domain in &self.domains {
-            oxy_app_core::custom_domain_host::invalidate(domain);
+            oxy_host_dispatch::custom_domain_host::invalidate(domain);
         }
     }
 

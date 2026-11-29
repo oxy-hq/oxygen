@@ -1,4 +1,5 @@
 use super::args::ServeArgs;
+use crate::outer_service::wrap_outer_service;
 use crate::static_assets::handle_static_files;
 use axum::Router;
 use oxy::{
@@ -13,7 +14,7 @@ use std::future::IntoFuture;
 use std::net::SocketAddr;
 use tokio::signal;
 use tokio_util::sync::CancellationToken;
-use tower::{ServiceBuilder, service_fn};
+use tower::service_fn;
 use utoipa_swagger_ui::SwaggerUi;
 
 pub async fn start_server_and_web_app(
@@ -955,63 +956,6 @@ async fn create_shutdown_signal() {
     // once took down another server's Postgres and ClickHouse.
     let cleanup = docker::cleanup_owned_containers().await;
     tracing::debug!(?cleanup, "shutdown container cleanup");
-}
-
-/// The outer service stack that wraps the whole routed app, before routing.
-///
-/// Extracted from `serve` so a test can drive the real thing: assembled inline,
-/// deleting either Sentry layer left every test green while custom-app errors
-/// went to Sentry in production.
-///
-/// The order is load-bearing, outermost first:
-/// 1. `NewSentryLayer` — a hub per request, so a scope tag set for one request
-///    never lands on another's events. `/customer-apps/{*path}` and the static
-///    fallback have no hub of their own; `/api` nests one from this
-///    (`router::entry::finalize_router`) and so inherits the tag.
-/// 2. the app-environment guard (`custom_app_env_request`): which environment
-///    the request addresses, a 400 for an `X-Oxy-App-Env` it cannot honour, and
-///    the 403s for an `/api` write outside production or a cookie write from
-///    another environment's page. Before the rewrite, so it sees the `Host` and
-///    path the client sent.
-/// 3. the customer-apps host rewrite, then the org-subdomain dispatch.
-/// 4. `tag_custom_app_surface` — innermost, *after* both rewrites, so a
-///    `<org>--<slug>.customer-apps…` host, `/a/<slug>/` on an org subdomain and a
-///    plain `/customer-apps/**` all reach it as `/customer-apps/**` with the
-///    caller's host header still intact. Tags the request hub so
-///    `sentry_config::filter_event` drops everything captured under it.
-///
-/// Route classification is unchanged: no route moves, and `role_manifest.rs`
-/// still decides IdeOnly/FleetOk.
-fn wrap_outer_service(
-    main: Router,
-) -> impl tower::Service<
-    axum::extract::Request,
-    Response = axum::response::Response,
-    Error = std::convert::Infallible,
-    Future: Send + 'static,
-> + Clone
-+ Send
-+ Sync
-+ 'static {
-    ServiceBuilder::new()
-        .layer(sentry::integrations::tower::NewSentryLayer::<
-            axum::extract::Request,
-        >::new_from_top())
-        .layer(axum::middleware::from_fn_with_state(
-            std::sync::Arc::new(oxy_custom_apps::workspace_actions::PlanesWorkspaceActions)
-                as std::sync::Arc<dyn oxy_app_core::custom_app_env_request::WorkspaceActions>,
-            oxy_app_core::custom_app_env_request::environment_guard_middleware,
-        ))
-        .layer(axum::middleware::from_fn(
-            oxy_app_core::custom_apps_host_dispatch::subdomain_rewrite_middleware,
-        ))
-        .layer(axum::middleware::from_fn(
-            oxy_app_core::org_host_dispatch::org_host_dispatch_middleware,
-        ))
-        .layer(axum::middleware::from_fn(
-            oxy_telemetry::sentry_surface::tag_custom_app_surface,
-        ))
-        .service(main)
 }
 
 #[cfg(test)]

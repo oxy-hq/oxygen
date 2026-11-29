@@ -99,7 +99,7 @@ impl OrgAdmin {
     /// OAuth `state`, where `org_middleware` never ran and no guard can.
     ///
     /// `ctx` is that org resolved the way `org_middleware` resolves one
-    /// (`oxy_app_core::guards::org_context::resolve_org_context`). The decision is this guard's
+    /// (`oxy_server_authz::org_context::resolve_org_context`). The decision is this guard's
     /// own — same label, same action, same shipped check — taken through
     /// [`crate::enforce_for`], which is the call for a site holding a DB handle
     /// and the [`Caller`](crate::Caller) rather than the request's parts.

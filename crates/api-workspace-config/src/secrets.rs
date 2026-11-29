@@ -8,7 +8,7 @@ use oxy::database::client::establish_connection;
 use oxy::service::secret_manager::{
     CreateSecretParams, SecretInfo, SecretManagerService, UpdateSecretParams,
 };
-use oxy_app_core::audit::RequestActor;
+use oxy_app_core::audit::{PoolAuditSink, RequestActor};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_custom_apps::secret_audit::{ProjectSecretWrite, audit_if_app_secret};
 use oxy_server_authz::role_guards::WorkspaceAdmin;
@@ -407,7 +407,13 @@ pub async fn update_secret(
     {
         Ok(updated_secret) => {
             if rotated {
-                audit_if_app_secret(&db, &secret.name, ProjectSecretWrite::Rotated, &actor).await;
+                audit_if_app_secret(
+                    &db,
+                    &secret.name,
+                    ProjectSecretWrite::Rotated,
+                    &PoolAuditSink::request(&db, &actor),
+                )
+                .await;
             }
             Ok((
                 StatusCode::OK,
@@ -485,7 +491,13 @@ pub async fn delete_secret(
 
     match secret_manager.delete_secret(&db, &secret.name).await {
         Ok(()) => {
-            audit_if_app_secret(&db, &secret.name, ProjectSecretWrite::Deleted, &actor).await;
+            audit_if_app_secret(
+                &db,
+                &secret.name,
+                ProjectSecretWrite::Deleted,
+                &PoolAuditSink::request(&db, &actor),
+            )
+            .await;
             // A deleted secret is shared with nobody: its grants go with it, so
             // a secret recreated under the name later is not shared silently.
             // `ctx.env` already stops reading it (the row is inactive).

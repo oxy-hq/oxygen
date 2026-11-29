@@ -58,6 +58,9 @@ oxy-api-operating-graph = { path = "../api-operating-graph" }
 oxy-api-custom-apps = { path = "../api-custom-apps", default-features = false }
 oxy-custom-apps = { workspace = true }
 oxy-app-core = { workspace = true }
+# The host-dispatch layers and their state (`HostDispatch`), mounted in
+# `commands::serve::wrap_outer_service`.
+oxy-host-dispatch = { workspace = true }
 oxy-workspace-runtime = { workspace = true }
 # `serve`'s boot jobs (`commands::serve_background`): the camera-fleet loops and
 # compile-boundary maintenance, started by `serve` since decompose BL-W.

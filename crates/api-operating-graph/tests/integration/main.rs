@@ -17,4 +17,5 @@
 mod common;
 
 mod operating_graph;
+mod operating_graph_fixture;
 mod work_item_gates;

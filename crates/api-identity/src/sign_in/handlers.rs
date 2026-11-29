@@ -55,7 +55,13 @@ pub async fn get_session(
     // A session a token opened hydrates as itself — never into the fresh
     // thirty-day login minted below.
     if oxy_auth::token::browser_session::token_id_of(&jwt).is_some() {
-        return hydrate_token_session(&crate::auth_platform(), &headers, jwt).await;
+        return hydrate_token_session(
+            &crate::auth_platform(),
+            &headers,
+            jwt,
+            super::token_session_caller,
+        )
+        .await;
     }
     let key = session_key::decoding_key(&crate::auth_platform(), Purpose::Session)
         .await

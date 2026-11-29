@@ -47,7 +47,7 @@ impl UsageProbe {
     pub fn of(headers: &http::HeaderMap) -> Self {
         Self(oxy_auth::token::presents_api_token(headers).then(|| {
             (
-                oxy_app_core::forwarded::client_ip(headers),
+                oxy_shared::forwarded::client_ip(headers),
                 oxy_shared::forwarded::user_agent(headers),
             )
         }))

@@ -33,9 +33,10 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
         "defines `AuditEntry::new`; its unit tests build entries with no request",
     ),
     (
-        "custom-apps/src/write_record.rs",
+        "api-custom-apps/src/write_record_audit.rs",
         "the function host: the actor is the invocation's verified identity or the \
-         app itself (a schedule, a webhook, a queued run), not the HTTP request",
+         app itself (a schedule, a webhook, a queued run), not the HTTP request \
+         (`oxy_custom_apps::write_record`'s until depth D5)",
     ),
     (
         "app-core/src/audit/sink.rs",

@@ -73,7 +73,7 @@ const CUSTOM_APP_TARGET_PREFIXES: [&str; 2] = ["oxy::app_function", "custom_app_
 
 /// Every `custom_apps_*` module's default target contains this, whatever crate
 /// it lives in (`oxy_app::server::api::custom_apps_serve`,
-/// `oxy_app_core::custom_apps_host_dispatch`).
+/// `oxy_host_dispatch::custom_apps_host_dispatch`).
 ///
 /// **This deliberately costs us Sentry visibility into Oxy's own custom-app
 /// control plane** — publish, secrets, migrations, storage and health all live
@@ -539,7 +539,7 @@ mod tests {
             "oxy_app::server::api::custom_apps_functions::runtime",
             "oxy_app::server::api::custom_apps_serve",
             "custom_apps_serve",
-            "oxy_app_core::custom_apps_host_dispatch",
+            "oxy_host_dispatch::custom_apps_host_dispatch",
             // The serving lift: the crate name carries the marker, so the modules
             // that left `oxy-app` stay behind the barrier.
             "oxy_api_custom_apps::serve",
@@ -781,10 +781,10 @@ mod tests {
     fn the_request_guards_keep_their_sentry_lines_after_the_move() {
         for module in [
             "oxy_app_core::guards",
-            "oxy_app_core::guards::org_context",
+            "oxy_server_authz::org_context",
             "oxy_app_core::guards::subscription_guard",
-            "oxy_app_core::guards::app_scope_guard",
-            "oxy_app_core::assume",
+            "oxy_server_authz::app_scope_guard",
+            "oxy_server_authz::assume",
             // The old paths, as they classified on main.
             "oxy_app::server::api::middlewares::org_context",
             "oxy_app::server::api::middlewares::subscription_guard",
@@ -1065,7 +1065,7 @@ mod tests {
         for module in [
             "oxy_app::server::api::custom_apps_functions::runtime",
             "oxy_app::server::api::custom_apps_serve",
-            "oxy_app_core::custom_apps_host_dispatch",
+            "oxy_host_dispatch::custom_apps_host_dispatch",
             "oxy_api_custom_apps::serve",
             // The data plane's query routes, since they moved out of `oxy-app`'s
             // `projects` (2026-11-13). Their lines were shaped while they were

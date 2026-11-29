@@ -22,10 +22,10 @@
 //! extra read: the custom-app serving chain stays fully cached for them.
 
 use entity::{app_members, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::token::CredentialContext;
 use oxy_auth::types::{AuthenticatedUser, Identity};
 use oxy_auth::user::UserService;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, DbErr};
 

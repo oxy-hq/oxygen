@@ -1,0 +1,34 @@
+[package]
+name = "oxy-host-dispatch"
+version.workspace = true
+authors.workspace = true
+description = "How a request's host picks what serves it: custom-app subdomains, org subdomains, verified custom domains and the app environment a request addresses, with the gate's refusal shapes and the fleet job claim. T1 over the kernel only (internal-docs/crate-tiers.md, D5)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# The kernel: the org / app / custom-domain rows, the `PlatformDb` port the
+# lookups read through, and the custom-app vocabulary (`custom_app_environment`,
+# `origin`, `ttl_lru`, `session_cookie`).
+entity = { workspace = true }
+oxy-shared = { workspace = true }
+
+async-trait = { workspace = true }
+axum = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+urlencoding = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tower = { workspace = true, features = ["util"] }
+
+[lints]
+workspace = true

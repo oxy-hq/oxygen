@@ -16,6 +16,8 @@ chrono = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 indexmap = { workspace = true }
+# `audit_sink::AuditSink::record_best_effort` logs the write it could not make.
+tracing = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [lib]

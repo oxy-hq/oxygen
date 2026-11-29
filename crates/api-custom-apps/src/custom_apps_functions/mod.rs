@@ -26,7 +26,7 @@ mod artifact_cache;
 /// `FunctionCapabilities`. Text scans of `host.rs` and the TypeScript, so it
 /// runs whether or not the feature that compiles `host` is on.
 /// Who can reach an app — the rule `ctx.org.*` and `ctx.notify` share.
-pub use oxy_custom_apps::audience;
+pub use oxy_app_core::audience;
 /// `x-oxy-live-build` on every `/fn` answer, and `409 ClientBuildStale` for a
 /// stale page's call to a function the live build lacks.
 mod build_handshake;

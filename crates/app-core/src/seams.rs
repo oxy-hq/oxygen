@@ -20,7 +20,7 @@ use std::sync::{Arc, OnceLock};
 use agentic_runtime::worker::TaskExecutor;
 use axum::Router;
 use chrono::{DateTime, Utc};
-use oxy_server_authz::Action;
+use oxy_authz::Action;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use sea_orm::DatabaseConnection;
 use tokio::task::JoinHandle;

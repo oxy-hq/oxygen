@@ -278,7 +278,7 @@ async fn database_names(
 /// page load makes, here [`database_names`]) and its POST the write.
 fn app(user: AuthenticatedUser) -> Router {
     use oxy_workspace_runtime::request::workspace_context::workspace_middleware;
-    let state = oxy_app_core::app_state::bare_app_state();
+    let state = oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer());
     let previews = previews_tree(&state);
     let databases = get(database_names).with_state(oxy_app_core::pods::FleetState(state.clone()));
     // A write the preview refuses before any handler runs: the stub answers

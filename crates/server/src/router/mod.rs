@@ -55,7 +55,11 @@ pub use oxy_app_core::AppState;
 
 /// `oxy-app-core`'s `app_state::bare_app_state` since decompose R0
 /// (2026-11-23), re-exported so `router::bare_app_state` keeps resolving.
-pub use oxy_app_core::app_state::bare_app_state;
+/// `oxy_app_core::app_state::bare_app_state` with the one enforcer this binary
+/// wires (`oxy_server_authz::enforcer()`).
+pub fn bare_app_state() -> oxy_app_core::app_state::AppState {
+    oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer())
+}
 
 /// The cloud **flat** routes behind the `/api` auth stack, merged with the
 /// public tree: what `api_router` serves for every path outside
@@ -324,11 +328,11 @@ mod app_state_tests {
         let local = AppState {
             mode: ServeMode::Local,
             startup_cwd: std::path::PathBuf::from("/tmp"),
-            ..oxy_app_core::app_state::bare_app_state()
+            ..crate::router::bare_app_state()
         };
         let cloud = AppState {
             mode: ServeMode::Cloud,
-            ..oxy_app_core::app_state::bare_app_state()
+            ..crate::router::bare_app_state()
         };
         assert!(local.mode.is_local());
         assert!(!cloud.mode.is_local());

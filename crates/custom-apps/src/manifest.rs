@@ -12,8 +12,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use entity::{app_builds, apps};
-use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_oltp::schema::MAX_NAME_LEN;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 
