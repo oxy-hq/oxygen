@@ -50,6 +50,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use agentic_automation::SqlReview;
 use agentic_connector::DatabaseConnector;
+use airhouse::preview_sql::registry::{load_shadow, record_step};
 use airhouse::preview_sql::{
     CopyPlan, Prelude, PreviewNamespace, Rewrite, RewriteOptions, ShadowMap, ShadowState, rewrite,
 };
@@ -102,9 +103,9 @@ impl PreviewAirhouse {
         row: &entity::workspace_preview_runs::Model,
         ports: Arc<dyn PreviewAirhousePorts>,
     ) -> Result<Self, PreviewError> {
-        let ns = oxy_previews::namespace::for_preview(row)
+        let ns = PreviewNamespace::from_key(&row.preview_key)
             .map_err(|e| PreviewError::Unusable(format!("preview key: {e}")))?;
-        let shadow = registry::load_shadow(db, row.workspace_id, ns.key())
+        let shadow = load_shadow(db, row.workspace_id, ns.key())
             .await
             .map_err(|e| PreviewError::Unavailable(format!("reading the shadow map: {e}")))?;
         let opts = RewriteOptions {
@@ -169,7 +170,7 @@ impl PreviewAirhouse {
         let conn = self.connector();
         let catalog = self.opts.catalog.as_deref();
         let copies = copy_plans(conn.as_ref(), &rewrite, catalog, &replanned).await?;
-        let after = registry::record_step(
+        let after = record_step(
             &self.db,
             self.workspace_id,
             self.ns.key(),
@@ -198,7 +199,7 @@ impl PreviewAirhouse {
     /// in the third place, so the copy never replaces a table a lagging
     /// listing did not show.
     async fn rewritten(&self, sql: &str) -> Result<(ShadowMap, Rewrite, HashSet<Live>), String> {
-        let mut before = registry::load_shadow(&self.db, self.workspace_id, self.ns.key())
+        let mut before = load_shadow(&self.db, self.workspace_id, self.ns.key())
             .await
             .map_err(|e| format!("reading the preview's shadow map: {e}"))?;
         self.set_shadow(before.clone());

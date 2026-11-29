@@ -73,19 +73,3 @@ pub async fn delete<C: ConnectionTrait>(
         .await?;
     Ok(Some(row.git_sha))
 }
-
-/// Whether some live preview of this workspace is at `git_sha` — the one thing
-/// that lets the preview pin honour a revision of that commit.
-pub async fn previewed_at<C: ConnectionTrait>(
-    db: &C,
-    workspace_id: Uuid,
-    git_sha: &str,
-) -> Result<bool, DbErr> {
-    use sea_orm::PaginatorTrait;
-    Ok(Entity::find()
-        .filter(Column::WorkspaceId.eq(workspace_id))
-        .filter(Column::GitSha.eq(git_sha))
-        .count(db)
-        .await?
-        > 0)
-}

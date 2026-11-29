@@ -10,10 +10,11 @@ use uuid::Uuid;
 
 use agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND;
 
-/// The `workspace_preview_runs.kind` of a sample. Defined here, beside the
-/// queue that seeds the run; the preview platform a sample runs on
-/// (`oxy_workspace_runtime::preview_ctx::SAMPLE_KIND`) names this one.
-pub const RUN_KIND: &str = "airway_sample";
+/// The `workspace_preview_runs.kind` of a sample. The constant is
+/// `agentic_runtime::preview_sample::PREVIEW_SAMPLE_RUN_KIND`, which the
+/// preview platform a sample runs on (`oxy_workspace_runtime::preview_ctx`)
+/// names too; re-exported here, beside the queue that seeds the run.
+pub use agentic_runtime::preview_sample::PREVIEW_SAMPLE_RUN_KIND as RUN_KIND;
 
 /// The run `runs::advance` just started.
 pub struct SampleSeed<'a> {

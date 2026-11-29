@@ -581,8 +581,8 @@ pub async fn workspace_middleware(
     // A preview request (`x-oxy-preview-revision`) from staff, naming a ready
     // staging revision of this workspace, reads that revision. Every other
     // request — the IDE on the same branch included, which sends no header — is
-    // untouched. See `server::previews::pin`.
-    let (mut request, preview) = super::preview_pin::for_request(
+    // untouched. See `super::preview_pin`.
+    let (mut request, preview) = super::preview_pin_authz::for_request(
         workspace_id,
         query.branch.as_deref(),
         request,

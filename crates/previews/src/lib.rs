@@ -14,21 +14,20 @@
 //!   preview's own Airhouse schemas, registered before they are created and
 //!   dropped only when the preview created them.
 //! - [`sources`]: the sandbox companies an Airway sample may run against.
-//! - [`pin`]: which requests are served from a preview, and the headers that
-//!   say so.
 //! - [`queue`]: the preview run queue, its sweep and ceiling, the compares
 //!   and change checks it queues.
-//! - [`read_only`]: what a request pinned to a preview may still call, and
-//!   what a refusal says (P2, 2026-11-22; the axum adapter that applies it,
-//!   `check` and `refusal`, stays beside the workspace middleware in
-//!   `oxy-app`).
+//!
+//! The preview pin and the read-only table (what a request pinned to a
+//! preview may still call) were here too, from P1/P2 (2026-11-22), until
+//! depth E4 (2026-11-29) moved them to the workspace middleware that applies
+//! them: `oxy_workspace_runtime::request::{preview_pin, preview_read_only}`.
 //!
 //! It is its own crate because the preview platform (`agentic_wiring::
 //! preview_ctx`, `oxy-workspace-runtime`'s since W5) and these rows named
 //! each other: the platform builds on the registry and the DDL, and the queue
-//! named the platform's sample kind (inverted: [`queue::sample_seed::RUN_KIND`]).
-//! What stays in `oxy-app` for now: `read_only`'s axum adapter (with the
-//! workspace middleware); `airhouse_duckdb` went to `oxy-workspace-runtime`
+//! named the platform's sample kind (now `agentic_runtime::preview_sample::
+//! PREVIEW_SAMPLE_RUN_KIND`, re-exported as [`queue::sample_seed::RUN_KIND`]).
+//! `airhouse_duckdb` went to `oxy-workspace-runtime`
 //! with the preview connector, and `runtime` with the preview platform (as
 //! `preview_runtime`): `internal-docs/domain-boundaries.md`, End state.
 
@@ -36,9 +35,7 @@ pub mod ddl;
 pub mod ddl_airhouse;
 pub mod ddl_duckdb;
 pub mod namespace;
-pub mod pin;
 pub mod queue;
-pub mod read_only;
 pub mod registry;
 pub mod sources;
 pub mod store;

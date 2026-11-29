@@ -23,8 +23,9 @@ agentic-runtime = { workspace = true }
 # `connector`: the pooled `AirhouseConnector`. `admin`: the token broker, the
 # wire endpoint and `UserRole`, which `ctx.airhouse` mints its credential with.
 # `preview-sql`: the preview namespace, its rewrite and verifier
-# (`preview_airhouse`).
-airhouse = { workspace = true, features = ["connector", "admin", "preview-sql"] }
+# (`preview_airhouse`). `preview-registry`: the shadow map a preview run
+# loads and records each step in (`preview_ctx::airhouse_writes`).
+airhouse = { workspace = true, features = ["connector", "admin", "preview-sql", "preview-registry"] }
 # `metric_tree_runner`: the refresh-key cache the preagg short-circuit reads.
 agentic-semantic = { workspace = true }
 entity = { workspace = true }

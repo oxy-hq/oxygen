@@ -235,10 +235,10 @@ pub fn build_cors_layer() -> CorsLayer {
             // "Failed to fetch". Same headers the external CORS layer allows.
             header::CACHE_CONTROL,
             HeaderName::from_static("last-event-id"),
-            // Marks a workspace-preview request (`server::previews::pin`). The
+            // Marks a workspace-preview request (`oxy_workspace_runtime::request::preview_pin`). The
             // dev frontend calls the API cross-origin, so it needs a preflight
             // pass like any other non-safelisted header.
-            HeaderName::from_static(oxy_previews::pin::REQUEST_HEADER),
+            HeaderName::from_static(oxy_workspace_runtime::request::preview_pin::REQUEST_HEADER),
         ])
         // `Link` carries `rel="next"` on the paginated list endpoints
         // (`oxy_app_core::pagination`). A response header is invisible to a
@@ -263,7 +263,7 @@ pub fn build_cors_layer() -> CorsLayer {
         .expose_headers([
             header::LINK,
             HeaderName::from_static(crate::router::middlewares::request_id::REQUEST_ID_HEADER),
-            HeaderName::from_static(oxy_previews::pin::RESPONSE_HEADER),
+            HeaderName::from_static(oxy_workspace_runtime::request::preview_pin::RESPONSE_HEADER),
             HeaderName::from_static(agentic_http::routes::airway_not_servable::HEADER_ERROR_CODE),
         ])
 }

@@ -11,15 +11,18 @@
 //!   takes it.
 //! * [`factory_access`] — the Factory's route lists and the gate the
 //!   middleware applies to them. Always enforced.
-//! * [`preview_read_only`] — the axum adapter of the preview read-only guard
-//!   the middleware calls on a request pinned to a preview; the table is
-//!   `oxy_previews::read_only`.
-//! * `preview_pin` — the preview pin as the middleware applies it, with the
-//!   staff check it hands `oxy_previews::pin::for_request`.
+//! * [`preview_read_only`] — the preview read-only guard the middleware
+//!   calls on a request pinned to a preview: the table (back from
+//!   `oxy_previews::read_only` in depth E4) and its axum adapter.
+//! * [`preview_pin`] — which requests are served from a preview, and the
+//!   headers that say so (back from `oxy_previews::pin` in depth E4).
+//! * `preview_pin_authz` — the pin as the middleware applies it, with the
+//!   staff check it hands [`preview_pin::for_request`].
 
 mod authz_port;
 pub mod factory_access;
-mod preview_pin;
+pub mod preview_pin;
+mod preview_pin_authz;
 pub mod preview_read_only;
 pub mod workspace_context;
 pub mod workspace_extractor;

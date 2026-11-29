@@ -31,7 +31,11 @@ use crate::preview_ctx::PreviewPlatformContext;
 /// connection, never through a platform; an Airway sample is `TaskSpec::Custom`
 /// work that builds its own preview platform from its row
 /// (`previews::sample`), so the driver's platform never reaches it.
-const BASE_PLATFORM_KINDS: &[&str] = &["analyze", "compare", "airway_sample"];
+const BASE_PLATFORM_KINDS: &[&str] = &[
+    "analyze",
+    "compare",
+    agentic_runtime::preview_sample::PREVIEW_SAMPLE_RUN_KIND,
+];
 
 pub struct PreviewRunResolver {
     db: DatabaseConnection,

@@ -74,8 +74,9 @@ use crate::project_ctx::OxyProjectContext;
 pub(crate) use airhouse_writes::PreviewAirhouse;
 use oxy::service::secret_manager::SecretManagerService;
 pub(crate) use sample::SampleSide;
-// The sample run kind, for the platform's tests; the queue that seeds the run
-// defines it (`previews::queue::sample_seed::RUN_KIND`).
+// The sample run kind, for the platform's tests
+// (`agentic_runtime::preview_sample::PREVIEW_SAMPLE_RUN_KIND`, which the queue
+// that seeds the run re-exports).
 #[cfg(test)]
 pub(crate) use sample::SAMPLE_KIND;
 

@@ -33,9 +33,10 @@ use uuid::Uuid;
 use super::{PreviewError, PreviewPlatformContext};
 use oxy_previews::sources::{SourceRequestError, check_sandbox};
 
-/// The preview run kind a sample's platform is built for: the queue's
-/// (`previews::queue::sample_seed::RUN_KIND`), which seeds the run.
-pub(crate) const SAMPLE_KIND: &str = oxy_previews::queue::sample_seed::RUN_KIND;
+/// The preview run kind a sample's platform is built for, the one the queue
+/// seeds the run with (`agentic_runtime::preview_sample`, which
+/// `previews::queue::sample_seed::RUN_KIND` re-exports).
+pub(crate) const SAMPLE_KIND: &str = agentic_runtime::preview_sample::PREVIEW_SAMPLE_RUN_KIND;
 
 /// Where the sandbox's rotated token is written back: the workspace's own
 /// secrets table, attributed to the staffer who started the sample.

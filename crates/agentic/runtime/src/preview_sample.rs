@@ -18,6 +18,13 @@ use crate::preview_names::PREVIEW_PREFIX;
 /// `agentic_pipeline::PREVIEW_AIRWAY_SAMPLE` re-export it.
 pub const PREVIEW_AIRWAY_SAMPLE: &str = "preview_airway_sample";
 
+/// The `workspace_preview_runs.kind` of a sample. Here, at T1, so the queue
+/// that seeds the run (`oxy_previews::queue::sample_seed::RUN_KIND`, which
+/// re-exports it) and the preview platform a sample runs on
+/// (`oxy_workspace_runtime::preview_ctx`) name one constant without depending
+/// on each other (depth E4, 2026-11-29).
+pub const PREVIEW_SAMPLE_RUN_KIND: &str = "airway_sample";
+
 /// A rotate-on-use source's sandbox company, as staff registered it
 /// (`workspace_preview_sources.overrides`): identifiers and secret **names**,
 /// never a secret.

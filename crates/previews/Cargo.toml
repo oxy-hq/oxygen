@@ -22,11 +22,6 @@ agentic-runtime = { workspace = true }
 # token broker the schema DDL mints a Writer through.
 airhouse = { workspace = true, features = ["admin", "preview-registry"] }
 entity = { workspace = true }
-# `database::client::establish_connection`: the pin reads the registry;
-# `config::servability::check_pinnable`, which the pin applies.
-oxy = { workspace = true }
-# `fleet_role::pattern_matches`, which the read-only table matches routes with.
-oxy-shared = { workspace = true }
 
 async-trait = { workspace = true }
 chrono = { workspace = true }
@@ -41,7 +36,6 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-postgres = { workspace = true }
 tracing = { workspace = true }
-urlencoding = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
