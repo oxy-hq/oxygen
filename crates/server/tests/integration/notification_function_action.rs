@@ -204,7 +204,7 @@ fn state() -> AppState {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: std::sync::Arc::new(
-            oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            oxy_server::compile_dispatcher::OxyCompileDispatcherFactory,
         ),
     }
 }
@@ -224,7 +224,9 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
         // same data-plane executor production uses.
         Some(axum::Extension(std::sync::Arc::new(
             oxy_api_custom_apps::function_runtime::Runtime::new(std::sync::Arc::new(
-                oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor,
+                oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
+                    oxy_server::runtime_host::runtime_host(),
+                ),
             )),
         )
             as std::sync::Arc<

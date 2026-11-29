@@ -28,3 +28,6 @@ mod workspace_details_fields;
 // The list half of `oxy-api-tenancy`'s `org_default_workspace`, rehomed with
 // `list_workspaces` (2026-11-16) and seeded by direct rows. Its own database.
 mod workspace_list;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

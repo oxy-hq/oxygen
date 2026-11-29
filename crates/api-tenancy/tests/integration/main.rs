@@ -20,3 +20,6 @@ mod org_default_workspace;
 // `.config/nextest.toml` pins it into `serial-db`, out of `db-per-test`.
 mod org_invitations;
 mod workspace_repository_columns;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

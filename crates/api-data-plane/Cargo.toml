@@ -37,6 +37,10 @@ chrono = { workspace = true }      # a minted credential's expires_at
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `no_compiles`'s refusing `CompileDispatcher` (depth E3).
+async-trait = { workspace = true }
+# `no_compiles`, the test-only compile dispatcher factory (depth E3).
+agentic-runtime = { workspace = true }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
 oxy-workspace-runtime = { workspace = true }

@@ -23,3 +23,6 @@ mod installation_callback;
 mod installation_fixture;
 mod installation_new_url;
 mod webhook_push;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

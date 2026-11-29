@@ -15,7 +15,7 @@ pub fn compile_host() -> CompileHost {
 /// `TaskDeps` carry it, and every context's host holds it.
 pub fn compile_dispatcher()
 -> std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory> {
-    std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory)
+    std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory)
 }
 
 /// The workspace runtime's host ports, over [`compile_host`] and

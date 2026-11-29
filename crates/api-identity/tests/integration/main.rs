@@ -16,3 +16,6 @@ mod common;
 mod admin_membership_audit;
 mod admin_staff_scope;
 mod admin_users_mount;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

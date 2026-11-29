@@ -50,7 +50,7 @@ fn replica(db: &DatabaseConnection) -> Router {
     let mut state = bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_compiles::factory(),
     );
     state.agentic_state = Some(Arc::new(agentic_http::new_agentic_state(
         CancellationToken::new(),
@@ -151,9 +151,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
         .build_project_context(&oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
@@ -181,9 +179,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
         Arc::new(IdentityResolver),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     );
     let driven = resolver
@@ -208,9 +204,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
         crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     )
     .platform_for(&root, tick.clone())
@@ -277,9 +271,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
         .build_project_context(&oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the live context builds"));
@@ -288,9 +280,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
         .build_project_context(&oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
@@ -315,9 +305,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
         Arc::new(IdentityResolver),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     )
     .caller_platform(&root)
@@ -345,9 +333,7 @@ async fn a_run_with_no_recorded_caller_keeps_the_ticks_platform() {
         crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     )
     .platform_for(&root, tick.clone())
@@ -367,9 +353,7 @@ async fn a_caller_that_cannot_be_rebuilt_is_never_replaced_by_the_tick() {
         crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     );
 
@@ -443,9 +427,7 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
         Arc::new(Substitute(preview.clone())),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     )
     .platform_for(&root, tick)

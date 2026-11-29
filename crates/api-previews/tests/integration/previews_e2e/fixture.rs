@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::compile_dispatcher::OxyCompileDispatcher;
 use agentic_core::delegation::TaskOutcome;
 use agentic_pipeline::platform::CompileDispatcher;
 use axum::body::Body;
@@ -19,7 +20,6 @@ use axum::{Router, middleware};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, workspaces};
 use oxy_auth::types::AuthenticatedUser;
-use oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcher;
 use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
@@ -281,7 +281,7 @@ fn app(user: AuthenticatedUser) -> Router {
     let state = oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
+        std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
     );
     let previews = previews_tree(&state);
     let databases = get(database_names).with_state(oxy_app_core::pods::FleetState(state.clone()));
@@ -297,9 +297,7 @@ fn app(user: AuthenticatedUser) -> Router {
                 state,
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    std::sync::Arc::new(
-                        oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                    ),
+                    std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
                 ),
             ),
             workspace_middleware,

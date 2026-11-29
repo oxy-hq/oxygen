@@ -66,9 +66,7 @@ fn state(t: &Tenant) -> AppState {
         semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        compile_dispatcher: std::sync::Arc::new(
-            oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-        ),
+        compile_dispatcher: crate::no_compiles::factory(),
     }
 }
 

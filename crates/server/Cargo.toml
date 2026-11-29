@@ -74,6 +74,9 @@ oxy-compile-runtime = { workspace = true }
 entity = { workspace = true }
 chrono = { workspace = true }
 oxy-previews = { workspace = true }
+# `compile_dispatcher`: the branch worktree a staging compile reads (depth E3
+# moved the dispatcher here from `oxy-workspace-runtime`).
+oxy-git = { workspace = true }
 oxy-metric-monitoring = { workspace = true }
 aws-sdk-s3 = { workspace = true }
 oxy-billing = { workspace = true }

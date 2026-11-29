@@ -250,9 +250,7 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
         airhouse: Arc::new(DuckDbAirhouse::old(conn).unwrap()),
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         ),
     };
     let started = executor

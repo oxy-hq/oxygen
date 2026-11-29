@@ -236,3 +236,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

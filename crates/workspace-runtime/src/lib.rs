@@ -61,8 +61,10 @@
 //!
 //! - [`project_ctx`]: `OxyProjectContext`, the `ProjectContext` and
 //!   `WorkspaceContext` the agentic pipeline runs on.
-//! - [`compile_dispatcher`]: the `CompileDispatcher` a `TaskSpec::Compile`
-//!   runs through, into the compile worker.
+//! - `compile_dispatcher`: the `CompileDispatcher` a `TaskSpec::Compile`
+//!   runs through, into the compile worker. It went up to `oxy-server` in
+//!   depth step E3 (2026-11-29), which wires it into every context's
+//!   `RuntimeHost`, so this crate no longer takes `oxy-compile-runtime`.
 //! - `preagg_executor`: the `preagg_cycle` task executor. It went up to
 //!   `oxy_api_semantic::preagg_executor` in depth step E2 (2026-11-29), with
 //!   the cycle's `CycleWorkspace` on a `PreaggViews` adapter over
@@ -111,7 +113,6 @@
 
 pub mod airhouse_pool;
 pub mod app_airhouse;
-pub mod compile_dispatcher;
 pub mod connector;
 pub mod custom_apps_gates;
 pub mod driver_ctx;
@@ -144,3 +145,7 @@ mod test_support;
 pub mod thread_owner;
 pub mod typed_stream;
 pub mod workspace_cache;
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

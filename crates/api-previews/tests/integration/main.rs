@@ -47,3 +47,8 @@ mod previews_e2e;
 mod previews_from_git;
 mod workspace_previews_lifecycle;
 mod workspace_previews_serving;
+
+/// `oxy-server`'s compile dispatcher, for the tests here that drive compiles
+/// (depth E3: it left this crate for the composition root).
+#[path = "../../../server/src/compile_dispatcher.rs"]
+mod compile_dispatcher;

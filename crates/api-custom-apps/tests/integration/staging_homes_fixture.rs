@@ -21,7 +21,6 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use uuid::Uuid;
@@ -48,9 +47,7 @@ pub(crate) async fn workspace(databases: &str) -> Workspace {
         manager(root.path()).await,
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     ));
     Workspace {
@@ -151,7 +148,7 @@ pub(crate) fn host_in(
     };
     ProjectFunctionHost::new(
         project,
-        Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>,
+        crate::query_executor(),
         db,
         allowed.iter().map(|d| d.to_string()).collect(),
         project_id,

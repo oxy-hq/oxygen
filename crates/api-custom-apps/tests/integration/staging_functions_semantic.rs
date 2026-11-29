@@ -14,7 +14,6 @@ use axum::Router;
 use axum::routing::any;
 use entity::{app_builds, apps};
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
 use oxy_api_custom_apps::serve as custom_apps_serve;
 use oxy_compile::{CompileRequest, RevisionKind, compile_workspace, compiler_version};
 use oxy_workspace_runtime::request::workspace_context::PreaggCacheCtx;
@@ -219,10 +218,7 @@ fn serve_with_rollups() -> Router {
     Router::new()
         .route(
             "/customer-apps/{*path}",
-            any(custom_apps_serve::serve_dispatch)
-                .layer(axum::Extension(
-                    Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>
-                )),
+            any(custom_apps_serve::serve_dispatch).layer(axum::Extension(crate::query_executor())),
         )
         .layer(axum::Extension(preagg))
 }

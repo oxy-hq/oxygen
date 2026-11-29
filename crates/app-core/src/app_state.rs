@@ -125,20 +125,8 @@ pub fn bare_app_state(
 }
 
 #[cfg(test)]
-mod tests_support {
-    use std::sync::Arc;
-
-    use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFactory};
-
-    /// A test state's dispatcher factory: this crate's tests never run a compile.
-    pub(super) struct NoCompiles;
-
-    impl CompileDispatcherFactory for NoCompiles {
-        fn for_db(&self, _db: Arc<sea_orm::DatabaseConnection>) -> Arc<dyn CompileDispatcher> {
-            unreachable!("this crate's test states run no compiles")
-        }
-    }
-}
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;
 
 #[cfg(test)]
 mod tests {
@@ -168,7 +156,7 @@ mod tests {
             semantic_engine_cache: crate::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: std::sync::Arc::new(tests_support::NoCompiles),
+            compile_dispatcher: no_compiles::factory(),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

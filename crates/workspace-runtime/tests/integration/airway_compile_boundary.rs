@@ -230,9 +230,7 @@ pub(super) async fn worker_context_without_working_copy(
             wm,
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(
-                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
+                std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
             ),
         ),
         absent,

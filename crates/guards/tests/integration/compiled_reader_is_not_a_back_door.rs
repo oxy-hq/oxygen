@@ -82,7 +82,8 @@ const ALLOWED: &[(&str, &str)] = &[
          into `oxy-workspace-runtime`, 2026-11-22.)",
     ),
     (
-        "../workspace-runtime/src/compile_dispatcher.rs",
+        // `oxy-server`'s since depth E3 (2026-11-29), `oxy-workspace-runtime`'s before.
+        "../server/src/compile_dispatcher.rs",
         "The compile worker's `CompiledConfigReader` adapter. The worker \
          reconciles the health and pre-aggregation schedule rows from the \
          compiled config right after its own promote, and `oxy-server`'s \

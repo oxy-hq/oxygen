@@ -130,3 +130,7 @@ mod tests {
         assert_eq!(kinds, oxy_app_core::seams::HEALTH_TASK_KINDS);
     }
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

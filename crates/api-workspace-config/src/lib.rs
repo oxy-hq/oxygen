@@ -337,9 +337,7 @@ mod tests {
         let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ));
         for uri in MOUNTED {
             assert_eq!(
@@ -382,9 +380,7 @@ mod tests {
                 .with_state(oxy_app_core::app_state::bare_app_state(
                     oxy_server_authz::enforcer(),
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    std::sync::Arc::new(
-                        oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                    ),
+                    crate::no_compiles::factory(),
                 ));
             let status = router
                 .oneshot(
@@ -451,9 +447,7 @@ mod tests {
         let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ));
         for uri in PUBLIC_MOUNTED {
             assert_eq!(
@@ -469,3 +463,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

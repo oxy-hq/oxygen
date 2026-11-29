@@ -10240,7 +10240,7 @@ metric = "cognitive"
 value = 26.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/compile_dispatcher.rs"
+path = "crates/server/src/compile_dispatcher.rs"
 qualified = "OxyCompileDispatcher::dispatch"
 metric = "nargs"
 value = 8.0

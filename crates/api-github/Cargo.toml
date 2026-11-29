@@ -41,6 +41,8 @@ urlencoding = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `no_compiles`'s refusing `CompileDispatcher` (depth E3).
+async-trait = { workspace = true }
 # The compile dispatcher a test's `bare_app_state` takes (depth E3).
 oxy-workspace-runtime = { workspace = true }
 # The shared harness installs the platform port (`ProcessPlatformDb::install`)

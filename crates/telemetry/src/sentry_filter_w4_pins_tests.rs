@@ -26,6 +26,11 @@ fn the_w4_modules_keep_their_sentry_lines_after_moving_down() {
             "oxy_app::agentic_wiring::compile_dispatcher".to_string(),
             "oxy_workspace_runtime::compile_dispatcher".to_string(),
         ),
+        // Then up into the composition root in depth E3 (2026-11-29).
+        (
+            "oxy_workspace_runtime::compile_dispatcher".to_string(),
+            "oxy_server::compile_dispatcher".to_string(),
+        ),
         (
             "oxy_app::server::preagg_executor".to_string(),
             "oxy_workspace_runtime::preagg_executor".to_string(),

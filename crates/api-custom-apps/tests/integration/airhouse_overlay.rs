@@ -125,9 +125,7 @@ async fn demo_project() -> (Arc<OxyProjectContext>, tempfile::TempDir) {
             manager,
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(
-                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
+                crate::no_compiles::factory(),
             ),
         )),
         root,

@@ -12,3 +12,6 @@ mod common;
 
 mod admin_mount;
 mod leases;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

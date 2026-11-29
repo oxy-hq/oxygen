@@ -159,9 +159,7 @@ pub(crate) async fn run_spec(db: &DatabaseConnection, spec: TaskSpec) -> TaskOut
     let executor = AppFunctionTaskExecutor {
         db: db.clone(),
         preagg: Default::default(),
-        executor: std::sync::Arc::new(
-            oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor,
-        ),
+        executor: crate::query_executor(),
     };
     let id = Uuid::new_v4().to_string();
     let assignment = TaskAssignment {

@@ -535,9 +535,7 @@ async fn a_queued_task_for_staging_is_refused_not_run() {
     let executor = AppFunctionTaskExecutor {
         db: t.db.clone(),
         preagg: Default::default(),
-        executor: std::sync::Arc::new(
-            oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor,
-        ),
+        executor: crate::query_executor(),
     };
     let assignment = TaskAssignment {
         task_id: "t1".into(),

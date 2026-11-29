@@ -94,7 +94,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                     // The worker's own composition root: the shared data-plane
                     // query executor, as a trait object, so the function module
                     // never imports `data_plane::query`.
-                    executor: Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>,
+                    executor: query_executor(),
                 })
             },
         },
@@ -251,7 +251,15 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
 /// behalf (a notification's function action).
 pub(crate) fn function_runtime() -> Arc<dyn FunctionRuntime> {
     Arc::new(oxy_api_custom_apps::function_runtime::Runtime::new(
-        Arc::new(DataPlaneQueryExecutor),
+        query_executor(),
+    ))
+}
+
+/// The shared data-plane query executor, as the trait object the function
+/// module takes, its contexts carrying this binary's host ports (depth E3).
+fn query_executor() -> Arc<dyn FunctionQueryExecutor> {
+    Arc::new(DataPlaneQueryExecutor::new(
+        crate::runtime_host::runtime_host(),
     ))
 }
 
@@ -483,8 +491,7 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx) -> Router {
                     // Inject the function query executor (the shared data plane)
                     // so `custom_apps_functions` runs `ctx.query` through the
                     // trait without importing `data_plane::query`.
-                    .layer(axum::Extension(std::sync::Arc::new(DataPlaneQueryExecutor)
-                        as std::sync::Arc<dyn FunctionQueryExecutor>))
+                    .layer(axum::Extension(query_executor()))
                     // Inject the Layer-1 preagg cache the API router owns, so a
                     // function's `ctx.semantic` compiles through the same
                     // rollup-aware path as `/api/projects/{id}/semantic-query`.

@@ -264,17 +264,25 @@ impl EventHandler for EvalEventsHandler {
     }
 }
 
+/// A working copy and the host ports a context built over it carries: what
+/// `oxy test` evaluates against. The host is `oxy-server`'s, handed down
+/// through [`crate::run`] (depth E3).
+pub type LocalWorkspace = (
+    WorkspaceManager<WorkingCopy>,
+    oxy_workspace_runtime::runtime_host::RuntimeHost,
+);
+
 pub async fn run_eval<P: AsRef<Path>, H: EventHandler + Send + 'static>(
-    workspace_manager: WorkspaceManager<WorkingCopy>,
+    workspace: LocalWorkspace,
     path: P,
     index: Option<usize>,
     event_handler: H,
 ) -> Result<Vec<EvalResult>, OxyError> {
-    run_eval_with_tag(workspace_manager, path, index, None, event_handler).await
+    run_eval_with_tag(workspace, path, index, None, event_handler).await
 }
 
 pub async fn run_eval_with_tag<P: AsRef<Path>, H: EventHandler + Send + 'static>(
-    workspace_manager: WorkspaceManager<WorkingCopy>,
+    workspace: LocalWorkspace,
     path: P,
     index: Option<usize>,
     tag: Option<String>,
@@ -287,14 +295,14 @@ pub async fn run_eval_with_tag<P: AsRef<Path>, H: EventHandler + Send + 'static>
         regrade_from: None,
         test: None,
     };
-    launch_eval(workspace_manager, input, event_handler).await
+    launch_eval(workspace, input, event_handler).await
 }
 
 /// Grade the outputs a previous run of `path` recorded in `results` (its
 /// `--output-json` file) with the test file's current grader; the agent is
 /// not run.
 pub async fn regrade_eval<P: AsRef<Path>, H: EventHandler + Send + 'static>(
-    workspace_manager: WorkspaceManager<WorkingCopy>,
+    workspace: LocalWorkspace,
     path: P,
     results: &Path,
     event_handler: H,
@@ -308,16 +316,16 @@ pub async fn regrade_eval<P: AsRef<Path>, H: EventHandler + Send + 'static>(
         )),
         test: None,
     };
-    launch_eval(workspace_manager, input, event_handler).await
+    launch_eval(workspace, input, event_handler).await
 }
 
 async fn launch_eval<H: EventHandler + Send + 'static>(
-    workspace_manager: WorkspaceManager<WorkingCopy>,
+    (workspace_manager, host): LocalWorkspace,
     input: EvalInput,
     event_handler: H,
 ) -> Result<Vec<EvalResult>, OxyError> {
     let result = EvalLauncher::new()
-        .with_workspace(workspace_manager)
+        .with_workspace(workspace_manager, host)
         .await?
         .launch(input, event_handler)
         .await;

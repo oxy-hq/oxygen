@@ -25,6 +25,7 @@
 
 use std::sync::Arc;
 
+use crate::compile_dispatcher::OxyCompileDispatcher;
 use agentic_core::delegation::TaskOutcome;
 use agentic_pipeline::platform::CompileDispatcher;
 use agentic_runtime::coordinator::{COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
@@ -33,7 +34,6 @@ use oxy::workspace_fs_probe::{leaks, process_owns_workspace_files, reset_leaks};
 use oxy_app_core::pods::role_manifest::{init_process_role_from_env, process_can_compile};
 use oxy_compile::RevisionKind;
 use oxy_compile_runtime::git as compile_git;
-use oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcher;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,

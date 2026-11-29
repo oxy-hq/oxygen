@@ -24,7 +24,6 @@ use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_publish::{
     PublishError, PublishTarget, publish, publish_handler, publish_to,
 };
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
 use oxy_auth::middleware::{AuthState, auth_middleware};
 use oxy_auth::token::SandboxAgent;
 use serde_json::Value;
@@ -154,7 +153,7 @@ async fn call_unfenced(agent: &Agent, environment: Option<&str>) -> StatusCode {
         uri.parse().expect("a uri"),
         headers,
         axum::body::Bytes::from_static(b"{}"),
-        Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>,
+        crate::query_executor(),
         Default::default(),
     )
     .await

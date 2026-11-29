@@ -13,3 +13,6 @@ mod common;
 // Rehomed from `oxy-api-custom-apps`' `env_schedules_tenant` with the schedule
 // handlers it drives: a surface may not depend on another, not even for tests.
 mod tenant_schedules;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

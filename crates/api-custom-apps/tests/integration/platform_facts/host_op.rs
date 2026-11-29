@@ -18,7 +18,6 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
 use oxy_app_core::internal_orgs::INTERNAL_ORGS_ENV;
 use oxy_app_core::operating_graph::reach::Reach;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
@@ -166,7 +165,7 @@ fn staging_host(
     };
     into_arc(ProjectFunctionHost::new(
         project,
-        Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>,
+        crate::query_executor(),
         db.clone(),
         Vec::new(),
         Uuid::new_v4(),

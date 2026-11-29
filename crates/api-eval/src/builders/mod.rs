@@ -130,19 +130,14 @@ impl EvalLauncher {
     pub async fn with_workspace(
         mut self,
         workspace: WorkspaceManager<WorkingCopy>,
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost,
     ) -> Result<Self, OxyError> {
-        // `oxy test` on a working copy: no server wiring to take the host
-        // from, so this crate names the compile runtime's lazy compile, the
-        // one implementation `oxy-server` wires everywhere (depth E3).
+        // `oxy test` on a working copy: the host is `oxy-server`'s, handed
+        // down through `oxy_api_eval::run` (depth E3).
         self.eval_run = Some(EvalRun {
             workspace,
             project: None,
-            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(
-                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
-            ),
+            host,
             source: Source {
                 parent_id: None,
                 id: "eval".to_string(),

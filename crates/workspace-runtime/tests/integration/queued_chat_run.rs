@@ -51,9 +51,7 @@ static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host::RuntimeHos
     std::sync::LazyLock::new(|| {
         oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         )
     });
 
@@ -151,9 +149,7 @@ fn executor(db: &DatabaseConnection) -> ChatRunExecutor {
         db: db.clone(),
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         ),
     }
 }

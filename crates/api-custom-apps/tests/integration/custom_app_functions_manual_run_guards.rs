@@ -186,7 +186,7 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
 #[test]
 fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     let server = code("crates/server/src/custom_apps_seams.rs");
-    let executor = ".layer(axum::Extension(std::sync::Arc::new(DataPlaneQueryExecutor)asstd::sync::Arc<dynFunctionQueryExecutor>))";
+    let executor = ".layer(axum::Extension(query_executor()))";
     let production = format!(
         ".route(\"/customer-apps/{{*path}}\",any(custom_apps_serve::serve_dispatch).layer(ServiceBuilder::new().layer(axum::extract::DefaultBodyLimit::max(32*1024*1024)).layer(custom_app_compression()).layer(axum::middleware::from_fn(oxy_telemetry::http_trace::record_error_body)){executor}.layer(axum::Extension(preagg_ctx))))"
     );
@@ -198,6 +198,12 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
          functions fixture's `serve_router` copies the executor extension and leaves the others \
          off by name; re-check that each omission still holds for what the end-to-end tests \
          send, then update both sides."
+    );
+    assert!(
+        fn_body(&server, "query_executor")
+            .contains("DataPlaneQueryExecutor::new(crate::runtime_host::runtime_host())"),
+        "`custom_apps_seams::query_executor` no longer builds the `DataPlaneQueryExecutor` over \
+         the binary's own `RuntimeHost` (depth E3)"
     );
     let main = code("crates/server/src/lib.rs");
     assert!(
@@ -219,7 +225,7 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     let copy = code("crates/api-custom-apps/tests/integration/custom_app_functions_fixture.rs");
     assert!(
         fn_body(&copy, "serve_router").contains(
-            ".route(\"/customer-apps/{*path}\",any(custom_apps_serve::serve_dispatch).layer(axum::Extension(Arc::new(DataPlaneQueryExecutor)asArc<dynFunctionQueryExecutor>)))"
+            ".route(\"/customer-apps/{*path}\",any(custom_apps_serve::serve_dispatch).layer(axum::Extension(crate::query_executor())))"
         ),
         "the functions fixture's `serve_router` no longer mounts `serve_dispatch` on \
          `/customer-apps/{{*path}}` with the `DataPlaneQueryExecutor` extension production \

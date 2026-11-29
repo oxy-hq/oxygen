@@ -20,7 +20,7 @@ agentic-core = { workspace = true }
 agentic-llm = { workspace = true }
 # `ThreadOwnerLookup` and `AnalyticsMetricSink`, the ports the two adapters fill.
 agentic-pipeline = { workspace = true }
-# `compile_dispatcher`: the worker's `ExecutingTask` and `TaskExecutor`.
+# `memory_merge_executor`: the worker's `ExecutingTask` and `TaskExecutor`.
 # `workspace_host`: the `WorkspaceHost` piece, `ContextRoot`,
 # `WorkspaceReadError`; `step_review` and `preview_names`.
 agentic-runtime = { workspace = true }
@@ -49,12 +49,9 @@ oxy-authz = { workspace = true }
 oxy-auth = { workspace = true }
 # `blob_store`: the runtime-artifact S3 mirror.
 oxy-compile = { workspace = true }
-# `scan_source`: a scan miss enqueues the lazy compile (`reconcile::enqueue`),
-# and so does `semantic_boundary` on a diskless replica.
-oxy-compile-runtime = { workspace = true }
 # `project_ctx`: the React runtime flag an agent run reads.
 oxy-feature-flags = { workspace = true }
-# `compile_dispatcher`: the branch worktree a staging compile reads.
+# `request::workspace_context`: a detached-HEAD branch label is refused.
 oxy-git = { workspace = true }
 # `metric_tree_*`: the semantic engine, the layer and the metric-tree ops, and
 # the `MetricTreeRunner` and `AnomalyStore` ports it fills.
@@ -65,9 +62,7 @@ oxy-observability = { workspace = true }
 # `resolver`: the read-only analyst connection a `type: oltp` database
 # translates to (`connector`).
 oxy-oltp = { workspace = true }
-# The change check the compile worker queues after a staging compile
-# (`compile_dispatcher`), until depth E3 moves that adapter to oxy-server and
-# E4's last PR drops this; and the registry, DDL and sources guard this
+# The registry, DDL and sources guard this
 # crate's own tests' preview Airhouse stand-in (`test_airhouse`) runs.
 oxy-previews = { workspace = true }
 # `metric_tree_exec`: the metric tree a projection validates against.
@@ -112,6 +107,11 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (depth E3): `src/` reaches the lazy compile and the compile
+# dispatcher through `RuntimeHost`, which `oxy-server` fills. The tests build
+# the real host, and the ones that drive compiles `#[path]`-include
+# `oxy-server`'s `compile_dispatcher.rs`.
+oxy-compile-runtime = { workspace = true }
 # `metric_tree_runner`'s preagg-read test writes its parquet fixture, and
 # `test_airhouse` (this crate's preview Airhouse stand-in) runs on it.
 duckdb = { workspace = true }

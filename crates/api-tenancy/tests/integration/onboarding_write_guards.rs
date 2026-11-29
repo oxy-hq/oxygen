@@ -198,7 +198,7 @@ fn app(who: &Who) -> Router {
     let state = bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_compiles::factory(),
     );
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
         middleware::from_fn_with_state(
@@ -206,9 +206,7 @@ fn app(who: &Who) -> Router {
                 state.clone(),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    std::sync::Arc::new(
-                        oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                    ),
+                    crate::no_compiles::factory(),
                 ),
             ),
             workspace_middleware,

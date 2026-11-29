@@ -3,3 +3,6 @@
 //! `mod`.
 
 mod admin_mount;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

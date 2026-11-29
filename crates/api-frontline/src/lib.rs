@@ -292,9 +292,7 @@ mod tests {
         let state = oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         );
         let public = public_routes().with_state(state.clone());
         let org = Router::new()
@@ -378,3 +376,7 @@ mod tests {
         (public.into_iter().collect(), org)
     }
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

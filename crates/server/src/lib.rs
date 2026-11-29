@@ -36,6 +36,7 @@ mod catalog_tests;
 // `cli` in decompose CLI (2026-11-25).
 pub mod cli;
 mod commands;
+pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_seams;
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'

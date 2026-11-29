@@ -32,7 +32,6 @@ use oxy_api_custom_apps::custom_apps_functions::host::{
 use oxy_api_custom_apps::custom_apps_functions::runtime::{EventCause, FunctionHost};
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::catalog::EventCatalog;
 use oxy_custom_apps::events::{event_id, jsonb_text_len, qualified_type};
@@ -372,7 +371,7 @@ impl Publisher {
         into_arc(
             ProjectFunctionHost::new(
                 project.ctx(),
-                Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>,
+                crate::query_executor(),
                 self.t.db.clone(),
                 Vec::new(),
                 self.workspace,

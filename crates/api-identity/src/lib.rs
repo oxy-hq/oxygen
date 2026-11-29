@@ -522,3 +522,7 @@ pub(crate) fn auth_platform() -> oxy_auth::ports::AuthPlatform {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

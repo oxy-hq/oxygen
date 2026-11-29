@@ -15,6 +15,6 @@ pub(crate) async fn test_db() -> Option<sea_orm::DatabaseConnection> {
 pub(crate) fn host() -> crate::runtime_host::RuntimeHost {
     crate::runtime_host::RuntimeHost::new(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_compiles::factory(),
     )
 }

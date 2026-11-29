@@ -162,7 +162,7 @@ mod tests {
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+                crate::compile_dispatcher::OxyCompileDispatcherFactory,
             ),
         }
     }

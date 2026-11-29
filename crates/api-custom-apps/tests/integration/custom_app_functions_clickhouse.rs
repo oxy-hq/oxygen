@@ -140,9 +140,7 @@ async fn rows_in(source: &Path, table: &str) -> Vec<(String, i64)> {
         manager,
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     )
     .build_connector_for("ch")

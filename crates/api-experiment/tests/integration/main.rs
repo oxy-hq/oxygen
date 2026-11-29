@@ -37,3 +37,6 @@ mod fixture_layer;
 mod simulation_lifecycle;
 mod simulation_router;
 mod simulation_routes;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

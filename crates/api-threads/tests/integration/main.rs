@@ -19,3 +19,6 @@ mod chat_org_standing;
 // Rehomed from `oxy-app`'s `authz` group with the thread handlers it drives
 // (2026-11-16). In-process: no database, fully parallel.
 mod thread_role_guards;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

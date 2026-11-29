@@ -20,8 +20,8 @@
 
 use std::time::Duration;
 
+use crate::compile_dispatcher::OxyCompiledConfigReader;
 use chrono::{DateTime, FixedOffset, Utc};
-use oxy_workspace_runtime::compile_dispatcher::OxyCompiledConfigReader;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

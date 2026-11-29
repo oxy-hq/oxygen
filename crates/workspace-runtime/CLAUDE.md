@@ -39,9 +39,12 @@ request.extensions_mut().insert(platform);
 ```
 
 `host` is the required [`RuntimeHost`](src/runtime_host.rs): the ports this crate
-asks through but does not implement (today the compile runtime's lazy compile).
-`oxy-server` builds it; an API crate takes it from `AppState::compile_host` and
-passes it in; this crate never reads `AppState` for it (depth E3).
+asks through but does not implement. Today that is the compile runtime's lazy
+compile (`CompileHost`) and the compile dispatcher factory
+(`CompileDispatcherFactory`, which `compile_dispatcher()` resolves per database).
+`oxy-server` builds it. An API crate takes the pieces from `AppState`
+(`compile_host`, `compile_dispatcher`) and passes them in. This crate never reads
+`AppState` for them (depth E3).
 
 HTTP handlers in `agentic-http` extract `Extension<Arc<dyn PlatformContext>>`.
 They never see `oxy::*` types.
@@ -51,8 +54,11 @@ They never see `oxy::*` types.
 - **Production adapters live here.** This is the only crate that holds both
   `oxy::*` types and implementations of the agentic port traits
   (`ProjectContext`, `WorkspaceContext`, `ThreadOwnerLookup`,
-  `CompileDispatcher`, `MetricTreeRunner`). Do not add adapters in other
-  crates. Other crates may construct `OxyProjectContext`. Test doubles and
+  `MetricTreeRunner`). Do not add adapters in other crates. The one exception
+  is the compile worker's: `OxyCompileDispatcher`, its factory and
+  `OxyCompiledConfigReader` live in `crates/server/src/compile_dispatcher.rs`
+  (depth E3), because they need `oxy-compile-runtime`, which this crate no
+  longer depends on. They reach this crate through `RuntimeHost`. Other crates may construct `OxyProjectContext`. Test doubles and
   no-op stubs are fine anywhere. An example is the `NoThreadOwner` in
   `oxy-server`'s `route_declarations()`, which builds a router only to read
   its route roles.

@@ -22,3 +22,6 @@ mod world_model_diskless;
 // it drives `toast_webhook::load_toast_config`, which `oxy-app` can no longer
 // name. A top-level file, so `oxy-app`'s `shared_db_registry` scan sees it.
 mod toast_webhook_compile_boundary;
+
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

@@ -107,12 +107,21 @@ pub enum Command {
 
 /// Run `oxy dev test …`. The error propagates to the shim, as it did from
 /// `oxy-app`'s dispatcher, which prints it and exits 1.
-pub async fn run(command: Command) -> Result<(), Box<dyn std::error::Error>> {
+///
+/// `host` is the host ports the eval's project contexts carry: `oxy-server`'s.
+pub async fn run(
+    command: Command,
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+) -> Result<(), Box<dyn std::error::Error>> {
     match command {
         Command::Test(test_args) => {
             oxy_telemetry::sentry_config::add_operation_context("test", test_args.file.as_deref());
-            test_command::handle_test_command(test_args).await?;
+            test_command::handle_test_command(test_args, host).await?;
         }
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

@@ -15,7 +15,6 @@ use axum::routing::{any, get};
 use entity::org_members::OrgRole;
 use entity::organizations;
 use entity::users::{self, UserStatus};
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
 use oxy_api_custom_apps::{logs as custom_apps_logs, serve as custom_apps_serve};
 use oxy_app_core::function_seam::FunctionQueryExecutor;
 use sea_orm::sea_query::Expr;
@@ -31,10 +30,12 @@ use super::{Fixture, call, fixture, minted_pat};
 fn function_surface() -> Router {
     Router::new().route(
         "/customer-apps/{*path}",
-        any(custom_apps_serve::serve_dispatch)
-            .layer(axum::Extension(
-                Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>
-            )),
+        any(custom_apps_serve::serve_dispatch).layer(axum::Extension(Arc::new(
+            oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
+                oxy_server::runtime_host::runtime_host(),
+            ),
+        )
+            as Arc<dyn FunctionQueryExecutor>)),
     )
 }
 

@@ -423,9 +423,7 @@ mod tests {
         let state = oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         );
         for (tree, router) in [
             ("workspace", workspace_routes().with_state(state.clone())),
@@ -501,9 +499,7 @@ mod tests {
         let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ));
         for decl in public_route_roles() {
             let uri = decl
@@ -554,3 +550,7 @@ pub fn background() -> Vec<BackgroundSeam> {
         },
     }]
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

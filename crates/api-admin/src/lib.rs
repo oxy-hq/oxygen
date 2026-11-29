@@ -186,3 +186,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

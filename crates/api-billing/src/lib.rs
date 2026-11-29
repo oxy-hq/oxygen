@@ -273,9 +273,7 @@ mod tests {
                     .with_state(oxy_app_core::app_state::bare_app_state(
                         oxy_server_authz::enforcer(),
                         oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                        std::sync::Arc::new(
-                            oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                        ),
+                        crate::no_compiles::factory(),
                     ));
             for (j, set) in paths.iter().enumerate() {
                 let want = if i == j {
@@ -316,9 +314,7 @@ mod tests {
             .with_state(oxy_app_core::app_state::bare_app_state(
                 oxy_server_authz::enforcer(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(
-                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
+                crate::no_compiles::factory(),
             ));
         for path in [
             "/billing",
@@ -352,9 +348,7 @@ mod tests {
         let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ));
         for path in [
             "/orgs/not-a-uuid/billing",
@@ -420,9 +414,7 @@ mod tests {
         let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ));
         assert_eq!(
             trace(&router, "/webhooks/stripe").await,
@@ -442,3 +434,7 @@ mod tests {
         assert_eq!(ticks, vec![("usage_report", TickPass::EveryLoop)]);
     }
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

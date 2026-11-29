@@ -106,9 +106,7 @@ fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
         db: db.clone(),
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     }
 }
@@ -166,9 +164,7 @@ async fn a_queued_ask_is_prepared_as_the_caller_who_asked() {
         &run,
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ),
     )
     .await
@@ -456,7 +452,7 @@ async fn a_spec_of_another_kind_is_refused() {
 fn caller_resolver(db: &DatabaseConnection) -> Arc<CallerRunResolver> {
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_compiles::factory(),
     );
     Arc::new(CallerRunResolver::new(
         db.clone(),

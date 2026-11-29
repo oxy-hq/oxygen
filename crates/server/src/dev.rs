@@ -51,7 +51,9 @@ pub async fn run(group: DevGroup, seams: SurfaceSeams) -> RunResult {
             Ok(())
         }
         DevCommand::App(command) => crate::cli::run_dev(command).await,
-        DevCommand::Eval(command) => oxy_api_eval::run(command).await,
+        DevCommand::Eval(command) => {
+            oxy_api_eval::run(command, crate::runtime_host::runtime_host()).await
+        }
     }
 }
 

@@ -44,9 +44,7 @@ async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<dyn PlatformContext> {
             manager,
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(
-                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
+                std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
             ),
         )
         .with_db(Arc::new(fx.db.clone())),
@@ -63,9 +61,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         ),
     );
     let mut registry = CustomTaskRegistry::new();

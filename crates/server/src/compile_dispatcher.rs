@@ -87,7 +87,7 @@ impl CompiledConfigReader for OxyCompiledConfigReader {
 }
 
 /// The [`agentic_runtime::compile_dispatch::CompileDispatcherFactory`] the
-/// composition root wires into every [`crate::runtime_host::RuntimeHost`]: an
+/// composition root wires into every [`oxy_workspace_runtime::runtime_host::RuntimeHost`]: an
 /// [`OxyCompileDispatcher`] over the context's database.
 pub struct OxyCompileDispatcherFactory;
 

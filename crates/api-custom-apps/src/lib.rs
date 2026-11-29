@@ -927,3 +927,7 @@ mod test_support {
         oxy_test_utils::db::test_db::<agentic_runtime::migration::RuntimeMigrator>().await
     }
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

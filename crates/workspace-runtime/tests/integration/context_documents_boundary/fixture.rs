@@ -146,9 +146,7 @@ pub(super) async fn context(ws_id: Uuid, root: &Path, revision: Option<Uuid>) ->
         manager,
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         ),
     )
 }

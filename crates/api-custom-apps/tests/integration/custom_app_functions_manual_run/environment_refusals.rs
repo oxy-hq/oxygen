@@ -207,9 +207,7 @@ async fn a_queued_task_naming_staging_for_a_function_that_is_not_a_check_is_refu
     let executor = AppFunctionTaskExecutor {
         db: t.db.clone(),
         preagg: Default::default(),
-        executor: std::sync::Arc::new(
-            oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor,
-        ),
+        executor: crate::query_executor(),
     };
     for function in ["plain", "was-a-check"] {
         let assignment = TaskAssignment {

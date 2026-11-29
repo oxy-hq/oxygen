@@ -261,9 +261,7 @@ mod tests {
         let _: Router<()> = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
+            crate::no_compiles::factory(),
         ));
     }
 
@@ -286,9 +284,7 @@ mod tests {
             .with_state(oxy_app_core::app_state::bare_app_state(
                 oxy_server_authz::enforcer(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(
-                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
+                crate::no_compiles::factory(),
             ));
         let ws = uuid::Uuid::nil();
         let id = uuid::Uuid::nil();
@@ -353,3 +349,7 @@ mod tests {
         assert_eq!(global_ticks()[0].name, "experiment_tick");
     }
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;

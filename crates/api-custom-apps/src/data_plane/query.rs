@@ -423,7 +423,17 @@ pub(crate) async fn execute_function_query(
 /// scheduled-function worker) and handed to the function runtime as a trait
 /// object, so the runtime never imports this module. See
 /// `oxy_app_core::function_seam::FunctionQueryExecutor`.
-pub struct DataPlaneQueryExecutor;
+pub struct DataPlaneQueryExecutor {
+    /// The host ports every project context it builds carries.
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+}
+
+impl DataPlaneQueryExecutor {
+    /// An executor whose contexts carry `host` (`oxy-server` passes its own).
+    pub fn new(host: oxy_workspace_runtime::runtime_host::RuntimeHost) -> Self {
+        Self { host }
+    }
+}
 
 #[async_trait::async_trait]
 impl FunctionQueryExecutor for DataPlaneQueryExecutor {
@@ -444,17 +454,8 @@ impl FunctionQueryExecutor for DataPlaneQueryExecutor {
         role: Option<entity::workspace_members::WorkspaceRole>,
     ) -> Result<Arc<dyn FunctionProjectContext>, ()> {
         // The row the caller already read stands in for the revision lookup.
-        // A unit executor holds no state, so it names the compile runtime's
-        // lazy compile itself: this crate already depends on it, and it is the
-        // one implementation `oxy-server` wires everywhere else (depth E3).
-        let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(
-                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-            ),
-        );
         oxy_workspace_runtime::custom_apps_gates::build_project_context_with_fresh_workspace(
-            workspace, user_id, project_id, role, &host,
+            workspace, user_id, project_id, role, &self.host,
         )
         .await
         .map(|ctx| Arc::new(ctx) as Arc<dyn FunctionProjectContext>)

@@ -20,7 +20,6 @@ use oxy_api_custom_apps::custom_apps_functions::host::{
 use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_api_custom_apps::custom_apps_storage::{RetentionPolicy, Silo, get_upload_url};
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
@@ -137,7 +136,7 @@ impl Rig {
         };
         into_arc(ProjectFunctionHost::new(
             self.workspace.ctx(),
-            Arc::new(DataPlaneQueryExecutor) as Arc<dyn FunctionQueryExecutor>,
+            crate::query_executor(),
             self.db.clone(),
             Vec::new(),
             self.project_id,

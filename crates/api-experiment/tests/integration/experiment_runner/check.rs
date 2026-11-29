@@ -511,9 +511,7 @@ async fn a_check_that_cannot_run_says_so_on_the_run_and_keeps_what_was_recorded(
             switch_at("2026-03-04"),
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(
-                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                ),
+                crate::no_compiles::factory(),
             ),
         )
         .await

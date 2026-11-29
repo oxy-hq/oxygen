@@ -123,3 +123,8 @@ mod run_routes_workspace_scope;
 mod semantic_scan_from_memory;
 mod worker_ctx_follows_promote;
 mod workspace_repo_facts;
+
+/// `oxy-server`'s compile dispatcher, for the tests here that drive compiles
+/// (depth E3: it left this crate for the composition root).
+#[path = "../../../server/src/compile_dispatcher.rs"]
+mod compile_dispatcher;

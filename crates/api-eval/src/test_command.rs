@@ -78,7 +78,10 @@ pub struct TestArgs {
     regrade: Option<PathBuf>,
 }
 
-pub async fn handle_test_command(test_args: TestArgs) -> Result<(), OxyError> {
+pub async fn handle_test_command(
+    test_args: TestArgs,
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+) -> Result<(), OxyError> {
     validate_args(&test_args)?;
 
     let workspace_path = resolve_local_workspace_path()?;
@@ -98,19 +101,14 @@ pub async fn handle_test_command(test_args: TestArgs) -> Result<(), OxyError> {
         None => None,
     };
 
+    let workspace = (workspace_manager, host);
     let token_stats: SharedTokenStats = Arc::new(Mutex::new(TokenStats::default()));
     let start_time = std::time::Instant::now();
 
     let mut all_results = Vec::new();
     for file_path in &file_paths {
-        let results = run_one_file(
-            &workspace_manager,
-            file_path,
-            &test_args,
-            case_index,
-            &token_stats,
-        )
-        .await?;
+        let results =
+            run_one_file(&workspace, file_path, &test_args, case_index, &token_stats).await?;
         all_results.extend(results);
     }
 
@@ -281,7 +279,7 @@ fn case_label(name: Option<&str>, prompt: &str) -> String {
 }
 
 async fn run_one_file(
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace: &crate::service::LocalWorkspace,
     file_path: &Path,
     test_args: &TestArgs,
     case_index: Option<usize>,
@@ -293,17 +291,17 @@ async fn run_one_file(
         .unwrap_or_else(|| file_path.to_string_lossy().to_string());
 
     let (case_labels, runs_per_case) =
-        collect_case_info(workspace_manager, file_path, test_args, case_index).await;
+        collect_case_info(&workspace.0, file_path, test_args, case_index).await;
 
     let handler = EvalEventsHandler::new(test_args.quiet, Arc::clone(token_stats))
         .with_test_label(file_name.clone())
         .with_case_info(case_labels, runs_per_case);
 
     let mut results = match test_args.regrade.as_deref() {
-        Some(saved) => regrade_eval(workspace_manager.clone(), file_path, saved, handler).await?,
+        Some(saved) => regrade_eval(workspace.clone(), file_path, saved, handler).await?,
         None => {
             run_eval_with_tag(
-                workspace_manager.clone(),
+                workspace.clone(),
                 file_path,
                 case_index,
                 test_args.tag.clone(),

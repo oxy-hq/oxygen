@@ -263,7 +263,7 @@ fn app(user: AuthenticatedUser) -> Router {
     let state = oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
+        std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
     );
     let inner = Router::new()
         .route("/probe", get(probe))
@@ -276,9 +276,7 @@ fn app(user: AuthenticatedUser) -> Router {
                 state,
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    std::sync::Arc::new(
-                        oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
-                    ),
+                    std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
                 ),
             ),
             workspace_middleware,
