@@ -6,7 +6,7 @@
 //! run. This host always answers, so the pipeline never falls back to the
 //! context root on disk: on a fleet pod that root holds no agents.
 
-use agentic_automation::WorkspaceReadError;
+use agentic_runtime::workspace_host::WorkspaceReadError;
 use oxy::config::{AgentRef, ArtifactError};
 
 use super::OxyProjectContext;

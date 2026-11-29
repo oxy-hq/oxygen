@@ -1,7 +1,7 @@
 //! [`MonitorScanPort`] implementation for [`OxyProjectContext`].
 
-use agentic_automation::WorkspaceContext;
 use agentic_pipeline::platform::{MonitorScanPort, ProjectContext};
+use agentic_runtime::workspace_host::WorkspaceHost;
 use async_trait::async_trait;
 
 use super::OxyProjectContext;

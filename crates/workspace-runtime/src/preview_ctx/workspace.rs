@@ -1,14 +1,17 @@
-//! [`WorkspaceContext`] for [`PreviewPlatformContext`]: reads from the staging
-//! revision, writes held. Every method is stated.
+//! The three pieces of `agentic_automation::WorkspaceContext` for
+//! [`PreviewPlatformContext`] ([`ConnectorProvider`], [`SemanticWorkspace`],
+//! [`WorkspaceHost`]): reads from the staging revision, writes held. Every
+//! method is stated.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use agentic_automation::workspace::IntegrationConfig;
-use agentic_automation::{
-    ContextRoot, HttpReview, SqlReview, WorkspaceContext, WorkspaceReadError,
+use agentic_connector::{ConnectorProvider, DatabaseConnector, SqlDialect, StringLiteral};
+use agentic_runtime::step_review::{HttpReview, SqlReview};
+use agentic_runtime::workspace_host::{
+    ContextRoot, IntegrationConfig, WorkspaceHost, WorkspaceReadError,
 };
-use agentic_connector::{DatabaseConnector, SqlDialect, StringLiteral};
+use agentic_semantic::SemanticWorkspace;
 use async_trait::async_trait;
 use oxy::config::model::DatabaseType;
 
@@ -143,7 +146,64 @@ fn held_airhouse(database: &str, kind: Option<&StatementKind>, why: &str) -> Sql
 pub(crate) const AIRHOUSE_TOO_OLD: &str = "Airhouse < 0.1.49: preview writes held";
 
 #[async_trait]
-impl WorkspaceContext for PreviewPlatformContext {
+impl ConnectorProvider for PreviewPlatformContext {
+    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
+        self.held_connector(name).await
+    }
+
+    /// The previewed branch's engine for `name`, scoped to this run or not.
+    /// A preview swaps a database's credential, never its engine.
+    fn string_literal(&self, database: &str) -> Option<StringLiteral> {
+        let name = self.own_name(database).ok()?;
+        self.database_type(name)
+            .ok()
+            .map(|engine| string_literal_of(&engine))
+    }
+}
+
+impl SemanticWorkspace for PreviewPlatformContext {
+    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+        self.inner.database_configs()
+    }
+
+    fn refresh_key_cache(
+        &self,
+    ) -> Option<Arc<RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>> {
+        None
+    }
+
+    fn preagg_renewal_threshold_secs(&self) -> u64 {
+        self.inner.preagg_renewal_threshold_secs()
+    }
+
+    /// `None`: rollups are built from the promoted model, not the branch's.
+    fn preagg_workspace_id(&self) -> Option<uuid::Uuid> {
+        None
+    }
+
+    fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
+        None
+    }
+
+    fn preagg_require_fresh(&self) -> bool {
+        true
+    }
+
+    /// `None`: the shared cache is keyed by workspace; a branch's engine must
+    /// not sit beside production's.
+    fn semantic_engine_cache(
+        &self,
+    ) -> Option<(Arc<oxy_airlayer_compat::SemanticEngineCache>, uuid::Uuid)> {
+        None
+    }
+
+    fn preagg_context(&self) -> Option<agentic_semantic::PreaggContext> {
+        None
+    }
+}
+
+#[async_trait]
+impl WorkspaceHost for PreviewPlatformContext {
     /// `None`: a preview has no working copy, on any node.
     fn workspace_path(&self) -> Option<&Path> {
         None
@@ -175,23 +235,6 @@ impl WorkspaceContext for PreviewPlatformContext {
     /// `context_root` answers, stated rather than left to the trait default.
     async fn working_root(&self) -> ContextRoot {
         self.context_root().await
-    }
-
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        self.inner.database_configs()
-    }
-
-    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
-        self.held_connector(name).await
-    }
-
-    /// The previewed branch's engine for `name`, scoped to this run or not.
-    /// A preview swaps a database's credential, never its engine.
-    fn string_literal(&self, database: &str) -> Option<StringLiteral> {
-        let name = self.own_name(database).ok()?;
-        self.database_type(name)
-            .ok()
-            .map(|engine| string_literal_of(&engine))
     }
 
     async fn get_integration(&self, name: &str) -> Result<IntegrationConfig, String> {
@@ -234,7 +277,7 @@ impl WorkspaceContext for PreviewPlatformContext {
     /// for a writing verb or a `persist_to_secret` — so it is held whatever the
     /// verb; an unscoped one proceeds only for `GET`/`HEAD`.
     async fn review_http(&self, method: &str, _url: &str) -> HttpReview {
-        use agentic_automation::preview_names::parse_scoped_method;
+        use agentic_runtime::preview_names::parse_scoped_method;
         let reason = match parse_scoped_method(method) {
             Some((run, _)) if !run.eq_ignore_ascii_case(&self.scope.run_id) => {
                 "the request is scoped to another preview run".to_string()
@@ -279,41 +322,6 @@ impl WorkspaceContext for PreviewPlatformContext {
         };
         names::scope_automation(&mut definition, &self.scope.run_id);
         serde_yaml::to_string(&definition).map_err(|e| WorkspaceReadError::Invalid(e.to_string()))
-    }
-
-    fn refresh_key_cache(
-        &self,
-    ) -> Option<Arc<RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>> {
-        None
-    }
-
-    fn preagg_renewal_threshold_secs(&self) -> u64 {
-        self.inner.preagg_renewal_threshold_secs()
-    }
-
-    /// `None`: rollups are built from the promoted model, not the branch's.
-    fn preagg_workspace_id(&self) -> Option<uuid::Uuid> {
-        None
-    }
-
-    fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
-        None
-    }
-
-    fn preagg_require_fresh(&self) -> bool {
-        true
-    }
-
-    /// `None`: the shared cache is keyed by workspace; a branch's engine must
-    /// not sit beside production's.
-    fn semantic_engine_cache(
-        &self,
-    ) -> Option<(Arc<oxy_airlayer_compat::SemanticEngineCache>, uuid::Uuid)> {
-        None
-    }
-
-    fn preagg_context(&self) -> Option<agentic_semantic::PreaggContext> {
-        None
     }
 
     async fn resolve_pipeline_yaml(&self, pipeline_ref: &str) -> Result<Option<String>, String> {

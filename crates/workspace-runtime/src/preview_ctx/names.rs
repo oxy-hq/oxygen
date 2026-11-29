@@ -23,7 +23,7 @@
 
 use serde_json::Value;
 
-use agentic_automation::preview_names::{is_scoped, parse_scoped_method, scoped};
+use agentic_runtime::preview_names::{is_scoped, parse_scoped_method, scoped};
 
 /// `(task type, key)` pairs whose value is a side-effecting name.
 const SCOPED_KEYS: &[(&str, &str)] = &[

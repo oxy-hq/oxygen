@@ -1,11 +1,17 @@
-//! [`WorkspaceContext`] implementation for [`OxyProjectContext`].
+//! The three pieces of `agentic_automation::WorkspaceContext` for
+//! [`OxyProjectContext`]: [`ConnectorProvider`], [`SemanticWorkspace`] and
+//! [`WorkspaceHost`]. Automation's blanket impl makes it a `WorkspaceContext`,
+//! so this crate does not depend on the automation domain (depth E7).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use agentic_automation::workspace::IntegrationConfig;
-use agentic_automation::{ContextRoot, HttpReview, WorkspaceContext, WorkspaceReadError};
-use agentic_connector::{DatabaseConnector, StringLiteral};
+use agentic_connector::{ConnectorProvider, DatabaseConnector, StringLiteral};
+use agentic_runtime::step_review::HttpReview;
+use agentic_runtime::workspace_host::{
+    ContextRoot, IntegrationConfig, WorkspaceHost, WorkspaceReadError,
+};
+use agentic_semantic::SemanticWorkspace;
 use async_trait::async_trait;
 use oxy::config::model::IntegrationType;
 
@@ -13,37 +19,24 @@ use super::{OxyProjectContext, validate_automation_ref_syntax};
 use crate::string_literal::string_literal_of;
 
 #[async_trait]
-impl WorkspaceContext for OxyProjectContext {
-    /// `Some` only when this process owns the workspace files. The manager
-    /// carries the capability, so this is the manager's answer, not a probe.
-    ///
-    /// It is NOT a test for "this node holds the files". `OxyProjectContext`
-    /// holds a `WorkspaceManager<WorkingCopy>`, whose slot is always full, and
-    /// `effective_workspace_path` hands back the database column without
-    /// stat-ing it — so this is `Some` on a replica too, naming a directory
-    /// that is not there. `ConfigManager::disk()` is what turns that into an
-    /// error; anything branching on presence-of-files must ask the role
-    /// (`context_root` below) or the filesystem, not this.
-    fn workspace_path(&self) -> Option<&Path> {
+impl ConnectorProvider for OxyProjectContext {
+    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
+        self.build_connector_lazy(name).await
+    }
+
+    /// From `config.yml`'s engine type, so no connector is built to render a
+    /// step's SQL. `None` for a name the config does not hold: the step then
+    /// fails on its connector, having quoted nothing by a guessed rule.
+    fn string_literal(&self, database: &str) -> Option<StringLiteral> {
         self.workspace_manager
             .config_manager
-            .working_copy()
-            .map(|wc| wc.root())
+            .resolve_database(database)
+            .ok()
+            .map(|db| string_literal_of(&db.database_type))
     }
+}
 
-    /// The revision's context, materialised, whenever this manager reads a
-    /// compiled revision — on every role, the Factory included. See
-    /// `context_root.rs`.
-    async fn context_root(&self) -> ContextRoot {
-        self.agent_context_root().await
-    }
-
-    /// The Builder's root: the working copy on a node that holds one, on
-    /// every origin. See `context_root.rs`.
-    async fn working_root(&self) -> ContextRoot {
-        self.builder_root().await
-    }
-
+impl SemanticWorkspace for OxyProjectContext {
     fn refresh_key_cache(
         &self,
     ) -> Option<Arc<RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>> {
@@ -80,20 +73,38 @@ impl WorkspaceContext for OxyProjectContext {
             .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
             .collect()
     }
+}
 
-    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
-        self.build_connector_lazy(name).await
-    }
-
-    /// From `config.yml`'s engine type, so no connector is built to render a
-    /// step's SQL. `None` for a name the config does not hold: the step then
-    /// fails on its connector, having quoted nothing by a guessed rule.
-    fn string_literal(&self, database: &str) -> Option<StringLiteral> {
+#[async_trait]
+impl WorkspaceHost for OxyProjectContext {
+    /// `Some` only when this process owns the workspace files. The manager
+    /// carries the capability, so this is the manager's answer, not a probe.
+    ///
+    /// It is NOT a test for "this node holds the files". `OxyProjectContext`
+    /// holds a `WorkspaceManager<WorkingCopy>`, whose slot is always full, and
+    /// `effective_workspace_path` hands back the database column without
+    /// stat-ing it — so this is `Some` on a replica too, naming a directory
+    /// that is not there. `ConfigManager::disk()` is what turns that into an
+    /// error; anything branching on presence-of-files must ask the role
+    /// (`context_root` below) or the filesystem, not this.
+    fn workspace_path(&self) -> Option<&Path> {
         self.workspace_manager
             .config_manager
-            .resolve_database(database)
-            .ok()
-            .map(|db| string_literal_of(&db.database_type))
+            .working_copy()
+            .map(|wc| wc.root())
+    }
+
+    /// The revision's context, materialised, whenever this manager reads a
+    /// compiled revision — on every role, the Factory included. See
+    /// `context_root.rs`.
+    async fn context_root(&self) -> ContextRoot {
+        self.agent_context_root().await
+    }
+
+    /// The Builder's root: the working copy on a node that holds one, on
+    /// every origin. See `context_root.rs`.
+    async fn working_root(&self) -> ContextRoot {
+        self.builder_root().await
     }
 
     // Forward the `http_request` task's secret read/write to the real secret

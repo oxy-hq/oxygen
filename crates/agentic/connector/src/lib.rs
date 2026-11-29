@@ -14,6 +14,7 @@ use agentic_core::hub_task::spawn_blocking_with_hub;
 
 pub mod config;
 pub mod connector;
+pub mod provider;
 pub mod string_literal;
 pub mod telemetry;
 #[cfg(feature = "transactions")]
@@ -90,6 +91,7 @@ pub use connector::{
     read_only_unsupported, split_sql_statements, strip_leading_noise, with_trailing_comment,
 };
 
+pub use provider::ConnectorProvider;
 pub use string_literal::StringLiteral;
 
 #[cfg(feature = "transactions")]

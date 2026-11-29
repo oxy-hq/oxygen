@@ -2,8 +2,11 @@
 
 The Oxy-side adapters that plug into the agentic stack. This crate bridges
 Oxy's `WorkspaceManager`, `entity` and `oxy::config::*` types into the agentic
-port traits declared in `agentic_pipeline::platform` (and
-`agentic_automation::WorkspaceContext`). When the platform refactor changes
+port traits declared in `agentic_pipeline::platform` (and the three pieces of
+`agentic_automation::WorkspaceContext`: `agentic_connector::ConnectorProvider`,
+`agentic_semantic::SemanticWorkspace`, `agentic_runtime::workspace_host::WorkspaceHost`;
+automation's blanket impl turns them into a `WorkspaceContext`, so `src/` never
+names agentic-automation). When the platform refactor changes
 those types, the churn lands here.
 
 It sits below `oxy-server` and the `api-*` surfaces and above `oxy-app-core`.

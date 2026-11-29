@@ -102,7 +102,7 @@ pub(crate) fn preview_marked(root: &agentic_runtime::entity::run::Model) -> Opti
         return Some("a preview run with no workspace_preview_runs row is never driven");
     }
     let workflow_ref = metadata.get("workflow_ref").and_then(|r| r.as_str())?;
-    agentic_automation::preview_names::is_scoped(workflow_ref)
+    agentic_runtime::preview_names::is_scoped(workflow_ref)
         .then_some("a preview-scoped run with no workspace_preview_runs row is never driven")
 }
 

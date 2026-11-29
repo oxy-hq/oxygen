@@ -219,7 +219,7 @@ impl ProjectContext for OxyProjectContext {
     async fn resolve_agent(
         &self,
         agent_ref: &str,
-    ) -> Result<Option<String>, agentic_automation::WorkspaceReadError> {
+    ) -> Result<Option<String>, agentic_runtime::workspace_host::WorkspaceReadError> {
         self.agent_yaml(agent_ref).await
     }
 
@@ -229,7 +229,7 @@ impl ProjectContext for OxyProjectContext {
     async fn resolve_context_documents(
         &self,
         patterns: &[String],
-    ) -> Result<Option<Vec<String>>, agentic_automation::WorkspaceReadError> {
+    ) -> Result<Option<Vec<String>>, agentic_runtime::workspace_host::WorkspaceReadError> {
         self.context_documents(patterns).await
     }
 

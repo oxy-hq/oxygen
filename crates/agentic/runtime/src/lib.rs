@@ -48,8 +48,12 @@ pub mod preview_names;
 pub mod preview_sample;
 pub mod react;
 pub mod schedules;
-/// [`step_review::HttpReview`], a host's answer about an `http_request` step.
+/// [`step_review::HttpReview`] and [`step_review::SqlReview`], a host's
+/// answers about a step's side effect before it runs.
 pub mod step_review;
+/// [`workspace_host::WorkspaceHost`], what a run asks of the workspace it
+/// runs in (paths, compiled artifacts, integrations, secrets, reviews).
+pub mod workspace_host;
 
 // ── Back-compat top-level paths ────────────────────────────────────────────
 //

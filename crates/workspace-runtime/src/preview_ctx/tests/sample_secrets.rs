@@ -4,8 +4,8 @@
 //! be read or rotated — a sandbox naming one never builds a platform, and the
 //! sandbox's rotated token is updated in place, never created.
 
-use agentic_automation::WorkspaceContext;
 use agentic_pipeline::platform::ProjectContext;
+use agentic_runtime::workspace_host::WorkspaceHost;
 use oxy::service::secret_manager::CreateSecretParams;
 use sea_orm::{ActiveModelTrait, ConnectionTrait, DatabaseBackend, Set, Statement};
 use serde_json::json;

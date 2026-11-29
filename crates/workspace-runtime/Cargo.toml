@@ -8,9 +8,11 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# `project_ctx`: `WorkspaceContext`, the automation port `OxyProjectContext`
-# fills beside `ProjectContext`.
-agentic-automation = { workspace = true }
+# `project_ctx`, `preview_ctx`: `ConnectorProvider`, one of the three pieces
+# of automation's `WorkspaceContext` (the others are `SemanticWorkspace` in
+# agentic-semantic and `WorkspaceHost` in agentic-runtime). This crate fills
+# the pieces and gets `WorkspaceContext` from automation's blanket impl, so it
+# does not depend on agentic-automation (depth E7).
 agentic-connector = { workspace = true }
 agentic-core = { workspace = true }
 # `project_ctx`: `ResolvedModelInfo` and `LlmVendor`, the project model it
@@ -19,6 +21,8 @@ agentic-llm = { workspace = true }
 # `ThreadOwnerLookup` and `AnalyticsMetricSink`, the ports the two adapters fill.
 agentic-pipeline = { workspace = true }
 # `compile_dispatcher`: the worker's `ExecutingTask` and `TaskExecutor`.
+# `workspace_host`: the `WorkspaceHost` piece, `ContextRoot`,
+# `WorkspaceReadError`; `step_review` and `preview_names`.
 agentic-runtime = { workspace = true }
 # `connector`: the pooled `AirhouseConnector`. `admin`: the token broker, the
 # wire endpoint and `UserRole`, which `ctx.airhouse` mints its credential with.
@@ -27,6 +31,7 @@ agentic-runtime = { workspace = true }
 # loads and records each step in (`preview_ctx::airhouse_writes`).
 airhouse = { workspace = true, features = ["connector", "admin", "preview-sql", "preview-registry"] }
 # `metric_tree_runner`: the refresh-key cache the preagg short-circuit reads.
+# `SemanticWorkspace`, the semantic piece of `WorkspaceContext`.
 agentic-semantic = { workspace = true }
 entity = { workspace = true }
 # `WorkspaceManager`, `DiskSlot` and `DatabaseType`.
@@ -160,6 +165,9 @@ agentic-airway = { workspace = true }
 # `coordinator_any_replica`, `analytics_run_thread_access` and `queued_chat_run`
 # mount the agentic routes (`router`, `automation_router`, `airway_router`).
 agentic-http = { workspace = true }
+# Three of those tests' fake platforms implement automation's `WorkspaceContext`
+# directly, as test fakes do; `src/` fills its three pieces instead (depth E7).
+agentic-automation = { workspace = true }
 oxy-billing = { workspace = true }
 # `compile_from_git`'s harness support packs a commit tarball (the unpack itself
 # is `oxy-compile-runtime`'s).

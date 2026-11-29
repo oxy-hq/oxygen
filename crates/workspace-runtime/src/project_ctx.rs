@@ -46,7 +46,10 @@ pub use crate::connector::{
 };
 
 /// Adapter that exposes a [`WorkspaceManager`] as a [`ProjectContext`] and
-/// (for the automation runner) an [`agentic_automation::WorkspaceContext`].
+/// (for the automation runner) the three pieces of automation's
+/// `WorkspaceContext` ([`agentic_connector::ConnectorProvider`],
+/// [`agentic_semantic::SemanticWorkspace`],
+/// [`agentic_runtime::workspace_host::WorkspaceHost`]).
 ///
 /// Built connectors are cached via a [`tokio::sync::OnceCell`] so the automation
 /// runner's `get_connector` calls don't re-resolve/re-build per step. The
@@ -768,7 +771,7 @@ async fn resolve_model_impl(
 
 #[cfg(test)]
 mod read_error_shape_tests {
-    use agentic_automation::WorkspaceContext;
+    use agentic_runtime::workspace_host::WorkspaceHost;
 
     /// The three shapes must be told apart by what failed, not by where the
     /// call sat.

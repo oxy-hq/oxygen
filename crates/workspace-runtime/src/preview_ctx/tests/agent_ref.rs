@@ -5,9 +5,9 @@
 //! (`agents/sales/foo`), so a lookup that strips a ref to `foo` misses the
 //! row on every pod, and a fleet pod has no file to fall back to.
 
-use agentic_automation::WorkspaceReadError;
-use agentic_automation::preview_names::scoped;
 use agentic_pipeline::platform::ProjectContext;
+use agentic_runtime::preview_names::scoped;
+use agentic_runtime::workspace_host::WorkspaceReadError;
 use serde_json::json;
 
 use super::super::PreviewPlatformContext;

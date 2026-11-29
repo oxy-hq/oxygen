@@ -48,8 +48,8 @@
 use std::collections::HashSet;
 use std::sync::{Arc, PoisonError, RwLock};
 
-use agentic_automation::SqlReview;
 use agentic_connector::DatabaseConnector;
+use agentic_runtime::step_review::SqlReview;
 use airhouse::preview_sql::registry::{load_shadow, record_step};
 use airhouse::preview_sql::{
     CopyPlan, Prelude, PreviewNamespace, Rewrite, RewriteOptions, ShadowMap, ShadowState, rewrite,

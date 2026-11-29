@@ -216,7 +216,7 @@ impl PreviewPlatformContext {
     /// view's `datasource:` is one); a name scoped to another run is refused —
     /// one preview run never reaches another's.
     fn own_name<'a>(&self, name: &'a str) -> Result<&'a str, String> {
-        use agentic_automation::preview_names::{is_scoped, unscope};
+        use agentic_runtime::preview_names::{is_scoped, unscope};
         if !is_scoped(name) {
             return Ok(name);
         }

@@ -77,9 +77,20 @@ with existing imports.
 ## Host injection
 
 The crate is host-agnostic. Callers supply a `WorkspaceContext` impl
-(`resolve_workflow_yaml`, `get_connector`, `get_integration`, …) so the
-runner stays decoupled from `oxy::*` types. For Oxy that impl lives in
-`app::agentic_wiring::OxyProjectContext`.
+(`resolve_automation_yaml`, `get_connector`, `get_integration`, …) so the
+runner stays decoupled from `oxy::*` types.
+
+`WorkspaceContext` is three pieces, each in the crate that owns its types:
+`agentic_connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`
+and `agentic_runtime::workspace_host::WorkspaceHost`. A blanket impl in
+`src/workspace.rs` makes any type with all three a `WorkspaceContext`,
+forwarding every method (defaults too). That is how the Oxy host,
+`oxy_workspace_runtime::project_ctx::OxyProjectContext`, implements it without depending
+on this crate (depth E7). Test fakes implement `WorkspaceContext` directly.
+A method added to `WorkspaceContext` goes on one piece too, with the same
+signature and default, and gets a forwarding line in the blanket impl; the
+preview platform's `every_trait_method_is_overridden` test checks that the
+pieces and the whole agree.
 
 Second port: `AirwayAdmissionResolver` (`src/airway_admission.rs`). An
 `airway` step queues the same `TaskSpec::Airway` a schedule does, so it must

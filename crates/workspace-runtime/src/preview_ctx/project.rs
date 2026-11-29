@@ -62,10 +62,10 @@ impl ProjectContext for PreviewPlatformContext {
     async fn resolve_agent(
         &self,
         agent_id: &str,
-    ) -> Result<Option<String>, agentic_automation::WorkspaceReadError> {
+    ) -> Result<Option<String>, agentic_runtime::workspace_host::WorkspaceReadError> {
         let name = self
             .own_name(agent_id)
-            .map_err(agentic_automation::WorkspaceReadError::Missing)?;
+            .map_err(agentic_runtime::workspace_host::WorkspaceReadError::Missing)?;
         self.pinned(self.inner.resolve_agent(name)).await
     }
 
@@ -74,7 +74,7 @@ impl ProjectContext for PreviewPlatformContext {
     async fn resolve_context_documents(
         &self,
         patterns: &[String],
-    ) -> Result<Option<Vec<String>>, agentic_automation::WorkspaceReadError> {
+    ) -> Result<Option<Vec<String>>, agentic_runtime::workspace_host::WorkspaceReadError> {
         self.pinned(self.inner.resolve_context_documents(patterns))
             .await
     }

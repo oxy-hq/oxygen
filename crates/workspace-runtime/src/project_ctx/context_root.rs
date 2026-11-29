@@ -1,5 +1,5 @@
 //! Where an agent run resolves its `context:` globs (views, topics, SQL,
-//! automations): `WorkspaceContext::context_root` for [`OxyProjectContext`].
+//! automations): `WorkspaceHost::context_root` for [`OxyProjectContext`].
 //!
 //! Chosen by the manager's `Origin`, not by the process role. A manager pinned
 //! to a compiled revision materialises that revision's context rows into a
@@ -12,7 +12,7 @@
 //!
 //! The Builder is the exception: it writes files, so on a node holding the
 //! working copy its root is the working copy on every origin
-//! (`WorkspaceContext::working_root`). The materialised dir is a cache shared by
+//! (`WorkspaceHost::working_root`). The materialised dir is a cache shared by
 //! every run of the revision; an edit written into it would be lost.
 //!
 //! The working copy is the root only when the manager reads it (`Origin::Disk`:
@@ -24,7 +24,7 @@
 //! `resolve_context_documents`, which reads the pinned revision — see
 //! `context_documents.rs`.
 
-use agentic_automation::{ContextRoot, WorkspaceContext};
+use agentic_runtime::workspace_host::{ContextRoot, WorkspaceHost};
 
 use super::OxyProjectContext;
 use oxy_app_core::pods::role_manifest::{Role, current_process_role};

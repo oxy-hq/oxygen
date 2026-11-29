@@ -23,6 +23,8 @@ pub mod workspace;
 
 #[cfg(test)]
 mod fixture_parse_tests;
+#[cfg(test)]
+mod workspace_forwarding_tests;
 
 // Re-export the shared semantic helpers so existing call sites
 // (`agentic_automation::semantic::*`, `agentic_automation::preagg::*`,

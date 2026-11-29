@@ -2,8 +2,10 @@
 //! keeps holding after the request's task is gone; a production context is
 //! unchanged.
 
-use agentic_automation::{HttpReview, WorkspaceContext};
+use agentic_connector::ConnectorProvider;
 use agentic_pipeline::platform::ProjectContext;
+use agentic_runtime::step_review::HttpReview;
+use agentic_runtime::workspace_host::WorkspaceHost;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::WorkingCopy;
@@ -63,7 +65,7 @@ async fn a_context_built_for_a_preview_request_holds_every_write() {
         err.contains("`warehouse` cannot be written in a workspace preview"),
         "{err}"
     );
-    let step = WorkspaceContext::get_connector(&ctx, "warehouse")
+    let step = ConnectorProvider::get_connector(&ctx, "warehouse")
         .await
         .expect("a step's connector");
     let err = step

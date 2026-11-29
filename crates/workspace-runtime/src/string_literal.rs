@@ -2,7 +2,7 @@
 //! building its connector.
 //!
 //! The `sqlquote` template filter escapes by this
-//! ([`agentic_automation::WorkspaceContext::string_literal`]). It is the
+//! ([`agentic_connector::ConnectorProvider::string_literal`]). It is the
 //! answer the database's connector gives from
 //! [`agentic_connector::DatabaseConnector::string_literal`], stated over
 //! `config.yml`'s own engine type: a step's SQL is rendered before it is

@@ -16,8 +16,8 @@
 
 use std::path::Path;
 
-use agentic_automation::{WorkspaceContext, WorkspaceReadError};
 use agentic_pipeline::pipeline_ref::{PipelineRefError, load_pipeline_yaml};
+use agentic_runtime::workspace_host::{WorkspaceHost, WorkspaceReadError};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};

@@ -12,9 +12,12 @@ mod sample_secrets;
 
 use std::collections::HashSet;
 
-use agentic_automation::preview_names::scoped;
-use agentic_automation::{SqlReview, WorkspaceContext, WorkspaceReadError};
+use agentic_connector::ConnectorProvider;
 use agentic_pipeline::platform::ProjectContext;
+use agentic_runtime::preview_names::scoped;
+use agentic_runtime::step_review::SqlReview;
+use agentic_runtime::workspace_host::{WorkspaceHost, WorkspaceReadError};
+use agentic_semantic::SemanticWorkspace;
 use serde_json::{Value, json};
 
 use super::*;
@@ -318,7 +321,7 @@ async fn writes_are_held_and_reads_proceed() {
             "{db_name}"
         );
     }
-    use agentic_automation::HttpReview;
+    use agentic_runtime::step_review::HttpReview;
     assert_eq!(
         ctx.review_http("GET", "https://x.test").await,
         HttpReview::Proceed
@@ -333,25 +336,45 @@ async fn writes_are_held_and_reads_proceed() {
 fn every_trait_method_is_overridden() {
     let manifest = env!("CARGO_MANIFEST_DIR");
     let read = |p: &str| std::fs::read_to_string(format!("{manifest}/{p}")).expect(p);
+    // `WorkspaceContext` is three pieces since depth E7; this platform states
+    // every method of each. The minimum per trait is what the scan must find,
+    // so a marker that stops matching fails rather than passing on nothing.
     let pairs = [
         (
             read("../agentic/pipeline/src/platform/mod.rs"),
             "pub trait ProjectContext",
             include_str!("project.rs"),
             "impl ProjectContext for PreviewPlatformContext",
+            12,
         ),
         (
-            read("../agentic/automation/src/workspace.rs"),
-            "pub trait WorkspaceContext",
+            read("../agentic/connector/src/provider.rs"),
+            "pub trait ConnectorProvider",
             include_str!("workspace.rs"),
-            "impl WorkspaceContext for PreviewPlatformContext",
+            "impl ConnectorProvider for PreviewPlatformContext",
+            2,
+        ),
+        (
+            read("../agentic/semantic/src/workspace.rs"),
+            "pub trait SemanticWorkspace",
+            include_str!("workspace.rs"),
+            "impl SemanticWorkspace for PreviewPlatformContext",
+            8,
+        ),
+        (
+            read("../agentic/runtime/src/workspace_host.rs"),
+            "pub trait WorkspaceHost",
+            include_str!("workspace.rs"),
+            "impl WorkspaceHost for PreviewPlatformContext",
+            12,
         ),
     ];
-    for (trait_src, trait_marker, impl_src, impl_marker) in &pairs {
+    let mut pieces = HashSet::new();
+    for (trait_src, trait_marker, impl_src, impl_marker, at_least) in &pairs {
         let wanted = fn_names(&block_after(trait_src, trait_marker));
         let stated = fn_names(&block_after(impl_src, impl_marker));
         assert!(
-            wanted.len() >= 12,
+            wanted.len() >= *at_least,
             "{trait_marker}: scan found too few methods: {wanted:?}"
         );
         let missing: Vec<_> = wanted.difference(&stated).collect();
@@ -359,7 +382,21 @@ fn every_trait_method_is_overridden() {
             missing.is_empty(),
             "{impl_marker} leaves {missing:?} to the trait default"
         );
+        if *trait_marker != "pub trait ProjectContext" {
+            pieces.extend(wanted);
+        }
     }
+    // The pieces are the whole of `WorkspaceContext`: a method it gains that
+    // no piece has is one this platform never states.
+    let whole = fn_names(&block_after(
+        &read("../agentic/automation/src/workspace.rs"),
+        "pub trait WorkspaceContext",
+    ));
+    assert!(whole.len() >= 22, "WorkspaceContext scan: {whole:?}");
+    assert_eq!(
+        whole, pieces,
+        "WorkspaceContext and its three pieces differ"
+    );
 }
 
 /// The text inside the braces after `marker`, `//` lines dropped first.
