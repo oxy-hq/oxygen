@@ -1,9 +1,11 @@
-//! Authentication and authorization for Oxy
+//! Authentication for Oxy: who the caller is.
+//!
+//! Authorization (what the caller may do) is not here: it lives in `oxy-authz`.
 //!
 //! This crate provides:
 //! - User authentication (built-in and external providers)
 //! - API token management (`token`: format, storage, dispatch)
-//! - Authorization middleware
+//! - Authentication middleware (resolves the caller and attaches it to the request)
 //! - JWT token handling
 
 pub mod api_key_infra;

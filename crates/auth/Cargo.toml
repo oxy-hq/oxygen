@@ -2,7 +2,7 @@
 name = "oxy-auth"
 version.workspace = true
 authors.workspace = true
-description = "Authentication and authorization for Oxy"
+description = "Authentication for Oxy: who the caller is. Authorization lives in oxy-authz"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
