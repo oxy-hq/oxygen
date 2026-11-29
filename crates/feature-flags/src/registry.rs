@@ -126,11 +126,15 @@ pub static FLAGS: &[FlagDef] = &[
     },
     FlagDef {
         key: super::REACT_RUNTIME,
-        description: "Run served analytics chats on the react runtime. An agent react \
-                      cannot serve (no read-only database) stays on the FSM. The agent's \
-                      runtime: key is ignored here; only oxy test reads it. Internal and \
-                      benchmark orgs only.",
-        default_enabled: false,
+        description: "Run served analytics chats, Slack and the Workspace Health probe on \
+                      the react runtime. On by default: every org runs react unless it is \
+                      switched off here (an org override to off), and an org switched off \
+                      stays on the FSM. An agent react cannot serve (no read-only database, \
+                      an automation step asking for SQL back) falls back to the FSM either \
+                      way. The default applies only where no rules are saved: saved rules \
+                      serve their own Everyone-else value. The agent's runtime: key is \
+                      ignored here; only oxy test reads it.",
+        default_enabled: true,
         variants: BOOLEAN,
         unit: Unit::Org,
         // Read by the served chat start with the workspace's org (`is_enabled_for`).
@@ -299,13 +303,13 @@ mod tests {
     }
 
     #[test]
-    fn react_runtime_flag_is_registered_per_org_and_off() {
+    fn react_runtime_flag_is_registered_per_org_and_on() {
         let flag = get(super::super::REACT_RUNTIME).expect("react_runtime is declared");
         assert_eq!(flag.key, "react_runtime");
         assert!(flag.per_org, "read with the workspace's org");
         assert!(
-            !flag.default_enabled,
-            "the pilot is off until an org is opted in"
+            flag.default_enabled,
+            "react is the default: on for every org not switched off"
         );
         assert!(!flag.client, "server-only");
     }

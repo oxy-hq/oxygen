@@ -71,11 +71,13 @@ pub const APP_EVENTS: &str = "app_events";
 /// store connection for it.
 pub const OLTP_CHANGES: &str = "oltp_changes";
 
-/// The react analytics pilot, per org, and its only switch: where this serves
+/// The react analytics runtime, per org, and its only switch: where this serves
 /// `on`, a served analytics chat runs on the react runtime (an agent react
-/// cannot serve, with no read-only database or a key react does not honor,
-/// stays on the FSM). An agent's `runtime:` key is read by `oxy test` alone.
-/// Read with [`is_enabled_for`] and the workspace's org
+/// cannot serve, with no database or none with a read-only path, stays on the
+/// FSM). On by default, so every org runs react unless an admin
+/// switches it off (an org override to `off`, or the kill switch for all). An
+/// agent's `runtime:` key is read by `oxy test` alone. Read with
+/// [`is_enabled_for`] and the workspace's org
 /// (`OxyProjectContext::react_runtime_enabled`); off, every chat answers on the
 /// FSM, with no pull request needed.
 pub const REACT_RUNTIME: &str = "react_runtime";
