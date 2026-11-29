@@ -278,6 +278,9 @@ pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (Sta
         .with_state(bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         ))
         .oneshot(request)
         .await

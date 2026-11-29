@@ -58,6 +58,9 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
         axum::extract::State(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         )),
         oxy_auth::extractor::AuthenticatedUserExtractor(oxy_auth::types::AuthenticatedUser {
             id: uuid::Uuid::new_v4(),

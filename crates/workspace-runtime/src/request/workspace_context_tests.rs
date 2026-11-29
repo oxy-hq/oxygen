@@ -186,7 +186,8 @@ async fn read_only_resolves_without_the_disk_manager() {
             &mut parts,
             &oxy_app_core::pods::IdeState(oxy_app_core::app_state::bare_app_state(
                 oxy_server_authz::enforcer(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host()
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory)
             )),
         )
         .await

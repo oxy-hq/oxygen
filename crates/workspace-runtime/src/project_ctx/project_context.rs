@@ -371,9 +371,7 @@ impl ProjectContext for OxyProjectContext {
             return None;
         }
         let db = self.db.clone()?;
-        Some(std::sync::Arc::new(
-            crate::compile_dispatcher::OxyCompileDispatcher::new(db),
-        ))
+        Some(self.host.dispatcher_for(db))
     }
 
     /// A context built for a held request is a preview: the pipeline builds it

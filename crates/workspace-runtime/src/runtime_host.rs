@@ -1,7 +1,8 @@
 //! The host ports a workspace runtime context carries, as one required value.
 //!
-//! The runtime sits below the crates that implement these ports (today the
-//! compile runtime's lazy compile, depth E3), so it names each through a port
+//! The runtime sits below the crates that implement these ports (the compile
+//! runtime's lazy compile, and the dispatcher that runs a `TaskSpec::Compile`;
+//! depth E3), so it names each through a port
 //! and the composition root, `oxy-server`, hands it the implementations. The
 //! API crates take theirs from `AppState` (`compile_host`) and pass it in; the
 //! runtime itself never reads `AppState` for it.
@@ -15,16 +16,33 @@
 /// through the runtime, without its own `oxy-compile` dependency.
 pub use oxy_compile::CompileHost;
 
+use std::sync::Arc;
+
+use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFactory};
+
 /// What a [`crate::project_ctx::OxyProjectContext`] and the runtime's
 /// free-standing readers need from the host.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RuntimeHost {
     compile: CompileHost,
+    /// What runs a `TaskSpec::Compile` a context drives (`compile_dispatcher()`).
+    dispatcher: Arc<dyn CompileDispatcherFactory>,
 }
 
 impl RuntimeHost {
-    pub fn new(compile: CompileHost) -> Self {
-        Self { compile }
+    pub fn new(compile: CompileHost, dispatcher: Arc<dyn CompileDispatcherFactory>) -> Self {
+        Self {
+            compile,
+            dispatcher,
+        }
+    }
+
+    /// The compile dispatcher over `db`, for a context that may compile.
+    pub fn dispatcher_for(
+        &self,
+        db: Arc<sea_orm::DatabaseConnection>,
+    ) -> Arc<dyn CompileDispatcher> {
+        self.dispatcher.for_db(db)
     }
 
     /// The compile ports: how a reader that found nothing compiled asks for a
@@ -40,5 +58,11 @@ impl RuntimeHost {
         workspace_id: uuid::Uuid,
     ) {
         self.compile.request_lazy_compile(db, workspace_id).await;
+    }
+}
+
+impl std::fmt::Debug for RuntimeHost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RuntimeHost").finish_non_exhaustive()
     }
 }

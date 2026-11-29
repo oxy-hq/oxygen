@@ -54,6 +54,17 @@ use crate::staging_functions::{
 /// Airhouse, which this suite does not run.
 const DATABASE: &str = "scratch";
 
+/// The host ports every resolver and context here is built with.
+static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host::RuntimeHost> =
+    std::sync::LazyLock::new(|| {
+        oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
+        )
+    });
+
 /// A working copy declaring [`DATABASE`] over a directory of its own.
 fn working_copy() -> tempfile::TempDir {
     let root = tempfile::tempdir().expect("working copy");
@@ -104,14 +115,7 @@ async fn platform(t: &Tenant, hold: Option<HoldScope>, root: &FsPath) -> Arc<Oxy
     workspace.path = Some(root.to_string_lossy().into_owned());
     let built = scope_if(
         hold,
-        build_project_context(
-            &workspace,
-            t.guest_id,
-            demo_workspace_id(),
-            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            ),
-        ),
+        build_project_context(&workspace, t.guest_id, demo_workspace_id(), &HOST),
     )
     .await;
     Arc::new(built.unwrap_or_else(|r| panic!("context build failed: {}", r.status())))
@@ -260,9 +264,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
         CallerRunResolver::shared(
             &t.db,
             crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
-            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            ),
+            &HOST,
         ),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(run_ws),

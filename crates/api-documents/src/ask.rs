@@ -352,7 +352,10 @@ async fn answering_engine(
     caller: Uuid,
     state: &AppState,
 ) -> Box<dyn DocumentSearch> {
-    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(state.compile_host.clone());
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        state.compile_host.clone(),
+        state.compile_dispatcher.clone(),
+    );
     match DocumentAgent::resolve(db, org_id, caller, &host).await {
         Some(agent) => Box::new(agent),
         None => Box::new(PostgresSearch),

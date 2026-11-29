@@ -208,6 +208,7 @@ pub fn tasks() -> Vec<TaskSeam> {
                     deps.db.clone(),
                     oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                         deps.compile_host.clone(),
+                        deps.compile_dispatcher.clone(),
                     ),
                 ))
             },
@@ -330,6 +331,9 @@ mod tests {
         let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         ));
         for (uri, want) in [
             ("/compile/staging", StatusCode::METHOD_NOT_ALLOWED),

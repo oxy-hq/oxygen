@@ -61,6 +61,7 @@ pub fn bare_app_state() -> oxy_app_core::app_state::AppState {
     oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        crate::runtime_host::compile_dispatcher(),
     )
 }
 

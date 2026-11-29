@@ -40,6 +40,9 @@ pub(crate) fn preview_resolver(
         UnconfiguredPreviewAirhouse::shared(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         ),
     )
 }
@@ -144,6 +147,7 @@ pub(crate) async fn bound_platform(
         .expect("bound manager");
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     );
     let ctx = OxyProjectContext::new(manager, &host).with_db(Arc::new(db.clone()));
     (root, Arc::new(ctx))

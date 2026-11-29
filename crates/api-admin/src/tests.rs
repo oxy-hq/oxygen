@@ -57,6 +57,7 @@ async fn every_audit_route_is_mounted() {
     let router = audit::router().with_state(oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -98,6 +99,7 @@ async fn every_app_admins_route_is_mounted() {
     let router = app_admins::router().with_state(oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     ));
     let id = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -133,6 +135,7 @@ async fn every_feature_flag_console_route_is_mounted() {
     let router = feature_flags::router().with_state(oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -178,6 +181,7 @@ async fn the_routing_manifest_is_mounted_in_its_own_section() {
     let state = oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     );
     let trace = |uri: &'static str| {
         Request::builder()
@@ -244,6 +248,7 @@ async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
     let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, mounted) in [
@@ -282,6 +287,7 @@ async fn every_assume_route_is_mounted() {
     let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     ));
     for (uri, want) in [
         ("/assume", StatusCode::METHOD_NOT_ALLOWED),
@@ -316,6 +322,7 @@ async fn assume_role_is_never_behind_the_staff_door() {
     let state = oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     );
     let trees = admin_sections()
         .into_iter()
@@ -349,6 +356,7 @@ async fn every_internal_jobs_route_is_mounted() {
     let router = internal_jobs::router().with_state(oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     ));
     let task = "task-0";
     for (uri, want) in [

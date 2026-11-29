@@ -33,7 +33,10 @@ pub async fn handle_events_route(
             cache: app_state.preagg_cache.clone(),
             renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
         },
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(app_state.compile_host.clone()),
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            app_state.compile_host.clone(),
+            app_state.compile_dispatcher.clone(),
+        ),
     };
     handle_events(headers, preagg, body).await
 }

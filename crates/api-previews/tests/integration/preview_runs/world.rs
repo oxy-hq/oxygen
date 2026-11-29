@@ -113,6 +113,9 @@ pub(crate) async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<OxyProjectC
         manager,
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         ),
     ))
 }
@@ -170,6 +173,9 @@ pub(crate) async fn run_to_the_end(fx: &Fx) -> Value {
             oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                std::sync::Arc::new(
+                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+                ),
             ),
         ),
     )

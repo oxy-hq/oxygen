@@ -11,9 +11,17 @@ pub fn compile_host() -> CompileHost {
     oxy_compile_runtime::reconcile::enqueue::compile_host()
 }
 
-/// The workspace runtime's host ports, over [`compile_host`].
+/// What runs a `TaskSpec::Compile`: `AppState::compile_dispatcher` and
+/// `TaskDeps` carry it, and every context's host holds it.
+pub fn compile_dispatcher()
+-> std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory> {
+    std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory)
+}
+
+/// The workspace runtime's host ports, over [`compile_host`] and
+/// [`compile_dispatcher`].
 pub fn runtime_host() -> RuntimeHost {
-    RuntimeHost::new(compile_host())
+    RuntimeHost::new(compile_host(), compile_dispatcher())
 }
 
 /// The Slack integration's background work (`oxy_api_slack::boot`), with the

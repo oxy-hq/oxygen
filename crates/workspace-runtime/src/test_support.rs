@@ -13,5 +13,8 @@ pub(crate) async fn test_db() -> Option<sea_orm::DatabaseConnection> {
 /// The host a test context carries: the real compile runtime's lazy compile,
 /// the one `oxy-server` wires (depth E3).
 pub(crate) fn host() -> crate::runtime_host::RuntimeHost {
-    crate::runtime_host::RuntimeHost::new(oxy_compile_runtime::reconcile::enqueue::compile_host())
+    crate::runtime_host::RuntimeHost::new(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+    )
 }

@@ -273,6 +273,9 @@ mod tests {
                     .with_state(oxy_app_core::app_state::bare_app_state(
                         oxy_server_authz::enforcer(),
                         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        std::sync::Arc::new(
+                            oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+                        ),
                     ));
             for (j, set) in paths.iter().enumerate() {
                 let want = if i == j {
@@ -313,6 +316,9 @@ mod tests {
             .with_state(oxy_app_core::app_state::bare_app_state(
                 oxy_server_authz::enforcer(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                std::sync::Arc::new(
+                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+                ),
             ));
         for path in [
             "/billing",
@@ -346,6 +352,9 @@ mod tests {
         let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         ));
         for path in [
             "/orgs/not-a-uuid/billing",
@@ -411,6 +420,9 @@ mod tests {
         let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         ));
         assert_eq!(
             trace(&router, "/webhooks/stripe").await,

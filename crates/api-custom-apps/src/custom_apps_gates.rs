@@ -86,7 +86,7 @@ impl CustomAppContextExt for CustomAppContext {
 /// The workspace runtime's host ports, from `AppState::compile_host` (depth
 /// E3): the one place this crate's surfaces build them.
 pub fn runtime_host(state: &AppState) -> RuntimeHost {
-    RuntimeHost::new(state.compile_host.clone())
+    RuntimeHost::new(state.compile_host.clone(), state.compile_dispatcher.clone())
 }
 
 /// Run the customer-app gate chain, then the workspace runtime's semantic

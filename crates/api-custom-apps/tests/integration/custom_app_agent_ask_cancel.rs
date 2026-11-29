@@ -46,6 +46,7 @@ fn replica(t: &Tenant) -> (Router, Arc<AgenticState>) {
     let mut state = bare_app_state(
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory),
     );
     state.agentic_state = Some(agentic.clone());
     let app = Router::new()

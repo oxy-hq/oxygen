@@ -449,6 +449,9 @@ impl FunctionQueryExecutor for DataPlaneQueryExecutor {
         // one implementation `oxy-server` wires everywhere else (depth E3).
         let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         );
         oxy_workspace_runtime::custom_apps_gates::build_project_context_with_fresh_workspace(
             workspace, user_id, project_id, role, &host,

@@ -38,6 +38,7 @@ pub mod agentic_state;
 pub mod airway_request;
 /// An automation run's `source_type`, its error and its ref validator.
 pub mod automation_run;
+pub mod compile_dispatch;
 pub mod cron;
 pub mod lifecycle;
 pub mod migration;

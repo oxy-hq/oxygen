@@ -65,6 +65,12 @@ pub struct AppState {
     /// The API crates read it and pass it to the workspace runtime, which never
     /// reads `AppState` for it (depth E3; E11 takes the runtime off this crate).
     pub compile_host: oxy_compile::CompileHost,
+    /// What runs a `TaskSpec::Compile` a context built here drives
+    /// (`agentic_runtime::compile_dispatch`). Required like `compile_host`;
+    /// the host wires its implementation, and the API crates hand it to the
+    /// workspace runtime with the compile ports.
+    pub compile_dispatcher:
+        std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,
 }
 
 /// The compile ports for an extractor that takes them from router state
@@ -97,6 +103,9 @@ impl AppState {
 pub fn bare_app_state(
     authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
     compile_host: oxy_compile::CompileHost,
+    compile_dispatcher: std::sync::Arc<
+        dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory,
+    >,
 ) -> AppState {
     AppState {
         enterprise: false,
@@ -111,6 +120,23 @@ pub fn bare_app_state(
         semantic_engine_cache: crate::workspace_cache::new_semantic_engine_cache(),
         authz,
         compile_host,
+        compile_dispatcher,
+    }
+}
+
+#[cfg(test)]
+mod tests_support {
+    use std::sync::Arc;
+
+    use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFactory};
+
+    /// A test state's dispatcher factory: this crate's tests never run a compile.
+    pub(super) struct NoCompiles;
+
+    impl CompileDispatcherFactory for NoCompiles {
+        fn for_db(&self, _db: Arc<sea_orm::DatabaseConnection>) -> Arc<dyn CompileDispatcher> {
+            unreachable!("this crate's test states run no compiles")
+        }
     }
 }
 
@@ -142,6 +168,7 @@ mod tests {
             semantic_engine_cache: crate::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: std::sync::Arc::new(tests_support::NoCompiles),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

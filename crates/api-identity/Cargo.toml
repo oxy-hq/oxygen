@@ -53,6 +53,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
+oxy-workspace-runtime = { workspace = true }
 # No oxy-app: the dev sign-in's persona test, which checked the table against
 # the demo seed's emails, moved up into oxy-server beside the seed (decompose
 # SD, 2026-11-24).

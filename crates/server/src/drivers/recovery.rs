@@ -1354,11 +1354,15 @@ pub(super) fn build_custom_task_registry(
     // process without the custom-app, notification, health, anomaly and
     // preview ones, and
     // `oxy-server`'s own test holds the experiment ones to the composition.
-    let compile_host = crate::runtime_host::compile_host();
+    let (compile_host, compile_dispatcher) = (
+        crate::runtime_host::compile_host(),
+        crate::runtime_host::compile_dispatcher(),
+    );
     let deps = oxy_app_core::seams::TaskDeps {
         db,
         preagg,
         compile_host: &compile_host,
+        compile_dispatcher: &compile_dispatcher,
     };
     for seam in tasks {
         reg.register(seam.kind, (seam.build)(&deps));

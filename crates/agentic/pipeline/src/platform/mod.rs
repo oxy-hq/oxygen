@@ -44,36 +44,10 @@ pub trait MonitorScanPort: Send + Sync {
     ) -> Result<String, String>;
 }
 
-/// Host port for dispatching `TaskSpec::Compile`. The compile worker
-/// itself touches the `entity` crate (compile boundary schema), which
-/// agentic-pipeline must not depend on per the layering rules. The host
-/// implements this and `PipelineBuilder::with_compile_dispatcher` wires
-/// it in. When `None`, `TaskSpec::Compile` claims fail with a clear
-/// message — same shape as the other optional ports (MonitorScanPort).
-#[async_trait]
-pub trait CompileDispatcher: Send + Sync {
-    /// Dispatch a compile task. Returns the in-flight `ExecutingTask` so
-    /// the runtime worker can drive it through to completion.
-    ///
-    /// `from_git` is `TaskSpec::Compile::from_git`: fetch the commit `git_sha`
-    /// names rather than read a working copy.
-    ///
-    /// `task_id` is the queue row being executed. It is how the host learns when
-    /// the compile was asked for, which a delayed (retried) one needs in order
-    /// not to promote over a compile that started after it was asked.
-    #[allow(clippy::too_many_arguments)]
-    async fn dispatch(
-        &self,
-        workspace_id: uuid::Uuid,
-        git_sha: Option<String>,
-        branch: Option<String>,
-        promote: bool,
-        kind: Option<String>,
-        owner_user_id: Option<uuid::Uuid>,
-        from_git: bool,
-        task_id: &str,
-    ) -> Result<agentic_runtime::worker::ExecutingTask, String>;
-}
+/// Host port for dispatching `TaskSpec::Compile`: `agentic-runtime`'s since
+/// depth E3, re-exported here so its users keep their path. When a context
+/// answers `None`, `TaskSpec::Compile` claims fail with a clear message.
+pub use agentic_runtime::compile_dispatch::CompileDispatcher;
 
 /// A `config.yml` database resolved into an airway destination: the
 /// destination `kind` airway should build, plus an already-credentialed

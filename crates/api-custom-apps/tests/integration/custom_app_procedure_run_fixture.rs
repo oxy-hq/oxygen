@@ -166,6 +166,9 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_dispatcher: std::sync::Arc::new(
+            oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+        ),
     };
     Router::new()
         .route(START_ROUTE, post(start_automation_run))
@@ -255,6 +258,9 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
             manager,
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                std::sync::Arc::new(
+                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+                ),
             ),
         )),
         root,
@@ -269,6 +275,9 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
             db: db.clone(),
             host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                std::sync::Arc::new(
+                    oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+                ),
             ),
         }),
     );

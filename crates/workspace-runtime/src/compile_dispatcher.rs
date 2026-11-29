@@ -86,6 +86,17 @@ impl CompiledConfigReader for OxyCompiledConfigReader {
     }
 }
 
+/// The [`agentic_runtime::compile_dispatch::CompileDispatcherFactory`] the
+/// composition root wires into every [`crate::runtime_host::RuntimeHost`]: an
+/// [`OxyCompileDispatcher`] over the context's database.
+pub struct OxyCompileDispatcherFactory;
+
+impl agentic_runtime::compile_dispatch::CompileDispatcherFactory for OxyCompileDispatcherFactory {
+    fn for_db(&self, db: Arc<DatabaseConnection>) -> Arc<dyn CompileDispatcher> {
+        Arc::new(OxyCompileDispatcher::new(db))
+    }
+}
+
 pub struct OxyCompileDispatcher {
     db: Arc<DatabaseConnection>,
 }

@@ -292,6 +292,9 @@ mod tests {
         let state = oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(
+                oxy_workspace_runtime::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
         );
         let public = public_routes().with_state(state.clone());
         let org = Router::new()

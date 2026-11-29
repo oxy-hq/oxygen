@@ -60,7 +60,10 @@ pub async fn enter_semantic_boundary(
     // 2. The project context and the scan, at the gate's caller and pin.
     //    `gated()` is the one place the gate's answer is built (it carries the
     //    staging pin that picks the result-cache partition).
-    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(state.compile_host.clone());
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        state.compile_host.clone(),
+        state.compile_dispatcher.clone(),
+    );
     let boundary = open_semantic_boundary(app.gated(), &host).await?;
     Ok((app, boundary))
 }
