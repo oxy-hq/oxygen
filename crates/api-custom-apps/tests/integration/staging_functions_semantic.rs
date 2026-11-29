@@ -218,9 +218,12 @@ fn serve_with_rollups() -> Router {
     Router::new()
         .route(
             "/customer-apps/{*path}",
-            any(custom_apps_serve::serve_dispatch).layer(axum::Extension(crate::query_executor())),
+            any(custom_apps_serve::serve_dispatch),
         )
-        .layer(axum::Extension(preagg))
+        .with_state(custom_apps_serve::ServeState::new(
+            crate::query_executor(),
+            preagg,
+        ))
 }
 
 async fn labels_on(t: &Tenant, app: &str, host: &str) -> String {

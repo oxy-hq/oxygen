@@ -489,20 +489,19 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx) -> Router {
                     // still current here (the trace layer wraps routing).
                     .layer(axum::middleware::from_fn(
                         oxy_telemetry::http_trace::record_error_body,
-                    ))
-                    // Inject the function query executor (the shared data plane)
-                    // so `custom_apps_functions` runs `ctx.query` through the
-                    // trait without importing `data_plane::query`.
-                    .layer(axum::Extension(query_executor()))
-                    // Inject the Layer-1 preagg cache the API router owns, so a
-                    // function's `ctx.semantic` compiles through the same
-                    // rollup-aware path as `/api/projects/{id}/semantic-query`.
-                    // This route is mounted outside the API router and so has no
-                    // `AppState` to read it from; the extension is the same seam
-                    // the query executor already uses.
-                    .layer(axum::Extension(preagg_ctx)),
+                    )),
             ),
         )
+        // The function query executor (the shared data plane) and the Layer-1
+        // preagg cache the API router owns, as required router state: a mount
+        // without either does not compile. `custom_apps_functions` runs
+        // `ctx.query` through the trait without importing `data_plane::query`,
+        // and a function's `ctx.semantic` compiles through the same rollup-aware
+        // path as `/api/projects/{id}/semantic-query`.
+        .with_state(custom_apps_serve::ServeState::new(
+            query_executor(),
+            preagg_ctx,
+        ))
 }
 
 #[cfg(test)]

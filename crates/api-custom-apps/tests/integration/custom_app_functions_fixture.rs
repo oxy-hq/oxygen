@@ -17,14 +17,15 @@
 //!   `export default async (req, ctx)`.
 //! - **Publish.** The real `publish()` with `promote: true`, into the filesystem
 //!   build store (`test_db` unsets `OXY_CUSTOMER_APPS_S3_BUCKET`).
-//! - **Route.** `/customer-apps/{*path}` → `serve_dispatch` with the data-plane
-//!   query executor extension `serve.rs` layers onto that route. Its other layers
-//!   (32 MiB body limit, compression, `record_error_body`, the preagg extension)
-//!   are left off: these calls send small bodies, no `Accept-Encoding`, and
-//!   `serve_dispatch` defaults the preagg context. A function answers
+//! - **Route.** `/customer-apps/{*path}` → `serve_dispatch` with the required
+//!   `ServeState` `custom_apps_seams::outer` gives it: the data-plane query
+//!   executor, and here no preagg cache (`PreaggCacheCtx::default()`, as on a
+//!   node without a rebuild worker). Its layers (32 MiB body limit, compression,
+//!   `record_error_body`) are left off: these calls send small bodies and no
+//!   `Accept-Encoding`. A function answers
 //!   `POST /customer-apps/<org>/<app>/fn/<name>` with an SSE stream. This is a
 //!   copy of production, and `custom_app_functions_manual_run_guards` pins both
-//!   sides: the layers `serve.rs` stacks on that route, and the one kept here.
+//!   sides: the layers and state `outer` gives that route, and the state kept here.
 //! - **Identity.** `BuiltInAuthenticator` falls back to the guest when no auth
 //!   method is configured, and `user_can_access_app` decides from its membership
 //!   — the path `example_app_serving` takes.
@@ -304,13 +305,15 @@ pub(crate) async fn publish_build(
     .expect("the bundle publishes")
 }
 
-/// The custom-app serve route with the extension `serve.rs` layers onto it.
-/// Without the query executor the dispatcher refuses every function with a 500.
+/// The custom-app serve route with the state `custom_apps_seams::outer` gives
+/// it: the data-plane query executor, and no preagg cache.
 pub(crate) fn serve_router() -> Router {
-    Router::new().route(
-        "/customer-apps/{*path}",
-        any(custom_apps_serve::serve_dispatch).layer(axum::Extension(crate::query_executor())),
-    )
+    Router::new()
+        .route(
+            "/customer-apps/{*path}",
+            any(custom_apps_serve::serve_dispatch),
+        )
+        .with_state(crate::serve_state())
 }
 
 /// One function call's response: its status and headers, and its SSE frames as

@@ -313,6 +313,15 @@ mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 
+/// The serve route's required state as the tests mount it: the data-plane
+/// executor below and no preagg cache (no rebuild worker runs here).
+fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
+    oxy_api_custom_apps::serve::ServeState::new(
+        query_executor(),
+        oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
+    )
+}
+
 /// The data-plane query executor the functions tests mount, over a test host
 /// that drives no compiles (depth E3: the executor takes its host as a field).
 fn query_executor() -> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor> {

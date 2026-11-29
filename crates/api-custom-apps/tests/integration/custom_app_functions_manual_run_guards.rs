@@ -186,18 +186,22 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
 #[test]
 fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     let server = code("crates/server/src/custom_apps_seams.rs");
-    let executor = ".layer(axum::Extension(query_executor()))";
-    let production = format!(
-        ".route(\"/customer-apps/{{*path}}\",any(custom_apps_serve::serve_dispatch).layer(ServiceBuilder::new().layer(axum::extract::DefaultBodyLimit::max(32*1024*1024)).layer(custom_app_compression()).layer(axum::middleware::from_fn(oxy_telemetry::http_trace::record_error_body)){executor}.layer(axum::Extension(preagg_ctx))))"
+    let production = ".route(\"/customer-apps/{*path}\",any(custom_apps_serve::serve_dispatch).layer(ServiceBuilder::new().layer(axum::extract::DefaultBodyLimit::max(32*1024*1024)).layer(custom_app_compression()).layer(axum::middleware::from_fn(oxy_telemetry::http_trace::record_error_body))))";
+    assert!(
+        fn_body(&server, "outer").contains(production),
+        "the `/customer-apps/{{*path}}` mount in `custom_apps_seams::outer` no longer stacks \
+         exactly the 32 MiB body limit, compression and `record_error_body` onto \
+         `serve_dispatch`. The functions fixture's `serve_router` leaves those layers off by \
+         name; re-check that each omission still holds for what the end-to-end tests send, \
+         then update both sides."
     );
     assert!(
-        fn_body(&server, "outer").contains(&production),
-        "the `/customer-apps/{{*path}}` mount in `custom_apps_seams::outer` no longer stacks \
-         exactly the 32 MiB body limit, compression, `record_error_body`, the \
-         `DataPlaneQueryExecutor` extension and the preagg extension onto `serve_dispatch`. The \
-         functions fixture's `serve_router` copies the executor extension and leaves the others \
-         off by name; re-check that each omission still holds for what the end-to-end tests \
-         send, then update both sides."
+        fn_body(&server, "outer").contains(
+            ".with_state(custom_apps_serve::ServeState::new(query_executor(),preagg_ctx))"
+        ),
+        "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
+         `DataPlaneQueryExecutor` (`query_executor()`) and the API router's Layer-1 preagg cache \
+         (`preagg_ctx`)"
     );
     assert!(
         fn_body(&server, "query_executor")
@@ -225,11 +229,16 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     let copy = code("crates/api-custom-apps/tests/integration/custom_app_functions_fixture.rs");
     assert!(
         fn_body(&copy, "serve_router").contains(
-            ".route(\"/customer-apps/{*path}\",any(custom_apps_serve::serve_dispatch).layer(axum::Extension(crate::query_executor())))"
+            ".route(\"/customer-apps/{*path}\",any(custom_apps_serve::serve_dispatch)).with_state(crate::serve_state())"
         ),
         "the functions fixture's `serve_router` no longer mounts `serve_dispatch` on \
-         `/customer-apps/{{*path}}` with the `DataPlaneQueryExecutor` extension production \
-         carries; every function it calls would 500 for a reason production does not have"
+         `/customer-apps/{{*path}}` with the shared `serve_state()`"
+    );
+    let tests = code("crates/api-custom-apps/tests/integration/main.rs");
+    assert!(
+        fn_body(&tests, "serve_state").contains("ServeState::new(query_executor(),"),
+        "the tests' `serve_state()` no longer carries the `DataPlaneQueryExecutor` production \
+         mounts; the functions tests would run `ctx.query` through something production does not"
     );
 }
 

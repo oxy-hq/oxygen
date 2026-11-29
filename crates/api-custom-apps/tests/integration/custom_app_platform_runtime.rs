@@ -45,10 +45,12 @@ use uuid::Uuid;
 /// every beacon test 405 for a reason that has nothing to do with the code under
 /// test.
 fn router() -> Router {
-    Router::new().route(
-        "/customer-apps/{*path}",
-        any(custom_apps_serve::serve_dispatch),
-    )
+    Router::new()
+        .route(
+            "/customer-apps/{*path}",
+            any(custom_apps_serve::serve_dispatch),
+        )
+        .with_state(crate::serve_state())
 }
 
 pub(super) struct Sent {

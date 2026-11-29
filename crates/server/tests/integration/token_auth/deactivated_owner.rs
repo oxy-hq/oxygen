@@ -16,7 +16,7 @@ use entity::org_members::OrgRole;
 use entity::organizations;
 use entity::users::{self, UserStatus};
 use oxy_api_custom_apps::{logs as custom_apps_logs, serve as custom_apps_serve};
-use oxy_app_core::function_seam::FunctionQueryExecutor;
+use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
@@ -25,18 +25,23 @@ use super::service_accounts::{admin_fixture, create_account, mint_account_token,
 use super::stack::{flat_api, join_org, published_app};
 use super::{Fixture, call, fixture, minted_pat};
 
-/// `POST /customer-apps/<org>/<app>/fn/<name>`, mounted as `serve.rs` mounts
-/// it: the dispatcher refuses every function without the query executor.
+/// `POST /customer-apps/<org>/<app>/fn/<name>`, mounted as
+/// `custom_apps_seams::outer` mounts it: the route's state carries the query
+/// executor, so a mount without one does not compile.
 fn function_surface() -> Router {
-    Router::new().route(
-        "/customer-apps/{*path}",
-        any(custom_apps_serve::serve_dispatch).layer(axum::Extension(Arc::new(
-            oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
-                oxy_server::runtime_host::runtime_host(),
-            ),
+    Router::new()
+        .route(
+            "/customer-apps/{*path}",
+            any(custom_apps_serve::serve_dispatch),
         )
-            as Arc<dyn FunctionQueryExecutor>)),
-    )
+        .with_state(custom_apps_serve::ServeState::new(
+            Arc::new(
+                oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
+                    oxy_server::runtime_host::runtime_host(),
+                ),
+            ),
+            PreaggCacheCtx::default(),
+        ))
 }
 
 /// `GET /customer-apps/<org>/<app>/logs`, as `router/public.rs` mounts it.

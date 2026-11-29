@@ -51,7 +51,7 @@ fn router() -> Router {
         )
         .route(
             "/customer-apps/{*path}",
-            get(custom_apps_serve::serve_dispatch),
+            get(custom_apps_serve::serve_dispatch).with_state(crate::serve_state()),
         )
 }
 

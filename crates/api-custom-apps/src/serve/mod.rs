@@ -44,7 +44,7 @@
 //! queries per page load on its own — that is exactly how the previous three
 //! lookups came to cost 300.
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
@@ -57,6 +57,7 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_app_core::custom_domain_host::CustomDomainCtx;
 
 use oxy_app_core::function_seam::{FunctionQueryExecutor, FunctionRequest};
+use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_custom_apps::env_resolve::{EnvironmentBuilds, resolve_environment};
 
 mod headers;
@@ -114,6 +115,32 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
     ]
 }
 
+/// What the `/customer-apps/{*path}` route needs from the composition root, as
+/// router state rather than request extensions: a missing wire is a compile
+/// error at the mount, not a 500 on the first function call.
+///
+/// Both fields are required. `query_exec` is the shared data plane a function's
+/// `ctx.query` runs through (`oxy-server` builds `DataPlaneQueryExecutor`;
+/// this crate's runtime never imports `data_plane::query`). `preagg` is the
+/// Layer-1 preagg cache the API router owns; a composition that runs no rebuild
+/// worker (tests, any node without one) passes `PreaggCacheCtx::default()`,
+/// whose empty fields are the deliberate "no cache" case, and `ctx.semantic`
+/// then compiles straight to warehouse SQL.
+#[derive(Clone)]
+pub struct ServeState {
+    query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
+    preagg: PreaggCacheCtx,
+}
+
+impl ServeState {
+    pub fn new(
+        query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
+        preagg: PreaggCacheCtx,
+    ) -> Self {
+        Self { query_exec, preagg }
+    }
+}
+
 /// Single entry point for `GET /customer-apps/{*path}`. Decides between
 /// the legacy uuid form (redirects to the canonical pretty URL) and the
 /// new pretty form (`<org_slug>/<app_slug>/<rest>`).
@@ -121,7 +148,11 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
 /// Auth lives inside [`serve_pretty`] so the legacy-uuid redirect path
 /// can still bounce anonymous visitors through `/login?return_to=...`
 /// before they ever learn whether a given uuid is a real app.
-pub async fn serve_dispatch(Path(path): Path<String>, request: axum::extract::Request) -> Response {
+pub async fn serve_dispatch(
+    State(state): State<ServeState>,
+    Path(path): Path<String>,
+    request: axum::extract::Request,
+) -> Response {
     let (parts, body) = request.into_parts();
     // Set by the host dispatcher when the request arrived on a verified
     // customer-owned domain (`oxy_app_core::custom_domain_host`).
@@ -188,31 +219,6 @@ pub async fn serve_dispatch(Path(path): Path<String>, request: axum::extract::Re
                 return oxy_app_core::agent_body::status_response(&headers, refused);
             }
         };
-        // The function query executor is injected at the serve router (an
-        // Extension layer) so this runtime never imports `data_plane::query`.
-        // Absent only if the router wiring regressed — fail closed.
-        let query_exec = match parts
-            .extensions
-            .get::<std::sync::Arc<dyn FunctionQueryExecutor>>()
-            .cloned()
-        {
-            Some(exec) => exec,
-            None => {
-                tracing::error!(
-                    "custom-app function invoked but no FunctionQueryExecutor is wired into the serve router"
-                );
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
-        // Layer-1 preagg cache, injected alongside the query executor at the
-        // serve router. Absent (default = no cache) in any composition that
-        // does not run a rebuild worker, in which case `ctx.semantic` compiles
-        // straight to warehouse SQL — the same posture the CLI takes.
-        let preagg = parts
-            .extensions
-            .get::<oxy_app_core::preagg_cache_ctx::PreaggCacheCtx>()
-            .cloned()
-            .unwrap_or_default();
         return crate::custom_apps_functions::handle_function_request(
             first,
             app_slug,
@@ -221,8 +227,8 @@ pub async fn serve_dispatch(Path(path): Path<String>, request: axum::extract::Re
             uri,
             headers,
             body_bytes,
-            query_exec,
-            preagg,
+            state.query_exec,
+            state.preagg,
         )
         .await;
     }
