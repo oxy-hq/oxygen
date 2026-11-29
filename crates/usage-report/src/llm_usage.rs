@@ -19,10 +19,21 @@ use agentic_llm::pricing::cost_for_call;
 /// with `ctx.platform.facts()`'s LLM cost, which prices with
 /// `metrics_pricing::price`, so the facts and this page cannot price a run
 /// differently.
+///
+/// Input is decided per run, as `agentic_runtime`'s `llm_usage_for_run` does:
+/// the provider's `llm_end.input_tokens` sum when above 0 (a react run), else
+/// the `llm_start.prompt_tokens` estimate (the FSM tool loop, whose `llm_end`
+/// always reports 0). A react run emits both, so adding them would count its
+/// input twice. The rule needs the per-run grouping every reader already has.
 pub const RUN_TOKENS: &str = "\
     max(e.payload->>'model') FILTER (WHERE e.event_type = 'llm_end') AS model, \
-    COALESCE(SUM((e.payload->>'prompt_tokens')::bigint) \
-        FILTER (WHERE e.event_type = 'llm_start'), 0) AS input_tokens, \
+    CASE WHEN COALESCE(SUM(COALESCE((e.payload->>'input_tokens')::bigint, 0)) \
+                  FILTER (WHERE e.event_type = 'llm_end'), 0) > 0 \
+         THEN COALESCE(SUM(COALESCE((e.payload->>'input_tokens')::bigint, 0)) \
+                  FILTER (WHERE e.event_type = 'llm_end'), 0) \
+         ELSE COALESCE(SUM((e.payload->>'prompt_tokens')::bigint) \
+                  FILTER (WHERE e.event_type = 'llm_start'), 0) \
+    END AS input_tokens, \
     COALESCE(SUM((e.payload->>'output_tokens')::bigint) \
         FILTER (WHERE e.event_type = 'llm_end'), 0) AS output_tokens, \
     COALESCE(SUM((e.payload->>'cache_creation_input_tokens')::bigint) \

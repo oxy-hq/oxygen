@@ -258,6 +258,34 @@ pub async fn fetch_duration_baselines(
         .collect())
 }
 
+/// A run's input tokens, as one aggregate over its `llm_start` / `llm_end`
+/// rows (cast to bigint, as every SUM here is).
+///
+/// Two emitters report input in two places, and the react one fills both:
+///
+/// - the FSM tool loop (`run_with_tools`) puts a prompt-size estimate on
+///   `llm_start.prompt_tokens` and always writes `llm_end.input_tokens: 0`;
+/// - the react driver puts the provider's uncached input on
+///   `llm_end.input_tokens`, while its engine still emits an `llm_start`
+///   with a characters/4 estimate of the whole prompt.
+///
+/// So the rule is per run: the provider's `llm_end` sum when it is above 0,
+/// else the `llm_start` estimate. Adding the two would count a react turn
+/// twice. A react run whose every turn reports 0 uncached input falls back
+/// to the estimate. No `state` filter: the react memory reflection turn is
+/// a real model call and counts toward the run's cost.
+const RUN_INPUT_TOKENS: &str = "\
+    (CASE WHEN COALESCE(SUM(CASE WHEN event_type = 'llm_end' \
+                                 THEN COALESCE((payload->>'input_tokens')::bigint, 0) \
+                                 ELSE 0 END), 0) > 0 \
+          THEN COALESCE(SUM(CASE WHEN event_type = 'llm_end' \
+                                 THEN COALESCE((payload->>'input_tokens')::bigint, 0) \
+                                 ELSE 0 END), 0) \
+          ELSE COALESCE(SUM(CASE WHEN event_type = 'llm_start' \
+                                 THEN (payload->>'prompt_tokens')::bigint \
+                                 ELSE 0 END), 0) \
+     END)::bigint";
+
 /// Aggregated LLM token usage for one run, summed across every
 /// `llm_start` / `llm_end` event row in `agentic_run_events`. The events
 /// already carry per-round counts (input, output, cache); this is just
@@ -306,11 +334,10 @@ pub async fn llm_usage_for_runs(
     // saw "no llm events". Cast every SUM back to bigint explicitly.
     let rows = LlmTokenSummaryByRun::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        "SELECT \
+        format!(
+            "SELECT \
             run_id, \
-            COALESCE(SUM(CASE WHEN event_type = 'llm_start' \
-                              THEN (payload->>'prompt_tokens')::bigint \
-                              ELSE 0 END), 0)::bigint AS input_tokens, \
+            {RUN_INPUT_TOKENS} AS input_tokens, \
             COALESCE(SUM(CASE WHEN event_type = 'llm_end' \
                               THEN (payload->>'output_tokens')::bigint \
                               ELSE 0 END), 0)::bigint AS output_tokens, \
@@ -326,7 +353,8 @@ pub async fn llm_usage_for_runs(
          FROM agentic_run_events \
          WHERE run_id = ANY($1) AND event_type IN ('llm_start', 'llm_end') \
          GROUP BY run_id \
-         HAVING COUNT(*) FILTER (WHERE event_type = 'llm_end') > 0",
+         HAVING COUNT(*) FILTER (WHERE event_type = 'llm_end') > 0"
+        ),
         [run_ids.to_vec().into()],
     ))
     .all(db)
@@ -343,17 +371,17 @@ pub async fn llm_usage_for_run(
 ) -> Result<Option<LlmTokenSummary>, DbErr> {
     let row = LlmTokenSummary::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        // `llm_start` carries `prompt_tokens` (input); `llm_end` carries
-        // output + cache counts + the model id. Summing both event types
-        // in one pass keeps this to a single query per run.
+        // `llm_end` carries output + cache counts + the model id, and the
+        // provider's input on a react run; `llm_start` carries the FSM's
+        // input estimate (see [`RUN_INPUT_TOKENS`]). Summing both event
+        // types in one pass keeps this to a single query per run.
         //
         // Each SUM is cast back to bigint — Postgres widens `SUM(bigint)`
         // to numeric to avoid overflow, which Sea-ORM cannot deserialize
         // into i64 (silent DbErr, swallowed by the caller's `if let Ok`).
-        "SELECT \
-            COALESCE(SUM(CASE WHEN event_type = 'llm_start' \
-                              THEN (payload->>'prompt_tokens')::bigint \
-                              ELSE 0 END), 0)::bigint AS input_tokens, \
+        format!(
+            "SELECT \
+            {RUN_INPUT_TOKENS} AS input_tokens, \
             COALESCE(SUM(CASE WHEN event_type = 'llm_end' \
                               THEN (payload->>'output_tokens')::bigint \
                               ELSE 0 END), 0)::bigint AS output_tokens, \
@@ -367,7 +395,8 @@ pub async fn llm_usage_for_run(
                 FILTER (WHERE event_type = 'llm_end' AND payload->>'model' IS NOT NULL) AS models, \
             COUNT(*) FILTER (WHERE event_type = 'llm_end') AS call_count \
          FROM agentic_run_events \
-         WHERE run_id = $1 AND event_type IN ('llm_start', 'llm_end')",
+         WHERE run_id = $1 AND event_type IN ('llm_start', 'llm_end')"
+        ),
         [run_id.into()],
     ))
     .one(db)

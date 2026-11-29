@@ -275,6 +275,53 @@ fn llm_start_dropped_end_emits_usage() {
     ));
 }
 
+/// A react turn: the engine's `LlmStart` carries a characters/4 estimate of
+/// the whole prompt and the driver's `LlmEnd` the provider's uncached input.
+/// The usage reports the provider's count, never the sum, and the estimate
+/// does not leak into the next round.
+#[test]
+fn llm_end_input_tokens_win_over_the_start_estimate() {
+    let mut s: UiTransformState<()> = UiTransformState::new();
+    let end = |input_tokens| {
+        Event::Core(CoreEvent::LlmEnd {
+            state: "react".into(),
+            output_tokens: 20,
+            input_tokens,
+            cache_creation_input_tokens: 0,
+            cache_read_input_tokens: 0,
+            duration_ms: 10,
+            model: "test-model".into(),
+            sub_spec_index: None,
+            advisor_calls: 0,
+            advisor_input_tokens: 0,
+            advisor_output_tokens: 0,
+        })
+    };
+    s.process(Event::Core(CoreEvent::LlmStart {
+        state: "react".into(),
+        prompt_tokens: 9_000,
+        sub_spec_index: None,
+    }));
+    let blocks = s.process(end(300));
+    assert!(matches!(
+        &blocks[0],
+        UiBlock::LlmUsage {
+            prompt_tokens: 300,
+            ..
+        }
+    ));
+    // A turn with no `LlmStart` before it (the memory reflection) still
+    // reports its own input, and the consumed estimate is not reused.
+    let blocks = s.process(end(40));
+    assert!(matches!(
+        &blocks[0],
+        UiBlock::LlmUsage {
+            prompt_tokens: 40,
+            ..
+        }
+    ));
+}
+
 #[test]
 fn validation_events_dropped() {
     let mut s: UiTransformState<()> = UiTransformState::new();

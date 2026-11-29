@@ -144,6 +144,16 @@ const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /**
+ * One LLM round's input: the provider's count when llm_end reports one
+ * (react), else the paired llm_start estimate (the FSM, whose llm_end reports
+ * 0). React emits both, so they are never added.
+ */
+const llmInputTokens = (
+  end: Record<string, unknown>,
+  start: { promptTokens: number } | undefined
+): number => num(end.input_tokens) || (start?.promptTokens ?? 0);
+
+/**
  * Reconstruct a waterfall from a run's filtered event log.
  *
  * Strategy: walk events in seq order, maintain a stack of open
@@ -288,7 +298,7 @@ export const buildWaterfall = (events: RunEventEntry[]): WaterfallModel => {
           durationMs: duration,
           llm: {
             model: str(p.model),
-            promptTokens: open?.promptTokens ?? 0,
+            promptTokens: llmInputTokens(p, open),
             outputTokens: num(p.output_tokens),
             cacheCreationTokens: num(p.cache_creation_input_tokens),
             cacheReadTokens: num(p.cache_read_input_tokens)

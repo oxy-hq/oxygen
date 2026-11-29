@@ -61,6 +61,7 @@ impl<D: DomainEvents> UiTransformState<D> {
             }
             CoreEvent::LlmEnd {
                 output_tokens,
+                input_tokens,
                 cache_creation_input_tokens,
                 cache_read_input_tokens,
                 duration_ms,
@@ -68,7 +69,8 @@ impl<D: DomainEvents> UiTransformState<D> {
                 sub_spec_index,
                 ..
             } => {
-                let prompt_tokens = std::mem::take(&mut self.pending_prompt_tokens);
+                let estimate = std::mem::take(&mut self.pending_prompt_tokens);
+                let prompt_tokens = round_input_tokens(input_tokens, estimate);
                 vec![UiBlock::LlmUsage {
                     prompt_tokens,
                     output_tokens,
@@ -196,4 +198,11 @@ impl<D: DomainEvents> UiTransformState<D> {
             }
         }
     }
+}
+
+/// One round's input: the provider's count when the emitter reports one on
+/// `LlmEnd` (react), else the `LlmStart` estimate (the FSM tool loop, whose
+/// `LlmEnd` reports 0). React emits both, so they are never added.
+fn round_input_tokens(reported: usize, estimate: usize) -> usize {
+    if reported > 0 { reported } else { estimate }
 }
