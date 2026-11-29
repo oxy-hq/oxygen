@@ -87,8 +87,6 @@ futures = { workspace = true }
 lru = { workspace = true }
 parking_lot = { workspace = true }
 parquet = { workspace = true }
-# `metric_tree_exec`: the projection's per-series fits run in parallel.
-rayon = { workspace = true }
 sea-orm = { workspace = true }
 # `semantic_boundary`: the request's hub, carried onto the blocking pool that
 # parses the semantic model.

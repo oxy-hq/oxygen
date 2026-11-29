@@ -17,10 +17,10 @@
 //!
 //!
 //! The pure half lives here: the wire shapes, validation, seasonality
-//! resolution, the per-view read and the fit. The handler and the executor it
-//! builds from Oxy's connector pool are `oxy-api-metric-monitoring`'s
-//! `metric_tree_projection` and `oxy-workspace-runtime`'s `metric_tree_exec`;
-//! the handler re-exports these items.
+//! resolution, the per-view read and the fit; the run is `metric_tree_projection_run`.
+//! The handler and the executor factory from Oxy's connector pool are
+//! `oxy-api-metric-monitoring`'s `metric_tree_projection` and
+//! `oxy-workspace-runtime`'s `metric_tree_exec`; the handler re-exports these.
 
 use std::collections::HashMap;
 

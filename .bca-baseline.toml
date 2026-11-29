@@ -10282,12 +10282,6 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_exec.rs"
-qualified = "run_projection_query"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
 path = "crates/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "<file>"
 metric = "loc.ploc"

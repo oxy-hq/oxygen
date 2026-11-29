@@ -7,32 +7,23 @@
 //! analysis ops answer in, the scan resolution (compile boundary first, working
 //! copy second), the layer and engine builders, the workspace's airlayer
 //! database configs, the one instance-scope rule, and the projection's
-//! validate-query-fit pipeline. Platform runtime, not metric-tree logic: the
-//! computation itself lives in `oxy-metric-monitoring`. Surfaces import it
-//! from here (through the prelude's `metric_tree_exec` until decompose R1).
-
-use std::collections::HashMap;
+//! executor factory. Platform runtime, not metric-tree logic: the computation
+//! itself, the projection's validate-query-fit pipeline included (depth E9c),
+//! lives in `oxy-metric-monitoring`, which this crate does not depend on for
+//! any of it. Surfaces import it from here (through the prelude's
+//! `metric_tree_exec` until decompose R1).
 
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use chrono::NaiveDate;
 use serde::Deserialize;
 use uuid::Uuid;
 
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use entity::workspace_members::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy_airlayer_compat::metric_tree_series::build_time_series_query_request;
-use oxy_metric_monitoring::metric_tree_baseline::{
-    BASELINE_TIMEOUT, PartialSplitExecutor, baseline_query_deadline, forward_reachable,
-};
-use oxy_metric_monitoring::metric_tree_projection::{
-    MonitorSettings, ProjectionRequest, ProjectionResponse, SeriesByMeasure,
-    parse_monitor_settings, project_one, projection_note, read_series, seasonality_for, validate,
-};
-use oxy_metric_monitoring::metric_tree_scenario::BaselineInstance;
+use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 
 use crate::metric_tree_runner::{OxyMetricTreeRunner, RunnerPreagg, build_query_executor};
 use crate::scan_source::{QueryScanSource, resolve_query_scan_source};
@@ -95,18 +86,6 @@ impl IntoResponse for MetricTreeError {
     }
 }
 
-/// A projection refused before any query runs, in this module's currency: an
-/// unknown lever is a 404, an out-of-range request a 400.
-impl From<oxy_metric_monitoring::metric_tree_projection::ProjectionRefusal> for MetricTreeError {
-    fn from(r: oxy_metric_monitoring::metric_tree_projection::ProjectionRefusal) -> Self {
-        use oxy_metric_monitoring::metric_tree_projection::ProjectionRefusal;
-        match r {
-            ProjectionRefusal::UnknownMeasure(m) => MetricTreeError::NotFound(m),
-            ProjectionRefusal::BadRequest(m) => MetricTreeError::BadRequest(m),
-        }
-    }
-}
-
 /// Resolve the scan root for this request: compile boundary first, working copy
 /// second — the same resolution `execute_semantic_query` performs.
 ///
@@ -157,18 +136,20 @@ pub fn build_engine(
 ///
 /// Returns the message on failure rather than an error type, so neither
 /// currency leaks into the other's module.
+///
+/// `instance` is the request's `(entity, key)`: the metric-monitoring
+/// `BaselineInstance` spelled in plain strings, so this rule needs nothing from
+/// that domain (depth E9c). Its signature is the projection's `ScopeFn`, which
+/// both projection surfaces pass this function as.
 pub fn baseline_scope_core(
     layer: &oxy_airlayer_compat::SemanticLayer,
-    instance: Option<&BaselineInstance>,
+    instance: Option<(&str, &str)>,
 ) -> Result<Vec<oxy_airlayer_compat::engine::query::QueryFilter>, String> {
-    let Some(instance) = instance else {
+    let Some((entity, key)) = instance else {
         return Ok(Vec::new());
     };
-    instance_scope_filters(layer, &instance.entity, &instance.key).ok_or_else(|| {
-        format!(
-            "cannot scope to '{}': no entity named '{}' in the semantic layer",
-            instance.key, instance.entity
-        )
+    instance_scope_filters(layer, entity, key).ok_or_else(|| {
+        format!("cannot scope to '{key}': no entity named '{entity}' in the semantic layer")
     })
 }
 
@@ -238,13 +219,14 @@ pub fn instance_scope_filters(
 /// Everything a projection needs to reach the warehouse, gathered by whichever
 /// surface owns the request.
 ///
-/// The two callers differ only in these six fields: the IDE reads the
-/// workspace's own scan path, the caller's role and the pre-aggregation cache
-/// the middleware attached, while the customer-app surface pins the layer to
-/// the compile-boundary tempdir and enters read-only with no pre-agg cache of
-/// its own. Everything downstream of here — validation, seasonality
-/// resolution, the query, the fit — is one code path, which is what stops the
-/// SDK's curves from drifting from the canvas's.
+/// The two callers differ only in these fields: the IDE reads the workspace's
+/// own scan path, the caller's role and the pre-aggregation cache the
+/// middleware attached, while the customer-app surface pins the layer to the
+/// compile-boundary tempdir and enters read-only with no pre-agg cache of its
+/// own. Everything downstream — validation, seasonality resolution, the query,
+/// the fit — is `oxy_metric_monitoring::metric_tree_projection_run::run_projection`,
+/// one code path, which is what stops the SDK's curves from drifting from the
+/// canvas's. This struct becomes its executor factory.
 pub struct ProjectionExec {
     pub workspace_manager: WorkspaceManager<oxy::config::ReadOnly>,
     pub user_id: Uuid,
@@ -254,185 +236,44 @@ pub struct ProjectionExec {
     pub preagg_renewal_threshold_secs: u64,
 }
 
-/// A projection, plus whether the warehouse refused any part of it.
-///
-/// The flag is separate from the response because it is not a fact about the
-/// workspace: a caller that caches must not remember a warehouse that happened
-/// to be down. The refusals still *ship* — each one is on its own measure, and
-/// a panel drawing three working curves must say why the fourth is missing.
-pub struct ProjectionOutcome {
-    pub response: ProjectionResponse,
-    pub query_failed: bool,
-}
-
-/// Validate, query, fit — the whole projection, independent of which surface
-/// asked for it. See [`ProjectionExec`] for what the surfaces supply.
-pub async fn run_projection(
-    exec: ProjectionExec,
-    layer: oxy_airlayer_compat::SemanticLayer,
-    req: ProjectionRequest,
-) -> Result<ProjectionOutcome, MetricTreeError> {
-    let tree = oxy_semantic::build_metric_tree(&layer);
-    validate(&tree, &req)?;
-    let scope =
-        baseline_scope_core(&layer, req.instance.as_ref()).map_err(MetricTreeError::NotFound)?;
-    let measures = forward_reachable(&tree, &req.roots);
-    // One read of `.monitor.yml`, compiled row first, for BOTH things this
-    // projection takes from it: the file-level `timezone` the query buckets in
-    // and the entries `seasonality_for` resolves against. Unconditional even
-    // when the request pins its own periods, because the timezone is needed
-    // regardless — and because this route is FleetOk, so the answer must not
-    // depend on which replica holds a working copy.
-    let MonitorSettings { timezone, monitors } =
-        load_monitor_settings(&exec.workspace_manager).await;
-
-    let (history, failures) =
-        run_projection_query(exec, layer, &req, scope, &measures, timezone).await?;
-
-    // Fitting is CPU work and there is one fit per measure, so it goes off the
-    // async runtime and across cores. An MSTL fit is ~5 ms, which is tolerable
-    // inline for one measure and is not for twenty on a blocked runtime thread
-    // against a 30-second request budget. Independent per measure, so the
-    // parallelism is free.
-    let fit_inputs: Vec<(String, Vec<(NaiveDate, f64)>, Option<String>, Vec<usize>)> = measures
-        .iter()
-        .map(|measure| {
-            (
-                measure.clone(),
-                history.get(measure).cloned().unwrap_or_default(),
-                failures.get(measure).cloned(),
-                seasonality_for(&req, &monitors, measure),
-            )
-        })
-        .collect();
-    let granularity = req.granularity;
-    let horizon = req.horizon;
-    let series = tokio::task::spawn_blocking(move || {
-        use rayon::prelude::*;
-        fit_inputs
-            .into_par_iter()
-            .map(|(measure, series, failure, seasonality)| {
-                project_one(
-                    &measure,
-                    &series,
-                    failure.as_deref(),
-                    granularity,
-                    horizon,
-                    seasonality,
-                )
-            })
-            .collect::<Vec<_>>()
-    })
-    .await
-    .map_err(|e| MetricTreeError::BadRequest(format!("projection fit panicked: {e}")))?;
-
-    Ok(ProjectionOutcome {
-        query_failed: !failures.is_empty(),
-        response: ProjectionResponse {
-            granularity: req.granularity.airlayer_str().to_string(),
-            resolved_period: req.period,
-            horizon: req.horizon,
-            series,
-            projection_note: projection_note(&history, &failures, &measures),
-        },
-    })
-}
-
-/// The workspace's monitor settings, or the defaults (UTC, no entries).
-///
-/// Compiled row first so the resolution works on a stateless replica, with the
-/// working copy as the fallback for a workspace that has not been promoted
-/// yet — `monitor_config` does that split at the compile boundary, so this
-/// function does not spell it out. Deliberately lossy: a malformed
-/// `.monitor.yml` is the scan path's error to report, and must not cost an
-/// unrelated projection its curves. Losing it costs UTC bucketing and the
-/// granularity-default seasonality, which is what this endpoint used before
-/// it read the file at all.
-async fn load_monitor_settings(
-    workspace_manager: &WorkspaceManager<oxy::config::ReadOnly>,
-) -> MonitorSettings {
-    let workspace_id = workspace_manager.workspace_id;
-    let definition = match workspace_manager.config_manager.monitor_config().await {
-        Ok(Some(definition)) => definition,
-        Ok(None) => return MonitorSettings::default(),
-        Err(e) => {
-            tracing::debug!(
-                target: "metric_monitoring",
-                workspace_id = %workspace_id,
-                error = ?e,
-                "projection: could not read .monitor.yml; bucketing in UTC and falling \
-                 back to the granularity-default seasonality"
-            );
-            return MonitorSettings::default();
-        }
-    };
-    parse_monitor_settings(definition).unwrap_or_else(|e| {
-        tracing::debug!(
-            target: "metric_monitoring",
-            workspace_id = %workspace_id,
-            error = ?e,
-            "projection: monitor config did not deserialise; bucketing in UTC and falling \
-             back to the granularity-default seasonality"
-        );
-        MonitorSettings::default()
-    })
-}
-
-/// Build the executor and run the bucketed query, off the async runtime.
-///
-/// Mirrors the baseline's `run_baseline_query`, including the split-retry
-/// wrapper: this request carries a time dimension, so a tree mixing additive
-/// and non-additive measures from one view hits the same fan-out refusal the
-/// baseline does, and for the same reason must be retried as unmixed halves
-/// rather than surfaced.
-///
-/// Returns the series it got and, separately, the measures it could not fetch
-/// and why. Two maps rather than one result, because a projection is a panel of
-/// independent curves: one measure the warehouse refuses must cost that
-/// measure its curve and nothing else.
-async fn run_projection_query(
-    exec: ProjectionExec,
-    layer: oxy_airlayer_compat::SemanticLayer,
-    req: &ProjectionRequest,
-    scope: Vec<oxy_airlayer_compat::engine::query::QueryFilter>,
-    measures: &[String],
-    timezone: Option<String>,
-) -> Result<(SeriesByMeasure, HashMap<String, String>), MetricTreeError> {
-    let ProjectionExec {
-        workspace_manager,
-        user_id,
-        role,
-        preagg_cache,
-        preagg_renewal_threshold_secs,
-    } = exec;
-    let databases = workspace_databases(&workspace_manager);
-    let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
-    let handle = tokio::runtime::Handle::current();
-    // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_app_core::write_hold::active();
-    let preagg = RunnerPreagg {
-        cache: preagg_cache,
-        renewal_threshold_secs: preagg_renewal_threshold_secs,
-        // A read surface: a projection is a curve drawn from the data, so a
-        // rollup a cycle behind is a late point on a chart, never an assertion.
-        freshness: RollupFreshness::ServeStale,
-    };
-    let granularity = req.granularity.airlayer_str().to_string();
-    let (request, trim) = build_time_series_query_request(
-        measures,
-        &req.time_dimension,
-        &granularity,
-        scope,
-        &req.period,
-        timezone,
-    );
-    let dim_alias = format!("{}.{granularity}", req.time_dimension).replace('.', "__");
-    let measures = measures.to_vec();
-
-    tokio::time::timeout(
-        BASELINE_TIMEOUT,
-        tokio::task::spawn_blocking(move || {
-            let executor = build_query_executor(
+impl ProjectionExec {
+    /// The projection's executor factory (`metric_tree_projection_run::ExecutorFactory`):
+    /// builds the engine for the layer and the connector-pool executor, on the
+    /// blocking thread the query runs on.
+    ///
+    /// Call it on the request's task: the runtime handle and the preview hold
+    /// are read here, because the blocking thread is off that task.
+    pub fn executor_factory(
+        self,
+    ) -> Box<
+        dyn FnOnce(&oxy_airlayer_compat::SemanticLayer) -> Result<Box<QueryExecutor>, String>
+            + Send,
+    > {
+        let ProjectionExec {
+            workspace_manager,
+            user_id,
+            role,
+            preagg_cache,
+            preagg_renewal_threshold_secs,
+        } = self;
+        let handle = tokio::runtime::Handle::current();
+        let holds_writes = oxy_app_core::write_hold::active();
+        let preagg = RunnerPreagg {
+            cache: preagg_cache,
+            renewal_threshold_secs: preagg_renewal_threshold_secs,
+            // A read surface: a projection is a curve drawn from the data, so a
+            // rollup a cycle behind is a late point on a chart, never an assertion.
+            freshness: RollupFreshness::ServeStale,
+        };
+        Box::new(move |layer: &oxy_airlayer_compat::SemanticLayer| {
+            let databases = workspace_databases(&workspace_manager);
+            let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases).map_err(
+                |e| match e {
+                    MetricTreeError::Op(m) => m,
+                    other => format!("{other:?}"),
+                },
+            )?);
+            Ok(build_query_executor(
                 engine,
                 databases,
                 workspace_manager,
@@ -441,26 +282,9 @@ async fn run_projection_query(
                 handle,
                 preagg,
                 holds_writes,
-            );
-            // ONE deadline shared by the batched query, the split's groups and
-            // `read_series`'s own per-view retries — see
-            // `PartialSplitExecutor::out_of_budget`. Taken from
-            // `baseline_query_deadline` rather than recomputed here: this file
-            // used to carry its own copy of the fraction, which is how the two
-            // surfaces would have drifted the moment either was tuned.
-            let deadline = baseline_query_deadline();
-            let executor = PartialSplitExecutor::new(layer, executor, deadline);
-            read_series(&executor, &request, &measures, &dim_alias, trim)
-        }),
-    )
-    .await
-    .map_err(|_| {
-        MetricTreeError::Op(format!(
-            "projection timed out after {}s — consider a shorter period or a coarser granularity",
-            BASELINE_TIMEOUT.as_secs()
-        ))
-    })?
-    .map_err(|e| MetricTreeError::Op(format!("projection task panicked: {e}")))
+            ))
+        })
+    }
 }
 
 #[cfg(test)]

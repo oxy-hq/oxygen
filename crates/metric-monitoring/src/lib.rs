@@ -49,6 +49,7 @@ pub mod metric_tree_baseline;
 pub mod metric_tree_groups;
 pub mod metric_tree_inputs;
 pub mod metric_tree_projection;
+pub mod metric_tree_projection_run;
 pub mod metric_tree_scenario;
 /// The bucketed time-series request, owned by `oxy-airlayer-compat` since depth
 /// E9a. Re-exported at its old path.

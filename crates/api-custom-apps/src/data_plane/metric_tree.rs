@@ -411,7 +411,13 @@ fn baseline_scope(
     layer: &oxy_airlayer_compat::SemanticLayer,
     req: &mt::BaselineRequest,
 ) -> Result<Vec<oxy_airlayer_compat::engine::query::QueryFilter>, Response> {
-    baseline_scope_core(layer, req.instance.as_ref()).map_err(|message| {
+    baseline_scope_core(
+        layer,
+        req.instance
+            .as_ref()
+            .map(|i| (i.entity.as_str(), i.key.as_str())),
+    )
+    .map_err(|message| {
         err_with_code(
             StatusCode::NOT_FOUND,
             message,

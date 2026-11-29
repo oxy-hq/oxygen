@@ -330,7 +330,13 @@ fn baseline_scope(
     layer: &oxy_airlayer_compat::SemanticLayer,
     req: &BaselineRequest,
 ) -> Result<Vec<oxy_airlayer_compat::engine::query::QueryFilter>, MetricTreeError> {
-    baseline_scope_core(layer, req.instance.as_ref()).map_err(MetricTreeError::NotFound)
+    baseline_scope_core(
+        layer,
+        req.instance
+            .as_ref()
+            .map(|i| (i.entity.as_str(), i.key.as_str())),
+    )
+    .map_err(MetricTreeError::NotFound)
 }
 
 /// Build the executor and run the baseline's per-view value and per-group fit
@@ -712,11 +718,12 @@ mod tests {
                 "metric_tree_projection.rs",
                 include_str!("metric_tree_projection.rs"),
             ),
-            // The projection's executor-facing core, which the customer-app
-            // twin shares, spends it too (`run_projection_query`).
+            // The projection core, which the customer-app twin shares, spends
+            // it too (`run_projection_query`). It lived in workspace-runtime's
+            // `metric_tree_exec` until depth E9c, and the guard followed it.
             (
-                "workspace-runtime/src/metric_tree_exec.rs",
-                include_str!("../../workspace-runtime/src/metric_tree_exec.rs"),
+                "metric-monitoring/src/metric_tree_projection_run.rs",
+                include_str!("../../metric-monitoring/src/metric_tree_projection_run.rs"),
             ),
             // The domain halves spend the same budget (`baseline_reads`, the
             // projection's per-view read), so the guard follows them down.

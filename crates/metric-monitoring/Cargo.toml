@@ -19,12 +19,14 @@ chrono-tz = { workspace = true }
 entity = { workspace = true }
 oxy-airlayer-compat = { workspace = true }   # the `MetricTreeRunner` and `AnomalyStore` ports, and airlayer
 oxy-shared = { workspace = true }   # `duration_opt`, the freshness format
+rayon = { workspace = true }   # the projection fits, one per measure, across cores
 sea-orm = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync", "rt", "macros"] }
+# `time`: the projection's `BASELINE_TIMEOUT` (`metric_tree_projection_run`).
+tokio = { workspace = true, features = ["sync", "rt", "macros", "time"] }
 tracing = { workspace = true }
 uuid = { workspace = true, features = ["v5"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

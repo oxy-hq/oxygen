@@ -88,7 +88,10 @@ const ALLOWED: &[(&str, &str)] = &[
          first, so its layer is unique to the request and shares nothing with \
          the workspace's. Moved here from `server/api/metric_tree.rs` with the \
          core the customer-app twins share (2026-11-15), then down out of \
-         `oxy-app`'s `agentic_wiring` with the runner (2026-11-22).",
+         `oxy-app`'s `agentic_wiring` with the runner (2026-11-22). Since \
+         depth E9c the projection's `ProjectionExec::executor_factory` calls \
+         it too, from the request's own layer, inside the factory the \
+         projection core runs on its blocking thread.",
     ),
     (
         "crates/world-model/src/graph/breakdown.rs",
