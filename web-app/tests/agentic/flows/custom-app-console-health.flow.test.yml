@@ -142,6 +142,26 @@
 # every page change here is one `browser_navigate` and one attribute gate —
 # deterministic, layout-independent, one action instead of a hunt. Do not
 # "simplify" these back into rail clicks.
+#
+# WHY CLAIM (a) IS AN ASSERT, NOT A JUDGE CLAUSE (2026-11-29). The overview
+# judge used to carry "(a) every number in the strip reads 0 or a dash" and
+# failed it twice on PR branches (#4598, #4603) while main stayed green. It was
+# not a load race: in both failing traces every KPI fetch had answered before
+# the screenshot, and the DOM snapshot taken before the asserts read
+# Requests `—`, Failure rate `—`, Issues `5`, Dead events `0`, Storage `—` —
+# the same strip the passing runs' judge described. In this CI bucket
+# observability capture is off (`fleet-health` answers
+# `observability_configured: false`), so Requests and Failure rate are `null`
+# and drawn as a dash by design ("not measured", never 0); pulse-demo has no
+# storage row and no event types. Issues is the one non-zero cell, so the
+# clause hung on one cell of five, and Haiku read "every" as "most" (#4598:
+# "only ISSUES showing 5") or skipped the cell (#4603). A structural fact the
+# judge cannot see reliably belongs in an assert, so the clause is now the
+# `:text-matches("[1-9]")` assert in case 1, gated by a wait on the same
+# selector. It is the same claim, checked exactly: it does not pin the issue
+# count (part of it comes from function calls made at seed time) and it does
+# not pin which cell carries the number, so it keeps holding when a deployment
+# with capture on fills Requests in.
 
 name: custom app console answers whether the app is OK
 target: custom-app
@@ -169,12 +189,22 @@ cases:
       # The lifecycle card is its own fetch, so give it its own gate rather
       # than letting the shell's arrival stand in for it.
       - wait_for: "selector:[data-testid=app-lifecycle];timeout_ms=30000"
+      # Each KPI is its own fetch too. Gate on the claim the strip exists to
+      # make — at least one of its numbers is not 0 or a dash — so the assert
+      # below reads a settled strip instead of racing the slowest fetch. The
+      # count itself is not pinned: see "WHY CLAIM (a) IS AN ASSERT" above.
+      - wait_for: 'selector:[data-testid=apps-console-kpis] [data-testid$=-value]:text-matches("[1-9]");timeout_ms=30000'
 
     expect:
       # NOT `apps-console-nav`: it is `lg:hidden` while the fleet rail is
       # railed, which is this route's default — see the header.
       - assert: "selector [data-testid=apps-console-main] has attribute data-page=overview"
       - assert: "selector [data-testid=apps-console-kpis] is visible"
+      # The judge's old clause (a), "every number in the strip reads 0 or a
+      # dash", inverted and stated exactly: some value cell carries a digit 1-9. `—` (null, not
+      # measured), `0`, `0%` and `0 B` all fail it; `5`, `1,234`, `<0.1%`
+      # pass. The judge used to hold this and misread it — see the header.
+      - assert: 'selector [data-testid=apps-console-kpis] [data-testid$=-value]:text-matches("[1-9]") is visible'
       # Proven present by `admin-custom-apps-lifecycle`'s first case, which
       # asserts all three on this same card and passes.
       - assert: "selector [data-testid=app-lifecycle] is visible"
@@ -190,12 +220,16 @@ cases:
           production, and a card naming the build production is serving.
 
           Fail if ANY of the following is true:
-          (a) every number in the strip reads 0 or a dash;
-          (b) nothing on the page names the build production is serving;
-          (c) an error banner or a "Failed to load" message is visible;
-          (d) the page is a blank screen or an unresolved loading skeleton;
-          (e) the page says the console page does not exist;
-          (f) any visible text contains a raw filesystem path or "os error".
+          (a) nothing on the page names the build production is serving;
+          (b) an error banner or a "Failed to load" message is visible;
+          (c) the page is a blank screen or an unresolved loading skeleton;
+          (d) the page says the console page does not exist;
+          (e) any visible text contains a raw filesystem path or "os error".
+
+          Whether the headline numbers carry a value has already been
+          checked; do not judge it. A dash in a cell means "not measured" and
+          is expected wherever observability capture is off, and a notice
+          saying capture is off is not an error banner.
 
   - name: checks report a verdict for production and for staging
     tags: [custom-apps, console, health, critical]
