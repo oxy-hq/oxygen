@@ -137,7 +137,9 @@ pub struct AgentConfig {
     pub databases: Vec<String>,
 
     /// Glob patterns for context files (`.view.yml`, `.topic.yml`, `.sql`,
-    /// `.md`).  Resolved relative to the workspace root, not the YAML file's directory.
+    /// `.md`), resolved relative to the workspace root, not the YAML file's
+    /// directory. A pattern reaches only files whose real path is inside the
+    /// workspace.
     #[serde(default)]
     pub context: Vec<String>,
 

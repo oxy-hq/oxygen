@@ -86,15 +86,19 @@ use crate::semantic::SemanticCatalog;
 use crate::solver::AnalyticsSolver;
 use crate::validation::Validator;
 
+mod context_glob;
 pub mod error;
 mod llm_client;
 pub mod yaml;
 
 #[cfg(test)]
+mod context_glob_tests;
+#[cfg(test)]
 mod domain_docs_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use context_glob::resolve_context_pattern;
 pub use error::ConfigError;
 pub use yaml::{
     AdvisorYaml, AgentConfig, AgentRuntime, ExtendedThinkingConfigYaml, LlmConfigYaml, LlmVendor,
@@ -410,28 +414,6 @@ pub(crate) fn resolve_timezone(
     Ok(parse_timezone(agent_tz)?.or(project_tz))
 }
 
-/// Expand one `context:` glob pattern to the paths it matches.
-///
-/// A relative pattern resolves against `base_dir`. Shared by
-/// [`AgentConfig::resolve_context`] and the react runtime's workspace
-/// snapshot so the two cannot disagree about which files a pattern reaches.
-pub(crate) fn resolve_context_pattern(
-    base_dir: &Path,
-    pattern: &str,
-) -> Result<Vec<PathBuf>, ConfigError> {
-    // Make the pattern absolute by prepending base_dir when relative.
-    let abs_pattern = if Path::new(pattern).is_absolute() {
-        pattern.to_owned()
-    } else {
-        base_dir.join(pattern).to_string_lossy().into_owned()
-    };
-    let mut paths = Vec::new();
-    for entry in glob::glob(&abs_pattern)? {
-        paths.push(entry.map_err(|e| ConfigError::Io(e.into()))?);
-    }
-    Ok(paths)
-}
-
 /// Whether `name` is an automation file the FSM can run as an answer
 /// (`.automation.yml`, or the legacy `.procedure.yml`, either with `.yaml`).
 fn is_automation_yaml(name: &str) -> bool {
@@ -475,7 +457,10 @@ impl AgentConfig {
 
     /// Glob-expand `context` patterns and bucket files by extension.
     ///
-    /// Patterns are resolved relative to `base_dir`.
+    /// Patterns are resolved relative to `base_dir`, and reach only files
+    /// whose real path is under it (`resolve_context_pattern`): an
+    /// absolute or `..` pattern that leaves the workspace, or a symlink out
+    /// of it, reads nothing.
     ///
     /// `domain_docs` here is what `base_dir` happens to hold. A host that
     /// answers for the agent's markdown (`BuildContext::domain_docs`) replaces
