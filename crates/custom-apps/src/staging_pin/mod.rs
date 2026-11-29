@@ -15,7 +15,7 @@
 //!   non-production request for it reads ([`resolve::pin_for_environment`]);
 //! * [`drift`] — the promote notice: which semantic views/topics differ between
 //!   a promoted build's pin and the revision live actually reads;
-//! * `oxy_app_core::staging_pin_scope` — run a future under a pin
+//! * `oxy_shared::pin_scope` — run a future under a pin
 //!   (`with_staging_pin`) and read it back;
 //! * [`request`] — read the app and the environment out of a browser
 //!   data-plane request's headers, then call [`resolve::pin_for_environment`].

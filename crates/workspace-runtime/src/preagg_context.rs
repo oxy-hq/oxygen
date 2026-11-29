@@ -33,6 +33,41 @@ fn env_non_empty(key: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+/// The node's Layer-1 refresh-key cache, as the workspace middleware and the
+/// background worker share it.
+pub type SharedRefreshKeyCache =
+    Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>;
+
+/// A context's rollup short-circuit as plain values: the node's Layer-1 cache
+/// (`None` when no preagg worker runs) and the renewal threshold the process
+/// published (`None` when it published none). The composition roots hold it as
+/// `oxy_app_core::preagg_cache_ctx::PreaggCacheCtx` and hand this crate its two
+/// fields (depth E10), so this crate need not name that type.
+pub type PreaggParts = (Option<SharedRefreshKeyCache>, Option<u64>);
+
+/// No rollup short-circuit: every semantic query compiles to warehouse SQL.
+/// Named so a builder that must stay rollup-free says so in one greppable word.
+pub const NO_PREAGG: PreaggParts = (None, None);
+
+/// The renewal threshold to run the read-side freshness check against: the one
+/// the process published, else **this workspace's own**
+/// `pre_aggregations.refresh_worker.renewal_threshold`.
+///
+/// The same rule as `PreaggCacheCtx::renewal_threshold_secs_or`, over the plain
+/// value: a hard-coded fallback would desynchronise the read side from the
+/// rebuild cycle, which reads the workspace's setting.
+pub fn renewal_threshold_secs_or<S>(
+    published: Option<u64>,
+    config_manager: &oxy::config::ConfigManager<S>,
+) -> u64 {
+    published.unwrap_or_else(|| {
+        oxy::config::preagg_check::resolve_renewal_threshold(
+            config_manager.get_config().pre_aggregations.as_ref(),
+        )
+        .as_secs()
+    })
+}
+
 /// What a caller wants done with a rollup the freshness check calls stale.
 ///
 /// Named rather than a bare `bool`, because "this surface forgot to say" is
@@ -72,7 +107,7 @@ pub enum RollupFreshness {
 /// validator take.
 ///
 /// `renewal_threshold_secs` comes from the workspace's own `preagg:` block,
-/// resolved per request (see `PreaggCacheCtx::renewal_threshold_secs_or`), not
+/// resolved per request (see [`renewal_threshold_secs_or`]), not
 /// from a process-wide default.
 pub fn preagg_context(
     workspace_id: uuid::Uuid,
@@ -85,7 +120,7 @@ pub fn preagg_context(
     // view's SQL but not its rollup declaration would be answered from a rollup
     // of the old model. A pinned request compiles to warehouse SQL: slower,
     // always right. (`custom_apps_staging_pin::with_staging_pin`.)
-    if oxy_app_core::staging_pin_scope::current_staging_pin().is_some() {
+    if oxy_shared::pin_scope::current_staging_pin().is_some() {
         return None;
     }
     Some(PreaggContext {
@@ -101,7 +136,7 @@ pub fn preagg_context(
 #[cfg(test)]
 mod tests {
     use agentic_semantic::compile::{BlobConfig, PreaggContext, PreaggSource, try_resolve_preagg};
-    use oxy_app_core::staging_pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
+    use oxy_shared::pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
     use uuid::Uuid;
 
     // Moved from `oxy_app_core::staging_pin_scope`'s tests with this module

@@ -56,7 +56,7 @@ expensive to retrofit under load.
 - **Partition staging from live through `result_cache::scope_for(staging_pin)`.**
   It is `""` on live and `staging-pin:<uuid>` on a pinned staging request, and
   it is the only place that rule is written (it re-exports
-  `oxy_app_core::staging_pin_scope::scope_for`, which `cache_partition` also
+  `oxy_shared::pin_scope::scope_for`, which `cache_partition` also
   reads). Never build the `db` partition by hand: a second copy that drifts
   serves a branch's answer to live users.
 - **Read the cache AFTER auth.** The `result_cache::get` must sit *below*

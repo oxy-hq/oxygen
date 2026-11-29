@@ -53,6 +53,18 @@ publisher.publish(project_ctx.clone(), request.extensions_mut());
 handle, so the composition root does the coercion; a router that forgets the
 port does not compile.
 
+The fourth field is the required `IdeForwarder` (depth E10): the middleware's
+fail-safe relay to the ide node when a serve replica has nothing compiled.
+`oxy-server`'s `IdeProxyForwarder` implements it over
+`oxy_app_core::pods::ide_proxy`, which owns the upstream, the loop guard and
+the hop.
+
+The request pins (`with_pinned_revision`, `with_staging_pin`,
+`current_staging_pin`, `scope_for`) are the kernel's `oxy_shared::pin_scope`,
+and the preagg cache reaches the builders as plain values
+(`preagg_context::PreaggParts`), not as `oxy-app-core`'s `PreaggCacheCtx`
+(depth E10).
+
 `host` is the required [`RuntimeHost`](src/runtime_host.rs): the ports this crate
 asks through but does not implement. Today that is the compile runtime's lazy
 compile (`CompileHost`) and the compile dispatcher factory

@@ -211,6 +211,7 @@ fn app(who: &Who) -> Router {
                     crate::no_monitoring::adapters(),
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
+                crate::ide_forwarder::IdeProxyForwarder::shared(),
             ),
             workspace_middleware,
         ),

@@ -207,15 +207,13 @@ pub mod write_record_audit;
 
 /// A staging build's semantic pin and the request that names one.
 pub mod custom_apps_staging_pin {
-    pub use oxy_app_core::staging_pin_scope::{
-        cache_partition, current_staging_pin, with_staging_pin,
-    };
     pub use oxy_custom_apps::staging_pin::request;
     pub use oxy_custom_apps::staging_pin::request::{APP_HEADER, staging_pin_for_data_request};
     pub use oxy_custom_apps::staging_pin::{
         EnvironmentPin, PinNotReady, PinRefusal, SemanticPinNotice, check_pinnable, effective_pin,
         environment_pin, pin_drift, pinned_revision_for, validate_pin_for_publish,
     };
+    pub use oxy_shared::pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
 }
 
 use axum::Router;

@@ -86,6 +86,7 @@ pub(super) fn build_protected_routes(
                         app_state,
                         crate::runtime_host::runtime_host(),
                         crate::platform_publisher::PipelinePlatformPublisher::shared(),
+                        crate::ide_forwarder::IdeProxyForwarder::shared(),
                     ),
                     workspace_middleware,
                 ))
@@ -307,6 +308,7 @@ pub(super) fn build_external_api_router(
                     app_state.clone(),
                     crate::runtime_host::runtime_host(),
                     crate::platform_publisher::PipelinePlatformPublisher::shared(),
+                    crate::ide_forwarder::IdeProxyForwarder::shared(),
                 ),
                 workspace_middleware,
             )),

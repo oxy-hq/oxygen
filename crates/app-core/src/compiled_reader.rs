@@ -35,31 +35,9 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOr
 use serde_json::Value;
 use uuid::Uuid;
 
-tokio::task_local! {
-    /// Request-scoped revision pin. Set once by `workspace_middleware` for the
-    /// duration of an HTTP request (via [`with_pinned_revision`]); read at the
-    /// single resolver choke-point [`open_compiled_revision`]. With it set,
-    /// every reader in one request shares ONE revision — so a promotion landing
-    /// mid-request can never produce a torn read (config from revision N, app
-    /// from N+1). It is **read-consistency request context**, not pipeline
-    /// state: absent outside an HTTP request (background tasks, spawned
-    /// sub-tasks), the readers fall back to per-call resolution unchanged.
-    ///
-    /// The inner `Option<Uuid>` distinguishes "pinned to revision X" (`Some`)
-    /// from "pinned to no revision — read FS" (`None`); the task-local being
-    /// *present at all* is what makes a reader trust the pin instead of
-    /// re-resolving.
-    static PINNED_REVISION: Option<Uuid>;
-}
-
-/// Run `fut` with the request's revision pinned. `pinned` is the result of a
-/// single [`resolve_request_revision`] call at request entry.
-pub async fn with_pinned_revision<F, T>(pinned: Option<Uuid>, fut: F) -> T
-where
-    F: std::future::Future<Output = T>,
-{
-    PINNED_REVISION.scope(pinned, fut).await
-}
+// The request's revision pin, which `open_compiled_revision` trusts, lives in
+// the kernel (`oxy_shared::pin_scope::with_pinned_revision`, depth E10) so a
+// crate below this one can scope a request without naming it.
 
 /// Resolve the one revision this request should read, applying the full
 /// branch / promotion / local-mode / DB-health logic exactly once. The caller
@@ -399,7 +377,7 @@ async fn open_compiled_revision(
     // promotion / local checks once and stashed the result, so trust it and
     // skip the re-resolve. Every reader in the request thus shares one revision
     // (no torn reads). `Some(None)` means "this request reads FS everywhere".
-    if let Ok(pinned) = PINNED_REVISION.try_with(|p| *p) {
+    if let Some(pinned) = oxy_shared::pin_scope::pinned_revision() {
         let Some(revision_id) = pinned else {
             return Ok(None);
         };

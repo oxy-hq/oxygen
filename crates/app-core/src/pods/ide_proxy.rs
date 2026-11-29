@@ -44,24 +44,10 @@ const HEADER_FORWARDED_BY: &str = "x-oxy-forwarded-by";
 /// "ide backend down" 502 apart from a generic gateway error.
 const HEADER_REQUIRED_ROLE: &str = "x-oxy-required-role";
 
-/// Which workspace capability is unavailable, for the one case the status code
-/// cannot express on its own. Exactly one value is emitted:
-///   - `workspace-materializing`: the ide owns this workspace but its working
-///     copy is not on disk yet (pod restart / rolling update, before the volume
-///     is populated). It rides a `503` and means "not ready yet, retry" — NOT
-///     the ide-down `502` below, where the ide is unreachable rather than
-///     un-warmed. Produced by `workspaces::handlers` and `workspace_context`,
-///     read by the FE's `isWorkspaceMaterializingError`.
-///
-/// The ide-down `502` does NOT carry this header. It used to split into
-/// `workspace-{runtime,editing}` from a hand-written path table in
-/// `role_manifest`, but nothing consumed the distinction — the FE banner keys
-/// off [`HEADER_REQUIRED_ROLE`] alone (see `ideHealth.ts`) — so the table was
-/// pure drift risk. `forward_to_ide_opt` already WARNs with the failing `url`,
-/// which is the signal ops actually had.
-// `pub` (was `pub(crate)`) since 2026-11-16: `oxy-api-workspaces`' details
-// raise the "materializing" 503 with it (through the prelude's `fleet` until R1).
-pub const HEADER_UNAVAILABLE: &str = "x-oxy-unavailable";
+// Which workspace capability is unavailable (`x-oxy-unavailable`) is
+// `oxy_shared::fleet_role::HEADER_UNAVAILABLE` since depth E10, so the
+// workspace middleware can raise the "materializing" 503 without naming this
+// crate.
 
 /// The caller-visible host, carried across the proxy hop because `Host` cannot
 /// be. See [`preserve_public_host`].
@@ -285,7 +271,7 @@ pub async fn forward_to_ide(upstream_base: &str, req: Request, reason: ForwardRe
 /// route. The ide is RESTARTING, not gone, so this is a retryable degradation,
 /// not a hard error:
 ///   - `X-Oxy-Required-Role: ide` — the FE's existing ide-down banner trigger,
-///     and the whole detection contract (see [`HEADER_UNAVAILABLE`] for why
+///     and the whole detection contract (see [`oxy_shared::fleet_role::HEADER_UNAVAILABLE`] for why
 ///     there is no per-capability header here).
 ///   - `Retry-After: 5` — pace client retries instead of hot-looping a
 ///     recovering pod (reinforces the proxy's `connect_timeout` storm guard).
@@ -625,7 +611,7 @@ mod tests {
         // it here too would make `isWorkspaceMaterializingError`'s value check
         // the only thing separating two different states.
         assert!(
-            h.get(HEADER_UNAVAILABLE).is_none(),
+            h.get(oxy_shared::fleet_role::HEADER_UNAVAILABLE).is_none(),
             "the ide-down 502 must not claim a capability class"
         );
     }

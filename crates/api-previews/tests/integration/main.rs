@@ -72,6 +72,10 @@ mod compile_dispatcher;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 
+/// `oxy-server`'s `IdeForwarder`, the other port the workspace middleware is
+/// mounted with (depth E10: its fail-safe relay to the ide node).
+#[path = "../../../server/src/ide_forwarder.rs"]
+mod ide_forwarder;
 /// `oxy-server`'s `PlatformPublisher`, for the routers here that mount
 /// `workspace_middleware` (depth E6, 5/5: the workspace runtime publishes the
 /// facade's platform handle through it).

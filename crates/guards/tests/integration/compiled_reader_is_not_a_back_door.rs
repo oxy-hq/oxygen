@@ -57,14 +57,6 @@ const ALLOWED: &[(&str, &str)] = &[
          `oxy-workspace-runtime`, 2026-11-22.)",
     ),
     (
-        "../app-core/src/staging_pin_scope.rs",
-        "`with_staging_pin` scopes the revision a STAGING custom-app request \
-         resolves at (the draft build's pin), before the gates build the \
-         manager, and a workspace preview pins the same way. Lowered with \
-         `compiled_reader` so `preagg_context` can read the pin. It picks the \
-         revision; it reads no artifact.",
-    ),
-    (
         "../api-world-model/src/toast_webhook.rs",
         "Same, on the public webhook router (`oxy-api-world-model`'s since \
          2026-11-15, was `src/server/api/webhooks/toast.rs`).",
@@ -432,10 +424,7 @@ fn the_origin_resolver_still_exists() {
     let path = crate::guards_root().join("../app-core/src/compiled_reader.rs");
     let body =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-    for expected in [
-        "pub async fn resolve_request_revision",
-        "pub async fn with_pinned_revision",
-    ] {
+    for expected in ["pub async fn resolve_request_revision"] {
         assert!(
             body.contains(expected),
             "`{expected}` should still live in `compiled_reader` — resolving the \
@@ -444,6 +433,21 @@ fn the_origin_resolver_still_exists() {
              queries."
         );
     }
+}
+
+/// The other half of the counter-guard: the pin the resolver's answer is
+/// scoped under. It moved to the kernel in depth E10 (it needs neither the
+/// process role nor `git`, only a task-local), and must still exist there.
+#[test]
+fn the_revision_pin_scope_still_exists() {
+    let path = crate::guards_root().join("../shared/src/pin_scope.rs");
+    let body =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    assert!(
+        body.contains("pub async fn with_pinned_revision"),
+        "`with_pinned_revision` should still live in `oxy_shared::pin_scope`: \
+         every compile-boundary reader in a request trusts the pin it sets"
+    );
 }
 
 /// The servability check's validity cache is one instance, in

@@ -2,7 +2,7 @@
 //! built in exactly one place: `oxy_custom_apps::gate::CustomAppContext::gated`.
 //!
 //! Its `staging_pin` picks the custom-app result-cache partition
-//! (`staging_pin_scope::scope_for`): `""` on live, `staging-pin:<uuid>` on a
+//! (`oxy_shared::pin_scope::scope_for`): `""` on live, `staging-pin:<uuid>` on a
 //! pinned staging request. A second constructor that took the pin from
 //! anywhere but the gate's own context would serve a branch's answer to live
 //! users, and nothing would fail to compile. So the type's fields are private,

@@ -283,7 +283,7 @@ fn workspace_materializing_response(workspace_root: &std::path::Path) -> Respons
         StatusCode::SERVICE_UNAVAILABLE,
         [
             (
-                oxy_app_core::pods::ide_proxy::HEADER_UNAVAILABLE,
+                oxy_shared::fleet_role::HEADER_UNAVAILABLE,
                 "workspace-materializing",
             ),
             (

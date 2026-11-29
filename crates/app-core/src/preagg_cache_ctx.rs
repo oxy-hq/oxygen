@@ -22,6 +22,19 @@ pub struct PreaggCacheCtx {
 }
 
 impl PreaggCacheCtx {
+    /// The two values, for `oxy-workspace-runtime`'s context builders, which
+    /// take them as plain values (`oxy_workspace_runtime::preagg_context::PreaggParts`)
+    /// rather than naming this type (depth E10).
+    #[allow(clippy::type_complexity)]
+    pub fn parts(
+        &self,
+    ) -> (
+        Option<std::sync::Arc<std::sync::RwLock<RefreshKeyCache>>>,
+        Option<u64>,
+    ) {
+        (self.cache.clone(), self.renewal_threshold_secs)
+    }
+
     /// The renewal threshold to run the read-side freshness check against:
     /// whatever the process published, else **this workspace's own**
     /// `pre_aggregations.refresh_worker.renewal_threshold`.

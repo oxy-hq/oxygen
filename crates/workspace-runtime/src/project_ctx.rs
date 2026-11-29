@@ -83,7 +83,7 @@ pub struct OxyProjectContext {
     /// `None` means **nobody set one**, not "120". The distinction is what lets
     /// a context handed to `with_preagg` fall back to the workspace's own
     /// config instead of a literal: a `u64` field cannot say "unset", so every
-    /// derived `PreaggCacheCtx` would carry the struct default and defeat that
+    /// derived [`crate::preagg_context::PreaggParts`] would carry the default and defeat that
     /// fallback. `preagg_renewal_threshold_secs()` still answers 120 for the
     /// trait, which is where a concrete number is actually required.
     preagg_renewal_threshold_secs: Option<u64>,
@@ -275,19 +275,6 @@ impl OxyProjectContext {
         self
     }
 
-    /// This context's rollup short-circuit as a `PreaggCacheCtx`, for handing
-    /// to another context's `with_preagg`.
-    ///
-    /// The threshold stays `None` when nothing explicitly set one, so the
-    /// receiving context resolves it from the workspace config rather than
-    /// inheriting a default that was never a decision.
-    pub fn preagg_cache_ctx(&self) -> oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
-        oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
-            cache: self.preagg_cache.clone(),
-            renewal_threshold_secs: self.preagg_renewal_threshold_secs,
-        }
-    }
-
     /// Attach the node's Layer-1 rollup short-circuit in one call.
     ///
     /// The cache and the threshold belong together and had started being paired
@@ -300,15 +287,18 @@ impl OxyProjectContext {
     /// A context with no cache resolves no rollup: every semantic query it runs
     /// compiles to warehouse SQL, which is always a correct answer and only a
     /// slower one.
-    pub fn with_preagg(self, preagg: &oxy_app_core::preagg_cache_ctx::PreaggCacheCtx) -> Self {
-        let Some(cache) = preagg.cache.clone() else {
+    pub fn with_preagg(self, preagg: &crate::preagg_context::PreaggParts) -> Self {
+        let (Some(cache), published) = preagg.clone() else {
             return self;
         };
         // Resolved from THIS workspace's own
         // `pre_aggregations.refresh_worker.renewal_threshold` when the process
         // publishes no global value — the same key the rebuild cycle reads, and
         // the same fallback `workspace_context` applies on the request path.
-        let secs = preagg.renewal_threshold_secs_or(&self.workspace_manager().config_manager);
+        let secs = crate::preagg_context::renewal_threshold_secs_or(
+            published,
+            &self.workspace_manager().config_manager,
+        );
         self.with_preagg_cache(cache)
             .with_preagg_renewal_threshold_secs(secs)
     }
@@ -327,9 +317,10 @@ impl OxyProjectContext {
     ) -> crate::metric_tree_runner::RunnerPreagg {
         crate::metric_tree_runner::RunnerPreagg {
             cache: self.preagg_cache.clone(),
-            renewal_threshold_secs: self
-                .preagg_cache_ctx()
-                .renewal_threshold_secs_or(&self.workspace_manager.config_manager),
+            renewal_threshold_secs: crate::preagg_context::renewal_threshold_secs_or(
+                self.preagg_renewal_threshold_secs,
+                &self.workspace_manager.config_manager,
+            ),
             freshness,
         }
     }

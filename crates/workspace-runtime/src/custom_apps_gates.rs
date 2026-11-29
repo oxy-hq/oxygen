@@ -215,7 +215,7 @@ pub async fn build_caller_context(
     staging_pin: Option<Uuid>,
     host: &RuntimeHost,
 ) -> Result<OxyProjectContext, Response> {
-    oxy_app_core::staging_pin_scope::with_staging_pin(
+    oxy_shared::pin_scope::with_staging_pin(
         staging_pin,
         build_project_context(workspace, user_id, project_id, host),
     )

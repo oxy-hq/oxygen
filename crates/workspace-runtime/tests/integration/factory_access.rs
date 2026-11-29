@@ -226,6 +226,7 @@ fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
                     crate::no_monitoring::adapters(),
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
+                crate::ide_forwarder::IdeProxyForwarder::shared(),
             ),
             workspace_middleware,
         ))

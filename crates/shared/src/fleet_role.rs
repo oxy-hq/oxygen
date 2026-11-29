@@ -36,6 +36,26 @@ use std::sync::OnceLock;
 /// wrapped state foreign on both sides (the orphan rule).
 pub trait IdeRouterState {}
 
+/// Which workspace capability is unavailable, for the one case the status code
+/// cannot express on its own. Exactly one value is emitted:
+///   - `workspace-materializing`: the ide owns this workspace but its working
+///     copy is not on disk yet (pod restart / rolling update, before the volume
+///     is populated). It rides a `503` and means "not ready yet, retry" — NOT
+///     the ide-down `502` below, where the ide is unreachable rather than
+///     un-warmed. Produced by `workspaces::handlers` and `workspace_context`,
+///     read by the FE's `isWorkspaceMaterializingError`.
+///
+/// The ide-down `502` does NOT carry this header. It used to split into
+/// `workspace-{runtime,editing}` from a hand-written path table in
+/// `role_manifest`, but nothing consumed the distinction — the FE banner keys
+/// off `x-oxy-required-role` alone (see `ideHealth.ts`) — so the table was
+/// pure drift risk. `oxy_app_core::pods::ide_proxy::forward_to_ide_opt` already WARNs with the failing `url`,
+/// which is the signal ops actually had.
+// `oxy-api-workspaces`' details and `oxy-workspace-runtime`'s workspace
+// middleware raise the "materializing" 503 with it; it was
+// `oxy_app_core::pods::ide_proxy`'s until depth E10.
+pub const HEADER_UNAVAILABLE: &str = "x-oxy-unavailable";
+
 /// Process-role for this server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {

@@ -20,9 +20,9 @@ use uuid::Uuid;
 
 /// The `db` partition a request's entries live under: `""` on live,
 /// `staging-pin:<uuid>` on a pinned staging request. Stated once, in
-/// `oxy_app_core::staging_pin_scope`, which the task-local
+/// `oxy_shared::pin_scope`, which the task-local
 /// `cache_partition` also reads, so the two can never disagree.
-pub use oxy_app_core::staging_pin_scope::scope_for;
+pub use oxy_shared::pin_scope::scope_for;
 
 const MAX_ENTRIES: usize = 2048;
 /// Default freshness window. Short — custom-app dashboards want recent data;

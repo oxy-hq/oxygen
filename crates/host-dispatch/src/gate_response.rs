@@ -147,7 +147,7 @@ pub fn gate_refusal(
 /// **Built in one place.** [`GatedCaller::from_gate`] has one production
 /// caller, `oxy_custom_apps::gate::CustomAppContext::gated`, and every surface
 /// that ran the gate asks the context for it. `staging_pin` picks the
-/// result-cache partition (`staging_pin_scope::scope_for`), so a second
+/// result-cache partition (`oxy_shared::pin_scope::scope_for`), so a second
 /// constructor that read the pin from somewhere else would serve a branch's
 /// answer to live users; `oxy-guards`' `gated_caller_has_one_constructor` fails
 /// the build on one. The fields are private for the same reason.

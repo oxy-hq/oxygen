@@ -119,7 +119,7 @@ impl IntoResponse for WorkspaceManagerMissing {
                 // working copy and a replica is missing a revision is a difference
                 // the frontend has no use for.
                 response.headers_mut().insert(
-                    oxy_app_core::pods::ide_proxy::HEADER_UNAVAILABLE,
+                    oxy_shared::fleet_role::HEADER_UNAVAILABLE,
                     axum::http::HeaderValue::from_static("workspace-materializing"),
                 );
                 response.headers_mut().insert(
@@ -280,10 +280,6 @@ where
 // the original `middlewares::workspace_context::EffectiveWorkspaceRole` path
 // keeps resolving.
 pub use contracts_authz::EffectiveWorkspaceRole;
-
-/// Moved to `oxy-app-core` so the custom-app serve path, which sits above this
-/// crate, can name it; the old path stays so no call site changes.
-pub use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// Per-workspace airlayer SemanticLayer cache. Attached by workspace_middleware
 /// so handlers avoid re-parsing all `.view.yml`/`.topic.yml` files on every
@@ -550,7 +546,9 @@ pub struct BranchQuery {
 }
 
 pub async fn workspace_middleware(
-    State(WorkspaceMiddlewareState(app_state, host, publisher)): State<WorkspaceMiddlewareState>,
+    State(WorkspaceMiddlewareState(app_state, host, publisher, forwarder)): State<
+        WorkspaceMiddlewareState,
+    >,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Query(query): Query<BranchQuery>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -664,15 +662,14 @@ pub async fn workspace_middleware(
         // whole point of an HA fleet. Loop-guarded; a no-op without
         // OXY_IDE_UPSTREAM (local / single-node), where the marker stays a 503.
         if request.extensions().get::<NeedsRecompileMarker>().is_some()
-            && let Some(upstream) = oxy_app_core::pods::ide_proxy::ide_upstream()
-            && !oxy_app_core::pods::ide_proxy::already_forwarded(&request)
+            && let Some(upstream) = forwarder.fail_safe_upstream(&request)
         {
             tracing::info!(
                 workspace_id = %workspace_id,
                 "serve replica: no compiled config — forwarding to ide node (fail-safe) \
                  while the lazy compile lands"
             );
-            return Ok(forward_with_original_uri(upstream, request).await);
+            return Ok(forward_with_original_uri(forwarder.as_ref(), &upstream, request).await);
         }
 
         let mut response = next.run(request).await;
@@ -688,13 +685,13 @@ pub async fn workspace_middleware(
         // Inside it, the preview-request scope: whatever the handler runs holds
         // its writes (`crate::write_hold`), whatever route it came in on.
         Some(revision_id) => {
-            oxy_app_core::staging_pin_scope::with_staging_pin(
+            oxy_shared::pin_scope::with_staging_pin(
                 Some(revision_id),
                 crate::write_hold::scope(serve),
             )
             .await
         }
-        None => oxy_app_core::compiled_reader::with_pinned_revision(pinned_revision, serve).await,
+        None => oxy_shared::pin_scope::with_pinned_revision(pinned_revision, serve).await,
     }
 }
 
@@ -707,6 +704,7 @@ pub async fn workspace_middleware(
 /// `/external/api` surface, which layers it inside its nest; that one is
 /// `enforce_role_external`.)
 async fn forward_with_original_uri(
+    forwarder: &dyn super::host_state::IdeForwarder,
     upstream: &str,
     mut request: Request<axum::body::Body>,
 ) -> Response {
@@ -717,12 +715,7 @@ async fn forward_with_original_uri(
     {
         *request.uri_mut() = original;
     }
-    oxy_app_core::pods::ide_proxy::forward_to_ide(
-        upstream,
-        request,
-        oxy_app_core::pods::ide_proxy::ForwardReason::FailSafe,
-    )
-    .await
+    forwarder.forward_fail_safe(upstream, request).await
 }
 
 /// The access half of [`workspace_middleware`] and nothing else: authorize the
@@ -1029,7 +1022,9 @@ pub async fn resolve_effective_role(
 }
 
 /// The runtime's host ports at this boundary (depth E3; `host_state`).
-pub use super::host_state::{PlatformPublisher, ScanInputs, WorkspaceMiddlewareState};
+pub use super::host_state::{
+    IdeForwarder, PlatformPublisher, ScanInputs, WorkspaceMiddlewareState,
+};
 
 /// The status for a `?branch=` value the workspace middleware could not
 /// resolve. A well-formed detached label that no longer matches the working
@@ -1236,10 +1231,12 @@ async fn try_attach_workspace_manager(
     // Also expose the cache + threshold directly to handlers via a typed
     // extension so endpoints like POST /semantic can resolve preagg without
     // routing through OxyProjectContext.
-    request.extensions_mut().insert(PreaggCacheCtx {
-        cache: preagg_cache,
-        renewal_threshold_secs: preagg_renewal_threshold_secs,
-    });
+    request
+        .extensions_mut()
+        .insert(oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
+            cache: preagg_cache,
+            renewal_threshold_secs: preagg_renewal_threshold_secs,
+        });
     request.extensions_mut().insert(SemanticLayerCacheCtx {
         cache: semantic_layer_cache,
         workspace_id,

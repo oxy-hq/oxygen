@@ -23,7 +23,6 @@ use std::sync::Arc;
 use agentic_pipeline::pipeline_ref::{PipelineRefError, load_pipeline_yaml};
 use agentic_pipeline::platform::ProjectContext;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_runtime::driver_ctx::worker_ctx::worker_project_ctx;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::workspace_cache::{WorkspaceContextCache, new_workspace_context_cache};
@@ -106,10 +105,9 @@ async fn tick_context(
         std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         crate::no_monitoring::adapters(),
     );
-    let preagg = PreaggCacheCtx::default();
     let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
         db,
-        preagg: &preagg,
+        preagg: &oxy_workspace_runtime::preagg_context::NO_PREAGG,
         host: &host,
     };
     worker_project_ctx(cache, ws_id, &path, row.current_revision_id, env)

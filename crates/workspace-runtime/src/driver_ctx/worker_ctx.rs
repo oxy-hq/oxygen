@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use crate::preagg_context::PreaggParts;
 
 use super::DriverEnv;
 use crate::project_ctx::OxyProjectContext;
@@ -64,7 +64,7 @@ struct WorkerRevisionRebuilder {
     workspace_id: uuid::Uuid,
     path: String,
     db: sea_orm::DatabaseConnection,
-    preagg: PreaggCacheCtx,
+    preagg: PreaggParts,
     host: RuntimeHost,
 }
 

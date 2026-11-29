@@ -242,7 +242,7 @@ async fn run_agentic_for_slack(
     // the flag on the run answers on react (no `ask_user`, no memory).
     let project_ctx = Arc::new(
         oxy_workspace_runtime::project_ctx::OxyProjectContext::new(workspace_manager, &preagg.host)
-            .with_preagg(&preagg.preagg)
+            .with_preagg(&preagg.preagg.parts())
             .with_org(org_id),
     );
     let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> = project_ctx;

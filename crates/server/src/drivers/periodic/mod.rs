@@ -176,7 +176,7 @@ async fn drive_workspace(deps: &TickDeps, ws: &claim::Claimed) -> usize {
     let host = crate::runtime_host::runtime_host();
     let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
         db,
-        preagg: &deps.preagg,
+        preagg: &deps.preagg.parts(),
         host: &host,
     };
     let Some(project_ctx) = super::recovery::worker_ctx::worker_project_ctx(

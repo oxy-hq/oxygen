@@ -130,9 +130,14 @@ async fn project_for(
     exec: &EvalRunExecutor,
     payload: &EvalRunPayload,
 ) -> Result<Arc<OxyProjectContext>, String> {
-    let ctx = build_eval_workspace_ctx(payload.workspace_id, &exec.db, &exec.preagg, &exec.host)
-        .await
-        .ok_or_else(|| format!("workspace {} could not be loaded", payload.workspace_id))?;
+    let ctx = build_eval_workspace_ctx(
+        payload.workspace_id,
+        &exec.db,
+        &exec.preagg.parts(),
+        &exec.host,
+    )
+    .await
+    .ok_or_else(|| format!("workspace {} could not be loaded", payload.workspace_id))?;
     // Freshly built, so this is the only handle; stamping the identity needs
     // the value, and `airhouse_managed` mints the caller's role from it.
     let ctx = Arc::try_unwrap(ctx)

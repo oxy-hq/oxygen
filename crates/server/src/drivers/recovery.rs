@@ -652,7 +652,13 @@ async fn recover_local(
 
     let Some(project_ctx) = ws_cache
         .get_or_build(LOCAL_WORKSPACE_ID, || async {
-            build_local_project_ctx(&cwd, db, &preagg, &crate::runtime_host::runtime_host()).await
+            build_local_project_ctx(
+                &cwd,
+                db,
+                &preagg.parts(),
+                &crate::runtime_host::runtime_host(),
+            )
+            .await
         })
         .await
     else {
@@ -771,7 +777,7 @@ async fn recover_all_workspaces(
         let host = crate::runtime_host::runtime_host();
         let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
             db,
-            preagg: &preagg,
+            preagg: &preagg.parts(),
             host: &host,
         };
         let Some(project_ctx) =
@@ -977,7 +983,13 @@ async fn tick_local(
     };
     let Some(ctx) = ws_cache
         .get_or_build(LOCAL_WORKSPACE_ID, || async {
-            build_local_project_ctx(&cwd, db, preagg, &crate::runtime_host::runtime_host()).await
+            build_local_project_ctx(
+                &cwd,
+                db,
+                &preagg.parts(),
+                &crate::runtime_host::runtime_host(),
+            )
+            .await
         })
         .await
     else {
@@ -1140,7 +1152,7 @@ async fn tick_cloud(
         let host = crate::runtime_host::runtime_host();
         let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
             db,
-            preagg,
+            preagg: &preagg.parts(),
             host: &host,
         };
         let Some(ctx) = worker_ctx::worker_project_ctx(ws_cache, ws_id, &path, promoted, env).await
@@ -1150,7 +1162,8 @@ async fn tick_cloud(
             // commit compile is the one thing that needs none, and it is how a
             // workspace gets its first revision without the Factory.
             if has_commit_compile(&pending, ws_id)
-                && let Some(ctx) = build_commit_compile_ctx(ws_id, &path, db, preagg, &host).await
+                && let Some(ctx) =
+                    build_commit_compile_ctx(ws_id, &path, db, &preagg.parts(), &host).await
             {
                 total += drive_pending(
                     db,

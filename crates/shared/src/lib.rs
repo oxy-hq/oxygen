@@ -27,6 +27,7 @@ pub mod key_validation;
 pub mod log_noise;
 pub mod openai_config;
 pub mod origin;
+pub mod pin_scope;
 pub mod redact;
 pub mod semantic_error;
 pub mod semantic_pin_seam;

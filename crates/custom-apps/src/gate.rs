@@ -90,7 +90,7 @@ pub struct CustomAppContext {
     /// `custom_apps_staging_pin::request`. `None` for every live request.
     ///
     /// Private, read through [`Self::staging_pin`]: it picks the live/staging
-    /// result-cache partition (`staging_pin_scope::scope_for`), so only the
+    /// result-cache partition (`oxy_shared::pin_scope::scope_for`), so only the
     /// gate writes it (and, in tests, [`Self::with_staging_pin`]).
     staging_pin: Option<Uuid>,
     /// The caller was admitted as the platform checker

@@ -90,7 +90,6 @@ const BACKLOG: &[(&str, &str)] = &[
         "operating_graph",
         "oxy-tenancy, or a frontline domain crate",
     ),
-    ("staging_pin_scope", "oxy-custom-apps"),
     ("ttl_lru", "oxy-custom-apps"),
     ("widgets", "a home-widgets domain crate"),
 ];

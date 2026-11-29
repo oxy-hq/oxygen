@@ -289,7 +289,7 @@ async fn driver_ctx(
     preagg: &PreaggCacheCtx,
 ) -> Option<Arc<oxy_workspace_runtime::project_ctx::OxyProjectContext>> {
     let host = crate::runtime_host::runtime_host();
-    build_cloud_project_ctx_inner(workspace_id, path, db, preagg, &host)
+    build_cloud_project_ctx_inner(workspace_id, path, db, &preagg.parts(), &host)
         .await
         .map(Arc::new)
 }

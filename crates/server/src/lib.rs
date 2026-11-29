@@ -46,6 +46,8 @@ pub mod dev;
 mod drivers;
 #[cfg(test)]
 mod healthcheck_tests;
+/// The workspace runtime's `IdeForwarder` port (depth E10).
+pub mod ide_forwarder;
 mod logging;
 // Core's managed-connection port, installed by `cli::prepare` (decompose CLI).
 mod managed_connection_resolver;

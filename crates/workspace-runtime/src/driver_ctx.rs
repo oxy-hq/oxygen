@@ -8,11 +8,11 @@
 
 use std::sync::Arc;
 
+use crate::preagg_context::{NO_PREAGG, PreaggParts};
 use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::config::WorkingCopy;
 use oxy::service::secret_manager::SecretManagerService;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
@@ -28,7 +28,7 @@ pub mod worker_ctx;
 #[derive(Clone, Copy)]
 pub struct DriverEnv<'a> {
     pub db: &'a DatabaseConnection,
-    pub preagg: &'a PreaggCacheCtx,
+    pub preagg: &'a PreaggParts,
     pub host: &'a RuntimeHost,
 }
 
@@ -43,7 +43,7 @@ pub const DEFAULT_INPROC_GLOBAL_WORKER_INTERVAL_SECS: u64 = 30;
 pub async fn build_local_project_ctx(
     cwd: &std::path::Path,
     db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    preagg: &PreaggParts,
     host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     let mut builder = match WorkspaceBuilder::new(LOCAL_WORKSPACE_ID)
@@ -128,7 +128,7 @@ pub async fn build_workspace_ctx(
     // Reconciliation compares an Oxy measure against a live external source, so
     // answering the Oxy side from a rollup would report drift that is really
     // rollup lag — the check would be measuring its own cache.
-    build_compiled_scan_ctx(workspace_id, db, &PreaggCacheCtx::default(), host).await
+    build_compiled_scan_ctx(workspace_id, db, &NO_PREAGG, host).await
 }
 
 /// [`build_workspace_ctx`] for a queued eval run (`oxy-api-eval`'s
@@ -151,7 +151,7 @@ pub async fn build_workspace_ctx(
 pub async fn build_eval_workspace_ctx(
     workspace_id: uuid::Uuid,
     db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    preagg: &PreaggParts,
     host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     build_compiled_scan_ctx(workspace_id, db, preagg, host).await
@@ -163,7 +163,7 @@ pub async fn build_eval_workspace_ctx(
 async fn build_compiled_scan_ctx(
     workspace_id: uuid::Uuid,
     db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    preagg: &PreaggParts,
     host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     let path = match entity::workspaces::Entity::find_by_id(workspace_id)
@@ -255,10 +255,9 @@ pub async fn build_requester_base_ctx(
     db: &DatabaseConnection,
     host: &RuntimeHost,
 ) -> Result<OxyProjectContext, RequesterBaseError> {
-    let preagg = PreaggCacheCtx::default();
     let env = DriverEnv {
         db,
-        preagg: &preagg,
+        preagg: &NO_PREAGG,
         host,
     };
     build_cloud_project_ctx_result(workspace_id, path, env).await
@@ -281,7 +280,7 @@ pub async fn build_cloud_project_ctx_inner(
     workspace_id: uuid::Uuid,
     path: &str,
     db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    preagg: &PreaggParts,
     host: &RuntimeHost,
 ) -> Option<OxyProjectContext> {
     let env = DriverEnv { db, preagg, host };
@@ -346,7 +345,7 @@ pub async fn build_commit_compile_ctx(
     workspace_id: uuid::Uuid,
     path: &str,
     db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    preagg: &PreaggParts,
     host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     let env = DriverEnv { db, preagg, host };
@@ -472,7 +471,7 @@ mod health_scan_wiring_tests {
     ///
     /// An eval scores the answer a served chat gives, and a chat is answered
     /// from a rollup when one covers the query. Handing the eval the health
-    /// builder's `PreaggCacheCtx::default()` made every query compile to
+    /// builder's empty preagg (`NO_PREAGG`) made every query compile to
     /// warehouse SQL, so a case asserting `preagg: true` failed on both
     /// runtimes with all 30 Demo rollups built (parity run, 2026-11-27). The
     /// health context is the reverse: reconciliation compares an Oxy measure
@@ -481,18 +480,18 @@ mod health_scan_wiring_tests {
     fn the_eval_context_reads_rollups_and_the_health_context_does_not() {
         let eval = body("build_eval_workspace_ctx");
         assert!(
-            eval.contains("preagg: &PreaggCacheCtx")
+            eval.contains("preagg: &PreaggParts")
                 && eval.contains("build_compiled_scan_ctx(workspace_id, db, preagg, host)"),
             "build_eval_workspace_ctx must pass its caller's preagg cache through; \
              without it an eval can never be answered from a rollup"
         );
         assert!(
-            !eval.contains("PreaggCacheCtx::default()"),
+            !eval.contains("NO_PREAGG"),
             "build_eval_workspace_ctx must not drop the cache it is handed"
         );
         let health = body("build_workspace_ctx");
         assert!(
-            health.contains("PreaggCacheCtx::default()") && !health.contains("preagg:"),
+            health.contains("&NO_PREAGG") && !health.contains("preagg:"),
             "build_workspace_ctx must stay preagg-free: the health probes and \
              reconciliation exist to test the warehouse, not a rollup of it"
         );

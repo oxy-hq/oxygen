@@ -19,8 +19,8 @@ use entity::users::UserStatus;
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, revisions, semantic_views, users, workspaces};
 use oxy_app_core::compiled_reader::{branch_hints_dropped, resolve_semantic_view};
-use oxy_app_core::staging_pin_scope::with_staging_pin;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_shared::pin_scope::with_staging_pin;
 use oxy_workspace_runtime::request::workspace_context::workspace_middleware;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
@@ -281,6 +281,7 @@ fn app(user: AuthenticatedUser) -> Router {
                     crate::no_monitoring::adapters(),
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
+                crate::ide_forwarder::IdeProxyForwarder::shared(),
             ),
             workspace_middleware,
         ));

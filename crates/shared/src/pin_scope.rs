@@ -1,12 +1,49 @@
-//! The staging pin's task-local scope: run a future under a pinned semantic
+//! The request's revision pin and the staging pin: run a future under a pinned
 //! revision, and read the pin back from code that is not handed it.
 //!
-//! Lives here (below `oxy-app`) because the compile-boundary readers
-//! (`oxy_workspace_runtime::preagg_context`) must honour the pin; the publish-time and
-//! pin logic is in `oxy_custom_apps::staging_pin`. Callers in `oxy-app` and
-//! `oxy-api-custom-apps` import the functions below from here.
+//! In the kernel since depth E10 (they were `oxy_app_core::compiled_reader`'s
+//! revision pin and `oxy_app_core::staging_pin_scope`): two task-locals and
+//! their scope and read functions, with no dependency, so the compile-boundary
+//! readers (`oxy_app_core::compiled_reader`,
+//! `oxy_workspace_runtime::preagg_context`) and the crates that scope a request
+//! (`oxy-workspace-runtime`, `oxy-api-custom-apps`) can all name them without
+//! `oxy-app-core`. Resolving WHICH revision to pin stays in `compiled_reader`;
+//! the publish-time and pin logic is in `oxy_custom_apps::staging_pin`.
 
 use uuid::Uuid;
+
+tokio::task_local! {
+    /// Request-scoped revision pin. Set once by `workspace_middleware` for the
+    /// duration of an HTTP request (via [`with_pinned_revision`]); read at the
+    /// single resolver choke-point `oxy_app_core::compiled_reader`'s `open_compiled_revision`. With it set,
+    /// every reader in one request shares ONE revision — so a promotion landing
+    /// mid-request can never produce a torn read (config from revision N, app
+    /// from N+1). It is **read-consistency request context**, not pipeline
+    /// state: absent outside an HTTP request (background tasks, spawned
+    /// sub-tasks), the readers fall back to per-call resolution unchanged.
+    ///
+    /// The inner `Option<Uuid>` distinguishes "pinned to revision X" (`Some`)
+    /// from "pinned to no revision — read FS" (`None`); the task-local being
+    /// *present at all* is what makes a reader trust the pin instead of
+    /// re-resolving.
+    static PINNED_REVISION: Option<Uuid>;
+}
+
+/// Run `fut` with the request's revision pinned. `pinned` is the result of a
+/// single `oxy_app_core::compiled_reader::resolve_request_revision` call at request entry.
+pub async fn with_pinned_revision<F, T>(pinned: Option<Uuid>, fut: F) -> T
+where
+    F: std::future::Future<Output = T>,
+{
+    PINNED_REVISION.scope(pinned, fut).await
+}
+
+/// The pin [`with_pinned_revision`] set for this task: `None` outside one (a
+/// background task, a spawned sub-task), `Some(None)` when the request reads
+/// the filesystem everywhere, `Some(Some(id))` when it reads revision `id`.
+pub fn pinned_revision() -> Option<Option<Uuid>> {
+    PINNED_REVISION.try_with(|p| *p).ok()
+}
 
 tokio::task_local! {
     /// The staging revision this task is pinned to — set only by
@@ -20,7 +57,7 @@ tokio::task_local! {
 /// Run `fut` with every compile-boundary read pinned to `pin` — or unchanged
 /// when `pin` is `None`.
 ///
-/// Use this rather than calling `compiled_reader::with_pinned_revision`
+/// Use this rather than calling [`with_pinned_revision`]
 /// directly: there, `Some(None)` scoped means "this request reads the
 /// FILESYSTEM everywhere", which on a replica is a 503. "No pin" has to mean
 /// "don't scope at all", and this is the one place that says so.
@@ -36,10 +73,7 @@ where
     match pin {
         Some(revision_id) => {
             STAGING_PIN
-                .scope(
-                    revision_id,
-                    crate::compiled_reader::with_pinned_revision(Some(revision_id), fut),
-                )
+                .scope(revision_id, with_pinned_revision(Some(revision_id), fut))
                 .await
         }
         None => fut.await,
