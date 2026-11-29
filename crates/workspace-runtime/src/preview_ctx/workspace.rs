@@ -352,7 +352,8 @@ fn empty_root(revision_id: uuid::Uuid) -> ContextRoot {
             let path = dir.path().to_path_buf();
             ContextRoot::materialised(path, Box::new(dir), revision_id)
         }
-        // No temp dir at all: a path that does not exist resolves no globs.
-        Err(_) => ContextRoot::fs(PathBuf::from(super::NO_WORKING_COPY)),
+        // No temp dir at all: an absolute path that does not exist resolves
+        // no globs.
+        Err(_) => ContextRoot::absent(),
     }
 }

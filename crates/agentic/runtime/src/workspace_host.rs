@@ -96,6 +96,27 @@ pub enum IntegrationConfig {
     },
 }
 
+/// Where [`ContextRoot::absent`] points: an absolute path that is not there.
+///
+/// Absolute is the point. A relative root, the empty path included, is joined
+/// onto every `context:` glob and agent ref and so resolves against the
+/// process's current directory: whatever happens to be beside the server
+/// binary, read as the workspace's context.
+pub const ABSENT_CONTEXT_ROOT: &str = "/nonexistent/oxy-context-root-absent";
+
+/// [`ContextRoot::fs`] was handed the empty path.
+///
+/// A refusal rather than a quiet default, because the empty path is not
+/// "no directory": `Path::new("").join("**/*.sql")` is `**/*.sql`, a glob over
+/// the process's current directory. A host with no root says so with
+/// [`ContextRoot::absent`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "a context root cannot be the empty path: it would resolve `context:` globs \
+     against the process's current directory"
+)]
+pub struct EmptyContextRoot;
+
 /// The directory an agent's `context:` globs resolve against.
 ///
 /// FS-backed hosts (the IDE working copy) return their workspace path with no
@@ -104,6 +125,9 @@ pub enum IntegrationConfig {
 /// guard that owns it. `path()` is valid only while the `ContextRoot` is alive,
 /// so the caller MUST keep it in scope until context resolution (glob +
 /// semantic-catalog load) has finished.
+///
+/// The path is never empty: [`Self::fs`] refuses it, and a host with no root
+/// returns [`Self::absent`], which resolves nothing.
 pub struct ContextRoot {
     path: PathBuf,
     // Opaque so this crate needn't depend on `tempfile`; the host boxes the
@@ -116,9 +140,26 @@ pub struct ContextRoot {
 
 impl ContextRoot {
     /// Resolve context from an on-disk workspace path (IDE / shared-FS).
-    pub fn fs(path: PathBuf) -> Self {
-        Self {
+    ///
+    /// Refuses the empty path ([`EmptyContextRoot`]): it would glob the
+    /// process's current directory. A host with no path uses [`Self::absent`].
+    pub fn fs(path: PathBuf) -> Result<Self, EmptyContextRoot> {
+        if path.as_os_str().is_empty() {
+            return Err(EmptyContextRoot);
+        }
+        Ok(Self {
             path,
+            _guard: None,
+            revision: None,
+        })
+    }
+
+    /// No context on this node: [`ABSENT_CONTEXT_ROOT`], an absolute path
+    /// that is not there, so every glob resolves nothing and every agent ref
+    /// reads as not found — never a read relative to the current directory.
+    pub fn absent() -> Self {
+        Self {
+            path: PathBuf::from(ABSENT_CONTEXT_ROOT),
             _guard: None,
             revision: None,
         }
@@ -190,15 +231,14 @@ pub trait WorkspaceHost: Send + Sync {
     ///
     /// The default filters by `is_dir()` (`oxy-guards`'
     /// `workspace_path_needs_is_dir`): a declared working copy that is not on
-    /// this node resolves to the same inert empty root as none at all. Both
-    /// production hosts override this.
+    /// this node resolves like none at all, to [`ContextRoot::absent`], which
+    /// resolves nothing. Never the empty path: that would glob the process's
+    /// current directory. Both production hosts override this.
     async fn context_root(&self) -> ContextRoot {
-        ContextRoot::fs(
-            self.workspace_path()
-                .filter(|p| p.is_dir())
-                .unwrap_or(Path::new(""))
-                .to_path_buf(),
-        )
+        self.workspace_path()
+            .filter(|p| p.is_dir())
+            .and_then(|p| ContextRoot::fs(p.to_path_buf()).ok())
+            .unwrap_or_else(ContextRoot::absent)
     }
 
     /// Directory a run that WRITES workspace files works in: the Builder's
@@ -372,3 +412,7 @@ pub trait WorkspaceHost: Send + Sync {
         Ok(None)
     }
 }
+
+#[cfg(test)]
+#[path = "workspace_host_tests.rs"]
+mod tests;

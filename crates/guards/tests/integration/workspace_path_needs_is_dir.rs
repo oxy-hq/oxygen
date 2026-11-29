@@ -102,9 +102,12 @@ const ALLOWED: &[(&str, &str)] = &[
         "agentic/pipeline/src/automation_run.rs",
         "serialises the path into a JSON render context; opens nothing",
     ),
-    // The trait's own default impl, overridden by the real host. An empty
-    // fallback root is inert: `ContextRoot::fs(\"\")` resolves no globs, the
-    // same outcome as the absent directory it stands in for.
+    // The trait's own default impl, overridden by the real host. Its fallback
+    // is `ContextRoot::absent()`, an absolute path that is not there, so it
+    // resolves no globs — the same outcome as the absent directory it stands
+    // in for. It must never be the empty path: `Path::new("").join(glob)` is
+    // the bare glob, which resolves against the process's current directory,
+    // so `ContextRoot::fs` refuses one (`EmptyContextRoot`).
     (
         "agentic/automation/src/workspace.rs",
         "default context_root impl + the port's own doc comments",

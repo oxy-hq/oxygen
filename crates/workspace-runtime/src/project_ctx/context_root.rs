@@ -85,11 +85,24 @@ impl OxyProjectContext {
         // `Origin::Disk`, or a compiled read that had nothing to give. On a
         // stateless role the root names a directory that is not there, which
         // resolves no globs — the same outcome as the absent directory.
-        ContextRoot::fs(
-            self.workspace_path()
-                .map(|p| p.to_path_buf())
-                .unwrap_or_default(),
-        )
+        //
+        // Never the empty path: it would glob the process's current directory.
+        // `ContextRoot::fs` refuses it, and so does this, out loud.
+        match self
+            .workspace_path()
+            .map(|p| ContextRoot::fs(p.to_path_buf()))
+        {
+            Some(Ok(root)) => root,
+            Some(Err(e)) => {
+                tracing::error!(
+                    workspace_id = %self.workspace_manager.workspace_id,
+                    error = %e,
+                    "context_root: the working copy's root is the empty path; resolving no context"
+                );
+                ContextRoot::absent()
+            }
+            None => ContextRoot::absent(),
+        }
     }
 
     /// The two arms below give an operator OPPOSITE instructions — recompile,

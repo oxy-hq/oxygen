@@ -47,14 +47,13 @@ pub trait WorkspaceContext: Send + Sync {
 
     /// See [`WorkspaceHost::context_root`]. The same default, `is_dir()`
     /// filter included: a declared working copy that is not on this node
-    /// resolves like none at all.
+    /// resolves like none at all, to [`ContextRoot::absent`] — never the
+    /// empty path, which would glob the process's current directory.
     async fn context_root(&self) -> ContextRoot {
-        ContextRoot::fs(
-            self.workspace_path()
-                .filter(|p| p.is_dir())
-                .unwrap_or(Path::new(""))
-                .to_path_buf(),
-        )
+        self.workspace_path()
+            .filter(|p| p.is_dir())
+            .and_then(|p| ContextRoot::fs(p.to_path_buf()).ok())
+            .unwrap_or_else(ContextRoot::absent)
     }
 
     /// See [`WorkspaceHost::working_root`].
