@@ -7,8 +7,8 @@
 //! introduced. Re-exported from the original `crate::server::router::AppState`
 //! path in oxy-app, so existing call sites are unchanged.
 
-use crate::serve_mode::ServeMode;
 use crate::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
+use oxy_shared::serve_mode::ServeMode;
 
 #[derive(Clone)]
 pub struct AppState {

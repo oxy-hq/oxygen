@@ -326,7 +326,7 @@ pub use oxy_app_core::origin::{is_allowed_origin, is_loopback_host};
 #[cfg(test)]
 mod app_state_tests {
     use super::*;
-    use oxy_app_core::serve_mode::ServeMode;
+    use oxy_shared::serve_mode::ServeMode;
 
     #[test]
     fn app_state_carries_mode() {
@@ -349,7 +349,7 @@ mod router_split_tests {
     use super::*;
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
-    use oxy_app_core::serve_mode::ServeMode;
+    use oxy_shared::serve_mode::ServeMode;
     use tower::ServiceExt;
 
     /// `api_router()` wires database-backed middleware during construction.
@@ -428,7 +428,7 @@ mod router_split_tests {
         if db_unavailable() {
             return;
         }
-        use oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+        use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
         let (router, _external_router, _preagg) = api_router(
             ServeMode::Local,
             false,

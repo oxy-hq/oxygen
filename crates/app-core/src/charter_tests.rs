@@ -63,7 +63,6 @@ const CHARTER: &[(&str, Kind)] = &[
     ("seams", Seam),
     ("semantic_limit", Service),
     ("semantic_pin_seam", Seam),
-    ("serve_mode", Request),
     ("session", Request),
     ("shutdown", Request),
     ("sql_kind", Service),

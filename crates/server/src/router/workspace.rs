@@ -234,7 +234,7 @@ mod tests {
     use tokio_util::sync::CancellationToken;
     use tower::ServiceExt;
 
-    use oxy_app_core::serve_mode::ServeMode;
+    use oxy_shared::serve_mode::ServeMode;
 
     fn test_app_state() -> AppState {
         AppState {

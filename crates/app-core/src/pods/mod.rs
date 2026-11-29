@@ -27,10 +27,15 @@ pub mod servability;
 /// means "this pod has a working copy, so a handler here may reach for one" —
 /// and the compiler enforces it: `WorkspaceManagerWorkingCopy` resolves only from
 /// `IdeState`, so a handler that asks for a working copy cannot be mounted on a
-/// fleet route. `AppState` comes from either, so `State<AppState>` handlers are
-/// unaffected.
+/// fleet route (it resolves on [`oxy_shared::fleet_role::IdeRouterState`], which
+/// only `IdeState` implements). `AppState` comes from either, so
+/// `State<AppState>` handlers are unaffected.
 #[derive(Clone)]
 pub struct IdeState(pub AppState);
+
+/// The marker the working-copy extractor resolves on (depth E10): it lives in
+/// the kernel so that extractor need not name this crate.
+impl oxy_shared::fleet_role::IdeRouterState for IdeState {}
 
 #[derive(Clone)]
 pub struct FleetState(pub AppState);

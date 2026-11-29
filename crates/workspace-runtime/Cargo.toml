@@ -39,6 +39,9 @@ entity = { workspace = true }
 oxy = { workspace = true }
 # `config::airhouse_pool`: the live-connection ceiling's one source of truth.
 oxy-app-core = { workspace = true }
+# `gate_response` (the custom-app gates' refusals), named at its home since
+# depth E10 rather than through `oxy-app-core`'s re-export.
+oxy-host-dispatch = { workspace = true }
 # `request`: the authorization port the workspace middleware enforces through
 # (`AuthzEnforcer`, the caller it carries, the token-ceiling caps and
 # `EffectiveWorkspaceRole`), held on `AppState.authz` (C4b, 2026-11-28).

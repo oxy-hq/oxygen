@@ -9,16 +9,32 @@
 //!
 //! The process-wide fact lives here too: the one `OnceLock` holding this
 //! process's role, its getter and the pure predicates over a role, plus the
-//! route-pattern matcher ([`pattern_matches`]). They moved down from
-//! `oxy-app-core` (`process_role`, `pods::role_manifest`) so that a crate which
-//! only asks "which pod am I" or "does this path match this pattern" does not
-//! need `oxy-app-core`, and `oxy-app-core` re-exports them at those paths.
+//! route-pattern matcher ([`pattern_matches`]) and its tie-break
+//! ([`specificity`]). They moved down from `oxy-app-core` (`process_role`,
+//! `pods::role_manifest`) so that a crate which only asks "which pod am I" or
+//! "does this path match this pattern" does not need `oxy-app-core`, and
+//! `oxy-app-core` re-exports them at those paths.
+//!
+//! [`IdeRouterState`] is the vocabulary half of the role router: the marker an
+//! IDE-only router state carries, so an extractor below `oxy-app-core` can
+//! resolve only on IDE routes (depth E10).
 //!
 //! The env plumbing stays in `oxy-app-core`: reading `OXY_ROLE`
 //! (`process_role::init_process_role_from_env*`, which writes the cell through
 //! [`set_process_role`]), and the route declarations and `classify`.
 
 use std::sync::OnceLock;
+
+/// The router state of routes that run only on a pod with a working copy.
+///
+/// `oxy_app_core::pods::IdeState` implements it and `FleetState` does not, so an
+/// extractor that reaches for the working copy (`oxy_workspace_runtime`'s
+/// `WorkspaceManagerWorkingCopy`) is implemented for `S: IdeRouterState` and a
+/// handler that asks for one cannot be mounted on a fleet route: the router does
+/// not compile. A marker trait rather than a generic `IdeState<S>` wrapper,
+/// because the wrapper would make `oxy-app-core`'s `FromRef` impls for its
+/// wrapped state foreign on both sides (the orphan rule).
+pub trait IdeRouterState {}
 
 /// Process-role for this server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,7 +147,8 @@ pub fn process_is_fs_writable() -> bool {
 /// segment matches itself, `{param}` matches any one non-empty segment, and a
 /// trailing `{*rest}` matches one or more remaining segments. The route
 /// classifier (`oxy_app_core::pods::role_manifest`), the previews read-only
-/// table and the factory-access table all match with this one function.
+/// table and the factory-access table all match with this one function, and
+/// rank the declarations that match with [`specificity`].
 pub fn pattern_matches(pattern: &str, path: &str) -> bool {
     let mut pat = pattern.trim_start_matches('/').split('/');
     let mut req = path.trim_start_matches('/').split('/');
@@ -155,6 +172,28 @@ pub fn pattern_matches(pattern: &str, path: &str) -> bool {
             }
         }
     }
+}
+
+/// How specific a declaration is, for picking between two that both match.
+///
+/// Literal segments are the measure. `/secrets/env` and `/secrets/{id}` both
+/// match `/secrets/env`, and the rank this replaced could not tell them apart:
+/// it scored only "has no `{*}`" and "names a method", so the two tied and
+/// `>` kept whichever was mounted first. Both real collisions in the tree
+/// happened to be mounted literal-first, so classification was correct by
+/// accident — reordering a mount would have flipped `/secrets/env` to FleetOk
+/// and let a replica with no working copy answer it.
+///
+/// `{*rest}` still loses to everything, and an exact method still breaks a tie
+/// between two equally literal patterns.
+pub fn specificity(decl_method: &str, pattern: &str) -> u32 {
+    let literal_segments = pattern
+        .split('/')
+        .filter(|seg| !seg.is_empty() && !seg.starts_with('{'))
+        .count() as u32;
+    (u32::from(!pattern.contains("{*")) << 16)
+        | (literal_segments << 1)
+        | u32::from(decl_method != "*")
 }
 
 fn is_param(seg: &str) -> bool {

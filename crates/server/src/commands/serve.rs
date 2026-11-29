@@ -8,8 +8,8 @@ use oxy::{
     state_dir::get_state_dir,
     theme::StyledText,
 };
-use oxy_app_core::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 use oxy_shared::errors::OxyError;
+use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 use std::future::IntoFuture;
 use std::net::SocketAddr;
 use tokio::signal;
@@ -256,7 +256,7 @@ pub async fn start_server_and_web_app(
     // Capture the mode process-wide so request-agnostic code (e.g. the app email
     // sender, which defaults to a browser preview locally instead of SES) can
     // read it without threading it through every call.
-    oxy_app_core::serve_mode::set_process_mode(mode);
+    oxy_shared::serve_mode::set_process_mode(mode);
 
     if matches!(mode, ServeMode::Cloud) {
         crate::runtime_host::start_slack_background();

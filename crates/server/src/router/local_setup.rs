@@ -144,7 +144,7 @@ pub async fn setup_demo(
 mod tests {
     use super::*;
     use axum::extract::State;
-    use oxy_app_core::serve_mode::ServeMode;
+    use oxy_shared::serve_mode::ServeMode;
     use tempfile::TempDir;
 
     fn test_state(startup_cwd: std::path::PathBuf) -> AppState {

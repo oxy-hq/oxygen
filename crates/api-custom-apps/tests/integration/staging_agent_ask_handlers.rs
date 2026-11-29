@@ -29,7 +29,7 @@ use oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND;
 use oxy_api_custom_apps::agent_ask::{cancel_ask, start_ask};
 use oxy_api_custom_apps::custom_apps_threads::{get_thread_transcript, list_threads};
 use oxy_app_core::AppState;
-use oxy_app_core::serve_mode::ServeMode;
+use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Set};
 use serde_json::json;

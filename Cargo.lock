@@ -11602,6 +11602,7 @@ dependencies = [
  "oxy-compile-runtime",
  "oxy-feature-flags",
  "oxy-git",
+ "oxy-host-dispatch",
  "oxy-observability",
  "oxy-oltp",
  "oxy-platform",

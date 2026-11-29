@@ -30,6 +30,7 @@ pub mod origin;
 pub mod redact;
 pub mod semantic_error;
 pub mod semantic_pin_seam;
+pub mod serve_mode;
 pub mod session_cookie;
 pub mod shutdown;
 pub mod sql_literal;

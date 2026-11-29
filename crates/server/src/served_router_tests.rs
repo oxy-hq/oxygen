@@ -36,7 +36,7 @@ use crate::router::api_router;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use oxy_app_core::serve_mode::ServeMode;
+use oxy_shared::serve_mode::ServeMode;
 use tower::ServiceExt;
 
 use crate::surface_seams;
@@ -387,7 +387,7 @@ async fn the_workspace_tree_mounts_the_world_model_app() {
         return;
     }
     let router = served(ServeMode::Local).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     assert_eq!(
         status_with(
             &router,
@@ -512,7 +512,7 @@ async fn the_workspace_tree_hands_the_anomaly_inbox_its_agentic_state() {
     )
     .await
     .expect("router built");
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     for path in [
         format!("/{ws}/semantic/anomalies?limit=1"),
         format!("/{ws}/semantic/monitors"),
@@ -544,7 +544,7 @@ async fn the_workspace_tree_mounts_metric_monitoring() {
         return;
     }
     let router = served(ServeMode::Local).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     assert_eq!(
         status_with(
             &router,
@@ -616,7 +616,7 @@ async fn the_workspace_tree_mounts_the_observability_console() {
         return;
     }
     let router = served(ServeMode::Local).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     // The control sits outside the three prefixes: `/traces/{trace_id}` and
     // `/metrics/{metric_name}` take any one segment, so a made-up path under
     // them would answer 405 too.
@@ -669,7 +669,7 @@ async fn the_trace_list_answers_through_the_composed_router() {
     )
     .await
     .expect("router built");
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     let (status, body) = get_with_body(&router, &format!("/{ws}/traces?limit=1"), None).await;
     let handled = status == StatusCode::OK
         || (status == StatusCode::INTERNAL_SERVER_ERROR && body == "Failed to query traces");
@@ -743,7 +743,7 @@ async fn the_workspace_tree_mounts_the_automations_surface() {
     )
     .await
     .expect("router built");
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     assert_eq!(
         status_with(
             &router,
@@ -848,7 +848,7 @@ async fn the_workspace_tree_mounts_the_workspace_config_surface() {
     )
     .await
     .expect("router built");
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     assert_eq!(
         status_with(
             &router,
@@ -906,7 +906,7 @@ async fn the_external_tree_mounts_the_world_model_app() {
     )
     .await
     .expect("router built");
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     // The first guest request creates the guest user the token will belong to.
     status(&router, &Method::GET, "/live").await;
     let db = sea_orm::Database::connect(std::env::var("OXY_DATABASE_URL").unwrap())
@@ -1246,7 +1246,7 @@ async fn the_workspace_tree_mounts_the_token_inventory() {
         return;
     }
     let router = served(ServeMode::Local).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     assert_eq!(
         status(
             &router,
@@ -1484,7 +1484,7 @@ async fn served_over_an_empty_workspace() -> (Router, tempfile::TempDir) {
 /// TRACE, which none of the workspace routes takes, answers 405 from a mounted
 /// path and 404 from an unmounted one. Asserts the control first.
 async fn assert_workspace_paths_mounted(router: &Router, paths: &[&str]) {
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     assert_eq!(
         status_with(
             router,
@@ -1582,7 +1582,7 @@ async fn the_workspace_tree_mounts_the_looker_listing_beside_the_oauth_connects(
         ],
     )
     .await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     let (status, body) = get_with_body(&router, &format!("/{ws}/integrations/looker"), None).await;
     assert_eq!(
         (status, body.as_str()),
@@ -1612,7 +1612,7 @@ async fn the_workspace_tree_mounts_the_staging_compile() {
     }
     let (router, _dir) = served_over_an_empty_workspace().await;
     assert_workspace_paths_mounted(&router, &["/compile/staging", "/compile/staging/status"]).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     let sha = "0123456789abcdef0123456789abcdef01234567";
     let (status, body) = get_with_body(
         &router,
@@ -1861,7 +1861,7 @@ async fn the_workspace_tree_mounts_the_conversation_surface() {
     }
     let (router, _dir) = served_over_an_empty_workspace().await;
     assert_workspace_paths_mounted(&router, &thread_workspace_routes()).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     let (status, body) = get_json(&router, &format!("/{ws}/threads")).await;
     assert_eq!(status, StatusCode::OK, "GET /{{ws}}/threads: {body}");
     assert!(
@@ -1984,7 +1984,7 @@ async fn the_workspace_tree_mounts_the_workspaces_surface() {
     }
     let (router, _dir) = served_over_an_empty_workspace().await;
     assert_workspace_paths_mounted(&router, &workspaces_workspace_routes()).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     let (status, body) = get_json(&router, &format!("/{ws}/meta")).await;
     assert_eq!(status, StatusCode::OK, "GET /{{ws}}/meta: {body}");
     assert_eq!(
@@ -2185,7 +2185,7 @@ async fn the_workspace_tree_mounts_the_semantic_surface() {
     }
     let (router, _dir) = served_over_an_empty_workspace().await;
     assert_workspace_paths_mounted(&router, &semantic_workspace_routes()).await;
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     let (status, body) = get_json(&router, &format!("/{ws}/semantic/objects")).await;
     assert_eq!(
         status,
@@ -2227,7 +2227,7 @@ async fn the_external_tree_mounts_the_semantic_surface() {
     )
     .await
     .expect("router built");
-    let ws = oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+    let ws = oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
     // The first guest request creates the guest user the token will belong to.
     status(&router, &Method::GET, "/live").await;
     let db = sea_orm::Database::connect(std::env::var("OXY_DATABASE_URL").unwrap())

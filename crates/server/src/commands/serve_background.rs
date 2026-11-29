@@ -33,8 +33,8 @@ use agentic_http::AgenticState;
 use axum::Router;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_app_core::seams::BackgroundSeam;
-use oxy_app_core::serve_mode::ServeMode;
 use oxy_shared::errors::OxyError;
+use oxy_shared::serve_mode::ServeMode;
 use tokio_util::sync::CancellationToken;
 
 use crate::drivers::fleet_jobs::start_fleet_jobs;

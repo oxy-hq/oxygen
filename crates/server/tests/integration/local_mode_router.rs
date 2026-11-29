@@ -8,8 +8,8 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use oxy_app_core::serve_mode::ServeMode;
 use oxy_server::router::api_router;
+use oxy_shared::serve_mode::ServeMode;
 use tower::ServiceExt;
 
 fn db_unavailable() -> bool {

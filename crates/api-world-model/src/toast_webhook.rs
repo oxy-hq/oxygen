@@ -51,7 +51,7 @@ use uuid::Uuid;
 use oxy::config::ReadOnly;
 use oxy::service::secret_manager::SecretManagerService;
 use oxy_app_core::AppState;
-use oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use oxy_world_model::live_feed::{OrderEvent, publish_order};
 
 #[derive(Debug, Deserialize)]

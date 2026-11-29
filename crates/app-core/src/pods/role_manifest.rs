@@ -10,7 +10,7 @@ pub use crate::process_role::{
 /// (`oxy_shared::fleet_role`), re-exported here at their old paths.
 pub use oxy_shared::fleet_role::{
     Role, RouteRole, pattern_matches, process_can_compile, process_is_fs_writable,
-    role_runs_inprocess_workers,
+    role_runs_inprocess_workers, specificity,
 };
 
 pub fn ensure_fs_writable(operation: &str) -> Result<(), OxyError> {
@@ -127,26 +127,4 @@ pub fn dump_manifest() -> Vec<(&'static str, String, &'static str)> {
                 .collect()
         })
         .unwrap_or_default()
-}
-
-/// How specific a declaration is, for picking between two that both match.
-///
-/// Literal segments are the measure. `/secrets/env` and `/secrets/{id}` both
-/// match `/secrets/env`, and the rank this replaced could not tell them apart:
-/// it scored only "has no `{*}`" and "names a method", so the two tied and
-/// `>` kept whichever was mounted first. Both real collisions in the tree
-/// happened to be mounted literal-first, so classification was correct by
-/// accident — reordering a mount would have flipped `/secrets/env` to FleetOk
-/// and let a replica with no working copy answer it.
-///
-/// `{*rest}` still loses to everything, and an exact method still breaks a tie
-/// between two equally literal patterns.
-pub fn specificity(decl_method: &str, pattern: &str) -> u32 {
-    let literal_segments = pattern
-        .split('/')
-        .filter(|seg| !seg.is_empty() && !seg.starts_with('{'))
-        .count() as u32;
-    (u32::from(!pattern.contains("{*")) << 16)
-        | (literal_segments << 1)
-        | u32::from(decl_method != "*")
 }

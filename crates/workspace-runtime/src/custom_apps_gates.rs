@@ -70,7 +70,7 @@ use oxy::service::secret_manager::SecretManagerService;
 /// one place, `oxy_custom_apps::gate::CustomAppContext::gated`, by the surface
 /// that ran the gate; everything here that needs the gate's answer takes this,
 /// and nothing here needs `oxy-custom-apps`.
-pub use oxy_app_core::gate_response::GatedCaller;
+pub use oxy_host_dispatch::gate_response::GatedCaller;
 
 /// What the workspace runtime adds to a [`GatedCaller`]: the project context
 /// built from its workspace. A trait because the type lives below
@@ -110,7 +110,7 @@ impl GatedCallerExt for GatedCaller<'_> {
     }
 }
 
-use oxy_app_core::gate_response::{err, err_with_code};
+use oxy_host_dispatch::gate_response::{err, err_with_code};
 
 /// Parse a custom-app endpoint's JSON body, enforcing the
 /// `"v": 1` versioning convention.

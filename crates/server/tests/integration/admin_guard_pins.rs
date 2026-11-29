@@ -39,9 +39,9 @@
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use oxy_app_core::serve_mode::ServeMode;
 use oxy_server::router::api_router;
 use oxy_server_authz::Action;
+use oxy_shared::serve_mode::ServeMode;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use tower::ServiceExt;
 

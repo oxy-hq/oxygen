@@ -23,9 +23,9 @@ use oxy_api_custom_apps::automation_run::{
     cancel_automation_run, poll_automation_run, start_automation_run, sweep_terminal_runs,
 };
 use oxy_app_core::AppState;
-use oxy_app_core::serve_mode::ServeMode;
 use oxy_compile::{CompileRequest, RevisionKind, compile_workspace, compiler_version};
 use oxy_compile_runtime::config_gate::runtime_config_gate;
+use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};
 use serde_json::json;

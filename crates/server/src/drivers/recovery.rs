@@ -31,7 +31,7 @@ use oxy_app_core::seams::TaskSeam;
 /// The custom-app task kinds the composition root handed in, shared by every
 /// driver loop this process runs.
 pub(super) type CustomTasks = Arc<[TaskSeam]>;
-use oxy_app_core::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
+use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 
 /// Handles for the hooks spawned by [`spawn_shutdown_hook`], so the serve
 /// command can wait for them before the process exits.

@@ -18,6 +18,7 @@ use oxy::database::client::establish_connection;
 use oxy::service::secret_manager::SecretManagerService;
 use oxy_app_core::AppState;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_shared::fleet_role::IdeRouterState;
 use sea_orm::EntityTrait;
 use std::future::Future;
 use uuid::Uuid;
@@ -216,12 +217,12 @@ struct NeedsRecompileMarker {
     workspace_id: Uuid,
 }
 
-impl FromRequestParts<oxy_app_core::pods::IdeState> for WorkspaceManagerWorkingCopy {
+impl<S: IdeRouterState + Send + Sync> FromRequestParts<S> for WorkspaceManagerWorkingCopy {
     type Rejection = WorkspaceManagerMissing;
 
     fn from_request_parts(
         parts: &mut Parts,
-        _state: &oxy_app_core::pods::IdeState,
+        _state: &S,
     ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
         let result = parts
             .extensions
@@ -289,7 +290,7 @@ pub use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 /// request. Call `get_or_load` for a cached layer, `invalidate` after writes.
 #[derive(Clone)]
 pub struct SemanticLayerCacheCtx {
-    pub cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticLayerCache>,
+    pub cache: std::sync::Arc<oxy_airlayer_compat::SemanticLayerCache>,
     pub workspace_id: Uuid,
     /// The engine cache, so a layer reload can drop the engines built from the
     /// layer it replaced.
@@ -300,7 +301,7 @@ pub struct SemanticLayerCacheCtx {
     /// handlers map compile failures to `None`, which renders an empty panel
     /// rather than an error. Holding the handle here is what lets one reload
     /// speak for both.
-    pub engine_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticEngineCache>,
+    pub engine_cache: std::sync::Arc<oxy_airlayer_compat::SemanticEngineCache>,
 }
 
 impl SemanticLayerCacheCtx {
@@ -401,7 +402,7 @@ where
 /// [`Self::scan_key`] according to what they read.
 #[derive(Clone)]
 pub struct SemanticEngineCacheCtx {
-    pub cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticEngineCache>,
+    pub cache: std::sync::Arc<oxy_airlayer_compat::SemanticEngineCache>,
     pub workspace_id: Uuid,
 }
 
@@ -1053,8 +1054,8 @@ async fn try_attach_workspace_manager(
     preagg_cache: Option<std::sync::Arc<std::sync::RwLock<RefreshKeyCache>>>,
     preagg_renewal_threshold_secs: Option<u64>,
     (db, host, publisher): super::host_state::DbAndHost,
-    semantic_layer_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticLayerCache>,
-    semantic_engine_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticEngineCache>,
+    semantic_layer_cache: std::sync::Arc<oxy_airlayer_compat::SemanticLayerCache>,
+    semantic_engine_cache: std::sync::Arc<oxy_airlayer_compat::SemanticEngineCache>,
     request: &mut Request<axum::body::Body>,
 ) -> Result<(), StatusCode> {
     // Branch name is validated inside `effective_workspace_path`. The helper
@@ -1108,8 +1109,7 @@ async fn try_attach_workspace_manager(
     //
     // Regression context: oxy-hq/oxygen-internal#1619.
     if pinned_revision.is_none()
-        && oxy_app_core::pods::role_manifest::current_process_role()
-            == oxy_app_core::pods::role_manifest::Role::Serve
+        && oxy_shared::fleet_role::current_process_role() == oxy_shared::fleet_role::Role::Serve
     {
         // Lazy self-heal: enqueue a (deduped) compile whenever the boundary
         // couldn't produce a usable config for a compilable workspace —

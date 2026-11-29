@@ -27,7 +27,7 @@
 use agentic_runtime::workspace_host::{ContextRoot, WorkspaceHost};
 
 use super::OxyProjectContext;
-use oxy_app_core::pods::role_manifest::{Role, current_process_role};
+use oxy_shared::fleet_role::{Role, current_process_role};
 
 /// What a run does with its root.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

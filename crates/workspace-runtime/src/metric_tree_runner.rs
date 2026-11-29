@@ -112,7 +112,7 @@ pub struct OxyMetricTreeRunner {
     /// `ConfigManager::revision_id()`, which reports the pin and is `Some` even
     /// when reading the working copy.
     engine_cache: Option<(
-        Arc<oxy_app_core::workspace_cache::SemanticEngineCache>,
+        Arc<oxy_airlayer_compat::SemanticEngineCache>, // `AppState`'s, keyed by source
         Option<Uuid>,
     )>,
     /// Hold every connector the runner builds (a workspace-preview request).
@@ -158,7 +158,7 @@ impl OxyMetricTreeRunner {
     /// graph on every explain / opportunity run.
     pub fn with_engine_cache(
         mut self,
-        cache: Arc<oxy_app_core::workspace_cache::SemanticEngineCache>,
+        cache: Arc<oxy_airlayer_compat::SemanticEngineCache>,
         source_revision: Option<Uuid>,
     ) -> Self {
         self.engine_cache = Some((cache, source_revision));

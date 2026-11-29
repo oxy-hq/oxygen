@@ -441,7 +441,7 @@ pub async fn run_worker(args: WorkerArgs, seams: WorkerSeams) -> Result<(), OxyE
     // needs to be put back to reaper-only behaviour without a rollback.
     spawn_run_drivers(
         runtime.agentic_state(shutdown.clone()),
-        oxy_app_core::serve_mode::ServeMode::Cloud,
+        oxy_shared::serve_mode::ServeMode::Cloud,
         // No Layer-1 preagg cache on this pod. `#3013` threaded the serve
         // node's cache into background work so queued runs resolve rollups on
         // the same tier their request-driven twins do; a standalone worker

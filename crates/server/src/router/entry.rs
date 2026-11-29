@@ -27,7 +27,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::router::middlewares::timeout::timeout_middleware;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::serve_mode::ServeMode;
+use oxy_shared::serve_mode::ServeMode;
 
 use super::protected::{
     apply_local_middleware, apply_middleware, build_external_api_router,

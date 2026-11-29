@@ -435,7 +435,7 @@ impl ProjectHost for OxyProjectContext {
         let scope = self.hold_scope()?;
         scope
             .environment()
-            .filter(|e| **e != oxy_app_core::custom_app_environment::AppEnvironment::Staging)
+            .filter(|e| **e != oxy_shared::custom_app_environment::AppEnvironment::Staging)
             .map(|e| e.name())
     }
 

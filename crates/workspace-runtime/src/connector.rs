@@ -359,7 +359,7 @@ where
         DatabaseType::DuckDB(duck)
             if duck.s3_mirror.is_some()
                 && matches!(
-                    oxy_app_core::process_role::current_process_role(),
+                    oxy_shared::fleet_role::current_process_role(),
                     oxy_shared::fleet_role::Role::Serve | oxy_shared::fleet_role::Role::Worker
                 ) =>
         {

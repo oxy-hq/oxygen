@@ -24,7 +24,7 @@ use crate::router::middlewares::token_grant_scope::token_grant_scope_middleware;
 use crate::router::middlewares::token_usage::token_usage_middleware;
 use oxy_app_core::agent_body::shape_for_agent;
 use oxy_app_core::guards::subscription_guard::workspace_subscription_guard_middleware;
-use oxy_app_core::serve_mode::ServeMode;
+use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::request::workspace_context::{
     workspace_access_middleware, workspace_middleware,
 };

@@ -13,7 +13,7 @@ use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::config::WorkingCopy;
 use oxy::service::secret_manager::SecretManagerService;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
+use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use crate::project_ctx::OxyProjectContext;
@@ -316,7 +316,7 @@ async fn build_cloud_project_ctx_result(
     let compiled_config =
         oxy_app_core::compiled_reader::resolve_request_revision(workspace_id, None).await;
 
-    if compiled_config.is_none() && !oxy_app_core::pods::role_manifest::process_can_compile() {
+    if compiled_config.is_none() && !oxy_shared::fleet_role::process_can_compile() {
         tracing::warn!(
             target: "recovery",
             %workspace_id,

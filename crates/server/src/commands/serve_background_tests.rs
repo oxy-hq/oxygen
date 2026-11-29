@@ -5,7 +5,7 @@
 //! database as `served_router_tests`: it skips without a database, and
 //! `.config/nextest.toml` pins this module into `serial-db`.
 
-use oxy_app_core::serve_mode::ServeMode;
+use oxy_shared::serve_mode::ServeMode;
 
 use crate::surface_seams;
 
