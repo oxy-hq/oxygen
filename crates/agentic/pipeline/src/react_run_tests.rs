@@ -313,8 +313,9 @@ fn headless_fsm_agent_is_unchanged() {
 #[test]
 fn the_slack_and_health_probe_entries_follow_the_flag() {
     use super::{EVAL_ENTRY_REACT, STREAMING_ENTRY_REACT};
-    assert_eq!(STREAMING_ENTRY_REACT, ReactPolicy::Flag);
-    assert_eq!(EVAL_ENTRY_REACT, ReactPolicy::Flag);
+    use crate::fsm_fallback::Entry;
+    assert_eq!(STREAMING_ENTRY_REACT, ReactPolicy::Flag(Entry::Slack));
+    assert_eq!(EVAL_ENTRY_REACT, ReactPolicy::Flag(Entry::Health));
 }
 
 /// The harness honors the agent's opt-in and nothing else: the trait
@@ -331,11 +332,18 @@ async fn react_opt_in_is_honored_on_the_eval_harness_entry() {
     };
     assert_eq!(picked, Some(asks));
     let fsm = AgentConfig::from_yaml("instructions: hi\n").unwrap();
+    let (captured, _guard) = crate::fsm_fallback::tests::capture();
     assert_eq!(
         picks_react(&NoPlatform, &fsm, ReactPolicy::Allow, "a.agentic.yml").await,
         None,
         "Allow honors an opt-in; it never makes an FSM agent react"
     );
+    let event = captured.one();
+    assert_eq!(event["entry"], "harness");
+    assert_eq!(event["reason"], "agent_runtime_unset");
+    assert_eq!(event["agent"], "a.agentic.yml");
+    let _ = picks_react(&NoPlatform, &react, HARNESS_ENTRY_REACT, "a.agentic.yml").await;
+    assert_eq!(captured.events().len(), 1, "a react opt-in counts nothing");
 }
 
 #[test]

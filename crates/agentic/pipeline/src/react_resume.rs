@@ -30,6 +30,7 @@ use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::fsm_fallback::{self, Entry, Fallback, Reason, Site};
 use crate::platform::PlatformContext;
 use crate::react_run::{ReactRun, loop_config};
 use crate::react_served::{
@@ -41,6 +42,25 @@ use crate::{ErasedHandle, StartedPipeline, ThinkingMode};
 /// stand-in for one).
 pub(crate) fn is_react(data: &SuspendedRunData) -> bool {
     data.from_state == REACT
+}
+
+/// [`is_react`] for a resume, counting one that goes to the FSM: the run
+/// started there (`fsm_fallback`, `fsm_resume`).
+pub(crate) fn resumes_react(
+    platform: &dyn PlatformContext,
+    (run_id, agent): (&str, &str),
+    data: &SuspendedRunData,
+) -> bool {
+    let react = is_react(data);
+    if !react {
+        let site = Site {
+            entry: Entry::ServedResume,
+            agent,
+            run_id: Some(run_id),
+        };
+        fsm_fallback::emit(platform, site, &Fallback::because(Reason::FsmResume));
+    }
+    react
 }
 
 /// The resume a run with no suspension gets when its metadata says its

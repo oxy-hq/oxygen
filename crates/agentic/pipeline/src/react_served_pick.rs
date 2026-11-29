@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::{FSM, REACT, RUNTIME_KEY};
 use crate::PipelineError;
+use crate::fsm_fallback::{self, Entry, Fallback, Site};
 use crate::platform::PlatformContext;
 use crate::react_resume::{
     PriorLog, RecordedRuntime, holds_react, no_person_stamp, prior_log, react_stamp, read_log,
@@ -44,6 +45,9 @@ pub(crate) struct Pick {
     /// The log holds a react attempt: the run continues on react whatever
     /// the flag or the agent's databases say now.
     pub continued: bool,
+    /// Where the run started, for the `fsm_fallback` count
+    /// ([`Entry::of_start`]).
+    pub entry: Entry,
 }
 
 /// Decided before the insert: a react run's row says so from its first
@@ -71,7 +75,8 @@ pub(crate) async fn decide(input: PickInput<'_>) -> Result<Pick, PipelineError> 
     };
     let log = prior_log(recorded.as_deref(), || read_log(db, run_id)).await;
     let continued = log.as_ref().is_some_and(holds_react);
-    let react = continued || picks_served(platform, agent_id, sql_mode).await;
+    let entry = Entry::of_start(existing_run, can_ask);
+    let react = continued || served_or_count(platform, (entry, agent_id, run_id), sql_mode).await;
     let patch = match continued {
         true => Some(react_stamp()),
         false => runtime_patch(react, existing_run),
@@ -85,7 +90,27 @@ pub(crate) async fn decide(input: PickInput<'_>) -> Result<Pick, PipelineError> 
         runtime_patch: patch,
         log,
         continued,
+        entry,
     })
+}
+
+/// [`picks_served`] for a served start, counting the run when it is not
+/// picked (`fsm_fallback`).
+async fn served_or_count(
+    platform: &dyn PlatformContext,
+    (entry, agent, run_id): (Entry, &str, &str),
+    sql_mode: bool,
+) -> bool {
+    let Some(fallback) = served_fallback(platform, agent, sql_mode).await else {
+        return true;
+    };
+    let site = Site {
+        entry,
+        agent,
+        run_id: Some(run_id),
+    };
+    fsm_fallback::emit(platform, site, &fallback);
+    false
 }
 
 /// Whether this served run goes to the react runtime: the org's
@@ -104,18 +129,26 @@ pub(crate) async fn picks_served(
     agent_id: &str,
     sql_mode: bool,
 ) -> bool {
-    if !platform.react_runtime_enabled().await {
-        return false;
-    }
-    if sql_mode {
+    served_fallback(platform, agent_id, sql_mode)
+        .await
+        .is_none()
+}
+
+/// Why [`picks_served`] does not pick react, or `None` when it does.
+async fn served_fallback(
+    platform: &dyn PlatformContext,
+    agent_id: &str,
+    sql_mode: bool,
+) -> Option<Fallback> {
+    let flag = platform.react_runtime_enabled().await;
+    if flag && sql_mode {
         tracing::info!(
             agent_id,
             "react_runtime is on; this run asks for SQL back (output: sql), which only the \
              fsm returns without running it, so it uses the fsm"
         );
-        return false;
     }
-    true
+    Fallback::unpicked(platform, flag, sql_mode)
 }
 
 /// The `runtime` key for this attempt: `react` when it was picked. A row
@@ -143,9 +176,10 @@ pub(crate) struct ServeCheck<'a> {
 
 /// After the connectors are built: whether a picked run stays on react. A
 /// run continuing a react attempt always does. A fresh one falls back to the
-/// FSM, with its row re-stamped `fsm` and the reason logged, when the react
-/// build would refuse the agent ([`cannot_serve`]). With the flag the only
-/// switch, an org's other agents keep answering.
+/// FSM, with its row re-stamped `fsm` and the reason logged and counted
+/// (`fsm_fallback`), when the react build would refuse the agent
+/// ([`refused`]). With the flag the only switch, an org's other agents keep
+/// answering.
 pub(crate) async fn serves_react(
     db: &DatabaseConnection,
     run_id: &str,
@@ -155,24 +189,37 @@ pub(crate) async fn serves_react(
     if !pick.react || pick.continued {
         return pick.react;
     }
-    let Some(why) = cannot_serve(check).await else {
+    let (platform, agent) = (check.platform, check.inputs.agent_id.clone());
+    let Some(why) = refused(check).await else {
         return true;
     };
     tracing::info!(run_id, reason = %why, "react_runtime is on; this agent runs on the fsm");
+    let site = Site {
+        entry: pick.entry,
+        agent: &agent,
+        run_id: Some(run_id),
+    };
+    fsm_fallback::emit(platform, site, &Fallback::refused(&why));
     let fsm = serde_json::json!({ RUNTIME_KEY: FSM });
     let _ = stamp_existing_run(db, run_id, fsm, false).await;
     false
 }
 
+/// [`refused`] as the refusal's text, for the tests.
+#[cfg(test)]
+pub(crate) async fn cannot_serve(check: ServeCheck<'_>) -> Option<String> {
+    refused(check).await.map(String::from)
+}
+
 /// Why the react build would refuse the agent, or `None`: the build's own
-/// [`crate::react_run::preflight`], on the context the build would get
+/// [`crate::react_run::refusal`], on the context the build would get
 /// ([`super::build_context`], with the thinking and model overrides). A key
 /// react ignores is no reason: the agent is served without it
 /// (`react_config::ignored_keys`).
-pub(crate) async fn cannot_serve(check: ServeCheck<'_>) -> Option<String> {
+async fn refused(check: ServeCheck<'_>) -> Option<fsm_fallback::Refusal> {
     let inputs = super::read_only_inputs(check.platform, check.inputs.clone()).await;
     let ctx = super::build_context(check.platform, check.config, inputs);
-    crate::react_run::preflight(check.config, &ctx, check.base_dir)
+    crate::react_run::refusal(check.config, &ctx, check.base_dir)
         .await
         .err()
 }

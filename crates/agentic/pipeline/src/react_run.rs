@@ -29,6 +29,7 @@ use agentic_runtime::react::{
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+use crate::fsm_fallback::{self, Entry, Fallback, Reason, Refusal, Site};
 use crate::headless::{CLARIFYING_QUESTION_PREFIX, EventDestination, HeadlessError};
 use crate::platform::PlatformContext;
 use crate::react_config::{
@@ -105,17 +106,18 @@ pub(crate) enum ReactPolicy {
     /// (`react_served::picks_served`), whatever the agent's `runtime:` key
     /// says. The run has no person to ask, so it gets no `ask_user`; an agent
     /// react cannot serve runs on the FSM, with the reason logged (Slack, the
-    /// Workspace Health probe).
-    Flag,
+    /// Workspace Health probe). It names the entry its FSM runs are counted
+    /// under ([`fsm_fallback`]).
+    Flag(Entry),
 }
 
 /// [`crate::run_agentic_eval`]'s policy: the Workspace Health probe follows
 /// the flag, with no person to ask.
-pub(crate) const EVAL_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag;
+pub(crate) const EVAL_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Health);
 /// [`crate::run_agentic_streaming`]'s policy: Slack follows the flag. A Slack
 /// run has no run row to park and no path that takes a thread reply as an
 /// answer, so it gets no `ask_user` either.
-pub(crate) const STREAMING_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag;
+pub(crate) const STREAMING_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Slack);
 /// [`crate::run_agentic_streaming_with_states`]'s policy: the eval harness
 /// honors the agent's `runtime: react`, and only that.
 pub(crate) const HARNESS_ENTRY_REACT: ReactPolicy = ReactPolicy::Allow;
@@ -145,11 +147,14 @@ pub(crate) async fn picks_react(
 ) -> Option<HeadlessReact> {
     let (react, how) = match policy {
         ReactPolicy::Allow => (runs_react(config), (true, false)),
-        ReactPolicy::Flag => {
+        ReactPolicy::Flag(_) => {
             let on = crate::react_served::picks_served(platform, agent_ref, false).await;
             (on, (false, true))
         }
     };
+    if !react {
+        count_unpicked(platform, policy, agent_ref);
+    }
     if !react && runs_react(config) {
         tracing::info!(
             agent_ref,
@@ -161,6 +166,40 @@ pub(crate) async fn picks_react(
         can_ask: how.0,
         falls_back: how.1,
     })
+}
+
+/// Counts a headless run [`picks_react`] did not send to react: the
+/// harness's agent has no `runtime: react`; a flagged entry's flag is off (or
+/// the host is a staff preview).
+fn count_unpicked(platform: &dyn PlatformContext, policy: ReactPolicy, agent: &str) {
+    let (entry, fallback) = match policy {
+        ReactPolicy::Allow => (Entry::Harness, Fallback::because(Reason::AgentRuntimeUnset)),
+        ReactPolicy::Flag(entry) => (entry, Fallback::flag_off(platform)),
+    };
+    let site = Site {
+        entry,
+        agent,
+        run_id: None,
+    };
+    fsm_fallback::emit(platform, site, &fallback);
+}
+
+/// Counts a flagged headless run that falls back after [`refusal`].
+pub(crate) fn count_refused(
+    platform: &dyn PlatformContext,
+    policy: ReactPolicy,
+    agent: &str,
+    refused: &Refusal,
+) {
+    let ReactPolicy::Flag(entry) = policy else {
+        return;
+    };
+    let site = Site {
+        entry,
+        agent,
+        run_id: None,
+    };
+    fsm_fallback::emit(platform, site, &Fallback::refused(refused));
 }
 
 /// The refusals a react build makes before any model work: no database,
@@ -175,9 +214,18 @@ pub(crate) async fn preflight(
     ctx: &BuildContext,
     base_dir: &Path,
 ) -> Result<(), String> {
-    let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
+    refusal(config, ctx, base_dir).await.map_err(String::from)
+}
+
+/// [`preflight`], typed: the case a fallback's reason is read from
+/// ([`crate::fsm_fallback::Fallback::refused`]).
+pub(crate) async fn refusal(
+    config: &AgentConfig,
+    ctx: &BuildContext,
+    base_dir: &Path,
+) -> Result<(), Refusal> {
     if ctx.extra_connectors.is_empty() {
-        return Err(fail(ConfigError::NoDatabases));
+        return Err(Refusal::NoDatabases);
     }
     require_views(config, base_dir)?;
     require_read_only(ctx)?;
@@ -326,7 +374,7 @@ fn fill_workspace_id(platform: &dyn PlatformContext, ctx: &mut BuildContext) {
 }
 
 /// Why a `semantic_only` agent with no semantic model is refused.
-const NO_VIEWS: &str = "semantic_only: true needs a semantic model, and this agent has no \
+pub(crate) const NO_VIEWS: &str = "semantic_only: true needs a semantic model, and this agent has no \
                         views; add views to its context or drop semantic_only";
 
 /// A `semantic_only` agent must reach a semantic file: with none, its query
@@ -335,12 +383,12 @@ const NO_VIEWS: &str = "semantic_only: true needs a semantic model, and this age
 /// ignores) falls back to the FSM rather than failing. The rule is
 /// [`load_catalog`]'s `None` (no semantic file), read without compiling; a
 /// `context:` that does not resolve is left to the build to report.
-fn require_views(config: &AgentConfig, base_dir: &Path) -> Result<(), String> {
+fn require_views(config: &AgentConfig, base_dir: &Path) -> Result<(), Refusal> {
     if !config.semantic_only {
         return Ok(());
     }
     match config.resolve_context(base_dir) {
-        Ok(resolved) if resolved.semantic_files.is_empty() => Err(NO_VIEWS.into()),
+        Ok(resolved) if resolved.semantic_files.is_empty() => Err(Refusal::NoViews),
         _ => Ok(()),
     }
 }
@@ -350,17 +398,17 @@ fn require_views(config: &AgentConfig, base_dir: &Path) -> Result<(), String> {
 /// (`DatabaseConnector::supports_read_only`): the `query` tool's gate is the
 /// fast refusal, not the guarantee. Names are checked in order, so the
 /// refusal names the same database every time.
-fn require_read_only(ctx: &BuildContext) -> Result<(), String> {
+fn require_read_only(ctx: &BuildContext) -> Result<(), Refusal> {
     let mut names: Vec<&String> = ctx.extra_connectors.keys().collect();
     names.sort_unstable();
     match names
         .into_iter()
         .find(|n| !ctx.extra_connectors[*n].supports_read_only())
     {
-        Some(name) => Err(format!(
-            "runtime: react needs a read-only connection; {name} ({}) has none yet",
-            ctx.extra_connectors[name].dialect()
-        )),
+        Some(name) => Err(Refusal::NoReadOnly {
+            name: name.clone(),
+            dialect: ctx.extra_connectors[name].dialect().to_string(),
+        }),
         None => Ok(()),
     }
 }
@@ -370,16 +418,17 @@ fn require_read_only(ctx: &BuildContext) -> Result<(), String> {
 /// reach server files would have every query refused, so the run refuses at
 /// its start with the reason, before any model call. Checked in name order
 /// after [`require_read_only`].
-async fn require_read_only_ready(ctx: &BuildContext) -> Result<(), String> {
+async fn require_read_only_ready(ctx: &BuildContext) -> Result<(), Refusal> {
     let mut names: Vec<&String> = ctx.extra_connectors.keys().collect();
     names.sort_unstable();
     for name in names {
         let connector = &ctx.extra_connectors[name];
         if let Err(e) = connector.read_only_ready().await {
-            return Err(format!(
-                "runtime: react cannot use {name} ({}): {e}",
-                connector.dialect()
-            ));
+            return Err(Refusal::NotReady {
+                name: name.clone(),
+                dialect: connector.dialect().to_string(),
+                error: e.to_string(),
+            });
         }
     }
     Ok(())

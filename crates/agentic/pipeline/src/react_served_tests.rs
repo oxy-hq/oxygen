@@ -571,3 +571,56 @@ async fn a_read_only_replacement_lets_react_serve_the_agent() {
         "the original is untouched"
     );
 }
+
+/// A served start counts one `fsm_fallback` per run it sends to the FSM: at
+/// the pick (`flag_off`, `sql_mode`) or at the refusal after the connectors
+/// are built, never both, and none for a run that stays on react.
+#[tokio::test]
+async fn a_served_start_counts_each_fsm_run_once() {
+    use crate::fsm_fallback::tests::capture;
+    use crate::react_run::tests::Five;
+    let (captured, _guard) = capture();
+    let react = fresh_pick(true, true, false).await;
+    assert!(react.react);
+    assert!(captured.events().is_empty(), "react picked: no count");
+
+    let off = fresh_pick(false, true, false).await;
+    assert!(!off.react);
+    let event = captured.one();
+    assert_eq!(event["entry"], "served_start");
+    assert_eq!(event["reason"], "flag_off");
+    assert_eq!(event["agent"], "a");
+    assert_eq!(event["run_id"], RUN_ID);
+
+    let (captured, _guard) = capture();
+    assert!(!fresh_pick(true, false, true).await.react);
+    assert_eq!(captured.one()["reason"], "sql_mode");
+
+    let (captured, _guard) = capture();
+    let db = sea_orm::DatabaseConnection::default();
+    let config = AgentConfig::from_yaml("instructions: hi\n").unwrap();
+    let serve = |inputs: ServedInputs| {
+        let (db, config, pick) = (&db, &config, &react);
+        async move {
+            let check = ServeCheck {
+                platform: &Flagged(true),
+                config,
+                inputs: &inputs,
+                base_dir: std::path::Path::new("."),
+            };
+            serves_react(db, RUN_ID, pick, check).await
+        }
+    };
+    let five: Arc<dyn DatabaseConnector> = Arc::new(Five);
+    let served = ServedInputs {
+        connectors: HashMap::from([("pg".to_string(), five)]),
+        ..inputs(ThinkingMode::Auto)
+    };
+    assert!(serve(served).await, "react serves it");
+    assert!(captured.events().is_empty(), "served on react: no count");
+    assert!(!serve(inputs(ThinkingMode::Auto)).await, "no database");
+    let event = captured.one();
+    assert_eq!(event["entry"], "served_start");
+    assert_eq!(event["reason"], "no_databases");
+    assert_eq!(event["run_id"], RUN_ID);
+}

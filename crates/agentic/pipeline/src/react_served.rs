@@ -145,7 +145,7 @@ pub(crate) async fn start(
 /// ([`PlatformContext::read_only_connector`]: an `airhouse_managed` database
 /// over a credential Airhouse confirmed read-only). React queries only
 /// through these; the FSM keeps the originals. Every react entry runs it: the
-/// start's check ([`pick::cannot_serve`]) and the start and resume builds
+/// start's check ([`pick::serves_react`]) and the start and resume builds
 /// ([`build_served`]).
 pub(crate) async fn read_only_inputs(
     platform: &dyn PlatformContext,

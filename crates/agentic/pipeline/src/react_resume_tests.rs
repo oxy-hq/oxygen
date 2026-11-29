@@ -334,3 +334,25 @@ async fn react_runtime_of_uses_what_the_driver_read() {
     );
     assert_eq!(crate::queued_run::recorded_runtime(None), None);
 }
+
+/// A resume counts one `fsm_fallback` (`fsm_resume`) when the run started on
+/// the FSM, and none when it resumes react.
+#[test]
+fn an_fsm_resume_is_counted_once_and_a_react_one_never() {
+    use crate::fsm_fallback::tests::capture;
+    use crate::react_run::tests::NoPlatform;
+    let (captured, _guard) = capture();
+    let site = ("run-1", "agents/a.agentic.yml");
+    assert!(resumes_react(&NoPlatform, site, &suspended(Some("c1"))));
+    assert!(captured.events().is_empty(), "react resumes: no count");
+    let fsm = SuspendedRunData {
+        from_state: "interpreting".into(),
+        ..suspended(None)
+    };
+    assert!(!resumes_react(&NoPlatform, site, &fsm));
+    let event = captured.one();
+    assert_eq!(event["entry"], "served_resume");
+    assert_eq!(event["reason"], "fsm_resume");
+    assert_eq!(event["agent"], "agents/a.agentic.yml");
+    assert_eq!(event["run_id"], "run-1");
+}

@@ -324,7 +324,7 @@ async fn pick_runtime(
     let Some(fallible) = picked.filter(|p| p.falls_back) else {
         return (picked, ctx);
     };
-    match react_run::preflight(config, &ctx, base_dir).await {
+    match react_run::refusal(config, &ctx, base_dir).await {
         Ok(()) => (Some(fallible), ctx),
         Err(why) => {
             tracing::info!(
@@ -332,6 +332,7 @@ async fn pick_runtime(
                 reason = %why,
                 "react_runtime is on; this agent runs on the fsm"
             );
+            react_run::count_refused(platform, policy, agent_ref, &why);
             let fsm = build_context(platform, config, domain_docs, base_dir, false).await;
             (None, fsm)
         }

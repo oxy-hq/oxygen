@@ -283,3 +283,41 @@ async fn slack_answers_on_react_and_gets_the_query_event() {
     let offered = org.offered();
     assert!(offered.iter().all(|t| !t.contains(&"ask_user".to_string())));
 }
+
+/// Each headless run sent to the FSM counts one `fsm_fallback` under its
+/// entry: the probe and Slack with the flag off, the probe on an agent react
+/// cannot serve. A run that answers on react counts none.
+#[tokio::test]
+async fn each_fsm_run_counts_once_under_its_entry() {
+    use crate::fsm_fallback::tests::capture;
+    let (captured, _guard) = capture();
+    let org = Arc::new(Org::new(true, five()).scripted(answers_five()));
+    let answer = run_agentic_eval(org, AGENT_REF, "q".into()).await;
+    assert_eq!(answer.unwrap(), "5");
+    assert!(captured.events().is_empty(), "answered on react: no count");
+
+    let off = Arc::new(Org::new(false, five()));
+    let _ = run_agentic_eval(off, AGENT_REF, "q".into()).await;
+    let event = captured.one();
+    assert_eq!(event["entry"], "health");
+    assert_eq!(event["reason"], "flag_off");
+    assert_eq!(event["agent"], AGENT_REF);
+    assert!(!event.contains_key("run_id"), "a headless run has no row");
+
+    let (captured, _guard) = capture();
+    let (tx, _rx) = tokio::sync::mpsc::channel(8);
+    let off = Arc::new(Org::new(false, five()));
+    let _ = run_agentic_streaming(off, AGENT_REF, "q".into(), tx).await;
+    let event = captured.one();
+    assert_eq!(event["entry"], "slack");
+    assert_eq!(event["reason"], "flag_off");
+
+    let (captured, _guard) = capture();
+    let no_backstop: Arc<dyn DatabaseConnector> = Arc::new(NoBackstop);
+    let refused = Arc::new(Org::new(true, Some(no_backstop)));
+    let _ = run_agentic_eval(refused, AGENT_REF, "q".into()).await;
+    let event = captured.one();
+    assert_eq!(event["entry"], "health");
+    assert_eq!(event["reason"], "no_read_only_connection");
+    assert!(event.contains_key("db_type"), "{event:?}");
+}

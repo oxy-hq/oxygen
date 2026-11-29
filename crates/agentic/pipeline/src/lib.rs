@@ -20,6 +20,7 @@ mod context_documents;
 mod db_transient;
 pub mod drive_policy;
 pub mod executor;
+mod fsm_fallback;
 pub mod function_schedule;
 mod headless;
 mod legacy_builder;
@@ -708,7 +709,7 @@ impl PipelineBuilder {
 
         // A react run resumes on react, decided by what the run persisted
         // (`react_resume`), never by the agent's `runtime:` key or the flag.
-        if react_resume::is_react(&resume_data) {
+        if react_resume::resumes_react(&*self.platform, (run_id, agent_id), &resume_data) {
             let input = react_resume::resume_input(run_id, &resume_data, &answer);
             let (databases, connectors) =
                 platform::react_connectors(&*self.platform, &config, base_dir).await;
