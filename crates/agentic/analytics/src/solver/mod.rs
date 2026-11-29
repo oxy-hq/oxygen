@@ -13,7 +13,6 @@
 pub(crate) mod clarifying;
 pub(crate) mod diagnosing;
 pub(crate) mod executing;
-pub(crate) mod freshness_hint;
 pub(crate) mod interpreting;
 pub(crate) mod prompts;
 pub(crate) mod resuming;
@@ -21,9 +20,10 @@ pub(crate) mod solving;
 pub(crate) mod specifying;
 
 mod helpers;
+pub(super) use crate::connectors::lookup_connector;
 pub(super) use helpers::{
     emit_core, emit_domain, fmt_result_shape, infer_result_shape, is_retryable_compile_error,
-    lookup_connector, resolve_solution_connector, strip_json_fences,
+    resolve_solution_connector, strip_json_fences,
 };
 
 mod equipped;

@@ -1,6 +1,7 @@
 //! The anomaly tools: `list_anomalies`, `detect_anomalies` and
-//! `explain_anomaly`. Each one is the FSM's tool of the same name
-//! (`crate::tools::execute_anomaly_tool`) behind the react `Tool` trait, with
+//! `explain_anomaly`. Each one runs the executor the FSM's
+//! tool of the same name runs (`crate::exec::execute_anomaly_tool`, shared
+//! ground, not the FSM's) behind the react `Tool` trait, with
 //! a description written for this toolset. The names are the FSM's, so an
 //! eval case's `expect.tools` names the same call on both runtimes.
 //!
@@ -22,8 +23,8 @@ use uuid::Uuid;
 
 use super::metric_tree::tree_reply;
 use crate::anomaly_store::AnomalyStore;
+use crate::exec::{AnomalyToolContext, anomaly_tools, execute_anomaly_tool};
 use crate::metric_tree_runner::MetricTreeRunner;
-use crate::tools::{AnomalyToolContext, anomaly_tools, execute_anomaly_tool};
 
 const MEASURE_DESC: &str = "The measure as `view.measure`, for example \
     `orders.total_order_value`. Find it with `search` or `read` in the view files.";

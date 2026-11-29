@@ -13,10 +13,14 @@ pub use oxy_airlayer_compat::anomaly_store;
 pub mod brief;
 mod catalog;
 pub mod config;
+mod connectors;
 pub(crate) mod context_budget;
+mod dates;
 pub(crate) mod engine;
 mod events;
+mod exec;
 pub mod extension;
+mod freshness_hint;
 mod llm;
 pub mod metric_sink;
 /// The metric-tree runner port, owned by `oxy-airlayer-compat` (see
@@ -25,6 +29,8 @@ pub use oxy_airlayer_compat::metric_tree_runner;
 pub mod pipeline;
 mod preagg_exec;
 pub mod react;
+#[cfg(test)]
+mod react_boundary_guard;
 mod schemas;
 mod semantic;
 mod solver;
@@ -82,11 +88,11 @@ pub use metric_tree_runner::{MetricTreeRunner, MetricTreeRunnerError, load_tree}
 
 // ── Solver (needed by pipeline's run_agentic_eval) ──────────────────────────
 
+/// The ambient data-coverage line both runtimes append beside the date hint.
+pub use freshness_hint::compute_freshness_hint;
 /// Named so a host can hand the solver its tools in one tested step.
 pub use solver::AnalyticsSolver;
 pub use solver::build_analytics_handlers;
-/// The ambient data-coverage line both runtimes append beside the date hint.
-pub use solver::freshness_hint::compute_freshness_hint;
 
 // ── Domain types (only externally needed subset) ────────────────────────────
 

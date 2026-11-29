@@ -1,7 +1,7 @@
 //! The metric-tree tools: `explain_metric`, `find_opportunities`,
-//! `metric_sensitivity` and `predict_impact`. Each one is the FSM's tool of
-//! the same name (`crate::tools::execute_metric_tree_tool`) behind the react
-//! `Tool` trait, with a description written for this toolset. The names are
+//! `metric_sensitivity` and `predict_impact`. Each one runs the executor the
+//! FSM's tool of the same name runs (`crate::exec::execute_metric_tree_tool`,
+//! shared ground, not the FSM's) behind the react `Tool` trait, with a description written for this toolset. The names are
 //! the FSM's, so an eval case's `expect.tools` names the same call on both
 //! runtimes.
 //!
@@ -18,8 +18,8 @@ use agentic_core::tools::{ToolDef, ToolError};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 
+use crate::exec::{execute_metric_tree_tool, metric_tree_tools};
 use crate::metric_tree_runner::MetricTreeRunner;
-use crate::tools::{execute_metric_tree_tool, metric_tree_tools};
 
 /// Characters of a result the model reads before the reply says it was cut.
 pub const MAX_TREE_REPLY_CHARS: usize = 20_000;

@@ -29,15 +29,12 @@
 //! - [`database`]: `list_tables` / `describe_table` executors + schema cache.
 
 use agentic_core::result::CellValue;
-use agentic_core::tools::ToolError;
 use serde_json::{Value, json};
 
-pub mod anomalies;
 pub mod clarifying;
 pub mod database;
 pub mod defs;
 pub mod interpreting;
-pub mod metric_tree;
 pub mod solving;
 pub mod specifying;
 
@@ -46,22 +43,29 @@ mod freshness_probe_tests;
 #[cfg(test)]
 mod tests;
 
-pub use anomalies::{AnomalyToolContext, execute_anomaly_tool};
 pub use clarifying::execute_clarifying_tool;
 pub use database::{SchemaCache, execute_database_lookup_tool, new_schema_cache};
 #[allow(unused_imports)]
 pub use defs::{
-    METRIC_TREE_TOOL_NAMES, anomaly_tools, clarifying_tools, interpreting_tools,
-    is_metric_tree_tool, metric_tree_tools, propose_semantic_query_tool, solving_tools,
+    clarifying_tools, interpreting_tools, propose_semantic_query_tool, solving_tools,
     specifying_tools, suggest_chart_config, triage_tools,
 };
 #[allow(unused_imports)]
 pub use interpreting::{
     execute_interpreting_tool, validate_chart_column_types, validate_chart_config,
 };
-pub use metric_tree::execute_metric_tree_tool;
 pub use solving::execute_solving_tool;
 pub use specifying::execute_specifying_tool;
+
+// The metric-tree and anomaly tools moved to `crate::exec`, which the react
+// runtime shares; re-exported so the FSM's paths are unchanged.
+#[allow(unused_imports)]
+pub use crate::exec::{
+    AnomalyToolContext, METRIC_TREE_TOOL_NAMES, anomaly_tools, execute_anomaly_tool,
+    execute_metric_tree_tool, is_metric_tree_tool, metric_tree_tools,
+};
+// The tool-trace helpers moved with them; the FSM executors reach them here.
+use crate::exec::{emit_tool_error, emit_tool_input, emit_tool_output};
 
 // ── Shared tool description strings ──────────────────────────────────────────
 //
@@ -97,49 +101,6 @@ pub(super) const CHECK_DATA_FRESHNESS_DESC: &str = "Check how current each seman
      manually-loaded source, so filters and the eventual answer reflect the \
      data that actually exists. Returns {results: [{view, data_through, \
      staleness_days, expected_cadence?, complete_through?, caveat?}]}.";
-
-// ── Shared observability helpers ─────────────────────────────────────────────
-
-/// Emit a visible `tool.input` event on the current span.
-pub(super) fn emit_tool_input(name: &str, params: &Value) {
-    let input = serde_json::to_string(params).unwrap_or_default();
-    let truncated = truncate_str(&input, 2000);
-    tracing::info!(
-        name: "tool.input",
-        is_visible = true,
-        tool_name = %name,
-        input = %truncated,
-    );
-}
-
-/// Emit a visible `tool.output` event on the current span.
-pub(super) fn emit_tool_output(output: &Value) {
-    let text = serde_json::to_string(output).unwrap_or_default();
-    let truncated = truncate_str(&text, 4000);
-    tracing::info!(
-        name: "tool.output",
-        is_visible = true,
-        output = %truncated,
-    );
-}
-
-/// Emit a visible `tool.error` event on the current span.
-pub(super) fn emit_tool_error(err: &ToolError) {
-    tracing::info!(
-        name: "tool.output",
-        is_visible = true,
-        status = "error",
-        error = %err,
-    );
-}
-
-fn truncate_str(s: &str, max: usize) -> String {
-    if s.len() <= max {
-        s.to_string()
-    } else {
-        format!("{}… ({} chars total)", &s[..max], s.len())
-    }
-}
 
 // ── Shared cell → JSON conversion ────────────────────────────────────────────
 

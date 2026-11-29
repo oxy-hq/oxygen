@@ -565,13 +565,13 @@ metric = "abc"
 value = 43.8520238985614
 
 [[entry]]
-path = "crates/agentic/analytics/src/tools/metric_tree.rs"
+path = "crates/agentic/analytics/src/exec/metric_tree.rs"
 qualified = "LayerOnlyRunner::run_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/tools/metric_tree.rs"
+path = "crates/agentic/analytics/src/exec/metric_tree.rs"
 qualified = "LayerOnlyRunner::run_time_series"
 metric = "nargs"
 value = 6.0
@@ -601,25 +601,25 @@ metric = "loc.ploc"
 value = 1020.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/tools/tests.rs"
+path = "crates/agentic/analytics/src/exec/anomalies_tests.rs"
 qualified = "detect_anomalies_returns_message_when_insufficient_data::ThinRunner::run_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/tools/tests.rs"
+path = "crates/agentic/analytics/src/exec/anomalies_tests.rs"
 qualified = "detect_anomalies_returns_message_when_insufficient_data::ThinRunner::run_time_series"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/tools/tests.rs"
+path = "crates/agentic/analytics/src/exec/anomalies_tests.rs"
 qualified = "list_anomalies_returns_empty_for_null_store::NullRunner::run_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/tools/tests.rs"
+path = "crates/agentic/analytics/src/exec/anomalies_tests.rs"
 qualified = "list_anomalies_returns_empty_for_null_store::NullRunner::run_time_series"
 metric = "nargs"
 value = 6.0

@@ -667,7 +667,7 @@ impl AgentConfig {
         // suffix carries live coverage boundaries beside the date hint.
         // Best-effort: `None` (no targets / probes failed) means the suffix
         // is the date hint alone, exactly as before.
-        solver.freshness_hint = crate::solver::freshness_hint::compute_freshness_hint(
+        solver.freshness_hint = crate::freshness_hint::compute_freshness_hint(
             &base_dir.display().to_string(),
             &*solver.catalog,
             &solver.connectors,

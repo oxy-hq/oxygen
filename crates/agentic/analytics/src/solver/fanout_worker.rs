@@ -387,7 +387,7 @@ impl AnalyticsFanoutWorker {
                     response_schema: Some(solve_response_schema()),
                     max_tokens_override: self.max_tokens,
                     sub_spec_index,
-                    system_date_hint: Some(AnalyticsSolver::current_date_hint(self.timezone)),
+                    system_date_hint: Some(crate::dates::current_date_hint(self.timezone)),
                 },
             )
             .await

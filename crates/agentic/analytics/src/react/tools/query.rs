@@ -27,10 +27,10 @@ use super::semantic::{
     SEMANTIC_SHAPE_HINT, compile_semantic, semantic_datasource, semantic_parameter,
 };
 use super::usage::{SemanticMembers, UsageRecorder, unattached};
+use crate::connectors::lookup_connector;
 use crate::react::read_only::{Refusal, gate, sqlparser_dialect};
 use crate::react::render::render_table;
 use crate::react::verified::VerifiedQueries;
-use crate::solver::lookup_connector;
 use crate::{AnalyticsEvent, QuerySource, SemanticCatalog};
 
 /// The most rows a result keeps: the platform's cap. The model sees only its

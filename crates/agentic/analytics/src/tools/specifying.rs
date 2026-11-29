@@ -205,13 +205,13 @@ async fn check_single_view_freshness(
         })?;
 
     // Connector routing: same rule as sample_single_column, and the same rule
-    // `solver::freshness_hint` applies to the ambient version of this probe.
+    // `freshness_hint` applies to the ambient version of this probe.
     // A view's `datasource:` is honoured or the call fails -- it is never
     // swapped for the default, because MAX(watermark) measured on a different
     // engine is a confident wrong date the model then states as fact.
     let connector: &dyn DatabaseConnector = {
         let name = target.datasource.as_deref().unwrap_or(default_connector);
-        crate::solver::lookup_connector(connectors, name)
+        crate::connectors::lookup_connector(connectors, name)
             .map(|(_, c)| c)
             .ok_or_else(|| {
                 ToolError::Execution(format!(
@@ -358,7 +358,7 @@ async fn sample_single_column(
             .as_ref()
             .and_then(|t| t.datasource.as_deref())
             .unwrap_or(default_connector);
-        crate::solver::lookup_connector(connectors, name)
+        crate::connectors::lookup_connector(connectors, name)
             .map(|(_, c)| c)
             .ok_or_else(|| {
                 ToolError::Execution(format!(

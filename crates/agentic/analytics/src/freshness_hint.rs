@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 use agentic_connector::DatabaseConnector;
 
 use crate::catalog::Catalog;
+use crate::connectors::lookup_connector;
 
 /// Maximum number of views named in the hint (declared-contract views only).
 const MAX_HINT_VIEWS: usize = 10;
@@ -89,7 +90,7 @@ pub async fn compute_freshness_hint(
             // different warehouse is a confident wrong date. Best-effort, so
             // dropping one view is the right failure -- the hint just omits it.
             let connector = match t.datasource.as_deref() {
-                Some(name) => match super::lookup_connector(connectors, name).map(|(_, c)| c) {
+                Some(name) => match lookup_connector(connectors, name).map(|(_, c)| c) {
                     Some(connector) => connector,
                     None => {
                         tracing::warn!(
@@ -101,7 +102,7 @@ pub async fn compute_freshness_hint(
                         return None;
                     }
                 },
-                None => super::lookup_connector(connectors, default_connector).map(|(_, c)| c)?,
+                None => lookup_connector(connectors, default_connector).map(|(_, c)| c)?,
             };
             let table_sql = crate::catalog::relation::quote_relation(&t.table);
             let sql = format!("SELECT MAX({}) FROM {table_sql}", t.watermark_expr);

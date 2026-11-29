@@ -59,12 +59,12 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
   the agent's reach; never add a tool that reads the workspace outside the snapshot.
 - **The metric-tree and anomaly tools are the one exception, and return no file text.**
   `tools::MetricTreeTool` (`explain_metric`, `find_opportunities`, `metric_sensitivity`,
-  `predict_impact`, the FSM's names) runs the FSM's executor over the host's
-  `MetricTreeRunner`, which loads the whole compiled semantic model and runs SQL airlayer
+  `predict_impact`, the FSM's names) runs the executor both runtimes share
+  (`crate::exec`) over the host's `MetricTreeRunner`, which loads the whole compiled semantic model and runs SQL airlayer
   generates. Only the op's numbers come back. They are offered only with a runner
   (`ReactAnalytics::with_metric_tree`), as on the FSM.
   `tools::AnomalyTool` (`list_anomalies`, `detect_anomalies`, `explain_anomaly`) does the
-  same over the host's `AnomalyStore` and that runner: it reads anomaly rows (numbers and
+  same (`crate::exec` again) over the host's `AnomalyStore` and that runner: it reads anomaly rows (numbers and
   member ids, scoped to the platform's workspace) and writes only to that store. It is
   offered only with both ports (`ReactAnalytics::with_anomalies`), because the FSM's
   executor needs both. Both port traits are defined in `oxy-airlayer-compat` (re-exported
@@ -96,6 +96,20 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
 
 ## Rules
 
+- **`src/react/` must not depend on the FSM**, so the FSM (`solver/`, most of
+  `tools/`, `pipeline.rs`, `hybrid.rs`, `validation/`, `engine/`, agentic-core's
+  `orchestrator` / `solver` / `domain` / `state`) can be deleted without
+  editing react. What both runtimes need lives in neutral modules:
+  `connectors` (`lookup_connector`), `dates` (the date hint), `freshness_hint`,
+  and `exec` (the metric-tree and anomaly executors and their `ToolDef`s). The
+  FSM reaches them through re-exports at its old paths. Enforced by
+  `src/react_boundary_guard.rs`: an allow-list of the first segment after
+  `crate::` (so a root re-export like `crate::AnalyticsSolver` fails too), read
+  as tokens so a multiline `use` group cannot hide a path, over react's tests
+  as well. A new shared module goes on its list with the reason. It checks
+  react's own imports only; `config`, `semantic` and `types` still reach
+  `solver`, `validation`, `engine` and `agentic_core::domain`, and the FSM
+  delete has to cut those.
 - Must NOT import any other domain crate (`agentic-automation`)
   or upward crates (`agentic-http`, `agentic-pipeline`).
 - May import `agentic-core`, `agentic-runtime`, `agentic-connector`, `agentic-llm`.

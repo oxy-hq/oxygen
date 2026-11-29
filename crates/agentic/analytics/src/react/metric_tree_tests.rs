@@ -16,8 +16,8 @@ use super::files::WorkspaceFiles;
 use super::query_tests::cx;
 use super::run::{ReactAnalytics, ReactInputs};
 use super::tools::MAX_TREE_REPLY_CHARS;
+use crate::exec::METRIC_TREE_TOOL_NAMES;
 use crate::metric_tree_runner::{MetricTreeRunner, MetricTreeRunnerError};
-use crate::tools::METRIC_TREE_TOOL_NAMES;
 
 /// A runner that only hands back a layer: `predict_impact` and
 /// `metric_sensitivity` are pure ops over it, so nothing here queries.

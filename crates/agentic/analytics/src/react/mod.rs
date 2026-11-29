@@ -25,10 +25,11 @@ pub use tools::{
 };
 pub use verified::{VerifiedQueries, VerifiedQuery};
 
-/// The FSM's day-only date hint (`Today is YYYY-MM-DD.`) in `tz`, else UTC,
-/// for `EngineConfig::system_date_hint`. One wording for both runtimes.
+/// The day-only date hint (`Today is YYYY-MM-DD.`) in `tz`, else UTC, for
+/// `EngineConfig::system_date_hint`. One wording for both runtimes
+/// (`crate::dates`).
 pub fn date_hint(tz: Option<chrono_tz::Tz>) -> String {
-    crate::solver::AnalyticsSolver::current_date_hint(tz)
+    crate::dates::current_date_hint(tz)
 }
 
 #[cfg(test)]

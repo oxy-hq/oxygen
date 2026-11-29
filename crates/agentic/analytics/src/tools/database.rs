@@ -30,9 +30,9 @@ fn resolve_connector<'a>(
     default_connector: &str,
 ) -> Result<(String, &'a Arc<dyn DatabaseConnector>), ToolError> {
     let db_name = database.unwrap_or(default_connector);
-    // Matching rule lives in `solver::lookup_connector` -- this was one of
+    // Matching rule lives in `connectors::lookup_connector` -- this was one of
     // three copies of it. The error below is this call site's own concern.
-    if let Some((registered, conn)) = crate::solver::lookup_connector(connectors, db_name) {
+    if let Some((registered, conn)) = crate::connectors::lookup_connector(connectors, db_name) {
         return Ok((registered.clone(), conn));
     }
     let available: Vec<&str> = connectors.keys().map(|s| s.as_str()).collect();
