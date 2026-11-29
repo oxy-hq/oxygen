@@ -178,6 +178,9 @@ AREAS = [
     ("crates/agentic/semantic",                           "Semantic (agentic shim)"),
     # The semantic surface, out of oxy-app into crates/api-semantic 2026-11-16
     # (#4155); the old paths keep their history.
+    # The preagg_cycle executor went up into crates/api-semantic in depth E2
+    # (2026-11-29); it is still the pre-aggregation runtime.
+    ("crates/api-semantic/src/preagg_executor.rs",        "Pre-aggregation runtime"),
     ("crates/api-semantic",                               "Semantic model"),
     ("crates/app/src/server/api/semantic.rs",             "Semantic model"),
     ("crates/app/src/server/api/semantic_scan.rs",        "Semantic model"),

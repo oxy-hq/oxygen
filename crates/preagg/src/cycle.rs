@@ -1,8 +1,11 @@
 //! One `preagg_cycle` task's body: load the layer, resolve every declared
 //! rollup, decide which are stale, rebuild them, and answer with the cycle's
-//! outcome. Out of `oxy-app`'s `server::preagg_executor`, which keeps the
-//! executor shell (`PreaggTaskExecutor`, `build_task_config`) that builds an
-//! `OxyProjectContext` per task and hands it here as a [`CycleWorkspace`].
+//! outcome. Out of `oxy-app`'s `server::preagg_executor` (now
+//! `oxy_api_semantic::preagg_executor`), which keeps the executor shell
+//! (`PreaggTaskExecutor`, `build_task_config`) that builds an
+//! `OxyProjectContext` per task and hands it here twice: as the
+//! [`WorkspaceContext`] and, through its `PreaggViews` adapter, as the
+//! [`CycleWorkspace`].
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -31,10 +34,15 @@ use oxy_compile::preagg_ledger;
 /// `get_connector`: whether a database is configured at all, and the declared
 /// views with the database each one runs against.
 ///
-/// `oxy-app` implements it for `OxyProjectContext` (`server::preagg_executor`),
-/// where `load_views` resolves the compiled scan source.
+/// Not a `WorkspaceContext` subtrait: [`run_preagg_task`] takes the workspace
+/// context and this as two required values, so the implementor can be an
+/// adapter in a crate that owns neither this trait nor `OxyProjectContext`
+/// (the orphan rule) without re-forwarding every `WorkspaceContext` method.
+/// `oxy-api-semantic` implements it (`preagg_executor::PreaggViews`, over an
+/// `Arc<OxyProjectContext>`), where `load_views` resolves the compiled scan
+/// source.
 #[async_trait::async_trait]
-pub trait CycleWorkspace: WorkspaceContext + Send + Sync {
+pub trait CycleWorkspace: Send + Sync {
     /// Whether `name` resolves to a configured database.
     fn is_database_configured(&self, name: &str) -> bool;
 
@@ -81,11 +89,20 @@ impl PreaggCycleRequest {
     }
 }
 
-/// Run one cycle against `ctx`: see the module doc.
+/// The workspace one cycle runs against, as two required values over the same
+/// workspace: `ctx` answers the connector and the refresh-key probes, `views`
+/// the declared views and which databases are configured. Both are plain
+/// fields, so a caller that leaves one out does not compile.
+pub struct CycleHost {
+    pub ctx: Arc<dyn WorkspaceContext>,
+    pub views: Arc<dyn CycleWorkspace>,
+}
+
+/// Run one cycle against `host`: see the module doc.
 pub async fn run_preagg_task(
     config: Arc<PreaggWorkerConfig>,
     cache: Arc<RwLock<RefreshKeyCache>>,
-    ctx: Arc<dyn CycleWorkspace>,
+    host: CycleHost,
     request: PreaggCycleRequest,
     event_tx: mpsc::Sender<(String, serde_json::Value)>,
     outcome_tx: mpsc::Sender<TaskOutcome>,
@@ -101,7 +118,7 @@ pub async fn run_preagg_task(
         guard.sweep(config.renewal_threshold * 2);
     }
 
-    let views = match ctx.load_views(config.database.as_deref()).await {
+    let views = match host.views.load_views(config.database.as_deref()).await {
         Ok(v) => v,
         Err(e) => {
             let _ = outcome_tx
@@ -224,7 +241,7 @@ pub async fn run_preagg_task(
         // A fresh multi-tenant workspace may not have every datasource the
         // seed/demo views reference. Skip those views rather than let each
         // rollup hard-fail on `get_connector` and fail the whole cycle.
-        if !ctx.is_database_configured(database_name) {
+        if !host.views.is_database_configured(database_name) {
             skipped_no_datasource += rollups.len();
             for rollup in &rollups {
                 // No cycle can rebuild these until the datasource is
@@ -275,8 +292,15 @@ pub async fn run_preagg_task(
 
             let (current_value, mut is_stale, rk_err) = match refresh_key {
                 Some(rk) => {
-                    evaluate_refresh_key(rk, &rollup.hash, &cache_dir, &cache, &*ctx, database_name)
-                        .await
+                    evaluate_refresh_key(
+                        rk,
+                        &rollup.hash,
+                        &cache_dir,
+                        &cache,
+                        &*host.ctx,
+                        database_name,
+                    )
+                    .await
                 }
                 // Forced, and nothing to probe.
                 None => (None, true, None),
@@ -386,7 +410,7 @@ pub async fn run_preagg_task(
         {
             continue;
         }
-        let dialect = match ctx.get_connector(&work.database_name).await {
+        let dialect = match host.ctx.get_connector(&work.database_name).await {
             Ok(connector) => connector_to_airlayer_dialect(connector.dialect()),
             Err(e) => {
                 tracing::warn!(
@@ -484,7 +508,7 @@ pub async fn run_preagg_task(
             engine: Arc::clone(engine),
             builder_generation: PREAGG_BUILDER_GENERATION,
         };
-        let ctx_clone: Arc<dyn WorkspaceContext> = Arc::clone(&ctx) as _;
+        let ctx_clone: Arc<dyn WorkspaceContext> = Arc::clone(&host.ctx);
         let cache_clone = Arc::clone(&cache);
         let event_tx_clone = event_tx.clone();
         let view_name = work.view.name.clone();

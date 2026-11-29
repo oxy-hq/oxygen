@@ -22,8 +22,7 @@ agentic-core = { workspace = true }
 agentic-llm = { workspace = true }
 # `ThreadOwnerLookup` and `AnalyticsMetricSink`, the ports the two adapters fill.
 agentic-pipeline = { workspace = true }
-# `compile_dispatcher` and `preagg_executor`: the worker's `ExecutingTask` and
-# `TaskExecutor`.
+# `compile_dispatcher`: the worker's `ExecutingTask` and `TaskExecutor`.
 agentic-runtime = { workspace = true }
 # `connector`: the pooled `AirhouseConnector`. `admin`: the token broker, the
 # wire endpoint and `UserRole`, which `ctx.airhouse` mints its credential with.
@@ -63,9 +62,6 @@ oxy-observability = { workspace = true }
 # `resolver`: the read-only analyst connection a `type: oltp` database
 # translates to (`connector`).
 oxy-oltp = { workspace = true }
-# `preagg_executor`: the cycle it drives, the manifest lock and the worker
-# config.
-oxy-preagg = { workspace = true }
 # The preview schemas' DDL (`ddl`, `ddl_airhouse`, `ddl_duckdb`) the preview
 # connector and its DuckDB double send.
 oxy-previews = { workspace = true }
@@ -100,7 +96,7 @@ serde_json = { workspace = true }
 # row or the working copy.
 serde_yaml = { workspace = true }
 tokio = { workspace = true }
-# `preagg_executor`: the cycle's cancellation token.
+# The queued runs' and the memory merge's cancellation token.
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 # `connector`: the percent-encoded userinfo of a pgwire DSN.

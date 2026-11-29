@@ -1,8 +1,10 @@
 //! Sentry classification pins for the modules decompose W4 moved down out of
 //! `oxy-app` into `oxy-workspace-runtime` (2026-11-22): the project context,
 //! the compile dispatcher, the preagg cycle's task executor and the recovery
-//! path's context cache. Beside `sentry_filter.rs` rather than inside it: that
-//! file is over its size budget, and these tests read only its public API.
+//! path's context cache (the executor went on up into `oxy-api-semantic` in
+//! depth E2, 2026-11-29; its pairs below carry both moves). Beside
+//! `sentry_filter.rs` rather than inside it: that file is over its size
+//! budget, and these tests read only its public API.
 
 use tracing::Level;
 
@@ -27,6 +29,11 @@ fn the_w4_modules_keep_their_sentry_lines_after_moving_down() {
         (
             "oxy_app::server::preagg_executor".to_string(),
             "oxy_workspace_runtime::preagg_executor".to_string(),
+        ),
+        // Then up into the semantic surface in depth E2 (2026-11-29).
+        (
+            "oxy_workspace_runtime::preagg_executor".to_string(),
+            "oxy_api_semantic::preagg_executor".to_string(),
         ),
         (
             "oxy_app::server::router::workspace_cache".to_string(),

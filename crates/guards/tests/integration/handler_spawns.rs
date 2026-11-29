@@ -295,6 +295,13 @@ const ALLOWED: &[(&str, &str)] = &[
         "a queue executor's own task: `HealthEvalTaskExecutor::execute` runs the \
          health eval under a spawn and reports through the task's channels",
     ),
+    // ---- api-semantic ----
+    (
+        "api-semantic/src/preagg_executor.rs",
+        "a queue executor's own task: `PreaggTaskExecutor::execute` runs the \
+         `preagg_cycle` under a spawn and reports through the task's channels \
+         (out of oxy-workspace-runtime in depth E2)",
+    ),
     // ---- api-tenancy ----
     (
         "api-tenancy/src/admin/orgs.rs",

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 /// The bag `cycle::run_preagg_task`/`RebuildContext` need, built fresh per task from
-/// the payload's `workspace_id` by `oxy-app`'s `preagg_executor`
+/// the payload's `workspace_id` by `oxy-api-semantic`'s `preagg_executor`
 /// (`build_task_config`).
 pub struct PreaggWorkerConfig {
     pub renewal_threshold: std::time::Duration,

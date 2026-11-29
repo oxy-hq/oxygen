@@ -36,6 +36,10 @@
 //! (display posture: `ServeStale`), and the ledger of rollups this node
 //! rebuilt to zero rows is `oxy_compile::preagg_ledger`.
 //!
+//! [`preagg_executor`] is the `preagg_cycle` task executor (out of
+//! `oxy-workspace-runtime` in depth step E2, so that crate no longer takes
+//! `oxy-preagg`); `oxy-server`'s custom-task registry registers it.
+//!
 //! [`openapi`] carries `POST /{workspace_id}/sql/query`, the operation the
 //! curated OpenAPI document has always listed, through `SurfaceSeams::openapi`.
 
@@ -46,6 +50,7 @@
 
 pub mod data;
 pub mod preagg;
+pub mod preagg_executor;
 pub mod semantic;
 pub mod semantic_scan;
 

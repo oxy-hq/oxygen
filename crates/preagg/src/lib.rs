@@ -21,13 +21,13 @@
 //!   request (`PreaggCycleRequest`, `RollupTarget`) and its rollup resolution.
 //!   (`oxy-app`'s `server::preagg_executor` re-export went in decompose SHM.)
 //!
-//! The executor shell, `PreaggTaskExecutor` and `build_task_config`, stays in
-//! `oxy-app`'s `server::preagg_executor` for now: it builds an
-//! `OxyProjectContext` per task, which is `oxy-app`'s workspace runtime. What
-//! this crate needs of a workspace is [`cycle::CycleWorkspace`]: the
-//! [`WorkspaceContext`] trait's `get_connector`, plus `is_database_configured`
-//! and `load_views` (the compiled scan source's views), which `oxy-app`
-//! implements for `OxyProjectContext`.
+//! The executor shell, `PreaggTaskExecutor` and `build_task_config`, is
+//! `oxy_api_semantic::preagg_executor` (out of `oxy-workspace-runtime` in depth
+//! step E2): it builds an `OxyProjectContext` per task. What this crate needs of
+//! a workspace is a [`cycle::CycleHost`]: the [`WorkspaceContext`] (its
+//! `get_connector` and the refresh-key probes), plus a [`cycle::CycleWorkspace`]
+//! for `is_database_configured` and `load_views` (the compiled scan source's
+//! views), which `oxy-api-semantic` implements in its `PreaggViews` adapter.
 //!
 //! [`WorkspaceContext`]: agentic_automation::workspace::WorkspaceContext
 

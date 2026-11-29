@@ -60,9 +60,11 @@
 //!   `WorkspaceContext` the agentic pipeline runs on.
 //! - [`compile_dispatcher`]: the `CompileDispatcher` a `TaskSpec::Compile`
 //!   runs through, into the compile worker.
-//! - [`preagg_executor`]: the `preagg_cycle` task executor, with the
-//!   `CycleWorkspace` impl for `OxyProjectContext` (the orphan rule keeps it
-//!   beside that type).
+//! - `preagg_executor`: the `preagg_cycle` task executor. It went up to
+//!   `oxy_api_semantic::preagg_executor` in depth step E2 (2026-11-29), with
+//!   the cycle's `CycleWorkspace` on a `PreaggViews` adapter over
+//!   `Arc<OxyProjectContext>` instead of on the type, so this crate no longer
+//!   takes `oxy-preagg`.
 //! - [`workspace_cache`]: `WorkspaceContextCache`, the recovery path's TTL
 //!   cache of built contexts.
 //!
@@ -117,7 +119,6 @@ pub mod memory_merge_executor;
 pub mod metric_sink;
 pub mod metric_tree_exec;
 pub mod metric_tree_runner;
-pub mod preagg_executor;
 pub mod preagg_workspace;
 pub mod preview_airhouse;
 pub mod preview_ctx;

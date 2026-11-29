@@ -1290,7 +1290,7 @@ pub(super) fn build_custom_task_registry(
     preagg: &PreaggCacheCtx,
     tasks: &[TaskSeam],
 ) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
-    use oxy_workspace_runtime::preagg_executor::PreaggTaskExecutor;
+    use oxy_api_semantic::preagg_executor::PreaggTaskExecutor;
     let mut reg = agentic_runtime::worker::CustomTaskRegistry::new();
     // Insights delivery (`anomaly_notify`, queued after a monitor scan whose
     // `.monitor.yml` has a `notify:` block) is `oxy-api-metric-monitoring`'s

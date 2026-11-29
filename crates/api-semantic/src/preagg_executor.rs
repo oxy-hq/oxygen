@@ -8,6 +8,13 @@
 //! `workspace_id` in the payload, so the SAME executor instance correctly
 //! serves however many workspaces' cycles the fleet schedules onto this node —
 //! see `preagg_workspace::build_workspace_manager`.
+//!
+//! Out of `oxy-workspace-runtime` in depth step E2, so that crate no longer
+//! takes `oxy-preagg`. The cycle's `CycleWorkspace` is implemented on
+//! [`PreaggViews`], an adapter over `Arc<OxyProjectContext>`, rather than on
+//! `OxyProjectContext` itself: here the trait and the type are both foreign
+//! (the orphan rule). The same `Arc` is the cycle's `WorkspaceContext`, so the
+//! connector and every refresh-key probe still dispatch to `OxyProjectContext`.
 
 use std::sync::{Arc, RwLock};
 
@@ -20,11 +27,11 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::preagg_workspace::build_workspace_manager;
-use crate::project_ctx::OxyProjectContext;
-use oxy_preagg::cycle::{CycleWorkspace, run_preagg_task};
+use oxy_preagg::cycle::{CycleHost, CycleWorkspace, run_preagg_task};
 use oxy_preagg::manifest_lock::manifest_write_lock_for;
 use oxy_preagg::worker_config::PreaggWorkerConfig;
+use oxy_workspace_runtime::preagg_workspace::build_workspace_manager;
+use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 /// The cycle's request types, `oxy_preagg::cycle` since it moved down; named
 /// here as before so callers did not change.
@@ -142,10 +149,15 @@ async fn run_preagg_task_for_workspace(
             return;
         }
     };
+    let ctx = Arc::new(ctx);
+    let host = CycleHost {
+        ctx: ctx.clone(),
+        views: Arc::new(PreaggViews(ctx)),
+    };
     run_preagg_task(
         Arc::new(config),
         cache,
-        Arc::new(ctx),
+        host,
         request,
         event_tx,
         outcome_tx,
@@ -156,10 +168,14 @@ async fn run_preagg_task_for_workspace(
 
 // ── The cycle's workspace ─────────────────────────────────────────────────────
 
+/// The cycle's views and configured databases, read off the same
+/// `OxyProjectContext` the cycle takes as its `WorkspaceContext`.
+pub struct PreaggViews(pub Arc<OxyProjectContext>);
+
 #[async_trait]
-impl CycleWorkspace for OxyProjectContext {
+impl CycleWorkspace for PreaggViews {
     fn is_database_configured(&self, name: &str) -> bool {
-        OxyProjectContext::is_database_configured(self, name)
+        OxyProjectContext::is_database_configured(&self.0, name)
     }
 
     /// Load every declared view, fleet-safe: the compile boundary first (works on
@@ -175,9 +191,11 @@ impl CycleWorkspace for OxyProjectContext {
         &self,
         database_override: Option<&str>,
     ) -> Result<Vec<(oxy_airlayer_compat::View, String)>, String> {
-        let scan = crate::scan_source::resolve_query_scan_source(self.workspace_manager())
-            .await
-            .map_err(|e| e.message())?;
+        let scan = oxy_workspace_runtime::scan_source::resolve_query_scan_source(
+            self.0.workspace_manager(),
+        )
+        .await
+        .map_err(|e| e.message())?;
         let scan = scan.scan.clone();
         let layer = tokio::task::spawn_blocking(move || scan.load_layer())
             .await
