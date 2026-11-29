@@ -41,7 +41,8 @@ databases:
   - warehouse
 
 # -- Context -------------------------------------------------------------------
-# Globs relative to THIS file's directory, bucketed by file name:
+# Globs relative to the WORKSPACE ROOT (not this file's directory, if it sits
+# in a subfolder), bucketed by file name:
 #   *.view.yml, *.topic.yml               semantic catalog
 #   *.sql with a /* oxy: ... */ header    verified query, listed in the prompt
 #                                         and run verbatim when chosen

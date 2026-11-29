@@ -185,8 +185,9 @@ exactly these plus every database its context files reference: a view's
 automation task's `database:` (so removing an automation from `context:` can
 remove a database). There is **no fallback to every database in config.yml**. With none at all, the run fails with `no databases configured`.
 
-**`context`** takes globs relative to the agent file's directory. Each match is
-bucketed by its file name:
+**`context`** takes globs relative to the **workspace root**, whatever directory the
+`.agentic.yml` sits in: an agent in `agents/` still writes `./semantics/**`, never
+`../semantics/**`. Each match is bucketed by its file name:
 
 | Matches | Becomes |
 | --- | --- |

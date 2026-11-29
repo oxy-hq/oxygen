@@ -6,8 +6,9 @@ description: "Every context type an Oxygen agent can be given, and the affordanc
 
 An Oxygen agent is **context-first**: what it can do is determined by the context
 you give it. Each entry in the `context:` block is a glob (relative to the
-`.agentic.yml` file) that pulls in a set of files, and each *kind* of file grants
-the agent a specific **affordance** — a capability it unlocks while reasoning.
+workspace root, wherever the `.agentic.yml` file sits) that pulls in a set of
+files, and each *kind* of file grants the agent a specific **affordance** — a
+capability it unlocks while reasoning.
 
 ```yaml
 # analytics.agentic.yml

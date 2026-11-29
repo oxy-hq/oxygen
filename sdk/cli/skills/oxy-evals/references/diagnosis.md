@@ -8,8 +8,8 @@ Diagnose before editing. For every failing or flaky case, collect:
    It runs the deployed (pushed) agent, as `oxyc evals run` does. Run it two or three times if the case is flaky. Read `query_executed.source` and `query`, and any
    `analytics_validation_failed` events.
 3. The files the agent actually loads: the `context:` globs in its `.agentic.yml`, resolved
-   relative to that file's directory. A view, doc or SQL file outside those globs doesn't
-   exist for this agent.
+   relative to the workspace root (not that file's directory). A view, doc or SQL file
+   outside those globs doesn't exist for this agent.
 
 Then name one category below. If two apply, fix the earlier one first. Most failures are
 **A** or **B**.
@@ -107,8 +107,8 @@ instructions: |
   State the period and every filter applied in the answer's first sentence.
 
 context:
-  - ../semantics/**/*.view.yml
-  - ../semantics/**/*.topic.yml
+  - ./semantics/**/*.view.yml
+  - ./semantics/**/*.topic.yml
   - ./docs/*.md
 ```
 

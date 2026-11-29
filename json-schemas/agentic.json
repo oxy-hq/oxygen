@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "context": {
-      "description": "Glob patterns for context files (`.view.yml`, `.topic.yml`, `.sql`, `.md`).  Resolved relative to the directory containing the YAML file.",
+      "description": "Glob patterns for context files (`.view.yml`, `.topic.yml`, `.sql`, `.md`).  Resolved relative to the workspace root, not the YAML file's directory.",
       "default": [],
       "type": "array",
       "items": {

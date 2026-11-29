@@ -355,7 +355,7 @@ Symptoms, evidence, and a worked fix for each:
    catalog search matches a measure's **name**, its **description** and its **view name**. It
    doesn't read `synonyms:`, so the words users ask with belong in the description. A view
    that no `context:` glob matches doesn't exist as far as the agent is concerned.
-2. **Context** (`context:` globs, relative to the agent file):
+2. **Context** (`context:` globs, relative to the workspace root):
    - **`.md` docs** go into the prompts for clarifying the question and writing the answer.
      Use them for business definitions: the fiscal calendar, what "active customer" means,
      which of two similar measures to use.

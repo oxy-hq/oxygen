@@ -104,7 +104,7 @@ The file stem is the agent's ID — `analytics.agentic.yml` is referenced as
 | --- | --- |
 | `databases` | Connector names from `config.yml` the agent can query. |
 | `llm` | Model configuration — usually a `ref` to a named model in `config.yml`. |
-| `context` | Globs, relative to the file, that ground the agent and grant affordances: `*.view.yml` / `*.topic.yml` (semantic model), `*.sql` (example or verified queries), `*.md` (domain docs), `*.automation.yml` (discoverable automations; ignored by the default runtime). See [Context & affordances](/guide/build/agents/provide-context). |
+| `context` | Globs, relative to the workspace root, that ground the agent and grant affordances: `*.view.yml` / `*.topic.yml` (semantic model), `*.sql` (example or verified queries), `*.md` (domain docs), `*.automation.yml` (discoverable automations; ignored by the default runtime). See [Context & affordances](/guide/build/agents/provide-context). |
 | `instructions` | A system prompt injected across stages — persona, domain conventions, terminology. |
 | `states` | Per-stage overrides (see below). |
 | `thinking` | Reasoning mode: `adaptive`, `disabled`, `{ effort: <level> }` (`low`, `medium`, `high`, `xhigh`, or `max`), or `{ budget_tokens: N }` (Claude 4.6 and earlier only — prefer `effort`). Never `thinking: false` — use `thinking: disabled`. |

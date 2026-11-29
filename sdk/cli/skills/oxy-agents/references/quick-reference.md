@@ -23,7 +23,7 @@ starter file is [../templates/agentic-template.yml](../templates/agentic-templat
 | `instructions` | string | none | The system prompt (FSM: every LLM state's). On react, the only place for guidance |
 | `timezone` | IANA name | config.yml `timezone:`, then UTC | Used for "today" and relative dates. An invalid name fails the run |
 | `databases` | list of config.yml database names | `[]` | Combined with the databases the context references. There is no all-databases fallback |
-| `context` | list of globs | `[]` | Relative to the agent file's directory |
+| `context` | list of globs | `[]` | Relative to the workspace root, wherever the agent file sits |
 | `llm` | map | see below | Model, key, thinking |
 | `thinking` | thinking form | none | Global thinking. Overrides each state's built-in default; `llm.thinking` overrides it |
 | `states` | map | `{}` | *FSM only* per-state overrides; react reads only `solving.model` / `.thinking` |
