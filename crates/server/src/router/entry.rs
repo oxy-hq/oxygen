@@ -207,6 +207,8 @@ pub async fn api_router_with_state(
         agentic_state: Some(agentic_state.clone()),
         // The composition root wires the one enforcement-port implementation.
         authz: oxy_server_authz::enforcer(),
+        // ...and the compile runtime's lazy compile (depth E3).
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         // Fresh semantic caches.
         ..crate::router::bare_app_state()
     };
@@ -412,6 +414,8 @@ pub async fn internal_api_router(
         agentic_state: None,
         // The composition root wires the one enforcement-port implementation.
         authz: oxy_server_authz::enforcer(),
+        // ...and the compile runtime's lazy compile (depth E3).
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         // Fresh semantic caches.
         ..crate::router::bare_app_state()
     };

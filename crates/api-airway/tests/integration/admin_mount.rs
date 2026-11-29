@@ -50,6 +50,7 @@ fn admin_tree() -> Router {
         .route_layer(middleware::from_fn(stop_before_the_handler))
         .with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ))
 }
 

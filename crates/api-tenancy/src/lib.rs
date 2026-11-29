@@ -248,6 +248,7 @@ mod tests {
     async fn self_serve_org_creation_is_not_mounted() {
         let router = super::routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
         let req = Request::builder()
             .method("POST")
@@ -360,6 +361,7 @@ mod tests {
     async fn the_workspace_routes_are_mounted() {
         let router = super::workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
         for uri in ["/org-subdomain", "/logo"] {
             assert_eq!(

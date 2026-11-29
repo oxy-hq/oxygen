@@ -289,7 +289,10 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let state = oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer());
+        let state = oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        );
         let public = public_routes().with_state(state.clone());
         let org = Router::new()
             .nest(org_prefix(), org_frontline_routes())

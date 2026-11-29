@@ -66,6 +66,7 @@ pub mod context_documents;
 pub mod duckdb_mirror;
 pub mod errors;
 pub mod eval_tests;
+pub mod lazy_compile;
 pub mod manifest;
 pub mod outcome;
 pub mod preagg_blob;
@@ -86,6 +87,7 @@ pub use compile::{
 // existing `oxy_compile::` call sites keep compiling.
 pub use entity::workspace_compiled_configs::{CompiledConfig, merge_compiled_config};
 pub use errors::CompileError;
+pub use lazy_compile::{CompileHost, LAZY_COMPILE_BACKOFF_SECS, LazyCompile};
 pub use outcome::{CompileOutcome, FailureKind, FileFailure, Promotion, RevisionStatus};
 pub use semantic_gate::{SemanticModelError, SemanticSource};
 // Apply-then-promote lives in `oxy-app`: this crate withholds promotion for a

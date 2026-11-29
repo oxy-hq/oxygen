@@ -250,7 +250,10 @@ async fn request(t: &Tenant, workspace: Uuid, absent: &FsPath) -> Request {
     Request {
         workspace,
         manager: replica_manager(t, workspace, absent).await,
-        state: bare_app_state(oxy_server_authz::enforcer()),
+        state: bare_app_state(
+            oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     }
 }
 

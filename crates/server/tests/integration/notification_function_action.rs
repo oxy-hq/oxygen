@@ -202,6 +202,7 @@ fn state() -> AppState {
         semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_server_authz::enforcer(),
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
     }
 }
 

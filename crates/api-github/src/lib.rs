@@ -145,6 +145,7 @@ mod tests {
 
         let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
         for (uri, want) in [
             ("/webhooks/github", StatusCode::METHOD_NOT_ALLOWED),

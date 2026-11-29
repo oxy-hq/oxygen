@@ -25,7 +25,10 @@ use crate::common::test_db;
 
 /// The bare app state, carrying the real enforcer.
 fn app_state() -> oxy_app_core::app_state::AppState {
-    bare_app_state(oxy_server_authz::enforcer())
+    bare_app_state(
+        oxy_server_authz::enforcer(),
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    )
 }
 
 /// A database a `--local` run once touched carries a nil "Local" row in its

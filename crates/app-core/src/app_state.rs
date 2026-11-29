@@ -58,6 +58,13 @@ pub struct AppState {
     /// same names answer. Named directly since depth D5, when this crate stopped
     /// depending on `oxy-server-authz`.
     pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    /// The compile ports (`oxy_compile::CompileHost`): how a request that
+    /// found nothing compiled asks for a lazy compile. The host builds it with
+    /// `oxy_compile_runtime::reconcile::enqueue::compile_host()` and hands it in
+    /// (a required argument of [`bare_app_state`], a required field otherwise).
+    /// The API crates read it and pass it to the workspace runtime, which never
+    /// reads `AppState` for it (depth E3; E11 takes the runtime off this crate).
+    pub compile_host: oxy_compile::CompileHost,
 }
 
 impl AppState {
@@ -79,7 +86,10 @@ impl AppState {
 /// needs the same — the semantic caches are `pub(crate)`, so it cannot build one
 /// itself. Down from `oxy-app`'s `server::router` (decompose R0, 2026-11-23),
 /// which re-exports it.
-pub fn bare_app_state(authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>) -> AppState {
+pub fn bare_app_state(
+    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    compile_host: oxy_compile::CompileHost,
+) -> AppState {
     AppState {
         enterprise: false,
         internal: false,
@@ -92,6 +102,7 @@ pub fn bare_app_state(authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>)
         semantic_layer_cache: crate::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: crate::workspace_cache::new_semantic_engine_cache(),
         authz,
+        compile_host,
     }
 }
 
@@ -122,6 +133,7 @@ mod tests {
             semantic_layer_cache: crate::workspace_cache::new_semantic_layer_cache(),
             semantic_engine_cache: crate::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

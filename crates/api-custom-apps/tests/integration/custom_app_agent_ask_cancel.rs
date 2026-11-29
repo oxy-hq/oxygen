@@ -43,7 +43,10 @@ fn replica(t: &Tenant) -> (Router, Arc<AgenticState>) {
         t.db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(t.db.clone())),
     ));
-    let mut state = bare_app_state(oxy_server_authz::enforcer());
+    let mut state = bare_app_state(
+        oxy_server_authz::enforcer(),
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    );
     state.agentic_state = Some(agentic.clone());
     let app = Router::new()
         .route(CANCEL_ROUTE, post(agent_ask::cancel_ask))

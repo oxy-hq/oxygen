@@ -272,6 +272,7 @@ mod tests {
                     .clone()
                     .with_state(oxy_app_core::app_state::bare_app_state(
                         oxy_server_authz::enforcer(),
+                        oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     ));
             for (j, set) in paths.iter().enumerate() {
                 let want = if i == j {
@@ -311,6 +312,7 @@ mod tests {
             .nest("/billing", billing::router())
             .with_state(oxy_app_core::app_state::bare_app_state(
                 oxy_server_authz::enforcer(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
             ));
         for path in [
             "/billing",
@@ -343,6 +345,7 @@ mod tests {
     async fn the_tenant_routes_run_behind_org_middleware() {
         let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
         for path in [
             "/orgs/not-a-uuid/billing",
@@ -407,6 +410,7 @@ mod tests {
     async fn the_public_router_mounts_only_the_stripe_webhook() {
         let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
         assert_eq!(
             trace(&router, "/webhooks/stripe").await,

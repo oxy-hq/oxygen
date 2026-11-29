@@ -210,7 +210,10 @@ fn app(user: &AuthenticatedUser, prefix: &str) -> Router {
 /// `inner` behind the real `workspace_middleware`, on an `AppState`: the
 /// `FactoryAccess` extractor (in `meta`) reads the enforcer from it.
 fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
-    let state = oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer());
+    let state = oxy_app_core::app_state::bare_app_state(
+        oxy_server_authz::enforcer(),
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    );
     inner
         .layer(middleware::from_fn_with_state(
             state.clone(),

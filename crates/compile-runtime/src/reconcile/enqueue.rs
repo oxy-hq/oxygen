@@ -21,10 +21,11 @@ use uuid::Uuid;
 /// re-enqueues. Operators can still force an immediate compile via the admin
 /// "Run compile now". A const, not an env flag — keep the surface small.
 ///
-/// Also the window `agentic_wiring::project_ctx::compile_cooldown` holds a
-/// request's compile request back after a *successful* compile — the same
-/// "not the same tree again sooner than this" judgement, read there.
-pub const LAZY_COMPILE_BACKOFF_SECS: i64 = 300;
+/// Also the window `oxy-workspace-runtime`'s `project_ctx::compile_cooldown`
+/// holds a request's compile request back after a *successful* compile — the
+/// same "not the same tree again sooner than this" judgement, read there. That
+/// is why it is `oxy-compile`'s, below both runtimes (depth E3).
+pub use oxy_compile::LAZY_COMPILE_BACKOFF_SECS;
 
 /// Ceiling for the self-heal backoff, however many compiles in a row failed.
 const LAZY_COMPILE_BACKOFF_MAX_SECS: i64 = 6 * 60 * 60;
@@ -240,6 +241,24 @@ pub async fn enqueue_lazy_compile(db: &sea_orm::DatabaseConnection, workspace_id
         how,
     )
     .await
+}
+
+/// The compile runtime's [`oxy_compile::LazyCompile`]: the port the workspace
+/// runtime asks through, delegating to [`enqueue_lazy_compile`]. `oxy-server`
+/// builds it into the [`oxy_compile::CompileHost`] it hands every holder.
+pub struct EnqueueLazyCompile;
+
+#[async_trait::async_trait]
+impl oxy_compile::LazyCompile for EnqueueLazyCompile {
+    async fn request_lazy_compile(&self, db: &sea_orm::DatabaseConnection, workspace_id: Uuid) {
+        enqueue_lazy_compile(db, workspace_id).await;
+    }
+}
+
+/// The [`oxy_compile::CompileHost`] over this crate's lazy compile: what
+/// `oxy-server` wires into `AppState` and the workspace runtime.
+pub fn compile_host() -> oxy_compile::CompileHost {
+    oxy_compile::CompileHost::new(std::sync::Arc::new(EnqueueLazyCompile))
 }
 
 /// Queue the first compile of a repository the GitHub import just connected:

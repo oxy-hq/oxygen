@@ -166,6 +166,7 @@ fn persisted_data_routes_are_declared_fleet_ok() {
 async fn every_workspace_route_is_mounted() {
     let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
         oxy_server_authz::enforcer(),
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
     ));
     for uri in WORKSPACE_MOUNTED {
         assert_eq!(
@@ -189,6 +190,7 @@ async fn every_org_route_is_mounted() {
         .nest("/orgs/{org_id}", org_handlers())
         .with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
     for uri in ORG_MOUNTED {
         assert_eq!(

@@ -276,6 +276,7 @@ mod tests {
     async fn every_declared_route_is_mounted() {
         let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
         for decl in workspace_route_roles() {
             let uri = decl
@@ -312,6 +313,7 @@ mod tests {
     async fn the_external_tree_carries_the_full_anomaly_inbox() {
         let router = external_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
         let id = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
         for path in [

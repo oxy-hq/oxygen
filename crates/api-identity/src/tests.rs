@@ -38,7 +38,10 @@ fn every_route_is_declared_fleet_ok_exactly_once() {
 /// answer first.
 #[tokio::test]
 async fn every_declared_path_is_mounted() {
-    let state = oxy_app_core::app_state::bare_app_state(oxy_server_authz::enforcer());
+    let state = oxy_app_core::app_state::bare_app_state(
+        oxy_server_authz::enforcer(),
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    );
     let api = token_routes()
         .merge(session_routes())
         .merge(Router::new().nest("/orgs/{org_id}", org_api_access_routes()))

@@ -253,6 +253,7 @@ mod tests {
     fn the_workspace_routes_compose() {
         let _: Router<()> = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ));
     }
 
@@ -274,6 +275,7 @@ mod tests {
             .nest("/{workspace_id}", workspace_routes())
             .with_state(oxy_app_core::app_state::bare_app_state(
                 oxy_server_authz::enforcer(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
             ));
         let ws = uuid::Uuid::nil();
         let id = uuid::Uuid::nil();
