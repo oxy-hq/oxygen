@@ -14,7 +14,6 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_analytics::{MetricTreeRunner, MetricTreeRunnerError};
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
@@ -27,6 +26,7 @@ use oxy_airlayer_compat::engine::metric_tree_ops::{
     self, ExplainConfig, ExplainResult, OpportunityResult, QueryExecutor,
 };
 use oxy_airlayer_compat::engine::query::{QueryFilter, QueryRequest};
+use oxy_airlayer_compat::{MetricTreeRunner, MetricTreeRunnerError};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 

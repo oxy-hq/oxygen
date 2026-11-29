@@ -36,7 +36,6 @@ oxy-previews = { workspace = true }          # the preview run queue, namespace 
 oxy-app-core = { workspace = true }       # AppState, the agent-token body, the function seam traits
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
 oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget
-agentic-analytics = { workspace = true }     # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through
 oxy-semantic = { workspace = true }          # the metric tree's pure ops: build, subtree, sensitivity, predict
 oxy-custom-apps = { workspace = true }    # the serve resolver, build store, caches, usage queue
 oxy-usage-report = { workspace = true }   # platform facts: the customer-run predicate, the token rates, the week
@@ -90,7 +89,7 @@ agentic-automation = { workspace = true }
 agentic-airway = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-semantic = { workspace = true }
-oxy-airlayer-compat = { workspace = true }
+oxy-airlayer-compat = { workspace = true }   # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through
 oxy-billing = { workspace = true }
 oxy-tenancy = { workspace = true }
 oxy-identity = { workspace = true }

@@ -9533,7 +9533,6 @@ name = "oxy-api-custom-apps"
 version = "0.5.162"
 dependencies = [
  "agentic-airway",
- "agentic-analytics",
  "agentic-automation",
  "agentic-connector",
  "agentic-core",
@@ -9735,7 +9734,6 @@ dependencies = [
 name = "oxy-api-experiment"
 version = "0.5.162"
 dependencies = [
- "agentic-analytics",
  "agentic-automation",
  "agentic-connector",
  "agentic-core",
@@ -11510,7 +11508,6 @@ name = "oxy-workspace-runtime"
 version = "0.5.162"
 dependencies = [
  "agentic-airway",
- "agentic-analytics",
  "agentic-automation",
  "agentic-connector",
  "agentic-core",

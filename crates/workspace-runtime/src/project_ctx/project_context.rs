@@ -287,7 +287,7 @@ impl ProjectContext for OxyProjectContext {
         Some(Arc::new(crate::metric_sink::OxyAnalyticsMetricSink::new()))
     }
 
-    fn metric_tree_runner(&self) -> Option<Arc<dyn agentic_analytics::MetricTreeRunner>> {
+    fn metric_tree_runner(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
         // Background paths (scheduler, recovery) leave subject + role unset;
         // the metric-tree ops need both to mint Airhouse credentials, so we
         // only expose the runner for HTTP-driven runs that carried them in.
@@ -303,7 +303,7 @@ impl ProjectContext for OxyProjectContext {
         ))
     }
 
-    fn metric_tree_runner_system(&self) -> Option<Arc<dyn agentic_analytics::MetricTreeRunner>> {
+    fn metric_tree_runner_system(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
         // Cron-driven scans don't have a user — mint with nil UUID + Owner
         // so the Airhouse credential resolves with admin read access.
         // Real per-user scoping is enforced upstream when a human triggers
@@ -345,7 +345,7 @@ impl ProjectContext for OxyProjectContext {
     }
 
     /// Off while holding writes: the anomaly tools write anomaly rows.
-    fn anomaly_store(&self) -> Option<Arc<dyn agentic_analytics::anomaly_store::AnomalyStore>> {
+    fn anomaly_store(&self) -> Option<Arc<dyn oxy_airlayer_compat::anomaly_store::AnomalyStore>> {
         if self.holds_writes() {
             return None;
         }

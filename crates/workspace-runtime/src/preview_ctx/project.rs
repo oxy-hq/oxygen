@@ -118,17 +118,17 @@ impl ProjectContext for PreviewPlatformContext {
         None
     }
 
-    fn metric_tree_runner(&self) -> Option<Arc<dyn agentic_analytics::MetricTreeRunner>> {
+    fn metric_tree_runner(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
         None
     }
 
     /// Off: the runner builds its own connectors, outside the held ones.
-    fn metric_tree_runner_system(&self) -> Option<Arc<dyn agentic_analytics::MetricTreeRunner>> {
+    fn metric_tree_runner_system(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
         None
     }
 
     /// Off: the anomaly tools write anomaly rows.
-    fn anomaly_store(&self) -> Option<Arc<dyn agentic_analytics::anomaly_store::AnomalyStore>> {
+    fn anomaly_store(&self) -> Option<Arc<dyn oxy_airlayer_compat::anomaly_store::AnomalyStore>> {
         None
     }
 

@@ -9,10 +9,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use agentic_analytics::MetricTreeRunner;
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Tz;
+use oxy_airlayer_compat::MetricTreeRunner;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter};
 use oxy_experiment::Moment;

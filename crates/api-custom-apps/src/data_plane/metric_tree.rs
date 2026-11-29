@@ -244,7 +244,7 @@ pub async fn post_explain(
     State(app_state): State<AppState>,
     body: axum::body::Bytes,
 ) -> Response {
-    use agentic_analytics::MetricTreeRunner as _;
+    use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
     let boundary = match enter_semantic_boundary(&headers, project_id).await {
         Ok(b) => b,
@@ -295,7 +295,7 @@ pub async fn post_opportunity(
     State(app_state): State<AppState>,
     body: axum::body::Bytes,
 ) -> Response {
-    use agentic_analytics::MetricTreeRunner as _;
+    use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
     let boundary = match enter_semantic_boundary(&headers, project_id).await {
         Ok(b) => b,
@@ -344,7 +344,7 @@ pub async fn post_distribution(
     State(app_state): State<AppState>,
     body: axum::body::Bytes,
 ) -> Response {
-    use agentic_analytics::MetricTreeRunner as _;
+    use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
     let boundary = match enter_semantic_boundary(&headers, project_id).await {
         Ok(b) => b,
