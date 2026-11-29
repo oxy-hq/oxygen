@@ -417,6 +417,7 @@ dependencies = [
  "agentic-core",
  "agentic-llm",
  "agentic-runtime",
+ "agentic-semantic",
  "airway",
  "async-trait",
  "chrono",

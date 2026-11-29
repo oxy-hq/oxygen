@@ -1,39 +1,28 @@
-//! [`ProjectContext`] for [`PreviewPlatformContext`]. Every method is stated.
+//! The four pieces of `agentic_pipeline::platform::ProjectContext` for
+//! [`PreviewPlatformContext`] (depth E6). Every method is stated.
 
 use std::sync::Arc;
 
-use agentic_connector::{ConnectorConfig, DatabaseConnector};
-use agentic_llm::ResolvedModelInfo;
-use agentic_pipeline::platform::{PlatformContext, ProjectContext};
+use agentic_connector::{ConnectorConfig, DatabaseConnector, ProjectConnectors};
+use agentic_llm::{ModelResolver, ResolvedModelInfo};
 use agentic_runtime::airway_request::ResolvedPipelineDestination;
 use agentic_runtime::compile_dispatch::CompileDispatcher;
 use agentic_runtime::monitor_scan::MonitorScanPort;
 use agentic_runtime::preview_scope::PreviewScope;
+use agentic_runtime::project_host::ProjectHost;
 use agentic_runtime::requester::Requester;
-use agentic_semantic::SharedMetricSink;
+use agentic_semantic::{MetricWorkspace, SharedMetricSink};
 use async_trait::async_trait;
 
 use super::PreviewPlatformContext;
 
 #[async_trait]
-impl ProjectContext for PreviewPlatformContext {
+impl ProjectConnectors for PreviewPlatformContext {
     /// `None`: a bare config is built into an unwrapped connector by the
     /// caller. Everything reaches a database through
     /// [`Self::resolve_pre_built_connector`], which hands out a held one.
     async fn resolve_connector(&self, _db_name: &str) -> Option<ConnectorConfig> {
         None
-    }
-
-    /// `None`, except on an Airway sample's platform: airway steps are held
-    /// before a destination is resolved, and a destination is a write
-    /// credential. A sample lands in the preview's own schemas on a Writer
-    /// confined to them (`sample`, `airhouse_samples`).
-    async fn resolve_pipeline_destination(
-        &self,
-        db_name: &str,
-        dataset_name: &str,
-    ) -> Option<ResolvedPipelineDestination> {
-        self.sample_destination(db_name, dataset_name).await
     }
 
     async fn resolve_pre_built_connector(
@@ -49,6 +38,24 @@ impl ProjectContext for PreviewPlatformContext {
         }
     }
 
+    /// `None`: react queries a preview through its held connectors
+    /// ([`Self::resolve_pre_built_connector`]), never one built around them.
+    /// A held Postgres, ClickHouse or read-only DuckDB connector already has
+    /// a read-only path. The managed Airhouse does not, and the read-only
+    /// Airhouse credential is no substitute: it reads production's tables
+    /// directly, past the preview's verifier and its overlay of the run's own
+    /// writes, so an agent step would see different data from the steps
+    /// around it. Such an agent runs on the FSM, counted `preview`.
+    async fn read_only_connector(
+        &self,
+        _db_name: &str,
+    ) -> Option<Arc<dyn agentic_connector::DatabaseConnector>> {
+        None
+    }
+}
+
+#[async_trait]
+impl ModelResolver for PreviewPlatformContext {
     /// The branch's `config.yml` models, with the workspace's own LLM keys.
     async fn resolve_model(
         &self,
@@ -57,6 +64,43 @@ impl ProjectContext for PreviewPlatformContext {
     ) -> Option<ResolvedModelInfo> {
         self.pinned(self.inner.resolve_model(model_ref, has_explicit_model))
             .await
+    }
+}
+
+impl MetricWorkspace for PreviewPlatformContext {
+    /// Off, for the FSM and react alike: usage metrics would be attributed to
+    /// the workspace production runs.
+    fn metric_sink(&self) -> Option<SharedMetricSink> {
+        None
+    }
+
+    fn metric_tree_runner(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
+        None
+    }
+
+    /// Off: the runner builds its own connectors, outside the held ones.
+    fn metric_tree_runner_system(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
+        None
+    }
+
+    /// Off: the anomaly tools write anomaly rows.
+    fn anomaly_store(&self) -> Option<Arc<dyn oxy_airlayer_compat::anomaly_store::AnomalyStore>> {
+        None
+    }
+}
+
+#[async_trait]
+impl ProjectHost for PreviewPlatformContext {
+    /// `None`, except on an Airway sample's platform: airway steps are held
+    /// before a destination is resolved, and a destination is a write
+    /// credential. A sample lands in the preview's own schemas on a Writer
+    /// confined to them (`sample`, `airhouse_samples`).
+    async fn resolve_pipeline_destination(
+        &self,
+        db_name: &str,
+        dataset_name: &str,
+    ) -> Option<ResolvedPipelineDestination> {
+        self.sample_destination(db_name, dataset_name).await
     }
 
     /// The staging revision's row for the ref; a name scoped to another run
@@ -90,7 +134,7 @@ impl ProjectContext for PreviewPlatformContext {
                 "a withheld credential does not resolve in a preview");
             return None;
         }
-        ProjectContext::resolve_secret(&self.inner, var_name).await
+        ProjectHost::resolve_secret(&self.inner, var_name).await
     }
 
     /// Refused, except the rotated token of a sample's own sandbox grant,
@@ -113,26 +157,6 @@ impl ProjectContext for PreviewPlatformContext {
 
     fn timezone(&self) -> Option<chrono_tz::Tz> {
         self.inner.timezone()
-    }
-
-    /// Off, for the FSM and react alike: usage metrics would be attributed to
-    /// the workspace production runs.
-    fn metric_sink(&self) -> Option<SharedMetricSink> {
-        None
-    }
-
-    fn metric_tree_runner(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
-        None
-    }
-
-    /// Off: the runner builds its own connectors, outside the held ones.
-    fn metric_tree_runner_system(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
-        None
-    }
-
-    /// Off: the anomaly tools write anomaly rows.
-    fn anomaly_store(&self) -> Option<Arc<dyn oxy_airlayer_compat::anomaly_store::AnomalyStore>> {
-        None
     }
 
     fn as_monitor_scan_port(&self) -> Option<&dyn MonitorScanPort> {
@@ -194,21 +218,6 @@ impl ProjectContext for PreviewPlatformContext {
         None
     }
 
-    /// `None`: react queries a preview through its held connectors
-    /// ([`Self::resolve_pre_built_connector`]), never one built around them.
-    /// A held Postgres, ClickHouse or read-only DuckDB connector already has
-    /// a read-only path. The managed Airhouse does not, and the read-only
-    /// Airhouse credential is no substitute: it reads production's tables
-    /// directly, past the preview's verifier and its overlay of the run's own
-    /// writes, so an agent step would see different data from the steps
-    /// around it. Such an agent runs on the FSM, counted `preview`.
-    async fn read_only_connector(
-        &self,
-        _db_name: &str,
-    ) -> Option<Arc<dyn agentic_connector::DatabaseConnector>> {
-        None
-    }
-
     /// `None`: a preview runs the agent's configured model; the scripted
     /// engine seam is for tests only.
     fn react_engine(&self) -> Option<Box<dyn agentic_core::react::Engine>> {
@@ -218,7 +227,7 @@ impl ProjectContext for PreviewPlatformContext {
     /// `None`: a preview is pinned to ITS revision on purpose. Re-resolving it
     /// to the workspace's promoted revision would run main's content under the
     /// preview's name.
-    async fn at_current_promoted_revision(&self) -> Option<Arc<dyn PlatformContext>> {
+    async fn rebuilt_at_current_revision(&self) -> Option<Arc<Self>> {
         None
     }
 }

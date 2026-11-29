@@ -14,6 +14,8 @@
 mod agent_connectors;
 pub mod preview;
 pub mod preview_stamp;
+#[cfg(test)]
+mod project_forwarding_tests;
 
 use std::sync::Arc;
 
@@ -23,8 +25,12 @@ pub use preview::{AirwayStepMode, IdentityResolver, PreviewScope, RunPlatformRes
 use agentic_analytics::config::{LlmVendor, ResolvedModelInfo};
 use agentic_analytics::{MetricTreeRunner, SharedMetricSink};
 use agentic_automation::{WorkspaceContext, WorkspaceReadError};
-use agentic_connector::{ConnectorConfig, DatabaseConnector};
-use agentic_llm::{AnthropicProvider, LlmClient, OpenAiCompatProvider, OpenAiProvider};
+use agentic_connector::{ConnectorConfig, DatabaseConnector, ProjectConnectors};
+use agentic_llm::{
+    AnthropicProvider, LlmClient, ModelResolver, OpenAiCompatProvider, OpenAiProvider,
+};
+use agentic_runtime::project_host::ProjectHost;
+use agentic_semantic::MetricWorkspace;
 use async_trait::async_trait;
 use std::collections::HashMap;
 
@@ -332,6 +338,151 @@ pub trait ProjectContext: Send + Sync {
     /// asking it again answers `None`: a caller retries at most once.
     async fn at_current_promoted_revision(&self) -> Option<Arc<dyn PlatformContext>> {
         None
+    }
+}
+
+/// The host path (depth E6): a type that implements the four pieces, and
+/// [`WorkspaceContext`] (its three pieces, through automation's own blanket
+/// impl), is a [`ProjectContext`]. Every method forwards explicitly, the
+/// defaulted ones too, so a host's override in a piece is never shadowed by
+/// this trait's default (`project_forwarding_tests`). The revision rebuild is
+/// the one that converts: the piece hands back the host's own type, and only
+/// here, where [`PlatformContext`] can be named, does it become the handle.
+///
+/// A test fake implements `ProjectContext` directly, as before, and then must
+/// not implement the pieces.
+#[async_trait]
+impl<T> ProjectContext for T
+where
+    T: ProjectConnectors
+        + ModelResolver
+        + MetricWorkspace
+        + ProjectHost
+        + WorkspaceContext
+        + 'static,
+{
+    async fn resolve_connector(&self, db_name: &str) -> Option<ConnectorConfig> {
+        ProjectConnectors::resolve_connector(self, db_name).await
+    }
+
+    async fn resolve_pipeline_destination(
+        &self,
+        db_name: &str,
+        dataset_name: &str,
+    ) -> Option<ResolvedPipelineDestination> {
+        ProjectHost::resolve_pipeline_destination(self, db_name, dataset_name).await
+    }
+
+    async fn resolve_pre_built_connector(
+        &self,
+        db_name: &str,
+    ) -> Option<Arc<dyn DatabaseConnector>> {
+        ProjectConnectors::resolve_pre_built_connector(self, db_name).await
+    }
+
+    async fn resolve_model(
+        &self,
+        model_ref: Option<&str>,
+        has_explicit_model: bool,
+    ) -> Option<ResolvedModelInfo> {
+        ModelResolver::resolve_model(self, model_ref, has_explicit_model).await
+    }
+
+    async fn resolve_agent(&self, agent_ref: &str) -> Result<Option<String>, WorkspaceReadError> {
+        ProjectHost::resolve_agent(self, agent_ref).await
+    }
+
+    async fn resolve_context_documents(
+        &self,
+        patterns: &[String],
+    ) -> Result<Option<Vec<String>>, WorkspaceReadError> {
+        ProjectHost::resolve_context_documents(self, patterns).await
+    }
+
+    async fn resolve_secret(&self, var_name: &str) -> Option<String> {
+        ProjectHost::resolve_secret(self, var_name).await
+    }
+
+    async fn persist_secret(&self, var_name: &str, value: &str) -> Result<(), String> {
+        ProjectHost::persist_secret(self, var_name, value).await
+    }
+
+    fn workspace_id(&self) -> uuid::Uuid {
+        ProjectHost::workspace_id(self)
+    }
+
+    fn requester(&self) -> Option<Requester> {
+        ProjectHost::requester(self)
+    }
+
+    fn timezone(&self) -> Option<chrono_tz::Tz> {
+        ProjectHost::timezone(self)
+    }
+
+    fn metric_sink(&self) -> Option<SharedMetricSink> {
+        MetricWorkspace::metric_sink(self)
+    }
+
+    fn metric_tree_runner(&self) -> Option<Arc<dyn MetricTreeRunner>> {
+        MetricWorkspace::metric_tree_runner(self)
+    }
+
+    fn metric_tree_runner_system(&self) -> Option<Arc<dyn MetricTreeRunner>> {
+        MetricWorkspace::metric_tree_runner_system(self)
+    }
+
+    fn anomaly_store(&self) -> Option<Arc<dyn agentic_analytics::anomaly_store::AnomalyStore>> {
+        MetricWorkspace::anomaly_store(self)
+    }
+
+    fn as_monitor_scan_port(&self) -> Option<&dyn MonitorScanPort> {
+        ProjectHost::as_monitor_scan_port(self)
+    }
+
+    fn compile_dispatcher(&self) -> Option<Arc<dyn CompileDispatcher>> {
+        ProjectHost::compile_dispatcher(self)
+    }
+
+    fn preview_scope(&self) -> Option<PreviewScope> {
+        ProjectHost::preview_scope(self)
+    }
+
+    fn is_workspace_preview(&self) -> bool {
+        ProjectHost::is_workspace_preview(self)
+    }
+
+    fn staging_app_id(&self) -> Option<uuid::Uuid> {
+        ProjectHost::staging_app_id(self)
+    }
+
+    fn sandbox_environment(&self) -> Option<String> {
+        ProjectHost::sandbox_environment(self)
+    }
+
+    async fn react_runtime_enabled(&self) -> bool {
+        ProjectHost::react_runtime_enabled(self).await
+    }
+
+    async fn react_memory_enabled(&self) -> bool {
+        ProjectHost::react_memory_enabled(self).await
+    }
+
+    async fn read_only_connector(&self, db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {
+        ProjectConnectors::read_only_connector(self, db_name).await
+    }
+
+    fn result_archive(&self) -> Option<Arc<dyn agentic_runtime::react::ResultArchive>> {
+        ProjectHost::result_archive(self)
+    }
+
+    #[doc(hidden)]
+    fn react_engine(&self) -> Option<Box<dyn agentic_core::react::Engine>> {
+        ProjectHost::react_engine(self)
+    }
+
+    async fn at_current_promoted_revision(&self) -> Option<Arc<dyn PlatformContext>> {
+        let fresh: Arc<T> = ProjectHost::rebuilt_at_current_revision(self).await?;
+        Some(fresh)
     }
 }
 

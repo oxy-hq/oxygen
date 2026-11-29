@@ -6,7 +6,10 @@ port traits declared in `agentic_pipeline::platform` (and the three pieces of
 `agentic_automation::WorkspaceContext`: `agentic_connector::ConnectorProvider`,
 `agentic_semantic::SemanticWorkspace`, `agentic_runtime::workspace_host::WorkspaceHost`;
 automation's blanket impl turns them into a `WorkspaceContext`, so `src/` never
-names agentic-automation). When the platform refactor changes
+names agentic-automation). `ProjectContext` is four pieces the same way since
+depth E6 (`ProjectConnectors`, `ModelResolver`, `MetricWorkspace`,
+`ProjectHost`); this crate implements the pieces, stating every method, and
+pipeline's blanket impl turns them into a `ProjectContext`. When the platform refactor changes
 those types, the churn lands here.
 
 It sits below `oxy-server` and the `api-*` surfaces and above `oxy-app-core`.

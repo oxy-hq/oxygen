@@ -53,6 +53,9 @@ pub mod preview_sample;
 /// [`preview_scope::PreviewScope`], the preview a platform drives, and
 /// [`preview_scope::AirwayStepMode`].
 pub mod preview_scope;
+/// [`project_host::ProjectHost`], the host piece of the facade's
+/// `ProjectContext` (depth E6).
+pub mod project_host;
 pub mod react;
 /// [`requester::Requester`], who a run was started for.
 pub mod requester;

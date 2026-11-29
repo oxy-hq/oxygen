@@ -349,70 +349,126 @@ async fn writes_are_held_and_reads_proceed() {
     ));
 }
 
-#[test]
-fn every_trait_method_is_overridden() {
+/// Each piece trait (`file`, `marker`), and the least the scan must find in
+/// it, so a marker that stops matching fails rather than passing on nothing.
+const WORKSPACE_PIECES: [(&str, &str, usize); 3] = [
+    (
+        "../agentic/connector/src/provider.rs",
+        "pub trait ConnectorProvider",
+        2,
+    ),
+    (
+        "../agentic/semantic/src/workspace.rs",
+        "pub trait SemanticWorkspace",
+        8,
+    ),
+    (
+        "../agentic/runtime/src/workspace_host.rs",
+        "pub trait WorkspaceHost",
+        12,
+    ),
+];
+const PROJECT_PIECES: [(&str, &str, usize); 4] = [
+    (
+        "../agentic/connector/src/project.rs",
+        "pub trait ProjectConnectors",
+        3,
+    ),
+    (
+        "../agentic/llm/src/model_resolver.rs",
+        "pub trait ModelResolver",
+        1,
+    ),
+    (
+        "../agentic/semantic/src/metric_workspace.rs",
+        "pub trait MetricWorkspace",
+        4,
+    ),
+    (
+        "../agentic/runtime/src/project_host.rs",
+        "pub trait ProjectHost",
+        18,
+    ),
+];
+
+fn read_crate_file(p: &str) -> String {
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let read = |p: &str| std::fs::read_to_string(format!("{manifest}/{p}")).expect(p);
-    // `WorkspaceContext` is three pieces since depth E7; this platform states
-    // every method of each. The minimum per trait is what the scan must find,
-    // so a marker that stops matching fails rather than passing on nothing.
-    let pairs = [
-        (
-            read("../agentic/pipeline/src/platform/mod.rs"),
-            "pub trait ProjectContext",
-            include_str!("project.rs"),
-            "impl ProjectContext for PreviewPlatformContext",
-            12,
-        ),
-        (
-            read("../agentic/connector/src/provider.rs"),
-            "pub trait ConnectorProvider",
-            include_str!("workspace.rs"),
-            "impl ConnectorProvider for PreviewPlatformContext",
-            2,
-        ),
-        (
-            read("../agentic/semantic/src/workspace.rs"),
-            "pub trait SemanticWorkspace",
-            include_str!("workspace.rs"),
-            "impl SemanticWorkspace for PreviewPlatformContext",
-            8,
-        ),
-        (
-            read("../agentic/runtime/src/workspace_host.rs"),
-            "pub trait WorkspaceHost",
-            include_str!("workspace.rs"),
-            "impl WorkspaceHost for PreviewPlatformContext",
-            12,
-        ),
-    ];
-    let mut pieces = HashSet::new();
-    for (trait_src, trait_marker, impl_src, impl_marker, at_least) in &pairs {
-        let wanted = fn_names(&block_after(trait_src, trait_marker));
-        let stated = fn_names(&block_after(impl_src, impl_marker));
+    std::fs::read_to_string(format!("{manifest}/{p}")).expect(p)
+}
+
+/// Asserts `impl_src` states every method of each piece for `ty`, and returns
+/// the union of the pieces' methods.
+fn assert_pieces_stated(
+    pieces: &[(&str, &str, usize)],
+    impl_src: &str,
+    ty: &str,
+) -> HashSet<String> {
+    let mut union = HashSet::new();
+    for (file, trait_marker, at_least) in pieces {
+        let wanted = fn_names(&block_after(&read_crate_file(file), trait_marker));
         assert!(
             wanted.len() >= *at_least,
             "{trait_marker}: scan found too few methods: {wanted:?}"
         );
+        let piece = trait_marker.trim_start_matches("pub trait ");
+        let impl_marker = format!("impl {piece} for {ty}");
+        let stated = fn_names(&block_after(impl_src, &impl_marker));
         let missing: Vec<_> = wanted.difference(&stated).collect();
         assert!(
             missing.is_empty(),
             "{impl_marker} leaves {missing:?} to the trait default"
         );
-        if *trait_marker != "pub trait ProjectContext" {
-            pieces.extend(wanted);
-        }
+        union.extend(wanted);
     }
-    // The pieces are the whole of `WorkspaceContext`: a method it gains that
-    // no piece has is one this platform never states.
+    union
+}
+
+#[test]
+fn every_trait_method_is_overridden() {
+    // `WorkspaceContext` is three pieces since depth E7, and `ProjectContext`
+    // four since depth E6; this platform states every method of each piece.
+    let workspace = assert_pieces_stated(
+        &WORKSPACE_PIECES,
+        include_str!("workspace.rs"),
+        "PreviewPlatformContext",
+    );
+    let project = assert_pieces_stated(
+        &PROJECT_PIECES,
+        include_str!("project.rs"),
+        "PreviewPlatformContext",
+    );
+    // The pieces are the whole of each trait: a method the trait gains that no
+    // piece has is one this platform never states.
     let whole = fn_names(&block_after(
-        &read("../agentic/automation/src/workspace.rs"),
+        &read_crate_file("../agentic/automation/src/workspace.rs"),
         "pub trait WorkspaceContext",
     ));
     assert!(whole.len() >= 22, "WorkspaceContext scan: {whole:?}");
     assert_eq!(
-        whole, pieces,
+        whole, workspace,
         "WorkspaceContext and its three pieces differ"
+    );
+    let mut whole = fn_names(&block_after(
+        &read_crate_file("../agentic/pipeline/src/platform/mod.rs"),
+        "pub trait ProjectContext",
+    ));
+    assert!(whole.len() >= 26, "ProjectContext scan: {whole:?}");
+    // The one method the facade converts: the piece hands back the host's own
+    // type (`ProjectHost::rebuilt_at_current_revision`).
+    assert!(whole.remove("at_current_promoted_revision"));
+    whole.insert("rebuilt_at_current_revision".to_string());
+    assert_eq!(whole, project, "ProjectContext and its four pieces differ");
+}
+
+/// The request context states every method of `ProjectContext`'s four pieces
+/// too (depth E6, F3): the pieces keep the trait's defaults for the test fakes,
+/// so a default left in place here would be one nobody chose.
+#[test]
+fn the_request_context_states_every_project_piece_method() {
+    assert_pieces_stated(
+        &PROJECT_PIECES,
+        include_str!("../project_ctx/project_context.rs"),
+        "OxyProjectContext",
     );
 }
 

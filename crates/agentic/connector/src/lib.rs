@@ -14,6 +14,9 @@ use agentic_core::hub_task::spawn_blocking_with_hub;
 
 pub mod config;
 pub mod connector;
+/// [`project::ProjectConnectors`], the connector piece of the facade's
+/// `ProjectContext` (depth E6).
+pub mod project;
 pub mod provider;
 pub mod string_literal;
 pub mod telemetry;
@@ -91,6 +94,7 @@ pub use connector::{
     read_only_unsupported, split_sql_statements, strip_leading_noise, with_trailing_comment,
 };
 
+pub use project::ProjectConnectors;
 pub use provider::ConnectorProvider;
 pub use string_literal::StringLiteral;
 

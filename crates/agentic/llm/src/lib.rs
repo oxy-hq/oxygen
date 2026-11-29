@@ -30,6 +30,9 @@ pub use error::LlmError;
 mod model_info;
 pub use model_info::{LlmVendor, ResolvedModelInfo};
 
+mod model_resolver;
+pub use model_resolver::ModelResolver;
+
 mod types;
 pub use types::*;
 

@@ -1,13 +1,17 @@
-//! [`ProjectContext`] implementation for [`OxyProjectContext`].
+//! The four pieces of `agentic_pipeline::platform::ProjectContext` for
+//! [`OxyProjectContext`] (depth E6): [`ProjectConnectors`], [`ModelResolver`],
+//! [`MetricWorkspace`] and [`ProjectHost`]. The facade's blanket impl makes it
+//! a `ProjectContext`. Every piece method is stated, the defaulted ones too
+//! (`preview_ctx::tests::every_trait_method_is_overridden`).
 
 use std::sync::Arc;
 
-use agentic_connector::{ConnectorConfig, DatabaseConnector};
-use agentic_llm::ResolvedModelInfo;
-use agentic_pipeline::platform::ProjectContext;
+use agentic_connector::{ConnectorConfig, DatabaseConnector, ProjectConnectors};
+use agentic_llm::{ModelResolver, ResolvedModelInfo};
 use agentic_runtime::airway_request::ResolvedPipelineDestination;
+use agentic_runtime::project_host::ProjectHost;
 use agentic_runtime::requester::Requester;
-use agentic_semantic::SharedMetricSink;
+use agentic_semantic::{MetricWorkspace, SharedMetricSink};
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy::config::model::DatabaseType;
@@ -20,16 +24,150 @@ use super::{
 };
 
 #[async_trait]
-impl ProjectContext for OxyProjectContext {
+impl ProjectConnectors for OxyProjectContext {
+    /// `None` while holding writes: the pipeline would build a bare config
+    /// unwrapped. [`Self::resolve_pre_built_connector`] answers instead.
+    async fn resolve_connector(&self, db_name: &str) -> Option<ConnectorConfig> {
+        if self.holds_writes() {
+            return None;
+        }
+        resolve_connector_impl(db_name, &self.workspace_manager).await
+    }
+
+    /// Airhouse only — except while holding writes, when every database is
+    /// pre-built here, held.
+    async fn resolve_pre_built_connector(
+        &self,
+        db_name: &str,
+    ) -> Option<Arc<dyn DatabaseConnector>> {
+        if self.holds_writes() {
+            return self.held_pre_built(db_name).await;
+        }
+        resolve_pre_built_airhouse(
+            db_name,
+            &self.workspace_manager,
+            self.subject,
+            self.role.clone(),
+        )
+        .await
+    }
+
+    /// `None` while holding writes, like every unheld connector; else the
+    /// read-only Airhouse connector for an `airhouse_managed` database.
+    async fn read_only_connector(&self, db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {
+        if self.holds_writes() {
+            return None;
+        }
+        crate::connector::resolve_read_only_airhouse(
+            db_name,
+            &self.workspace_manager,
+            self.subject,
+            self.role.clone(),
+        )
+        .await
+    }
+}
+
+#[async_trait]
+impl ModelResolver for OxyProjectContext {
+    async fn resolve_model(
+        &self,
+        model_ref: Option<&str>,
+        has_explicit_model: bool,
+    ) -> Option<ResolvedModelInfo> {
+        resolve_model_impl(model_ref, has_explicit_model, &self.workspace_manager).await
+    }
+}
+
+impl MetricWorkspace for OxyProjectContext {
+    fn metric_sink(&self) -> Option<SharedMetricSink> {
+        // Only hand back a sink when an observability store is actually
+        // registered. A run with `OXY_OBSERVABILITY_BACKEND` unset (or a
+        // removed label) leaves `get_global()` as `None` — not `--enterprise`,
+        // which does not gate observability — and the adapter's first call
+        // would just log-and-skip anyway —
+        // returning `None` here keeps the pipeline hot path free of the
+        // atomic load + tracing::warn on every query.
+        oxy_observability::global::get_global()?;
+        Some(Arc::new(crate::metric_sink::OxyAnalyticsMetricSink::new()))
+    }
+
+    fn metric_tree_runner(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
+        // Background paths (scheduler, recovery) leave subject + role unset;
+        // the metric-tree ops need both to mint Airhouse credentials, so we
+        // only expose the runner for HTTP-driven runs that carried them in.
+        let user_id = self.subject?;
+        let role = self.role.clone()?;
+        Some(crate::metric_tree_runner::make_runner(
+            self.workspace_manager.clone(),
+            user_id,
+            role,
+            self.runner_preagg(RollupFreshness::ServeStale),
+            self.semantic_scan_root(),
+            self.holds_writes(),
+        ))
+    }
+
+    fn metric_tree_runner_system(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
+        // Cron-driven scans don't have a user — mint with nil UUID + Owner
+        // so the Airhouse credential resolves with admin read access.
+        // Real per-user scoping is enforced upstream when a human triggers
+        // a scan via the HTTP endpoint.
+        //
+        // THREAT-MODEL: anomaly rows produced here (observed, expected,
+        // period_*) are visible to all workspace members including Viewers.
+        // If warehouse-level RLS is part of the deployment threat model,
+        // consider restricting the inbox payload for non-admin roles or
+        // running the system scan with a read-only service account that
+        // matches the most restrictive tenant RLS policy.
+        // The rollup short-circuit the request-driven sibling gets, with one
+        // difference: `RequireFresh`. The scheduled scan persists what it
+        // computes to the Insights Inbox and an unhealthy transition pages
+        // Slack, so a rollup whose newest buckets are missing must fall
+        // through to the warehouse rather than read as a drop. Without the
+        // cache here at all, the scheduled scan and the manual
+        // `POST /semantic/anomalies/scan` of the SAME monitor answered from
+        // different tiers and could write different anomalies for the same
+        // monitor and granularity.
+        //
+        // Off while holding writes: its callers persist what it computes.
+        if self.holds_writes() {
+            return None;
+        }
+        Some(crate::metric_tree_runner::make_runner(
+            self.workspace_manager.clone(),
+            uuid::Uuid::nil(),
+            WorkspaceRole::Owner,
+            self.runner_preagg(RollupFreshness::RequireFresh),
+            // The compile-boundary scan root when this context carries one.
+            // Without it the runner parses the semantic model out of
+            // `working_copy().root()`, and every caller of this accessor is a
+            // background one that may be running where that directory is not —
+            // or, for workspace health, where it holds edits nobody promoted.
+            self.semantic_scan_root(),
+            false,
+        ))
+    }
+
+    /// Off while holding writes: the anomaly tools write anomaly rows.
+    fn anomaly_store(&self) -> Option<Arc<dyn oxy_airlayer_compat::anomaly_store::AnomalyStore>> {
+        if self.holds_writes() {
+            return None;
+        }
+        let db = self.db.clone()?;
+        Some(self.host.monitoring().anomaly_store(db))
+    }
+}
+
+#[async_trait]
+impl ProjectHost for OxyProjectContext {
     fn workspace_id(&self) -> uuid::Uuid {
         self.workspace_manager.workspace_id
     }
 
     /// Set only on the background driver's contexts; see `revision_rebuild`.
-    async fn at_current_promoted_revision(
-        &self,
-    ) -> Option<Arc<dyn agentic_pipeline::platform::PlatformContext>> {
-        self.rebuilt_at_current_revision().await
+    async fn rebuilt_at_current_revision(&self) -> Option<Arc<Self>> {
+        self.rebuilt_if_stale().await
     }
 
     fn requester(&self) -> Option<Requester> {
@@ -61,33 +199,6 @@ impl ProjectContext for OxyProjectContext {
                 None
             }
         }
-    }
-
-    /// `None` while holding writes: the pipeline would build a bare config
-    /// unwrapped. [`Self::resolve_pre_built_connector`] answers instead.
-    async fn resolve_connector(&self, db_name: &str) -> Option<ConnectorConfig> {
-        if self.holds_writes() {
-            return None;
-        }
-        resolve_connector_impl(db_name, &self.workspace_manager).await
-    }
-
-    /// Airhouse only — except while holding writes, when every database is
-    /// pre-built here, held.
-    async fn resolve_pre_built_connector(
-        &self,
-        db_name: &str,
-    ) -> Option<Arc<dyn DatabaseConnector>> {
-        if self.holds_writes() {
-            return self.held_pre_built(db_name).await;
-        }
-        resolve_pre_built_airhouse(
-            db_name,
-            &self.workspace_manager,
-            self.subject,
-            self.role.clone(),
-        )
-        .await
     }
 
     /// `None` while holding writes: a destination is where a pipeline writes.
@@ -207,14 +318,6 @@ impl ProjectContext for OxyProjectContext {
         }
     }
 
-    async fn resolve_model(
-        &self,
-        model_ref: Option<&str>,
-        has_explicit_model: bool,
-    ) -> Option<ResolvedModelInfo> {
-        resolve_model_impl(model_ref, has_explicit_model, &self.workspace_manager).await
-    }
-
     /// The row the ref names, by `ConfigManager::agent_by_ref`, on every
     /// role. Always an answer, never `Ok(None)`: see `agent_lookup.rs`.
     async fn resolve_agent(
@@ -276,84 +379,6 @@ impl ProjectContext for OxyProjectContext {
             .map_err(|e| format!("persist secret `{var_name}`: {e}"))
     }
 
-    fn metric_sink(&self) -> Option<SharedMetricSink> {
-        // Only hand back a sink when an observability store is actually
-        // registered. A run with `OXY_OBSERVABILITY_BACKEND` unset (or a
-        // removed label) leaves `get_global()` as `None` — not `--enterprise`,
-        // which does not gate observability — and the adapter's first call
-        // would just log-and-skip anyway —
-        // returning `None` here keeps the pipeline hot path free of the
-        // atomic load + tracing::warn on every query.
-        oxy_observability::global::get_global()?;
-        Some(Arc::new(crate::metric_sink::OxyAnalyticsMetricSink::new()))
-    }
-
-    fn metric_tree_runner(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
-        // Background paths (scheduler, recovery) leave subject + role unset;
-        // the metric-tree ops need both to mint Airhouse credentials, so we
-        // only expose the runner for HTTP-driven runs that carried them in.
-        let user_id = self.subject?;
-        let role = self.role.clone()?;
-        Some(crate::metric_tree_runner::make_runner(
-            self.workspace_manager.clone(),
-            user_id,
-            role,
-            self.runner_preagg(RollupFreshness::ServeStale),
-            self.semantic_scan_root(),
-            self.holds_writes(),
-        ))
-    }
-
-    fn metric_tree_runner_system(&self) -> Option<Arc<dyn oxy_airlayer_compat::MetricTreeRunner>> {
-        // Cron-driven scans don't have a user — mint with nil UUID + Owner
-        // so the Airhouse credential resolves with admin read access.
-        // Real per-user scoping is enforced upstream when a human triggers
-        // a scan via the HTTP endpoint.
-        //
-        // THREAT-MODEL: anomaly rows produced here (observed, expected,
-        // period_*) are visible to all workspace members including Viewers.
-        // If warehouse-level RLS is part of the deployment threat model,
-        // consider restricting the inbox payload for non-admin roles or
-        // running the system scan with a read-only service account that
-        // matches the most restrictive tenant RLS policy.
-        // The rollup short-circuit the request-driven sibling gets, with one
-        // difference: `RequireFresh`. The scheduled scan persists what it
-        // computes to the Insights Inbox and an unhealthy transition pages
-        // Slack, so a rollup whose newest buckets are missing must fall
-        // through to the warehouse rather than read as a drop. Without the
-        // cache here at all, the scheduled scan and the manual
-        // `POST /semantic/anomalies/scan` of the SAME monitor answered from
-        // different tiers and could write different anomalies for the same
-        // monitor and granularity.
-        //
-        // Off while holding writes: its callers persist what it computes.
-        if self.holds_writes() {
-            return None;
-        }
-        Some(crate::metric_tree_runner::make_runner(
-            self.workspace_manager.clone(),
-            uuid::Uuid::nil(),
-            WorkspaceRole::Owner,
-            self.runner_preagg(RollupFreshness::RequireFresh),
-            // The compile-boundary scan root when this context carries one.
-            // Without it the runner parses the semantic model out of
-            // `working_copy().root()`, and every caller of this accessor is a
-            // background one that may be running where that directory is not —
-            // or, for workspace health, where it holds edits nobody promoted.
-            self.semantic_scan_root(),
-            false,
-        ))
-    }
-
-    /// Off while holding writes: the anomaly tools write anomaly rows.
-    fn anomaly_store(&self) -> Option<Arc<dyn oxy_airlayer_compat::anomaly_store::AnomalyStore>> {
-        if self.holds_writes() {
-            return None;
-        }
-        let db = self.db.clone()?;
-        Some(self.host.monitoring().anomaly_store(db))
-    }
-
     /// Off while holding writes: a scan persists anomalies.
     fn as_monitor_scan_port(&self) -> Option<&dyn agentic_runtime::monitor_scan::MonitorScanPort> {
         (!self.holds_writes()).then_some(self as _)
@@ -405,21 +430,6 @@ impl ProjectContext for OxyProjectContext {
         Some(Arc::new(crate::react_results::BlobResultArchive::from_env()))
     }
 
-    /// `None` while holding writes, like every unheld connector; else the
-    /// read-only Airhouse connector for an `airhouse_managed` database.
-    async fn read_only_connector(&self, db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {
-        if self.holds_writes() {
-            return None;
-        }
-        crate::connector::resolve_read_only_airhouse(
-            db_name,
-            &self.workspace_manager,
-            self.subject,
-            self.role.clone(),
-        )
-        .await
-    }
-
     /// The sandbox whose ask this context holds for; `None` for staging's.
     fn sandbox_environment(&self) -> Option<String> {
         let scope = self.hold_scope()?;
@@ -427,5 +437,19 @@ impl ProjectContext for OxyProjectContext {
             .environment()
             .filter(|e| **e != oxy_app_core::custom_app_environment::AppEnvironment::Staging)
             .map(|e| e.name())
+    }
+
+    /// `None`: a request context is never a staff dry run's platform (that is
+    /// `PreviewPlatformContext`); a held request is a preview through
+    /// [`ProjectHost::is_workspace_preview`] instead. Stated, not defaulted, so
+    /// a new piece method cannot be left to its default unnoticed.
+    fn preview_scope(&self) -> Option<agentic_runtime::preview_scope::PreviewScope> {
+        None
+    }
+
+    /// `None`: the agent's own engine. A test seam only, which a production
+    /// host never overrides; stated so the every-method guard holds.
+    fn react_engine(&self) -> Option<Box<dyn agentic_core::react::Engine>> {
+        None
     }
 }

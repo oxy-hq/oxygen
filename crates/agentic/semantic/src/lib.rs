@@ -11,6 +11,9 @@ pub mod error;
 /// [`metric_sink::AnalyticsMetricSink`], the port a run records its metric
 /// usage through (depth E6, from `agentic-analytics`).
 pub mod metric_sink;
+/// [`metric_workspace::MetricWorkspace`], the metric piece of the facade's
+/// `ProjectContext` (depth E6).
+pub mod metric_workspace;
 pub mod preagg;
 #[cfg(test)]
 mod preagg_equivalence_tests;
@@ -24,4 +27,5 @@ pub use compile::{
 };
 pub use error::SemanticError;
 pub use metric_sink::{AnalyticsMetricSink, SharedMetricSink};
+pub use metric_workspace::MetricWorkspace;
 pub use workspace::SemanticWorkspace;

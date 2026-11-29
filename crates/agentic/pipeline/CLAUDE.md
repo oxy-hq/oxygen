@@ -69,7 +69,7 @@ state goes through three traits declared in [`platform`]:
 
 | Trait | Purpose |
 | ------- | --------- |
-| `platform::ProjectContext` | `resolve_connector`, `resolve_model`, `resolve_secret` |
+| `platform::ProjectContext` | `resolve_connector`, `resolve_model`, `resolve_secret`, … Since depth E6 it is four pieces, each in the crate that owns its types: `agentic_connector::ProjectConnectors`, `agentic_llm::ModelResolver`, `agentic_semantic::MetricWorkspace`, `agentic_runtime::project_host::ProjectHost`. A host implements the pieces and gets `ProjectContext` from the forwarding blanket impl in `platform/mod.rs` (`project_forwarding_tests` checks every method is forwarded); a test fake implements `ProjectContext` directly. A new method goes on the piece that owns its types **and** gets a forwarder |
 | `platform::ThreadOwnerLookup` | `thread_owner(thread_id)` — used by HTTP for auth. Defined in `agentic_runtime::agentic_state` beside `AgenticState`, which holds it; re-exported here |
 | `platform::PlatformContext` | Supertrait: `ProjectContext + agentic_automation::WorkspaceContext`. Anywhere pipeline needs both, take `Arc<dyn PlatformContext>`. |
 
