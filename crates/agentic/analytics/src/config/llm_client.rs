@@ -13,17 +13,19 @@ use super::{
 use crate::llm::{DEFAULT_MODEL, LlmClient, ThinkingConfig};
 use crate::solver::select_thinking;
 
-impl ResolvedModelInfo {
-    /// The borrowed spec [`build_llm_client`] takes.
-    pub(crate) fn client_spec(&self) -> LlmClientSpec<'_> {
+impl<'a> LlmClientSpec<'a> {
+    /// The borrowed spec [`build_llm_client`] takes for a resolved model.
+    /// (An associated fn here rather than a method on [`ResolvedModelInfo`],
+    /// which lives in `agentic-llm`.)
+    pub(crate) fn from_model_info(info: &'a ResolvedModelInfo) -> Self {
         LlmClientSpec {
-            vendor: &self.vendor,
-            api_key: self.api_key.as_deref().unwrap_or(""),
-            model: &self.model,
-            base_url: self.base_url.as_deref(),
-            azure_deployment_id: self.azure_deployment_id.as_deref(),
-            azure_api_version: self.azure_api_version.as_deref(),
-            headers: self.headers.as_ref(),
+            vendor: &info.vendor,
+            api_key: info.api_key.as_deref().unwrap_or(""),
+            model: &info.model,
+            base_url: info.base_url.as_deref(),
+            azure_deployment_id: info.azure_deployment_id.as_deref(),
+            azure_api_version: info.azure_api_version.as_deref(),
+            headers: info.headers.as_ref(),
             advisor: None,
         }
     }
@@ -106,7 +108,8 @@ impl AgentConfig {
     /// stamped with `ctx.genai`.
     pub fn solving_llm_client(&self, ctx: &BuildContext) -> LlmClient {
         let info = self.solving_model_info(ctx);
-        build_llm_client(info.client_spec()).with_genai_context(ctx.genai.clone())
+        build_llm_client(LlmClientSpec::from_model_info(&info))
+            .with_genai_context(ctx.genai.clone())
     }
 
     /// The react loop's client: [`Self::solving_llm_client`] plus the
@@ -118,7 +121,7 @@ impl AgentConfig {
         let advisor = self.llm.advisor.as_ref().map(AdvisorYaml::to_config);
         let spec = LlmClientSpec {
             advisor: advisor.as_ref(),
-            ..info.client_spec()
+            ..LlmClientSpec::from_model_info(&info)
         };
         build_llm_client(spec).with_genai_context(ctx.genai.clone())
     }

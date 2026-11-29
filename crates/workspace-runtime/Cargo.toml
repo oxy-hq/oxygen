@@ -8,13 +8,18 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# `metric_tree_runner`: the `MetricTreeRunner` port it fills.
+# `metric_tree_runner`: the `MetricTreeRunner` and `AnomalyStore` ports it
+# fills. The last hold on analytics: depth E5 moves both to oxy-airlayer-compat,
+# and then this line goes.
 agentic-analytics = { workspace = true }
 # `project_ctx`: `WorkspaceContext`, the automation port `OxyProjectContext`
 # fills beside `ProjectContext`.
 agentic-automation = { workspace = true }
 agentic-connector = { workspace = true }
 agentic-core = { workspace = true }
+# `project_ctx`: `ResolvedModelInfo` and `LlmVendor`, the project model it
+# resolves for the agents (moved from agentic-analytics, depth E8).
+agentic-llm = { workspace = true }
 # `ThreadOwnerLookup` and `AnalyticsMetricSink`, the ports the two adapters fill.
 agentic-pipeline = { workspace = true }
 # `compile_dispatcher` and `preagg_executor`: the worker's `ExecutingTask` and

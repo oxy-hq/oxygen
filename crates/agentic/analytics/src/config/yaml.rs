@@ -330,40 +330,9 @@ fn parse_effort_level(s: &str) -> ThinkingConfig {
     ThinkingConfig::Effort(level)
 }
 
-/// LLM vendor / backend selector.
-///
-/// ```yaml
-/// llm:
-///   vendor: open_ai_compat   # Ollama, vLLM, LM Studio, LangDock, …
-///   model: llama3.2
-///   base_url: http://localhost:11434/v1
-/// ```
-///
-/// `rename_all = "snake_case"` derives `open_ai` / `open_ai_compat` from the
-/// variant names. The elided spellings (`openai`, `openai_compat`) are the ones
-/// people actually reach for — and were what this doc comment advertised while
-/// serde rejected them — so both are accepted as aliases.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum LlmVendor {
-    /// Anthropic Messages API (default).  Uses `ANTHROPIC_API_KEY`.
-    #[default]
-    Anthropic,
-    /// OpenAI Responses API (`/v1/responses`).  Uses `OPENAI_API_KEY`.
-    ///
-    /// Note this is the **Responses** API, not Chat Completions — third-party
-    /// OpenAI-compatible gateways that only implement `/chat/completions`
-    /// (LangDock, many EU/self-hosted proxies) will 404 here. Use
-    /// [`LlmVendor::OpenAiCompat`] for those.
-    #[serde(alias = "openai")]
-    OpenAi,
-    /// OpenAI-compatible Chat Completions API (`/v1/chat/completions`).
-    /// Suitable for Ollama, vLLM, LM Studio, LangDock, and similar
-    /// self-hosted or third-party gateways.  Uses `OPENAI_API_KEY` as
-    /// fallback (or pass `api_key` directly).
-    #[serde(alias = "openai_compat")]
-    OpenAiCompat,
-}
+/// LLM vendor / backend selector. Moved to `agentic-llm` (the host names it
+/// without depending on this domain); re-exported here for one release.
+pub use agentic_llm::LlmVendor;
 
 #[derive(Debug, Deserialize, JsonSchema, Default)]
 pub struct LlmConfigYaml {

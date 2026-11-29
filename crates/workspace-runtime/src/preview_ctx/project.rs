@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use agentic_analytics::config::ResolvedModelInfo;
 use agentic_connector::{ConnectorConfig, DatabaseConnector};
+use agentic_llm::ResolvedModelInfo;
 use agentic_pipeline::SharedMetricSink;
 use agentic_pipeline::platform::{
     CompileDispatcher, MonitorScanPort, PlatformContext, PreviewScope, ProjectContext,

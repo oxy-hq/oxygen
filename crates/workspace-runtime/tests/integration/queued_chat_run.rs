@@ -388,7 +388,7 @@ impl agentic_pipeline::platform::ProjectContext for PreviewOf {
         &self,
         model_ref: Option<&str>,
         explicit: bool,
-    ) -> Option<agentic_analytics::config::ResolvedModelInfo> {
+    ) -> Option<agentic_llm::ResolvedModelInfo> {
         self.0.resolve_model(model_ref, explicit).await
     }
     async fn resolve_secret(&self, var: &str) -> Option<String> {

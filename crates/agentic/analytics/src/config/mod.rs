@@ -196,34 +196,10 @@ fn push_unique(list: &mut Vec<String>, name: String) {
 
 // ── ResolvedModelInfo ─────────────────────────────────────────────────────────
 
-/// Resolved model information from the project's `config.yml`.
-///
-/// Groups the model name, vendor, API key, and base URL that were scattered
-/// across separate [`BuildContext`] fields.  Constructed by the HTTP layer
-/// from `ProjectManager::resolve_model()`.
-#[derive(Debug, Clone)]
-pub struct ResolvedModelInfo {
-    /// Model name (e.g. `"claude-opus-4-6"`, `"gpt-4.1"`).
-    pub model: String,
-    /// LLM vendor resolved from the project model config.
-    pub vendor: LlmVendor,
-    /// Resolved API key from the model's `key_var` in `config.yml`.
-    pub api_key: Option<String>,
-    /// Base URL resolved from the project model config (e.g. Ollama's
-    /// `api_url` or a custom OpenAI-compat endpoint).
-    pub base_url: Option<String>,
-    /// Azure deployment ID (e.g. `"my-gpt4o-deployment"`). Present only for
-    /// Azure OpenAI models configured with `azure_deployment_id` in config.yml.
-    pub azure_deployment_id: Option<String>,
-    /// Azure API version (e.g. `"2025-03-01-preview"`). Present only for
-    /// Azure OpenAI models configured with `azure_api_version` in config.yml.
-    pub azure_api_version: Option<String>,
-    /// Extra request headers from the model's `headers:` block, already
-    /// resolved (a `{ env_var: … }` entry is looked up in the secret store by
-    /// the host before it lands here). Needed by gateways that authenticate or
-    /// route on a header rather than the bearer token.
-    pub headers: Option<HashMap<String, String>>,
-}
+/// Resolved model information from the project's `config.yml`. Moved to
+/// `agentic-llm` (the host names it without depending on this domain);
+/// re-exported here for one release.
+pub use agentic_llm::ResolvedModelInfo;
 
 // ── BuildContext ──────────────────────────────────────────────────────────────
 
@@ -628,7 +604,7 @@ impl AgentConfig {
         //    model over env vars / defaults (`effective_model_info`, which the
         //    react runtime reads too).
         let effective = self.effective_model_info(build_ctx.project_model_info.as_ref());
-        let spec = effective.client_spec();
+        let spec = LlmClientSpec::from_model_info(&effective);
         let client = build_llm_client(spec).with_genai_context(build_ctx.genai.clone());
 
         // Build per-state clients for states that declare a `model:` override.

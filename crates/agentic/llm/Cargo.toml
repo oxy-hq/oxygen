@@ -16,6 +16,8 @@ async-trait = { workspace = true }
 base64 = { workspace = true }
 futures-core = { workspace = true }
 reqwest = { workspace = true, features = ["json", "stream"] }
+# `LlmVendor` is part of the `.agentic.yml` JSON schema (`json-schemas/agentic.json`).
+schemars = { workspace = true, features = ["derive"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }

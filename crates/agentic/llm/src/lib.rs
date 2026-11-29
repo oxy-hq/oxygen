@@ -27,6 +27,9 @@ pub use genai::GenAiContext;
 mod error;
 pub use error::LlmError;
 
+mod model_info;
+pub use model_info::{LlmVendor, ResolvedModelInfo};
+
 mod types;
 pub use types::*;
 

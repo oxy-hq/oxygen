@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use agentic_analytics::config::{LlmVendor, ResolvedModelInfo};
 use agentic_connector::DatabaseConnector;
+use agentic_llm::{LlmVendor, ResolvedModelInfo};
 use agentic_pipeline::platform::ProjectContext;
 use entity::workspace_members::WorkspaceRole;
 // Turns a `{ env_var: … }` header reference into a literal, the one rule every
