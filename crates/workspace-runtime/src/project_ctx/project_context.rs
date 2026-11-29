@@ -52,18 +52,18 @@ impl ProjectConnectors for OxyProjectContext {
         .await
     }
 
-    /// `None` while holding writes, like every unheld connector; else the
-    /// read-only Airhouse connector for an `airhouse_managed` database.
+    /// The read-only Airhouse connector for an `airhouse_managed` database,
+    /// held while this context holds writes (a preview-pinned request, a
+    /// custom app's staging or sandbox ask); see [`Self::read_only_from`].
     async fn read_only_connector(&self, db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {
-        if self.holds_writes() {
-            return None;
-        }
-        crate::connector::resolve_read_only_airhouse(
-            db_name,
-            &self.workspace_manager,
-            self.subject,
-            self.role.clone(),
-        )
+        self.read_only_from(db_name, || {
+            crate::connector::resolve_read_only_airhouse(
+                db_name,
+                &self.workspace_manager,
+                self.subject,
+                self.role.clone(),
+            )
+        })
         .await
     }
 }

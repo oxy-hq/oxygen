@@ -1,7 +1,7 @@
 //! The read-only Airhouse connector a react run queries through
 //! ([`crate::read_only_airhouse`]). Skips the preview write hold, like every
 //! builder here, so only `OxyProjectContext` may call it
-//! (`unheld_callers_guard`), and it answers `None` while holding writes.
+//! (`unheld_callers_guard`), which wraps it in the hold while holding writes.
 
 use std::sync::Arc;
 

@@ -57,6 +57,27 @@ impl OxyProjectContext {
         write_hold::hold_in(self.hold_scope().as_ref(), conn, database, session)
     }
 
+    /// The read-only connector react gets for `database`, from `mint` (the
+    /// read-only Airhouse, `None` for any other kind): held while this
+    /// context holds writes, as minted otherwise. Held, it passes two fences:
+    /// the hold's classifier sends only reads, and the credential Airhouse
+    /// confirmed read-only refuses any write that gets past it. It reads the
+    /// production tables the FSM's held connector reads: these hosts have no
+    /// preview copy of a table, and a staff dry run, which has one, runs on
+    /// `PreviewPlatformContext`, not here.
+    pub(super) async fn read_only_from<F, Fut>(
+        &self,
+        database: &str,
+        mint: F,
+    ) -> Option<Arc<dyn DatabaseConnector>>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Option<Arc<dyn DatabaseConnector>>>,
+    {
+        let conn = mint().await?;
+        Some(self.held(conn, database))
+    }
+
     /// The connector a held context hands the pipeline for `db_name` — every
     /// database, held — or `None` (logged) when it cannot be built.
     pub(super) async fn held_pre_built(&self, db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {

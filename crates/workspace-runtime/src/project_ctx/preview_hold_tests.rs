@@ -114,3 +114,108 @@ async fn a_production_context_is_unchanged() {
     );
     assert!(ctx.as_monitor_scan_port().is_some());
 }
+
+/// Stands in for the Airhouse connection a read-only credential opens: it
+/// records every SQL call that reaches it, so a held one shows nothing sent.
+struct AirhouseWire(std::sync::Mutex<Vec<String>>);
+
+#[async_trait::async_trait]
+impl agentic_connector::DatabaseConnector for AirhouseWire {
+    fn dialect(&self) -> agentic_connector::SqlDialect {
+        agentic_connector::SqlDialect::DuckDb
+    }
+    async fn execute_query(
+        &self,
+        sql: &str,
+        _: u64,
+    ) -> Result<agentic_connector::ExecutionResult, agentic_connector::ConnectorError> {
+        self.0.lock().unwrap().push(sql.to_string());
+        Ok(agentic_connector::ExecutionResult::empty())
+    }
+}
+
+/// What `read_only_connector` hands react for an `airhouse_managed`
+/// database, through the same decision (`read_only_from`), with the mint
+/// replaced: it returns the confirmed Airhouse connection over a recorder
+/// instead of minting a credential, which needs a live Airhouse.
+async fn read_only_airhouse(
+    ctx: &OxyProjectContext,
+) -> (
+    std::sync::Arc<AirhouseWire>,
+    std::sync::Arc<dyn agentic_connector::DatabaseConnector>,
+) {
+    let wire = std::sync::Arc::new(AirhouseWire(Default::default()));
+    let confirmed = crate::read_only_airhouse::ReadOnlyAirhouse::confirmed(wire.clone());
+    let minted: std::sync::Arc<dyn agentic_connector::DatabaseConnector> =
+        std::sync::Arc::new(confirmed);
+    let conn = ctx
+        .read_only_from("airhouse", move || async move { Some(minted) })
+        .await
+        .expect("a minted read-only Airhouse is handed to react, held or not");
+    (wire, conn)
+}
+
+/// Held, the managed Airhouse keeps its read-only path, so react serves its
+/// agent: a read is sent on the read-only credential, and a write is refused
+/// by the hold before anything is sent, as the FSM's held connector refuses
+/// it. A database that is not `airhouse_managed` gets none here: a held
+/// ClickHouse keeps its own read-only path through `resolve_pre_built_connector`.
+#[tokio::test]
+async fn a_held_context_hands_react_the_read_only_airhouse_held() {
+    use oxy_app_core::write_hold::connector::HELD_CODE;
+    let fixture = TestFixture::new().expect("tempdir");
+    let wm = manager(&fixture).await;
+    let ctx =
+        write_hold::scope(async { OxyProjectContext::new(wm, &crate::test_support::host()) }).await;
+    assert!(ctx.holds_writes());
+    assert!(ctx.read_only_connector("warehouse").await.is_none());
+    assert!(
+        ctx.read_only_from("warehouse", || async { None })
+            .await
+            .is_none(),
+        "nothing minted (not airhouse_managed): nothing handed out"
+    );
+
+    let (wire, conn) = read_only_airhouse(&ctx).await;
+    assert!(conn.supports_read_only(), "react can serve it");
+    conn.read_only_ready().await.expect("ready");
+    for write in [
+        "DELETE FROM orders WHERE 1 = 1",
+        "CREATE TABLE t AS SELECT 1",
+        "SELECT 1; DROP TABLE orders",
+    ] {
+        match conn.execute_query_read_only(write, 10).await {
+            Err(agentic_connector::ConnectorError::QueryFailed(d)) => {
+                assert_eq!(d.code.as_deref(), Some(HELD_CODE), "{write}: {}", d.message)
+            }
+            Err(e) => panic!("`{write}` must be held, got {e}"),
+            Ok(_) => panic!("`{write}` must be held, and it ran"),
+        }
+    }
+    assert!(conn.begin_transaction().await.is_err(), "no transaction");
+    assert!(wire.0.lock().unwrap().is_empty(), "nothing was sent");
+
+    conn.execute_query_read_only("SELECT count(*) FROM orders", 10)
+        .await
+        .expect("a read is sent");
+    assert_eq!(
+        *wire.0.lock().unwrap(),
+        ["SELECT count(*) FROM orders"],
+        "on the read-only credential"
+    );
+}
+
+/// Off a held request the read-only Airhouse is handed out as before, with
+/// no hold around it: the credential Airhouse enforces is the guard there.
+#[tokio::test]
+async fn a_production_context_hands_the_read_only_airhouse_unwrapped() {
+    let fixture = TestFixture::new().expect("tempdir");
+    let ctx = OxyProjectContext::new(manager(&fixture).await, &crate::test_support::host());
+    let (wire, conn) = read_only_airhouse(&ctx).await;
+    assert!(conn.supports_read_only());
+    // A write reaches the connection, where Airhouse refuses it.
+    let _ = conn
+        .execute_query_read_only("DELETE FROM orders WHERE 1 = 1", 10)
+        .await;
+    assert_eq!(*wire.0.lock().unwrap(), ["DELETE FROM orders WHERE 1 = 1"]);
+}

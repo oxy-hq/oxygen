@@ -13,7 +13,8 @@
 //!   statement `sql_kind` does not classify as a read is refused, and nothing
 //!   is sent. Built in `oxy_workspace_runtime::connector`'s `build_connector_for_db`
 //!   and the platform's `resolve_pre_built_connector`, the two doors every
-//!   request-path connector comes through.
+//!   request-path connector comes through, and held the same way where the
+//!   platform hands react its read-only Airhouse (`read_only_connector`).
 //! * **The platform** (`OxyProjectContext`) captures [`active`] when it is
 //!   built, so the decision travels with it into the task a run is driven on
 //!   (a task-local does not cross `tokio::spawn`). A held platform reports

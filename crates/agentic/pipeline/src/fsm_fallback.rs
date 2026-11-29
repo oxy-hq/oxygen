@@ -194,7 +194,8 @@ impl Fallback {
     /// with its kind, since the dry run's platform withholds the managed
     /// Airhouse's read-only connection (its `read_only_connector`). Every
     /// other refusal, and every refusal on any other host (a preview-pinned
-    /// request and a staging ask included), reads as it does anywhere.
+    /// request and a staging ask included, which get that connection held),
+    /// reads as it does anywhere.
     pub(crate) fn refused_on(platform: &dyn PlatformContext, refusal: &Refusal) -> Self {
         let fallback = Self::refused(refusal);
         match fallback.reason {
