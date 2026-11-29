@@ -4,7 +4,7 @@
 
 use chrono::TimeZone;
 
-use super::super::run_for_test;
+use super::super::sequence::run_for_test;
 use super::*;
 
 fn now() -> DateTime<Utc> {

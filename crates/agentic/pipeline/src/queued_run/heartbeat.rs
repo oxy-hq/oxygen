@@ -26,6 +26,7 @@
 
 use std::time::Duration;
 
+use agentic_core::hub_task::spawn_with_hub;
 use chrono::{DateTime, Utc};
 use sea_orm::DatabaseConnection;
 use tokio::task::JoinHandle;
@@ -86,7 +87,9 @@ impl Beating {
 pub(crate) fn spawn(db: DatabaseConnection, run_id: String, every: Duration) -> Beating {
     let stop = CancellationToken::new();
     let stopped = stop.clone();
-    let ticker = tokio::spawn(
+    // Carries the claiming task's hub, as every spawn inside the agentic
+    // crates does (`agentic_core::hub_task`).
+    let ticker = spawn_with_hub(
         async move {
             let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
             // After a stall, one beat and back on cadence — not a burst.
@@ -98,7 +101,7 @@ pub(crate) fn spawn(db: DatabaseConnection, run_id: String, every: Duration) -> 
                     _ = stopped.cancelled() => break,
                     landed = async {
                         ticks.tick().await;
-                        agentic_pipeline::run_execution::beat_execution(&db, &run_id).await
+                        crate::run_execution::beat_execution(&db, &run_id).await
                     } => landed,
                 };
                 match landed {

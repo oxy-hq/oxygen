@@ -1,6 +1,8 @@
 //! Sentry classification pins for the queued analytics run and the driver's
 //! context builders, which went down from `oxy-app` into
-//! `oxy-workspace-runtime` in decompose W6b (2026-11-23). Beside
+//! `oxy-workspace-runtime` in decompose W6b (2026-11-23), and for the
+//! queued-run sequence, which went on down into `agentic_pipeline::queued_run`
+//! in depth E6 (2026-11-29). Beside
 //! `sentry_filter.rs` rather than inside it: that file is over its size
 //! budget, and these tests read only its public API.
 
@@ -30,6 +32,20 @@ fn moved_pairs() -> Vec<(String, String)> {
         pairs.push((
             format!("oxy_app::server::queued_analytics::{sub}"),
             format!("oxy_workspace_runtime::queued_analytics::{sub}"),
+        ));
+    }
+    // Depth E6 (PR 3) moved the queued-run sequence on down into the facade:
+    // `attempt`, `Settled` and `beside_the_pipeline` (the root module's, now
+    // the private `queued_run::sequence`, re-exported at `queued_run`),
+    // admission and the heartbeat. `caller`, `chat` and `requester` stayed.
+    pairs.push((
+        "oxy_workspace_runtime::queued_analytics".to_string(),
+        "agentic_pipeline::queued_run::sequence".to_string(),
+    ));
+    for sub in ["admission", "heartbeat"] {
+        pairs.push((
+            format!("oxy_workspace_runtime::queued_analytics::{sub}"),
+            format!("agentic_pipeline::queued_run::{sub}"),
         ));
     }
     pairs

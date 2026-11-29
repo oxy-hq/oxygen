@@ -10,15 +10,15 @@
 //! find is somebody else's:
 //!
 //! * a run with a suspension is continued from it by recovery
-//!   (`agentic_pipeline::recovery`, which holds this entry back so a fresh
+//!   (`crate::recovery`, which holds this entry back so a fresh
 //!   recovery never hands it out) — [`ClaimStep::Parked`];
 //! * a run another attempt began and is still executing is that attempt's —
 //!   [`ClaimStep::Live`];
 //! * a run another attempt began and died in has no checkpoint to resume from
 //!   and must not be started again — [`ClaimStep::Interrupted`].
 
+use crate::run_execution::RunExecution;
 use agentic_core::delegation::TaskOutcome;
-use agentic_pipeline::run_execution::RunExecution;
 use agentic_runtime::entity::run;
 use chrono::{DateTime, Utc};
 use sea_orm::DatabaseConnection;
@@ -158,7 +158,7 @@ async fn read(
     let run = agentic_runtime::crud::get_run(db, run_id)
         .await
         .map_err(|e| lookup_failed("run", e))?;
-    let execution = agentic_pipeline::run_execution::get_run_execution(db, run_id)
+    let execution = crate::run_execution::get_run_execution(db, run_id)
         .await
         .map_err(|e| lookup_failed("execution", e))?;
     let suspended = agentic_runtime::crud::get_suspension(db, run_id)
@@ -188,7 +188,7 @@ pub(crate) async fn admit(db: &DatabaseConnection, run_id: &str) -> Result<run::
 /// while building it leaves a run nothing has started, which the next attempt
 /// may run.
 pub(crate) async fn begin(db: &DatabaseConnection, run_id: &str) -> Result<(), Settled> {
-    match agentic_pipeline::run_execution::begin_execution(db, run_id).await {
+    match crate::run_execution::begin_execution(db, run_id).await {
         Ok(true) => Ok(()),
         Ok(false) => Err(refused(db, run_id).await),
         // The stamp may or may not have landed; the next claimant reads which.

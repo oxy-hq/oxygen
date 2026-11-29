@@ -43,7 +43,7 @@ fn the_failure_event_is_one_the_bundles_stream_ends_on() {
     let settled = Settled::failed("the agent was interrupted".to_string());
     let (event_type, payload) = settled.event.expect("a failure is on the log");
 
-    let ui = agentic_pipeline::build_event_registry()
+    let ui = crate::build_event_registry()
         .stream_processor("analytics")
         .process(&event_type, &payload);
 

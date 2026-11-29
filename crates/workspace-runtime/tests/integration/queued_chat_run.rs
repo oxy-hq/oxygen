@@ -24,6 +24,7 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome};
 use agentic_pipeline::platform::{
     IdentityResolver, PlatformContext, Requester, RunPlatformResolver,
 };
+use agentic_pipeline::queued_run::INTERRUPTED_MESSAGE;
 use agentic_pipeline::queued_run::{
     CHAT_RUN_KIND, QueuedAnalyticsRun, chat_run_spec, seed_queued_analytics_run,
 };
@@ -33,7 +34,6 @@ use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::{CustomTaskRegistry, ExecutingTask, TaskExecutor};
 use entity::workspace_members::WorkspaceRole;
 use entity::{organizations, users, workspaces};
-use oxy_workspace_runtime::queued_analytics::INTERRUPTED_MESSAGE;
 use oxy_workspace_runtime::queued_analytics::caller::CallerRunResolver;
 use oxy_workspace_runtime::queued_analytics::chat::{ChatRunExecutor, prepare};
 use sea_orm::{

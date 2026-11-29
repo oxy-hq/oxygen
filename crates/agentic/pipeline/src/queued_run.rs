@@ -23,9 +23,21 @@
 //! `timer_is_the_wake_source`). Every process but the driver keeps no
 //! notifier, so its streams poll; the driver registers one and wakes
 //! instantly.
+//!
+//! What every driver of such a run shares — the claim-safe [`attempt`], its
+//! [`admission`] rule, the [`heartbeat`] beside the pipeline and the
+//! [`Settled`] report of an attempt that does not start one — is the
+//! `sequence` module (out of `oxy-workspace-runtime`'s `queued_analytics` in
+//! depth E6): the run's pipeline starts at most once.
 
+pub mod admission;
+pub mod heartbeat;
 #[path = "react_memory_merge_task.rs"]
 pub mod memory_merge;
+mod sequence;
+
+pub use admission::INTERRUPTED_MESSAGE;
+pub use sequence::{Settled, attempt, beside_the_pipeline};
 use std::sync::Arc;
 
 use agentic_core::delegation::TaskSpec;

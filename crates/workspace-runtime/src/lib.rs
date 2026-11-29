@@ -104,9 +104,10 @@
 //! `server::queued_analytics`, and `server::router::recovery`'s
 //! `build_workspace_ctx` and `worker_ctx`):
 //!
-//! - [`queued_analytics`]: the claim-safe attempt every executor of a queued
-//!   analytics run shares (admission, heartbeat, `Settled`), the chat run's
-//!   executor, and who a driven run runs as (`caller`, `requester`).
+//! - [`queued_analytics`]: the chat run's executor, and who a driven run runs
+//!   as (`caller`, `requester`). The claim-safe attempt every executor of a
+//!   queued analytics run shares (admission, heartbeat, `Settled`) arrived with
+//!   it and moved down to `agentic_pipeline::queued_run` in depth E6.
 //! - [`driver_ctx`]: the `OxyProjectContext` a run driver, a health or
 //!   reconciliation sweep and a requester's run build with no request behind
 //!   them, and the driver's revision-tagged cache of it (`worker_ctx`).

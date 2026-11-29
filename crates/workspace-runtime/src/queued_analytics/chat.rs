@@ -24,14 +24,16 @@
 //! * **No Builder bridges of its own.** The run's pipeline is built without
 //!   them, as an ask's is. Nothing in an analytics run reaches for them: its
 //!   delegation to the Builder was removed with the IDE.
-//! * **Its pipeline starts at most once**, through [`super::attempt`]: a
+//! * **Its pipeline starts at most once**, through [`attempt`]: a
 //!   re-claimed run resumes from its suspension (recovery's), closes as
 //!   interrupted, or steps aside for the attempt still beating.
 
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
-use agentic_pipeline::queued_run::{CHAT_RUN_KIND, ChatStart};
+use agentic_pipeline::queued_run::{
+    CHAT_RUN_KIND, ChatStart, Settled, admission, attempt, beside_the_pipeline, heartbeat,
+};
 use agentic_runtime::entity::run;
 use agentic_runtime::requester::Requester;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
@@ -40,7 +42,6 @@ use sea_orm::DatabaseConnection;
 use tracing::Instrument;
 
 use super::requester::{RequesterContextError, requester_context};
-use super::{Settled, admission, attempt, beside_the_pipeline, heartbeat};
 use crate::project_ctx::OxyProjectContext;
 
 pub struct ChatRunExecutor {
