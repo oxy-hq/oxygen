@@ -194,6 +194,7 @@ pub(crate) fn react_run_for(
         after_done: None,
         span: tracing::Span::none(),
         trace: Default::default(),
+        ignored: Vec::new(),
     }
 }
 

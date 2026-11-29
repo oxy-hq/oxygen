@@ -377,8 +377,10 @@ fn react_build_context_follows_the_extended_thinking_toggle() {
 /// With the flag the only switch, an agent the react build would refuse
 /// falls back to the FSM instead of failing, for every refusal the build
 /// makes: no database (a brief agent), a database with no read-only path, a
-/// read-only path whose login role it refuses, and a key react does not
-/// honor. An agent react can serve has no reason.
+/// read-only path whose login role it refuses, and `semantic_only` with no
+/// views (a vendor-engine agent's case). An agent react can serve has no
+/// reason, and a key react ignores is no reason either: that agent is served
+/// without it.
 #[tokio::test]
 async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
     use crate::react_config::tests::NotReady;
@@ -399,8 +401,21 @@ async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
     let plain = || AgentConfig::from_yaml("instructions: hi\n").unwrap();
     let five = || Arc::new(Five) as Arc<dyn DatabaseConnector>;
     assert_eq!(why(&plain(), &with(vec![("pg", five())])).await, None);
+    let ignored_key = AgentConfig::from_yaml("validation: {}\n").unwrap();
+    assert_eq!(why(&ignored_key, &with(vec![("pg", five())])).await, None);
+    let vendor = "semantic_engine:\n  vendor: cube\n  base_url: http://x\n";
+    let engine_only = AgentConfig::from_yaml(vendor).unwrap();
+    assert_eq!(why(&engine_only, &with(vec![("pg", five())])).await, None);
+    // Its model lives in the vendor engine react ignores, so with
+    // `semantic_only` it has no views here: the FSM answers it.
+    let engine_views_only = format!("semantic_only: true\n{vendor}");
     let cases: Vec<(AgentConfig, ServedInputs, &str)> = vec![
         (plain(), with(vec![]), "no database"),
+        (
+            AgentConfig::from_yaml(&engine_views_only).unwrap(),
+            with(vec![("pg", five())]),
+            "semantic_only",
+        ),
         (
             plain(),
             with(vec![("pg", five()), ("wh", Arc::new(NoBackstop))]),
@@ -410,11 +425,6 @@ async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
             plain(),
             with(vec![("pg", Arc::new(NotReady))]),
             "least-privilege",
-        ),
-        (
-            AgentConfig::from_yaml("validation: {}\n").unwrap(),
-            with(vec![("pg", five())]),
-            "validation",
         ),
     ];
     for (config, inputs, expected) in cases {
@@ -428,19 +438,16 @@ async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
     }
 }
 
-/// The served pick resolves the agent's `context:` under the build's
-/// directory: an agent whose globs reach an automation file runs on the FSM,
-/// naming the reason, and one whose globs reach only a verified `.sql` file
-/// is served.
+/// An agent whose globs reach an automation file is served on react, not
+/// sent to the FSM: react ignores the automation (it cannot run one as an
+/// answer), and the build lists it (`react_config::ignored_keys`).
 #[tokio::test]
-async fn an_agent_with_automations_in_its_context_runs_on_the_fsm() {
+async fn an_agent_with_automations_in_its_context_is_served_on_react() {
     use crate::react_run::tests::Five;
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("weekly.automation.yml"),
-        "name: weekly
-tasks: []
-",
+        "name: weekly\ntasks: []\n",
     )
     .unwrap();
     std::fs::write(
@@ -455,25 +462,25 @@ tasks: []
         )]),
         ..inputs(ThinkingMode::Auto)
     };
-    let why = |yaml: &'static str| {
-        let (inputs, base_dir) = (&inputs, dir.path());
-        async move {
-            let config = AgentConfig::from_yaml(yaml).unwrap();
-            let check = ServeCheck {
-                platform: &NoPlatform,
-                config: &config,
-                inputs,
-                base_dir,
-            };
-            cannot_serve(check).await
-        }
+    let config = AgentConfig::from_yaml("context:\n  - ./*.automation.yml\n  - ./*.sql\n").unwrap();
+    let check = ServeCheck {
+        platform: &NoPlatform,
+        config: &config,
+        inputs: &inputs,
+        base_dir: dir.path(),
     };
-    let reason = why("context:\n  - ./*.automation.yml\n  - ./*.sql\n")
-        .await
-        .expect("an automation in context keeps the agent on the fsm");
-    assert!(reason.contains("context (automations)"), "{reason}");
-    assert!(reason.contains("weekly.automation.yml"), "{reason}");
-    assert_eq!(why("context:\n  - ./*.sql\n").await, None);
+    assert_eq!(cannot_serve(check).await, None);
+    let built = crate::react_run::build_react_run_for(
+        &NoPlatform,
+        &config,
+        super::build_context(&NoPlatform, &config, inputs.clone()),
+        dir.path(),
+        true,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("served on react: {e}"));
+    let ignored: Vec<&str> = built.ignored.iter().map(|k| k.key.as_str()).collect();
+    assert_eq!(ignored, ["context (automations)"]);
 }
 
 /// [`NoPlatform`] whose `read_only_connector` gives a read-only connector for

@@ -35,17 +35,6 @@ pub enum ConfigError {
     MissingLlmConfig,
     /// The `timezone:` value is not a valid IANA timezone name.
     InvalidTimezone(String),
-    /// An `.agentic.yml` key the react runtime does not honor yet. Refused at
-    /// build time rather than silently ignored, so a config that relied on it
-    /// never runs with it missing.
-    ReactUnsupported {
-        /// The key, as written in the YAML (`states.solving.instructions`).
-        key: String,
-        /// Why react cannot honor it, where the key alone does not say:
-        /// `context (automations)` (react cannot run an automation as an
-        /// answer, and the FSM can).
-        reason: Option<String>,
-    },
 }
 
 impl std::fmt::Display for ConfigError {
@@ -85,25 +74,8 @@ impl std::fmt::Display for ConfigError {
                 "invalid timezone '{tz}': expected an IANA timezone name such as \
                  'America/Los_Angeles' or 'UTC'"
             ),
-            ConfigError::ReactUnsupported { key, reason } => {
-                react_unsupported(f, key, reason.as_deref())
-            }
         }
     }
-}
-
-/// [`ConfigError::ReactUnsupported`]'s text, with the reason after the key
-/// when there is one.
-fn react_unsupported(
-    f: &mut std::fmt::Formatter<'_>,
-    key: &str,
-    reason: Option<&str>,
-) -> std::fmt::Result {
-    write!(f, "runtime: react does not support `{key}` yet")?;
-    if let Some(reason) = reason {
-        write!(f, ": {reason}")?;
-    }
-    write!(f, "; remove it or use runtime: fsm")
 }
 
 impl std::error::Error for ConfigError {}

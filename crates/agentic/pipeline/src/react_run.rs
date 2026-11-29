@@ -32,7 +32,8 @@ use tokio_util::sync::CancellationToken;
 use crate::headless::{CLARIFYING_QUESTION_PREFIX, EventDestination, HeadlessError};
 use crate::platform::PlatformContext;
 use crate::react_config::{
-    default_connector, dynamic_hint, engine_config, refuse_automations, refuse_unsupported,
+    IgnoredKey, default_connector, dynamic_hint, engine_config, ignored_keys, on_anthropic,
+    warn_ignored,
 };
 
 /// Everything one react analytics question runs on.
@@ -55,6 +56,10 @@ pub(crate) struct ReactRun {
     /// with its engine's client: [`Self::with_memory`] adds the requester's
     /// notes. The model is still sent them.
     pub trace: agentic_llm::TraceRedaction,
+    /// The agent's keys this run ignores ([`ignored_keys`]), already logged
+    /// by the build; a served start records them on the run's metadata
+    /// (`react_served::start`).
+    pub ignored: Vec<IgnoredKey>,
 }
 
 impl ReactRun {
@@ -123,7 +128,8 @@ pub(crate) struct HeadlessReact {
     pub can_ask: bool,
     /// An agent the react build would refuse runs on the FSM instead
     /// ([`preflight`]), as a served chat does. Under the flag only: the
-    /// harness asked for react and reports its refusal.
+    /// harness asked for react and reports its refusal. A key react ignores
+    /// is no refusal: the agent runs on react without it.
     pub falls_back: bool,
 }
 
@@ -157,25 +163,23 @@ pub(crate) async fn picks_react(
     })
 }
 
-/// The refusals a react build makes before any model work: a key react does
-/// not honor, a `context:` that reaches automation files (outside a workspace
-/// preview, under `base_dir`), no database, or a database with no read-only
-/// path (or one whose login role the path refuses). The served pick runs the
-/// same function on the same context, so an agent it lets through never
+/// The refusals a react build makes before any model work: no database,
+/// `semantic_only` with no semantic model under `base_dir`
+/// ([`require_views`]), or a database with no read-only path (or one whose
+/// login role the path refuses). A key react does not honor is not refused:
+/// the build ignores it and logs it ([`ignored_keys`]). The served pick runs
+/// the same function on the same context, so an agent it lets through never
 /// fails here (`react_served::serves_react`).
 pub(crate) async fn preflight(
-    platform: &dyn PlatformContext,
     config: &AgentConfig,
     ctx: &BuildContext,
     base_dir: &Path,
 ) -> Result<(), String> {
     let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
-    refuse_unsupported(config, ctx).map_err(fail)?;
-    let preview = crate::platform::preview::is_preview(platform);
-    refuse_automations(config, base_dir, preview).map_err(fail)?;
     if ctx.extra_connectors.is_empty() {
         return Err(fail(ConfigError::NoDatabases));
     }
+    require_views(config, base_dir)?;
     require_read_only(ctx)?;
     require_read_only_ready(ctx).await
 }
@@ -205,7 +209,7 @@ pub(crate) async fn build_react_run_for(
     base_dir: &Path,
     can_ask: bool,
 ) -> Result<ReactRun, String> {
-    preflight(platform, config, &ctx, base_dir).await?;
+    preflight(config, &ctx, base_dir).await?;
     build_react_run_checked(platform, config, ctx, base_dir, can_ask).await
 }
 
@@ -221,13 +225,10 @@ pub(crate) async fn build_react_run_checked(
 ) -> Result<ReactRun, String> {
     let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
     fill_workspace_id(platform, &mut ctx);
+    let (ignored, advisor) = ignored_and_advisor(platform, config, &ctx, base_dir);
     let catalog = load_catalog(config, &ctx, base_dir).map_err(fail)?;
     if config.semantic_only && catalog.is_none() {
-        return Err(
-            "semantic_only: true needs a semantic model, and this agent has no views; \
-             add views to its context or drop semantic_only"
-                .into(),
-        );
+        return Err(NO_VIEWS.into());
     }
     let files = WorkspaceFiles::load(base_dir, &config.context, ctx.domain_docs.as_deref())
         .map_err(|e| format!("failed to read the agent's context files: {e}"))?;
@@ -255,7 +256,7 @@ pub(crate) async fn build_react_run_checked(
         catalog,
         files: Arc::new(files),
         semantic_only: config.semantic_only,
-        advisor: config.llm.advisor.is_some(),
+        advisor,
         preagg: ctx.preagg,
         can_ask,
     });
@@ -267,7 +268,25 @@ pub(crate) async fn build_react_run_checked(
         after_done: None,
         span: tracing::Span::none(),
         trace,
+        ignored,
     })
+}
+
+/// The keys this build ignores ([`ignored_keys`]), logged once here
+/// ([`warn_ignored`]), and whether it declares the advisor: only where its
+/// provider runs it, since elsewhere `llm.advisor` is an ignored key and the
+/// prompt must not tell the model to call it.
+fn ignored_and_advisor(
+    platform: &dyn PlatformContext,
+    config: &AgentConfig,
+    ctx: &BuildContext,
+    base_dir: &Path,
+) -> (Vec<IgnoredKey>, bool) {
+    let preview = crate::platform::preview::is_preview(platform);
+    let ignored = ignored_keys(config, ctx, base_dir, preview);
+    warn_ignored(ctx.genai.agent_name.as_deref().unwrap_or(""), &ignored);
+    let advisor = config.llm.advisor.is_some() && on_anthropic(config, ctx);
+    (ignored, advisor)
 }
 
 /// `analytics` with the tools the platform's ports power, else unchanged:
@@ -303,6 +322,26 @@ fn fill_workspace_id(platform: &dyn PlatformContext, ctx: &mut BuildContext) {
     if ctx.genai.workspace_id.is_none() {
         let id = platform.workspace_id();
         ctx.genai.workspace_id = Some(id).filter(|id| !id.is_nil()).map(|id| id.to_string());
+    }
+}
+
+/// Why a `semantic_only` agent with no semantic model is refused.
+const NO_VIEWS: &str = "semantic_only: true needs a semantic model, and this agent has no \
+                        views; add views to its context or drop semantic_only";
+
+/// A `semantic_only` agent must reach a semantic file: with none, its query
+/// tool could answer nothing. Checked in [`preflight`], so under the flag an
+/// agent whose model lives in a vendor engine (`semantic_engine`, which react
+/// ignores) falls back to the FSM rather than failing. The rule is
+/// [`load_catalog`]'s `None` (no semantic file), read without compiling; a
+/// `context:` that does not resolve is left to the build to report.
+fn require_views(config: &AgentConfig, base_dir: &Path) -> Result<(), String> {
+    if !config.semantic_only {
+        return Ok(());
+    }
+    match config.resolve_context(base_dir) {
+        Ok(resolved) if resolved.semantic_files.is_empty() => Err(NO_VIEWS.into()),
+        _ => Ok(()),
     }
 }
 

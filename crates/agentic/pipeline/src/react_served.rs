@@ -114,6 +114,7 @@ pub(crate) async fn start(
         }
         Ok(log) => {
             let built = build_served(platform, db, config, inputs, base_dir).await;
+            record_ignored(db, &run_id, &built).await;
             let built = with_archive(platform, built, &run_id);
             let built = observed(platform, built, &owner, &question);
             if crate::react_resume::continues(&log) {
@@ -161,6 +162,20 @@ pub(crate) async fn read_only_inputs(
         }
     }
     inputs
+}
+
+/// Records the keys the built run ignores on its row, beside its `runtime`
+/// stamp (`react_config::ignored_patch`: `ignored_keys`, each with its
+/// reason), so a caller can show that the agent ran without them. Best
+/// effort: a failed write is logged and the run goes on.
+async fn record_ignored(db: &DatabaseConnection, run_id: &str, built: &Result<ReactRun, String>) {
+    let Ok(run) = built else { return };
+    let Some(patch) = crate::react_config::ignored_patch(&run.ignored) else {
+        return;
+    };
+    if let Err(e) = agentic_runtime::crud::merge_run_metadata(db, run_id, patch).await {
+        tracing::warn!(run_id, error = %e, "react: ignored_keys stamp not written");
+    }
 }
 
 /// `built` storing its query results in the platform's archive, when it has

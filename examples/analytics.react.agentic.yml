@@ -2,12 +2,13 @@
 # parity cases in testing/parity.react.test.yml. Not meant for chat.
 #
 # It is analytics.agentic.yml with three changes: no `states:` block (react
-# refuses `states.<name>.max_retries` and every state's `thinking` except
+# ignores `states.<name>.max_retries` and every state's `thinking` except
 # `solving`'s), no automation glob in `context:` (react cannot run an
-# automation as an answer, so it refuses an agent whose context lists one;
-# the verified `.sql` files stay), and `runtime: react`. Keep it that way: a
-# unit test in crates/agentic/pipeline/src/react_config_tests.rs fails when
-# the two drift.
+# automation as an answer, so it ignores one; the verified `.sql` files
+# stay), and `runtime: react`. Both runtimes then run on keys each honors,
+# so a parity difference is the runtime's, not the config's. Keep it that
+# way: a unit test in crates/agentic/pipeline/src/react_config_tests.rs fails
+# when the two drift.
 llm:
   # A model this config.yml declares. `claude` is demo_project's name for it,
   # and this file was copied from there: here it failed at run time with

@@ -166,14 +166,13 @@ pub(crate) async fn serves_react(
 
 /// Why the react build would refuse the agent, or `None`: the build's own
 /// [`crate::react_run::preflight`], on the context the build would get
-/// ([`super::build_context`], with the thinking and model overrides). Not
-/// checked: `semantic_only` with no semantic model, a react-only key an FSM
-/// agent does not set.
+/// ([`super::build_context`], with the thinking and model overrides). A key
+/// react ignores is no reason: the agent is served without it
+/// (`react_config::ignored_keys`).
 pub(crate) async fn cannot_serve(check: ServeCheck<'_>) -> Option<String> {
     let inputs = super::read_only_inputs(check.platform, check.inputs.clone()).await;
     let ctx = super::build_context(check.platform, check.config, inputs);
-    let base_dir = check.base_dir;
-    crate::react_run::preflight(check.platform, check.config, &ctx, base_dir)
+    crate::react_run::preflight(check.config, &ctx, check.base_dir)
         .await
         .err()
 }

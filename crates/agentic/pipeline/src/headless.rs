@@ -305,9 +305,9 @@ async fn run_agentic_headless(
 
 /// Which runtime the run takes ([`react_run::picks_react`]), and the context
 /// built for it: the react connectors for a react run, the FSM's otherwise.
-/// Under the flag, an agent the react build would refuse (an unsupported key,
-/// automation files in its context, no database, no read-only path:
-/// [`react_run::preflight`]) runs on the FSM
+/// Under the flag, an agent the react build would refuse (no database,
+/// `semantic_only` with no views, no read-only path: [`react_run::preflight`];
+/// a key react ignores is no refusal) runs on the FSM
 /// with the FSM's connectors and the reason logged, as a served chat does
 /// (`react_served::serves_react`), so turning the flag on never breaks an
 /// agent react cannot serve yet.
@@ -324,7 +324,7 @@ async fn pick_runtime(
     let Some(fallible) = picked.filter(|p| p.falls_back) else {
         return (picked, ctx);
     };
-    match react_run::preflight(platform, config, &ctx, base_dir).await {
+    match react_run::preflight(config, &ctx, base_dir).await {
         Ok(()) => (Some(fallible), ctx),
         Err(why) => {
             tracing::info!(

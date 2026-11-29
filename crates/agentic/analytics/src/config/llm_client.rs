@@ -114,8 +114,9 @@ impl AgentConfig {
 
     /// The react loop's client: [`Self::solving_llm_client`] plus the
     /// `llm.advisor`, which only react declares (the FSM tool loop does not
-    /// resume a turn paused on the advisor). The react build refuses an
-    /// advisor on a vendor other than Anthropic before calling this.
+    /// resume a turn paused on the advisor). Only the Anthropic provider
+    /// declares it; on another vendor the react build lists `llm.advisor` as
+    /// an ignored key and leaves it out of the prompt.
     pub fn react_llm_client(&self, ctx: &BuildContext) -> LlmClient {
         let info = self.solving_model_info(ctx);
         let advisor = self.llm.advisor.as_ref().map(AdvisorYaml::to_config);

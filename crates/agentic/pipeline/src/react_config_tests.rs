@@ -1,6 +1,6 @@
 //! What a react build does with each `.agentic.yml` key: the keys it
-//! refuses, the ones it honors, and the freshness hint. No connector or model
-//! is reached: the refusal runs first.
+//! ignores (listed, logged, and the agent still served), the ones it honors,
+//! and the freshness hint. No model is called.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -11,83 +11,178 @@ use agentic_connector::{
 };
 use agentic_core::result::{CellValue, QueryResult, QueryRow};
 
+use crate::react_config::{IgnoredKey, ignored_keys};
 use crate::react_run::build_react_run;
 use crate::react_run::load_catalog;
 use crate::react_run::tests::{Five, NoBackstop, NoPlatform};
 
-fn refusal(yaml: &str) -> String {
+/// The keys a react run of `yaml` ignores, outside a preview, in a directory
+/// with no files.
+fn ignored(yaml: &str) -> Vec<String> {
     let config = AgentConfig::from_yaml(&format!("runtime: react\n{yaml}")).unwrap();
-    match crate::react_config::refuse_unsupported(&config, &BuildContext::default()) {
-        Err(e) => e.to_string(),
-        Ok(()) => panic!("expected a refusal for {yaml:?}"),
+    let dir = tempfile::tempdir().unwrap();
+    keys(&ignored_keys(
+        &config,
+        &BuildContext::default(),
+        dir.path(),
+        false,
+    ))
+}
+
+fn keys(ignored: &[IgnoredKey]) -> Vec<String> {
+    ignored.iter().map(|k| k.key.clone()).collect()
+}
+
+/// A context with one database react can serve.
+fn one_database() -> BuildContext {
+    BuildContext {
+        extra_connectors: HashMap::from([(
+            "wh".to_string(),
+            Arc::new(Five) as Arc<dyn DatabaseConnector>,
+        )]),
+        ..BuildContext::default()
     }
 }
 
-fn refusal_text(key: &str) -> String {
-    format!("runtime: react does not support `{key}` yet; remove it or use runtime: fsm")
+/// `yaml` built as a react run over [`one_database`] in `dir`: it must
+/// build, ignored keys or not.
+async fn built(yaml: &str, dir: &std::path::Path) -> crate::react_run::ReactRun {
+    let config = AgentConfig::from_yaml(&format!("runtime: react\n{yaml}")).unwrap();
+    match build_react_run(&NoPlatform, &config, one_database(), dir).await {
+        Ok(run) => run,
+        Err(e) => panic!("the build must serve {yaml:?}: {e}"),
+    }
 }
 
-/// A refused key stops the build before it touches a connector or a model:
-/// the context has no connector, which would otherwise fail first.
+/// A vendor engine is ignored, not refused: the build serves the agent on
+/// react (nothing in it reads the engine, which is never pinged), with the
+/// key listed and its reason.
 #[tokio::test]
-async fn build_refuses_semantic_engine() {
-    let yaml = "runtime: react\nsemantic_engine:\n  vendor: cube\n  base_url: http://x\n";
-    let config = AgentConfig::from_yaml(yaml).unwrap();
+async fn build_ignores_semantic_engine() {
     let dir = tempfile::tempdir().unwrap();
-    let Err(err) = build_react_run(&NoPlatform, &config, BuildContext::default(), dir.path()).await
-    else {
-        panic!("the build must refuse");
+    let run = built(
+        "semantic_engine:\n  vendor: cube\n  base_url: http://x\n",
+        dir.path(),
+    )
+    .await;
+    assert_eq!(keys(&run.ignored), ["semantic_engine"]);
+    assert!(
+        run.ignored[0].reason.contains("airlayer"),
+        "{:?}",
+        run.ignored
+    );
+}
+
+/// With a vendor engine and `semantic_only`, react has no views to query, so
+/// the build still refuses, as for any `semantic_only` agent with no views;
+/// the refusal is `preflight`'s, so under the flag the FSM takes the agent.
+#[tokio::test]
+async fn semantic_engine_with_semantic_only_and_no_views_still_refuses() {
+    let dir = tempfile::tempdir().unwrap();
+    let yaml = "runtime: react\nsemantic_only: true\nsemantic_engine:\n  vendor: cube\n  \
+                base_url: http://x\n";
+    let config = AgentConfig::from_yaml(yaml).unwrap();
+    let Err(err) = build_react_run(&NoPlatform, &config, one_database(), dir.path()).await else {
+        panic!("semantic_only with no views must refuse");
     };
-    assert!(err.contains(&refusal_text("semantic_engine")), "{err}");
+    assert!(
+        err.starts_with("semantic_only: true needs a semantic model"),
+        "{err}"
+    );
 }
 
-#[test]
-fn build_refuses_validation() {
-    let msg = refusal("validation: {}\n");
-    assert_eq!(msg, refusal_text("validation"));
+#[tokio::test]
+async fn build_ignores_validation() {
+    assert_eq!(ignored("validation: {}\n"), ["validation"]);
+    let dir = tempfile::tempdir().unwrap();
+    let run = built("validation: {}\n", dir.path()).await;
+    assert_eq!(keys(&run.ignored), ["validation"]);
 }
 
-#[test]
-fn build_refuses_state_instructions() {
-    let msg = refusal("states:\n  solving:\n    instructions: be terse\n");
-    assert_eq!(msg, refusal_text("states.solving.instructions"));
+/// A state's `instructions` are ignored, and really so: they never reach
+/// the react prompt, which takes the top-level `instructions` alone.
+#[tokio::test]
+async fn build_ignores_state_instructions_and_keeps_them_out_of_the_prompt() {
+    let yaml = "instructions: top-level rule\nstates:\n  solving:\n    \
+                instructions: per-state secret rule\n";
+    assert_eq!(ignored(yaml), ["states.solving.instructions"]);
+    let dir = tempfile::tempdir().unwrap();
+    let run = built(yaml, dir.path()).await;
+    assert_eq!(keys(&run.ignored), ["states.solving.instructions"]);
+    assert!(run.system.contains("top-level rule"), "{}", run.system);
+    assert!(
+        !run.system.contains("per-state secret rule"),
+        "{}",
+        run.system
+    );
 }
 
 /// No state's `max_retries` reaches react (its loop has its own budgets),
 /// `solving`'s included.
 #[test]
-fn build_refuses_state_max_retries() {
+fn build_ignores_state_max_retries() {
     for state in ["solving", "clarifying"] {
-        let msg = refusal(&format!("states:\n  {state}:\n    max_retries: 3\n"));
-        assert_eq!(msg, refusal_text(&format!("states.{state}.max_retries")));
+        let found = ignored(&format!("states:\n  {state}:\n    max_retries: 3\n"));
+        assert_eq!(found, [format!("states.{state}.max_retries")]);
     }
 }
 
 /// The react loop is the `solving` client alone, so another state's
-/// `model` or `thinking` would be ignored: refused, naming the key.
+/// `model` or `thinking` is ignored, naming the key.
 #[test]
-fn build_refuses_model_and_thinking_on_a_state_other_than_solving() {
-    let msg = refusal("states:\n  clarifying:\n    model: cheap\n");
-    assert_eq!(msg, refusal_text("states.clarifying.model"));
-    let msg = refusal("states:\n  interpreting:\n    thinking: disabled\n");
-    assert_eq!(msg, refusal_text("states.interpreting.thinking"));
-    // Sorted state names, then the key order: the same key every time.
-    let msg = refusal(
+fn build_ignores_model_and_thinking_on_a_state_other_than_solving() {
+    assert_eq!(
+        ignored("states:\n  clarifying:\n    model: cheap\n"),
+        ["states.clarifying.model"]
+    );
+    assert_eq!(
+        ignored("states:\n  interpreting:\n    thinking: disabled\n"),
+        ["states.interpreting.thinking"]
+    );
+    // Sorted state names, then the key order: the same list every time.
+    let found = ignored(
         "states:\n  solving:\n    max_retries: 2\n  clarifying:\n    thinking: disabled\n    \
          model: cheap\n",
     );
-    assert_eq!(msg, refusal_text("states.clarifying.thinking"));
+    assert_eq!(
+        found,
+        [
+            "states.clarifying.thinking",
+            "states.clarifying.model",
+            "states.solving.max_retries",
+        ]
+    );
+}
+
+/// Every ignored key in one agent: the build serves it on react with all of
+/// them listed, and the served metadata patch carries each with its reason.
+#[tokio::test]
+async fn an_agent_with_every_ignored_key_is_served_with_them_listed() {
+    let yaml = "validation: {}\nsemantic_engine:\n  vendor: cube\n  base_url: http://x\n\
+                llm:\n  vendor: openai\n  model: m\n  max_tokens: 900\n  advisor:\n    \
+                model: a\nstates:\n  solving:\n    instructions: x\n";
+    let dir = tempfile::tempdir().unwrap();
+    let run = built(yaml, dir.path()).await;
+    let expected = [
+        "semantic_engine",
+        "validation",
+        "llm.max_tokens",
+        "llm.advisor",
+        "states.solving.instructions",
+    ];
+    assert_eq!(keys(&run.ignored), expected);
+    let patch = crate::react_config::ignored_patch(&run.ignored).unwrap();
+    let listed = patch["ignored_keys"].as_array().unwrap();
+    let listed: Vec<&str> = listed.iter().map(|k| k["key"].as_str().unwrap()).collect();
+    assert_eq!(listed, expected);
+    assert!(patch["ignored_keys"][0]["reason"].is_string(), "{patch}");
+    assert_eq!(crate::react_config::ignored_patch(&[]), None);
 }
 
 #[test]
 fn build_allows_state_model() {
-    let yaml =
-        "runtime: react\nstates:\n  solving:\n    model: some-model\n    thinking: disabled\n";
-    let config = AgentConfig::from_yaml(yaml).unwrap();
-    let ctx = BuildContext::default();
-    if let Err(e) = crate::react_config::refuse_unsupported(&config, &ctx) {
-        panic!("{e}");
-    }
+    let yaml = "states:\n  solving:\n    model: some-model\n    thinking: disabled\n";
+    assert!(ignored(yaml).is_empty());
 }
 
 /// A connector that answers the freshness probe with one date.
@@ -159,7 +254,7 @@ async fn freshness_hint_follows_the_date_hint() {
     assert_eq!(bare, "Today is 2026-03-10.");
 }
 
-/// Every BIRD react config parses and clears the refusal check; the
+/// Every BIRD react config parses and sets no key react ignores; the
 /// connectors the build also needs are the harness's, not this test's.
 #[test]
 fn bird_react_agents_build() {
@@ -174,20 +269,24 @@ fn bird_react_agents_build() {
         let yaml = std::fs::read_to_string(&path).unwrap();
         let config = AgentConfig::from_yaml(&yaml).unwrap_or_else(|e| panic!("{name}: {e}"));
         assert_eq!(config.runtime, AgentRuntime::React, "{name}");
-        crate::react_config::refuse_unsupported(&config, &BuildContext::default())
-            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        let found = ignored_keys(&config, &BuildContext::default(), &dir, false);
+        assert!(found.is_empty(), "{name}: {found:?}");
         seen += 1;
     }
     assert!(seen >= 4, "found {seen} BIRD react configs");
 }
 
+/// On a provider that applies no output cap, `llm.max_tokens` is ignored:
+/// listed, and the engine is given none.
 #[test]
-fn build_refuses_max_tokens_on_a_provider_that_ignores_it() {
+fn build_ignores_max_tokens_on_a_provider_that_has_no_cap() {
     for vendor in ["openai", "openai_compat"] {
-        let msg = refusal(&format!(
-            "llm:\n  vendor: {vendor}\n  model: m\n  max_tokens: 900\n"
-        ));
-        assert_eq!(msg, refusal_text("llm.max_tokens"), "{vendor}");
+        let yaml = format!("llm:\n  vendor: {vendor}\n  model: m\n  max_tokens: 900\n");
+        assert_eq!(ignored(&yaml), ["llm.max_tokens"], "{vendor}");
+        let config = AgentConfig::from_yaml(&yaml).unwrap();
+        let ctx = BuildContext::default();
+        let cfg = crate::react_config::engine_config(&config, &ctx, "Today is x.".into());
+        assert_eq!(cfg.max_tokens, None, "{vendor}");
     }
 }
 
@@ -196,18 +295,26 @@ fn build_honors_max_tokens_on_anthropic() {
     let yaml = "runtime: react\nllm:\n  vendor: anthropic\n  model: m\n  max_tokens: 900\n";
     let config = AgentConfig::from_yaml(yaml).unwrap();
     let ctx = BuildContext::default();
-    crate::react_config::refuse_unsupported(&config, &ctx).unwrap();
+    assert!(ignored("llm:\n  vendor: anthropic\n  model: m\n  max_tokens: 900\n").is_empty());
     let cfg = crate::react_config::engine_config(&config, &ctx, "Today is x.".into());
     assert_eq!(cfg.max_tokens, Some(900));
 }
 
-#[test]
-fn build_refuses_an_advisor_on_a_provider_that_has_none() {
+/// On a provider with no advisor, `llm.advisor` is ignored, and really so:
+/// the prompt never tells the model to call it and no nudge points at it.
+#[tokio::test]
+async fn build_ignores_an_advisor_on_a_provider_that_has_none() {
     for vendor in ["openai", "openai_compat"] {
-        let msg = refusal(&format!(
-            "llm:\n  vendor: {vendor}\n  model: m\n  advisor:\n    model: a\n"
-        ));
-        assert_eq!(msg, refusal_text("llm.advisor"), "{vendor}");
+        let yaml = format!("llm:\n  vendor: {vendor}\n  model: m\n  advisor:\n    model: a\n");
+        assert_eq!(ignored(&yaml), ["llm.advisor"], "{vendor}");
+        let dir = tempfile::tempdir().unwrap();
+        let run = built(&yaml, dir.path()).await;
+        assert!(
+            !run.system.contains("Call the advisor"),
+            "{vendor}: {}",
+            run.system
+        );
+        assert!(run.analytics.nudge.is_none(), "{vendor}");
     }
 }
 
@@ -217,10 +324,9 @@ fn build_refuses_an_advisor_on_a_provider_that_has_none() {
 fn build_honors_an_advisor_on_anthropic_with_defaults() {
     let yaml = "runtime: react\nllm:\n  vendor: anthropic\n  model: claude-sonnet-5-5\n  advisor:\n    model: claude-opus-5-5\n";
     let config = AgentConfig::from_yaml(yaml).unwrap();
+    let dir = tempfile::tempdir().unwrap();
     let ctx = BuildContext::default();
-    if let Err(e) = crate::react_config::refuse_unsupported(&config, &ctx) {
-        panic!("{e}");
-    }
+    assert!(ignored_keys(&config, &ctx, dir.path(), false).is_empty());
     let advisor = config.llm.advisor.as_ref().unwrap().to_config();
     assert_eq!(advisor.model, "claude-opus-5-5");
     assert_eq!(
@@ -343,29 +449,25 @@ const DEMO_FSM: &str = include_str!("../../../../examples/analytics.agentic.yml"
 const DEMO_REACT: &str = include_str!("../../../../examples/analytics.react.agentic.yml");
 
 /// The Demo workspace's react eval twin (the parity cases'
-/// `examples/testing/parity.react.test.yml` target) builds: react refuses
-/// none of its keys, and its `context:` globs, resolved in `examples/`,
-/// reach no automation file.
+/// `examples/testing/parity.react.test.yml` target) sets no key react
+/// ignores, and its `context:` globs, resolved in `examples/`, reach no
+/// automation file, so a parity run compares the runtimes on equal configs.
 #[test]
 fn the_demo_react_twin_is_accepted() {
     let config = AgentConfig::from_yaml(DEMO_REACT).unwrap();
     assert_eq!(config.runtime, AgentRuntime::React);
     let ctx = BuildContext::default();
-    if let Err(e) = crate::react_config::refuse_unsupported(&config, &ctx) {
-        panic!("{e}");
-    }
     let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
     // The check passes a context that does not resolve, so prove this one does.
     let resolved = config.resolve_context(&examples).unwrap();
     assert!(!resolved.semantic_files.is_empty(), "examples/ not found");
-    if let Err(e) = crate::react_config::refuse_automations(&config, &examples, false) {
-        panic!("{e}");
-    }
+    let found = ignored_keys(&config, &ctx, &examples, false);
+    assert!(found.is_empty(), "{found:?}");
 }
 
-/// The twin is the FSM agent minus its `states:` block (react refuses those
-/// keys) and its automation glob (react refuses automations in `context:`),
-/// plus `runtime: react`, below a header comment. Any other drift would make
+/// The twin is the FSM agent minus its `states:` block (react ignores those
+/// keys) and its automation glob (react cannot run an automation as an
+/// answer), plus `runtime: react`, below a header comment. Any other drift would make
 /// a parity difference the config's, not the runtime's.
 #[test]
 fn the_demo_react_twin_differs_from_the_fsm_agent_only_by_runtime() {
@@ -394,9 +496,10 @@ fn the_demo_react_twin_differs_from_the_fsm_agent_only_by_runtime() {
     assert!(!fsm.iter().any(|l| l.starts_with("runtime:")));
 }
 
-/// `refuse_automations` on `context` resolved in a directory holding
-/// `files`, outside a workspace preview unless `preview`.
-fn automations(files: &[&str], context: &[&str], preview: bool) -> Result<(), String> {
+/// The automation entry [`ignored_keys`] lists for `context` resolved in a
+/// directory holding `files`, outside a workspace preview unless `preview`:
+/// its reason, or `None` when it lists none.
+fn automations(files: &[&str], context: &[&str], preview: bool) -> Option<String> {
     let dir = tempfile::tempdir().unwrap();
     for name in files {
         let body = match name.ends_with(".sql") {
@@ -411,51 +514,76 @@ fn automations(files: &[&str], context: &[&str], preview: bool) -> Result<(), St
         false => format!("context:\n{globs}"),
     };
     let config = AgentConfig::from_yaml(&format!("runtime: react\n{context}")).unwrap();
-    crate::react_config::refuse_automations(&config, dir.path(), preview).map_err(|e| e.to_string())
+    let found = ignored_keys(&config, &BuildContext::default(), dir.path(), preview);
+    found
+        .into_iter()
+        .find(|k| k.key == "context (automations)")
+        .map(|k| k.reason)
 }
 
-/// An automation the FSM could answer with is refused, naming the file and
+/// An automation the FSM could answer with is ignored, naming the file and
 /// why, whichever accepted extension it has.
 #[test]
-fn build_refuses_automation_files_in_context() {
+fn build_ignores_automation_files_in_context() {
     for name in [
         "weekly.automation.yml",
         "weekly.automation.yaml",
         "weekly.procedure.yml",
         "weekly.procedure.yaml",
     ] {
-        let msg = automations(&[name], &["./*"], false).expect_err(name);
-        assert!(msg.contains("`context (automations)`"), "{msg}");
+        let msg = automations(&[name], &["./*"], false).expect(name);
         assert!(
             msg.contains("cannot run an automation as an answer"),
             "{msg}"
         );
         assert!(msg.contains(name), "{msg}");
     }
-    let msg = automations(&["a.automation.yml", "b.procedure.yml"], &["./*"], false).unwrap_err();
+    let msg = automations(&["a.automation.yml", "b.procedure.yml"], &["./*"], false).unwrap();
     assert!(msg.contains("and 1 more"), "{msg}");
 }
 
+/// An agent whose context reaches an automation is served on react, and its
+/// file tools never offer the automation (`react::files`).
+#[tokio::test]
+async fn an_agent_with_automations_in_its_context_is_served_without_them() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("weekly.automation.yml"),
+        "name: x\ntasks: []\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("notes.md"), "store notes\n").unwrap();
+    let run = built("context:\n  - ./*\n", dir.path()).await;
+    assert_eq!(keys(&run.ignored), ["context (automations)"]);
+    assert!(run.system.contains("notes.md"), "{}", run.system);
+    assert!(
+        !run.system.contains("weekly.automation.yml"),
+        "{}",
+        run.system
+    );
+}
+
 /// Verified `.sql` files are the FSM's automation list too, but react runs
-/// them (`react::verified`), so they are not refused; nor is a plain `.sql`
+/// them (`react::verified`), so they are not listed; nor is a plain `.sql`
 /// example, or a context that reaches no automation at all (an automation
 /// beside it that no glob names included).
 #[test]
 fn build_allows_a_context_without_automation_files() {
     let files = ["count.sql", "weekly.automation.yml"];
-    assert_eq!(automations(&files, &["./*.sql"], false), Ok(()));
+    assert_eq!(automations(&files, &["./*.sql"], false), None);
     let files = ["orders.view.yml", "notes.md", "weekly.automation.yml"];
     assert_eq!(
         automations(&files, &["./*.view.yml", "./*.md"], false),
-        Ok(())
+        None
     );
-    assert_eq!(automations(&[], &[], false), Ok(()));
+    assert_eq!(automations(&[], &[], false), None);
 }
 
 /// In a workspace preview the FSM has no automation runner either
-/// (`platform::preview::automation_subrun_runner`), so react loses nothing.
+/// (`platform::preview::automation_subrun_runner`), so react loses nothing
+/// and lists nothing.
 #[test]
 fn build_allows_automation_files_in_a_workspace_preview() {
     let files = ["weekly.automation.yml"];
-    assert_eq!(automations(&files, &["./*"], true), Ok(()));
+    assert_eq!(automations(&files, &["./*"], true), None);
 }
