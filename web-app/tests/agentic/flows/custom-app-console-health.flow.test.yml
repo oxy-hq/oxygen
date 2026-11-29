@@ -286,6 +286,21 @@ cases:
           Do NOT look for a page rail to click — it is hidden at this width.
       - wait_for: "selector:[data-testid=apps-console-main][data-page=releases];timeout_ms=30000"
       - wait_for: "selector:[data-testid=apps-console-page-releases];timeout_ms=30000"
+      # The page wrapper above renders before any data: the timeline is its
+      # own fetch (`/releases?days=7`, ~420 ms in CI), drawn as an AdminAsync
+      # skeleton until it answers and renders. Gating on the wrapper alone let
+      # the asserts race the timeline's arrival, and on PR #4622's first run
+      # they lost: the wrapper resolved with the skeleton on screen (trace
+      # snapshot at +0 ms), `text "pulse-r1"` read false 40 ms later, and the
+      # release rows first appear in the trace's DOM snapshots ~90 ms after
+      # that — in time for the judge's screenshot, which listed r1..r4. (The
+      # response itself had answered just before the assert; what lost was the
+      # render of a large timeline, not the network.)
+      # So wait on the timeline's SETTLED state: the lanes and the release list
+      # render in one commit once the data is there, and the empty state is the
+      # other way it can settle (the asserts below then fail on what it says,
+      # not on a timeout).
+      - wait_for: "selector:[data-testid=admin-app-releases-lanes], [data-testid=admin-app-releases-empty];timeout_ms=30000"
 
     expect:
       - assert: "selector [data-testid=apps-console-page-releases] is visible"
@@ -294,8 +309,12 @@ cases:
       # to staging only and is NOT here — see the header. Full labels, because
       # `text "r4"` also matches "pulse-r4" and would pass for the wrong
       # reason, which is how the old `r5` claim survived next to a false one.
-      - assert: 'text "pulse-r4" is visible'
-      - assert: 'text "pulse-r1" is visible'
+      # Scoped to the release list for the same reason: a page-wide `text
+      # "pulse-r4"` is satisfied by the lifecycle card's "Production
+      # pulse-r4-…" line, which is a different fetch, so it passed while the
+      # timeline was still a skeleton.
+      - assert: 'selector [data-testid=admin-app-releases] ol :text("pulse-r4") is visible'
+      - assert: 'selector [data-testid=admin-app-releases] ol :text("pulse-r1") is visible'
 
       - judge: |
           This is the Releases page of the pulse-demo app console, showing
@@ -321,6 +340,14 @@ cases:
       - wait_for: "selector:[data-testid=apps-console-main][data-page=activity];timeout_ms=30000"
       - wait_for: "selector:[data-testid=apps-console-page-activity];timeout_ms=30000"
       - wait_for: "selector:[data-testid=admin-app-invocations];timeout_ms=30000"
+      # Same race as the release timeline's: `admin-app-invocations` is the
+      # panel's wrapper, drawn before its fetch answers (the filters sit in it,
+      # the rows are an AdminAsync below them). Until the data lands neither
+      # the summary nor the empty state exists, so `...-empty is not visible`
+      # passed vacuously and `...-summary is visible` raced the fetch. Wait for
+      # whichever of the two the settled panel draws, then let the asserts say
+      # which one it was.
+      - wait_for: "selector:[data-testid=admin-app-invocations-summary], [data-testid=admin-app-invocations-empty];timeout_ms=30000"
 
     expect:
       - assert: "selector [data-testid=admin-app-invocations] is visible"
