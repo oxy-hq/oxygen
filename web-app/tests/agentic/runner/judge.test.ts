@@ -123,3 +123,43 @@ describe("evaluateExpectations judge call", () => {
     expect(results[0].rationale).toBe("judge API error 529: overloaded");
   });
 });
+
+describe("url matches assert", () => {
+  const claim = "url matches /threads/[0-9a-f-]{36}$";
+  const atUrl = (url: string) => ({ url: () => url }) as unknown as Page;
+  const opts = { apiKey: "test", model: "claude-haiku-4-5-20251001" };
+
+  it("passes on a thread detail pathname under a workspace prefix", async () => {
+    const { results } = await evaluateExpectations(
+      atUrl(
+        "http://localhost:3000/local/workspaces/70787bb2-e11b-5488-b2c3-02e60d5fc7d3/threads/a72dfc54-9d23-4007-9bf4-72cdd0b947e5"
+      ),
+      [{ assert: claim }],
+      opts
+    );
+    expect(results[0].passed).toBe(true);
+    expect(results[0].evidence).toMatch(/threads\/a72dfc54/);
+  });
+
+  it("fails on the thread list, and tests the pathname, not the query string", async () => {
+    const { results } = await evaluateExpectations(
+      atUrl(
+        "http://localhost:3000/local/workspaces/x/threads?next=/threads/a72dfc54-9d23-4007-9bf4-72cdd0b947e5"
+      ),
+      [{ assert: claim }],
+      opts
+    );
+    expect(results[0].passed).toBe(false);
+    expect(results[0].evidence).toBe("pathname=/local/workspaces/x/threads");
+  });
+
+  it("fails, naming the error, on an invalid pattern", async () => {
+    const { results } = await evaluateExpectations(
+      atUrl("http://localhost:3000/threads/x"),
+      [{ assert: "url matches (" }],
+      opts
+    );
+    expect(results[0].passed).toBe(false);
+    expect(results[0].evidence).toMatch(/Invalid regular expression/);
+  });
+});

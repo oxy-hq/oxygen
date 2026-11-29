@@ -228,6 +228,10 @@ Only the six state-changing tools (`click`, `type`, `press_key`, `keyboard_type`
     Use this for non-inputs, e.g. asserting a shadcn `SelectTrigger` (a button)
     is no longer showing its placeholder.
   - `text "<text>" is visible`
+  - `url matches <regex>` — a RegExp source tested against the page's pathname
+    (no host, no query), e.g. `url matches /threads/[0-9a-f-]{36}$`. The judge
+    sees a screenshot and the body text, and the address bar is in neither, so
+    put every URL claim here, never in `judge:`.
   - `<description> is enabled` (for follow-up input, etc.)
   - `save button is not visible[;timeout_ms=<n>]` (waits for the IDE save
     button to hide; default 20s — a cold/loaded CI runner has been observed

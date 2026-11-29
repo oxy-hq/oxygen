@@ -159,6 +159,7 @@ Authoritative: `runner/judge.ts`.
 - assert: "selector <sel> has a non-empty value"   # inputValue(); controlled inputs
 - assert: "selector <sel> does not contain text \"<text>\""  # textContent(); non-inputs
 - assert: "text \"<exact text>\" is visible"
+- assert: "url matches <regex>"   # pathname only; the judge cannot see the URL
 - assert: "save button is not visible"        # IDE-specific helper, 5 s waitFor
 ```
 

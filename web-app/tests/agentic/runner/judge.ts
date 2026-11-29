@@ -88,6 +88,37 @@ async function evaluateAssert(page: Page, claim: string): Promise<ExpectResult> 
   }
 }
 
+// The page-level forms: what the page shows as text, and where it is. Kept
+// out of `runAssert` so that function stays under the complexity limits.
+async function runPageAssert(
+  page: Page,
+  claim: string
+): Promise<{ passed: boolean; evidence: string } | null> {
+  // The judge sees a viewport screenshot and the body text, and the address
+  // bar is in neither, so a claim about the URL can only be checked here. The
+  // pattern is a RegExp source tested against the pathname alone, so it holds
+  // under any OXY_PATH_PREFIX and host: `url matches /threads/[0-9a-f-]{36}$`.
+  const urlMatch = claim.match(/^url\s+matches\s+(.+)$/i);
+  if (urlMatch) {
+    const pattern = new RegExp(urlMatch[1].trim());
+    const pathname = new URL(page.url()).pathname;
+    return { passed: pattern.test(pathname), evidence: `pathname=${pathname}` };
+  }
+
+  const textVisibleMatch = claim.match(/^text\s+["'](.+)["']\s+(?:is\s+)?visible$/i);
+  if (textVisibleMatch) {
+    const text = textVisibleMatch[1];
+    const visible = await page
+      .getByText(text)
+      .first()
+      .isVisible()
+      .catch(() => false);
+    return { passed: visible, evidence: `text(${text})=${visible}` };
+  }
+
+  return null;
+}
+
 async function runAssert(
   page: Page,
   claim: string
@@ -168,16 +199,8 @@ async function runAssert(
     };
   }
 
-  const textVisibleMatch = claim.match(/^text\s+["'](.+)["']\s+(?:is\s+)?visible$/i);
-  if (textVisibleMatch) {
-    const text = textVisibleMatch[1];
-    const visible = await page
-      .getByText(text)
-      .first()
-      .isVisible()
-      .catch(() => false);
-    return { passed: visible, evidence: `text(${text})=${visible}` };
-  }
+  const pageMatch = await runPageAssert(page, claim);
+  if (pageMatch) return pageMatch;
 
   const enabledMatch = claim.match(/^(.+?)\s+is enabled$/i);
   if (enabledMatch) {

@@ -217,11 +217,16 @@ cases:
       - wait_for: network_idle
 
     expect:
+      # Structural claims are asserts: the judge sees a viewport screenshot
+      # and the body text, never the address bar.
+      - assert: "url matches /threads/[0-9a-f-]{36}$"
+      - assert: "text \"What were the total weekly sales by store?\" is visible"
+      - assert: "selector [data-testid=agent-response-text] is visible"
+      - assert: "selector [data-testid=message-input-stop-button] is not visible"
       - judge: |
-          The page is on a thread detail URL (/threads/<id>) with a past
-          conversation visible (at least one user message + one agent
-          response). The conversation is about weekly sales per store
-          (the question we submitted in the prelude).
+          The page shows a past conversation about weekly sales per store
+          (the question we submitted in the prelude) and the agent's
+          answer to it. No error banner.
 ```
 
 **Why this shape works:**
@@ -230,9 +235,11 @@ cases:
   first `act:` resolves to the same cache entry. Cold record happens
   once, replays free across both flows.
 - After the chat submit, the flow navigates to `/threads` (list) then
-  into `/threads/<id>` (detail). The judge claim covers both — naming
-  the question we asked makes the regression diagnostic ("the prelude
-  was cached, but the thread we opened isn't the one we just created").
+  into `/threads/<id>` (detail). The URL is an assert, because the
+  judge cannot see the address bar: it read the "Local / Thread"
+  breadcrumb and failed a correct page (2026-11-28). Naming the question
+  we asked makes the regression diagnostic ("the prelude was cached, but
+  the thread we opened isn't the one we just created").
 
 ---
 

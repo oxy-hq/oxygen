@@ -85,8 +85,30 @@ cases:
       # visible before there is an answer to see.
       - wait_for: "selector:[data-testid=agent-response-text];timeout_ms=60000"
 
+    # Everything structural is an assert. The judge failed this case twice
+    # (2026-11-28, #4598 and #4600) on a page that was correct: the body text
+    # held the question, a reasoning trace summarised as "5 LLM calls · 33.4s ·
+    # 3 steps", and the full answer. It failed for two reasons. The address bar
+    # is in neither the screenshot nor the page text, so it read the "Local /
+    # Thread" breadcrumb as the URL. And the viewport screenshot fell in the
+    # ~0.5s before the thread view scrolled to its end, while the chart was
+    # still loading, so it saw only the expanded trace and called it a live
+    # run. Visibility asserts ignore scroll position, so neither can recur.
     expect:
+      # On a thread detail URL, not the list.
+      - assert: "url matches /threads/[0-9a-f-]{36}$"
+      - assert: "selector [data-testid=thread-history-list] is not visible"
+      # The past conversation: the user's question and the agent's answer.
+      - assert: "text \"What were the total weekly sales by store?\" is visible"
+      - assert: "selector [data-testid=agent-response-text] is visible"
+      # Saved, not re-executing: no run is streaming into the thread.
+      - assert: "selector [data-testid=message-input-stop-button] is not visible"
       - judge: |
-          The page is on a thread detail URL (/threads/<id>) showing the past
-          conversation — at least one user message about weekly sales per
-          store plus one agent response. No error banner.
+          The page shows a past conversation about weekly sales per store: the
+          user's question and the agent's answer to it. No error banner.
+
+          The page text is authoritative for what the page holds; the
+          screenshot is one viewport and may show only its top. A "Reasoning
+          trace" panel with check-marked steps and a summary such as "5 LLM
+          calls · 33.4s · 3 steps" is the saved record of a finished run, not
+          a run in progress.
