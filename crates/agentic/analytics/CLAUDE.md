@@ -67,7 +67,9 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
   same over the host's `AnomalyStore` and that runner: it reads anomaly rows (numbers and
   member ids, scoped to the platform's workspace) and writes only to that store. It is
   offered only with both ports (`ReactAnalytics::with_anomalies`), because the FSM's
-  executor needs both.
+  executor needs both. Both port traits are defined in `oxy-airlayer-compat` (re-exported
+  here at `metric_tree_runner` / `anomaly_store`), so `oxy-metric-monitoring` implements
+  and drives them without depending on this crate.
 - **Layering.** Analytics knowledge stays here. `agentic-runtime` must not learn
   anything about analytics: a tool talks to the loop only through `ToolReply` and opaque
   `Artifact { event_type, payload }` rows, and never through an analytics type.

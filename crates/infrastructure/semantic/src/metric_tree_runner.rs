@@ -1,26 +1,26 @@
-//! Cross-crate hook for executing metric-tree queries against a real warehouse.
+//! Port for executing metric-tree queries against a real warehouse.
 //!
-//! The metric-tree ops in `oxy_airlayer_compat::engine::metric_tree_ops` (`explain`,
+//! The metric-tree ops in `crate::engine::metric_tree_ops` (`explain`,
 //! `opportunity`) compile airlayer `QueryRequest`s into SQL and need to run
-//! that SQL against an actual database. The analytics domain doesn't know
-//! how to reach Oxy's connector pool — that wiring lives in `oxy-app`
-//! (`OxyProjectContext::build_connector_for`). Mirror the `SubrunRunner`
-//! pattern: define a trait here, inject a concrete impl from
-//! `agentic-pipeline` / `oxy-app`.
+//! that SQL against an actual database. Nothing that consumes them (the
+//! analytics domain, metric monitoring, experiments, custom apps) knows how to
+//! reach Oxy's connector pool, so the trait lives here, beside the airlayer
+//! types it is written in, and the host injects the concrete impl
+//! (`oxy_workspace_runtime::metric_tree_runner::OxyMetricTreeRunner`) as a
+//! required value. It sits in this crate rather than in `agentic-analytics` so
+//! that the platform crates which drive it need no agentic dependency.
 //!
 //! Construction is async because building a connector talks to the
 //! configured warehouse (auth, dialect resolution); execution returns the
 //! synchronous `QueryExecutor` closure that airlayer's ops expect.
 
-use oxy_airlayer_compat::DatabaseConfig;
-use oxy_airlayer_compat::SemanticLayer;
-use oxy_airlayer_compat::engine::EngineError;
-use oxy_airlayer_compat::engine::metric_tree::MetricTree;
-use oxy_airlayer_compat::engine::metric_tree_ops::BenchmarkStatistic;
-use oxy_airlayer_compat::engine::metric_tree_ops::{
-    ExplainConfig, ExplainResult, OpportunityResult,
-};
-use oxy_airlayer_compat::engine::query::QueryFilter;
+use crate::DatabaseConfig;
+use crate::SemanticLayer;
+use crate::engine::EngineError;
+use crate::engine::metric_tree::MetricTree;
+use crate::engine::metric_tree_ops::BenchmarkStatistic;
+use crate::engine::metric_tree_ops::{ExplainConfig, ExplainResult, OpportunityResult};
+use crate::engine::query::QueryFilter;
 use std::sync::Arc;
 
 /// Run airlayer metric-tree ops against a real warehouse.
@@ -36,7 +36,8 @@ use std::sync::Arc;
 /// executor across an `.await` point. Pure ops (`sensitivity`, `predict`)
 /// operate on the in-memory tree and only need `load_layer`.
 ///
-/// Concrete impl: `OxyMetricTreeRunner` in `crates/app/src/agentic_wiring/`.
+/// Concrete impl: `OxyMetricTreeRunner` in `oxy-workspace-runtime`.
+///
 /// The benchmark statistic used when a caller names none.
 ///
 /// `P75` because it is the closest single value to the adaptive rule airlayer
@@ -57,7 +58,7 @@ pub trait MetricTreeRunner: Send + Sync {
     async fn list_databases(&self) -> Vec<DatabaseConfig>;
 
     /// Period-over-period root cause analysis. The implementor builds the
-    /// `QueryExecutor` and runs `oxy_airlayer_compat::engine::metric_tree_ops::explain` inside `spawn_blocking`.
+    /// `QueryExecutor` and runs `crate::engine::metric_tree_ops::explain` inside `spawn_blocking`.
     ///
     /// `filters` are base equals-filters applied to every query the explain
     /// issues — used to scope a per-segment anomaly (e.g. one restaurant) so
@@ -142,7 +143,7 @@ pub trait MetricTreeRunner: Send + Sync {
     /// reconciliation. Defaults to unsupported so existing runners need no change.
     async fn run_query_scalar(
         &self,
-        request: oxy_airlayer_compat::engine::query::QueryRequest,
+        request: crate::engine::query::QueryRequest,
     ) -> Result<f64, MetricTreeRunnerError> {
         let _ = request;
         Err(MetricTreeRunnerError::Op(
@@ -159,7 +160,7 @@ pub trait MetricTreeRunner: Send + Sync {
     /// change.
     async fn run_query_grouped(
         &self,
-        request: oxy_airlayer_compat::engine::query::QueryRequest,
+        request: crate::engine::query::QueryRequest,
         keys: Vec<String>,
     ) -> Result<Vec<(Vec<String>, f64)>, MetricTreeRunnerError> {
         let _ = (request, keys);
@@ -170,7 +171,7 @@ pub trait MetricTreeRunner: Send + Sync {
 }
 
 /// Failure modes for runner construction. Op-level errors come back as
-/// `oxy_airlayer_compat::engine::EngineError` from the executor itself.
+/// `crate::engine::EngineError` from the executor itself.
 #[derive(Debug)]
 pub enum MetricTreeRunnerError {
     LayerLoad(String),
@@ -202,6 +203,6 @@ pub async fn load_tree(
     runner: &Arc<dyn MetricTreeRunner>,
 ) -> Result<(SemanticLayer, MetricTree), MetricTreeRunnerError> {
     let layer = runner.load_layer().await?;
-    let tree = oxy_airlayer_compat::engine::metric_tree::MetricTree::build(&layer);
+    let tree = crate::engine::metric_tree::MetricTree::build(&layer);
     Ok((layer, tree))
 }

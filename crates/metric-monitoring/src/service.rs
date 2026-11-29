@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use agentic_analytics::{MetricTreeRunner, MetricTreeRunnerError};
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use oxy_airlayer_compat::{MetricTreeRunner, MetricTreeRunnerError};
 use tracing::Instrument;
 
 #[cfg(test)]

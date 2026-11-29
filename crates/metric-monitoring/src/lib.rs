@@ -37,7 +37,7 @@
 //!   that produced them. Persistence lives in the host (`oxy-app`), so the
 //!   service doesn't take a database handle.
 //!
-//! [`MetricTreeRunner`]: agentic_analytics::MetricTreeRunner
+//! [`MetricTreeRunner`]: oxy_airlayer_compat::MetricTreeRunner
 
 pub mod config;
 pub mod detect;

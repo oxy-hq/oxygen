@@ -33,10 +33,10 @@ use crate::metric_tree_groups::{SkipKind, SkippedGroup};
 pub const OPPORTUNITY_MIN_SUPPORT: usize = 1;
 
 /// Serde hook for the optional `statistic` request field. The default lives
-/// in `agentic-analytics` beside the trait, so the HTTP surface and the agent
+/// in `oxy-airlayer-compat` beside the trait, so the HTTP surface and the agent
 /// tool cannot drift apart on what "unspecified" means.
 fn default_benchmark_statistic() -> BenchmarkStatistic {
-    agentic_analytics::metric_tree_runner::DEFAULT_BENCHMARK_STATISTIC
+    oxy_airlayer_compat::metric_tree_runner::DEFAULT_BENCHMARK_STATISTIC
 }
 
 #[derive(Debug, Deserialize)]
@@ -149,7 +149,7 @@ pub struct OpportunityRequest {
     pub period: (String, String),
     /// Which statistic over the peer segments sets the benchmark:
     /// `median` | `p75` | `best_peer`. Omitted means
-    /// [`agentic_analytics::metric_tree_runner::DEFAULT_BENCHMARK_STATISTIC`].
+    /// [`oxy_airlayer_compat::metric_tree_runner::DEFAULT_BENCHMARK_STATISTIC`].
     ///
     /// The caller's choice rather than the engine's: airlayer deleted the
     /// adaptive rule that used to make it (best segment for a thin dimension,

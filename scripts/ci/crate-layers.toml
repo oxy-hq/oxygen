@@ -150,7 +150,6 @@ allowed = [
   "oxy-api-workspace-health -> oxy-workspace-runtime",
   "oxy-api-workspaces -> oxy-workspace-runtime",
   "oxy-api-world-model -> oxy-workspace-runtime",
-  "oxy-metric-monitoring -> agentic-analytics",
   "oxy-preagg -> agentic-automation",
   "oxy-semantic -> oxy-airlayer-compat",
   "oxy-test-utils -> migration",

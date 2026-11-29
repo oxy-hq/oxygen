@@ -7,7 +7,9 @@
 #[doc(hidden)]
 pub mod airlayer_compat;
 pub mod anomaly_period;
-pub mod anomaly_store;
+/// The anomaly-store port, owned by `oxy-airlayer-compat` so its platform
+/// implementor needs no agentic dependency. Re-exported at its old path.
+pub use oxy_airlayer_compat::anomaly_store;
 pub mod brief;
 mod catalog;
 pub mod config;
@@ -17,7 +19,9 @@ mod events;
 pub mod extension;
 mod llm;
 pub mod metric_sink;
-pub mod metric_tree_runner;
+/// The metric-tree runner port, owned by `oxy-airlayer-compat` (see
+/// [`anomaly_store`]). Re-exported at its old path.
+pub use oxy_airlayer_compat::metric_tree_runner;
 pub mod pipeline;
 mod preagg_exec;
 pub mod react;

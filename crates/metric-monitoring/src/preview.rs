@@ -18,8 +18,8 @@
 
 use std::sync::Arc;
 
-use agentic_analytics::MetricTreeRunner;
 use chrono::{DateTime, Utc};
+use oxy_airlayer_compat::MetricTreeRunner;
 use serde::{Deserialize, Serialize};
 use tracing::Instrument;
 

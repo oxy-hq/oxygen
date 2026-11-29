@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use agentic_analytics::anomaly_store::{
-    AnomalyFilter, AnomalyRecord, AnomalyStoreError, DetectAndUpsertResult, DetectRequest,
-};
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, NaiveTime, TimeZone, Utc};
 use entity::metric_anomalies::{self, Entity as AnomaliesEntity};
+use oxy_airlayer_compat::anomaly_store::{
+    AnomalyFilter, AnomalyRecord, AnomalyStoreError, DetectAndUpsertResult, DetectRequest,
+};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
@@ -255,7 +255,7 @@ fn to_record(m: &metric_anomalies::Model) -> AnomalyRecord {
 }
 
 #[async_trait::async_trait]
-impl agentic_analytics::anomaly_store::AnomalyStore for OxyAnomalyStore {
+impl oxy_airlayer_compat::anomaly_store::AnomalyStore for OxyAnomalyStore {
     async fn list(
         &self,
         workspace_id: Uuid,

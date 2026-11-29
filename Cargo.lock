@@ -9360,8 +9360,10 @@ name = "oxy-airlayer-compat"
 version = "0.5.162"
 dependencies = [
  "airlayer",
+ "async-trait",
  "lru 0.19.2",
  "serde",
+ "serde_json",
  "serde_yaml",
  "thiserror 2.0.21",
  "tracing",
@@ -10917,7 +10919,6 @@ dependencies = [
 name = "oxy-metric-monitoring"
 version = "0.5.162"
 dependencies = [
- "agentic-analytics",
  "agentic-core",
  "agentic-runtime",
  "async-trait",

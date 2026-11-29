@@ -8,7 +8,6 @@ edition.workspace = true
 authors.workspace = true
 
 [dependencies]
-agentic-analytics = { workspace = true }
 agentic-core = { workspace = true }      # `TaskSpec`: the delivery task's spec
 agentic-runtime = { workspace = true }   # the delivery task's run row and queue row (`notify::enqueue`)
 async-trait = { workspace = true }
@@ -18,7 +17,7 @@ augurs-mstl = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 chrono-tz = { workspace = true }
 entity = { workspace = true }
-oxy-airlayer-compat = { workspace = true }
+oxy-airlayer-compat = { workspace = true }   # the `MetricTreeRunner` and `AnomalyStore` ports, and airlayer
 oxy-shared = { workspace = true }   # `duration_opt`, the freshness format
 sea-orm = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

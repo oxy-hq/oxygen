@@ -1,7 +1,7 @@
 use super::*;
 use crate::config::{Direction, Sensitivity};
-use agentic_analytics::MetricTreeRunnerError;
 use chrono::{NaiveDate, TimeZone};
+use oxy_airlayer_compat::MetricTreeRunnerError;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 type Rows = Vec<(String, f64)>;
