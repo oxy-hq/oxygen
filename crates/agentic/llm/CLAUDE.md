@@ -86,8 +86,14 @@ the OpenTelemetry GenAI conventions (`otel.name = "chat <model>"`,
 upstream rename is a deliberate edit here.
 
 - Prompt/completion content (`gen_ai.input.messages`, `gen_ai.system_instructions`,
-  `gen_ai.output.messages`) is **always** recorded, tool-call arguments and tool
-  results included, capped at 64 KB per attribute. The true output size and any
+  `gen_ai.output.messages`) is recorded, tool-call arguments and tool
+  results included, capped at 64 KB per attribute, **except what the caller marks on
+  `GenAiContext::redact`** (`genai::TraceRedaction`). A marked text is recorded as its
+  marker (a react run's memory notes as `[memory notes omitted: N]`), a named tool's
+  arguments as `[omitted]` (`remember` / `forget`), and after `omit_all` (the memory
+  merge) no content at all. The model is sent everything. A new recording site
+  (an `inference_span` / `observe` caller, an event like the engine's `llm.output`)
+  must go through it, or it undoes that privacy rule. The true output size and any
   tool calls past the budget are separate fields (`oxy.gen_ai.output.bytes`,
   `oxy.gen_ai.output.tool_calls_dropped`) — never a marker inside the capped
   attribute, which the cap would cut away. A failed call also records the

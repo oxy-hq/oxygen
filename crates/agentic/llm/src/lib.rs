@@ -22,7 +22,7 @@ pub use constants::DEFAULT_MODEL;
 pub mod genai;
 pub mod pricing;
 pub mod retry;
-pub use genai::GenAiContext;
+pub use genai::{GenAiContext, TraceRedaction};
 
 mod error;
 pub use error::LlmError;

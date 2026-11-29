@@ -192,6 +192,8 @@ pub(crate) fn react_run_for(
         system: analytics.toolset.system_prompt.clone(),
         analytics,
         after_done: None,
+        span: tracing::Span::none(),
+        trace: Default::default(),
     }
 }
 

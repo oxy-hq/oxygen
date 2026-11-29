@@ -46,4 +46,6 @@ mod rollup_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod usage_tests;
+#[cfg(test)]
 mod verified_tests;

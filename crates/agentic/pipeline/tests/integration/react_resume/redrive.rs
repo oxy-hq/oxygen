@@ -71,6 +71,11 @@ async fn assert_continued(db: &DatabaseConnection, run_id: &str, host: &Host) {
     );
     assert_eq!(run.metadata.unwrap()["runtime"], "react");
     assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
+    let sink_reads = host.sink_reads.load(Ordering::SeqCst);
+    assert!(
+        sink_reads > 0,
+        "react asks for the metric sink, as the fsm does"
+    );
     let seen = host.seen();
     assert_eq!(seen.len(), 1, "one model call, after the pending query");
     let t = &seen[0];

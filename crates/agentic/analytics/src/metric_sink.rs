@@ -14,15 +14,18 @@
 //!   context (`oxy_observability::current_trace_id`). The analytics
 //!   solver calls this while the `analytics.tool_call` span is
 //!   entered, so `Span::current()` points at a span whose parent chain
-//!   reaches `analytics.run`.
+//!   reaches `analytics.run`. The react runtime's `query` tool
+//!   (`react::tools::UsageRecorder`) calls it inside the loop that
+//!   `agentic-pipeline` drives under its own `analytics.run` root.
 //! - Errors must be logged and swallowed, not propagated, so metrics
 //!   failures never break a run.
 
 use std::sync::Arc;
 
 /// Shared handle passed to the [`AnalyticsSolver`] and
-/// [`AnalyticsFanoutWorker`] so every connector execution can record
-/// which measures and dimensions were touched.
+/// [`AnalyticsFanoutWorker`] (and attached to a react run's
+/// `UsageRecorder`) so every connector execution can record which
+/// measures and dimensions were touched.
 ///
 /// [`AnalyticsSolver`]: crate::solver
 /// [`AnalyticsFanoutWorker`]: crate::solver

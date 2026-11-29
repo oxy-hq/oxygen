@@ -383,3 +383,58 @@ async fn without_rollups_nothing_changes() {
     assert!(!reply.text.contains("rollup"), "{}", reply.text);
     assert_eq!(db.seen().len(), 1);
 }
+
+/// Metric usage on the rollup tier: one record per query whichever tier
+/// answered, with the warehouse SQL, as the FSM records `warehouse_sql`.
+mod usage {
+    use super::super::usage_tests::{AGENT, QUESTION, recorded};
+    use super::*;
+
+    #[tokio::test]
+    async fn a_rollup_answer_records_once_with_the_warehouse_sql() {
+        let scratch = Scratch::built_from(ORDERS_V1);
+        let (db, reader) = (Fake::new(3), Reader::new(false));
+        let (t, sink) = recorded(tool(&db, ORDERS_V1, rollups(&scratch, &reader)));
+        let reply = call(&t, covered()).await;
+        assert!(is_preagg(&reply), "{}", reply.text);
+        let records = sink.records();
+        assert_eq!(records.len(), 1, "{records:?}");
+        let r = &records[0];
+        assert_eq!(
+            (r.agent_id.as_str(), r.question.as_str()),
+            (AGENT, QUESTION)
+        );
+        assert_eq!(r.measures, vec!["orders.total_amount".to_string()]);
+        // The time dimension is not a dimension here, as on the FSM.
+        assert_eq!(r.dimensions, vec!["orders.status".to_string()]);
+        assert_eq!(r.sql, reply.value["sql"].as_str().unwrap());
+        assert!(!r.sql.contains("read_parquet"), "{}", r.sql);
+    }
+
+    /// A rollup that will not read and a warehouse that answers is still one
+    /// query, so one record.
+    #[tokio::test]
+    async fn a_warehouse_fallback_records_once() {
+        let scratch = Scratch::built_from(ORDERS_V1);
+        let (db, reader) = (Fake::new(3), Reader::new(true));
+        let (t, sink) = recorded(tool(&db, ORDERS_V1, rollups(&scratch, &reader)));
+        let reply = call(&t, covered()).await;
+        assert!(!is_preagg(&reply));
+        assert_eq!((reader.reads(), db.seen().len()), (1, 1));
+        let records = sink.records();
+        assert_eq!(records.len(), 1, "{records:?}");
+        assert_eq!(records[0].sql, reply.value["sql"].as_str().unwrap());
+    }
+
+    /// A `verified` query is not a semantic-layer solution: no record.
+    #[tokio::test]
+    async fn a_verified_query_records_nothing() {
+        let scratch = Scratch::built_from(ORDERS_V1);
+        let (db, reader) = (Fake::new(3), Reader::new(false));
+        let t = tool_with(&db, ORDERS_V1, rollups(&scratch, &reader), by_status());
+        let (t, sink) = recorded(t);
+        call(&t, json!({"verified": "example_sql/by_status.sql"})).await;
+        assert_eq!(db.seen().len(), 1);
+        assert!(sink.records().is_empty(), "{:?}", sink.records());
+    }
+}

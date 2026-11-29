@@ -134,8 +134,11 @@ impl DatabaseConnector for Writable {
 /// One process's platform: the agent (`agent`: [`REACT_AGENT`] unless a test
 /// says otherwise), the org's `react_runtime` flag, and the scripted engine every react build
 /// on it gets. `engines_built` counts react builds; `fsm_params` counts the
-/// FSM's pipeline params being assembled (the one caller of `metric_sink`
-/// on a resume).
+/// FSM's pipeline params being assembled: its `anomaly_store` reads. A served
+/// react run reads `metric_sink` too (`react_served::observed`), so that port
+/// no longer tells the runtimes apart; react reads `anomaly_store` only beside
+/// a metric-tree runner, which this host has none of. `sink_reads` counts
+/// `metric_sink` reads, which every served run makes, on either runtime.
 pub(super) struct Host {
     pub dir: tempfile::TempDir,
     pub flag: bool,
@@ -154,6 +157,7 @@ pub(super) struct Host {
     pub script: Script,
     pub engines_built: AtomicUsize,
     pub fsm_params: AtomicUsize,
+    pub sink_reads: AtomicUsize,
 }
 
 /// The agent a react run starts on: it opts in, over one read-only warehouse.
@@ -179,6 +183,7 @@ impl Host {
             },
             engines_built: AtomicUsize::new(0),
             fsm_params: AtomicUsize::new(0),
+            sink_reads: AtomicUsize::new(0),
         }
     }
 
@@ -256,8 +261,13 @@ impl agentic_pipeline::platform::ProjectContext for Host {
         Some(Box::new(self.script.clone()))
     }
 
-    fn metric_sink(&self) -> Option<agentic_analytics::SharedMetricSink> {
+    fn anomaly_store(&self) -> Option<Arc<dyn agentic_analytics::anomaly_store::AnomalyStore>> {
         self.fsm_params.fetch_add(1, Ordering::SeqCst);
+        None
+    }
+
+    fn metric_sink(&self) -> Option<agentic_analytics::SharedMetricSink> {
+        self.sink_reads.fetch_add(1, Ordering::SeqCst);
         None
     }
 }

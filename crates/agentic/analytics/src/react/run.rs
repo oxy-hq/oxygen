@@ -17,7 +17,7 @@ use super::files::WorkspaceFiles;
 use super::prompt::{ADVISOR_NUDGE, PromptInput, system_prompt};
 use super::tools::{
     AnomalyPorts, AnomalyTool, ChartTool, MetricTreeTool, QueryDeps, QueryTool, ReadTool, Rollups,
-    SearchTool,
+    SearchTool, UsageRecorder,
 };
 use super::verified::VerifiedQueries;
 use crate::events::AnalyticsEvent;
@@ -59,6 +59,10 @@ pub struct ReactAnalytics {
     pub nudge: Option<Nudge>,
     /// With memory writes on ([`Self::with_memory`]): the reflection turn.
     pub reflect: Option<Reflect>,
+    /// Where `query` reports the measures and dimensions of each successful
+    /// semantic query. A served host attaches its metric sink here
+    /// ([`UsageRecorder::attach`]); unattached, nothing is recorded.
+    pub usage: Arc<UsageRecorder>,
 }
 
 /// Added with memory writes: the memory tools are in the toolset for the
@@ -110,17 +114,19 @@ impl ReactAnalytics {
             can_ask: inputs.can_ask,
         });
         let results = Arc::new(ResultStore::new());
+        let usage = Arc::new(UsageRecorder::default());
+        let query = QueryTool::new(QueryDeps {
+            connectors: inputs.databases,
+            catalog: inputs.catalog,
+            default_connector: inputs.default_connector,
+            semantic_only: inputs.semantic_only,
+            verified,
+            rollups: inputs.preagg.map(Rollups::new),
+        });
         let mut tools: Vec<Arc<dyn Tool>> = vec![
             Arc::new(SearchTool::new(inputs.files.clone())),
             Arc::new(ReadTool::new(inputs.files.clone())),
-            Arc::new(QueryTool::new(QueryDeps {
-                connectors: inputs.databases,
-                catalog: inputs.catalog,
-                default_connector: inputs.default_connector,
-                semantic_only: inputs.semantic_only,
-                verified,
-                rollups: inputs.preagg.map(Rollups::new),
-            })),
+            Arc::new(query.with_usage(usage.clone())),
             Arc::new(ChartTool::new(results.clone())),
         ];
         // No `Suspend` tool at all when no one can answer: a stray
@@ -145,6 +151,7 @@ impl ReactAnalytics {
                 text: ADVISOR_NUDGE.into(),
             }),
             reflect: None,
+            usage,
         }
     }
 

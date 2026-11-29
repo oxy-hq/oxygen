@@ -121,6 +121,11 @@ pub fn notes_section(notes: &[Note]) -> Option<String> {
     (listed > 0).then_some(out)
 }
 
+/// How many of `notes` the prompt's section lists (the caps cut the rest).
+pub fn notes_listed(notes: &[Note]) -> usize {
+    section(notes).1
+}
+
 /// Whether the prompt lists every one of `notes`, none cut by the caps.
 pub fn fits(notes: &[Note]) -> bool {
     section(notes).1 == notes.len()

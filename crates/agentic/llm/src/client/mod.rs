@@ -130,7 +130,8 @@ impl LlmClient {
             )
             .await
             .inspect_err(|e| genai::record_error(span, e))?;
-        Ok(genai::observe(span.clone(), started, stream))
+        let redact = self.genai.redact.clone();
+        Ok(genai::observe(span.clone(), started, stream, redact))
     }
 
     /// Build the message history for resuming after an `ask_user` suspension.

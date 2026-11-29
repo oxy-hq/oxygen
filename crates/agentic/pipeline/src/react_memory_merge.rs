@@ -45,6 +45,9 @@ pub(crate) async fn memory_engine(
         .resolve_model(config.llm.model_ref.as_deref(), config.llm.model.is_some())
         .await;
     ctx.genai.agent_name = Some(agent_ref.to_string());
+    // The merge's prompt and its `save_notes` call are the notes themselves,
+    // which are the requester's: its spans record none of the content.
+    ctx.genai.redact.omit_all();
     Ok(platform.react_engine().unwrap_or_else(|| {
         let cfg = EngineConfig {
             thinking: config.solving_thinking(&ctx),

@@ -87,6 +87,12 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
   only files the rebuild wrote. A raw `sql` or `verified` query must never reach it.
   The `is_preagg` flag on the row names the tier that answered, so a fallback to the
   warehouse reports `false`.
+- **Metric usage is recorded as on the FSM, and only where a host attaches a sink.**
+  `query` reports each successful semantic query's measures, dimensions and warehouse
+  SQL to `ReactAnalytics::usage` (`tools::UsageRecorder`). A served host attaches the
+  platform's `AnalyticsMetricSink` and runs the loop under an `analytics.run` root
+  (`agentic-pipeline::react_served::observed`); a headless run attaches none. Raw
+  `sql`, `verified` and failed queries record nothing, which is the FSM's rule.
 
 ## Rules
 

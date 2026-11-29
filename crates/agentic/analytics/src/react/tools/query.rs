@@ -26,6 +26,7 @@ use super::rollup::Rollups;
 use super::semantic::{
     SEMANTIC_SHAPE_HINT, compile_semantic, semantic_datasource, semantic_parameter,
 };
+use super::usage::{SemanticMembers, UsageRecorder, unattached};
 use crate::react::read_only::{Refusal, gate, sqlparser_dialect};
 use crate::react::render::render_table;
 use crate::react::verified::VerifiedQueries;
@@ -69,6 +70,9 @@ pub struct QueryDeps {
 
 pub struct QueryTool {
     deps: QueryDeps,
+    /// Where a successful semantic query reports its members
+    /// ([`super::usage`]); records nothing until a host attaches a sink.
+    usage: Arc<UsageRecorder>,
 }
 
 /// The statement to run and the provenance its `query_executed` row records.
@@ -86,6 +90,10 @@ struct Prepared {
     /// A rollup answered, not the warehouse: the row's `is_preagg`. `sql`
     /// stays the warehouse SQL either way, as on the FSM.
     from_rollup: bool,
+    /// A `semantic` query's measures and dimensions, which a success records
+    /// ([`super::usage`]). `None` for raw `sql` and `verified`, which the FSM
+    /// does not record either.
+    members: Option<SemanticMembers>,
 }
 
 impl Prepared {
@@ -109,7 +117,17 @@ impl Prepared {
 
 impl QueryTool {
     pub fn new(deps: QueryDeps) -> Self {
-        Self { deps }
+        Self {
+            deps,
+            usage: unattached(),
+        }
+    }
+
+    /// Reports each successful semantic query to `usage`, the recorder the
+    /// run's host attaches its metric sink to.
+    pub fn with_usage(mut self, usage: Arc<UsageRecorder>) -> Self {
+        self.usage = usage;
+        self
     }
 
     /// The connector a statement runs on. A semantic query's views' datasource,
@@ -210,6 +228,7 @@ impl QueryTool {
             datasource: q.database.clone(),
             request: None,
             from_rollup: false,
+            members: None,
         })
     }
 
@@ -237,6 +256,7 @@ impl QueryTool {
                 datasource: None,
                 request: None,
                 from_rollup: false,
+                members: None,
             }),
             (None, Some(v)) => {
                 let catalog = self
@@ -259,6 +279,10 @@ impl QueryTool {
                     datasource,
                     request: Some(request),
                     from_rollup: false,
+                    members: Some(SemanticMembers {
+                        measures: config.measures,
+                        dimensions: config.dimensions,
+                    }),
                 })
             }
             _ => Err(failure(&format!(
@@ -520,6 +544,11 @@ impl Tool for QueryTool {
         let duration_ms = start.elapsed().as_millis() as u64;
         Ok(match result {
             Ok(exec) => {
+                // Once per query, whichever tier answered, with the warehouse
+                // SQL: the FSM's record. A failed query records nothing.
+                if let Some(members) = &prepared.members {
+                    self.usage.record(members, &prepared.sql);
+                }
                 let truncated = exec.result.truncated;
                 let reply = success_reply(prepared, exec, duration_ms, limit, cx);
                 if let Some(id) = reply.value.get("result_id").and_then(Value::as_str) {

@@ -115,7 +115,8 @@ impl LlmEngine {
                 .await?;
             let f = fold::fold(stream, ev).await?;
             let ms = started.elapsed().as_millis() as u64;
-            super::trace::record_round(&f, self.client.provider().model_name(), ms);
+            let redact = &self.client.genai_context().redact;
+            super::trace::record_round(&f, self.client.provider().model_name(), ms, redact);
             Ok(f)
         }
         .instrument(span.clone())

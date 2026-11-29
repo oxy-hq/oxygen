@@ -32,6 +32,7 @@ use sea_orm::DatabaseConnection;
 use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
+use tracing::Instrument;
 
 use crate::platform::PlatformContext;
 use crate::react_run::{ReactRun, build_react_run_for, run_react};
@@ -105,6 +106,7 @@ pub(crate) async fn start(
         None => Vec::new(),
     };
     let (run_id, question) = (run.run_id.to_string(), run.question);
+    let owner = RunOwner::of(&inputs);
     let handle = match log {
         Err(e) => {
             let refused = Err(format!("cannot read the run's event log: {e}"));
@@ -113,6 +115,7 @@ pub(crate) async fn start(
         Ok(log) => {
             let built = build_served(platform, db, config, inputs, base_dir).await;
             let built = with_archive(platform, built, &run_id);
+            let built = observed(platform, built, &owner, &question);
             if crate::react_resume::continues(&log) {
                 // A re-driven start (a released or reaped claim): the log
                 // already holds an attempt, so it is continued.
@@ -176,6 +179,67 @@ pub(crate) fn with_archive(
             .attach_archive(archive, platform.workspace_id(), run_id);
     }
     built
+}
+
+/// Whose a served run is: the agent and workspace the FSM's `PipelineParams`
+/// carry for the same run (`start_analytics`, `resume_analytics`).
+pub(crate) struct RunOwner {
+    pub agent_id: String,
+    pub workspace_id: uuid::Uuid,
+}
+
+impl RunOwner {
+    pub(crate) fn of(inputs: &ServedInputs) -> Self {
+        Self {
+            agent_id: inputs.agent_id.clone(),
+            workspace_id: inputs.workspace_id,
+        }
+    }
+}
+
+/// `built` observed as the FSM's served run is
+/// (`agentic_analytics::start_pipeline`): its loop runs inside an
+/// `analytics.run` root span stamped with the workspace, and the platform's
+/// metric sink, when it has one, records each successful semantic query for
+/// the agent's Metrics tab, under the agent's id and `question`, in that
+/// span's trace. A start and a resume both call it, as the FSM opens a root
+/// and passes its sink on both. A headless run never does: the FSM's headless
+/// run has neither (`headless::FsmTools`).
+pub(crate) fn observed(
+    platform: &dyn PlatformContext,
+    built: Result<ReactRun, String>,
+    owner: &RunOwner,
+    question: &str,
+) -> Result<ReactRun, String> {
+    let mut run = built?;
+    run.span = run_span(platform, owner, question);
+    if let Some(sink) = platform.metric_sink() {
+        run.analytics.usage.attach(sink, &owner.agent_id, question);
+    }
+    Ok(run)
+}
+
+/// The FSM's `analytics.run` root, with the same fields: `parent: None` so the
+/// console lists it, the workspace stamped at creation so every span under it
+/// is that workspace's, and a link to whatever started the run. The workspace
+/// is the platform's when the run's own is unset (a resume can leave it so).
+fn run_span(platform: &dyn PlatformContext, owner: &RunOwner, question: &str) -> tracing::Span {
+    let workspace_id = Some(owner.workspace_id)
+        .filter(|id| !id.is_nil())
+        .unwrap_or_else(|| platform.workspace_id());
+    let span = tracing::info_span!(
+        parent: None,
+        "analytics.run",
+        oxy.name = "analytics.run",
+        oxy.span_type = "analytics",
+        oxy.agent.ref = %owner.agent_id,
+        oxy.workspace_id = %workspace_id,
+        oxy.runtime = "react",
+        agent.prompt = %question,
+        question = %question,
+    );
+    span.follows_from(tracing::Span::current());
+    span
 }
 
 /// The react run a served start or resume runs, with the requesting user's
@@ -321,7 +385,12 @@ where
     let cancel = CancellationToken::new();
     let token = cancel.clone();
     let after_done = built.as_ref().ok().and_then(|r| r.after_done.clone());
-    let join = spawn_with_hub(async move {
+    // The run's root (`observed`), so its tool calls record metric usage
+    // under its trace; `Span::none()` for a failed build or a headless run.
+    let span = built
+        .as_ref()
+        .map_or_else(|_| tracing::Span::none(), |r| r.span.clone());
+    let task = async move {
         let outcome = drive(built, rows_tx.clone(), token).await;
         let done = matches!(outcome, LoopOutcome::Done { .. });
         let outcome = settle(&rows_tx, &run_id, &question, outcome).await;
@@ -332,7 +401,8 @@ where
         if let Some(trigger) = after_done.filter(|_| done) {
             trigger.after_done(&run_id).await;
         }
-    });
+    };
+    let join = spawn_with_hub(task.instrument(span));
     RowHandle {
         rows,
         outcomes,
@@ -462,3 +532,7 @@ pub(crate) fn spawn_forwarders(
 #[cfg(test)]
 #[path = "react_served_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "react_observe_tests.rs"]
+mod observe_tests;

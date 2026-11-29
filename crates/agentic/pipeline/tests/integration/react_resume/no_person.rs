@@ -108,6 +108,11 @@ async fn react_child_runs_with_no_ask_user_and_answers_text() {
     assert_eq!(answer, "2024 sold most.");
     assert_eq!(metadata, None);
     assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
+    let sink_reads = host.sink_reads.load(Ordering::SeqCst);
+    assert!(
+        sink_reads > 0,
+        "react asks for the metric sink, as the fsm does"
+    );
     assert_never_asked(&host, &rows);
     assert_eq!(count(&rows, "done"), 1, "{rows:?}");
     let refused = rows
@@ -181,6 +186,11 @@ async fn react_redriven_child_stays_on_react_with_no_ask_user() {
         "{outcome:?}"
     );
     assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
+    let sink_reads = host.sink_reads.load(Ordering::SeqCst);
+    assert!(
+        sink_reads > 0,
+        "react asks for the metric sink, as the fsm does"
+    );
     assert_eq!(host.engines_built.load(Ordering::SeqCst), 1);
     assert_eq!(count(&rows, "runtime_selected"), 0, "continued: {rows:?}");
     assert_never_asked(&host, &rows);

@@ -236,7 +236,9 @@ pub trait ProjectContext: Send + Sync {
     /// Optional sink for Tier 1 analytics metric usage. Hosts with an
     /// observability backend return an adapter that writes into it;
     /// hosts without one (tests, embedded use) return `None` and
-    /// metric recording is a silent no-op.
+    /// metric recording is a silent no-op. Read by every served analytics
+    /// run, on the FSM (`PipelineParams`) and on react
+    /// (`react_served::observed`); never by a headless one.
     ///
     /// Default impl returns `None` so existing platform adapters keep
     /// compiling unchanged.

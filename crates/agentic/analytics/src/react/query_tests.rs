@@ -37,6 +37,16 @@ impl Fake {
             methods: Mutex::new(Vec::new()),
         })
     }
+    /// A connector whose every query fails with `message`.
+    pub(super) fn failing(message: &str) -> Arc<Self> {
+        Arc::new(Self {
+            rows: 0,
+            unknown_total: false,
+            fail: Some(message.into()),
+            seen: Mutex::new(Vec::new()),
+            methods: Mutex::new(Vec::new()),
+        })
+    }
     pub(super) fn seen(&self) -> Vec<String> {
         self.seen.lock().unwrap().clone()
     }

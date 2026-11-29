@@ -109,7 +109,13 @@ impl LlmClient {
             } else {
                 (stream, Aside::default())
             };
-            let shown = text_of(genai::observe(span.clone(), started, stream)).await?;
+            let shown = text_of(genai::observe(
+                span.clone(),
+                started,
+                stream,
+                self.genai.redact.clone(),
+            ))
+            .await?;
             let kept = std::mem::take(&mut *aside.lock().unwrap_or_else(|e| e.into_inner()));
             Ok::<_, ImageCompletionError>(shown + &kept)
         };

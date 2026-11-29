@@ -219,6 +219,11 @@ async fn assert_resumed_with_the_answer(db: &DatabaseConnection, run_id: &str, h
     );
     assert_eq!(host.engines_built.load(Ordering::SeqCst), 1, "rebuilt once");
     assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
+    let sink_reads = host.sink_reads.load(Ordering::SeqCst);
+    assert!(
+        sink_reads > 0,
+        "react asks for the metric sink, as the fsm does"
+    );
     let seen = host.seen();
     assert_eq!(seen.len(), 1, "one model call after the answer");
     let answer = Entry::ToolResult {

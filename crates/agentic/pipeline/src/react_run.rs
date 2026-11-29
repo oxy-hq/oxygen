@@ -23,7 +23,9 @@ use agentic_core::events::{CoreEvent, Event};
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::react::{Engine, EventSink, PriorTurn, Transcript};
 use agentic_llm::LlmEngine;
-use agentic_runtime::react::{LoopConfig, LoopOutcome, RunMemory, run_loop};
+use agentic_runtime::react::{
+    LoopConfig, LoopOutcome, MEMORY_TOOLS, RunMemory, notes_listed, notes_section, run_loop,
+};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -44,14 +46,39 @@ pub(crate) struct ReactRun {
     /// A served run that may write notes queues a merge when they overflow
     /// (`queued_run::memory_merge`). `None` elsewhere.
     pub after_done: Option<crate::queued_run::memory_merge::MergeTrigger>,
+    /// The `analytics.run` root a served run's loop runs inside
+    /// (`react_served::observed`), so its spans and its metric records share
+    /// one workspace-stamped trace. `Span::none()` elsewhere: a headless run
+    /// opens no root, as the FSM's headless run opens none.
+    pub span: tracing::Span,
+    /// What the run's inference spans leave out (`TraceRedaction`), shared
+    /// with its engine's client: [`Self::with_memory`] adds the requester's
+    /// notes. The model is still sent them.
+    pub trace: agentic_llm::TraceRedaction,
 }
 
 impl ReactRun {
-    /// [`ReactAnalytics::with_memory`], keeping `system` in step.
+    /// [`ReactAnalytics::with_memory`], keeping `system` in step. The spans
+    /// record the notes section as `[memory notes omitted: N]` and no
+    /// `remember` / `forget` arguments: the notes are the requester's.
     pub(crate) fn with_memory(mut self, memory: RunMemory) -> Self {
+        omit_notes(&self.trace, &memory);
         self.analytics = self.analytics.with_memory(memory);
         self.system = self.analytics.toolset.system_prompt.clone();
         self
+    }
+}
+
+/// Tells `trace` to leave `memory`'s notes out of the spans: the section the
+/// prompt lists, replaced by a marker that counts them, and, when the run can
+/// write notes, the memory tools' arguments.
+pub(crate) fn omit_notes(trace: &agentic_llm::TraceRedaction, memory: &RunMemory) {
+    if let Some(section) = notes_section(&memory.notes) {
+        let marker = format!("[memory notes omitted: {}]", notes_listed(&memory.notes));
+        trace.omit_text(section, marker);
+    }
+    if memory.writes.is_some() {
+        MEMORY_TOOLS.iter().for_each(|t| trace.omit_tool_args(t));
     }
 }
 
@@ -214,6 +241,7 @@ pub(crate) async fn build_react_run_checked(
         &default,
     )
     .await;
+    let trace = ctx.genai.redact.clone();
     let engine = platform.react_engine().unwrap_or_else(|| {
         Box::new(LlmEngine::new(
             config.react_llm_client(&ctx),
@@ -237,6 +265,8 @@ pub(crate) async fn build_react_run_checked(
         system: analytics.toolset.system_prompt.clone(),
         analytics,
         after_done: None,
+        span: tracing::Span::none(),
+        trace,
     })
 }
 
@@ -503,3 +533,7 @@ mod metric_tree_tests;
 #[cfg(test)]
 #[path = "react_anomaly_tests.rs"]
 mod anomaly_tests;
+
+#[cfg(test)]
+#[path = "react_trace_tests.rs"]
+mod trace_tests;
