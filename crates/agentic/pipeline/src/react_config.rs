@@ -3,6 +3,7 @@
 //! data-freshness hint it can honor is computed here.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 
 use agentic_analytics::SemanticCatalog;
@@ -29,9 +30,60 @@ pub(crate) fn refuse_unsupported(
         found.extend(unsupported_state_keys(name, &config.states[name]));
     }
     match found.into_iter().next() {
-        Some(key) => Err(ConfigError::ReactUnsupported { key }),
+        Some(key) => Err(ConfigError::ReactUnsupported { key, reason: None }),
         None => Ok(()),
     }
+}
+
+/// Refuses an agent whose `context:` reaches automation files, the FSM's
+/// "automations as answers": its `search_automations` stage can answer by
+/// running one, and react has no such stage, so the agent would silently
+/// stop answering that way. The list is the FSM's own, by name
+/// ([`AgentConfig::context_automation_yamls`]: the YAML part of
+/// `resolve_context`'s `automation_files`, reading no file), so the two
+/// runtimes cannot disagree about which files count; its verified `.sql`
+/// files are left out, because react runs those (`react::verified`).
+///
+/// Not refused, as the FSM has no automation runner either:
+/// - in a workspace `preview` (`platform::preview::is_preview`, which
+///   includes a custom app's staging ask, where the org's flag can pick
+///   react): the FSM's runner is withheld there
+///   (`platform::preview::automation_subrun_runner`);
+/// - a `context:` glob that does not parse: the FSM's served path then
+///   builds no runner (`resolve_context(..).ok()`), and the react build
+///   reports the bad pattern itself when it reads the files.
+pub(crate) fn refuse_automations(
+    config: &AgentConfig,
+    base_dir: &Path,
+    preview: bool,
+) -> Result<(), ConfigError> {
+    if preview {
+        return Ok(());
+    }
+    let Ok(found) = config.context_automation_yamls(base_dir) else {
+        return Ok(());
+    };
+    let files: Vec<String> = found
+        .iter()
+        .map(|path| {
+            let shown = path.strip_prefix(base_dir).unwrap_or(path);
+            shown.display().to_string()
+        })
+        .collect();
+    let Some(first) = files.first() else {
+        return Ok(());
+    };
+    let more = match files.len() {
+        1 => String::new(),
+        n => format!(" and {} more", n - 1),
+    };
+    Err(ConfigError::ReactUnsupported {
+        key: "context (automations)".into(),
+        reason: Some(format!(
+            "react cannot run an automation as an answer, and this agent's context lists \
+             {first}{more}"
+        )),
+    })
 }
 
 /// The top-level and `llm:` keys react ignores. Both structs are
@@ -42,7 +94,7 @@ fn unsupported_agent_keys(config: &AgentConfig, ctx: &BuildContext) -> Vec<Strin
         instructions: _,  // the system prompt (ReactInputs.instructions)
         timezone: _,      // the date hint (effective_timezone)
         databases: _,     // the connectors the host resolves
-        context: _,       // search/read files and the semantic catalog
+        context: _,       // search/read files and the catalog; automations: refuse_automations
         states: _,        // per state, in unsupported_state_keys
         llm,              // below
         thinking: _,      // solving_thinking

@@ -136,6 +136,9 @@ pub(crate) struct ServeCheck<'a> {
     pub platform: &'a dyn PlatformContext,
     pub config: &'a AgentConfig,
     pub inputs: &'a super::ServedInputs,
+    /// The directory the agent's `context:` globs resolve under, as the
+    /// build's.
+    pub base_dir: &'a std::path::Path,
 }
 
 /// After the connectors are built: whether a picked run stays on react. A
@@ -169,7 +172,10 @@ pub(crate) async fn serves_react(
 pub(crate) async fn cannot_serve(check: ServeCheck<'_>) -> Option<String> {
     let inputs = super::read_only_inputs(check.platform, check.inputs.clone()).await;
     let ctx = super::build_context(check.platform, check.config, inputs);
-    crate::react_run::preflight(check.config, &ctx).await.err()
+    let base_dir = check.base_dir;
+    crate::react_run::preflight(check.platform, check.config, &ctx, base_dir)
+        .await
+        .err()
 }
 
 /// Merges `patch` (from [`runtime_patch`]) into run metadata being inserted.

@@ -456,7 +456,36 @@ pub(crate) fn resolve_context_pattern(
     Ok(paths)
 }
 
+/// Whether `name` is an automation file the FSM can run as an answer
+/// (`.automation.yml`, or the legacy `.procedure.yml`, either with `.yaml`).
+fn is_automation_yaml(name: &str) -> bool {
+    [
+        ".procedure.yml",
+        ".procedure.yaml",
+        ".automation.yml",
+        ".automation.yaml",
+    ]
+    .iter()
+    .any(|suffix| name.ends_with(suffix))
+}
+
 impl AgentConfig {
+    /// The automation YAML files `context` reaches under `base_dir`: the
+    /// non-`.sql` part of [`Self::resolve_context`]'s `automation_files`, by
+    /// the same globs and names, reading no file.
+    pub fn context_automation_yamls(&self, base_dir: &Path) -> Result<Vec<PathBuf>, ConfigError> {
+        let mut found = Vec::new();
+        for pattern in &self.context {
+            for path in resolve_context_pattern(base_dir, pattern)? {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if is_automation_yaml(name) {
+                    found.push(path);
+                }
+            }
+        }
+        Ok(found)
+    }
+
     /// Parse an [`AgentConfig`] from a YAML string.
     pub fn from_yaml(yaml: &str) -> Result<Self, ConfigError> {
         Ok(serde_yaml::from_str(yaml)?)
@@ -483,11 +512,7 @@ impl AgentConfig {
             for path in resolve_context_pattern(base_dir, pattern)? {
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
 
-                if name.ends_with(".procedure.yml")
-                    || name.ends_with(".procedure.yaml")
-                    || name.ends_with(".automation.yml")
-                    || name.ends_with(".automation.yaml")
-                {
+                if is_automation_yaml(name) {
                     let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
                     for db in extract_automation_databases(&content) {
                         push_unique(&mut ctx.referenced_databases, db);

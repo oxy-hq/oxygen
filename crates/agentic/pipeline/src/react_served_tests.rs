@@ -392,6 +392,7 @@ async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
             platform: &NoPlatform,
             config,
             inputs,
+            base_dir: std::path::Path::new("."),
         };
         cannot_serve(check).await
     }
@@ -425,6 +426,54 @@ async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
             "{expected}: {reason}"
         );
     }
+}
+
+/// The served pick resolves the agent's `context:` under the build's
+/// directory: an agent whose globs reach an automation file runs on the FSM,
+/// naming the reason, and one whose globs reach only a verified `.sql` file
+/// is served.
+#[tokio::test]
+async fn an_agent_with_automations_in_its_context_runs_on_the_fsm() {
+    use crate::react_run::tests::Five;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("weekly.automation.yml"),
+        "name: weekly
+tasks: []
+",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("count.sql"),
+        "/*\n  oxy:\n    description: count stores\n*/\nSELECT 1\n",
+    )
+    .unwrap();
+    let inputs = ServedInputs {
+        connectors: HashMap::from([(
+            "pg".to_string(),
+            Arc::new(Five) as Arc<dyn DatabaseConnector>,
+        )]),
+        ..inputs(ThinkingMode::Auto)
+    };
+    let why = |yaml: &'static str| {
+        let (inputs, base_dir) = (&inputs, dir.path());
+        async move {
+            let config = AgentConfig::from_yaml(yaml).unwrap();
+            let check = ServeCheck {
+                platform: &NoPlatform,
+                config: &config,
+                inputs,
+                base_dir,
+            };
+            cannot_serve(check).await
+        }
+    };
+    let reason = why("context:\n  - ./*.automation.yml\n  - ./*.sql\n")
+        .await
+        .expect("an automation in context keeps the agent on the fsm");
+    assert!(reason.contains("context (automations)"), "{reason}");
+    assert!(reason.contains("weekly.automation.yml"), "{reason}");
+    assert_eq!(why("context:\n  - ./*.sql\n").await, None);
 }
 
 /// [`NoPlatform`] whose `read_only_connector` gives a read-only connector for
@@ -497,6 +546,7 @@ async fn a_read_only_replacement_lets_react_serve_the_agent() {
                 platform,
                 config,
                 inputs,
+                base_dir: std::path::Path::new("."),
             };
             cannot_serve(check).await
         }

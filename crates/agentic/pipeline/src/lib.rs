@@ -576,6 +576,7 @@ impl PipelineBuilder {
                 platform,
                 config: &config,
                 inputs: &inputs,
+                base_dir,
             };
             if react_served::serves_react(db, run_id, &pick, check).await {
                 let run = react_served::ServedRun {

@@ -29,7 +29,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::headless::{CLARIFYING_QUESTION_PREFIX, EventDestination, HeadlessError};
 use crate::platform::PlatformContext;
-use crate::react_config::{default_connector, dynamic_hint, engine_config, refuse_unsupported};
+use crate::react_config::{
+    default_connector, dynamic_hint, engine_config, refuse_automations, refuse_unsupported,
+};
 
 /// Everything one react analytics question runs on.
 pub(crate) struct ReactRun {
@@ -129,13 +131,21 @@ pub(crate) async fn picks_react(
 }
 
 /// The refusals a react build makes before any model work: a key react does
-/// not honor, no database, or a database with no read-only path (or one whose
-/// login role the path refuses). The served pick runs the same function on
-/// the same context, so an agent it lets through never fails here
-/// (`react_served::serves_react`).
-pub(crate) async fn preflight(config: &AgentConfig, ctx: &BuildContext) -> Result<(), String> {
+/// not honor, a `context:` that reaches automation files (outside a workspace
+/// preview, under `base_dir`), no database, or a database with no read-only
+/// path (or one whose login role the path refuses). The served pick runs the
+/// same function on the same context, so an agent it lets through never
+/// fails here (`react_served::serves_react`).
+pub(crate) async fn preflight(
+    platform: &dyn PlatformContext,
+    config: &AgentConfig,
+    ctx: &BuildContext,
+    base_dir: &Path,
+) -> Result<(), String> {
     let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
     refuse_unsupported(config, ctx).map_err(fail)?;
+    let preview = crate::platform::preview::is_preview(platform);
+    refuse_automations(config, base_dir, preview).map_err(fail)?;
     if ctx.extra_connectors.is_empty() {
         return Err(fail(ConfigError::NoDatabases));
     }
@@ -168,7 +178,7 @@ pub(crate) async fn build_react_run_for(
     base_dir: &Path,
     can_ask: bool,
 ) -> Result<ReactRun, String> {
-    preflight(config, &ctx).await?;
+    preflight(platform, config, &ctx, base_dir).await?;
     build_react_run_checked(platform, config, ctx, base_dir, can_ask).await
 }
 
