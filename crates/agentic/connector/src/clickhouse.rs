@@ -26,16 +26,22 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use serde_json::value::RawValue;
 
-use agentic_core::result::{
-    CellValue, ColumnSpec, QueryResult, QueryRow, TypedRowError, TypedRowStream, TypedValue,
-};
+use agentic_core::result::{CellValue, ColumnSpec, TypedRowError, TypedRowStream, TypedValue};
 
 use crate::clickhouse_typed::{ch_type_to_typed, parse_ch_raw_cell};
 use crate::connector::{
-    ColumnStats, ConnectorError, DatabaseConnector, ExecutionResult, ResultSummary,
-    SchemaColumnInfo, SchemaInfo, SchemaTableInfo, SqlDialect, SqlScript, is_returning_statement,
-    normalize_sql, plan_sql_script,
+    ConnectorError, DatabaseConnector, ExecutionResult, SchemaColumnInfo, SchemaInfo,
+    SchemaTableInfo, SqlDialect, SqlScript, is_returning_statement, normalize_sql, plan_sql_script,
 };
+
+/// `execute_query_read_only`: model-written SQL under `readonly = 1`.
+#[path = "clickhouse_read_only.rs"]
+mod read_only;
+/// `execute_query`'s count, sample and stats, shared by both paths.
+#[path = "clickhouse_sample.rs"]
+mod sample;
+
+use read_only::Access;
 
 // ── HTTP response types ────────────────────────────────────────────────────────
 
@@ -247,21 +253,20 @@ impl ClickHouseConnector {
         self
     }
 
-    /// Execute a SQL string against ClickHouse via HTTP, returning the parsed
-    /// JSONCompact response.
-    async fn http_query(&self, sql: &str) -> Result<ChResponse, ConnectorError> {
-        self.http_query_as(sql).await
-    }
-
-    /// [`http_query`](Self::http_query) with each cell left as the JSON text
-    /// ClickHouse wrote, for the exact-digit decoding in `execute_query_full`.
+    /// [`http_query_as`](Self::http_query_as) with each cell left as the JSON
+    /// text ClickHouse wrote, for the exact-digit decoding in
+    /// `execute_query_full`.
     async fn http_query_raw(&self, sql: &str) -> Result<ChResponse<Box<RawValue>>, ConnectorError> {
-        self.http_query_as(sql).await
+        self.http_query_as(sql, Access::Any).await
     }
 
+    /// Execute a SQL string against ClickHouse via HTTP, returning the parsed
+    /// JSONCompact response. `access` picks the URL settings it carries
+    /// (`readonly = 1` on the read-only path).
     async fn http_query_as<C: DeserializeOwned>(
         &self,
         sql: &str,
+        access: Access,
     ) -> Result<ChResponse<C>, ConnectorError> {
         http_query(
             &self.client,
@@ -269,14 +274,14 @@ impl ClickHouseConnector {
             &self.user,
             &self.password,
             &self.database,
-            self.max_result_bytes,
+            &access.settings(self.max_result_bytes),
             sql,
         )
         .await
     }
 
     /// Execute a side-effect statement (DDL/DML) via HTTP, discarding any
-    /// body. Unlike [`http_query`](Self::http_query) this does not append
+    /// body. Unlike [`http_query_as`](Self::http_query_as) this does not append
     /// `FORMAT JSONCompact`, which would make a `CREATE`/`INSERT`
     /// statement a syntax error. `settings` travel as URL parameters, beside
     /// the SQL rather than inside it.
@@ -356,23 +361,25 @@ fn result_guard_params(max_result_bytes: u64) -> [(&'static str, String); 2] {
 }
 
 /// POST `sql` to the ClickHouse HTTP endpoint and parse the JSONCompact response.
+///
+/// `settings` travel as URL parameters. Every caller passes at least the
+/// memory guard (`result_guard_params`): cap the assembled result and break
+/// (return partial) rather than throw, so a runaway scan degrades gracefully
+/// instead of OOM-killing the pod. See `MAX_RESULT_BYTES`.
 async fn http_query<C: DeserializeOwned>(
     client: &reqwest::Client,
     url: &str,
     user: &str,
     password: &str,
     database: &str,
-    max_result_bytes: u64,
+    settings: &[(&'static str, String)],
     sql: &str,
 ) -> Result<ChResponse<C>, ConnectorError> {
     let body = format!("{sql} FORMAT JSONCompact");
 
     let response = client
         .post(url)
-        // Memory guard: cap the assembled result and break (return partial)
-        // rather than throw, so a runaway scan degrades gracefully instead of
-        // OOM-killing the pod. See `MAX_RESULT_BYTES` / `result_guard_params`.
-        .query(&result_guard_params(max_result_bytes))
+        .query(settings)
         .header("X-ClickHouse-User", user)
         .header("X-ClickHouse-Key", password)
         .header("X-ClickHouse-Database", database)
@@ -480,139 +487,44 @@ impl DatabaseConnector for ClickHouseConnector {
             return Ok(ExecutionResult::empty());
         };
 
-        // 1. Total row count via subquery.
-        let count_sql = format!("SELECT count() FROM ({sql})");
-        let count_resp = self.http_query(&count_sql).await?;
-        let total_row_count: u64 = count_resp
-            .data
-            .first()
-            .and_then(|r| r.first())
-            .and_then(|v| match v {
-                Value::Number(n) => n.as_u64(),
-                Value::String(s) => s.parse().ok(),
-                _ => None,
-            })
-            .unwrap_or(0);
+        self.sample(sql, sample_limit, Access::Any).await
+    }
 
-        // 2. Sample rows.
-        let sample_sql = format!("SELECT * FROM ({sql}) LIMIT {sample_limit}");
-        let sample_resp = self.http_query(&sample_sql).await?;
+    /// Every request of the read-only path carries `readonly = 1`, which the
+    /// server enforces (see `clickhouse_read_only.rs`).
+    fn supports_read_only(&self) -> bool {
+        true
+    }
 
-        let column_names: Vec<String> = sample_resp.meta.iter().map(|m| m.name.clone()).collect();
-        let column_types: Vec<Option<String>> =
-            sample_resp.meta.iter().map(|m| m.r#type.clone()).collect();
-        let col_count = column_names.len();
+    /// Asks the server, under the read-only path's settings, whether
+    /// `readonly` is 1: a server (or a proxy) that drops the setting refuses
+    /// the run here, and each query asks again.
+    async fn read_only_ready(&self) -> Result<(), ConnectorError> {
+        self.read_only_probe().await
+    }
 
-        let sample_rows: Vec<QueryRow> = sample_resp
-            .data
-            .iter()
-            .map(|row| {
-                let cells = (0..col_count)
-                    .map(|i| row.get(i).map(json_to_cell).unwrap_or(CellValue::Null))
-                    .collect();
-                QueryRow(cells)
-            })
-            .collect();
-
-        // 3. Per-column stats.
-        let mut col_stats: Vec<ColumnStats> = Vec::with_capacity(col_count);
-        for (idx, col) in column_names.iter().enumerate() {
-            let quoted = format!("\"{}\"", col.replace('"', "\\\""));
-            let col_type = column_types
-                .get(idx)
-                .and_then(|t| t.as_deref())
-                .unwrap_or("");
-            // toFloat64OrNull only accepts String in ClickHouse. Route by type:
-            // - Numeric: avg/stddevPop work directly on numeric columns and
-            //   skip NULLs natively.
-            // - String:  wrap in toFloat64OrNull so non-numeric strings become
-            //   NULL; avg/stddevPop then skip them.
-            // - Other:   dates, UUIDs, etc. — emit NULL for mean/stddev.
-            let (avg_expr, sd_expr) = match clickhouse_type_category(col_type) {
-                TypeCategory::Numeric => (format!("avg({quoted})"), format!("stddevPop({quoted})")),
-                TypeCategory::String => (
-                    format!("avg(toFloat64OrNull({quoted}))"),
-                    format!("stddevPop(toFloat64OrNull({quoted}))"),
-                ),
-                TypeCategory::Other => (
-                    "CAST(NULL AS Nullable(Float64))".to_string(),
-                    "CAST(NULL AS Nullable(Float64))".to_string(),
-                ),
-            };
-            let stat_sql = format!(
-                "SELECT \
-                    countIf(isNull({quoted})) AS nc, \
-                    uniqExact({quoted}) AS dc, \
-                    toString(min({quoted})) AS mn, \
-                    toString(max({quoted})) AS mx, \
-                    {avg_expr} AS avg_v, \
-                    {sd_expr} AS sd_v \
-                 FROM ({sql})"
-            );
-
-            let stat_resp = self.http_query(&stat_sql).await?;
-            let stat_row = stat_resp.data.first();
-
-            let null_count: u64 = stat_row
-                .and_then(|r| r.first())
-                .and_then(|v| match v {
-                    Value::Number(n) => n.as_u64(),
-                    Value::String(s) => s.parse().ok(),
-                    _ => None,
-                })
-                .unwrap_or(0);
-            let distinct_count: u64 = stat_row
-                .and_then(|r| r.get(1))
-                .and_then(|v| match v {
-                    Value::Number(n) => n.as_u64(),
-                    Value::String(s) => s.parse().ok(),
-                    _ => None,
-                })
-                .unwrap_or(0);
-            let min_v = stat_row
-                .and_then(|r| r.get(2))
-                .map(json_to_cell)
-                .unwrap_or(CellValue::Null);
-            let max_v = stat_row
-                .and_then(|r| r.get(3))
-                .map(json_to_cell)
-                .unwrap_or(CellValue::Null);
-            let mean = stat_row.and_then(|r| r.get(4)).and_then(|v| match v {
-                Value::Number(n) => n.as_f64(),
-                Value::String(s) => s.parse().ok(),
-                _ => None,
-            });
-            let std_dev = stat_row.and_then(|r| r.get(5)).and_then(|v| match v {
-                Value::Number(n) => n.as_f64(),
-                Value::String(s) => s.parse().ok(),
-                _ => None,
-            });
-
-            col_stats.push(ColumnStats {
-                name: col.clone(),
-                data_type: column_types.get(idx).cloned().flatten(),
-                null_count,
-                distinct_count: Some(distinct_count),
-                min: Some(min_v),
-                max: Some(max_v),
-                mean,
-                std_dev,
-            });
-        }
-
-        let truncated = (sample_rows.len() as u64) < total_row_count;
-        Ok(ExecutionResult {
-            result: QueryResult {
-                columns: column_names,
-                rows: sample_rows,
-                total_row_count,
-                truncated,
-            },
-            summary: ResultSummary {
-                row_count: total_row_count,
-                columns: col_stats,
-            },
-        })
+    /// See `clickhouse_read_only.rs`.
+    #[tracing::instrument(
+        target = "agentic_connector::query",
+        name = "db.query",
+        skip_all,
+        err(level = "info", Display),
+        fields(
+            otel.name = %crate::telemetry::span_name(sql, "clickhouse"),
+            otel.kind = "client",
+            db.system.name = "clickhouse",
+            db.operation.name = %crate::telemetry::operation_name(sql),
+            db.query.text = %crate::telemetry::query_text(sql),
+            oxy.db.method = "execute_query_read_only",
+            oxy.db.sample_limit = sample_limit,
+        )
+    )]
+    async fn execute_query_read_only(
+        &self,
+        sql: &str,
+        sample_limit: u64,
+    ) -> Result<ExecutionResult, ConnectorError> {
+        self.read_only_query(sql, sample_limit).await
     }
 
     #[tracing::instrument(
@@ -770,7 +682,7 @@ async fn fetch_schema(
         user,
         password,
         database,
-        MAX_RESULT_BYTES,
+        &result_guard_params(MAX_RESULT_BYTES),
         &schema_sql,
     )
     .await?;

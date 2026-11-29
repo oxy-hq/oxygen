@@ -3,7 +3,8 @@
 //! Every case calls the connector directly: no analytics gate stands in front,
 //! so a write that is refused here is refused by the connector and the engine
 //! underneath it. Postgres runs in a real server (testcontainers, or
-//! `OXY_TEST_POSTGRES_URL`); DuckDB is the real bundled engine.
+//! `OXY_TEST_POSTGRES_URL`); DuckDB is the real bundled engine; ClickHouse
+//! is CI's service container or a testcontainer.
 //!
 //!   cargo nextest run -p agentic-connector --features postgres,duckdb \
 //!     --test integration -E 'test(read_only_backstop)'
@@ -75,3 +76,7 @@ mod postgres_roles;
 #[cfg(feature = "duckdb")]
 #[path = "read_only_backstop_duckdb.rs"]
 mod duckdb;
+
+#[cfg(feature = "clickhouse")]
+#[path = "read_only_backstop_clickhouse.rs"]
+mod clickhouse;
