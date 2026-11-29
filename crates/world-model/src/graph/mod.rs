@@ -28,7 +28,7 @@ pub mod warehouse;
 pub use assemble::build_world_model_response;
 pub use breakdown::measure_breakdown_core;
 pub use instances::{instances_core, instances_view};
-pub use query::{CachedEngine, instance_scope_filters};
+pub use query::CachedEngine;
 pub use types::*;
 pub use warehouse::{GraphConnection, GraphWarehouse};
 

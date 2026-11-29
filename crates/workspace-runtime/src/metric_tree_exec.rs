@@ -164,13 +164,73 @@ pub fn baseline_scope_core(
     let Some(instance) = instance else {
         return Ok(Vec::new());
     };
-    oxy_world_model::graph::instance_scope_filters(layer, &instance.entity, &instance.key)
-        .ok_or_else(|| {
-            format!(
-                "cannot scope to '{}': no entity named '{}' in the semantic layer",
-                instance.key, instance.entity
-            )
-        })
+    instance_scope_filters(layer, &instance.entity, &instance.key).ok_or_else(|| {
+        format!(
+            "cannot scope to '{}': no entity named '{}' in the semantic layer",
+            instance.key, instance.entity
+        )
+    })
+}
+
+/// An instance scope as airlayer `QueryFilter`s, for callers that drive the
+/// engine directly rather than through a `SemanticQueryConfig` (the metric-tree
+/// ops). The one instance-scope rule: [`baseline_scope_core`] and the IDE's
+/// `oxy-api-metric-monitoring` breakdowns both read it from here. It lived in
+/// `oxy_world_model::graph` until depth E1, whose only use of it was these
+/// metric-tree surfaces; moving it here took workspace-runtime off that domain.
+///
+/// Pins the entity's **own** view by primary key — `cities.city = 'Amsterdam'` —
+/// and leaves the join to airlayer, exactly as the world model's per-instance
+/// measure queries do. That is what makes it work for a measure declared
+/// several hops away: `orders` has no `city` key of its own, but the join graph
+/// resolves `orders → stores → cities`, and every hop is many-to-one so nothing
+/// fans out.
+///
+/// Deliberately *not* the world model's `instance_filter_for_view`, which pins
+/// the *target* view through a direct foreign key. That is the right rule for a
+/// breakdown, which values one view at a time and can mark an unreachable view
+/// unvalued. Here it would refuse every measure more than one hop from the
+/// entity — which is most of what a city or region instance lists.
+///
+/// `key` is the instance key as the world-model API spells it: a JSON array for
+/// a composite key, else a bare scalar. A single value pins the first primary
+/// key column; several are zipped with the key columns in order. `None` means
+/// the entity has no primary view to pin.
+pub fn instance_scope_filters(
+    layer: &oxy_airlayer_compat::SemanticLayer,
+    entity: &str,
+    key: &str,
+) -> Option<Vec<oxy_airlayer_compat::engine::query::QueryFilter>> {
+    use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter};
+    use oxy_airlayer_compat::schema::models::EntityType;
+
+    let (view, primary) = layer.views.iter().find_map(|v| {
+        v.entities
+            .iter()
+            .find(|e| e.entity_type == EntityType::Primary && e.name == entity)
+            .map(|e| (v, e))
+    })?;
+    let pk_cols = primary.get_keys();
+    let key_values: Vec<String> =
+        serde_json::from_str::<Vec<String>>(key).unwrap_or_else(|_| vec![key.to_string()]);
+
+    let eq = |col: &str, value: &str| QueryFilter {
+        member: Some(format!("{}.{col}", view.name)),
+        operator: Some(FilterOperator::Equals),
+        values: vec![value.to_string()],
+        and: None,
+        or: None,
+    };
+    Some(if key_values.len() == 1 {
+        let first = pk_cols.first().map(String::as_str).unwrap_or_default();
+        vec![eq(first, &key_values[0])]
+    } else {
+        pk_cols
+            .iter()
+            .zip(&key_values)
+            .map(|(c, v)| eq(c, v))
+            .collect()
+    })
 }
 
 // ── Projection ─────────────────────────────────────────────────────────────
@@ -402,3 +462,7 @@ async fn run_projection_query(
     })?
     .map_err(|e| MetricTreeError::Op(format!("projection task panicked: {e}")))
 }
+
+#[cfg(test)]
+#[path = "metric_tree_exec_tests.rs"]
+mod tests;

@@ -26,8 +26,8 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::{
-    MetricTreeError, baseline_scope_core, build_engine, load_layer_at, resolve_scan,
-    workspace_databases,
+    MetricTreeError, baseline_scope_core, build_engine, instance_scope_filters, load_layer_at,
+    resolve_scan, workspace_databases,
 };
 use oxy_workspace_runtime::metric_tree_runner::{
     OxyMetricTreeRunner, build_drill_query_executor, build_query_executor,
@@ -191,13 +191,12 @@ fn opportunity_scope(
     let Some(instance) = req.instance.as_ref() else {
         return Ok(Vec::new());
     };
-    oxy_world_model::graph::instance_scope_filters(layer, &instance.entity, &instance.key)
-        .ok_or_else(|| {
-            MetricTreeError::NotFound(format!(
-                "cannot scope '{}' to '{}': no entity named '{}' in the semantic model",
-                req.target, instance.key, instance.entity
-            ))
-        })
+    instance_scope_filters(layer, &instance.entity, &instance.key).ok_or_else(|| {
+        MetricTreeError::NotFound(format!(
+            "cannot scope '{}' to '{}': no entity named '{}' in the semantic model",
+            req.target, instance.key, instance.entity
+        ))
+    })
 }
 
 /// `POST .../semantic/metric-tree/opportunity` — segment opportunity sizing.
@@ -473,13 +472,12 @@ fn opportunity_scope_from_drill(
     let Some(instance) = req.instance.as_ref() else {
         return Ok(Vec::new());
     };
-    oxy_world_model::graph::instance_scope_filters(layer, &instance.entity, &instance.key)
-        .ok_or_else(|| {
-            MetricTreeError::NotFound(format!(
-                "cannot scope '{}' to '{}': no entity named '{}' in the semantic model",
-                req.target, instance.key, instance.entity
-            ))
-        })
+    instance_scope_filters(layer, &instance.entity, &instance.key).ok_or_else(|| {
+        MetricTreeError::NotFound(format!(
+            "cannot scope '{}' to '{}': no entity named '{}' in the semantic model",
+            req.target, instance.key, instance.entity
+        ))
+    })
 }
 
 /// `POST .../semantic/metric-tree/drill` — recursive gap decomposition.

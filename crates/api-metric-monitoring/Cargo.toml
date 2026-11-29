@@ -19,7 +19,6 @@ oxy-workspace-runtime = { workspace = true }   # the workspace extractors, the m
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half
 oxy-airlayer-compat = { workspace = true }
 oxy-semantic = { workspace = true }
-oxy-world-model = { workspace = true }         # the one instance-scope rule (`instance_scope_filters`)
 oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
 oxy = { workspace = true }
