@@ -52,6 +52,15 @@ pub const RUN_ENVIRONMENT_KEY: &str = "environment";
 /// this name (its `RUN_STAMP` is this constant).
 pub const PREVIEW_STAMP_KEY: &str = "workspace_preview";
 
+/// Whether a run's `metadata` carries the [`PREVIEW_STAMP_KEY`] stamp, with a
+/// non-null value. Moved down from `agentic_pipeline::platform::preview_stamp`
+/// (depth E6), which re-exports it as `is_stamped`.
+pub fn is_preview_stamped(metadata: Option<&serde_json::Value>) -> bool {
+    metadata
+        .and_then(|m| m.get(PREVIEW_STAMP_KEY))
+        .is_some_and(|v| !v.is_null())
+}
+
 /// What [`RUN_ENVIRONMENT_KEY`] would say for production, were it stamped —
 /// so a row that names production outright is still the customer's.
 const PRODUCTION_ENVIRONMENT: &str = "production";

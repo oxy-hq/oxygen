@@ -3,7 +3,7 @@
 //! Lives in the host application so the agentic stack stays free of the
 //! `entity` crate.
 
-use agentic_pipeline::platform::{ThreadOwnerLookup, ThreadScope};
+use agentic_runtime::agentic_state::{ThreadOwnerLookup, ThreadScope};
 use async_trait::async_trait;
 use sea_orm::{ActiveValue, DatabaseConnection, EntityTrait};
 

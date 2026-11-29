@@ -4,8 +4,10 @@ use std::sync::Arc;
 
 use agentic_connector::{ConnectorConfig, DatabaseConnector};
 use agentic_llm::ResolvedModelInfo;
-use agentic_pipeline::SharedMetricSink;
-use agentic_pipeline::platform::{ProjectContext, ResolvedPipelineDestination};
+use agentic_pipeline::platform::ProjectContext;
+use agentic_runtime::airway_request::ResolvedPipelineDestination;
+use agentic_runtime::requester::Requester;
+use agentic_semantic::SharedMetricSink;
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy::config::model::DatabaseType;
@@ -30,12 +32,11 @@ impl ProjectContext for OxyProjectContext {
         self.rebuilt_at_current_revision().await
     }
 
-    fn requester(&self) -> Option<agentic_pipeline::platform::Requester> {
-        self.subject
-            .map(|user_id| agentic_pipeline::platform::Requester {
-                user_id,
-                role: self.role.as_ref().map(|r| r.as_str().to_string()),
-            })
+    fn requester(&self) -> Option<Requester> {
+        self.subject.map(|user_id| Requester {
+            user_id,
+            role: self.role.as_ref().map(|r| r.as_str().to_string()),
+        })
     }
 
     /// Project timezone from `config.yml`, parsed to a [`chrono_tz::Tz`].
@@ -354,13 +355,13 @@ impl ProjectContext for OxyProjectContext {
     }
 
     /// Off while holding writes: a scan persists anomalies.
-    fn as_monitor_scan_port(&self) -> Option<&dyn agentic_pipeline::platform::MonitorScanPort> {
+    fn as_monitor_scan_port(&self) -> Option<&dyn agentic_runtime::monitor_scan::MonitorScanPort> {
         (!self.holds_writes()).then_some(self as _)
     }
 
     fn compile_dispatcher(
         &self,
-    ) -> Option<std::sync::Arc<dyn agentic_pipeline::platform::CompileDispatcher>> {
+    ) -> Option<std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcher>> {
         // The dispatcher only needs the DB; the rest comes from the
         // TaskSpec::Compile payload. Background / CLI paths that leave
         // `db` unset get None and Compile fails with a clear message. Off

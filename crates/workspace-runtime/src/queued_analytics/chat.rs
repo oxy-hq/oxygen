@@ -31,9 +31,9 @@
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
-use agentic_pipeline::platform::Requester;
 use agentic_pipeline::queued_run::{CHAT_RUN_KIND, ChatStart};
 use agentic_runtime::entity::run;
+use agentic_runtime::requester::Requester;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;

@@ -42,6 +42,7 @@ pub use suspension::{get_suspension, get_suspension_with_start, upsert_suspensio
 pub use undriven::fail_undriven_run;
 pub use visibility::{
     PREVIEW_STAMP_KEY, RUN_ENVIRONMENT_KEY, customer_run_sql, get_run_in_workspace,
+    is_preview_stamped,
 };
 
 pub fn now() -> chrono::DateTime<chrono::FixedOffset> {

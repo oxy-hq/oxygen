@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use agentic_pipeline::platform::{AirwayStepMode, PreviewScope};
+use agentic_runtime::preview_scope::{AirwayStepMode, PreviewScope};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

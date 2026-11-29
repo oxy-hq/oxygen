@@ -18,11 +18,17 @@ agentic-core = { workspace = true }
 # `project_ctx`: `ResolvedModelInfo` and `LlmVendor`, the project model it
 # resolves for the agents.
 agentic-llm = { workspace = true }
-# `ThreadOwnerLookup` and `AnalyticsMetricSink`, the ports the two adapters fill.
+# `ProjectContext` and `PlatformContext` (the adapters), `RunPlatformResolver`
+# and the queued-run calls. The plain types it used to name here are
+# agentic-runtime's and agentic-semantic's since depth E6 (1/5); the rest
+# leaves in E6 2/5 to 5/5.
 agentic-pipeline = { workspace = true }
 # `memory_merge_executor`: the worker's `ExecutingTask` and `TaskExecutor`.
 # `workspace_host`: the `WorkspaceHost` piece, `ContextRoot`,
-# `WorkspaceReadError`; `step_review` and `preview_names`.
+# `WorkspaceReadError`; `step_review` and `preview_names`. Since depth E6:
+# `Requester`, `PreviewScope`, `ResolvedPipelineDestination`,
+# `MonitorScanPort`, `is_preview_stamped`, `rotates_on_use`, and the
+# `ThreadOwnerLookup` and `CompileDispatcher` ports at their own paths.
 agentic-runtime = { workspace = true }
 # `connector`: the pooled `AirhouseConnector`. `admin`: the token broker, the
 # wire endpoint and `UserRole`, which `ctx.airhouse` mints its credential with.
@@ -32,6 +38,7 @@ agentic-runtime = { workspace = true }
 airhouse = { workspace = true, features = ["connector", "admin", "preview-sql", "preview-registry"] }
 # `metric_tree_runner`: the refresh-key cache the preagg short-circuit reads.
 # `SemanticWorkspace`, the semantic piece of `WorkspaceContext`.
+# `metric_sink`: the `AnalyticsMetricSink` port it fills (depth E6).
 agentic-semantic = { workspace = true }
 entity = { workspace = true }
 # `WorkspaceManager`, `DiskSlot` and `DatabaseType`.

@@ -25,6 +25,17 @@ pub const PREVIEW_AIRWAY_SAMPLE: &str = "preview_airway_sample";
 /// on each other (depth E4, 2026-11-29).
 pub const PREVIEW_SAMPLE_RUN_KIND: &str = "airway_sample";
 
+/// Sources whose credential rotates when it is used: Intuit voids a QuickBooks
+/// refresh token when it issues the next one, so a second rotator bricks the
+/// grant. A sample of one runs only against a registered [`SandboxSource`].
+/// Moved down from `agentic_airway::preview` (depth E6), which re-exports it.
+pub const ROTATE_ON_USE_KINDS: [&str; 1] = ["quickbooks"];
+
+/// Whether a source `kind`'s credential rotates on use ([`ROTATE_ON_USE_KINDS`]).
+pub fn rotates_on_use(kind: &str) -> bool {
+    ROTATE_ON_USE_KINDS.contains(&kind)
+}
+
 /// A rotate-on-use source's sandbox company, as staff registered it
 /// (`workspace_preview_sources.overrides`): identifiers and secret **names**,
 /// never a secret.

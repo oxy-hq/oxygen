@@ -11,8 +11,9 @@
 use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
-use agentic_pipeline::airway_run::{StartAirwayRequest, start_airway_run};
+use agentic_pipeline::airway_run::start_airway_run;
 use agentic_pipeline::platform::ProjectContext;
+use agentic_runtime::airway_request::StartAirwayRequest;
 use agentic_runtime::crud::TaskScope;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_shared::errors::OxyError;

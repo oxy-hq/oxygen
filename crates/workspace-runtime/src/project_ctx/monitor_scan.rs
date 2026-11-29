@@ -1,6 +1,7 @@
 //! [`MonitorScanPort`] implementation for [`OxyProjectContext`].
 
-use agentic_pipeline::platform::{MonitorScanPort, ProjectContext};
+use agentic_pipeline::platform::ProjectContext;
+use agentic_runtime::monitor_scan::MonitorScanPort;
 use agentic_runtime::workspace_host::WorkspaceHost;
 use async_trait::async_trait;
 use oxy_airlayer_compat::monitoring::{MonitorConfigAt, ScanRequest};

@@ -29,46 +29,18 @@ use async_trait::async_trait;
 use std::collections::HashMap;
 
 /// Port for running a workspace anomaly scan for one granularity tier.
-///
-/// Implemented by `OxyProjectContext` in the `app` crate. The default impl
-/// returns `None` so test fakes and non-Oxy adapters compile unchanged.
-#[async_trait]
-pub trait MonitorScanPort: Send + Sync {
-    /// Run monitors matching `granularity` ("day" | "week" | "month"),
-    /// persist anomaly rows, and return a brief audit summary.
-    async fn run_monitor_scan(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        workspace_id: uuid::Uuid,
-        granularity: &str,
-    ) -> Result<String, String>;
-}
+/// `agentic-runtime`'s since depth E6, re-exported here at its old path.
+pub use agentic_runtime::monitor_scan::MonitorScanPort;
 
 /// Host port for dispatching `TaskSpec::Compile`: `agentic-runtime`'s since
 /// depth E3, re-exported here so its users keep their path. When a context
 /// answers `None`, `TaskSpec::Compile` claims fail with a clear message.
 pub use agentic_runtime::compile_dispatch::CompileDispatcher;
 
-/// A `config.yml` database resolved into an airway destination: the
-/// destination `kind` airway should build, plus an already-credentialed
-/// connection string (secrets resolved, `airhouse_managed` minted).
-#[derive(Debug, Clone)]
-pub struct ResolvedPipelineDestination {
-    /// airway destination kind (`postgres`, `airhouse`, …).
-    pub kind: String,
-    /// Connection string with credentials already substituted in.
-    pub connection_string: String,
-    /// Overrides the reference's `dataset_name` when the destination does not
-    /// let the author choose it.
-    ///
-    /// `postgres_managed` is the case: a pipeline writes into `raw_<source>`,
-    /// a schema Oxy creates and grants, and the credential it is handed has
-    /// rights on that schema and no other. Honouring an author-supplied
-    /// `dataset_name` there would produce a permission error at first write
-    /// rather than at config time.
-    #[allow(clippy::struct_field_names)]
-    pub dataset_name_override: Option<String>,
-}
+/// A `config.yml` database resolved into an airway destination.
+/// `agentic-runtime`'s since depth E6 (beside `StartAirwayRequest`),
+/// re-exported here at its old path.
+pub use agentic_runtime::airway_request::ResolvedPipelineDestination;
 
 /// Project config access — connectors, models, secrets.
 ///
@@ -364,45 +336,9 @@ pub trait ProjectContext: Send + Sync {
 // stage B); re-exported here at their old path.
 pub use agentic_runtime::agentic_state::{ThreadOwnerLookup, ThreadScope};
 
-/// The person a run was started for, as its request resolved them.
-///
-/// Read back by whatever drives the run without that request — a queued
-/// chat's driver, recovery — to build the context the request had: this user
-/// as its subject, at this role. A driver's own context carries no subject,
-/// and `airhouse_managed` mints a system Admin for that.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Requester {
-    pub user_id: uuid::Uuid,
-    /// The workspace role the request resolved (`owner`, `admin`, `member`,
-    /// `viewer`), already capped by any API-token ceiling. `None` when the
-    /// request resolved none; the run is then built with no role, which mints
-    /// a Reader.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub role: Option<String>,
-}
-
-impl Requester {
-    /// The key the record sits under in `agentic_runs.metadata`.
-    pub const KEY: &'static str = "requester";
-
-    /// The value stored under [`Self::KEY`].
-    pub fn to_metadata(&self) -> serde_json::Value {
-        serde_json::json!(self)
-    }
-
-    /// The record a run carries. `Ok(None)` when it carries none — a run no
-    /// request started, or one from before the record existed. A key that is
-    /// present but does not read back is an error, not an absence: treating it
-    /// as "none" would drive the run as the driver.
-    pub fn recorded(metadata: Option<&serde_json::Value>) -> Result<Option<Self>, String> {
-        let Some(value) = metadata.and_then(|m| m.get(Self::KEY)) else {
-            return Ok(None);
-        };
-        serde_json::from_value(value.clone())
-            .map(Some)
-            .map_err(|e| format!("the run's `{}` record is unreadable: {e}", Self::KEY))
-    }
-}
+/// The person a run was started for. `agentic-runtime`'s since depth E6
+/// (run-metadata vocabulary), re-exported here at its old path.
+pub use agentic_runtime::requester::Requester;
 
 /// Combined platform handle.
 ///

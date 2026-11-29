@@ -26,8 +26,8 @@
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
 
-use agentic_pipeline::airway_preview::{SandboxSource, rotates_on_use};
-use agentic_pipeline::platform::ResolvedPipelineDestination;
+use agentic_runtime::airway_request::ResolvedPipelineDestination;
+use agentic_runtime::preview_sample::{SandboxSource, rotates_on_use};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 

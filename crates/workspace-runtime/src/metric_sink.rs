@@ -1,4 +1,4 @@
-//! Host adapter for [`agentic_pipeline::AnalyticsMetricSink`] — writes
+//! Host adapter for [`agentic_semantic::AnalyticsMetricSink`] — writes
 //! Tier 1 metric usage records (the measures and dimensions from a
 //! resolved semantic query) into Oxy's
 //! [`oxy_observability::ObservabilityStore`].
@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use agentic_pipeline::AnalyticsMetricSink;
+use agentic_semantic::AnalyticsMetricSink;
 use oxy_observability::{MetricUsageRecord, ObservabilityStore, current_trace_id};
 
 /// Source-type label written to `observability_metric_usage.source_type`.

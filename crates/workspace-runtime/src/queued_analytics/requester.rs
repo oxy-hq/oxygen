@@ -8,7 +8,7 @@
 //! a Member would have minted a *Reader* (`project_ctx::mint_airhouse_managed_creds`).
 //!
 //! So the request records who it was for on the run's own insert
-//! (`agentic_pipeline::platform::Requester`, under `metadata.requester`), and
+//! (`agentic_runtime::requester::Requester`, under `metadata.requester`), and
 //! a driver builds the context from that record: the tick's workspace context
 //! ([`crate::driver_ctx::build_requester_base_ctx`]) with the
 //! recorded user as subject and the recorded role. The role is the one the
@@ -19,7 +19,7 @@
 //! a chat run its driver died in is resumed as its requester too — where it
 //! used to be resumed on the tick's subject-less platform.
 
-use agentic_pipeline::platform::Requester;
+use agentic_runtime::requester::Requester;
 use entity::prelude::Workspaces;
 use entity::workspace_members::WorkspaceRole;
 use sea_orm::{DatabaseConnection, EntityTrait};

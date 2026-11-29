@@ -4,11 +4,13 @@ use std::sync::Arc;
 
 use agentic_connector::{ConnectorConfig, DatabaseConnector};
 use agentic_llm::ResolvedModelInfo;
-use agentic_pipeline::SharedMetricSink;
-use agentic_pipeline::platform::{
-    CompileDispatcher, MonitorScanPort, PlatformContext, PreviewScope, ProjectContext,
-    ResolvedPipelineDestination,
-};
+use agentic_pipeline::platform::{PlatformContext, ProjectContext};
+use agentic_runtime::airway_request::ResolvedPipelineDestination;
+use agentic_runtime::compile_dispatch::CompileDispatcher;
+use agentic_runtime::monitor_scan::MonitorScanPort;
+use agentic_runtime::preview_scope::PreviewScope;
+use agentic_runtime::requester::Requester;
+use agentic_semantic::SharedMetricSink;
 use async_trait::async_trait;
 
 use super::PreviewPlatformContext;
@@ -105,7 +107,7 @@ impl ProjectContext for PreviewPlatformContext {
     /// Whoever the preview's request is for. A preview run is never queued
     /// (`queued_run`) and recovery retires one, so nothing drives it as this
     /// record — it only names who asked, as on every other run.
-    fn requester(&self) -> Option<agentic_pipeline::platform::Requester> {
+    fn requester(&self) -> Option<Requester> {
         self.inner.requester()
     }
 

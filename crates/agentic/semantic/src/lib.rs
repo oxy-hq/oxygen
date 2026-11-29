@@ -8,6 +8,9 @@ pub mod compile;
 pub mod config;
 mod engine_compile;
 pub mod error;
+/// [`metric_sink::AnalyticsMetricSink`], the port a run records its metric
+/// usage through (depth E6, from `agentic-analytics`).
+pub mod metric_sink;
 pub mod preagg;
 #[cfg(test)]
 mod preagg_equivalence_tests;
@@ -20,4 +23,5 @@ pub use compile::{
     get_database_from_views, resolve_and_compile, resolve_and_compile_cached,
 };
 pub use error::SemanticError;
+pub use metric_sink::{AnalyticsMetricSink, SharedMetricSink};
 pub use workspace::SemanticWorkspace;

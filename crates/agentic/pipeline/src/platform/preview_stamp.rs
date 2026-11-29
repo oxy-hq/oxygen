@@ -74,12 +74,9 @@ fn stamp_body(
     body
 }
 
-/// Whether a run's `metadata` carries the stamp.
-pub fn is_stamped(metadata: Option<&serde_json::Value>) -> bool {
-    metadata
-        .and_then(|m| m.get(RUN_STAMP))
-        .is_some_and(|v| !v.is_null())
-}
+/// Whether a run's `metadata` carries the stamp. `agentic-runtime`'s since
+/// depth E6 (beside [`RUN_STAMP`]'s constant), re-exported here.
+pub use agentic_runtime::crud::is_preview_stamped as is_stamped;
 
 /// Retire a stamped run as failed with [`INTERRUPTED`]: its queue rows are
 /// cancelled and the run and its tree made terminal, in one transaction.

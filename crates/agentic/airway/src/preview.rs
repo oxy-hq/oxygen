@@ -43,10 +43,11 @@ pub use sandbox::SandboxSource;
 /// advertiser's account that take Amazon 10 to 50 minutes to build.
 pub const SAMPLE_REFUSED_KINDS: [&str; 4] = ["postgres_cdc", "pgoutput", "sp_api", "amazon_ads"];
 
-/// Sources whose credential rotates when it is used: Intuit voids a QuickBooks
-/// refresh token when it issues the next one, so a second rotator bricks the
-/// grant. A sample of one runs only against a registered sandbox company.
-pub const ROTATE_ON_USE_KINDS: [&str; 1] = ["quickbooks"];
+/// Sources whose credential rotates when it is used, and the check over them:
+/// `agentic_runtime::preview_sample`'s since depth E6, beside
+/// [`SandboxSource`], so the preview platform names them without depending on
+/// airway. Re-exported here at their old path.
+pub use agentic_runtime::preview_sample::{ROTATE_ON_USE_KINDS, rotates_on_use};
 
 /// The `TaskSpec::Custom` kind that runs a sample. Defined in
 /// `agentic_runtime::preview_sample`, so the preview queue that seeds the run
@@ -68,10 +69,6 @@ pub fn scoped_pipeline_name(preview_key: &str, name: &str) -> String {
 
 pub fn is_windowed(kind: &str) -> bool {
     WINDOWED_BACKFILL_KINDS.contains(&kind)
-}
-
-pub fn rotates_on_use(kind: &str) -> bool {
-    ROTATE_ON_USE_KINDS.contains(&kind)
 }
 
 /// Why a sample was refused, with the contract's code for each.

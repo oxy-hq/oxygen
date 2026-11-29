@@ -16,7 +16,7 @@
 //! — already the preview schema — on every reconnect; the registry maps that
 //! back to the live dataset, which is re-minted and not ensured again.
 
-use agentic_pipeline::platform::ResolvedPipelineDestination;
+use agentic_runtime::airway_request::ResolvedPipelineDestination;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
 use super::airhouse_writes::PreviewAirhouse;

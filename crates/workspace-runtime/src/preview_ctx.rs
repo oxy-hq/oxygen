@@ -61,7 +61,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
-use agentic_pipeline::platform::{AirwayStepMode, PreviewScope};
+use agentic_runtime::preview_scope::{AirwayStepMode, PreviewScope};
 use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;

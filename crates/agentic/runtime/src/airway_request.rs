@@ -56,3 +56,26 @@ pub struct StartAirwayRequest {
     #[serde(skip_deserializing, default)]
     pub backfill_to: Option<String>,
 }
+
+/// A `config.yml` database resolved into an airway destination: the
+/// destination `kind` airway should build, plus an already-credentialed
+/// connection string (secrets resolved, `airhouse_managed` minted).
+///
+/// Moved down from `agentic_pipeline::platform` (depth E6), which re-exports it.
+#[derive(Debug, Clone)]
+pub struct ResolvedPipelineDestination {
+    /// airway destination kind (`postgres`, `airhouse`, …).
+    pub kind: String,
+    /// Connection string with credentials already substituted in.
+    pub connection_string: String,
+    /// Overrides the reference's `dataset_name` when the destination does not
+    /// let the author choose it.
+    ///
+    /// `postgres_managed` is the case: a pipeline writes into `raw_<source>`,
+    /// a schema Oxy creates and grants, and the credential it is handed has
+    /// rights on that schema and no other. Honouring an author-supplied
+    /// `dataset_name` there would produce a permission error at first write
+    /// rather than at config time.
+    #[allow(clippy::struct_field_names)]
+    pub dataset_name_override: Option<String>,
+}

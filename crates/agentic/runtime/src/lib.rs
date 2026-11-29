@@ -34,7 +34,8 @@
 /// [`agentic_state::AgenticState`], the state the host shares with every
 /// agentic route, and the [`agentic_state::ThreadOwnerLookup`] port it holds.
 pub mod agentic_state;
-/// [`airway_request::StartAirwayRequest`], the inputs to start an airway run.
+/// [`airway_request::StartAirwayRequest`], the inputs to start an airway run,
+/// and [`airway_request::ResolvedPipelineDestination`].
 pub mod airway_request;
 /// An automation run's `source_type`, its error and its ref validator.
 pub mod automation_run;
@@ -42,12 +43,19 @@ pub mod compile_dispatch;
 pub mod cron;
 pub mod lifecycle;
 pub mod migration;
+/// [`monitor_scan::MonitorScanPort`], the host port a workspace anomaly scan runs through.
+pub mod monitor_scan;
 pub mod orchestrator;
 /// Preview-scoped names: `preview:<run_id>:<name>`.
 pub mod preview_names;
 /// The workspace-preview Airway sample's task kind and sandbox source.
 pub mod preview_sample;
+/// [`preview_scope::PreviewScope`], the preview a platform drives, and
+/// [`preview_scope::AirwayStepMode`].
+pub mod preview_scope;
 pub mod react;
+/// [`requester::Requester`], who a run was started for.
+pub mod requester;
 pub mod schedules;
 /// [`step_review::HttpReview`] and [`step_review::SqlReview`], a host's
 /// answers about a step's side effect before it runs.
@@ -104,8 +112,8 @@ pub mod crud {
     };
     pub use crate::lifecycle::crud::{
         DRIVER_LEASE_TTL_SECS, PREVIEW_STAMP_KEY, RUN_ENVIRONMENT_KEY, clear_run_error,
-        customer_run_sql, fail_undriven_run, now, reset_run_for_retry, transition_run,
-        transition_run_in, user_facing_status,
+        customer_run_sql, fail_undriven_run, is_preview_stamped, now, reset_run_for_retry,
+        transition_run, transition_run_in, user_facing_status,
     };
     pub use crate::lifecycle::crud::{events, queries, runs, suspension};
     pub use crate::orchestrator::crud::adopt_queued_task;
