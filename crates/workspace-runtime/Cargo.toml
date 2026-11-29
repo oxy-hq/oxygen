@@ -65,8 +65,10 @@ oxy-observability = { workspace = true }
 # `resolver`: the read-only analyst connection a `type: oltp` database
 # translates to (`connector`).
 oxy-oltp = { workspace = true }
-# The preview schemas' DDL (`ddl`, `ddl_airhouse`, `ddl_duckdb`) the preview
-# connector and its DuckDB double send.
+# The change check the compile worker queues after a staging compile
+# (`compile_dispatcher`), until depth E3 moves that adapter to oxy-server and
+# E4's last PR drops this; and the registry, DDL and sources guard this
+# crate's own tests' preview Airhouse stand-in (`test_airhouse`) runs.
 oxy-previews = { workspace = true }
 # `metric_tree_exec`: the metric tree a projection validates against.
 oxy-semantic = { workspace = true }
@@ -76,8 +78,6 @@ arrow = { workspace = true }
 async-trait = { workspace = true }
 # `sql_http`: the SQL execute's HTTP answer.
 axum = { workspace = true }
-# `airhouse_duckdb`: the DuckDB connection the preview stand-in runs on.
-duckdb = { workspace = true }
 # `metric_tree_*`: dates and the trailing windows.
 chrono = { workspace = true }
 # `project_ctx`: the workspace timezone an agent run is told.
@@ -114,7 +114,8 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# `metric_tree_runner`'s preagg-read test writes its parquet fixture.
+# `metric_tree_runner`'s preagg-read test writes its parquet fixture, and
+# `test_airhouse` (this crate's preview Airhouse stand-in) runs on it.
 duckdb = { workspace = true }
 # `preagg_workspace`'s DB-backed tests: the shared test database (`db`) with
 # the runtime migrator (`agentic-runtime`, a normal dependency since W4), and

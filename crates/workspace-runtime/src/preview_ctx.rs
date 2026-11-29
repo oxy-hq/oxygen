@@ -69,7 +69,7 @@ use oxy::config::WorkingCopy;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
-use crate::preview_airhouse::{PreviewAirhousePorts, WorkspaceAirhouse};
+use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::project_ctx::OxyProjectContext;
 pub(crate) use airhouse_writes::PreviewAirhouse;
 use oxy::service::secret_manager::SecretManagerService;
@@ -123,16 +123,11 @@ pub struct PreviewPlatformContext {
 }
 
 impl PreviewPlatformContext {
-    /// The platform for `row`, a `workspace_preview_runs` row, on the
-    /// workspace's own Airhouse.
-    pub async fn new(
-        db: &DatabaseConnection,
-        row: &entity::workspace_preview_runs::Model,
-    ) -> Result<Self, PreviewError> {
-        Self::new_with(db, row, WorkspaceAirhouse::shared()).await
-    }
-
-    /// [`Self::new`] with the preview's Airhouse writes going to `airhouse`.
+    /// The platform for `row`, a `workspace_preview_runs` row, with the
+    /// preview's Airhouse writes going to `airhouse`: the workspace's own
+    /// (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`, which
+    /// `oxy-server` wires), or a stand-in. Required: this crate builds no
+    /// Airhouse port of its own.
     pub async fn new_with(
         db: &DatabaseConnection,
         row: &entity::workspace_preview_runs::Model,
@@ -142,8 +137,9 @@ impl PreviewPlatformContext {
             .await
             .map_err(|e| PreviewError::Unavailable(format!("reading QuickBooks vars: {e}")))?;
         let manager = build_manager(db, row, withheld.clone()).await?;
+        let ports = Arc::clone(&airhouse);
         let airhouse = PreviewAirhouse::open(db, row, airhouse).await?;
-        let sample = SampleSide::for_row(db, row).await?;
+        let sample = SampleSide::for_row(db, row, ports.as_ref()).await?;
         Ok(Self::from_parts(
             OxyProjectContext::new(manager),
             PreviewScope {
@@ -158,7 +154,7 @@ impl PreviewPlatformContext {
         .with_sample(sample))
     }
 
-    /// Assemble from parts — `new` and the tests. No Airhouse side: add one
+    /// Assemble from parts — `new_with` and the tests. No Airhouse side: add one
     /// with [`Self::with_airhouse`].
     pub(crate) fn from_parts(
         inner: OxyProjectContext,

@@ -250,7 +250,10 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
         Arc::new(agentic_runtime::state::RuntimeState::new()),
         production,
         // The resolver production recovery uses, not a stand-in.
-        CallerRunResolver::shared(&t.db),
+        CallerRunResolver::shared(
+            &t.db,
+            crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+        ),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(run_ws),
         None,

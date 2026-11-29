@@ -13,12 +13,12 @@ use serde_json::json;
 
 use super::fixture::{clickhouse_and_airhouse, row, seed_revision, seed_workspace};
 use super::*;
-use crate::airhouse_duckdb::DuckDbAirhouse;
 use crate::preview_airhouse::{
-    PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, Writers,
+    PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemas, SandboxRefusal,
+    Writers,
 };
+use crate::test_airhouse::TestAirhouse;
 use crate::test_support::{SKIP_MSG, test_db};
-use oxy_previews::ddl::SchemaCreator;
 
 const KEY: &str = "feat_x_abc123";
 pub(super) const DSN: &str = "postgresql://preview-writer:pw@airhouse.test:5445/tenant";
@@ -26,7 +26,7 @@ pub(super) const DSN: &str = "postgresql://preview-writer:pw@airhouse.test:5445/
 /// The in-process stand-in, answering the sample's Writer mint with `answer`
 /// and recording every scope it was asked for.
 pub(super) struct SampleAirhouse {
-    inner: DuckDbAirhouse,
+    inner: TestAirhouse,
     answer: PipelineWriter,
     asked: Mutex<Vec<Vec<String>>>,
 }
@@ -36,8 +36,16 @@ impl PreviewAirhousePorts for SampleAirhouse {
     fn backend(&self, ws: uuid::Uuid, ns: &PreviewNamespace) -> Arc<dyn PreviewAirhouseBackend> {
         self.inner.backend(ws, ns)
     }
-    fn schema_creator(&self, ws: uuid::Uuid, ns: &PreviewNamespace) -> Arc<dyn SchemaCreator> {
-        self.inner.schema_creator(ws, ns)
+    fn schemas(&self, ws: uuid::Uuid, ns: &PreviewNamespace) -> Arc<dyn PreviewSchemas> {
+        self.inner.schemas(ws, ns)
+    }
+    async fn check_sandbox(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        ws: uuid::Uuid,
+        sandbox: &agentic_runtime::preview_sample::SandboxSource,
+    ) -> Result<(), SandboxRefusal> {
+        self.inner.check_sandbox(db, ws, sandbox).await
     }
     async fn deployment_writers(&self) -> Result<Writers, String> {
         self.inner.deployment_writers().await
@@ -67,7 +75,7 @@ impl PreviewAirhousePorts for SampleAirhouse {
 pub(super) fn airhouse(answer: PipelineWriter) -> Arc<SampleAirhouse> {
     let conn = Arc::new(Mutex::new(duckdb::Connection::open_in_memory().unwrap()));
     Arc::new(SampleAirhouse {
-        inner: DuckDbAirhouse::new(conn).expect("stand-in"),
+        inner: TestAirhouse::new(conn).expect("stand-in"),
         answer,
         asked: Mutex::new(Vec::new()),
     })

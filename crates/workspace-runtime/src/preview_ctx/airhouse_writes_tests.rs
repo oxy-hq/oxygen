@@ -84,7 +84,7 @@ async fn a_batch_that_failed_before_its_copy_is_copied_again_strictly_on_retry()
         seed_workspace(&db).await,
         Arc::new(std::sync::Mutex::new(lake())),
     );
-    let ports = crate::airhouse_duckdb::DuckDbAirhouse::new(lake.clone())
+    let ports = crate::test_airhouse::TestAirhouse::new(lake.clone())
         .unwrap()
         .with_failing_writes(1)
         .shared();

@@ -20,15 +20,20 @@
 //!   create and refresh use. They sit inside the workspace tree, not beside it;
 //! - since the admin split's PR 6, the staff console's compile operator surface
 //!   ([`admin`], `/api/admin/compiles/*`), nested beside `/admin` through
-//!   `SurfaceSeams::admin_nests` ([`admin_nests`]).
+//!   `SurfaceSeams::admin_nests` ([`admin_nests`]);
+//! - since depth E4 (2026-11-29), the workspace's Airhouse behind the preview
+//!   Airhouse port the workspace runtime defines ([`airhouse_ports`]:
+//!   `WorkspaceAirhouse`, which `oxy-server` wires into every preview-run
+//!   resolver), and its in-process DuckDB stand-in (`airhouse_duckdb`, a test
+//!   double never wired into the server).
 //!
 //! The lower half sits below this crate, because the workspace runtime and the
 //! middleware read it: the registry and its DDL, the namespace, the sources,
-//! the pin and the run queue in `oxy-previews` (`queue`: the queue step, the
+//! and the run queue in `oxy-previews` (`queue`: the queue step, the
 //! change-check enqueue the compile worker calls, the run lifecycle, and the
 //! per-pass sweep the global driver runs inline — rows only, all of it); the
-//! read-only guard, the run platform (`preview_runtime`) and the preview
-//! Airhouse in `oxy-workspace-runtime`; the compile request in
+//! preview pin, the read-only guard, the run platform (`preview_runtime`) and
+//! the preview Airhouse connector and its port in `oxy-workspace-runtime`; the compile request in
 //! `oxy-compile-runtime`.
 //! Nothing below may name this crate; `oxy-app` refuses to start without its
 //! task kinds and its maintenance job (`PREVIEW_TASK_KINDS`,
@@ -42,6 +47,10 @@
 #![recursion_limit = "256"]
 
 pub mod admin;
+/// Test stand-in for Airhouse; never wired into the server (see its module doc).
+#[doc(hidden)]
+pub mod airhouse_duckdb;
+pub mod airhouse_ports;
 pub mod analyze;
 pub mod checks;
 pub mod compare;

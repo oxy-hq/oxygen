@@ -63,9 +63,9 @@ use super::airhouse_batches::{Batches, Planned};
 use super::airhouse_copies::{copy_plans, missing_copies};
 
 type Live = (String, String);
-use crate::preview_airhouse::{PreviewAirhousePorts, Writers, connector_on};
-use oxy_previews::ddl::SchemaCreator;
-use oxy_previews::registry::{self, RegistryError};
+use crate::preview_airhouse::{
+    PreviewAirhousePorts, PreviewSchemaError, PreviewSchemas, Writers, connector_on,
+};
 
 /// What the review of an Airhouse step decided.
 #[derive(Debug)]
@@ -83,7 +83,9 @@ pub(crate) struct PreviewAirhouse {
     pub(super) run_id: String,
     pub(super) ns: PreviewNamespace,
     pub(super) ports: Arc<dyn PreviewAirhousePorts>,
-    pub(super) creator: Arc<dyn SchemaCreator>,
+    /// The run's schemas, through their registry rows: one handle for the
+    /// run, so its DDL connection is reused.
+    pub(super) schemas: Arc<dyn PreviewSchemas>,
     shadow: Arc<RwLock<ShadowMap>>,
     opts: RewriteOptions,
     /// One step reviewed at a time: each loads the map and records its own.
@@ -117,7 +119,7 @@ impl PreviewAirhouse {
             db: db.clone(),
             workspace_id: row.workspace_id,
             run_id: row.run_id.clone(),
-            creator: ports.schema_creator(row.workspace_id, &ns),
+            schemas: ports.schemas(row.workspace_id, &ns),
             ns,
             ports,
             shadow: Arc::new(RwLock::new(shadow)),
@@ -238,20 +240,13 @@ impl PreviewAirhouse {
             let Prelude::EnsureSchema { live, .. } = prelude else {
                 continue;
             };
-            registry::ensure_schema(
-                &self.db,
-                self.creator.as_ref(),
-                self.workspace_id,
-                &self.ns,
-                live,
-                &self.run_id,
-                registry::schema_ttl(),
-            )
-            .await
-            .map_err(|e| match e {
-                RegistryError::Refused(r) => self.refused(&r),
-                other => format!("preparing the preview schema for {live}: {other}"),
-            })?;
+            self.schemas
+                .ensure_schema(&self.db, live, &self.run_id)
+                .await
+                .map_err(|e| match e {
+                    PreviewSchemaError::Refused(r) => self.refused(&r),
+                    other => format!("preparing the preview schema for {live}: {other}"),
+                })?;
         }
         Ok(())
     }

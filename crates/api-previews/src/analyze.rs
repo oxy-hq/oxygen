@@ -75,7 +75,8 @@ pub use transforms::{Build, TransformReport, classify, database_types, detect};
 use agentic_airway::DestinationSpec;
 use evaluate::{LiveRead, Prepared};
 
-use oxy_workspace_runtime::preview_airhouse::{PreviewAirhousePorts, WorkspaceAirhouse};
+use crate::airhouse_ports::WorkspaceAirhouse;
+use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
 
 pub use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
 

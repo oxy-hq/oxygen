@@ -19,7 +19,7 @@
 # affected. Tested whenever anything is.
 always-test = [
   "entity",                  # typed_column_guard walks crates/; schema_guard reads crates/migration
-  "oxy-workspace-runtime",   # data_placement and migration_rollback_safety walk every migrator; rollout_gates and airhouse_duckdb read crates/server/src
+  "oxy-workspace-runtime",   # data_placement and migration_rollback_safety walk every migrator; rollout_gates reads crates/server/src
   "oxy-guards",              # authz_boundaries, no_dropped_partner_tables, shared_db_registry, …: it depends on nothing it scans
   "oxy-app-core",            # audit::call_sites_guard walks crates/
   "oxy-custom-apps",         # usage_reads walks crates/
@@ -47,20 +47,22 @@ post-rule = "skip-rules"
 # oxy-workspace-runtime's `rollout_gates` reads `commands/{serve,worker}.rs` and
 # `cli/commands/compile.rs` (up from oxy-app in decompose CLI), its
 # `workspace_context_tests` include_str!s
-# `router/middlewares/local_context.rs`, and its `airhouse_duckdb` scan walks
-# the whole of `crates/server/src` (since decompose DEL).
+# `router/middlewares/local_context.rs`; and oxy-api-previews' `airhouse_duckdb`
+# scan walks the whole of `crates/server/src` (since decompose DEL; the scan
+# moved there from oxy-workspace-runtime in depth E4).
 [[determinator.path-rule]]
 globs = ["crates/server/src/**"]
-mark-changed = ["oxy-api-custom-apps", "oxy-route-catalog", "oxy-guards", "oxy-workspace-runtime"]
+mark-changed = ["oxy-api-custom-apps", "oxy-route-catalog", "oxy-guards", "oxy-workspace-runtime", "oxy-api-previews"]
 post-rule = "skip-rules"
 
 # oxy-route-catalog's build script reads every api-* crate's routes (it depends
 # normally only on oxy-app-core, so nothing else marks it), and
-# oxy-workspace-runtime's `airhouse_duckdb` scan walks every api-* crate's `src`
-# (since decompose DEL; it depends on none of them).
+# oxy-api-previews' `airhouse_duckdb` scan walks every api-* crate's `src`
+# (since decompose DEL, from oxy-workspace-runtime until depth E4; it depends on
+# none of the others).
 [[determinator.path-rule]]
 globs = ["crates/api-*/src/**"]
-mark-changed = ["oxy-route-catalog", "oxy-workspace-runtime"]
+mark-changed = ["oxy-route-catalog", "oxy-api-previews"]
 post-rule = "skip-rules"
 
 # The shared DB test harness is a plain directory no crate compiles: every

@@ -43,10 +43,13 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
     let dir = tempfile::tempdir().unwrap();
     let base = base_ctx(&fx, dir.path()).await;
     let base_platform: Arc<dyn PlatformContext> = base.clone();
-    let preview = PreviewRunResolver::new(fx.db.clone())
-        .platform_for(&run_row(&fx, &run_id).await, base_platform)
-        .await
-        .expect("the preview platform");
+    let preview = PreviewRunResolver::new(
+        fx.db.clone(),
+        oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+    )
+    .platform_for(&run_row(&fx, &run_id).await, base_platform)
+    .await
+    .expect("the preview platform");
 
     let yaml = preview
         .resolve_automation_yaml(&scoped(&run_id, PROCEDURE))
@@ -88,7 +91,10 @@ async fn a_preview_marked_root_without_a_registry_row_is_retired() {
     let fx = world::world(json!([])).await;
     let dir = tempfile::tempdir().unwrap();
     let base: Arc<dyn PlatformContext> = base_ctx(&fx, dir.path()).await;
-    let resolver = PreviewRunResolver::new(fx.db.clone());
+    let resolver = PreviewRunResolver::new(
+        fx.db.clone(),
+        oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+    );
     let marked = [
         json!({ "trigger": "preview", "workflow_ref": PROCEDURE }),
         json!({ "workflow_ref": scoped("gone-run", PROCEDURE) }),

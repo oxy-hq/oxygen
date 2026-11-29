@@ -1,6 +1,7 @@
 //! Sentry classification pins for the preview connector and its DuckDB double,
 //! which went down from `oxy-app` into `oxy-workspace-runtime` in decompose W3
-//! (2026-11-22). Beside `sentry_filter.rs` rather than inside it: that file is
+//! (2026-11-22); the double and the production port went on up to
+//! `oxy-api-previews` in depth E4 (2026-11-29). Beside `sentry_filter.rs` rather than inside it: that file is
 //! over its size budget, and these tests read only its public API.
 
 use tracing::Level;
@@ -22,6 +23,11 @@ fn the_preview_connector_keeps_its_sentry_lines_after_moving_down() {
         "oxy_workspace_runtime::preview_airhouse::ports",
         "oxy_app::server::previews::airhouse_duckdb",
         "oxy_workspace_runtime::airhouse_duckdb",
+        // Depth E4 (2026-11-29): the production port (`WorkspaceAirhouse`, out
+        // of `preview_airhouse::ports`) and the DuckDB double went up to the
+        // previews surface.
+        "oxy_api_previews::airhouse_ports",
+        "oxy_api_previews::airhouse_duckdb",
     ] {
         assert_eq!(
             sentry_disposition(module, &Level::ERROR),

@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use axum::http::StatusCode;
+use oxy_api_previews::airhouse_duckdb::DuckDbAirhouse;
 use oxy_api_previews::analyze::{PREVIEW_ANALYZE_KIND, PreviewAnalyzeExecutor};
 use oxy_api_previews::compare::{PREVIEW_COMPARE_KIND, PreviewCompareExecutor};
 use oxy_previews::namespace::preview_key;
-use oxy_workspace_runtime::airhouse_duckdb::DuckDbAirhouse;
 use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
 use oxy_workspace_runtime::preview_runtime::PreviewRunResolver;
 use sea_orm::DatabaseConnection;
@@ -124,7 +124,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
         .to_string();
 
     // The build runs in the preview; its compare is queued once.
-    let resolver = Arc::new(PreviewRunResolver::with_airhouse(fx.db.clone(), ports()));
+    let resolver = Arc::new(PreviewRunResolver::new(fx.db.clone(), ports()));
     assert_eq!(drive_with(&fx, &build, resolver).await, "done");
     let queued = oxy_api_previews::maintenance::enqueue_compares(&fx.db)
         .await

@@ -27,7 +27,9 @@ oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
 oxy-cameras = { workspace = true }
 entity = { workspace = true }
-airhouse = { workspace = true }
+# `admin`: the token broker the workspace's Airhouse port mints preview
+# Writers with (`airhouse_ports`); `preview-sql`: the preview namespace.
+airhouse = { workspace = true, features = ["admin", "preview-sql"] }
 agentic-airway = { workspace = true }
 agentic-automation = { workspace = true }
 agentic-connector = { workspace = true }
@@ -50,6 +52,12 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
+
+# The DSN of an Airway sample's confined Writer (`airhouse_ports`).
+urlencoding = { workspace = true }
+# The in-process DuckDB the preview Airhouse stand-in runs on (`airhouse_duckdb`).
+duckdb = { workspace = true }
+
 [dev-dependencies]
 # The shared harness installs the platform port (`ProcessPlatformDb::install`)
 # per test database, as oxy-server does at boot.
@@ -59,7 +67,6 @@ oxy-platform = { workspace = true }
 # `Schema::All` can apply), plus what the moved previews tests drive: a DuckDB
 # stand-in for Airhouse, a `wiremock` GitHub, the router.
 migration = { workspace = true }
-duckdb = { workspace = true }
 serial_test = { workspace = true }
 oxy-app-core = { workspace = true, features = ["test-fixtures"] }
 oxy-test-utils = { workspace = true }
@@ -72,7 +79,6 @@ tar = { workspace = true }
 base64 = { workspace = true }
 reqwest = { workspace = true }
 serde_yaml = { workspace = true }
-urlencoding = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 

@@ -1,16 +1,20 @@
 //! **Test stand-in; never wired into the server.** In-process DuckDB standing
 //! in for the workspace's Airhouse behind every preview port at once
-//! ([`crate::preview_airhouse::PreviewAirhousePorts`]): the batches a
-//! preview run sends, the schemas its registry creates
+//! (`oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts`): the
+//! batches a preview run sends, the schemas its registry creates
 //! ([`oxy_previews::ddl_duckdb::DuckDbPreviewDdl`], the same fixed statements
-//! production sends), and the two "can this Airhouse confine a Writer?"
-//! answers, which a test sets.
+//! production sends, through the same registry call as
+//! [`crate::airhouse_ports::WorkspaceAirhouse`]), the sources guard, and the
+//! two "can this Airhouse confine a Writer?" answers, which a test sets.
 //!
 //! It is compiled into the library (the platform integration tests drive whole
 //! runs over it, and this crate has no test-only feature), hidden from the
 //! docs, and kept out of the server by
 //! `tests::the_duckdb_stand_in_is_never_wired_into_the_server`, a source scan
-//! of this crate and `oxy-app` (where it lived until 2026-11-22, `server::previews`).
+//! of this crate, the workspace runtime, `oxy-server` and every surface. It
+//! lived in `oxy-app` until 2026-11-22 (`server::previews`), then in
+//! `oxy-workspace-runtime` until depth E4 (2026-11-29), which moved it here
+//! with the production port, so that crate does not depend on `oxy-previews`.
 //!
 //! The rewrite, the verifier, the registry, copy-on-write and the shadow map
 //! all run for real against it; only the credential fence (Airhouse's own
@@ -21,16 +25,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use agentic_connector::{ConnectorError, DatabaseConnector, DuckDbConnector};
+use agentic_runtime::preview_sample::SandboxSource;
 use airhouse::preview_sql::PreviewNamespace;
 use async_trait::async_trait;
+use oxy_previews::ddl_duckdb::DuckDbPreviewDdl;
+use oxy_workspace_runtime::preview_airhouse::{
+    Lease, PipelineWriter, PreviewAirhouseBackend, PreviewAirhousePorts, PreviewSchemas,
+    SandboxRefusal, Scope, Use, Writers,
+};
+use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use oxy_previews::ddl::SchemaCreator;
-use oxy_previews::ddl_duckdb::DuckDbPreviewDdl;
-
-use crate::preview_airhouse::{
-    Lease, PreviewAirhouseBackend, PreviewAirhousePorts, Scope, Use, Writers,
-};
+use crate::airhouse_ports::{RegistrySchemas, check_sandbox};
 
 /// What an Airhouse older than 0.1.49 answers, standing in.
 pub const OLD_AIRHOUSE: &str =
@@ -137,8 +143,21 @@ impl PreviewAirhousePorts for DuckDbAirhouse {
         })
     }
 
-    fn schema_creator(&self, _workspace_id: Uuid, ns: &PreviewNamespace) -> Arc<dyn SchemaCreator> {
-        Arc::new(DuckDbPreviewDdl::new(Arc::clone(&self.ddl), ns.clone()))
+    fn schemas(&self, workspace_id: Uuid, ns: &PreviewNamespace) -> Arc<dyn PreviewSchemas> {
+        RegistrySchemas::shared(
+            workspace_id,
+            ns.clone(),
+            DuckDbPreviewDdl::new(Arc::clone(&self.ddl), ns.clone()),
+        )
+    }
+
+    async fn check_sandbox(
+        &self,
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+        sandbox: &SandboxSource,
+    ) -> Result<(), SandboxRefusal> {
+        check_sandbox(db, workspace_id, sandbox).await
     }
 
     async fn deployment_writers(&self) -> Result<Writers, String> {
@@ -160,20 +179,38 @@ impl PreviewAirhousePorts for DuckDbAirhouse {
     fn catalog(&self) -> Option<String> {
         None
     }
+
+    /// Like an Airhouse older than 0.1.49: the stand-in lands no Airway
+    /// sample (a test that needs one wraps it and answers its own).
+    async fn pipeline_writer(
+        &self,
+        _workspace_id: Uuid,
+        _ns: &PreviewNamespace,
+        _schemas: &[String],
+    ) -> Result<PipelineWriter, String> {
+        Ok(PipelineWriter::Unavailable(
+            "this Airhouse lands no Airway samples".into(),
+        ))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     /// No server code names the stand-in: only this module and test files do,
-    /// here and in the crates that serve requests: `oxy-server` and every
-    /// `api-*` surface. It left `oxy-app` on 2026-11-22 (W3); the
-    /// `server::previews::airhouse_duckdb` re-export went in decompose SHM, and
-    /// the walk of `../app/src` with the crate in decompose DEL (2026-11-25).
+    /// in the crates that build or serve requests: `oxy-workspace-runtime`,
+    /// `oxy-server` and every `api-*` surface (this crate among them). It left
+    /// `oxy-app` on 2026-11-22 (W3); the `server::previews::airhouse_duckdb`
+    /// re-export went in decompose SHM, the walk of `../app/src` with the crate
+    /// in decompose DEL (2026-11-25), and the stand-in came here from the
+    /// workspace runtime in depth E4 (2026-11-29).
     #[test]
     fn the_duckdb_stand_in_is_never_wired_into_the_server() {
         let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let crates = manifest.join("..");
-        let mut roots = vec![manifest.join("src"), crates.join("server/src")];
+        let mut roots = vec![
+            crates.join("workspace-runtime/src"),
+            crates.join("server/src"),
+        ];
         let mut surfaces: Vec<_> = std::fs::read_dir(&crates)
             .expect("crates/ is readable")
             .flatten()

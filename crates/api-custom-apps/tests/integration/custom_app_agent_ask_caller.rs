@@ -184,10 +184,13 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
     // tick's own platform, which belongs to another workspace here.
     let (tick, _dir) = tick_platform().await;
     assert_ne!(tick.workspace_id(), f.workspace_id);
-    let resolved = CallerRunResolver::shared(&f.t.db)
-        .platform_for(&root, tick.clone())
-        .await
-        .expect("resolves");
+    let resolved = CallerRunResolver::shared(
+        &f.t.db,
+        crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+    )
+    .platform_for(&root, tick.clone())
+    .await
+    .expect("resolves");
     assert!(
         !Arc::ptr_eq(&resolved, &tick),
         "a recorded ask must not be driven on the tick's subject-less platform"
@@ -291,10 +294,13 @@ async fn a_run_with_no_recorded_caller_keeps_the_ticks_platform() {
     let root = root_with(&f.t.db, f.workspace_id, json!({ "agent_id": "ask" })).await;
     let (tick, _dir) = tick_platform().await;
 
-    let resolved = CallerRunResolver::shared(&f.t.db)
-        .platform_for(&root, tick.clone())
-        .await
-        .expect("resolves");
+    let resolved = CallerRunResolver::shared(
+        &f.t.db,
+        crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+    )
+    .platform_for(&root, tick.clone())
+    .await
+    .expect("resolves");
     assert!(Arc::ptr_eq(&resolved, &tick));
 }
 
@@ -304,7 +310,10 @@ async fn a_run_with_no_recorded_caller_keeps_the_ticks_platform() {
 async fn a_caller_that_cannot_be_rebuilt_is_never_replaced_by_the_tick() {
     let f = workspace_with_an_agent().await;
     let (tick, _dir) = tick_platform().await;
-    let resolver = CallerRunResolver::shared(&f.t.db);
+    let resolver = CallerRunResolver::shared(
+        &f.t.db,
+        crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+    );
 
     let unreadable = root_with(
         &f.t.db,
@@ -405,9 +414,11 @@ fn every_recovery_entry_point_is_handed_the_caller_resolver() {
         "recovery.rs / periodic/mod.rs call a recovery entry point somewhere this test does not know about"
     );
     assert_eq!(
-        code.matches("CallerRunResolver::shared(db),").count(),
+        code.matches("CallerRunResolver::shared(db, super::preview_airhouse()),")
+            .count(),
         entry_points,
-        "every recovery entry point must be handed `CallerRunResolver::shared(db)`"
+        "every recovery entry point must be handed \
+         `CallerRunResolver::shared(db, super::preview_airhouse())`"
     );
     assert_eq!(
         code.matches("PreviewRunResolver::").count(),

@@ -32,7 +32,6 @@ use entity::{workspace_compile_checks, workspaces};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile;
 use oxy_compile_runtime::reconcile::{request_check, tick};
-use oxy_workspace_runtime::preview_runtime::PreviewRunResolver;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement};
 use uuid::Uuid;
@@ -244,7 +243,7 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
         Arc::new(OxyProjectContext::new(manager).with_db(Arc::new(fx.db.clone())));
 
     let state = Arc::new(RuntimeState::new());
-    let resolver = PreviewRunResolver::shared(&fx.db);
+    let resolver = super::compile_from_git::preview_resolver(&fx.db);
     let mut done = false;
     for _ in 0..200 {
         recover_pending_global_runs(

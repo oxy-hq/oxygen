@@ -199,7 +199,7 @@ async fn drive_workspace(deps: &TickDeps, ws: &claim::Claimed) -> usize {
         db.clone(),
         deps.runtime.clone(),
         platform,
-        CallerRunResolver::shared(db),
+        CallerRunResolver::shared(db, super::preview_airhouse()),
         deps.router.clone(),
         Some(workspace_id),
         Some(recovery::build_custom_task_registry(

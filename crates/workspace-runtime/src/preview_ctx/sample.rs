@@ -16,7 +16,8 @@
 //!   never resolved, never written — whatever the registry says.
 //!
 //! The registered sandbox is checked again here as the platform is built
-//! (`previews::sources::check_sandbox`): a row naming an app-scoped or
+//! (`previews::sources::check_sandbox`, through
+//! [`PreviewAirhousePorts::check_sandbox`]): a row naming an app-scoped or
 //! app-declared var, or production's grant, makes the platform unusable.
 //!
 //! Why a destination was refused is kept ([`SampleSide::refusal`]) so the
@@ -31,7 +32,7 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
 use super::{PreviewError, PreviewPlatformContext};
-use oxy_previews::sources::{SourceRequestError, check_sandbox};
+use crate::preview_airhouse::{PreviewAirhousePorts, SandboxRefusal};
 
 /// The preview run kind a sample's platform is built for, the one the queue
 /// seeds the run with (`agentic_runtime::preview_sample`, which
@@ -82,6 +83,7 @@ impl SampleSide {
     pub(super) async fn for_row(
         db: &DatabaseConnection,
         row: &entity::workspace_preview_runs::Model,
+        ports: &dyn PreviewAirhousePorts,
     ) -> Result<Option<Self>, PreviewError> {
         if row.kind != SAMPLE_KIND {
             return Ok(None);
@@ -92,7 +94,7 @@ impl SampleSide {
             .and_then(|v| v.as_str())
             .ok_or_else(|| PreviewError::Unusable("the sample names no pipeline".into()))?;
         let kind = source_kind(db, row).await?;
-        let sandbox = registered_sandbox(db, row.workspace_id, pipeline).await?;
+        let sandbox = registered_sandbox(db, ports, row.workspace_id, pipeline).await?;
         let updated_by = row.requested_by.unwrap_or_else(Uuid::nil);
         Ok(Some(
             Self::new(sandbox, rotates_on_use(&kind)).with_store(db.clone(), updated_by),
@@ -152,6 +154,7 @@ async fn source_kind(
 /// as the save checked it — against today's production and apps.
 async fn registered_sandbox(
     db: &DatabaseConnection,
+    ports: &dyn PreviewAirhousePorts,
     workspace_id: Uuid,
     pipeline: &str,
 ) -> Result<Option<SandboxSource>, PreviewError> {
@@ -172,9 +175,9 @@ async fn registered_sandbox(
         .map_err(|e| PreviewError::Unavailable(e.to_string()))?;
     let sandbox: SandboxSource = serde_json::from_value(overrides)
         .map_err(|e| PreviewError::Unusable(format!("the registered sandbox source: {e}")))?;
-    match check_sandbox(db, workspace_id, &sandbox).await {
+    match ports.check_sandbox(db, workspace_id, &sandbox).await {
         Ok(()) => Ok(Some(sandbox)),
-        Err(SourceRequestError::Internal(e)) => Err(PreviewError::Unavailable(e)),
+        Err(SandboxRefusal::Internal(e)) => Err(PreviewError::Unavailable(e)),
         Err(refused) => Err(PreviewError::Unusable(format!(
             "the registered sandbox source is refused: {refused}"
         ))),

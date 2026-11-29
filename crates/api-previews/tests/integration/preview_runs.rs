@@ -355,7 +355,10 @@ async fn only_registered_roots_get_the_preview_platform() {
     enable_runs(true);
     let root_dir = tempfile::tempdir().unwrap();
     let base: Arc<dyn PlatformContext> = base_ctx(&fx, root_dir.path()).await;
-    let resolver = PreviewRunResolver::new(fx.db.clone());
+    let resolver = PreviewRunResolver::new(
+        fx.db.clone(),
+        oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+    );
     let get = |id: String| {
         let db = fx.db.clone();
         async move {

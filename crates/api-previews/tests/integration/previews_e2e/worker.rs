@@ -47,7 +47,10 @@ pub(super) async fn start(fx: &Fx) -> Worker {
     let base = base_ctx(fx, root.path()).await;
     let db = fx.db.clone();
     let ws = fx.ws;
-    let resolver = PreviewRunResolver::shared(&db);
+    let resolver = PreviewRunResolver::shared(
+        &db,
+        oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+    );
     let mut registry = CustomTaskRegistry::new();
     registry.register(
         PREVIEW_ANALYZE_KIND,

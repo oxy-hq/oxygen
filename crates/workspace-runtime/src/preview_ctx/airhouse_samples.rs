@@ -21,8 +21,7 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
 use super::airhouse_writes::PreviewAirhouse;
 use super::workspace::AIRHOUSE_TOO_OLD;
-use crate::preview_airhouse::PipelineWriter;
-use oxy_previews::registry::{self, RegistryError};
+use crate::preview_airhouse::{PipelineWriter, PreviewSchemaError};
 
 impl PreviewAirhouse {
     /// An Airway sample's destination for `dataset` (module doc). `Err` says
@@ -91,23 +90,16 @@ impl PreviewAirhouse {
     }
 
     async fn ensure_sample_schema(&self, live: &str) -> Result<(), String> {
-        registry::ensure_schema(
-            &self.db,
-            self.creator.as_ref(),
-            self.workspace_id,
-            &self.ns,
-            live,
-            &self.run_id,
-            registry::schema_ttl(),
-        )
-        .await
-        .map(|_| ())
-        .map_err(|e| match e {
-            RegistryError::Refused(r) => format!(
-                "refused in workspace preview {}: {r}. Nothing was written.",
-                self.ns.key()
-            ),
-            other => format!("preparing the preview schema for {live}: {other}"),
-        })
+        self.schemas
+            .ensure_schema(&self.db, live, &self.run_id)
+            .await
+            .map(|_| ())
+            .map_err(|e| match e {
+                PreviewSchemaError::Refused(r) => format!(
+                    "refused in workspace preview {}: {r}. Nothing was written.",
+                    self.ns.key()
+                ),
+                other => format!("preparing the preview schema for {live}: {other}"),
+            })
     }
 }

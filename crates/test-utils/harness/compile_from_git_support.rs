@@ -26,6 +26,18 @@ use uuid::Uuid;
 
 pub(crate) const TOKEN: &str = "ghp_compile_from_git_test";
 
+#[path = "unconfigured_preview_airhouse.rs"]
+mod unconfigured_preview_airhouse;
+pub(crate) use unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse;
+
+/// The preview-run resolver these tests drive with, on
+/// [`UnconfiguredPreviewAirhouse`].
+pub(crate) fn preview_resolver(
+    db: &DatabaseConnection,
+) -> Arc<dyn agentic_pipeline::platform::RunPlatformResolver> {
+    PreviewRunResolver::shared(db, UnconfiguredPreviewAirhouse::shared())
+}
+
 pub(crate) const CONFIG: &str = "databases: []\nmodels: []\n";
 
 pub(crate) const VIEW: &str = "name: orders\ndatasource: pg\nsql: |\n  SELECT 1 AS label\n\
@@ -142,7 +154,7 @@ where
     let (_root, platform) = bound_platform(db).await;
     reset_leaks();
     let state = Arc::new(RuntimeState::new());
-    let resolver = PreviewRunResolver::shared(db);
+    let resolver = preview_resolver(db);
     // What `drive_policy_for(Role::Worker, _)` returns; pinned by its own
     // unit tests, spelled here because that function is private to the router.
     let policy = DrivePolicy::Except(&[COMPILE_SOURCE_TYPE]);

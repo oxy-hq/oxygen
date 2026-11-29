@@ -12,6 +12,7 @@ use serde_json::json;
 
 use super::super::PreviewPlatformContext;
 use super::fixture::{RUN, exec, row, seed_revision, seed_workspace};
+use crate::test_airhouse::TestAirhouse;
 use crate::test_support::{SKIP_MSG, test_db};
 
 /// Seeds the row exactly as `oxy-compile` writes a nameless agent in a
@@ -41,9 +42,10 @@ async fn a_nameless_agent_in_a_subdirectory_resolves_by_its_path() {
     let ws = seed_workspace(&db).await;
     let staging = seed_revision(&db, ws, "staging", json!([])).await;
     seed_nameless_agent(&db, staging).await;
-    let ctx = PreviewPlatformContext::new(&db, &row(ws, staging))
-        .await
-        .expect("platform");
+    let ctx =
+        PreviewPlatformContext::new_with(&db, &row(ws, staging), TestAirhouse::unconfigured())
+            .await
+            .expect("platform");
 
     // The path, the path without its extension, and the bare file stem the
     // compiler's `agent_ref` check also accepts (one `foo` in this revision).

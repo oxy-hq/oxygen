@@ -10,9 +10,10 @@ use airhouse::preview_sql::{PreviewNamespace, RewriteOptions, ShadowMap, ShadowS
 use futures::StreamExt;
 use uuid::Uuid;
 
-use super::{AirhouseBackend, Ddl, PreviewAirhouseConnector, Scope, Use, system_ddl};
+use super::{AirhouseBackend, PreviewAirhouseConnector, Scope, Use};
 use fake::FakeAirhouse;
-use oxy_previews::ddl::{PreviewDdlError, Relation, RelationKind};
+use oxy_previews::ddl::{Ddl, PreviewDdlError, Relation, RelationKind};
+use oxy_previews::ddl_airhouse::system_ddl;
 
 const KEY: &str = "feat_je_v2_92a1b7";
 

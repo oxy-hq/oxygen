@@ -8,8 +8,8 @@
 use std::sync::{Arc, Mutex};
 
 use agentic_pipeline::platform::RunPlatformResolver;
+use oxy_api_previews::airhouse_duckdb::DuckDbAirhouse;
 use oxy_previews::namespace::preview_key;
-use oxy_workspace_runtime::airhouse_duckdb::DuckDbAirhouse;
 use oxy_workspace_runtime::preview_runtime::PreviewRunResolver;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::{Value, json};
@@ -68,7 +68,7 @@ impl Lake {
     }
 
     pub(super) fn resolver_on(&self, fx: &Fx, ports: Ports) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(PreviewRunResolver::with_airhouse(
+        Arc::new(PreviewRunResolver::new(
             fx.db.clone(),
             ports(self.0.clone()).unwrap().shared(),
         ))

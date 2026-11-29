@@ -39,3 +39,14 @@ pub(crate) mod token_usage_flush;
 // Named here so the drivers' `super::workspace_cache::…` paths read as they did
 // under `oxy-app`'s `router`.
 use oxy_workspace_runtime::workspace_cache;
+
+/// Where a preview run's managed-Airhouse writes go, for every resolver that
+/// drives one (`CallerRunResolver::shared`): the workspace's own Airhouse
+/// (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`). The workspace
+/// runtime defines the port and builds none (depth E4), so this binary is the
+/// one place a production preview run gets its Airhouse, and a recovery entry
+/// point that is not handed it does not compile.
+pub(crate) fn preview_airhouse()
+-> std::sync::Arc<dyn oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts> {
+    oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared()
+}

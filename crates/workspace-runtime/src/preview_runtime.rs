@@ -23,7 +23,7 @@ use agentic_pipeline::platform::{PlatformContext, RunPlatformResolver};
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
-use crate::preview_airhouse::{PreviewAirhousePorts, WorkspaceAirhouse};
+use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::preview_ctx::PreviewPlatformContext;
 
 /// The kinds whose runs are driven on the base platform: the change check and
@@ -44,18 +44,19 @@ pub struct PreviewRunResolver {
 }
 
 impl PreviewRunResolver {
-    /// On the workspace's own Airhouse.
-    pub fn new(db: DatabaseConnection) -> Self {
-        Self::with_airhouse(db, WorkspaceAirhouse::shared())
-    }
-
-    /// On `airhouse` instead (an in-process stand-in, in tests).
-    pub fn with_airhouse(db: DatabaseConnection, airhouse: Arc<dyn PreviewAirhousePorts>) -> Self {
+    /// Preview runs' managed-Airhouse writes go to `airhouse`: the workspace's
+    /// own (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`, which
+    /// `oxy-server` wires), or an in-process stand-in in tests. Required: this crate builds no
+    /// Airhouse port of its own.
+    pub fn new(db: DatabaseConnection, airhouse: Arc<dyn PreviewAirhousePorts>) -> Self {
         Self { db, airhouse }
     }
 
-    pub fn shared(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(db.clone()))
+    pub fn shared(
+        db: &DatabaseConnection,
+        airhouse: Arc<dyn PreviewAirhousePorts>,
+    ) -> Arc<dyn RunPlatformResolver> {
+        Arc::new(Self::new(db.clone(), airhouse))
     }
 }
 

@@ -158,7 +158,14 @@ pub(crate) async fn drive_with(
 
 /// Submit, drive to the end, sweep, and read the run back.
 pub(crate) async fn run_to_the_end(fx: &Fx) -> Value {
-    run_to_the_end_with(fx, PreviewRunResolver::shared(&fx.db)).await
+    run_to_the_end_with(
+        fx,
+        PreviewRunResolver::shared(
+            &fx.db,
+            oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+        ),
+    )
+    .await
 }
 
 /// [`run_to_the_end`], driven with `resolver`.

@@ -35,6 +35,7 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use crate::custom_apps_gates::{GatedCaller, build_caller_context};
+use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::preview_runtime::PreviewRunResolver;
 use crate::project_ctx::OxyProjectContext;
 
@@ -136,9 +137,19 @@ impl CallerRunResolver {
     /// The resolver every recovery entry point is handed
     /// (`drivers::recovery`): a preview-owned root on its preview platform, a
     /// custom-app ask as its caller, a run a workspace request started as its
-    /// requester, everything else on the tick's.
-    pub fn shared(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(db.clone(), PreviewRunResolver::shared(db)))
+    /// requester, everything else on the tick's. `preview_airhouse` is where
+    /// preview runs' managed-Airhouse writes go: `oxy-server` hands it the
+    /// workspace's own (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`),
+    /// and this crate builds none, so a caller that forgets it does not
+    /// compile.
+    pub fn shared(
+        db: &DatabaseConnection,
+        preview_airhouse: Arc<dyn PreviewAirhousePorts>,
+    ) -> Arc<dyn RunPlatformResolver> {
+        Arc::new(Self::new(
+            db.clone(),
+            PreviewRunResolver::shared(db, preview_airhouse),
+        ))
     }
 
     /// The context `root` is driven on when it records its caller; `None`

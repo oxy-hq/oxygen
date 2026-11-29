@@ -1,24 +1,28 @@
 //! Everything a preview run needs from an Airhouse, as one port: where its
-//! batches run (the S5 [`PreviewAirhouseBackend`]), who creates its schemas
-//! (the registry's [`SchemaCreator`]), whether this deployment can confine a
-//! preview Writer at all, and the tenants' DuckLake catalog.
+//! batches run (the S5 [`PreviewAirhouseBackend`]), how its schemas come to
+//! exist (registry row first, then the DDL: [`PreviewSchemas`]),
+//! whether this deployment can confine a preview Writer at all, the tenants'
+//! DuckLake catalog, and whether a registered sandbox company may still be
+//! sampled.
 //!
-//! Production is [`WorkspaceAirhouse`], the workspace's own Airhouse through
-//! the token broker. Tests and in-process stand-ins pass another
-//! (`previews::airhouse_duckdb`), so the whole preview write path — rewrite,
-//! registry, copy-on-write, shadow map, verifier — runs against a real engine
-//! without an Airhouse.
+//! This crate defines the port and never implements it for production: the
+//! workspace's own Airhouse (`WorkspaceAirhouse`, through the token broker,
+//! the previews registry and its DDL) and the in-process DuckDB stand-in are
+//! `oxy-api-previews`', since depth E4 (2026-11-29), so this crate does not
+//! depend on `oxy-previews`. Every constructor that drives a preview run
+//! takes the port as a required argument, and `oxy-server` hands it the
+//! workspace's Airhouse: a missing wire does not compile. No method has a
+//! default body, so an implementation answers each question itself.
 
 use std::sync::Arc;
 
-use airhouse::BrokerError;
-use airhouse::preview_sql::PreviewNamespace;
+use agentic_runtime::preview_sample::SandboxSource;
+use airhouse::preview_sql::{PreviewNamespace, Refused};
 use async_trait::async_trait;
+use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use super::backend::{AirhouseBackend, PreviewAirhouseBackend};
-use oxy_previews::ddl::SchemaCreator;
-use oxy_previews::ddl_airhouse::AirhousePreviewDdl;
+use super::backend::PreviewAirhouseBackend;
 
 /// Whether preview writes can land on this Airhouse.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,14 +36,58 @@ pub enum Writers {
     Unavailable(String),
 }
 
+/// Why a preview schema could not be made ready
+/// ([`PreviewSchemas::ensure_schema`]). Each arm renders exactly as the
+/// previews registry's error it stands for (`oxy_previews::registry::
+/// RegistryError`), so what a refused step says is what it said before.
+#[derive(Debug, thiserror::Error)]
+pub enum PreviewSchemaError {
+    /// Nothing may be written there: the live schema has no preview stand-in,
+    /// or the schema is not the preview's. The write must be refused, not
+    /// retried.
+    #[error(transparent)]
+    Refused(#[from] Refused),
+    /// Reading or writing the registry row failed.
+    #[error("database error: {0}")]
+    Db(String),
+    /// The row is written; creating the schema failed. Retrying is safe.
+    #[error("creating the preview schema: {0}")]
+    Ddl(String),
+}
+
+/// Why a registered sandbox company may not be sampled
+/// ([`PreviewAirhousePorts::check_sandbox`]).
+#[derive(Debug, thiserror::Error)]
+pub enum SandboxRefusal {
+    /// The check itself could not run (a database read failed).
+    #[error("{0}")]
+    Internal(String),
+    /// The sandbox is refused: what the sources guard said, verbatim.
+    #[error("{0}")]
+    Refused(String),
+}
+
 #[async_trait]
 pub trait PreviewAirhousePorts: Send + Sync {
     /// Where preview `ns`'s batches run.
     fn backend(&self, workspace_id: Uuid, ns: &PreviewNamespace)
     -> Arc<dyn PreviewAirhouseBackend>;
 
-    /// Who creates preview `ns`'s schemas, after their registry rows.
-    fn schema_creator(&self, workspace_id: Uuid, ns: &PreviewNamespace) -> Arc<dyn SchemaCreator>;
+    /// How preview `ns`'s schemas come to exist ([`PreviewSchemas`]): one
+    /// handle per preview run, so its DDL connection is opened once and
+    /// reused, and a statement that timed out fails every one after it
+    /// rather than reconnecting.
+    fn schemas(&self, workspace_id: Uuid, ns: &PreviewNamespace) -> Arc<dyn PreviewSchemas>;
+
+    /// Whether `sandbox`, registered for one of `workspace_id`'s pipelines,
+    /// may still be sampled: checked again at run time, against today's
+    /// production and apps, as its save checked it.
+    async fn check_sandbox(
+        &self,
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+        sandbox: &SandboxSource,
+    ) -> Result<(), SandboxRefusal>;
 
     /// Asked before a step's writes are prepared: can this deployment confine
     /// a preview Writer at all? `Err` when it could not be asked.
@@ -60,19 +108,31 @@ pub trait PreviewAirhousePorts: Send + Sync {
     fn catalog(&self) -> Option<String>;
 
     /// A Postgres-wire DSN on a Writer confined to exactly `schemas`: an
-    /// Airway sample's destination. The default — every stand-in's answer — is
-    /// [`PipelineWriter::Unavailable`]: a sample lands only where a confined
-    /// Writer can be minted, and is refused everywhere else.
+    /// Airway sample's destination. [`PipelineWriter::Unavailable`] where no
+    /// confined Writer can be minted: the sample is refused there.
     async fn pipeline_writer(
         &self,
-        _workspace_id: Uuid,
-        _ns: &PreviewNamespace,
-        _schemas: &[String],
-    ) -> Result<PipelineWriter, String> {
-        Ok(PipelineWriter::Unavailable(
-            "this Airhouse lands no Airway samples".into(),
-        ))
-    }
+        workspace_id: Uuid,
+        ns: &PreviewNamespace,
+        schemas: &[String],
+    ) -> Result<PipelineWriter, String>;
+}
+
+/// One preview's schemas: the registry row first, then the DDL.
+#[async_trait]
+pub trait PreviewSchemas: Send + Sync {
+    /// The only way one of the preview's schemas comes to exist: register its
+    /// stand-in for `live_schema` (re-arming its expiry), then, when the
+    /// preview has not created it yet, create it under the row's lock.
+    /// Returns the schema's name. A schema that already existed and is not
+    /// the preview's is [`PreviewSchemaError::Refused`], now and every time
+    /// after.
+    async fn ensure_schema(
+        &self,
+        db: &DatabaseConnection,
+        live_schema: &str,
+        run_id: &str,
+    ) -> Result<String, PreviewSchemaError>;
 }
 
 /// Where an Airway sample may land.
@@ -83,149 +143,4 @@ pub enum PipelineWriter {
     /// No confined Writer here (an Airhouse older than 0.1.49, or none): the
     /// sample is refused before anything is written.
     Unavailable(String),
-}
-
-/// The workspace's Airhouse: preview credentials from the token broker,
-/// schemas created on a system Writer (`ddl_airhouse`).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct WorkspaceAirhouse;
-
-impl WorkspaceAirhouse {
-    pub fn shared() -> Arc<dyn PreviewAirhousePorts> {
-        Arc::new(Self)
-    }
-}
-
-const NOT_CONFIGURED: &str = "Airhouse is not configured on this deployment";
-
-#[async_trait]
-impl PreviewAirhousePorts for WorkspaceAirhouse {
-    fn backend(
-        &self,
-        workspace_id: Uuid,
-        ns: &PreviewNamespace,
-    ) -> Arc<dyn PreviewAirhouseBackend> {
-        Arc::new(AirhouseBackend::new(workspace_id, ns.clone()))
-    }
-
-    fn schema_creator(&self, workspace_id: Uuid, ns: &PreviewNamespace) -> Arc<dyn SchemaCreator> {
-        Arc::new(AirhousePreviewDdl::new(workspace_id, ns.clone()))
-    }
-
-    async fn deployment_writers(&self) -> Result<Writers, String> {
-        let Some(broker) = airhouse::token_broker() else {
-            return Ok(Writers::Unavailable(NOT_CONFIGURED.into()));
-        };
-        match broker.scopes_preview_writers().await {
-            Ok(true) => Ok(Writers::Confined),
-            Ok(false) => Ok(Writers::Unavailable(
-                BrokerError::ScopedWritersUnsupported.to_string(),
-            )),
-            Err(e) => writers_after(e),
-        }
-    }
-
-    async fn confine_writer(
-        &self,
-        workspace_id: Uuid,
-        ns: &PreviewNamespace,
-        schemas: &[String],
-    ) -> Result<Writers, String> {
-        let Some(broker) = airhouse::token_broker() else {
-            return Ok(Writers::Unavailable(NOT_CONFIGURED.into()));
-        };
-        let minted = broker
-            .mint_for_preview(
-                workspace_id,
-                ns,
-                schemas,
-                airhouse::UserRole::Writer,
-                airhouse::DEFAULT_INTERNAL_TTL,
-            )
-            .await;
-        match minted {
-            // Cached by the broker: the batch's own mint finds it.
-            Ok(_) => Ok(Writers::Confined),
-            Err(e) => writers_after(e),
-        }
-    }
-
-    fn catalog(&self) -> Option<String> {
-        airhouse::ducklake_catalog()
-    }
-
-    /// Minted like a step's batch Writer (`mint_for_preview`, which refuses a
-    /// Writer Airhouse did not confine), on the primary wire endpoint.
-    async fn pipeline_writer(
-        &self,
-        workspace_id: Uuid,
-        ns: &PreviewNamespace,
-        schemas: &[String],
-    ) -> Result<PipelineWriter, String> {
-        let (Some(broker), Some(endpoint)) = (airhouse::token_broker(), airhouse::wire_endpoint())
-        else {
-            return Ok(PipelineWriter::Unavailable(NOT_CONFIGURED.into()));
-        };
-        let minted = broker
-            .mint_for_preview(
-                workspace_id,
-                ns,
-                schemas,
-                airhouse::UserRole::Writer,
-                airhouse::DEFAULT_INTERNAL_TTL,
-            )
-            .await;
-        let cred = match minted {
-            Ok(cred) => cred,
-            Err(e) => {
-                return match writers_after(e)? {
-                    Writers::Unavailable(why) => Ok(PipelineWriter::Unavailable(why)),
-                    Writers::Confined => Err("a refused mint read as confined".into()),
-                };
-            }
-        };
-        Ok(PipelineWriter::Dsn(format!(
-            "postgresql://{}:{}@{}:{}/{}",
-            urlencoding::encode(&cred.username),
-            urlencoding::encode(&cred.password),
-            endpoint.host,
-            endpoint.port,
-            urlencoding::encode(&cred.tenant),
-        )))
-    }
-}
-
-/// A broker error, read as "this Airhouse cannot confine a preview Writer"
-/// (writes stay held) or as a failure of the step.
-fn writers_after(e: BrokerError) -> Result<Writers, String> {
-    match e {
-        BrokerError::ScopedWritersUnsupported
-        | BrokerError::UnscopedWriter { .. }
-        | BrokerError::CapabilitiesUnanswered(_) => Ok(Writers::Unavailable(e.to_string())),
-        other => Err(other.to_string()),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_writer_airhouse_cannot_confine_holds_everything_else_fails() {
-        for held in [
-            BrokerError::ScopedWritersUnsupported,
-            BrokerError::UnscopedWriter {
-                asked: vec!["preview_k_abc123__s".into()],
-                echoed: None,
-            },
-            BrokerError::CapabilitiesUnanswered(std::time::Duration::from_secs(10)),
-        ] {
-            assert!(
-                matches!(writers_after(held), Ok(Writers::Unavailable(_))),
-                "held"
-            );
-        }
-        let refused = BrokerError::PreviewScope("too long".into());
-        assert!(writers_after(refused).is_err(), "a refusal fails the step");
-    }
 }

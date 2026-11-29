@@ -9,9 +9,9 @@ use super::tests::{seed_revision, seed_workspace};
 pub(super) use super::transform_fixtures::{databases, note, pokehouse, sql, sql_file};
 use super::transforms::detect;
 use super::*;
+use crate::airhouse_duckdb::DuckDbAirhouse;
 use crate::runs;
 use crate::test_support::{SKIP_MSG, test_db};
-use oxy_workspace_runtime::airhouse_duckdb::DuckDbAirhouse;
 
 #[test]
 fn an_airhouse_with_its_own_credentials_or_an_unknown_database_is_manual() {

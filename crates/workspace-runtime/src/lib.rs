@@ -49,7 +49,10 @@
 //! - [`preview_airhouse`]: the Airhouse connector a workspace preview run
 //!   sends everything through (verified, overlaid, on a scoped credential).
 //! - `airhouse_duckdb`: the in-process DuckDB stand-in for every preview port,
-//!   a test double never wired into the server (hidden from the docs).
+//!   a test double never wired into the server (hidden from the docs). It
+//!   went up to `oxy-api-previews` in depth E4 (2026-11-29), with the
+//!   production port (`WorkspaceAirhouse`), when the registry and DDL calls
+//!   left this crate; its own tests keep `test_airhouse`.
 //!
 //! Then, on 2026-11-22 (W4), the core: the project context and what is keyed
 //! on it (`oxy-app` re-exports each at its old path:
@@ -106,9 +109,6 @@
 //!   reconciliation sweep and a requester's run build with no request behind
 //!   them, and the driver's revision-tagged cache of it (`worker_ctx`).
 
-/// Test stand-in for Airhouse; never wired into the server (see its module doc).
-#[doc(hidden)]
-pub mod airhouse_duckdb;
 pub mod airhouse_pool;
 pub mod app_airhouse;
 pub mod compile_dispatcher;
@@ -135,6 +135,8 @@ pub mod semantic_boundary;
 pub mod sql_exec;
 pub mod sql_http;
 pub mod string_literal;
+#[cfg(test)]
+mod test_airhouse;
 #[cfg(test)]
 mod test_support;
 pub mod thread_owner;

@@ -36,9 +36,10 @@
 //!
 //! Schema DDL (`CREATE`/`DROP SCHEMA`, dropping a relation for the TTL) is
 //! refused here, even for the preview's own schemas: a schema is created only
-//! after its registry row (`previews::registry::ensure_schema`) and dropped
-//! only by the TTL sweep, and [`system_ddl`] builds those fixed statements
-//! from names the namespace owns and sends them on a system Writer. (Airhouse
+//! after its registry row ([`PreviewSchemas::ensure_schema`], over
+//! `previews::registry::ensure_schema`) and dropped only by the TTL sweep, and
+//! `previews::ddl_airhouse::system_ddl` builds those fixed statements from
+//! names the namespace owns and sends them on a system Writer. (Airhouse
 //! would let the scoped Writer create one of its schemas, never drop one.)
 //!
 //! **Every trait method is stated** (`tests::every_trait_method_is_stated`):
@@ -67,28 +68,19 @@ use async_trait::async_trait;
 use uuid::Uuid;
 
 pub use backend::{AirhouseBackend, Hold, Lease, PreviewAirhouseBackend, Scope, Use};
-pub use oxy_previews::ddl::Ddl;
-pub use oxy_previews::ddl_airhouse::system_ddl;
-pub use ports::{PipelineWriter, PreviewAirhousePorts, WorkspaceAirhouse, Writers};
+pub use ports::{
+    PipelineWriter, PreviewAirhousePorts, PreviewSchemaError, PreviewSchemas, SandboxRefusal,
+    Writers,
+};
 
 use batch::{Call, Plan};
 
-/// The connector for preview `ns` of `workspace_id`, on the workspace's
-/// Airhouse. `shadow` is the run's map, shared with the host that updates it
-/// after each step; `opts` carries the workspace's DuckLake catalog (a name
-/// qualified with any other catalog is refused; `None` refuses every one) and
-/// the run's `read_live_only`.
-pub fn connector(
-    workspace_id: Uuid,
-    ns: PreviewNamespace,
-    shadow: Arc<RwLock<ShadowMap>>,
-    opts: RewriteOptions,
-) -> Arc<dyn DatabaseConnector> {
-    connector_on(&WorkspaceAirhouse, workspace_id, ns, shadow, opts)
-}
-
-/// [`connector`] on any Airhouse `ports` names (the workspace's, or an
-/// in-process stand-in).
+/// The connector for preview `ns` of `workspace_id`, on the Airhouse `ports`
+/// names (the workspace's, `oxy_api_previews::airhouse_ports::
+/// WorkspaceAirhouse`, or an in-process stand-in). `shadow` is the run's map, shared with the host that
+/// updates it after each step; `opts` carries the workspace's DuckLake catalog
+/// (a name qualified with any other catalog is refused; `None` refuses every
+/// one) and the run's `read_live_only`.
 pub fn connector_on(
     ports: &dyn PreviewAirhousePorts,
     workspace_id: Uuid,
@@ -110,8 +102,8 @@ pub struct PreviewAirhouseConnector {
 }
 
 impl PreviewAirhouseConnector {
-    /// Over any backend: [`connector`] passes the workspace's Airhouse, a test
-    /// or an in-process stand-in passes its own.
+    /// Over any backend: [`connector_on`] passes the one its ports name, a
+    /// test or an in-process stand-in passes its own.
     pub fn new(
         ns: PreviewNamespace,
         shadow: Arc<RwLock<ShadowMap>>,

@@ -145,6 +145,8 @@
 mod common;
 #[path = "../../../test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
+#[path = "../../../test-utils/harness/unconfigured_preview_airhouse.rs"]
+mod unconfigured_preview_airhouse;
 
 mod admin_app_workspace_in_org;
 mod airhouse_overlay;
