@@ -9,10 +9,10 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
+use crate::write_hold::connector::HELD_CODE;
 use agentic_pipeline::platform::ProjectContext;
 use agentic_runtime::preview_names::scoped;
 use agentic_runtime::step_review::SqlReview;
-use oxy_app_core::write_hold::connector::HELD_CODE;
 use serde_json::json;
 
 use super::super::PreviewPlatformContext;

@@ -248,14 +248,14 @@ pub async fn post_opportunity(
     let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_app_core::write_hold::active();
+    let holds_writes = oxy_workspace_runtime::write_hold::active();
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
             .renewal_threshold_secs_or(&workspace_manager.config_manager),
         // A read surface: an opportunity sizing is a display of the data, so a
         // rollup a cycle behind beats a warehouse scan.
-        freshness: oxy_app_core::preagg_context::RollupFreshness::ServeStale,
+        freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
     };
 
     let result = tokio::task::spawn_blocking(move || {
@@ -360,7 +360,7 @@ async fn run_baseline_query(
     let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_app_core::write_hold::active();
+    let holds_writes = oxy_workspace_runtime::write_hold::active();
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -368,7 +368,7 @@ async fn run_baseline_query(
         // A read surface, same as `post_opportunity` above: a baseline is a
         // display of the data, so a rollup a cycle behind beats a warehouse
         // scan across every root in the batch.
-        freshness: oxy_app_core::preagg_context::RollupFreshness::ServeStale,
+        freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
     };
     let roots = req.roots.clone();
     let period = req.period.clone();
@@ -529,14 +529,14 @@ pub async fn post_opportunity_drill(
         std::sync::Arc::new(std::sync::RwLock::new(clean_layer));
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_app_core::write_hold::active();
+    let holds_writes = oxy_workspace_runtime::write_hold::active();
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
             .renewal_threshold_secs_or(&workspace_manager.config_manager),
         // A read surface: an opportunity sizing is a display of the data, so a
         // rollup a cycle behind beats a warehouse scan.
-        freshness: oxy_app_core::preagg_context::RollupFreshness::ServeStale,
+        freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
     };
     let default_config = oxy_airlayer_compat::engine::metric_tree_ops::DrillConfig::default();
     let config = oxy_airlayer_compat::engine::metric_tree_ops::DrillConfig {

@@ -524,7 +524,7 @@ pub async fn get_preagg_status(
 
     Ok(extract::Json(PreaggStatusResponse {
         rollups: declared_rollups(&layer, &cache, &empty_since),
-        blob_reads_available: oxy_app_core::preagg_context::blob_config().is_some(),
+        blob_reads_available: oxy_workspace_runtime::preagg_context::blob_config().is_some(),
     }))
 }
 

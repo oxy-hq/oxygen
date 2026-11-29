@@ -33,12 +33,12 @@ use uuid::Uuid;
 use crate::connector::build_connector_for_db;
 // A blocking thread is off the request's task, so the preview hold is passed
 // in (`holds_writes`) rather than read from `write_hold::active()` there.
+use crate::preagg_context::RollupFreshness;
+use crate::write_hold::connector::Session;
+use crate::write_hold::hold_if;
 use oxy::config::{ReadOnly, ScanDir, WorkingCopy};
 use oxy_airlayer_compat::metric_tree_runner::OPPORTUNITY_MIN_SUPPORT;
 use oxy_airlayer_compat::metric_tree_series::{build_time_series_query_request, trim_to_window};
-use oxy_app_core::preagg_context::RollupFreshness;
-use oxy_app_core::write_hold::connector::Session;
-use oxy_app_core::write_hold::hold_if;
 
 /// Adapter that exposes Oxy's semantic-model + connector pool as a
 /// [`MetricTreeRunner`].
@@ -135,7 +135,7 @@ impl OxyMetricTreeRunner {
             default_timezone: tokio::sync::OnceCell::new(),
             scan_root: ScanRoot::WorkingCopy,
             engine_cache: None,
-            holds_writes: oxy_app_core::write_hold::active(),
+            holds_writes: crate::write_hold::active(),
         }
     }
 
@@ -820,7 +820,7 @@ pub fn build_query_executor(
     // used to hash to a directory nothing had ever built, and every query then
     // silently took the warehouse path — right rows, no "Pre-aggregated"
     // badge, none of the explain headroom.
-    let preagg_ctx = oxy_app_core::preagg_context::preagg_context(
+    let preagg_ctx = crate::preagg_context::preagg_context(
         workspace_manager.workspace_id,
         preagg.cache,
         Some(preagg.renewal_threshold_secs),
@@ -1023,7 +1023,7 @@ pub fn build_drill_query_executor(
     use agentic_connector::DatabaseConnector;
 
     // Cache key derived, not passed — same rule as [`build_query_executor`].
-    let preagg_ctx = oxy_app_core::preagg_context::preagg_context(
+    let preagg_ctx = crate::preagg_context::preagg_context(
         workspace_manager.workspace_id,
         preagg.cache,
         Some(preagg.renewal_threshold_secs),

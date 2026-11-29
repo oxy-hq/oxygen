@@ -34,12 +34,12 @@ use uuid::Uuid;
 use crate::custom_apps_gates::enter_semantic_boundary;
 use oxy_app_core::AppState;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::preagg_context::RollupFreshness;
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 use oxy_workspace_runtime::metric_tree_exec::{TreeQuery, baseline_scope_core};
 use oxy_workspace_runtime::metric_tree_runner::{
     OxyMetricTreeRunner, RunnerPreagg, build_query_executor,
 };
+use oxy_workspace_runtime::preagg_context::RollupFreshness;
 use oxy_workspace_runtime::semantic_boundary::{
     SemanticBoundary, cache_lookup, cache_store, err_with_code, load_layer, wants_refresh,
 };
@@ -474,7 +474,7 @@ async fn run_baseline_query(
     let user_id = boundary.user_id;
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_app_core::write_hold::active();
+    let holds_writes = oxy_workspace_runtime::write_hold::active();
     // This surface pins the layer to the compile-boundary tempdir and carries
     // no pre-aggregation cache of its own, so the short-circuit is off and the
     // other two fields are inert; `freshness` is stated anyway so a later

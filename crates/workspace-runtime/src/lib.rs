@@ -117,6 +117,15 @@
 //! - [`driver_ctx`]: the `OxyProjectContext` a run driver, a health or
 //!   reconciliation sweep and a requester's run build with no request behind
 //!   them, and the driver's revision-tagged cache of it (`worker_ctx`).
+//!
+//! Then, in depth E10 (2026-11-29), three services `oxy-app-core` held that
+//! only this crate and the `api-*` surfaces above it use, so that E11 can cut
+//! this crate's `oxy-app-core` dependency:
+//!
+//! - [`write_hold`]: the request-scoped write hold of a workspace preview and a
+//!   staging custom app, and the connector backstop that enforces it.
+//! - [`sql_kind`]: the read/write classifier both halves of the hold share.
+//! - [`preagg_context`]: the rollup short-circuit a semantic compile takes.
 
 pub mod airhouse_pool;
 pub mod app_airhouse;
@@ -127,6 +136,7 @@ pub mod metric_sink;
 pub mod metric_tree_exec;
 pub mod metric_tree_runner;
 pub mod monitor_timezone;
+pub mod preagg_context;
 pub mod preagg_workspace;
 pub mod preview_airhouse;
 pub mod preview_ctx;
@@ -142,6 +152,7 @@ pub mod scan_source;
 pub mod semantic_boundary;
 pub mod sql_exec;
 pub mod sql_http;
+pub mod sql_kind;
 pub mod string_literal;
 #[cfg(test)]
 mod test_airhouse;
@@ -150,6 +161,7 @@ mod test_support;
 pub mod thread_owner;
 pub mod typed_stream;
 pub mod workspace_cache;
+pub mod write_hold;
 
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]

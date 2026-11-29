@@ -95,13 +95,13 @@ impl ProjectFunctionHost {
         let cm = &self.proj_ctx.workspace_manager().config_manager;
         let workspace_id = self.proj_ctx.workspace_manager().workspace_id;
         let renewal_threshold_secs = self.preagg.renewal_threshold_secs_or(cm);
-        oxy_app_core::preagg_context::preagg_context(
+        oxy_workspace_runtime::preagg_context::preagg_context(
             workspace_id,
             self.preagg.cache.clone(),
             Some(renewal_threshold_secs),
             // A read surface: `ctx.semantic` renders a number for a bundle to
             // display, and the badge says which tier answered.
-            oxy_app_core::preagg_context::RollupFreshness::ServeStale,
+            oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
         )
     }
 

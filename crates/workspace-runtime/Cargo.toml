@@ -30,6 +30,10 @@ agentic-runtime = { workspace = true }
 # (`preview_airhouse`). `preview-registry`: the shadow map a preview run
 # loads and records each step in (`preview_ctx::airhouse_writes`).
 airhouse = { workspace = true, features = ["connector", "admin", "preview-sql", "preview-registry"] }
+# `sql_kind` (depth E10, from `oxy-app-core`): the workspace-preview statement
+# classifier. The same sqlparser version as airhouse's `sql-rules` (in through
+# `preview-sql`), so both read one AST; `visitor` walks it.
+sqlparser = { workspace = true, features = ["visitor"] }
 # `metric_tree_runner`: the refresh-key cache the preagg short-circuit reads.
 # `SemanticWorkspace`, the semantic piece of `WorkspaceContext`.
 # `metric_sink`: the `AnalyticsMetricSink` port it fills (depth E6).

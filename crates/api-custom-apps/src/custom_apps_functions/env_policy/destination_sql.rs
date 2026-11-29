@@ -20,7 +20,7 @@
 //! entry's configured database — never by a production database the mapping
 //! names. Everything else is held unsent: `ALTER`, views, other engines,
 //! `ATTACH`/`USE`/`SET`/`PRAGMA`/`COPY`, several statements in one string, and
-//! SQL that does not parse (`oxy_app_core::sql_kind::classify` decides read from
+//! SQL that does not parse (`oxy_workspace_runtime::sql_kind::classify` decides read from
 //! write, in the connector's dialect).
 //!
 //! Which part of a name is a database is the dialect's: `db.schema.table` for
@@ -48,7 +48,7 @@ use sqlparser::parser::ParserError;
 
 use super::HeldStatement;
 use super::oltp_sql::side_effect;
-use oxy_app_core::sql_kind::{StatementKind, classify_parsed, parser_dialect};
+use oxy_workspace_runtime::sql_kind::{StatementKind, classify_parsed, parser_dialect};
 
 /// What a write on a mapped connection may name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,7 +64,7 @@ pub struct DestinationFence {
 }
 
 /// `Ok` when `sql` may be sent on the mapped connection. Parsed once, the way
-/// `oxy_app_core::sql_kind::classify` parses — SQL nested too deep to check is
+/// `oxy_workspace_runtime::sql_kind::classify` parses — SQL nested too deep to check is
 /// held unparsed, and the statement is walked and dropped on a stack that
 /// holds it.
 pub fn admit_mapped_statement(fence: &DestinationFence, sql: &str) -> Result<(), HeldStatement> {

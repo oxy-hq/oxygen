@@ -62,7 +62,7 @@ impl SemanticWorkspace for OxyProjectContext {
     }
 
     fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
-        oxy_app_core::preagg_context::blob_config()
+        crate::preagg_context::blob_config()
     }
 
     fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {

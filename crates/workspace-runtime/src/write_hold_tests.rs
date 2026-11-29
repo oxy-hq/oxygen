@@ -144,7 +144,7 @@ async fn a_staging_hold_tells_its_sink_and_names_staging() {
 /// every write, worded for a sandbox, naming the sandbox as its environment.
 #[tokio::test]
 async fn a_sandbox_hold_is_staging_s_in_its_own_scope() {
-    use crate::custom_app_environment::AppEnvironment;
+    use oxy_shared::custom_app_environment::AppEnvironment;
 
     let heard = Arc::new(Heard::default());
     let app = uuid::Uuid::new_v4();

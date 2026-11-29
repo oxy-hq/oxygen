@@ -48,7 +48,6 @@ pub mod origin;
 pub mod pagination;
 pub mod pods;
 pub mod preagg_cache_ctx;
-pub mod preagg_context;
 pub mod process_role;
 pub mod rate_limit;
 pub mod revision_pin;
@@ -57,14 +56,12 @@ pub mod semantic_limit;
 pub mod semantic_pin_seam;
 pub mod session;
 pub mod shutdown;
-pub mod sql_kind;
 pub mod staging_pin_scope;
 pub mod ttl_lru;
 pub mod widgets;
 pub mod workspace_cache;
 pub mod workspace_org;
 pub mod workspace_repo_facts;
-pub mod write_hold;
 
 pub use app_state::AppState;
 

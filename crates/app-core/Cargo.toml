@@ -38,11 +38,6 @@ oxy-airlayer-compat = { workspace = true }
 # this crate's graph through `oxy`.
 agentic-connector = { workspace = true }
 
-# `sql_kind`: the workspace-preview statement classifier (airhouse's `sql-rules`
-# is_read_only and the same sqlparser version, so both read one AST).
-airhouse = { workspace = true, features = ["sql-rules"] }
-sqlparser = { workspace = true, features = ["visitor"] }
-
 # `notifications::task`: the delivery task's queue; `AppState::agentic_state`
 # (`agentic_state::AgenticState`) and `function_seam`'s `StartAirwayRequest`.
 agentic-runtime = { workspace = true }
@@ -68,11 +63,6 @@ base64 = { workspace = true, features = ["std"] }
 # `session`: the session JWT.
 jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
 
-# `write_hold`: the request-scoped write hold a workspace preview and a custom
-# app's staging ask run under — the holding connector. An http_request step's
-# review (`HttpReview`) is `agentic_runtime::step_review`'s.
-futures = { workspace = true }
-
 # `pods::ide_proxy`: the Factory relay streams a request body upstream
 # (`reqwest::Body::wrap_stream`) on `oxy_shared::http::builder()`'s client.
 reqwest = { workspace = true, features = ["stream"] }
@@ -96,6 +86,9 @@ urlencoding = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `pods::ide_proxy`'s tests drive a router to completion (`block_on`). A normal
+# dependency until `write_hold` went to `oxy-workspace-runtime` (depth E10).
+futures = { workspace = true }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
 # `app_state`'s test builds an `AppState` with the real enforcer.

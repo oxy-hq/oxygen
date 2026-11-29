@@ -46,11 +46,11 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use crate::custom_app_environment::AppEnvironment;
 use agentic_connector::{DatabaseConnector, SqlDialect};
 use agentic_runtime::step_review::HttpReview;
 use async_trait::async_trait;
 use futures::future::Either;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use crate::sql_kind::StatementKind;

@@ -12,11 +12,11 @@ use std::sync::Arc;
 
 use axum::http::{HeaderMap, HeaderValue};
 use entity::users::UserStatus;
-use oxy_app_core::write_hold::{HoldScope, scope_if};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_workspace_runtime::custom_apps_gates::build_project_context;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use oxy_workspace_runtime::write_hold::{HoldScope, scope_if};
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 

@@ -388,7 +388,7 @@ pub async fn run_semantic_query(
     let preagg = staging_pin
         .is_none()
         .then(|| {
-            oxy_app_core::preagg_context::preagg_context(
+            oxy_workspace_runtime::preagg_context::preagg_context(
                 proj_ctx.workspace_manager().workspace_id,
                 preagg_ctx.cache.clone(),
                 Some(
@@ -397,7 +397,7 @@ pub async fn run_semantic_query(
                 ),
                 // A read surface: the route badges its answer **Pre-aggregated**, so a
                 // rollup a cycle behind is a labelled number, not a wrong one.
-                oxy_app_core::preagg_context::RollupFreshness::ServeStale,
+                oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
             )
         })
         .flatten();

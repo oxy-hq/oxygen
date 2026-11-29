@@ -12,7 +12,7 @@ use oxy::config::WorkingCopy;
 use oxy_test_utils::fixtures::TestFixture;
 
 use super::OxyProjectContext;
-use oxy_app_core::write_hold;
+use crate::write_hold;
 
 /// A ClickHouse on the discard port: a statement that is sent fails to
 /// connect, one that is held never tries.
@@ -162,7 +162,7 @@ async fn read_only_airhouse(
 /// ClickHouse keeps its own read-only path through `resolve_pre_built_connector`.
 #[tokio::test]
 async fn a_held_context_hands_react_the_read_only_airhouse_held() {
-    use oxy_app_core::write_hold::connector::HELD_CODE;
+    use crate::write_hold::connector::HELD_CODE;
     let fixture = TestFixture::new().expect("tempdir");
     let wm = manager(&fixture).await;
     let ctx =

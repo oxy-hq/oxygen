@@ -117,12 +117,12 @@ pub struct OxyProjectContext {
     /// someone is editing in the IDE right now and an uncommitted edit must
     /// never page the on-call about a promoted revision that is fine.
     semantic_scan_required: bool,
-    /// Built for a held request (`oxy_app_core::write_hold`) — a workspace
+    /// Built for a held request (`crate::write_hold`) — a workspace
     /// preview, or a custom app's staging ask: every write it would make is
     /// held. Captured at construction, with the hold's app and sink, so a run
     /// driven on a spawned task keeps the answer the request had. See
     /// [`preview_hold`].
-    hold: Option<oxy_app_core::write_hold::HoldScope>,
+    hold: Option<crate::write_hold::HoldScope>,
     /// Build each DuckDB directory connector's own database instead of
     /// cloning the process's cached one. See [`Self::with_own_directory_databases`].
     own_directory_databases: bool,
@@ -150,7 +150,7 @@ impl OxyProjectContext {
             db: None,
             semantic_scan: None,
             semantic_scan_required: false,
-            hold: oxy_app_core::write_hold::current(),
+            hold: crate::write_hold::current(),
             own_directory_databases: false,
             revision_rebuilder: None,
             org_id: None,
@@ -323,7 +323,7 @@ impl OxyProjectContext {
     /// config rather than a literal, same as `with_preagg`.
     pub(super) fn runner_preagg(
         &self,
-        freshness: oxy_app_core::preagg_context::RollupFreshness,
+        freshness: crate::preagg_context::RollupFreshness,
     ) -> crate::metric_tree_runner::RunnerPreagg {
         crate::metric_tree_runner::RunnerPreagg {
             cache: self.preagg_cache.clone(),

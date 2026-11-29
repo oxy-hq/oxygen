@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy::config::model::DatabaseType;
 
-use oxy_app_core::preagg_context::RollupFreshness;
+use crate::preagg_context::RollupFreshness;
 
 use super::{
     CredentialUse, OxyProjectContext, airhouse_wire_params, pg_wire_dsn, resolve_connector_impl,

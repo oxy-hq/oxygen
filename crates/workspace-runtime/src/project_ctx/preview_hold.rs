@@ -1,6 +1,6 @@
 //! What an [`OxyProjectContext`] built for a held request — a workspace
 //! preview, or a custom app's staging ask — does instead of writing
-//! (`oxy_app_core::write_hold`).
+//! (`crate::write_hold`).
 //!
 //! The context is the platform every request-path run executes on — a chat
 //! run and the children it drives, a data app's tasks, the metric-tree tools —
@@ -24,7 +24,7 @@ use std::sync::Arc;
 use agentic_connector::DatabaseConnector;
 
 use super::OxyProjectContext;
-use oxy_app_core::write_hold::{self, HoldScope};
+use crate::write_hold::{self, HoldScope};
 
 impl OxyProjectContext {
     /// Whether this context holds every write: it was built for a held
@@ -50,7 +50,7 @@ impl OxyProjectContext {
         conn: Arc<dyn DatabaseConnector>,
         database: &str,
     ) -> Arc<dyn DatabaseConnector> {
-        let session = oxy_app_core::write_hold::connector::Session::of(
+        let session = crate::write_hold::connector::Session::of(
             &self.workspace_manager.config_manager,
             database,
         );

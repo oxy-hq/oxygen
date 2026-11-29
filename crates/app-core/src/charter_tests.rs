@@ -56,7 +56,6 @@ const CHARTER: &[(&str, Kind)] = &[
     ("pagination", Service),
     ("pods", Request),
     ("preagg_cache_ctx", Service),
-    ("preagg_context", Service),
     ("process_role", Request),
     ("rate_limit", Service),
     ("revision_pin", Service),
@@ -65,11 +64,9 @@ const CHARTER: &[(&str, Kind)] = &[
     ("semantic_pin_seam", Seam),
     ("session", Request),
     ("shutdown", Request),
-    ("sql_kind", Service),
     ("workspace_cache", Request),
     ("workspace_org", Request),
     ("workspace_repo_facts", Request),
-    ("write_hold", Service),
 ];
 
 /// Modules that have an owner, and the crate they belong in. Sorted.

@@ -107,6 +107,12 @@ mod sentry_filter_w6b_pins_tests;
 #[cfg(test)]
 mod sentry_filter_e6_pins_tests;
 
+// Sentry pins for depth E10's moves (the write hold, the statement classifier
+// and the rollup short-circuit out of `oxy-app-core` into
+// `oxy-workspace-runtime`), kept out of the over-budget `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_e10_pins_tests;
+
 // Sentry pins for decompose R0's move (the router seams into `oxy-app-core`),
 // kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]

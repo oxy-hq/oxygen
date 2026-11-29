@@ -580,11 +580,11 @@ pub async fn execute_semantic_query(
     // key sends the reader to a directory nothing ever built: right rows, always
     // from the warehouse, no "Pre-aggregated" badge, no error. See
     // `resolve_and_compile`'s doc.
-    let preagg = oxy_app_core::preagg_context::preagg_context(
+    let preagg = oxy_workspace_runtime::preagg_context::preagg_context(
         workspace_manager.workspace_id,
         preagg_cache.clone(),
         renewal_threshold_secs,
-        oxy_app_core::preagg_context::RollupFreshness::ServeStale,
+        oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
     );
     // Keyed on what the scan actually READ, not on the pinned revision: this
     // node may hold a working copy and still be pinned to a revision. The

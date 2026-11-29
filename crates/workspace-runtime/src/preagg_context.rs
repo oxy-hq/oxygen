@@ -85,7 +85,7 @@ pub fn preagg_context(
     // view's SQL but not its rollup declaration would be answered from a rollup
     // of the old model. A pinned request compiles to warehouse SQL: slower,
     // always right. (`custom_apps_staging_pin::with_staging_pin`.)
-    if crate::staging_pin_scope::current_staging_pin().is_some() {
+    if oxy_app_core::staging_pin_scope::current_staging_pin().is_some() {
         return None;
     }
     Some(PreaggContext {
@@ -101,6 +101,56 @@ pub fn preagg_context(
 #[cfg(test)]
 mod tests {
     use agentic_semantic::compile::{BlobConfig, PreaggContext, PreaggSource, try_resolve_preagg};
+    use oxy_app_core::staging_pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
+    use uuid::Uuid;
+
+    // Moved from `oxy_app_core::staging_pin_scope`'s tests with this module
+    // (depth E10).
+    /// The staging rules hold for anything running inside the pin — the
+    /// rollup short-circuit declines and result caches get their own partition —
+    /// and for nothing outside it, including a task spawned from inside it.
+    #[tokio::test]
+    async fn inside_a_staging_pin_rollups_are_skipped_and_caches_partitioned() {
+        let pin = Uuid::new_v4();
+        /// Would this task get the rollup short-circuit, given a warm cache?
+        fn rollups() -> bool {
+            super::preagg_context(
+                Uuid::nil(),
+                Some(std::sync::Arc::new(std::sync::RwLock::new(
+                    agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
+                ))),
+                None,
+                super::RollupFreshness::ServeStale,
+            )
+            .is_some()
+        }
+
+        assert!(rollups(), "unpinned, the rollup tier is available");
+        assert_eq!(current_staging_pin(), None);
+        assert_eq!(cache_partition(), "");
+
+        let (inside, spawned) = with_staging_pin(Some(pin), async move {
+            let inside = (current_staging_pin(), cache_partition(), rollups());
+            let spawned = tokio::spawn(async move { (current_staging_pin(), rollups()) })
+                .await
+                .unwrap();
+            (inside, spawned)
+        })
+        .await;
+        assert_eq!(
+            inside,
+            (Some(pin), format!("staging-pin:{pin}"), false),
+            "pinned: the pin is visible, caches partition on it, rollups decline"
+        );
+        assert_eq!(
+            spawned,
+            (None, true),
+            "a spawned task is background work: it never inherits the pin"
+        );
+
+        let untouched = with_staging_pin(None, async { (current_staging_pin(), rollups()) }).await;
+        assert_eq!(untouched, (None, true), "no pin means no scope at all");
+    }
 
     /// Removes the manifest this test writes even when an assertion panics —
     /// the cache dir is the real process-wide state dir, so a cleanup on the

@@ -26,8 +26,8 @@ use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 
 use crate::metric_tree_runner::{OxyMetricTreeRunner, RunnerPreagg, build_query_executor};
+use crate::preagg_context::RollupFreshness;
 use crate::scan_source::{QueryScanSource, resolve_query_scan_source};
-use oxy_app_core::preagg_context::RollupFreshness;
 
 #[derive(Debug)]
 pub enum MetricTreeError {
@@ -258,7 +258,7 @@ impl ProjectionExec {
             preagg_renewal_threshold_secs,
         } = self;
         let handle = tokio::runtime::Handle::current();
-        let holds_writes = oxy_app_core::write_hold::active();
+        let holds_writes = crate::write_hold::active();
         let preagg = RunnerPreagg {
             cache: preagg_cache,
             renewal_threshold_secs: preagg_renewal_threshold_secs,

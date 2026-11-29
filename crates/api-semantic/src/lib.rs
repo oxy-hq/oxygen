@@ -32,7 +32,7 @@
 //! workspace runtime's ([`oxy_workspace_runtime::sql_exec`] and
 //! [`oxy_workspace_runtime::sql_http`]); the scan resolution is
 //! [`oxy_workspace_runtime::scan_source`]. The pre-aggregation context a
-//! semantic execute reads rollups through is `oxy_app_core::preagg_context`
+//! semantic execute reads rollups through is `oxy_workspace_runtime::preagg_context`
 //! (display posture: `ServeStale`), and the ledger of rollups this node
 //! rebuilt to zero rows is `oxy_compile::preagg_ledger`.
 //!

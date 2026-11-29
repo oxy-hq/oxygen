@@ -320,9 +320,9 @@ pub async fn post_cohort(
             cache: preagg_ctx.cache,
             renewal_threshold_secs,
             // A read surface, same as `/semantic-query` and `ctx.semantic`.
-            freshness: oxy_app_core::preagg_context::RollupFreshness::ServeStale,
+            freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
         },
-        oxy_app_core::write_hold::active(),
+        oxy_workspace_runtime::write_hold::active(),
     );
 
     // Wrap rather than pre-filter: `resolve_cohort` builds its own
