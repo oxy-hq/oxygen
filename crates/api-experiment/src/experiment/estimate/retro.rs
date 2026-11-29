@@ -19,7 +19,7 @@ pub async fn pin_retrospective(
     db: &DatabaseConnection,
     panels: &dyn PanelSource,
     run: experiment_runs::Model,
-    compile: oxy_workspace_runtime::runtime_host::CompileHost,
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<experiment_runs::Model, String> {
     if !run.retrospective || pinned(&run) {
         return Ok(run);
@@ -35,7 +35,7 @@ pub async fn pin_retrospective(
         let groups = PanelGroups {
             db: db.clone(),
             ctx,
-            compile,
+            host,
         };
         let membership = groups.groups(&c.for_each, dimension).await?;
         let names: Vec<String> = membership.0.keys().cloned().collect();

@@ -67,8 +67,14 @@ and the preagg cache reaches the builders as plain values
 
 `host` is the required [`RuntimeHost`](src/runtime_host.rs): the ports this crate
 asks through but does not implement. Today that is the compile runtime's lazy
-compile (`CompileHost`) and the compile dispatcher factory
-(`CompileDispatcherFactory`, which `compile_dispatcher()` resolves per database).
+compile (`CompileHost`), the compile dispatcher factory
+(`CompileDispatcherFactory`, which `compile_dispatcher()` resolves per database),
+the metric-monitoring adapters, and since depth E10 the compiled-revision
+resolver (`oxy_compile::CompiledRevisions`, which `oxy-app-core`'s
+`compiled_reader` implements and `AppState::compiled_revisions` carries) and
+the Airhouse pool's `PoolCeiling` (from `BootConfig`). Every Airhouse connect
+takes the ceiling as a required value; a surface with no host reads it from
+`BootConfig::current().airhouse_pool.ceiling()`.
 `oxy-server` builds it. An API crate takes the pieces from `AppState`
 (`compile_host`, `compile_dispatcher`) and passes them in. This crate never reads
 `AppState` for them (depth E3).

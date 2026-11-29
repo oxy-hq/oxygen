@@ -140,6 +140,8 @@ pub struct TaskDeps<'a> {
         &'a std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,
     /// The metric-monitoring ports (`AppState::monitoring`, depth E9d).
     pub monitoring: &'a std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
+    /// The compiled-revision resolver (`AppState::compiled_revisions`, depth E10).
+    pub compiled_revisions: &'a std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor

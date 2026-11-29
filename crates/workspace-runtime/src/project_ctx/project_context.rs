@@ -48,6 +48,7 @@ impl ProjectConnectors for OxyProjectContext {
             &self.workspace_manager,
             self.subject,
             self.role.clone(),
+            self.host.pool_ceiling(),
         )
         .await
     }
@@ -62,6 +63,7 @@ impl ProjectConnectors for OxyProjectContext {
                 &self.workspace_manager,
                 self.subject,
                 self.role.clone(),
+                self.host.pool_ceiling(),
             )
         })
         .await
@@ -104,7 +106,7 @@ impl MetricWorkspace for OxyProjectContext {
             role,
             self.runner_preagg(RollupFreshness::ServeStale),
             self.semantic_scan_root(),
-            self.holds_writes(),
+            crate::connector::ConnectPolicy::new(self.holds_writes(), self.host.pool_ceiling()),
         ))
     }
 
@@ -145,7 +147,7 @@ impl MetricWorkspace for OxyProjectContext {
             // background one that may be running where that directory is not —
             // or, for workspace health, where it holds edits nobody promoted.
             self.semantic_scan_root(),
-            false,
+            crate::connector::ConnectPolicy::new(false, self.host.pool_ceiling()),
         ))
     }
 

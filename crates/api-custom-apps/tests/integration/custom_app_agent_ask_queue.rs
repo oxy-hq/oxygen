@@ -108,6 +108,10 @@ fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     }
 }
@@ -167,6 +171,10 @@ async fn a_queued_ask_is_prepared_as_the_caller_who_asked() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     )
     .await
@@ -456,6 +464,10 @@ fn caller_resolver(db: &DatabaseConnection) -> Arc<CallerRunResolver> {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     );
     Arc::new(CallerRunResolver::new(
         db.clone(),

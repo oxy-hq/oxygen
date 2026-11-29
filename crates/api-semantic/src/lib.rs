@@ -51,6 +51,7 @@
 pub mod data;
 pub mod preagg;
 pub mod preagg_executor;
+mod runtime_pool;
 pub mod semantic;
 pub mod semantic_scan;
 

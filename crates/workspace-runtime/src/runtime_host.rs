@@ -2,7 +2,8 @@
 //!
 //! The runtime sits below the crates that implement these ports (the compile
 //! runtime's lazy compile, and the dispatcher that runs a `TaskSpec::Compile`;
-//! depth E3), so it names each through a port
+//! depth E3; the compiled-revision resolver, depth E10), so it names each
+//! through a port
 //! and the composition root, `oxy-server`, hands it the implementations. The
 //! API crates take theirs from `AppState` (`compile_host`) and pass it in; the
 //! runtime itself never reads `AppState` for it.
@@ -15,6 +16,10 @@
 /// Re-exported so a surface that hands a reader the compile ports names them
 /// through the runtime, without its own `oxy-compile` dependency.
 pub use oxy_compile::CompileHost;
+/// Re-exported so a surface that builds a host names the resolver port and
+/// the ceiling through the runtime.
+pub use oxy_compile::CompiledRevisions;
+pub use oxy_shared::airhouse_pool::PoolCeiling;
 
 use std::sync::Arc;
 
@@ -34,6 +39,13 @@ pub struct RuntimeHost {
     /// analytics tools, and the scheduled scan (`MonitorScanPort`). Depth E9d;
     /// `oxy-metric-monitoring`'s `OxyMonitoring` in production.
     monitoring: Arc<dyn MonitoringAdapters>,
+    /// Which compiled revision a context reads (depth E10);
+    /// `oxy_app_core::app_state::compiled_revisions()` in production.
+    revisions: Arc<dyn CompiledRevisions>,
+    /// The process's Airhouse connection budget every Airhouse connect a
+    /// context opens draws on (depth E10), from the deployment's
+    /// `BootConfig`.
+    pool_ceiling: PoolCeiling,
 }
 
 impl RuntimeHost {
@@ -41,12 +53,50 @@ impl RuntimeHost {
         compile: CompileHost,
         dispatcher: Arc<dyn CompileDispatcherFactory>,
         monitoring: Arc<dyn MonitoringAdapters>,
+        revisions: Arc<dyn CompiledRevisions>,
+        pool_ceiling: PoolCeiling,
     ) -> Self {
         Self {
             compile,
             dispatcher,
             monitoring,
+            revisions,
+            pool_ceiling,
         }
+    }
+
+    /// The compiled-revision resolver.
+    pub fn revisions(&self) -> &dyn CompiledRevisions {
+        self.revisions.as_ref()
+    }
+
+    /// The revision a request or a context reads
+    /// ([`CompiledRevisions::resolve_request_revision`]).
+    pub async fn resolve_request_revision(
+        &self,
+        workspace_id: uuid::Uuid,
+        branch_hint: Option<&str>,
+    ) -> Option<uuid::Uuid> {
+        self.revisions
+            .resolve_request_revision(workspace_id, branch_hint)
+            .await
+    }
+
+    /// [`Self::resolve_request_revision`] from a workspace row read for this
+    /// request ([`CompiledRevisions::resolve_request_revision_for_workspace`]).
+    pub async fn resolve_request_revision_for_workspace(
+        &self,
+        workspace: &entity::workspaces::Model,
+        branch_hint: Option<&str>,
+    ) -> Option<uuid::Uuid> {
+        self.revisions
+            .resolve_request_revision_for_workspace(workspace, branch_hint)
+            .await
+    }
+
+    /// The Airhouse connection budget's ceiling.
+    pub fn pool_ceiling(&self) -> PoolCeiling {
+        self.pool_ceiling
     }
 
     /// The metric-monitoring ports. Whether a context may use them (it holds

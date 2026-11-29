@@ -135,11 +135,11 @@ async fn check_workspace(
     let groups = PanelGroups {
         db: db.clone(),
         ctx,
-        compile: host.compile().clone(),
+        host: host.clone(),
     };
     let panels = WorkspacePanelSource {
         db: db.clone(),
-        compile: host.compile().clone(),
+        host: host.clone(),
     };
     let units = PanelUnits {
         panels: &panels,

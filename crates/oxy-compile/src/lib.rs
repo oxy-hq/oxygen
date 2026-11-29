@@ -62,6 +62,7 @@ mod automation_check;
 pub mod blob_store;
 mod classic_agents;
 pub mod compile;
+pub mod compiled_revisions;
 pub mod context_documents;
 pub mod duckdb_mirror;
 pub mod errors;
@@ -85,6 +86,7 @@ pub use compile::{
 };
 // The shape and its merge live next to the columns, in `entity`. Re-exported so
 // existing `oxy_compile::` call sites keep compiling.
+pub use compiled_revisions::CompiledRevisions;
 pub use entity::workspace_compiled_configs::{CompiledConfig, merge_compiled_config};
 pub use errors::CompileError;
 pub use lazy_compile::{CompileHost, LAZY_COMPILE_BACKOFF_SECS, LazyCompile};

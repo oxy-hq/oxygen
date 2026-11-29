@@ -298,7 +298,13 @@ async fn the_escape_hatches_are_closed() {
 #[test]
 fn writers_are_pooled_per_scope_and_transactions_apart() {
     let ws = Uuid::nil();
-    let backend = AirhouseBackend::new(ws, ns());
+    let backend = AirhouseBackend::new(
+        ws,
+        ns(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
+    );
     let writer = Scope::Writer(vec![p("a"), p("b")]);
     assert_eq!(
         backend.pool_key(&Scope::Reader, Use::Shared),

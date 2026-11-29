@@ -147,6 +147,10 @@ pub(crate) async fn bound_platform(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     );
     let ctx = OxyProjectContext::new(manager, &host).with_db(Arc::new(db.clone()));
     (root, Arc::new(ctx))

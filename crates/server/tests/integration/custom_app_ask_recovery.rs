@@ -48,6 +48,10 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     );
     CallerRunResolver::shared(
         db,
@@ -72,6 +76,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
@@ -101,6 +106,10 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     );
     let driven = resolver

@@ -26,6 +26,11 @@ use std::path::Path;
 ///   2. **No manager to have** — the compile worker checking a revision it just
 ///      wrote, and two decisions taken before there is anything to read from.
 const ALLOWED: &[(&str, &str)] = &[
+    // Since depth E10 the workspace runtime asks the `oxy_compile::CompiledRevisions`
+    // port (`RuntimeHost::resolve_request_revision` and friends), which
+    // `compiled_reader` implements, instead of naming this module. The port is
+    // scanned too ([`mentions_compiled_reader`]), so the reasons below still
+    // hold the door: each of these resolves an `Origin` with no manager.
     (
         // `oxy-workspace-runtime`'s since 2026-11-22 (W7), was
         // `src/server/api/middlewares/workspace_context.rs`.
@@ -55,6 +60,41 @@ const ALLOWED: &[(&str, &str)] = &[
          router, which has no workspace middleware. (Was \
          `src/server/api/custom_apps_gates.rs` until it went down into \
          `oxy-workspace-runtime`, 2026-11-22.)",
+    ),
+    (
+        "../workspace-runtime/src/preview_ctx.rs",
+        "Builds the workspace-preview platform's manager: reads the staging \
+         revision's compiled config and hands it to the builder as a provided \
+         config, because the builder's own load falls back to the working copy \
+         (and to an EMPTY config) on a miss. Resolving the `Origin` — there is no \
+         manager yet. (Was `src/agentic_wiring/preview_ctx.rs` until it went \
+         down into `oxy-workspace-runtime`, 2026-11-22, W5.)",
+    ),
+    (
+        "../workspace-runtime/src/runtime_host.rs",
+        "Carries the port and its `resolve_request_revision{,_for_workspace}` \
+         shortcuts for the files above (depth E10). It resolves nothing for \
+         itself.",
+    ),
+    (
+        "../app-core/src/seams.rs",
+        "`TaskDeps` hands the port to the task executors, which build their \
+         `RuntimeHost` with it (depth E10). It reads nothing.",
+    ),
+    (
+        "../compile-runtime/src/worker.rs",
+        "Kind 2, through the compile runtime's own `CompiledConfigReader` port: \
+         the health-schedule reconcile pins one revision for the pass and reads \
+         that revision's compiled config (`reconcile_health_from_compiled`). \
+         Listed since the scan learned the port's method names (depth E10); the \
+         code predates it.",
+    ),
+    (
+        "../app-core/src/app_state.rs",
+        "`compiled_revisions()` wires that port: it builds the \
+         `oxy_compile::CompiledRevisions` `AppState` and every `RuntimeHost` \
+         carry, over `compiled_reader`'s `AppCoreRevisions` (depth E10). It \
+         reads nothing itself; the resolution behind it is kind 1.",
     ),
     (
         "../api-world-model/src/toast_webhook.rs",
@@ -99,15 +139,6 @@ const ALLOWED: &[(&str, &str)] = &[
          eval pass is the cost this avoids. (Was \
          `../workspace-health/src/smoke/config.rs` until that read went \
          through `oxy_workspace_health::ports`, depth D5 prep, 2026-11-28.)",
-    ),
-    (
-        "../workspace-runtime/src/preview_ctx.rs",
-        "Builds the workspace-preview platform's manager: reads the staging \
-         revision's compiled config and hands it to the builder as a provided \
-         config, because the builder's own load falls back to the working copy \
-         (and to an EMPTY config) on a miss. Resolving the `Origin` — there is no \
-         manager yet. (Was `src/agentic_wiring/preview_ctx.rs` until it went \
-         down into `oxy-workspace-runtime`, 2026-11-22, W5.)",
     ),
     (
         "../api-custom-apps/src/custom_apps_functions/preflight.rs",
@@ -355,8 +386,18 @@ fn source_files() -> Vec<(String, String)> {
     out
 }
 
+/// Whether `body` reaches the revision resolution: the module itself, or since
+/// depth E10 the `oxy_compile::CompiledRevisions` port it implements (its trait
+/// name and its resolving methods, under any receiver: `RuntimeHost`'s
+/// shortcuts, a `compiled_revisions()` value, a compile-runtime reader). Building
+/// the port for `AppState` or a `RuntimeHost` resolves nothing and is not
+/// matched.
 fn mentions_compiled_reader(body: &str) -> bool {
     body.contains("compiled_reader::")
+        || body.contains("CompiledRevisions")
+        || body.contains(".resolve_request_revision(")
+        || body.contains(".resolve_request_revision_for_workspace(")
+        || body.contains(".resolve_workspace_config_at(")
 }
 
 #[test]

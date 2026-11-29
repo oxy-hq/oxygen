@@ -104,6 +104,10 @@ async fn tick_context(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     );
     let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
         db,
@@ -218,6 +222,10 @@ async fn a_request_context_does_not_re_resolve() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     );
     promote_with_pipeline(&db, ws_id, dir.path(), r1).await;

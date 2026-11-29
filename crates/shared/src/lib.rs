@@ -9,6 +9,7 @@
 //! Note: Some modules (checkpoint) have been temporarily disabled due to
 //! circular dependencies with core. They will be refactored in a future update.
 
+pub mod airhouse_pool;
 pub mod claude_pricing;
 pub mod custom_app_environment;
 pub mod db_pool_metrics;

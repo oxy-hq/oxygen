@@ -63,6 +63,7 @@ pub fn bare_app_state() -> oxy_app_core::app_state::AppState {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::runtime_host::compile_dispatcher(),
         crate::runtime_host::monitoring(),
+        oxy_app_core::app_state::compiled_revisions(),
     )
 }
 

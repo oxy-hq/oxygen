@@ -61,8 +61,15 @@ impl FunctionProjectContext for OxyFunctionContext {
         app_slug: &str,
         schema: &str,
     ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
-        oxy_workspace_runtime::app_airhouse::connector(self.0.workspace_id(), app_slug, schema)
-            .await
+        oxy_workspace_runtime::app_airhouse::connector(
+            self.0.workspace_id(),
+            app_slug,
+            schema,
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+        )
+        .await
     }
 
     async fn build_app_airhouse_reader(
@@ -70,7 +77,15 @@ impl FunctionProjectContext for OxyFunctionContext {
         app_slug: &str,
         schema: &str,
     ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
-        oxy_workspace_runtime::app_airhouse::reader(self.0.workspace_id(), app_slug, schema).await
+        oxy_workspace_runtime::app_airhouse::reader(
+            self.0.workspace_id(),
+            app_slug,
+            schema,
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+        )
+        .await
     }
 
     async fn start_airway_seed(

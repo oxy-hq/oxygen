@@ -223,11 +223,7 @@ async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bo
     .expect("write config.yml");
     let project = Arc::new(OxyProjectContext::new(
         manager(root.path()).await,
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-        ),
+        &runtime_host(),
     ));
     let host = ProjectFunctionHost::new(
         function_ctx(&project),
@@ -484,4 +480,18 @@ async fn a_customer_warehouse_write_without_a_reason_is_refused() {
 async fn postgres_writes_land() {
     let ws = workspace(&postgres_entry("pg").await, &["pg"]).await;
     assert_writes_land(&ws, "pg").await;
+}
+
+/// The runtime host this file's contexts are built with (depth E10: the
+/// compiled-revision resolver and the Airhouse ceiling joined the ports).
+fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        crate::no_compiles::factory(),
+        crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
+    )
 }

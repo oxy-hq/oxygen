@@ -60,6 +60,7 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         )),
         oxy_auth::extractor::AuthenticatedUserExtractor(oxy_auth::types::AuthenticatedUser {
             id: uuid::Uuid::new_v4(),

@@ -356,6 +356,10 @@ async fn answering_engine(
         state.compile_host.clone(),
         state.compile_dispatcher.clone(),
         state.monitoring.clone(),
+        state.compiled_revisions.clone(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     );
     match DocumentAgent::resolve(db, org_id, caller, &host).await {
         Some(agent) => Box::new(agent),

@@ -509,6 +509,10 @@ async fn with_no_model_the_two_rows_are_skipped_and_say_so() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     }
     .execute(TaskAssignment {

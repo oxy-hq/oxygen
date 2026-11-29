@@ -142,6 +142,10 @@ async fn rows_in(source: &Path, table: &str) -> Vec<(String, i64)> {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     )
     .build_connector_for("ch")

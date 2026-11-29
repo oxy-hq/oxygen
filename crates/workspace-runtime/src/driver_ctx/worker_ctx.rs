@@ -91,7 +91,7 @@ impl RevisionRebuilder for WorkerRevisionRebuilder {
                 return None;
             }
         };
-        let current = super::driver_revision_for(&row).await?;
+        let current = super::driver_revision_for(&row, &self.host).await?;
         if current == pinned {
             return None;
         }

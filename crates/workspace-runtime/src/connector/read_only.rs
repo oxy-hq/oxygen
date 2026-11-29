@@ -23,6 +23,7 @@ pub(crate) async fn resolve_read_only_airhouse(
     workspace_manager: &WorkspaceManager<WorkingCopy>,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
+    ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
 ) -> Option<Arc<dyn DatabaseConnector>> {
     let db = workspace_manager
         .config_manager
@@ -32,7 +33,9 @@ pub(crate) async fn resolve_read_only_airhouse(
         return None;
     }
     let read_only = CredentialUse::ReadOnly;
-    match build_airhouse_connector(&db, workspace_manager, (subject, role), read_only).await {
+    match build_airhouse_connector(&db, workspace_manager, (subject, role), read_only, ceiling)
+        .await
+    {
         Ok(conn) => Some(conn),
         Err(e) => {
             tracing::info!(db = %db.name, "no read-only airhouse connector: {e}");

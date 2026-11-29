@@ -58,6 +58,7 @@ mod foot_traffic;
 mod foot_traffic_seed;
 pub mod graph;
 mod llm_proxy;
+mod runtime_pool;
 // `pub` for its compile-boundary integration test, which drives
 // `load_toast_config` directly.
 pub mod toast_webhook;
@@ -425,6 +426,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         );
         for (tree, router) in [
             ("workspace", workspace_routes().with_state(state.clone())),
@@ -502,6 +504,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         for decl in public_route_roles() {
             let uri = decl

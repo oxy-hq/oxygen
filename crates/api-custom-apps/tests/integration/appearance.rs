@@ -88,6 +88,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     ));
     let path = format!("/projects/{}/shell-context/mode", Uuid::new_v4());
     for (method, body) in [
@@ -126,6 +127,7 @@ fn guarded_api() -> Router {
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
                 crate::no_monitoring::adapters(),
+                oxy_app_core::app_state::compiled_revisions(),
             )),
         )
         .layer(axum::middleware::from_fn_with_state(

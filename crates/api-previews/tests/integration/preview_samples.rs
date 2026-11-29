@@ -252,6 +252,10 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     };
     let started = executor

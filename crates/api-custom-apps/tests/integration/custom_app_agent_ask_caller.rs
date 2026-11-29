@@ -95,6 +95,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the live context builds"));
@@ -105,6 +106,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
@@ -131,6 +133,10 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     )
     .caller_platform(&root)
@@ -186,6 +192,10 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     )
     .platform_for(&root, tick)

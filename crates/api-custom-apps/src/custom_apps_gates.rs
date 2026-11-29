@@ -90,6 +90,10 @@ pub fn runtime_host(state: &AppState) -> RuntimeHost {
         state.compile_host.clone(),
         state.compile_dispatcher.clone(),
         state.monitoring.clone(),
+        state.compiled_revisions.clone(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     )
 }
 

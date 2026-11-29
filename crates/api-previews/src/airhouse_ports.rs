@@ -115,7 +115,13 @@ impl PreviewAirhousePorts for WorkspaceAirhouse {
         workspace_id: Uuid,
         ns: &PreviewNamespace,
     ) -> Arc<dyn PreviewAirhouseBackend> {
-        Arc::new(AirhouseBackend::new(workspace_id, ns.clone()))
+        Arc::new(AirhouseBackend::new(
+            workspace_id,
+            ns.clone(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+        ))
     }
 
     fn schemas(&self, workspace_id: Uuid, ns: &PreviewNamespace) -> Arc<dyn PreviewSchemas> {

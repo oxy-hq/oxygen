@@ -82,6 +82,10 @@ async fn an_app_scoped_rotator_registered_behind_the_save_never_runs() {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     };
     let started = executor

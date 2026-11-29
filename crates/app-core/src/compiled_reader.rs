@@ -67,6 +67,39 @@ pub async fn resolve_request_revision_for_workspace(
     resolve_revision(workspace.id, branch_hint, Some(workspace)).await
 }
 
+/// The [`oxy_compile::CompiledRevisions`] port over this module: what
+/// `oxy-workspace-runtime` resolves revisions through, since it no longer names
+/// this crate (depth E10). `AppState::compiled_revisions` carries it, and every
+/// `RuntimeHost` is built with it. Each method is the free function of the same
+/// name.
+pub struct AppCoreRevisions;
+
+#[async_trait::async_trait]
+impl oxy_compile::CompiledRevisions for AppCoreRevisions {
+    async fn resolve_request_revision(
+        &self,
+        workspace_id: Uuid,
+        branch_hint: Option<&str>,
+    ) -> Option<Uuid> {
+        resolve_request_revision(workspace_id, branch_hint).await
+    }
+
+    async fn resolve_request_revision_for_workspace(
+        &self,
+        workspace: &entity::workspaces::Model,
+        branch_hint: Option<&str>,
+    ) -> Option<Uuid> {
+        resolve_request_revision_for_workspace(workspace, branch_hint).await
+    }
+
+    async fn resolve_workspace_config_at(
+        &self,
+        revision_id: Uuid,
+    ) -> Result<Option<Value>, sea_orm::DbErr> {
+        resolve_workspace_config_at(revision_id).await
+    }
+}
+
 async fn resolve_revision(
     workspace_id: Uuid,
     branch_hint: Option<&str>,

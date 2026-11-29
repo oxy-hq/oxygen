@@ -46,11 +46,7 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
     let preview = PreviewRunResolver::new(
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-        ),
+        &runtime_host(),
     )
     .platform_for(&run_row(&fx, &run_id).await, base_platform)
     .await
@@ -99,11 +95,7 @@ async fn a_preview_marked_root_without_a_registry_row_is_retired() {
     let resolver = PreviewRunResolver::new(
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-        ),
+        &runtime_host(),
     );
     let marked = [
         json!({ "trigger": "preview", "workflow_ref": PROCEDURE }),
@@ -219,4 +211,18 @@ async fn an_overdue_run_is_retired_and_the_queue_moves_on() {
     )
     .await;
     assert_eq!(next["state"], "running", "the queue moved on: {next}");
+}
+
+/// The runtime host this file's contexts are built with (depth E10: the
+/// compiled-revision resolver and the Airhouse ceiling joined the ports).
+fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
+    )
 }

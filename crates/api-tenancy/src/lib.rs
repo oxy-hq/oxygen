@@ -251,6 +251,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         let req = Request::builder()
             .method("POST")
@@ -366,6 +367,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         for uri in ["/org-subdomain", "/logo"] {
             assert_eq!(

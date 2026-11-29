@@ -14,9 +14,9 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use super::error::AnomalyError;
+use crate::runtime_pool::metric_tree_runner;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy_workspace_runtime::metric_tree_runner::OxyMetricTreeRunner;
 use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
 
 #[derive(Debug, Serialize)]
@@ -162,7 +162,7 @@ pub async fn run_scan(
     // transition pages Slack. `.monitor.yml`'s `freshness` guards *warehouse*
     // lag and knows nothing about a rollup whose `preagg_cycle` is behind.
     let runner = Arc::new(
-        OxyMetricTreeRunner::new(workspace_manager.clone(), user.id, role)
+        metric_tree_runner(workspace_manager.clone(), user.id, role)
             .with_preagg(
                 preagg_ctx.cache.clone(),
                 preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),

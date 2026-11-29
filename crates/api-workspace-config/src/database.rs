@@ -83,6 +83,9 @@ pub async fn get_database_schema(
         &database_name,
         Some(user.id),
         Some(role),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     )
     .await
     .map_err(|e| {

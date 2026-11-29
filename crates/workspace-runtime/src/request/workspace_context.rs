@@ -601,11 +601,8 @@ pub async fn workspace_middleware(
     let pinned_revision = match preview_revision {
         Some(_) => None,
         None => {
-            oxy_app_core::compiled_reader::resolve_request_revision(
-                workspace_id,
-                working_copy_branch.as_deref(),
-            )
-            .await
+            host.resolve_request_revision(workspace_id, working_copy_branch.as_deref())
+                .await
         }
     };
     // Rollups are built from the promoted model, so a preview never gets the
@@ -1080,8 +1077,9 @@ async fn try_attach_workspace_manager(
     // working-copy `config.yml` edits via FS, matching the branch-aware
     // contract every other compiled reader honours. On any miss (no promoted
     // revision, non-default branch, deserialise fails) we fall through to FS.
-    let pinned_revision: Option<uuid::Uuid> =
-        oxy_app_core::compiled_reader::resolve_request_revision(workspace_id, branch_name).await;
+    let pinned_revision: Option<uuid::Uuid> = host
+        .resolve_request_revision(workspace_id, branch_name)
+        .await;
 
     // ── Stateless-fleet short-circuit ──────────────────────────────────────
     // A serve replica has no workspace working copy (emptyDir OXY_STATE_DIR,

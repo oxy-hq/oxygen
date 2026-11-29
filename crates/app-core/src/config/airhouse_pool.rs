@@ -1,55 +1,21 @@
 //! What `oxy-app`'s Airhouse connection pool reads about its deployment.
+//!
+//! The type, its default and the ceiling value are the kernel's
+//! (`oxy_shared::airhouse_pool`, depth E10), re-exported here for `BootConfig`;
+//! the parse from the environment stays here, in the central config module.
 
-/// The pool's process-wide connection ceiling.
-///
-/// One knob for now. The pool's other settings
-/// (`OXY_AIRHOUSE_POOL_CONNS_PER_IDENTITY`, `..._IDLE_SECS`,
-/// `..._MAX_IDENTITIES`, `..._MAX_APP_IDENTITIES`,
-/// `..._MAX_PREVIEW_IDENTITIES`, `..._DISABLED`) are still read where they are
-/// used and sit in the env-read backlog; this is the concern they belong in
-/// when that backlog shrinks.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AirhousePoolConfig {
-    /// `OXY_AIRHOUSE_POOL_MAX_LIVE_CONNS`: how many Airhouse connections one
-    /// Oxy process may hold open at once, across the analytics path,
-    /// `ctx.airhouse` and workspace previews together.
-    ///
-    /// This is the only setting that bounds the **total**: the pool's identity
-    /// caps are per identity or per identity class, and nothing can see their
-    /// product. Airhouse's shared data plane admits a bounded number of
-    /// connections per pod across all tenants, so without a ceiling one Oxy
-    /// process can exhaust it by itself.
-    ///
-    /// The default is a conservative backstop, not a sized value: the data
-    /// plane's own admission cap and replica count are not configured in this
-    /// repository. Size it per deployment — see
-    /// `internal-docs/airhouse-connection-scaling.md`.
-    pub max_live_conns: usize,
-}
+pub use oxy_shared::airhouse_pool::{AirhousePoolConfig, DEFAULT_MAX_LIVE_CONNS};
 
-/// The default ceiling. See [`AirhousePoolConfig::max_live_conns`] for why this
-/// is a backstop rather than a tuned figure.
-pub const DEFAULT_MAX_LIVE_CONNS: usize = 24;
-
-impl AirhousePoolConfig {
-    pub fn parse(var: &dyn Fn(&str) -> Option<String>) -> Self {
-        Self {
-            max_live_conns: var("OXY_AIRHOUSE_POOL_MAX_LIVE_CONNS")
-                .and_then(|v| v.trim().parse::<usize>().ok())
-                // `0` would make every connect wait for a permit that can
-                // never exist, so it falls back to the default like any other
-                // unusable value rather than wedging the process.
-                .filter(|n| *n > 0)
-                .unwrap_or(DEFAULT_MAX_LIVE_CONNS),
-        }
-    }
-}
-
-impl Default for AirhousePoolConfig {
-    fn default() -> Self {
-        Self {
-            max_live_conns: DEFAULT_MAX_LIVE_CONNS,
-        }
+/// Parse [`AirhousePoolConfig`] from `var`, a lookup over variable names.
+pub fn parse(var: &dyn Fn(&str) -> Option<String>) -> AirhousePoolConfig {
+    AirhousePoolConfig {
+        max_live_conns: var("OXY_AIRHOUSE_POOL_MAX_LIVE_CONNS")
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            // `0` would make every connect wait for a permit that can
+            // never exist, so it falls back to the default like any other
+            // unusable value rather than wedging the process.
+            .filter(|n| *n > 0)
+            .unwrap_or(DEFAULT_MAX_LIVE_CONNS),
     }
 }
 
@@ -64,7 +30,7 @@ mod tests {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
-        AirhousePoolConfig::parse(&|name| map.get(name).cloned())
+        super::parse(&|name| map.get(name).cloned())
     }
 
     #[test]

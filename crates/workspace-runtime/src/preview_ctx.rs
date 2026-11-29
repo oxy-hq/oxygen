@@ -150,7 +150,7 @@ impl PreviewPlatformContext {
         let withheld = secrets::production_token_vars(db, row.workspace_id, row.revision_id)
             .await
             .map_err(|e| PreviewError::Unavailable(format!("reading QuickBooks vars: {e}")))?;
-        let manager = build_manager(db, row, withheld.clone()).await?;
+        let manager = build_manager(db, row, withheld.clone(), host.revisions()).await?;
         let ports = Arc::clone(&airhouse);
         let airhouse = PreviewAirhouse::open(db, row, airhouse).await?;
         let sample = SampleSide::for_row(db, row, ports.as_ref()).await?;
@@ -258,6 +258,7 @@ async fn build_manager(
     db: &DatabaseConnection,
     row: &entity::workspace_preview_runs::Model,
     withheld: HashSet<String>,
+    revisions: &dyn crate::runtime_host::CompiledRevisions,
 ) -> Result<WorkspaceManager<WorkingCopy>, PreviewError> {
     use PreviewError::{Unavailable, Unusable};
     let (workspace_id, revision_id) = (row.workspace_id, row.revision_id);
@@ -271,7 +272,8 @@ async fn build_manager(
             "revision {revision_id} is not workspace {workspace_id}'s"
         )));
     }
-    let value = oxy_app_core::compiled_reader::resolve_workspace_config_at(revision_id)
+    let value = revisions
+        .resolve_workspace_config_at(revision_id)
         .await
         .map_err(|e| Unavailable(e.to_string()))?
         .ok_or_else(|| Unusable(format!("revision {revision_id} has no compiled config")))?;

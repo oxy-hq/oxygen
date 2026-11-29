@@ -73,3 +73,31 @@ fn the_e10_modules_classify_alike_at_every_level() {
         }
     }
 }
+
+/// E10 (4/N): the agentic pipeline's pre-built Airhouse connector left
+/// `oxy_workspace_runtime::connector` for its `pre_built` submodule. It logs a
+/// failed build at `warn`; the move must not change how that line is
+/// classified, at any surface.
+#[test]
+fn the_pre_built_connector_classifies_alike_after_moving() {
+    let (old, new) = (
+        "oxy_workspace_runtime::connector",
+        "oxy_workspace_runtime::connector::pre_built",
+    );
+    assert_eq!(is_data_plane_module(old), is_data_plane_module(new));
+    assert_eq!(drop_log(Some(old)), drop_log(Some(new)));
+    assert!(!drop_log(Some(new)), "{new}");
+    for level in [
+        Level::ERROR,
+        Level::WARN,
+        Level::INFO,
+        Level::DEBUG,
+        Level::TRACE,
+    ] {
+        assert_eq!(
+            sentry_disposition(old, &level),
+            sentry_disposition(new, &level),
+            "{old} -> {new} at {level}"
+        );
+    }
+}

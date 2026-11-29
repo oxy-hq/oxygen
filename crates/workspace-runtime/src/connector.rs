@@ -23,11 +23,17 @@ use oxy::config::model::{BigQueryKey, DatabaseType, DuckDBOptions, SnowflakeAuth
 use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_shared::errors::OxyError;
 
+use crate::airhouse_pool::ceiling::PoolCeiling;
+
 mod airhouse_mint;
 mod read_only;
 pub use airhouse_mint::CredentialUse;
 use airhouse_mint::mint_airhouse_managed_creds;
 pub(crate) use read_only::resolve_read_only_airhouse;
+mod connect_policy;
+pub use connect_policy::ConnectPolicy;
+mod pre_built;
+pub(crate) use pre_built::resolve_pre_built_airhouse;
 
 /// Build a connector for one database, on either capability.
 ///
@@ -41,16 +47,20 @@ pub(crate) use read_only::resolve_read_only_airhouse;
 /// is held: reads are sent, writes refused. A caller off the request's task
 /// that must hold too (the metric-tree runner's blocking threads) wraps with
 /// `write_hold::hold_if` itself.
+///
+/// `ceiling` is the process's Airhouse connection budget (depth E10), drawn on
+/// when the database is Airhouse.
 pub async fn build_connector_for_db<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     db_name: &str,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError>
 where
     ConfigManager<S>: ResolveWorkspaceFile,
 {
-    let conn = build_unheld_connector(workspace_manager, db_name, subject, role).await?;
+    let conn = build_unheld_connector(workspace_manager, db_name, subject, role, ceiling).await?;
     let held = crate::write_hold::active();
     let session =
         crate::write_hold::connector::Session::of(&workspace_manager.config_manager, db_name);
@@ -68,6 +78,7 @@ pub(crate) async fn build_unheld_connector<S: DiskSlot>(
     db_name: &str,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError>
 where
     ConfigManager<S>: ResolveWorkspaceFile,
@@ -91,6 +102,7 @@ where
                 workspace_manager,
                 (subject, role),
                 CredentialUse::SharedPool,
+                ceiling,
             )
             .await
         }
@@ -696,50 +708,8 @@ where
     }
 }
 
-/// Pre-build an `airhouse::AirhouseConnector` for `airhouse` /
-/// `airhouse_managed` databases. Errors are swallowed into a warn log and
-/// returned as `None` because this is the agentic-pipeline path: a single
-/// failing database shouldn't kill batch resolution. Non-agentic callers
-/// (the SQL IDE, the builder bridge) use `OxyProjectContext::build_connector_for`
-/// instead, which propagates the same errors so the user sees what's wrong.
-///
-/// Internal: bypasses the preview write hold; only `OxyProjectContext` may call.
-/// Crate-private again since W4 moved the context down beside it, and pinned
-/// to `project_ctx` inside the crate by `unheld_callers_guard`.
-pub(crate) async fn resolve_pre_built_airhouse(
-    db_name: &str,
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
-    subject: Option<uuid::Uuid>,
-    role: Option<WorkspaceRole>,
-) -> Option<Arc<dyn DatabaseConnector>> {
-    let db = workspace_manager
-        .config_manager
-        .resolve_database(db_name)
-        .ok()?;
-    if !matches!(
-        db.database_type,
-        DatabaseType::Airhouse(_) | DatabaseType::AirhouseManaged(_)
-    ) {
-        return None;
-    }
-    match build_airhouse_connector(
-        &db,
-        workspace_manager,
-        (subject, role),
-        CredentialUse::SharedPool,
-    )
-    .await
-    {
-        Ok(conn) => Some(conn),
-        Err(e) => {
-            tracing::warn!(db = %db.name, "airhouse connector build failed: {e}");
-            None
-        }
-    }
-}
-
 /// Error-propagating airhouse connector builder. Used by both
-/// [`resolve_pre_built_airhouse`] (which discards the error) and
+/// `resolve_pre_built_airhouse` (which discards the error) and
 /// `OxyProjectContext::build_connector_for` (which surfaces it). Keeps
 /// the per-`DatabaseType` arms in one place.
 ///
@@ -754,6 +724,7 @@ pub(crate) async fn build_airhouse_connector<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     (subject, role): (Option<uuid::Uuid>, Option<WorkspaceRole>),
     credential: CredentialUse,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let is_managed = matches!(db.database_type, DatabaseType::AirhouseManaged(_));
     let read_only = credential == CredentialUse::ReadOnly;
@@ -813,6 +784,7 @@ pub(crate) async fn build_airhouse_connector<S: DiskSlot>(
         // 900s TTL. See `airhouse_pool::ceiling`.
         let conn = crate::airhouse_pool::ceiling::connect_within_budget(
             &pool_key,
+            ceiling,
             || async {
                 airhouse::AirhouseConnector::new(&host, port, &user, &password, &database)
                     .await

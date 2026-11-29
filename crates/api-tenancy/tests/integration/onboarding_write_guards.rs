@@ -200,6 +200,7 @@ fn app(who: &Who) -> Router {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     );
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
         middleware::from_fn_with_state(
@@ -209,6 +210,10 @@ fn app(who: &Who) -> Router {
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     crate::no_compiles::factory(),
                     crate::no_monitoring::adapters(),
+                    oxy_app_core::app_state::compiled_revisions(),
+                    oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 crate::ide_forwarder::IdeProxyForwarder::shared(),

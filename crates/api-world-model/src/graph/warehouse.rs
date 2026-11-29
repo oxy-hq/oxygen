@@ -12,10 +12,8 @@ use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_world_model::graph::{GraphConnection, GraphWarehouse};
 use uuid::Uuid;
 
-use oxy_workspace_runtime::sql_exec::{
-    SQLParams, SemanticQueryResponse, build_connector, run_via_agentic_connector,
-    run_with_connector,
-};
+use crate::runtime_pool::{build_connector, run_via_agentic_connector, run_with_connector};
+use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse};
 
 /// A workspace's warehouses as one caller reaches them: the same builder,
 /// subject and role, and preview hold as the IDE's query endpoints.

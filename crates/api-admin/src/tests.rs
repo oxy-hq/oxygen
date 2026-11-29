@@ -59,6 +59,7 @@ async fn every_audit_route_is_mounted() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -102,6 +103,7 @@ async fn every_app_admins_route_is_mounted() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     ));
     let id = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -139,6 +141,7 @@ async fn every_feature_flag_console_route_is_mounted() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -186,6 +189,7 @@ async fn the_routing_manifest_is_mounted_in_its_own_section() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     );
     let trace = |uri: &'static str| {
         Request::builder()
@@ -254,6 +258,7 @@ async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, mounted) in [
@@ -294,6 +299,7 @@ async fn every_assume_route_is_mounted() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     ));
     for (uri, want) in [
         ("/assume", StatusCode::METHOD_NOT_ALLOWED),
@@ -330,6 +336,7 @@ async fn assume_role_is_never_behind_the_staff_door() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     );
     let trees = admin_sections()
         .into_iter()
@@ -365,6 +372,7 @@ async fn every_internal_jobs_route_is_mounted() {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     ));
     let task = "task-0";
     for (uri, want) in [

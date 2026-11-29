@@ -32,6 +32,7 @@ fn inventory_api() -> Router {
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 std::sync::Arc::new(oxy_server::compile_dispatcher::OxyCompileDispatcherFactory),
                 oxy_server::runtime_host::monitoring(),
+                oxy_app_core::app_state::compiled_revisions(),
             ),
             workspace_access_middleware,
         ));

@@ -318,10 +318,10 @@ async fn build_project_context_inner(
     // `Origin` is recorded, so every boundary read downstream resolves at the
     // revision picked here rather than deriving its own.
     let revision_id = if workspace_is_fresh {
-        oxy_app_core::compiled_reader::resolve_request_revision_for_workspace(workspace, branch_opt)
+        host.resolve_request_revision_for_workspace(workspace, branch_opt)
             .await
     } else {
-        oxy_app_core::compiled_reader::resolve_request_revision(project_id, branch_opt).await
+        host.resolve_request_revision(project_id, branch_opt).await
     };
     let effective_path = context_root(workspace, project_id, branch_opt).await?;
     let init = WorkspaceBuilder::new(project_id)

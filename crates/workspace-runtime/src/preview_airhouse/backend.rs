@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
+use crate::airhouse_pool::ceiling::PoolCeiling;
 use crate::airhouse_pool::{self, PREVIEW_KEY_PREFIX};
 
 /// The credential a batch runs on.
@@ -104,11 +105,17 @@ pub trait PreviewAirhouseBackend: Send + Sync {
 pub struct AirhouseBackend {
     workspace_id: Uuid,
     ns: PreviewNamespace,
+    /// The process connection budget its connects draw on (depth E10).
+    ceiling: PoolCeiling,
 }
 
 impl AirhouseBackend {
-    pub fn new(workspace_id: Uuid, ns: PreviewNamespace) -> Self {
-        Self { workspace_id, ns }
+    pub fn new(workspace_id: Uuid, ns: PreviewNamespace, ceiling: PoolCeiling) -> Self {
+        Self {
+            workspace_id,
+            ns,
+            ceiling,
+        }
     }
 
     /// `preview:<workspace>:<key>` for the Reader,
@@ -142,7 +149,8 @@ impl PreviewAirhouseBackend for AirhouseBackend {
         let (workspace_id, ns, owned) = (self.workspace_id, self.ns.clone(), scope.clone());
         let key = self.pool_key(scope, usage);
         let logged = key.clone();
-        let build = || async move { connect(workspace_id, &ns, &owned, &logged).await };
+        let ceiling = self.ceiling;
+        let build = || async move { connect(workspace_id, &ns, &owned, &logged, ceiling).await };
         let lease = match usage {
             Use::Shared => airhouse_pool::get_or_build(key, build)
                 .await
@@ -206,6 +214,7 @@ async fn connect(
     ns: &PreviewNamespace,
     scope: &Scope,
     pool_key: &str,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<AirhouseConnector>, OxyError> {
     let (endpoint, mint) = credential_for(scope);
     let endpoint = match endpoint {
@@ -235,7 +244,7 @@ async fn connect(
     // Previews share the deployment's airhouse slots with the analytics path
     // and `ctx.airhouse`, so this connect goes against the same process-wide
     // budget and retries the same `53300` backpressure.
-    let conn = airhouse_pool::ceiling::connect_within_budget(&pool_key, || async {
+    let conn = airhouse_pool::ceiling::connect_within_budget(pool_key, ceiling, || async {
         AirhouseConnector::new(
             &endpoint.host,
             endpoint.port,

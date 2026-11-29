@@ -37,9 +37,14 @@ use oxy::service::secret_manager::SecretManagerService;
 /// The secrets manager is NOT among the trimmings, and this is the one place
 /// where the request path's shape has to be copied rather than simplified —
 /// see the comment at its construction below.
+///
+/// `revisions` resolves the promoted revision (`RuntimeHost::revisions`, or
+/// `oxy_app_core::app_state::compiled_revisions()` where a surface holds no
+/// host; depth E10).
 pub async fn build_workspace_manager(
     db: &DatabaseConnection,
     workspace_id: Uuid,
+    revisions: &dyn crate::runtime_host::CompiledRevisions,
 ) -> Result<WorkspaceManager<WorkingCopy>, String> {
     let row = entity::workspaces::Entity::find_by_id(workspace_id)
         .one(db)
@@ -63,8 +68,7 @@ pub async fn build_workspace_manager(
     // `OnMissing::Empty` rather than a hard error because a workspace that has
     // never been compiled is a real state here, and the rebuild has nothing to
     // do rather than something to fail at.
-    let revision_id =
-        oxy_app_core::compiled_reader::resolve_request_revision(workspace_id, None).await;
+    let revision_id = revisions.resolve_request_revision(workspace_id, None).await;
     let builder = WorkspaceBuilder::new(workspace_id)
         .with_working_copy(
             std::path::Path::new(path),
@@ -211,9 +215,13 @@ mod tests {
         let (workspace_id, revision_id) =
             seed_promoted_workspace(&db, no_checkout.path().to_str().unwrap()).await;
 
-        let wm = build_workspace_manager(&db, workspace_id)
-            .await
-            .expect("build workspace manager");
+        let wm = build_workspace_manager(
+            &db,
+            workspace_id,
+            &*oxy_app_core::app_state::compiled_revisions(),
+        )
+        .await
+        .expect("build workspace manager");
 
         assert_eq!(
             wm.config_manager.revision_id(),

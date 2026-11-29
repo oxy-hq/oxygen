@@ -42,10 +42,16 @@ async fn open(
     target: &Arc<Target>,
     attempts: &Arc<AtomicUsize>,
 ) -> Result<AirhouseConnector, OxyError> {
-    connect_within_budget("mgd:ceiling-test:user:Member", || async {
-        attempts.fetch_add(1, Ordering::SeqCst);
-        target.open_one().await
-    })
+    connect_within_budget(
+        "mgd:ceiling-test:user:Member",
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
+        || async {
+            attempts.fetch_add(1, Ordering::SeqCst);
+            target.open_one().await
+        },
+    )
     .await
 }
 
@@ -133,9 +139,13 @@ async fn retiring_a_slot_frees_its_permit_before_the_replacement_is_opened() {
                 let (target, builds) = (Arc::clone(&target), Arc::clone(&builds));
                 async move {
                     builds.fetch_add(1, Ordering::SeqCst);
-                    let conn = connect_within_budget("mgd:ceiling-retire:user:Member", || async {
-                        target.open_one().await
-                    })
+                    let conn = connect_within_budget(
+                        "mgd:ceiling-retire:user:Member",
+                        oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        || async { target.open_one().await },
+                    )
                     .await?;
                     Ok::<_, OxyError>(Arc::new(conn.credential_expires_at(spent)))
                 }
@@ -186,7 +196,14 @@ async fn checkout_key(
     let (target, builds, owned) = (Arc::clone(target), Arc::clone(builds), key.to_string());
     get_or_build(owned.clone(), move || async move {
         builds.fetch_add(1, Ordering::SeqCst);
-        let conn = connect_within_budget(&owned, || async { target.open_one().await }).await?;
+        let conn = connect_within_budget(
+            &owned,
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            || async { target.open_one().await },
+        )
+        .await?;
         Ok(Arc::new(conn.credential_expires_at(deadline)))
     })
     .await

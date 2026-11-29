@@ -51,7 +51,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;
-use oxy_app_core::seams::{GlobalTickSeam, TaskSeam, TickPass};
+use oxy_app_core::seams::{GlobalTickSeam, TaskDeps, TaskSeam, TickPass};
 use oxy_shared::fleet_role::RouteRoleDecl;
 
 // The handler modules under the names the route table names them by: the
@@ -177,7 +177,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::ExperimentPriceExecutor {
                     db: deps.db.clone(),
-                    compile: deps.compile_host.clone(),
+                    host: crate::task_host(deps),
                 })
             },
         },
@@ -188,11 +188,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::check::executor::ExperimentCheckExecutor {
                     db: deps.db.clone(),
-                    host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                        deps.compile_host.clone(),
-                        deps.compile_dispatcher.clone(),
-                        deps.monitoring.clone(),
-                    ),
+                    host: crate::task_host(deps),
                 })
             },
         },
@@ -203,7 +199,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::estimate::ExperimentEstimateExecutor::warehouse(
                     deps.db.clone(),
-                    deps.compile_host.clone(),
+                    crate::task_host(deps),
                 ))
             },
         },
@@ -214,11 +210,26 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::interim::ExperimentInterimExecutor::warehouse(
                     deps.db.clone(),
-                    deps.compile_host.clone(),
+                    crate::task_host(deps),
                 ))
             },
         },
     ]
+}
+
+/// The runtime host a task executor here builds its contexts and opens its
+/// panels with: the ports the driver hands every executor (`TaskDeps`), and
+/// the process's Airhouse ceiling.
+fn task_host(deps: &TaskDeps<'_>) -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        deps.compile_host.clone(),
+        deps.compile_dispatcher.clone(),
+        deps.monitoring.clone(),
+        deps.compiled_revisions.clone(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
+    )
 }
 
 /// The singleton work the global driver runs for this context each pass, for
@@ -264,6 +275,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
     }
 
@@ -288,6 +300,7 @@ mod tests {
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
                 crate::no_monitoring::adapters(),
+                oxy_app_core::app_state::compiled_revisions(),
             ));
         let ws = uuid::Uuid::nil();
         let id = uuid::Uuid::nil();

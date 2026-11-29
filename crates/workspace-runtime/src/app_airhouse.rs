@@ -11,6 +11,8 @@ use agentic_connector::DatabaseConnector;
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
+use crate::airhouse_pool::ceiling::PoolCeiling;
+
 /// Connect as `app_slug`, asking Airhouse to confine writes to `schema`.
 ///
 /// An Airhouse that predates scoped credentials returns a tenant-wide Writer.
@@ -26,14 +28,15 @@ pub async fn connector(
     workspace_id: Uuid,
     app_slug: &str,
     schema: &str,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let key = pool_key(workspace_id, app_slug, schema);
     connect(
         key,
         workspace_id,
-        app_slug,
-        schema,
+        (app_slug, schema),
         airhouse::UserRole::Writer,
+        ceiling,
     )
     .await
 }
@@ -47,24 +50,26 @@ pub async fn reader(
     workspace_id: Uuid,
     app_slug: &str,
     schema: &str,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let key = format!("{}:reader", pool_key(workspace_id, app_slug, schema));
     connect(
         key,
         workspace_id,
-        app_slug,
-        schema,
+        (app_slug, schema),
         airhouse::UserRole::Reader,
+        ceiling,
     )
     .await
 }
 
+/// `app` is the app's slug and the schema its credential is scoped to.
 async fn connect(
     key: String,
     workspace_id: Uuid,
-    app_slug: &str,
-    schema: &str,
+    (app_slug, schema): (&str, &str),
     role: airhouse::UserRole,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let (slug, schema) = (app_slug.to_string(), schema.to_string());
     let pool_key = key.clone();
@@ -104,23 +109,24 @@ async fn connect(
         // the data plane answers `53300` — `ctx.airhouse` draws on the same
         // upstream connection slots as the analytics path, so it has to share
         // the ceiling rather than have one of its own.
-        let conn = super::airhouse_pool::ceiling::connect_within_budget(&pool_key, || async {
-            airhouse::AirhouseConnector::new(
-                &endpoint.host,
-                endpoint.port,
-                &cred.username,
-                &cred.password,
-                &cred.tenant,
-            )
-            .await
-            .map_err(|e| {
-                OxyError::DBError(format!(
-                    "ctx.airhouse could not connect to {}:{}: {e}",
-                    endpoint.host, endpoint.port
-                ))
+        let conn =
+            super::airhouse_pool::ceiling::connect_within_budget(&pool_key, ceiling, || async {
+                airhouse::AirhouseConnector::new(
+                    &endpoint.host,
+                    endpoint.port,
+                    &cred.username,
+                    &cred.password,
+                    &cred.tenant,
+                )
+                .await
+                .map_err(|e| {
+                    OxyError::DBError(format!(
+                        "ctx.airhouse could not connect to {}:{}: {e}",
+                        endpoint.host, endpoint.port
+                    ))
+                })
             })
-        })
-        .await?;
+            .await?;
         // Retire the connection before airhouse stops accepting this app
         // credential, rather than discovering the close mid-request.
         let conn = conn.credential_expires_at(cred.expires_at.timestamp().max(0) as u64);

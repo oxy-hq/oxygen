@@ -81,6 +81,10 @@ pub fn tasks() -> Vec<TaskSeam> {
                     deps.compile_host.clone(),
                     deps.compile_dispatcher.clone(),
                     deps.monitoring.clone(),
+                    deps.compiled_revisions.clone(),
+                    oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
                 ),
                 // A served chat's rollups: an eval scores the answer a chat gives.
                 preagg: deps.preagg.clone(),

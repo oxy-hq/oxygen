@@ -27,7 +27,15 @@ pub fn monitoring() -> std::sync::Arc<dyn oxy_workspace_runtime::runtime_host::M
 /// The workspace runtime's host ports, over [`compile_host`],
 /// [`compile_dispatcher`] and [`monitoring`].
 pub fn runtime_host() -> RuntimeHost {
-    RuntimeHost::new(compile_host(), compile_dispatcher(), monitoring())
+    RuntimeHost::new(
+        compile_host(),
+        compile_dispatcher(),
+        monitoring(),
+        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
+    )
 }
 
 /// The Slack integration's background work (`oxy_api_slack::boot`), with the

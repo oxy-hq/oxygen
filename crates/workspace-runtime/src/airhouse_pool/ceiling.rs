@@ -45,9 +45,11 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use super::backpressure;
 
 /// The default process-wide ceiling, defined with the setting itself in
-/// [`oxy_app_core::config::airhouse_pool`] so there is one source of truth for
-/// it. Re-exported here because the tests below reason about it against the
-/// pool's own caps.
+/// [`oxy_shared::airhouse_pool`] so there is one source of truth for it.
+/// Imported here because the tests below reason about it against the pool's
+/// own caps. The ceiling a connect runs under is the [`PoolCeiling`] its caller
+/// passes, which `oxy-server` and the surfaces build from
+/// `oxy_app_core::config::BootConfig` (depth E10).
 ///
 /// Why it is a backstop and not a sized value: Oxy is not the data plane's only
 /// client — airway ingest and the cameras fleet open their own connections —
@@ -70,7 +72,9 @@ use super::backpressure;
 /// can ask for more than this default allows, and would then meet
 /// [`acquire`]'s refusal rather than queue upstream. That is the trade this
 /// default makes deliberately, and the first thing to re-check when sizing.
-use oxy_app_core::config::airhouse_pool::DEFAULT_MAX_LIVE_CONNS;
+#[cfg(test)]
+use oxy_shared::airhouse_pool::DEFAULT_MAX_LIVE_CONNS;
+pub use oxy_shared::airhouse_pool::PoolCeiling;
 
 /// How long a connect waits for a permit before reporting the process as
 /// locally saturated. Deliberately short: queueing here is cheaper than
@@ -83,20 +87,15 @@ const PERMIT_WAIT: Duration = Duration::from_secs(3);
 /// that a saturated process is not scanning the registry continuously.
 const RECLAIM_TICK: Duration = Duration::from_millis(250);
 
-fn permits() -> &'static Arc<Semaphore> {
-    static SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
-    SEM.get_or_init(|| Arc::new(Semaphore::new(max_live_conns())))
-}
-
-/// The configured ceiling (`OXY_AIRHOUSE_POOL_MAX_LIVE_CONNS`), from the
-/// process's central configuration rather than a read at this call site.
+/// The process-wide budget, sized from the ceiling of the first connect.
 ///
-/// Read once for the semaphore, when the first connection is opened: its size
-/// cannot change afterwards, so setting the variable later has no effect.
-pub fn max_live_conns() -> usize {
-    oxy_app_core::config::BootConfig::current()
-        .airhouse_pool
-        .max_live_conns
+/// Every caller passes the ceiling of the same process configuration
+/// (`OXY_AIRHOUSE_POOL_MAX_LIVE_CONNS`, parsed once by the central config), so
+/// which connect comes first does not matter. The size cannot change
+/// afterwards, so setting the variable later has no effect.
+fn permits(ceiling: PoolCeiling) -> &'static Arc<Semaphore> {
+    static SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
+    SEM.get_or_init(|| Arc::new(Semaphore::new(ceiling.get())))
 }
 
 /// Open an airhouse connection against the process-wide budget, retrying while
@@ -110,13 +109,14 @@ pub fn max_live_conns() -> usize {
 /// The returned connector holds a permit for as long as it stays open.
 pub async fn connect_within_budget<F, Fut>(
     pool_key: &str,
+    ceiling: PoolCeiling,
     open: F,
 ) -> Result<AirhouseConnector, OxyError>
 where
     F: Fn() -> Fut,
     Fut: Future<Output = Result<AirhouseConnector, OxyError>>,
 {
-    let permit = acquire(pool_key).await?;
+    let permit = acquire(pool_key, ceiling).await?;
     let mut attempt = 0usize;
     loop {
         match open().await {
@@ -158,14 +158,14 @@ where
 /// the caller would wait out [`PERMIT_WAIT`] and be refused while every
 /// connection sat idle. Ticking also covers tokio's FIFO-fair semaphore handing
 /// a permit freed by a rebuild to an already-queued waiter.
-async fn acquire(pool_key: &str) -> Result<OwnedSemaphorePermit, OxyError> {
-    let sem = Arc::clone(permits());
+async fn acquire(pool_key: &str, ceiling: PoolCeiling) -> Result<OwnedSemaphorePermit, OxyError> {
+    let sem = Arc::clone(permits(ceiling));
     if let Ok(permit) = sem.clone().try_acquire_owned() {
         return Ok(permit);
     }
     tracing::info!(
         pool_key = %pool_key,
-        ceiling = max_live_conns(),
+        ceiling = ceiling.get(),
         "airhouse pool: at the process connection ceiling, looking for a slot"
     );
 
@@ -193,7 +193,7 @@ async fn acquire(pool_key: &str) -> Result<OwnedSemaphorePermit, OxyError> {
                  connections and none came free within {}s. Raise \
                  OXY_AIRHOUSE_POOL_MAX_LIVE_CONNS only if the data plane's own \
                  admission capacity has room for it.",
-                max_live_conns(),
+                ceiling.get(),
                 PERMIT_WAIT.as_secs()
             )));
         }

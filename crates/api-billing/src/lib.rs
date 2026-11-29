@@ -275,6 +275,7 @@ mod tests {
                         oxy_compile_runtime::reconcile::enqueue::compile_host(),
                         crate::no_compiles::factory(),
                         crate::no_monitoring::adapters(),
+                        oxy_app_core::app_state::compiled_revisions(),
                     ));
             for (j, set) in paths.iter().enumerate() {
                 let want = if i == j {
@@ -317,6 +318,7 @@ mod tests {
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
                 crate::no_monitoring::adapters(),
+                oxy_app_core::app_state::compiled_revisions(),
             ));
         for path in [
             "/billing",
@@ -352,6 +354,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         for path in [
             "/orgs/not-a-uuid/billing",
@@ -419,6 +422,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         assert_eq!(
             trace(&router, "/webhooks/stripe").await,

@@ -268,8 +268,11 @@ pub async fn build_requester_base_ctx(
 /// read. Lives here, beside the build, because this file is where the driver
 /// resolves its `Origin` — the one place outside the request middleware allowed
 /// to name `compiled_reader` (`crates/guards/tests/integration/compiled_reader_is_not_a_back_door.rs`).
-pub(super) async fn driver_revision_for(row: &entity::workspaces::Model) -> Option<uuid::Uuid> {
-    oxy_app_core::compiled_reader::resolve_request_revision_for_workspace(row, None).await
+pub(super) async fn driver_revision_for(
+    row: &entity::workspaces::Model,
+    host: &RuntimeHost,
+) -> Option<uuid::Uuid> {
+    host.resolve_request_revision_for_workspace(row, None).await
 }
 
 /// The driver's workspace context, before the `Arc`, so a caller that has more
@@ -312,8 +315,7 @@ async fn build_cloud_project_ctx_result(
     // Branch is `None` (the promoted revision) to match the workspace root path
     // this context is built against — the same pairing `resolve_smoke_settings`
     // already uses.
-    let compiled_config =
-        oxy_app_core::compiled_reader::resolve_request_revision(workspace_id, None).await;
+    let compiled_config = env.host.resolve_request_revision(workspace_id, None).await;
 
     if compiled_config.is_none() && !oxy_shared::fleet_role::process_can_compile() {
         tracing::warn!(

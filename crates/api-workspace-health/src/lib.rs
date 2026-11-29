@@ -79,6 +79,10 @@ pub fn tasks() -> Vec<TaskSeam> {
                     deps.compile_host.clone(),
                     deps.compile_dispatcher.clone(),
                     deps.monitoring.clone(),
+                    deps.compiled_revisions.clone(),
+                    oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
                 ),
             })
         },

@@ -97,7 +97,7 @@ impl BootConfig {
             service_tokens: var("OXY_SERVICE_TOKENS"),
             run_retention: RunRetentionSetting::parse(var("OXY_RUN_RETENTION_DAYS")),
             metering: MeteringConfig::parse(var),
-            airhouse_pool: AirhousePoolConfig::parse(var),
+            airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
         }
     }

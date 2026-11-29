@@ -68,6 +68,7 @@ fn state(t: &Tenant) -> AppState {
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
     }
 }
 

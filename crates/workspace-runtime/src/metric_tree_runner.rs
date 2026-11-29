@@ -30,9 +30,8 @@ use oxy_airlayer_compat::{MetricTreeRunner, MetricTreeRunnerError};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use crate::connector::build_connector_for_db;
-// A blocking thread is off the request's task, so the preview hold is passed
-// in (`holds_writes`) rather than read from `write_hold::active()` there.
+use crate::connector::ConnectPolicy;
+// A blocking thread is off the request's task, so the hold rides in `connect`.
 use crate::preagg_context::RollupFreshness;
 use crate::write_hold::connector::Session;
 use crate::write_hold::hold_if;
@@ -118,7 +117,7 @@ pub struct OxyMetricTreeRunner {
     /// Hold every connector the runner builds (a workspace-preview request).
     /// Read when the runner is built: its queries run on blocking threads,
     /// off the request's task.
-    holds_writes: bool,
+    connect: ConnectPolicy,
 }
 
 impl OxyMetricTreeRunner {
@@ -126,6 +125,7 @@ impl OxyMetricTreeRunner {
         workspace_manager: WorkspaceManager<ReadOnly>,
         user_id: Uuid,
         role: WorkspaceRole,
+        ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
     ) -> Self {
         Self {
             workspace_manager,
@@ -135,14 +135,14 @@ impl OxyMetricTreeRunner {
             default_timezone: tokio::sync::OnceCell::new(),
             scan_root: ScanRoot::WorkingCopy,
             engine_cache: None,
-            holds_writes: crate::write_hold::active(),
+            connect: ConnectPolicy::new(crate::write_hold::active(), ceiling),
         }
     }
 
     /// Hold every connector this runner builds when `hold` — for a runner
     /// built off the request's task for a context that holds writes.
     pub fn holding_writes(mut self, hold: bool) -> Self {
-        self.holds_writes |= hold;
+        self.connect.holds_writes |= hold;
         self
     }
 
@@ -347,7 +347,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             } = inputs;
             // Members pinned by the base filter (the monitor's group_by /
             // segment) carry no signal as split candidates once we scope to
@@ -365,7 +365,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             );
             // Scope every query the explain issues to the anomaly's segment by
             // appending the base filters before delegating to the executor.
@@ -457,7 +457,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
                 ..
             } = inputs;
             let executor = build_query_executor(
@@ -468,7 +468,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             );
             // Try with date filter first; fall back to unfiltered on error
             // (some views don't have a `business_date` dimension).
@@ -542,7 +542,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
                 ..
             } = inputs;
             let executor = build_query_executor(
@@ -553,7 +553,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg.for_timezone(timezone.as_deref()),
-                holds_writes,
+                connect,
             );
             let rows =
                 (executor)(&request).map_err(|e| MetricTreeRunnerError::Op(e.to_string()))?;
@@ -607,7 +607,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
                 ..
             } = inputs;
             let executor = build_query_executor(
@@ -618,7 +618,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             );
             let rows =
                 (executor)(&request).map_err(|e| MetricTreeRunnerError::Op(e.to_string()))?;
@@ -658,7 +658,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
                 ..
             } = inputs;
             let executor = build_query_executor(
@@ -669,7 +669,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             );
             let rows =
                 (executor)(&request).map_err(|e| MetricTreeRunnerError::Op(e.to_string()))?;
@@ -714,7 +714,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             } = inputs;
             let tree = MetricTree::build(&layer);
             // Off the `databases` the executor queries, so the values and the
@@ -729,7 +729,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             );
             metric_tree_ops::opportunity(
                 &tree,
@@ -765,7 +765,7 @@ struct RunInputs {
     role: WorkspaceRole,
     handle: tokio::runtime::Handle,
     preagg: RunnerPreagg,
-    holds_writes: bool,
+    connect: ConnectPolicy,
 }
 
 impl OxyMetricTreeRunner {
@@ -782,7 +782,7 @@ impl OxyMetricTreeRunner {
             role: self.role.clone(),
             handle: tokio::runtime::Handle::current(),
             preagg: self.preagg.clone(),
-            holds_writes: self.holds_writes,
+            connect: self.connect,
         })
     }
 }
@@ -809,7 +809,7 @@ pub fn build_query_executor(
     role: WorkspaceRole,
     handle: tokio::runtime::Handle,
     preagg: RunnerPreagg,
-    holds_writes: bool,
+    connect: ConnectPolicy,
 ) -> Box<QueryExecutor> {
     use agentic_connector::DatabaseConnector;
 
@@ -937,7 +937,7 @@ pub fn build_query_executor(
         } else {
             let build_start = std::time::Instant::now();
             let built = handle
-                .block_on(build_connector_for_db(
+                .block_on(connect.build_connector_for_db(
                     &workspace_manager,
                     &database,
                     Some(user_id),
@@ -945,7 +945,7 @@ pub fn build_query_executor(
                 ))
                 .map(|conn| {
                     let session = Session::of(&workspace_manager.config_manager, &database);
-                    hold_if(holds_writes, conn, &database, session)
+                    hold_if(connect.holds_writes, conn, &database, session)
                 })
                 .map_err(|e| EngineError::QueryError(e.to_string()))?;
             tracing::info!(
@@ -1018,7 +1018,7 @@ pub fn build_drill_query_executor(
     role: WorkspaceRole,
     handle: tokio::runtime::Handle,
     preagg: RunnerPreagg,
-    holds_writes: bool,
+    connect: ConnectPolicy,
 ) -> Box<QueryExecutor> {
     use agentic_connector::DatabaseConnector;
 
@@ -1145,7 +1145,7 @@ pub fn build_drill_query_executor(
         } else {
             let build_start = std::time::Instant::now();
             let built = handle
-                .block_on(build_connector_for_db(
+                .block_on(connect.build_connector_for_db(
                     &workspace_manager,
                     &database,
                     Some(user_id),
@@ -1153,7 +1153,7 @@ pub fn build_drill_query_executor(
                 ))
                 .map(|conn| {
                     let session = Session::of(&workspace_manager.config_manager, &database);
-                    hold_if(holds_writes, conn, &database, session)
+                    hold_if(connect.holds_writes, conn, &database, session)
                 })
                 .map_err(|e| EngineError::QueryError(e.to_string()))?;
             tracing::info!(
@@ -1302,13 +1302,18 @@ pub fn make_runner(
     role: WorkspaceRole,
     preagg: RunnerPreagg,
     scan_root: ScanRoot,
-    holds_writes: bool,
+    connect: ConnectPolicy,
 ) -> Arc<dyn MetricTreeRunner> {
     // The runner only needs the read capability; `into_read_only` keeps the
     // working copy, so the FS scan-path fallback still works on this node.
-    let runner = OxyMetricTreeRunner::new(workspace_manager.into_read_only(), user_id, role)
-        .with_preagg_ctx(preagg)
-        .holding_writes(holds_writes);
+    let runner = OxyMetricTreeRunner::new(
+        workspace_manager.into_read_only(),
+        user_id,
+        role,
+        connect.ceiling,
+    )
+    .with_preagg_ctx(preagg)
+    .holding_writes(connect.holds_writes);
     let runner = match scan_root {
         ScanRoot::Compiled(scan) => runner.with_scan(scan),
         ScanRoot::Unavailable => runner.without_working_copy_fallback(),

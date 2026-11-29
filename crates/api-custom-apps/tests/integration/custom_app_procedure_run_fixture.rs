@@ -168,6 +168,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
     };
     Router::new()
         .route(START_ROUTE, post(start_automation_run))
@@ -259,6 +260,10 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
                 crate::no_monitoring::adapters(),
+                oxy_app_core::app_state::compiled_revisions(),
+                oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
             ),
         )),
         root,
@@ -275,6 +280,10 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
                 crate::no_monitoring::adapters(),
+                oxy_app_core::app_state::compiled_revisions(),
+                oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
             ),
         }),
     );

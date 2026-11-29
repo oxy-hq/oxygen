@@ -106,7 +106,7 @@ async fn build_task_config(
     ),
     String,
 > {
-    let workspace_manager = build_workspace_manager(db, workspace_id).await?;
+    let workspace_manager = build_workspace_manager(db, workspace_id, host.revisions()).await?;
     let cfg = workspace_manager
         .config_manager
         .get_config()

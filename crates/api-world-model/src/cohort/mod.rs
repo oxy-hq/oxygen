@@ -66,6 +66,7 @@ use oxy_airlayer_compat::{DatabaseConfig, SemanticEngine, SemanticLayer};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
+use crate::runtime_pool::connect_now;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
@@ -74,7 +75,6 @@ use oxy_workspace_runtime::preagg_context::RollupFreshness;
 use oxy_workspace_runtime::request::host_state::ScanInputs;
 use oxy_workspace_runtime::runtime_host::CompileHost;
 use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
-use oxy_workspace_runtime::write_hold::active as request_holds_writes;
 
 /// `POST /api/{workspace_id}/semantic/cohort` — peer-cohort comparison for the
 /// IDE's World Model panel.
@@ -183,7 +183,7 @@ async fn run_cohort(
 ) -> Result<CohortResponse, CohortError> {
     let handle = tokio::runtime::Handle::current();
     // Read on the request's task: the blocking thread below is off it.
-    let holds_writes = request_holds_writes();
+    let connect = connect_now();
 
     let run = tokio::task::spawn_blocking(move || {
         // Unlike the customer-app twin this executor is unwrapped: there is no
@@ -197,7 +197,7 @@ async fn run_cohort(
             caller.role,
             handle,
             caller.preagg,
-            holds_writes,
+            connect,
         );
         oxy_airlayer_compat::engine::cohort::resolve_cohort(
             &prepared.augmented,

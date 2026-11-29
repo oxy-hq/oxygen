@@ -235,6 +235,8 @@ pub struct ProjectionExec {
     /// Semantic scan path the executor resolves views against.
     pub preagg_cache: Option<std::sync::Arc<std::sync::RwLock<RefreshKeyCache>>>,
     pub preagg_renewal_threshold_secs: u64,
+    /// The Airhouse connection budget the executor's connects draw on.
+    pub pool_ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
 }
 
 impl ProjectionExec {
@@ -256,9 +258,11 @@ impl ProjectionExec {
             role,
             preagg_cache,
             preagg_renewal_threshold_secs,
+            pool_ceiling,
         } = self;
         let handle = tokio::runtime::Handle::current();
-        let holds_writes = crate::write_hold::active();
+        let connect =
+            crate::connector::ConnectPolicy::new(crate::write_hold::active(), pool_ceiling);
         let preagg = RunnerPreagg {
             cache: preagg_cache,
             renewal_threshold_secs: preagg_renewal_threshold_secs,
@@ -282,7 +286,7 @@ impl ProjectionExec {
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             ))
         })
     }

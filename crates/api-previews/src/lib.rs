@@ -214,6 +214,10 @@ pub fn tasks() -> Vec<TaskSeam> {
                         deps.compile_host.clone(),
                         deps.compile_dispatcher.clone(),
                         deps.monitoring.clone(),
+                        deps.compiled_revisions.clone(),
+                        oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
                     ),
                 ))
             },
@@ -338,6 +342,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         for (uri, want) in [
             ("/compile/staging", StatusCode::METHOD_NOT_ALLOWED),

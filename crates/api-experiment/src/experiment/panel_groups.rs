@@ -251,9 +251,9 @@ pub async fn resolve_groups(
     ctx: &super::panel::PanelContext,
     entity: &str,
     dimension: &str,
-    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<GroupMembership, OxyError> {
-    let opened = super::panel_workspace::open(db, ctx, compile).await?;
+    let opened = super::panel_workspace::open(db, ctx, host).await?;
     let (entity, dimension) = (entity.to_string(), dimension.to_string());
     let (user, handle) = (ctx.requested_by, tokio::runtime::Handle::current());
     tokio::task::spawn_blocking(move || {

@@ -1368,12 +1368,14 @@ pub(super) fn build_custom_task_registry(
         crate::runtime_host::compile_dispatcher(),
         crate::runtime_host::monitoring(),
     );
+    let compiled_revisions = oxy_app_core::app_state::compiled_revisions();
     let deps = oxy_app_core::seams::TaskDeps {
         db,
         preagg,
         compile_host: &compile_host,
         compile_dispatcher: &compile_dispatcher,
         monitoring: &monitoring,
+        compiled_revisions: &compiled_revisions,
     };
     for seam in tasks {
         reg.register(seam.kind, (seam.build)(&deps));

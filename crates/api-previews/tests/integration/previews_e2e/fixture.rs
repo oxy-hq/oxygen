@@ -283,6 +283,7 @@ fn app(user: AuthenticatedUser) -> Router {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
         crate::no_monitoring::adapters(),
+        oxy_app_core::app_state::compiled_revisions(),
     );
     let previews = previews_tree(&state);
     let databases = get(database_names).with_state(oxy_app_core::pods::FleetState(state.clone()));
@@ -300,6 +301,10 @@ fn app(user: AuthenticatedUser) -> Router {
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
                     crate::no_monitoring::adapters(),
+                    oxy_app_core::app_state::compiled_revisions(),
+                    oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 crate::ide_forwarder::IdeProxyForwarder::shared(),

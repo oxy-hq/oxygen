@@ -381,6 +381,7 @@ impl OxyProjectContext {
             db_name,
             self.subject,
             self.role.clone(),
+            self.host.pool_ceiling(),
         )
         .await?;
         Ok(self.held(conn, db_name))

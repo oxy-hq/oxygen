@@ -16,7 +16,16 @@ pub async fn execute_sql(
     }): Path<WorkspacePath>,
     extract::Json(payload): extract::Json<SQLParams>,
 ) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {
-    execute_sql_response(&workspace_manager, user.id, role, &payload).await
+    execute_sql_response(
+        &workspace_manager,
+        user.id,
+        role,
+        &payload,
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
+    )
+    .await
 }
 
 /// Run SQL against one of the workspace's configured databases.

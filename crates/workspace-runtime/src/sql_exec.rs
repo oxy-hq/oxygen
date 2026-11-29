@@ -29,6 +29,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::airhouse_pool::ceiling::PoolCeiling;
+
 use crate::typed_stream::{
     EMPTY_RESULT_SENTINEL, typed_stream_to_json_array, typed_stream_to_parquet,
 };
@@ -160,6 +162,7 @@ pub async fn run_via_agentic_connector<S: DiskSlot>(
     user_id: Uuid,
     role: WorkspaceRole,
     payload: &SQLParams,
+    ceiling: PoolCeiling,
 ) -> Result<SemanticQueryResponse, SqlExecuteError>
 where
     ConfigManager<S>: ResolveWorkspaceFile,
@@ -169,6 +172,7 @@ where
         &payload.database,
         Some(user_id),
         Some(role),
+        ceiling,
     )
     .await?;
 
@@ -277,12 +281,19 @@ pub async fn build_connector<S: DiskSlot>(
     user_id: Uuid,
     role: WorkspaceRole,
     database: &str,
+    ceiling: PoolCeiling,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError>
 where
     ConfigManager<S>: ResolveWorkspaceFile,
 {
-    crate::connector::build_connector_for_db(workspace_manager, database, Some(user_id), Some(role))
-        .await
+    crate::connector::build_connector_for_db(
+        workspace_manager,
+        database,
+        Some(user_id),
+        Some(role),
+        ceiling,
+    )
+    .await
 }
 
 #[cfg(test)]

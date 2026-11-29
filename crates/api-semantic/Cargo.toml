@@ -21,6 +21,7 @@ oxy-app-core = { workspace = true }       # AppState, preagg_context (RollupFres
 oxy-shared = { workspace = true }         # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
 oxy = { workspace = true }                # config::scan, the workspace manager, state_dir
+entity = { workspace = true }             # WorkspaceRole, in `runtime_pool`'s SQL execute signature
 oxy-semantic = { workspace = true }       # the file parser a view's and a topic's details use
 oxy-airlayer-compat = { workspace = true }
 agentic-semantic = { workspace = true }   # the preagg-aware compile (`resolve_and_compile_cached`)

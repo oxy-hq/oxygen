@@ -77,6 +77,12 @@ pub struct AppState {
     /// `oxy_metric_monitoring::OxyMonitoring`, and the API crates hand it to
     /// the workspace runtime's `RuntimeHost` (depth E9d).
     pub monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
+    /// The compiled-revision resolver (`oxy_compile::CompiledRevisions`):
+    /// which compiled revision a context built here reads. Required like the
+    /// compile ports; the host wires [`compiled_revisions`], and
+    /// the API crates hand it to the workspace runtime's `RuntimeHost`, which no
+    /// longer names `compiled_reader` (depth E10).
+    pub compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 }
 
 /// The compile ports for an extractor that takes them from router state
@@ -101,6 +107,14 @@ impl AppState {
     }
 }
 
+/// The compiled-revision resolver, as `AppState::compiled_revisions` and every
+/// `RuntimeHost` hold it: `crate::compiled_reader`'s `AppCoreRevisions`
+/// behind the `oxy_compile::CompiledRevisions` port (depth E10). The one
+/// production implementation, so a host wires this and nothing else.
+pub fn compiled_revisions() -> std::sync::Arc<dyn oxy_compile::CompiledRevisions> {
+    std::sync::Arc::new(crate::compiled_reader::AppCoreRevisions)
+}
+
 /// An `AppState` carrying nothing but its caches. The router needs a state value
 /// to finish each route's handlers with, and a test that mounts one handler
 /// needs the same — the semantic caches are `pub(crate)`, so it cannot build one
@@ -113,6 +127,7 @@ pub fn bare_app_state(
         dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory,
     >,
     monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
+    compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
 ) -> AppState {
     AppState {
         enterprise: false,
@@ -129,6 +144,7 @@ pub fn bare_app_state(
         compile_host,
         compile_dispatcher,
         monitoring,
+        compiled_revisions,
     }
 }
 
@@ -169,6 +185,7 @@ mod tests {
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: no_compiles::factory(),
             monitoring: no_monitoring::adapters(),
+            compiled_revisions: crate::app_state::compiled_revisions(),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

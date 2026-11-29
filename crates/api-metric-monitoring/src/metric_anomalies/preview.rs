@@ -21,10 +21,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::error::AnomalyError;
+use crate::runtime_pool::metric_tree_runner;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
-use oxy_workspace_runtime::metric_tree_runner::OxyMetricTreeRunner;
 use oxy_workspace_runtime::request::host_state::ScanInputs;
 
 /// Inside the 60-second request timeout, so a slow warehouse gets this
@@ -62,7 +62,7 @@ pub async fn preview_monitor(
     // The same rollup rule the scan runs under, so the two cannot disagree: a
     // rollup whose newest buckets are missing would read as a drop.
     let runner = Arc::new(
-        OxyMetricTreeRunner::new(workspace_manager, user.id, role)
+        metric_tree_runner(workspace_manager, user.id, role)
             .with_scan(source.scan.clone())
             .with_preagg(
                 preagg_ctx.cache.clone(),

@@ -87,13 +87,13 @@ pub trait Membership: Send + Sync {
 pub struct PanelGroups {
     pub db: DatabaseConnection,
     pub ctx: PanelContext,
-    pub compile: oxy_workspace_runtime::runtime_host::CompileHost,
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 #[async_trait]
 impl Membership for PanelGroups {
     async fn groups(&self, entity: &str, dimension: &str) -> Result<GroupMembership, String> {
-        resolve_groups(&self.db, &self.ctx, entity, dimension, &self.compile)
+        resolve_groups(&self.db, &self.ctx, entity, dimension, &self.host)
             .await
             .map_err(|e| format!("resolving the groups of `{dimension}` on `{entity}`: {e}"))
     }

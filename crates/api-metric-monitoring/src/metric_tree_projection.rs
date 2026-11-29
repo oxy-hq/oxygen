@@ -74,6 +74,9 @@ pub async fn post_projection(
         workspace_manager,
         user_id: user.id,
         role,
+        pool_ceiling: oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     };
     let run = ProjectionRun {
         tree: oxy_semantic::build_metric_tree(&layer),

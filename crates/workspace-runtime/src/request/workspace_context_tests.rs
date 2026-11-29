@@ -188,7 +188,8 @@ async fn read_only_resolves_without_the_disk_manager() {
                 oxy_server_authz::enforcer(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
-                crate::no_monitoring::adapters()
+                crate::no_monitoring::adapters(),
+                oxy_app_core::app_state::compiled_revisions()
             )),
         )
         .await

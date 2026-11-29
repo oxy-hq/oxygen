@@ -58,6 +58,10 @@ pub async fn handle_interactivity(
             app_state.compile_host.clone(),
             app_state.compile_dispatcher.clone(),
             app_state.monitoring.clone(),
+            app_state.compiled_revisions.clone(),
+            oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
         ),
     };
     dispatch_interactivity(payload, preagg).await;

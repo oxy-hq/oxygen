@@ -49,6 +49,7 @@ fn data_plane_surface_tag(host: &str) -> Option<String> {
                             oxy_compile_runtime::reconcile::enqueue::compile_host(),
                             crate::no_compiles::factory(),
                             crate::no_monitoring::adapters(),
+                            oxy_app_core::app_state::compiled_revisions(),
                         ),
                     )
                     .await

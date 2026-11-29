@@ -53,8 +53,13 @@ impl Opened {
             WorkspaceRole::Viewer,
             handle,
             RunnerPreagg::default(),
-            // A worker holds no request-scoped preview write hold; this job only reads.
-            false,
+            oxy_workspace_runtime::connector::ConnectPolicy::new(
+                // A worker holds no request-scoped preview write hold; this job only reads.
+                false,
+                oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
+            ),
         );
         (self.layer, executor)
     }
@@ -67,16 +72,16 @@ fn workspace_fault(what: &str, e: impl std::fmt::Display) -> OxyError {
 pub(super) async fn open(
     db: &DatabaseConnection,
     ctx: &PanelContext,
-    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<Opened, OxyError> {
-    let manager = build_workspace_manager(db, ctx.workspace_id)
+    let manager = build_workspace_manager(db, ctx.workspace_id, host.revisions())
         .await
         .map_err(|e| workspace_fault("building the workspace", e))?;
     check_revision(manager.config_manager.revision_id(), ctx.revision_id)
         .map_err(OxyError::from)?;
 
     // The promoted revision only: pricing judges the workspace, it does not serve it.
-    let scan = resolve_compiled_scan_source(&manager, compile)
+    let scan = resolve_compiled_scan_source(&manager, host.compile())
         .await
         .map_err(|e| workspace_fault("resolving the semantic model", e.message()))?;
     // `ScanDir`: the compiled model in memory or a directory on disk (#3833).

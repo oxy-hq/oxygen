@@ -48,6 +48,7 @@ pub mod metric_anomalies;
 pub mod metric_tree;
 pub mod metric_tree_probe;
 pub mod metric_tree_projection;
+mod runtime_pool;
 
 use axum::Router;
 use axum::routing::{get, post};
@@ -279,6 +280,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         for decl in workspace_route_roles() {
             let uri = decl
@@ -318,6 +320,7 @@ mod tests {
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
             crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
         ));
         let id = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
         for path in [

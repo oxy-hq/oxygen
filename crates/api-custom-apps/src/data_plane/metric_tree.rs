@@ -96,6 +96,9 @@ fn runner_for(boundary: &SemanticBoundary, app_state: &AppState) -> OxyMetricTre
         workspace_manager.into_read_only(),
         boundary.user_id,
         WorkspaceRole::Viewer,
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     )
     .with_scan(boundary.scan.clone())
     .with_preagg(preagg_ctx.cache, renewal_threshold_secs)
@@ -509,7 +512,12 @@ async fn run_baseline_query(
                     WorkspaceRole::Viewer,
                     handle,
                     preagg,
-                    holds_writes,
+                    oxy_workspace_runtime::connector::ConnectPolicy::new(
+                        holds_writes,
+                        oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                    ),
                 );
                 mt::baseline_reads(
                     &tree,

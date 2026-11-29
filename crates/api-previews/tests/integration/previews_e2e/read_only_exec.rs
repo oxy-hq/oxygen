@@ -87,6 +87,9 @@ async fn sql_execute(
         user.id,
         role,
         &payload,
+        oxy_app_core::config::BootConfig::current()
+            .airhouse_pool
+            .ceiling(),
     )
     .await
 }

@@ -23,15 +23,14 @@ use oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients;
 use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainConfig, ExplainResult};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
+use crate::runtime_pool::metric_tree_runner;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::{
     MetricTreeError, baseline_scope_core, build_engine, instance_scope_filters, load_layer_at,
     resolve_scan, workspace_databases,
 };
-use oxy_workspace_runtime::metric_tree_runner::{
-    OxyMetricTreeRunner, build_drill_query_executor, build_query_executor,
-};
+use oxy_workspace_runtime::metric_tree_runner::{build_drill_query_executor, build_query_executor};
 use oxy_workspace_runtime::request::workspace_context::{ScanInputs, SemanticEngineCacheCtx};
 
 /// Build the metric tree from an already-resolved scan.
@@ -142,7 +141,7 @@ pub async fn post_explain(
     // READ, not the request's pinned revision — those differ on a node that
     // holds a working copy and is pinned to a revision.
     let source_revision = source.source_revision(&workspace_manager);
-    let runner = OxyMetricTreeRunner::new(workspace_manager, user.id, role)
+    let runner = metric_tree_runner(workspace_manager, user.id, role)
         .with_scan(source.scan.clone())
         .with_engine_cache(engine_cache.cache.clone(), source_revision)
         .with_preagg(
@@ -248,7 +247,7 @@ pub async fn post_opportunity(
     let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_workspace_runtime::write_hold::active();
+    let connect = crate::runtime_pool::connect_now();
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -267,7 +266,7 @@ pub async fn post_opportunity(
             role,
             handle,
             preagg,
-            holds_writes,
+            connect,
         );
         oxy_airlayer_compat::engine::metric_tree_ops::opportunity(
             &tree,
@@ -360,7 +359,7 @@ async fn run_baseline_query(
     let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_workspace_runtime::write_hold::active();
+    let connect = crate::runtime_pool::connect_now();
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -385,7 +384,7 @@ async fn run_baseline_query(
                 role,
                 handle,
                 preagg,
-                holds_writes,
+                connect,
             );
             baseline_reads(
                 &tree,
@@ -529,7 +528,7 @@ pub async fn post_opportunity_drill(
         std::sync::Arc::new(std::sync::RwLock::new(clean_layer));
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_workspace_runtime::write_hold::active();
+    let connect = crate::runtime_pool::connect_now();
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -557,7 +556,7 @@ pub async fn post_opportunity_drill(
             role,
             handle,
             preagg,
-            holds_writes,
+            connect,
         );
         oxy_airlayer_compat::engine::metric_tree_ops::opportunity_drill(
             &tree,
@@ -629,7 +628,7 @@ pub async fn post_distribution(
     // READ, not the request's pinned revision — those differ on a node that
     // holds a working copy and is pinned to a revision.
     let source_revision = source.source_revision(&workspace_manager);
-    let runner = OxyMetricTreeRunner::new(workspace_manager, user.id, role)
+    let runner = metric_tree_runner(workspace_manager, user.id, role)
         .with_scan(source.scan.clone())
         .with_engine_cache(engine_cache.cache.clone(), source_revision)
         .with_preagg(
