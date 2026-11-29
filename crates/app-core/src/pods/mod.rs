@@ -46,3 +46,17 @@ impl axum::extract::FromRef<FleetState> for AppState {
         state.0.clone()
     }
 }
+
+/// The compile ports (`AppState::compile_host`) for an extractor that takes
+/// them from router state (depth E3), on either role wrapper.
+impl axum::extract::FromRef<IdeState> for oxy_compile::CompileHost {
+    fn from_ref(state: &IdeState) -> Self {
+        state.0.compile_host.clone()
+    }
+}
+
+impl axum::extract::FromRef<FleetState> for oxy_compile::CompileHost {
+    fn from_ref(state: &FleetState) -> Self {
+        state.0.compile_host.clone()
+    }
+}

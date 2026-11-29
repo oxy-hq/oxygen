@@ -30,6 +30,8 @@ use super::task::{BUILD_CHECKS_AI_KIND, BuildChecksAiTask};
 
 pub struct BuildChecksAiExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the workspace context is built with (depth E3).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 #[async_trait]
@@ -39,6 +41,7 @@ impl TaskExecutor for BuildChecksAiExecutor {
         let (event_tx, event_rx) = mpsc::channel(1);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let db = self.db.clone();
+        let host = self.host.clone();
         // The task reads what an app's pages show. A worker has no request
         // hub, so the custom-app tag is bound here: nothing captured while it
         // runs reaches Sentry as the platform's own.
@@ -46,7 +49,7 @@ impl TaskExecutor for BuildChecksAiExecutor {
         tokio::spawn(
             async move {
                 let _ = outcome_tx
-                    .send(run_with_workspace_model(&db, &task).await)
+                    .send(run_with_workspace_model(&db, &task, &host).await)
                     .await;
                 drop(event_tx);
             }
@@ -65,8 +68,9 @@ impl TaskExecutor for BuildChecksAiExecutor {
 async fn run_with_workspace_model(
     db: &DatabaseConnection,
     task: &BuildChecksAiTask,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> TaskOutcome {
-    match model::of_workspace(db, task.workspace_id).await {
+    match model::of_workspace(db, task.workspace_id, host).await {
         Ok(model) => run_guarded(db, task, Ok(&model)).await,
         Err(why) => run_guarded(db, task, Err(why)).await,
     }

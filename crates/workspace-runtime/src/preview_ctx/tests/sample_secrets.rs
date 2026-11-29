@@ -39,7 +39,13 @@ async fn platform(
     db: &sea_orm::DatabaseConnection,
     row: &entity::workspace_preview_runs::Model,
 ) -> Result<PreviewPlatformContext, PreviewError> {
-    PreviewPlatformContext::new_with(db, row, airhouse(PipelineWriter::Dsn(DSN.into()))).await
+    PreviewPlatformContext::new_with(
+        db,
+        row,
+        airhouse(PipelineWriter::Dsn(DSN.into())),
+        &crate::test_support::host(),
+    )
+    .await
 }
 
 /// BLOCKING (run time): the allowlist. An app-scoped production token and an

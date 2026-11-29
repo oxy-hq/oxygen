@@ -48,7 +48,8 @@ async fn a_context_built_for_a_preview_request_holds_every_write() {
     let wm = manager(&fixture).await;
     // Built inside the request, used outside it — as the spawned task that
     // drives a chat run uses it.
-    let ctx = write_hold::scope(async { OxyProjectContext::new(wm) }).await;
+    let ctx =
+        write_hold::scope(async { OxyProjectContext::new(wm, &crate::test_support::host()) }).await;
     assert!(!write_hold::active());
     assert!(ctx.holds_writes());
     assert!(
@@ -99,7 +100,7 @@ async fn a_context_built_for_a_preview_request_holds_every_write() {
 #[tokio::test]
 async fn a_production_context_is_unchanged() {
     let fixture = TestFixture::new().expect("tempdir");
-    let ctx = OxyProjectContext::new(manager(&fixture).await);
+    let ctx = OxyProjectContext::new(manager(&fixture).await, &crate::test_support::host());
     assert!(!ctx.holds_writes());
     assert!(!ctx.is_workspace_preview());
     assert!(ctx.resolve_connector("warehouse").await.is_some());

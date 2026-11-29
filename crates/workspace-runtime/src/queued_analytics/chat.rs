@@ -45,6 +45,8 @@ use crate::project_ctx::OxyProjectContext;
 
 pub struct ChatRunExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the requester's context is built with (depth E3).
+    pub host: crate::runtime_host::RuntimeHost,
 }
 
 /// Refuse any spec that is not a queued chat, rather than guess at it.
@@ -66,7 +68,7 @@ impl TaskExecutor for ChatRunExecutor {
             &self.db,
             run_id,
             |run| async move {
-                prepare(&self.db, &run)
+                prepare(&self.db, &run, &self.host)
                     .await
                     .map_err(|e| unprepared(run_id, e))
             },
@@ -121,6 +123,7 @@ pub enum PrepareError {
 pub async fn prepare(
     db: &DatabaseConnection,
     run: &run::Model,
+    host: &crate::runtime_host::RuntimeHost,
 ) -> Result<PreparedChat, PrepareError> {
     let chat = ChatStart::from_run(run).map_err(PrepareError::NotAChat)?;
     let requester = Requester::recorded(run.metadata.as_ref())
@@ -130,7 +133,7 @@ pub async fn prepare(
                 "the run records no requester, so there is nobody to run it as".to_string(),
             )
         })?;
-    let context = requester_context(db, run.workspace_id, &requester).await?;
+    let context = requester_context(db, run.workspace_id, &requester, host).await?;
     Ok(PreparedChat {
         run_id: run.id.clone(),
         chat,

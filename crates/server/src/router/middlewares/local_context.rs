@@ -190,8 +190,10 @@ async fn attach_workspace_manager(
         }
     };
 
-    let mut ctx =
-        oxy_workspace_runtime::project_ctx::OxyProjectContext::new(workspace_manager.clone());
+    let mut ctx = oxy_workspace_runtime::project_ctx::OxyProjectContext::new(
+        workspace_manager.clone(),
+        &crate::runtime_host::runtime_host(),
+    );
     // Mirror the cloud-mode `workspace_context` middleware: anomaly tools
     // and (since #2505) compile_dispatcher both gate on this handle.
     if let Some(db) = agentic_db {

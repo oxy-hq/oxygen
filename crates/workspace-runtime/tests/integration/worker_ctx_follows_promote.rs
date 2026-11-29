@@ -101,16 +101,18 @@ async fn tick_context(
         .expect("load workspace")
         .expect("workspace exists");
     let path = row.path.clone().expect("workspace has a path");
-    worker_project_ctx(
-        cache,
-        ws_id,
-        &path,
-        row.current_revision_id,
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    );
+    let preagg = PreaggCacheCtx::default();
+    let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
         db,
-        &PreaggCacheCtx::default(),
-    )
-    .await
-    .expect("a promoted workspace builds a context")
+        preagg: &preagg,
+        host: &host,
+    };
+    worker_project_ctx(cache, ws_id, &path, row.current_revision_id, env)
+        .await
+        .expect("a promoted workspace builds a context")
 }
 
 fn pinned(ctx: &OxyProjectContext) -> Option<Uuid> {
@@ -210,7 +212,12 @@ async fn a_request_context_does_not_re_resolve() {
         .build()
         .await
         .expect("workspace manager");
-    let request_ctx = OxyProjectContext::new(manager);
+    let request_ctx = OxyProjectContext::new(
+        manager,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    );
     promote_with_pipeline(&db, ws_id, dir.path(), r1).await;
     assert!(request_ctx.at_current_promoted_revision().await.is_none());
 }

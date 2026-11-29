@@ -291,7 +291,15 @@ fn app(user: AuthenticatedUser) -> Router {
         .route("/databases", databases)
         .route("/semantic/preagg-rebuild", rebuild)
         .merge(super::read_only_exec::routes(&state))
-        .layer(middleware::from_fn_with_state(state, workspace_middleware));
+        .layer(middleware::from_fn_with_state(
+            oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                state,
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+            ),
+            workspace_middleware,
+        ));
     Router::new()
         .nest("/{workspace_id}", workspace)
         .nest("/{workspace_id}/previews", previews)

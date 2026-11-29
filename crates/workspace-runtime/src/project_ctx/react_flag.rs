@@ -81,7 +81,11 @@ mod tests {
             .build()
             .await
             .expect("workspace manager");
-        assert!(!OxyProjectContext::new(wm).react_runtime_enabled().await);
+        assert!(
+            !OxyProjectContext::new(wm, &crate::test_support::host())
+                .react_runtime_enabled()
+                .await
+        );
     }
 
     /// A context that names its org (Slack's) reads the flags for that org
@@ -101,9 +105,10 @@ mod tests {
             .await
             .expect("workspace manager");
         let org_id = uuid::Uuid::new_v4();
-        let named = OxyProjectContext::new(wm.clone()).with_org(org_id);
+        let named =
+            OxyProjectContext::new(wm.clone(), &crate::test_support::host()).with_org(org_id);
         assert_eq!(named.flag_org(workspace_id).await, Ok(org_id));
-        let unnamed = OxyProjectContext::new(wm);
+        let unnamed = OxyProjectContext::new(wm, &crate::test_support::host());
         assert!(unnamed.flag_org(workspace_id).await.is_err());
     }
 }

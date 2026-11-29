@@ -33,10 +33,15 @@ through `src/driver_ctx.rs`. `crates/server/src/router/middlewares/local_context
 also builds one, but it is the legacy `--local` path: do not design around it.
 
 ```rust
-let project_ctx = Arc::new(OxyProjectContext::new(workspace_manager.clone()));
+let project_ctx = Arc::new(OxyProjectContext::new(workspace_manager.clone(), &host));
 let platform: Arc<dyn PlatformContext> = project_ctx.clone();
 request.extensions_mut().insert(platform);
 ```
+
+`host` is the required [`RuntimeHost`](src/runtime_host.rs): the ports this crate
+asks through but does not implement (today the compile runtime's lazy compile).
+`oxy-server` builds it; an API crate takes it from `AppState::compile_host` and
+passes it in; this crate never reads `AppState` for it (depth E3).
 
 HTTP handlers in `agentic-http` extract `Extension<Arc<dyn PlatformContext>>`.
 They never see `oxy::*` types.

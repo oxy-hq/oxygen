@@ -102,7 +102,12 @@ fn caller() -> RunCaller {
 }
 
 fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
-    AgentAskExecutor { db: db.clone() }
+    AgentAskExecutor {
+        db: db.clone(),
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    }
 }
 
 /// Hand `run_id`'s claim to the executor, as a worker that claimed it would.
@@ -153,7 +158,15 @@ async fn a_queued_ask_is_prepared_as_the_caller_who_asked() {
     let run_id = queued_ask(&f, Some(&who)).await;
     let run = crud::get_run(&f.t.db, &run_id).await.unwrap().unwrap();
 
-    let prepared = prepare(&f.t.db, &run).await.expect("the caller's context");
+    let prepared = prepare(
+        &f.t.db,
+        &run,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
+    .await
+    .expect("the caller's context");
 
     assert_eq!(prepared.context.subject(), Some(who.user_id));
     assert!(
@@ -216,10 +229,7 @@ async fn a_latency_pass_drives_a_queued_ask_to_a_terminal_event() {
             platform,
             // The resolver `drivers::recovery` hands every recovery entry
             // point, over the identity resolver in place of the preview one.
-            Arc::new(CallerRunResolver::new(
-                db.clone(),
-                Arc::new(IdentityResolver),
-            )),
+            caller_resolver(db),
             noop_router(),
             Some(f.workspace_id),
             Some(registry.clone()),
@@ -433,4 +443,17 @@ async fn a_spec_of_another_kind_is_refused() {
 
     assert!(refused.is_err_and(|e| e.contains("unknown agent-ask kind")));
     assert!(!began(&f.t.db, &run_id).await);
+}
+
+/// The resolver `drivers::recovery` hands every recovery entry point, over the
+/// identity resolver in place of the preview one.
+fn caller_resolver(db: &DatabaseConnection) -> Arc<CallerRunResolver> {
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    );
+    Arc::new(CallerRunResolver::new(
+        db.clone(),
+        Arc::new(IdentityResolver),
+        &host,
+    ))
 }

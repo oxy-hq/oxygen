@@ -78,9 +78,7 @@ use axum::http::StatusCode;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use uuid::Uuid;
 
-use oxy_workspace_runtime::request::workspace_context::{
-    SemanticLayerCacheCtx, WorkspaceManagerReadOnly, WorkspacePath,
-};
+use oxy_workspace_runtime::request::workspace_context::{SemanticLayerCacheCtx, WorkspacePath};
 // Renamed for the reader: the customer-app handler
 // `customer_app::world_model::get_world_model` has the same name. (It was
 // `sentry_surface`'s gate-entry check, matching calls by name, that needed
@@ -121,7 +119,10 @@ async fn graph(root: &std::path::Path) -> Result<serde_json::Value, (StatusCode,
         engine_cache: new_semantic_engine_cache(),
     };
     ide_world_model_handler(
-        WorkspaceManagerReadOnly(manager),
+        oxy_workspace_runtime::request::host_state::ScanInputs(
+            manager,
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
         layer_cache,
         Path(WorkspacePath { workspace_id: id }),
     )

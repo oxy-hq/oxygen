@@ -6,6 +6,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::client::SlackClient;
 use crate::error::SlackError;
+use crate::events::execution::SlackRunHost;
 use crate::events::execution::{SlackRunRequest, run_for_slack};
 use crate::pickers::workspace::workspace_picker_blocks;
 use crate::resolution::thread_context::ThreadContextService;
@@ -13,7 +14,6 @@ use crate::resolution::workspace_agent::{Resolution, resolve as resolve_ws};
 use entity::slack_installations::Model as InstallationRow;
 use entity::slack_user_links::Model as UserLinkRow;
 use oxy::database::client::establish_connection;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_shared::errors::OxyError;
 
 /// Core dispatch logic: check for existing thread context, resolve workspace/agent,
@@ -29,7 +29,7 @@ pub async fn run_or_prompt(
     // The node's Layer-1 pre-aggregation cache, handed to whichever run this
     // dispatches. A default means no rollup: the run's semantic queries compile
     // to warehouse SQL, a correct answer that is merely slower.
-    preagg: PreaggCacheCtx,
+    preagg: SlackRunHost,
 ) -> Result<(), SlackError> {
     let client = SlackClient::new();
 

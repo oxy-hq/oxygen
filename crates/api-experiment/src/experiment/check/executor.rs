@@ -28,6 +28,8 @@ use oxy_workspace_runtime::driver_ctx::build_workspace_ctx;
 
 pub struct ExperimentCheckExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the check's workspace context is built with (depth E3).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 pub fn payload_run_id(spec: &TaskSpec) -> Result<Uuid, String> {
@@ -52,10 +54,10 @@ impl TaskExecutor for ExperimentCheckExecutor {
         let run_id = payload_run_id(&assignment.spec)?;
         let (event_tx, event_rx) = mpsc::channel(8);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
-        let db = self.db.clone();
+        let (db, host) = (self.db.clone(), self.host.clone());
         tokio::spawn(async move {
             let _events = event_tx; // no progress events; held open until the outcome
-            let outcome = match check_and_record(&db, run_id, Utc::now()).await {
+            let outcome = match check_and_record(&db, run_id, Utc::now(), &host).await {
                 Ok(answer) => TaskOutcome::Done {
                     answer,
                     metadata: None,
@@ -79,8 +81,9 @@ pub async fn check_and_record(
     db: &DatabaseConnection,
     run_id: Uuid,
     now: DateTime<Utc>,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<String, String> {
-    let result = check_workspace(db, run_id, now).await;
+    let result = check_workspace(db, run_id, now, host).await;
     if let Err(reason) = &result {
         if let Err(e) = store::record_check_failure(db, run_id, reason, now).await {
             tracing::warn!(
@@ -96,6 +99,7 @@ async fn check_workspace(
     db: &DatabaseConnection,
     run_id: Uuid,
     now: DateTime<Utc>,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<String, String> {
     let run = store::run_by_id(db, run_id)
         .await
@@ -105,7 +109,7 @@ async fn check_workspace(
         return Ok(format!("run {} is {}; nothing to check", run.id, run.state));
     }
     let c = store::pinned_config(db, &run).await?;
-    let ctx = build_workspace_ctx(run.workspace_id, db)
+    let ctx = build_workspace_ctx(run.workspace_id, db, host)
         .await
         .ok_or("the workspace context could not be built on this node")?;
     let runner = ctx
@@ -131,8 +135,12 @@ async fn check_workspace(
     let groups = PanelGroups {
         db: db.clone(),
         ctx,
+        compile: host.compile().clone(),
     };
-    let panels = WorkspacePanelSource { db: db.clone() };
+    let panels = WorkspacePanelSource {
+        db: db.clone(),
+        compile: host.compile().clone(),
+    };
     let units = PanelUnits {
         panels: &panels,
         ctx,

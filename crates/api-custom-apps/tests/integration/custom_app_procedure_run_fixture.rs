@@ -250,14 +250,27 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
         .build()
         .await
         .expect("workspace manager");
-    (Arc::new(OxyProjectContext::new(manager)), root)
+    (
+        Arc::new(OxyProjectContext::new(
+            manager,
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        )),
+        root,
+    )
 }
 
 fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
     let mut registry = CustomTaskRegistry::new();
     registry.register(
         PROCEDURE_RUN_KIND,
-        Arc::new(ProcedureRunExecutor { db: db.clone() }),
+        Arc::new(ProcedureRunExecutor {
+            db: db.clone(),
+            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        }),
     );
     Arc::new(registry)
 }

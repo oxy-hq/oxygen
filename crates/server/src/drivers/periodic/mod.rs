@@ -59,7 +59,6 @@ use agentic_runtime::state::RuntimeState;
 use sea_orm::DatabaseConnection;
 
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_runtime::queued_analytics::caller::CallerRunResolver;
 
 use super::recovery::{self, CustomTasks};
 use super::workspace_cache::WorkspaceContextCache;
@@ -174,13 +173,18 @@ async fn drive_workspace(deps: &TickDeps, ws: &claim::Claimed) -> usize {
     // Tagged with the claim's promoted revision, same as the latency tick: the
     // two share this cache, so an untagged lookup here would serve (and an
     // untagged insert would leave) a context from before a promote.
+    let host = crate::runtime_host::runtime_host();
+    let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
+        db,
+        preagg: &deps.preagg,
+        host: &host,
+    };
     let Some(project_ctx) = super::recovery::worker_ctx::worker_project_ctx(
         &deps.ws_cache,
         workspace_id,
         path,
         ws.current_revision_id,
-        db,
-        &deps.preagg,
+        env,
     )
     .await
     else {
@@ -199,7 +203,7 @@ async fn drive_workspace(deps: &TickDeps, ws: &claim::Claimed) -> usize {
         db.clone(),
         deps.runtime.clone(),
         platform,
-        CallerRunResolver::shared(db, super::preview_airhouse()),
+        super::run_resolver(db),
         deps.router.clone(),
         Some(workspace_id),
         Some(recovery::build_custom_task_registry(

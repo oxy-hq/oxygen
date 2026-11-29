@@ -63,6 +63,7 @@ use tracing::error;
 use uuid::Uuid;
 
 use crate::project_ctx::OxyProjectContext;
+use crate::runtime_host::RuntimeHost;
 use oxy::service::secret_manager::SecretManagerService;
 
 /// What the custom-app gate admitted a request as, as plain fields. Built in
@@ -84,18 +85,26 @@ pub trait GatedCallerExt {
     /// manager records the revision it was built at, so every
     /// compile-boundary read downstream (semantic scan, config) reads the
     /// branch's revision rather than the promoted one.
+    ///
+    /// `host` is the caller's host ports (`AppState::compile_host`, as a
+    /// [`RuntimeHost`]): the lazy compile the context asks through.
     fn build_project_context(
         &self,
+        host: &RuntimeHost,
     ) -> impl std::future::Future<Output = Result<OxyProjectContext, Response>> + Send;
 }
 
 impl GatedCallerExt for GatedCaller<'_> {
-    async fn build_project_context(&self) -> Result<OxyProjectContext, Response> {
+    async fn build_project_context(
+        &self,
+        host: &RuntimeHost,
+    ) -> Result<OxyProjectContext, Response> {
         build_caller_context(
             self.workspace(),
             self.user_id(),
             self.project_id(),
             self.staging_pin(),
+            host,
         )
         .await
     }
@@ -204,10 +213,11 @@ pub async fn build_caller_context(
     user_id: Uuid,
     project_id: Uuid,
     staging_pin: Option<Uuid>,
+    host: &RuntimeHost,
 ) -> Result<OxyProjectContext, Response> {
     oxy_app_core::staging_pin_scope::with_staging_pin(
         staging_pin,
-        build_project_context(workspace, user_id, project_id),
+        build_project_context(workspace, user_id, project_id, host),
     )
     .await
 }
@@ -221,8 +231,9 @@ pub async fn build_project_context(
     workspace: &entity::workspaces::Model,
     user_id: Uuid,
     project_id: Uuid,
+    host: &RuntimeHost,
 ) -> Result<OxyProjectContext, Response> {
-    build_project_context_with_role(workspace, user_id, project_id, None).await
+    build_project_context_with_role(workspace, user_id, project_id, None, host).await
 }
 
 /// As [`build_project_context`], plus the caller's resolved workspace role.
@@ -242,8 +253,14 @@ pub(crate) async fn build_project_context_with_role(
     user_id: Uuid,
     project_id: Uuid,
     role: Option<entity::workspace_members::WorkspaceRole>,
+    host: &RuntimeHost,
 ) -> Result<OxyProjectContext, Response> {
-    build_project_context_inner(workspace, user_id, project_id, role, false).await
+    let how = BuildHow {
+        role,
+        workspace_is_fresh: false,
+        host,
+    };
+    build_project_context_inner(workspace, user_id, project_id, how).await
 }
 
 /// As [`build_project_context_with_role`], for a caller that read `workspace`
@@ -258,17 +275,35 @@ pub async fn build_project_context_with_fresh_workspace(
     user_id: Uuid,
     project_id: Uuid,
     role: Option<entity::workspace_members::WorkspaceRole>,
+    host: &RuntimeHost,
 ) -> Result<OxyProjectContext, Response> {
-    build_project_context_inner(workspace, user_id, project_id, role, true).await
+    let how = BuildHow {
+        role,
+        workspace_is_fresh: true,
+        host,
+    };
+    build_project_context_inner(workspace, user_id, project_id, how).await
+}
+
+/// How [`build_project_context_inner`] builds: the caller's role, whether the
+/// workspace row was read during this request, and the host ports.
+struct BuildHow<'a> {
+    role: Option<entity::workspace_members::WorkspaceRole>,
+    workspace_is_fresh: bool,
+    host: &'a RuntimeHost,
 }
 
 async fn build_project_context_inner(
     workspace: &entity::workspaces::Model,
     user_id: Uuid,
     project_id: Uuid,
-    role: Option<entity::workspace_members::WorkspaceRole>,
-    workspace_is_fresh: bool,
+    how: BuildHow<'_>,
 ) -> Result<OxyProjectContext, Response> {
+    let BuildHow {
+        role,
+        workspace_is_fresh,
+        host,
+    } = how;
     let branch_opt: Option<&str> = None;
     // Compile boundary first, filesystem second — the same order the workspace
     // middleware and the Slack entry point use.
@@ -334,7 +369,7 @@ async fn build_project_context_inner(
             ));
         }
     };
-    let ctx = OxyProjectContext::new(workspace_manager).with_subject(user_id);
+    let ctx = OxyProjectContext::new(workspace_manager, host).with_subject(user_id);
     // `with_role` is what decides whether a minted airhouse credential can
     // write. Absent it the broker defaults to Reader, which denies all DDL/DML
     // at the database — so a caller that means to write must say who it is.

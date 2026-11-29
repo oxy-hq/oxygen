@@ -54,8 +54,9 @@ impl ModelSource {
     /// empty model, which would read as "this workspace models nothing".
     pub(super) async fn resolve<S: DiskSlot>(
         workspace_manager: &WorkspaceManager<S>,
+        compile: &oxy_workspace_runtime::runtime_host::CompileHost,
     ) -> Result<Self, WmError> {
-        let scan = resolve_query_scan_source(workspace_manager)
+        let scan = resolve_query_scan_source(workspace_manager, compile)
             .await
             .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
         let revision = scan.source_revision(workspace_manager);
@@ -98,8 +99,9 @@ fn internal(e: impl std::fmt::Display) -> WmError {
 pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
+    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
 ) -> Result<LoadedModel, WmError> {
-    let source = ModelSource::resolve(workspace_manager).await?;
+    let source = ModelSource::resolve(workspace_manager, compile).await?;
     let layer = source.layer(layer_cache).await.map_err(internal)?;
     let promotions = Promotions::build(&layer.views).map_err(internal)?;
     Ok((layer, promotions, source))
@@ -115,11 +117,12 @@ pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
 /// known until the walk has run, and by then a node that could not be queried
 /// has already been reported as empty. Narrowing this to "the views this seed
 /// reaches" brings that back.
-pub(super) async fn load_walkable_model<S: DiskSlot>(
+pub(super) async fn walkable<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
+    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
 ) -> Result<LoadedModel, WmError> {
-    let loaded = load_layer_and_promotions(workspace_manager, layer_cache).await?;
+    let loaded = load_layer_and_promotions(workspace_manager, layer_cache, compile).await?;
     let every_view = loaded.0.views.iter().map(|v| v.datasource.as_deref());
     refuse_databases_this_pod_cannot_open(workspace_manager, every_view)?;
     Ok(loaded)
@@ -186,8 +189,9 @@ pub(super) async fn load_entity_model<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
     entity: &str,
+    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
 ) -> Result<LoadedModel, WmError> {
-    let loaded = load_layer_and_promotions(workspace_manager, layer_cache).await?;
+    let loaded = load_layer_and_promotions(workspace_manager, layer_cache, compile).await?;
     refuse_entity_database(workspace_manager, &loaded.0, entity)?;
     Ok(loaded)
 }

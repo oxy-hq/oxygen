@@ -3,6 +3,7 @@ use std::future::Future;
 use crate::client::SlackClient;
 use crate::config::SlackConfig;
 use crate::error::SlackError;
+use crate::events::execution::SlackRunHost;
 use crate::signature::verify_request;
 use crate::types::{Event, EventCallback, EventPayload};
 use crate::webhooks::tenant_resolver::{ResolvedTenant, resolve};
@@ -27,9 +28,12 @@ pub async fn handle_events_route(
     State(app_state): State<oxy_app_core::AppState>,
     body: Bytes,
 ) -> impl IntoResponse {
-    let preagg = PreaggCacheCtx {
-        cache: app_state.preagg_cache.clone(),
-        renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+    let preagg = SlackRunHost {
+        preagg: PreaggCacheCtx {
+            cache: app_state.preagg_cache.clone(),
+            renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+        },
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(app_state.compile_host.clone()),
     };
     handle_events(headers, preagg, body).await
 }
@@ -39,7 +43,7 @@ pub async fn handle_events(
     // The node's Layer-1 pre-aggregation cache, handed to the agent run below;
     // without it every semantic query the agent issues compiles to warehouse
     // SQL.
-    preagg: PreaggCacheCtx,
+    preagg: SlackRunHost,
     body: Bytes,
 ) -> impl IntoResponse {
     let cfg = match SlackConfig::cached().as_runtime() {
@@ -101,7 +105,7 @@ pub(crate) async fn dispatch(
     // The node's Layer-1 pre-aggregation cache. Only the message/app_mention
     // arms use it; a default carries no cache, which costs the run its rollup
     // shortcut but never its correctness.
-    preagg: PreaggCacheCtx,
+    preagg: SlackRunHost,
 ) -> Result<(), oxy_shared::errors::OxyError> {
     // Deduplicate: Slack delivers events at-least-once; skip retries.
     if let Some(event_id) = cb.event_id.as_deref() {

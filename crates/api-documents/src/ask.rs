@@ -28,9 +28,11 @@
 //! and prose but never bodies.
 
 use axum::Json;
+use axum::extract::State;
 use axum::http::StatusCode;
 use entity::documents;
 use oxy::database::client::establish_connection;
+use oxy_app_core::AppState;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{DatabaseConnection, DbErr};
 use serde::Deserialize;
@@ -132,6 +134,7 @@ pub struct AskResponse {
 /// its agent from the workspace's compiled revision, so any replica answers.
 #[instrument(skip_all, fields(org = %req.org_id, session = ?req.session_id))]
 pub async fn ask(
+    State(app_state): State<AppState>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(req): Json<AskRequest>,
 ) -> Result<Json<AskResponse>, StatusCode> {
@@ -176,7 +179,7 @@ pub async fn ask(
             .collect(),
     };
 
-    let engine = answering_engine(&db, req.org_id, user.id).await;
+    let engine = answering_engine(&db, req.org_id, user.id, &app_state).await;
     let (rows, answer) = retrieve_and_answer(
         &db,
         engine.as_ref(),
@@ -347,8 +350,10 @@ async fn answering_engine(
     db: &DatabaseConnection,
     org_id: Uuid,
     caller: Uuid,
+    state: &AppState,
 ) -> Box<dyn DocumentSearch> {
-    match DocumentAgent::resolve(db, org_id, caller).await {
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(state.compile_host.clone());
+    match DocumentAgent::resolve(db, org_id, caller, &host).await {
         Some(agent) => Box::new(agent),
         None => Box::new(PostgresSearch),
     }

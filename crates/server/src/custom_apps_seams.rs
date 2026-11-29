@@ -56,6 +56,9 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(oxy_api_custom_apps::agent_ask::executor::AgentAskExecutor {
                     db: deps.db.clone(),
+                    host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                        deps.compile_host.clone(),
+                    ),
                 })
             },
         },
@@ -70,6 +73,9 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                 Arc::new(
                     oxy_api_custom_apps::automation_run::executor::ProcedureRunExecutor {
                         db: deps.db.clone(),
+                        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                            deps.compile_host.clone(),
+                        ),
                     },
                 )
             },
@@ -168,6 +174,9 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                 Arc::new(
                     oxy_api_custom_apps::custom_apps_build_checks::ai::executor::BuildChecksAiExecutor {
                         db: deps.db.clone(),
+                        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                            deps.compile_host.clone(),
+                        ),
                     },
                 )
             },

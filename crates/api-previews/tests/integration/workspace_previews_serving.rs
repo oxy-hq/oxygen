@@ -270,7 +270,15 @@ fn app(user: AuthenticatedUser) -> Router {
         .route("/agentic-schedules", post(action))
         .route("/semantic/preagg-rebuild", post(action))
         .route("/sql/query", post(action))
-        .layer(middleware::from_fn_with_state(state, workspace_middleware));
+        .layer(middleware::from_fn_with_state(
+            oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                state,
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+            ),
+            workspace_middleware,
+        ));
     Router::new()
         .nest("/{workspace_id}", inner)
         .layer(Extension(user))

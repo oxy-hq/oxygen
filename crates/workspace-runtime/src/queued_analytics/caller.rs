@@ -106,15 +106,22 @@ impl RunCaller {
         &self,
         db: &DatabaseConnection,
         workspace_id: Uuid,
+        host: &crate::runtime_host::RuntimeHost,
     ) -> Result<OxyProjectContext, CallerContextError> {
         let workspace = Workspaces::find_by_id(workspace_id)
             .one(db)
             .await
             .map_err(|e| CallerContextError::Lookup(e.to_string()))?
             .ok_or(CallerContextError::WorkspaceGone)?;
-        build_caller_context(&workspace, self.user_id, workspace_id, self.staging_pin)
-            .await
-            .map_err(|response| CallerContextError::Build(response.status().as_u16()))
+        build_caller_context(
+            &workspace,
+            self.user_id,
+            workspace_id,
+            self.staging_pin,
+            host,
+        )
+        .await
+        .map_err(|response| CallerContextError::Build(response.status().as_u16()))
     }
 }
 
@@ -127,11 +134,18 @@ impl RunCaller {
 pub struct CallerRunResolver {
     db: DatabaseConnection,
     inner: Arc<dyn RunPlatformResolver>,
+    /// The host ports a caller's or requester's context is built with.
+    host: crate::runtime_host::RuntimeHost,
 }
 
 impl CallerRunResolver {
-    pub fn new(db: DatabaseConnection, inner: Arc<dyn RunPlatformResolver>) -> Self {
-        Self { db, inner }
+    pub fn new(
+        db: DatabaseConnection,
+        inner: Arc<dyn RunPlatformResolver>,
+        host: &crate::runtime_host::RuntimeHost,
+    ) -> Self {
+        let host = host.clone();
+        Self { db, inner, host }
     }
 
     /// The resolver every recovery entry point is handed
@@ -145,10 +159,12 @@ impl CallerRunResolver {
     pub fn shared(
         db: &DatabaseConnection,
         preview_airhouse: Arc<dyn PreviewAirhousePorts>,
+        host: &crate::runtime_host::RuntimeHost,
     ) -> Arc<dyn RunPlatformResolver> {
         Arc::new(Self::new(
             db.clone(),
-            PreviewRunResolver::shared(db, preview_airhouse),
+            PreviewRunResolver::shared(db, preview_airhouse, host),
+            host,
         ))
     }
 
@@ -162,7 +178,10 @@ impl CallerRunResolver {
         let Some(caller) = RunCaller::recorded(root.metadata.as_ref())? else {
             return Ok(None);
         };
-        caller.context(&self.db, root.workspace_id).await.map(Some)
+        caller
+            .context(&self.db, root.workspace_id, &self.host)
+            .await
+            .map(Some)
     }
 }
 
@@ -192,7 +211,9 @@ impl RunPlatformResolver for CallerRunResolver {
         }
         // A run a workspace request started records its requester: driven as
         // them, at the role the request resolved (`queued_analytics::requester`).
-        match crate::queued_analytics::requester::requester_platform(&self.db, root).await {
+        match crate::queued_analytics::requester::requester_platform(&self.db, root, &self.host)
+            .await
+        {
             Ok(Some(context)) => Ok(Arc::new(context)),
             Ok(None) => Ok(platform),
             Err(e) => Err(e.to_string()),

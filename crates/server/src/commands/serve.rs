@@ -259,7 +259,7 @@ pub async fn start_server_and_web_app(
     oxy_app_core::serve_mode::set_process_mode(mode);
 
     if matches!(mode, ServeMode::Cloud) {
-        oxy_api_slack::boot::start_background();
+        crate::runtime_host::start_slack_background();
     }
 
     let shutdown_token = CancellationToken::new();

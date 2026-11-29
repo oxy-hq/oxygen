@@ -30,7 +30,7 @@ pub struct LiveSmokeRunner {
     limits: SmokeLimits,
     /// Central Postgres handle, needed to build the per-workspace context every
     /// probe runs against. `None` (unit tests) means no probe can run.
-    db: Option<DatabaseConnection>,
+    db: Option<(DatabaseConnection, crate::RuntimeHost)>,
 }
 
 impl LiveSmokeRunner {
@@ -41,8 +41,8 @@ impl LiveSmokeRunner {
         }
     }
 
-    pub fn with_db(mut self, db: DatabaseConnection) -> Self {
-        self.db = Some(db);
+    pub fn with_db(mut self, db: DatabaseConnection, host: crate::RuntimeHost) -> Self {
+        self.db = Some((db, host));
         self
     }
 }
@@ -53,7 +53,8 @@ impl SmokeRunner for LiveSmokeRunner {
     /// workspace's project context — only reached when there is no promoted
     /// compiled revision (local mode / draft branch).
     async fn working_copy_config(&self, workspace_id: uuid::Uuid) -> Option<SmokeTestConfig> {
-        let ctx = build_workspace_ctx(workspace_id, self.db.as_ref()?).await?;
+        let (db, host) = self.db.as_ref()?;
+        let ctx = build_workspace_ctx(workspace_id, db, host).await?;
         ctx.workspace_manager()
             .config_manager
             .get_config()
@@ -88,10 +89,10 @@ impl SmokeRunner for LiveSmokeRunner {
             }
         };
 
-        let Some(db) = self.db.as_ref() else {
+        let Some((db, host)) = self.db.as_ref() else {
             return cannot_run("no database handle for the smoke runner");
         };
-        let Some(ctx) = build_workspace_ctx(workspace_id, db).await else {
+        let Some(ctx) = build_workspace_ctx(workspace_id, db, host).await else {
             return cannot_run("workspace context unavailable");
         };
 

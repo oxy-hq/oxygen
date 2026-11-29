@@ -27,6 +27,13 @@ use uuid::Uuid;
 use crate::preview_routes::fixture::{BRANCH, exec, send_json};
 use world::{PROCEDURE, base_ctx, enable_runs, run_to_the_end, submit};
 
+/// The host ports the preview resolvers here are built with.
+static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host::RuntimeHost> =
+    std::sync::LazyLock::new(|| {
+        oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        )
+    });
 fn write_then_format(database: &str, sql: &str) -> Value {
     json!([
         { "name": "write", "type": "execute_sql", "database": database, "sql_query": sql },
@@ -358,6 +365,7 @@ async fn only_registered_roots_get_the_preview_platform() {
     let resolver = PreviewRunResolver::new(
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+        &HOST,
     );
     let get = |id: String| {
         let db = fx.db.clone();

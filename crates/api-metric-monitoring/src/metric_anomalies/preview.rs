@@ -25,7 +25,7 @@ use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
 use oxy_workspace_runtime::metric_tree_runner::OxyMetricTreeRunner;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
+use oxy_workspace_runtime::request::host_state::ScanInputs;
 
 /// Inside the 60-second request timeout, so a slow warehouse gets this
 /// handler's sentence rather than a bare gateway error.
@@ -34,7 +34,7 @@ const PREVIEW_TIMEOUT: Duration = Duration::from_secs(50);
 /// `POST /workspaces/{workspace_id}/semantic/anomalies/preview` — scan the one
 /// monitor the body names and return what it found.
 pub async fn preview_monitor(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
@@ -56,7 +56,7 @@ pub async fn preview_monitor(
     let entry = selector.find(&config).ok_or(AnomalyError::NoSuchMonitor)?;
 
     // `source` owns the materialised semantic model; it has to outlive the run.
-    let source = resolve_scan(&workspace_manager)
+    let source = resolve_scan(&workspace_manager, &compile)
         .await
         .map_err(|_| AnomalyError::Unavailable("the semantic model is not readable yet".into()))?;
     // The same rollup rule the scan runs under, so the two cannot disagree: a

@@ -71,6 +71,9 @@ impl Lake {
         Arc::new(PreviewRunResolver::new(
             fx.db.clone(),
             ports(self.0.clone()).unwrap().shared(),
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
         ))
     }
 }

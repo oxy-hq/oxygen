@@ -55,6 +55,8 @@ pub use oxy_workspace_runtime::queued_analytics::INTERRUPTED_MESSAGE;
 
 pub struct AgentAskExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the caller's context is built with (depth E3).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 #[async_trait]
@@ -84,7 +86,7 @@ impl AgentAskExecutor {
             &self.db,
             run_id,
             |run| async move {
-                prepare(&self.db, &run)
+                prepare(&self.db, &run, &self.host)
                     .await
                     .map_err(|e| unprepared(run_id, e))
             },
@@ -165,9 +167,10 @@ impl PrepareError {
 pub async fn prepare(
     db: &DatabaseConnection,
     run: &run::Model,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<PreparedAsk, PrepareError> {
     let ask = QueuedAsk::from_run(run).map_err(PrepareError::NotAnAsk)?;
-    let context = ask.caller.context(db, ask.workspace_id).await?;
+    let context = ask.caller.context(db, ask.workspace_id, host).await?;
     Ok(PreparedAsk { ask, context })
 }
 

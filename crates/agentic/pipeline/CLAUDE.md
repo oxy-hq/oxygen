@@ -7,7 +7,7 @@ High-level facade for starting and driving agentic pipelines. This is the **comp
 ```rust
 // Callers assemble the platform adapter in their host
 // crate (for Oxy: `app::agentic_wiring`) and pass them in.
-let project_ctx = Arc::new(OxyProjectContext::new(workspace_manager));
+let project_ctx = Arc::new(OxyProjectContext::new(workspace_manager, &host));
 let platform: Arc<dyn PlatformContext> = project_ctx.clone();
 
 // Fluent builder for pipeline setup

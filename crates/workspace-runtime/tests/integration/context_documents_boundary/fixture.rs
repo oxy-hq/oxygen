@@ -142,7 +142,12 @@ pub(super) async fn context(ws_id: Uuid, root: &Path, revision: Option<Uuid>) ->
         .build()
         .await
         .expect("workspace manager");
-    OxyProjectContext::new(manager)
+    OxyProjectContext::new(
+        manager,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
 }
 
 /// A root that is not on this node: what a serve or worker pod holds.

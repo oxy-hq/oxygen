@@ -25,6 +25,7 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 
 use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::preview_ctx::PreviewPlatformContext;
+use crate::runtime_host::RuntimeHost;
 
 /// The kinds whose runs are driven on the base platform: the change check and
 /// the compare are `TaskSpec::Custom` work that reads through its own
@@ -41,6 +42,8 @@ pub struct PreviewRunResolver {
     db: DatabaseConnection,
     /// Where preview runs' managed-Airhouse writes go.
     airhouse: Arc<dyn PreviewAirhousePorts>,
+    /// The host ports a preview platform's inner context is built with.
+    host: RuntimeHost,
 }
 
 impl PreviewRunResolver {
@@ -48,15 +51,21 @@ impl PreviewRunResolver {
     /// own (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`, which
     /// `oxy-server` wires), or an in-process stand-in in tests. Required: this crate builds no
     /// Airhouse port of its own.
-    pub fn new(db: DatabaseConnection, airhouse: Arc<dyn PreviewAirhousePorts>) -> Self {
-        Self { db, airhouse }
+    pub fn new(
+        db: DatabaseConnection,
+        airhouse: Arc<dyn PreviewAirhousePorts>,
+        host: &RuntimeHost,
+    ) -> Self {
+        let host = host.clone();
+        Self { db, airhouse, host }
     }
 
     pub fn shared(
         db: &DatabaseConnection,
         airhouse: Arc<dyn PreviewAirhousePorts>,
+        host: &RuntimeHost,
     ) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(db.clone(), airhouse))
+        Arc::new(Self::new(db.clone(), airhouse, host))
     }
 }
 
@@ -88,7 +97,14 @@ impl RunPlatformResolver for PreviewRunResolver {
                 )
                 .await);
         }
-        match PreviewPlatformContext::new_with(&self.db, &row, Arc::clone(&self.airhouse)).await {
+        match PreviewPlatformContext::new_with(
+            &self.db,
+            &row,
+            Arc::clone(&self.airhouse),
+            &self.host,
+        )
+        .await
+        {
             Ok(platform) => Ok(Arc::new(platform)),
             Err(e) if e.is_transient() => Err(e.to_string()),
             Err(e) => Err(self.retire(root, &e.to_string()).await),

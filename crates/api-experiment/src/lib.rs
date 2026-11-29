@@ -177,6 +177,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::ExperimentPriceExecutor {
                     db: deps.db.clone(),
+                    compile: deps.compile_host.clone(),
                 })
             },
         },
@@ -187,6 +188,9 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::check::executor::ExperimentCheckExecutor {
                     db: deps.db.clone(),
+                    host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                        deps.compile_host.clone(),
+                    ),
                 })
             },
         },
@@ -197,6 +201,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::estimate::ExperimentEstimateExecutor::warehouse(
                     deps.db.clone(),
+                    deps.compile_host.clone(),
                 ))
             },
         },
@@ -207,6 +212,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(experiment::interim::ExperimentInterimExecutor::warehouse(
                     deps.db.clone(),
+                    deps.compile_host.clone(),
                 ))
             },
         },

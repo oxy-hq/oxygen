@@ -200,7 +200,15 @@ fn app(who: &Who) -> Router {
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
     );
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
-        middleware::from_fn_with_state(state.clone(), workspace_middleware),
+        middleware::from_fn_with_state(
+            oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                state.clone(),
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+            ),
+            workspace_middleware,
+        ),
     );
     let mut app = Router::new()
         .nest("/{workspace_id}", workspace)

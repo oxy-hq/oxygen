@@ -7,11 +7,11 @@
 //! calls any Slack client method directly.
 
 use crate::error::SlackError;
+use crate::events::execution::SlackRunHost;
 use crate::linking::magic_link::new_link_url;
 use crate::resolution::entrypoint::run_or_prompt;
 use crate::resolution::user::{ResolvedUser, resolve};
 use entity::slack_installations::Model as InstallationRow;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 
 pub async fn handle(
     installation: InstallationRow,
@@ -24,7 +24,7 @@ pub async fn handle(
     // The node's Layer-1 pre-aggregation cache. A default carries no cache, so
     // the agent's semantic queries compile to warehouse SQL — correct, just
     // without the rollup shortcut.
-    preagg: PreaggCacheCtx,
+    preagg: SlackRunHost,
 ) -> Result<(), SlackError> {
     let effective_ts = thread_ts.unwrap_or_else(|| event_ts.clone());
     let cleaned = strip_bot_mention(&text);

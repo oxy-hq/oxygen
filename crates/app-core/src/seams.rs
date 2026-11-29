@@ -132,6 +132,9 @@ pub struct TaskDeps<'a> {
     /// The node's Layer-1 preagg cache. Default (no cache) compiles to
     /// warehouse SQL.
     pub preagg: &'a PreaggCacheCtx,
+    /// The compile ports an executor's contexts ask a lazy compile through
+    /// (depth E3); `oxy-server` passes the one it wires into `AppState`.
+    pub compile_host: &'a oxy_compile::CompileHost,
 }
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor

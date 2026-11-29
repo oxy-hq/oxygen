@@ -136,10 +136,15 @@ async fn rows_in(source: &Path, table: &str) -> Vec<(String, i64)> {
         .build()
         .await
         .expect("workspace manager");
-    let connector = OxyProjectContext::new(manager)
-        .build_connector_for("ch")
-        .await
-        .expect("connector");
+    let connector = OxyProjectContext::new(
+        manager,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
+    .build_connector_for("ch")
+    .await
+    .expect("connector");
     let result = connector
         .execute_query(&format!("SELECT sku, qty FROM {table} ORDER BY sku"), 100)
         .await

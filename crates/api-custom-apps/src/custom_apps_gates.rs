@@ -16,10 +16,12 @@
 
 use axum::http::HeaderMap;
 use axum::response::Response;
+use oxy_app_core::AppState;
 use oxy_app_core::operating_graph::reach::Reach;
 use oxy_custom_apps::gate::GateError;
 use oxy_workspace_runtime::custom_apps_gates::GatedCallerExt;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use oxy_workspace_runtime::runtime_host::RuntimeHost;
 use oxy_workspace_runtime::semantic_boundary::{SemanticBoundary, open_semantic_boundary};
 use uuid::Uuid;
 
@@ -66,15 +68,25 @@ pub async fn check_custom_app_read_gates(
 pub trait CustomAppContextExt {
     /// Build the per-request `OxyProjectContext` derived from the
     /// resolved workspace (`GatedCallerExt::build_project_context`).
+    /// The context carries the host ports `state` holds ([`runtime_host`]).
     fn build_project_context(
         &self,
+        state: &AppState,
     ) -> impl std::future::Future<Output = Result<OxyProjectContext, Response>> + Send;
 }
 
 impl CustomAppContextExt for CustomAppContext {
-    async fn build_project_context(&self) -> Result<OxyProjectContext, Response> {
-        self.gated().build_project_context().await
+    async fn build_project_context(&self, state: &AppState) -> Result<OxyProjectContext, Response> {
+        self.gated()
+            .build_project_context(&runtime_host(state))
+            .await
     }
+}
+
+/// The workspace runtime's host ports, from `AppState::compile_host` (depth
+/// E3): the one place this crate's surfaces build them.
+pub fn runtime_host(state: &AppState) -> RuntimeHost {
+    RuntimeHost::new(state.compile_host.clone())
 }
 
 /// Run the customer-app gate chain, then the workspace runtime's semantic
@@ -84,11 +96,13 @@ impl CustomAppContextExt for CustomAppContext {
 pub async fn enter_semantic_boundary(
     headers: &HeaderMap,
     project_id: Uuid,
+    state: &AppState,
 ) -> Result<SemanticBoundary, Response> {
     // 1. Shared gates (auth → origin → workspace → org membership).
     let app = check_custom_app_gates(headers, project_id).await?;
     // 2. The project context and the scan, at the gate's caller and pin.
-    open_semantic_boundary(app.gated()).await
+    let host = runtime_host(state);
+    open_semantic_boundary(app.gated(), &host).await
 }
 
 /// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the

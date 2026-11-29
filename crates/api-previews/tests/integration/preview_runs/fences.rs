@@ -46,6 +46,9 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
     let preview = PreviewRunResolver::new(
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     )
     .platform_for(&run_row(&fx, &run_id).await, base_platform)
     .await
@@ -94,6 +97,9 @@ async fn a_preview_marked_root_without_a_registry_row_is_retired() {
     let resolver = PreviewRunResolver::new(
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     );
     let marked = [
         json!({ "trigger": "preview", "workflow_ref": PROCEDURE }),

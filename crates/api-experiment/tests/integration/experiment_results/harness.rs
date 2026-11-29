@@ -284,6 +284,7 @@ pub async fn execute(
         settings: EstimateSettings {
             placebo_iterations: 60,
         },
+        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
     };
     let mut task = executor
         .execute(TaskAssignment {

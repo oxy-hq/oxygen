@@ -12,7 +12,7 @@
 //! a listing scoped to the viewer's reach, and the places its instances map
 //! to (`GraphScope`).
 
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::sse::{KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
@@ -23,6 +23,7 @@ use uuid::Uuid;
 use super::enter_semantic_boundary;
 use crate::graph::WorkspaceWarehouse;
 use agentic_semantic::config::{SemanticFilter, SemanticFilterType};
+use oxy_app_core::AppState;
 use oxy_workspace_runtime::semantic_boundary::{
     cache_lookup, cache_store, err, err_with_code, load_layer, wants_refresh,
 };
@@ -34,12 +35,13 @@ use oxy_world_model::graph::{
 /// `GET .../world-model` — the entity/measure graph (nodes + promotion/FK
 /// edges), with the `.world-model.yml` display config applied.
 pub async fn get_world_model(
+    State(app_state): State<AppState>,
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
     // Gate before cache read so a cached hit can't bypass authorization.
-    let (_app, boundary) = match enter_semantic_boundary(&headers, project_id).await {
+    let (_app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -104,11 +106,12 @@ async fn display_config<S: oxy::config::DiskSlot>(
 /// `GET .../world-model/instances` — bounded, searchable listing of an
 /// entity's instances (primary key + display label).
 pub async fn get_world_model_instances(
+    State(app_state): State<AppState>,
     Path(project_id): Path<Uuid>,
     Query(q): Query<WmInstancesQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id).await {
+    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -170,11 +173,12 @@ pub async fn get_world_model_instances(
 /// one instance's measure (the per-instance RCA view). Streams
 /// `init → value* → done`.
 pub async fn get_measure_breakdown(
+    State(app_state): State<AppState>,
     Path(project_id): Path<Uuid>,
     Query(q): Query<WmMeasureBreakdownQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id).await {
+    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };

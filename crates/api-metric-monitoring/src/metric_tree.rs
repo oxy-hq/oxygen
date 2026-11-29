@@ -32,9 +32,7 @@ use oxy_workspace_runtime::metric_tree_exec::{
 use oxy_workspace_runtime::metric_tree_runner::{
     OxyMetricTreeRunner, build_drill_query_executor, build_query_executor,
 };
-use oxy_workspace_runtime::request::workspace_context::{
-    SemanticEngineCacheCtx, WorkspaceManagerReadOnly,
-};
+use oxy_workspace_runtime::request::workspace_context::{ScanInputs, SemanticEngineCacheCtx};
 
 /// Build the metric tree from an already-resolved scan.
 fn load_tree_at(scan: &oxy::config::ScanDir) -> Result<MetricTree, MetricTreeError> {
@@ -48,10 +46,10 @@ pub use oxy_workspace_runtime::metric_tree_exec::TreeQuery;
 
 /// `GET .../semantic/metric-tree` — the full tree, or `?root=<id>` subtree.
 pub async fn get_metric_tree(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     Query(q): Query<TreeQuery>,
 ) -> Result<Json<MetricTree>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let tree = load_tree_at(&source.scan)?;
     match q.root {
         Some(root) => oxy_semantic::subtree(&tree, &root)
@@ -63,11 +61,11 @@ pub async fn get_metric_tree(
 
 /// `GET .../semantic/metric-tree/{measure_id}/sensitivity` — ranked drivers.
 pub async fn get_sensitivity(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     Path((_workspace_id, measure_id)): Path<(Uuid, String)>,
 ) -> Result<Json<oxy_airlayer_compat::engine::metric_tree_ops::SensitivityResult>, MetricTreeError>
 {
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let tree = load_tree_at(&source.scan)?;
     oxy_semantic::sensitivity(&tree, &measure_id)
         .map(Json)
@@ -76,10 +74,10 @@ pub async fn get_sensitivity(
 
 /// `POST .../semantic/metric-tree/predict` — propagate hypothetical deltas.
 pub async fn post_predict(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     Json(req): Json<PredictRequest>,
 ) -> Result<Json<oxy_airlayer_compat::engine::metric_tree_ops::PredictResult>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let layer = load_layer_at(&source.scan)?;
     let mut tree = oxy_semantic::build_metric_tree(&layer);
     // Before propagation: a fitted coefficient has to make the edge behave
@@ -127,7 +125,7 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 /// the agentic path apply the same dim-pruning policy (the runner strips
 /// high-cardinality numeric dims before passing the layer to airlayer).
 pub async fn post_explain(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -138,7 +136,7 @@ pub async fn post_explain(
     // `source` owns the materialised tempdir — it must outlive `runner`, which
     // re-parses the layer from `scan_path` once per run it performs (in the
     // async `snapshot_for_blocking`, not inside the blocking task).
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let config_manager = workspace_manager.config_manager.clone();
     // Resolved before the manager moves into the runner. What `source` actually
     // READ, not the request's pinned revision — those differ on a node that
@@ -201,7 +199,7 @@ fn opportunity_scope(
 
 /// `POST .../semantic/metric-tree/opportunity` — segment opportunity sizing.
 pub async fn post_opportunity(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -210,7 +208,7 @@ pub async fn post_opportunity(
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Nothing inside the blocking task reads it — the executor derives
     // its own (different) pre-aggregation cache root from the workspace manager.
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let mut layer = load_layer_at(&source.scan)?;
     // Order is load-bearing. The tree is built from the clean layer: the
     // dispersion measure below is a pass-through, and pass-throughs read as
@@ -413,13 +411,13 @@ async fn run_baseline_query(
 /// `POST .../semantic/metric-tree/baseline` — current values for the levers
 /// and everything downstream of them.
 pub async fn post_baseline(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<BaselineRequest>,
 ) -> Result<Json<BaselineResponse>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let layer = load_layer_at(&source.scan)?;
     let tree = oxy_semantic::build_metric_tree(&layer);
 
@@ -493,7 +491,7 @@ fn opportunity_scope_from_drill(
 /// shared layer (so the drill's mid-recursion synthetic measures compile), and
 /// it calls `opportunity_drill` instead of `opportunity`.
 pub async fn post_opportunity_drill(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -502,7 +500,7 @@ pub async fn post_opportunity_drill(
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Nothing inside the blocking task reads it — the executor derives
     // its own (different) pre-aggregation cache root from the workspace manager.
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let mut clean_layer = load_layer_at(&source.scan)?;
     // Tree from the CLEAN layer (same reason as post_opportunity: augmentation
     // adds pass-through measures that would sprout graph nodes).
@@ -599,9 +597,9 @@ pub async fn post_opportunity_drill(
 /// dimensions per view. Lets clients (the metric-tree UI in particular)
 /// drop hardcoded curated maps and discover what's actually queryable.
 pub async fn get_time_dimensions(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
 ) -> Result<Json<TimeDimensionsResponse>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let layer = load_layer_at(&source.scan)?;
     Ok(Json(time_dimensions_of(&layer)))
 }
@@ -612,7 +610,7 @@ pub async fn get_time_dimensions(
 /// window immediately before `period`. Callers only specify the period of
 /// interest; ignore the delta fields when rendering a pure distribution.
 pub async fn post_distribution(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -625,7 +623,7 @@ pub async fn post_distribution(
         .ok_or_else(|| MetricTreeError::Op("invalid period dates (expected YYYY-MM-DD)".into()))?;
 
     // `source` owns the materialised tempdir; keep it alive for the whole run.
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let config_manager = workspace_manager.config_manager.clone();
     // Resolved before the manager moves into the runner. What `source` actually
     // READ, not the request's pinned revision — those differ on a node that

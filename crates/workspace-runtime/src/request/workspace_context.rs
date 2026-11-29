@@ -549,7 +549,7 @@ pub struct BranchQuery {
 }
 
 pub async fn workspace_middleware(
-    State(app_state): State<AppState>,
+    State(WorkspaceMiddlewareState(app_state, host)): State<WorkspaceMiddlewareState>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Query(query): Query<BranchQuery>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -637,7 +637,7 @@ pub async fn workspace_middleware(
                     user.id,
                     preagg_cache,
                     app_state.preagg_renewal_threshold_secs,
-                    agentic_db,
+                    (agentic_db, host),
                     app_state.semantic_layer_cache,
                     app_state.semantic_engine_cache,
                     &mut request,
@@ -1027,9 +1027,8 @@ pub async fn resolve_effective_role(
     Ok((org_membership, effective_role, is_global_override))
 }
 
-/// The lazy and import compile enqueue moved to `compile_reconcile::enqueue`
-/// (2026-11-21); the old path stays so no caller changes.
-pub use oxy_compile_runtime::reconcile::enqueue::{enqueue_import_compile, enqueue_lazy_compile};
+/// The runtime's host ports at this boundary (depth E3; `host_state`).
+pub use super::host_state::{ScanInputs, WorkspaceMiddlewareState};
 
 /// The status for a `?branch=` value the workspace middleware could not
 /// resolve. A well-formed detached label that no longer matches the working
@@ -1053,7 +1052,7 @@ async fn try_attach_workspace_manager(
     user_id: Uuid,
     preagg_cache: Option<std::sync::Arc<std::sync::RwLock<RefreshKeyCache>>>,
     preagg_renewal_threshold_secs: Option<u64>,
-    db: Option<std::sync::Arc<sea_orm::DatabaseConnection>>,
+    (db, host): super::host_state::DbAndHost,
     semantic_layer_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticLayerCache>,
     semantic_engine_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticEngineCache>,
     request: &mut Request<axum::body::Body>,
@@ -1124,7 +1123,7 @@ async fn try_attach_workspace_manager(
         if workspace_row.path.is_some()
             && let Some(agentic_db) = db.as_ref()
         {
-            enqueue_lazy_compile(agentic_db, workspace_id).await;
+            host.request_lazy_compile(agentic_db, workspace_id).await;
         }
         request
             .extensions_mut()
@@ -1165,7 +1164,7 @@ async fn try_attach_workspace_manager(
                 && workspace_row.path.is_some()
                 && let Some(agentic_db) = db.as_ref()
             {
-                enqueue_lazy_compile(agentic_db, workspace_id).await;
+                host.request_lazy_compile(agentic_db, workspace_id).await;
             }
             return Ok(());
         }
@@ -1193,8 +1192,8 @@ async fn try_attach_workspace_manager(
         }
     };
 
-    let mut ctx =
-        crate::project_ctx::OxyProjectContext::new(workspace_manager.clone()).with_subject(user_id);
+    let mut ctx = crate::project_ctx::OxyProjectContext::new(workspace_manager.clone(), &host)
+        .with_subject(user_id);
     // The effective role was inserted into extensions by `authorize_workspace`
     // a few lines up; thread it through so the airhouse_managed builder can
     // mint with the user's mapped airhouse role.

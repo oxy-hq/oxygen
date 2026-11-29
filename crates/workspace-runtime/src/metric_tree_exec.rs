@@ -91,8 +91,9 @@ impl IntoResponse for MetricTreeError {
 ///
 pub async fn resolve_scan<S: oxy::config::DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
+    compile: &oxy_compile::CompileHost,
 ) -> Result<QueryScanSource, MetricTreeError> {
-    resolve_query_scan_source(workspace_manager)
+    resolve_query_scan_source(workspace_manager, compile)
         .await
         .map_err(|e| MetricTreeError::ScanUnavailable(e.message()))
 }

@@ -62,6 +62,7 @@ pub async fn requester_context(
     db: &DatabaseConnection,
     workspace_id: Uuid,
     requester: &Requester,
+    host: &crate::runtime_host::RuntimeHost,
 ) -> Result<OxyProjectContext, RequesterContextError> {
     let role = requester
         .role
@@ -77,7 +78,7 @@ pub async fn requester_context(
         .map_err(|e| RequesterContextError::Lookup(e.to_string()))?
         .ok_or(RequesterContextError::WorkspaceGone)?;
     let path = workspace.path.ok_or(RequesterContextError::NoPath)?;
-    let base = crate::driver_ctx::build_requester_base_ctx(workspace_id, &path, db)
+    let base = crate::driver_ctx::build_requester_base_ctx(workspace_id, &path, db, host)
         .await
         .map_err(|e| match e {
             crate::driver_ctx::RequesterBaseError::NotCompiled => {
@@ -99,13 +100,14 @@ pub async fn requester_context(
 pub async fn requester_platform(
     db: &DatabaseConnection,
     root: &agentic_runtime::entity::run::Model,
+    host: &crate::runtime_host::RuntimeHost,
 ) -> Result<Option<OxyProjectContext>, RequesterContextError> {
     let Some(requester) =
         Requester::recorded(root.metadata.as_ref()).map_err(RequesterContextError::Unreadable)?
     else {
         return Ok(None);
     };
-    match requester_context(db, root.workspace_id, &requester).await {
+    match requester_context(db, root.workspace_id, &requester, host).await {
         Ok(context) => Ok(Some(context)),
         Err(RequesterContextError::WorkspaceGone) => Ok(None),
         Err(e) => Err(e),

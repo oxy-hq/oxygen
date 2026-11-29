@@ -42,17 +42,19 @@ pub trait PanelSource: Send + Sync {
 /// semantic model. Which workspace, revision and user come with each request.
 pub struct WorkspacePanelSource {
     pub db: DatabaseConnection,
+    /// The compile ports a miss on the promoted model asks through (depth E3).
+    pub compile: oxy_workspace_runtime::runtime_host::CompileHost,
 }
 
 #[async_trait]
 impl PanelSource for WorkspacePanelSource {
     async fn load(&self, ctx: &PanelContext, req: &PanelRequest) -> Result<PanelOutcome, OxyError> {
-        load_panel(&self.db, ctx, req).await
+        load_panel(&self.db, ctx, req, &self.compile).await
     }
 
     /// One workspace open, one blocking thread, every query pricing needs.
     async fn read(&self, ctx: &PanelContext, ask: &ReadAsk) -> Result<Readings, OxyError> {
-        let opened = super::panel_workspace::open(&self.db, ctx).await?;
+        let opened = super::panel_workspace::open(&self.db, ctx, &self.compile).await?;
         let ask = ask.clone();
         let (user, handle) = (ctx.requested_by, tokio::runtime::Handle::current());
         tokio::task::spawn_blocking(move || {

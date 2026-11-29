@@ -77,6 +77,9 @@ pub fn tasks() -> Vec<TaskSeam> {
         build: |deps| {
             Arc::new(runs::executor::EvalRunExecutor {
                 db: deps.db.clone(),
+                host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    deps.compile_host.clone(),
+                ),
                 // A served chat's rollups: an eval scores the answer a chat gives.
                 preagg: deps.preagg.clone(),
             })

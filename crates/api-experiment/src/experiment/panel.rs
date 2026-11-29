@@ -414,8 +414,9 @@ pub async fn load_panel(
     db: &sea_orm::DatabaseConnection,
     ctx: &PanelContext,
     req: &PanelRequest,
+    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
 ) -> Result<PanelOutcome, OxyError> {
-    let opened = super::panel_workspace::open(db, ctx).await?;
+    let opened = super::panel_workspace::open(db, ctx, compile).await?;
     let request = req.clone();
     let (user, handle) = (ctx.requested_by, tokio::runtime::Handle::current());
     tokio::task::spawn_blocking(move || {

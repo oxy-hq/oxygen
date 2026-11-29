@@ -34,11 +34,11 @@ mod react_flag;
 pub mod revision_rebuild;
 mod workspace_context;
 
-use crate::connector::CredentialUse;
 use crate::connector::{
     airhouse_wire_params, build_unheld_connector, env_fallback, pg_wire_dsn,
     resolve_connector_impl, resolve_pre_built_airhouse,
 };
+use crate::{connector::CredentialUse, runtime_host::RuntimeHost};
 // The connector half, `oxy-workspace-runtime`'s `connector` since 2026-11-22
 // (W1b): re-exported at its old paths.
 pub use crate::connector::{
@@ -135,10 +135,12 @@ pub struct OxyProjectContext {
     revision_rebuilder: Option<Arc<dyn revision_rebuild::RevisionRebuilder>>,
     /// The workspace's org when the caller names it ([`Self::with_org`]).
     org_id: Option<uuid::Uuid>,
+    /// The host ports, required: the lazy compile `request_compile` asks through.
+    host: RuntimeHost,
 }
 
 impl OxyProjectContext {
-    pub fn new(workspace_manager: WorkspaceManager<WorkingCopy>) -> Self {
+    pub fn new(workspace_manager: WorkspaceManager<WorkingCopy>, host: &RuntimeHost) -> Self {
         Self {
             workspace_manager,
             subject: None,
@@ -154,6 +156,7 @@ impl OxyProjectContext {
             own_directory_databases: false,
             revision_rebuilder: None,
             org_id: None,
+            host: host.clone(),
         }
     }
 
@@ -558,7 +561,7 @@ mod tests {
 
         // No db (the bug): the global driver would get None and the compile
         // executor fails before dispatching.
-        let ctx_no_db = super::OxyProjectContext::new(wm.clone());
+        let ctx_no_db = super::OxyProjectContext::new(wm.clone(), &crate::test_support::host());
         assert!(
             ctx_no_db.compile_dispatcher().is_none(),
             "a db-less context must not resolve a compile dispatcher"
@@ -567,7 +570,7 @@ mod tests {
         // db wired (the fix): the dispatcher resolves so compiles can run.
         // The default (disconnected) handle is fine — the dispatcher only
         // stores it here, it never opens a connection.
-        let ctx_db = super::OxyProjectContext::new(wm)
+        let ctx_db = super::OxyProjectContext::new(wm, &crate::test_support::host())
             .with_db(Arc::new(sea_orm::DatabaseConnection::default()));
         assert!(
             ctx_db.compile_dispatcher().is_some(),
@@ -610,7 +613,7 @@ mod tests {
             .build()
             .await
             .expect("workspace manager");
-        let ctx = super::OxyProjectContext::new(wm);
+        let ctx = super::OxyProjectContext::new(wm, &crate::test_support::host());
 
         // The database IS configured — resolving it from config.yml succeeds.
         assert!(
@@ -808,7 +811,7 @@ mod read_error_shape_tests {
             .await
             .expect("workspace manager");
 
-        let ctx = super::OxyProjectContext::new(manager);
+        let ctx = super::OxyProjectContext::new(manager, &crate::test_support::host());
 
         let err = ctx
             .resolve_automation_yaml("automations/broken.automation.yml")
@@ -833,6 +836,7 @@ mod read_error_shape_tests {
 
 #[cfg(test)]
 mod semantic_scan_root_tests {
+    use crate::test_support::host;
     use agentic_pipeline::platform::ProjectContext;
 
     /// A manager whose working-copy slot names `root`, stat-ed or not:
@@ -876,7 +880,7 @@ mod semantic_scan_root_tests {
 
         assert!(!absent.is_dir(), "the node holds no working copy");
 
-        let stateless = super::OxyProjectContext::new(manager_at(&absent).await);
+        let stateless = super::OxyProjectContext::new(manager_at(&absent).await, &host());
         let err = stateless
             .metric_tree_runner_system()
             .expect("system runner")
@@ -891,7 +895,7 @@ mod semantic_scan_root_tests {
              and sent operators to audit YAML for two months: {err}"
         );
 
-        let boundary = super::OxyProjectContext::new(manager_at(&absent).await)
+        let boundary = super::OxyProjectContext::new(manager_at(&absent).await, &host())
             .with_semantic_scan_path(scan.clone());
         let layer = boundary
             .metric_tree_runner_system()
@@ -936,7 +940,8 @@ mod semantic_scan_root_tests {
             "this node really does hold the files — that is the trap"
         );
 
-        let health = super::OxyProjectContext::new(manager).requiring_compiled_semantic_scan();
+        let health =
+            super::OxyProjectContext::new(manager, &host()).requiring_compiled_semantic_scan();
         let err = health
             .metric_tree_runner_system()
             .expect("system runner")

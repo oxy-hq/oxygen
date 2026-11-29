@@ -57,7 +57,16 @@ pub struct SlackRunRequest {
     /// which is always a correct answer and only a slower one: the agent's
     /// semantic queries compile to warehouse SQL instead of reading a local
     /// Parquet rollup.
+    pub preagg: SlackRunHost,
+}
+
+/// What a Slack-started run builds its context with: the node's Layer-1
+/// pre-aggregation cache and the runtime's host ports (depth E3), carried
+/// together from the webhook that read them off `AppState`.
+#[derive(Clone)]
+pub struct SlackRunHost {
     pub preagg: PreaggCacheCtx,
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 // Public API
@@ -220,7 +229,7 @@ async fn run_agentic_for_slack(
     upload_charts: bool,
     client: &SlackClient,
     bot_token: &str,
-    preagg: PreaggCacheCtx,
+    preagg: SlackRunHost,
 ) -> Result<AgentExecOutput, OxyError> {
     let workspace_manager =
         crate::workspace::build_manager(workspace_id, "slack_agentic_run").await?;
@@ -232,8 +241,8 @@ async fn run_agentic_for_slack(
     // for it: this context has no database to look the org up in, and with
     // the flag on the run answers on react (no `ask_user`, no memory).
     let project_ctx = Arc::new(
-        oxy_workspace_runtime::project_ctx::OxyProjectContext::new(workspace_manager)
-            .with_preagg(&preagg)
+        oxy_workspace_runtime::project_ctx::OxyProjectContext::new(workspace_manager, &preagg.host)
+            .with_preagg(&preagg.preagg)
             .with_org(org_id),
     );
     let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> = project_ctx;

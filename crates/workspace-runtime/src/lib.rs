@@ -131,6 +131,7 @@ mod read_only_airhouse;
 pub mod request;
 pub mod result_cache;
 pub mod runtime_artifact;
+pub mod runtime_host;
 pub mod scan_source;
 pub mod semantic_boundary;
 pub mod sql_exec;

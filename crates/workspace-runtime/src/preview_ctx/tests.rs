@@ -48,10 +48,14 @@ async fn every_resolver_answers_from_the_staging_revision() {
     let staging = seed_revision(&db, ws, "staging", clickhouse_and_airhouse()).await;
     seed_artifacts(&db, staging, "from-branch").await;
 
-    let ctx =
-        PreviewPlatformContext::new_with(&db, &row(ws, staging), TestAirhouse::unconfigured())
-            .await
-            .expect("platform");
+    let ctx = PreviewPlatformContext::new_with(
+        &db,
+        &row(ws, staging),
+        TestAirhouse::unconfigured(),
+        &crate::test_support::host(),
+    )
+    .await
+    .expect("platform");
 
     let yaml = ctx
         .resolve_automation_yaml(&scoped(RUN, "workflows/je.procedure.yml"))
@@ -204,10 +208,14 @@ async fn a_branch_database_cannot_name_a_withheld_var() {
         std::env::set_var("S9_QB_DB_TOKEN", "production-refresh-token");
         std::env::set_var("S9_ORDINARY_DB", "fine");
     }
-    let ctx =
-        PreviewPlatformContext::new_with(&db, &row(ws, staging), TestAirhouse::unconfigured())
-            .await
-            .expect("platform");
+    let ctx = PreviewPlatformContext::new_with(
+        &db,
+        &row(ws, staging),
+        TestAirhouse::unconfigured(),
+        &crate::test_support::host(),
+    )
+    .await
+    .expect("platform");
     let manager = ctx.inner.workspace_manager();
     let translate = |name: &'static str| async move {
         let database = manager.config_manager.resolve_database(name).expect(name);
@@ -305,10 +313,14 @@ async fn writes_are_held_and_reads_proceed() {
     };
     let ws = seed_workspace(&db).await;
     let staging = seed_revision(&db, ws, "staging", clickhouse_and_airhouse()).await;
-    let ctx =
-        PreviewPlatformContext::new_with(&db, &row(ws, staging), TestAirhouse::unconfigured())
-            .await
-            .expect("platform");
+    let ctx = PreviewPlatformContext::new_with(
+        &db,
+        &row(ws, staging),
+        TestAirhouse::unconfigured(),
+        &crate::test_support::host(),
+    )
+    .await
+    .expect("platform");
     for db_name in ["clickhouse", "airhouse"] {
         let scoped_db = scoped(RUN, db_name);
         let held = ctx

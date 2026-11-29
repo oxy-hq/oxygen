@@ -39,7 +39,7 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::request::workspace_context::{
-    SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly, WorkspacePath,
+    SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspacePath,
 };
 use oxy_workspace_runtime::scan_source::ErrorResponse;
 use oxy_world_model::graph::{
@@ -143,7 +143,10 @@ impl Request {
 
     async fn graph(&self) -> Result<Value, (StatusCode, String)> {
         get_world_model(
-            WorkspaceManagerReadOnly(self.manager.clone()),
+            oxy_workspace_runtime::request::host_state::ScanInputs(
+                self.manager.clone(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
             self.layer_cache(),
             Path(WorkspacePath {
                 workspace_id: self.workspace,
@@ -158,7 +161,10 @@ impl Request {
         let query: WmInstancesQuery =
             serde_json::from_value(json!({ "entity": entity })).expect("instances query");
         get_world_model_instances(
-            WorkspaceManagerReadOnly(self.manager.clone()),
+            oxy_workspace_runtime::request::host_state::ScanInputs(
+                self.manager.clone(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
             self.layer_cache(),
@@ -177,7 +183,10 @@ impl Request {
     /// Only the refusal: an accepted request is an SSE stream.
     async fn filter_counts_refusal(&self, entity: &str) -> Option<(StatusCode, String)> {
         post_world_model_filter_counts(
-            WorkspaceManagerReadOnly(self.manager.clone()),
+            oxy_workspace_runtime::request::host_state::ScanInputs(
+                self.manager.clone(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
             self.layer_cache(),
@@ -202,7 +211,10 @@ impl Request {
             serde_json::from_value(json!({ "entity": entity, "key": "from-compiled" }))
                 .expect("instance-detail query");
         get_world_model_instance_detail(
-            WorkspaceManagerReadOnly(self.manager.clone()),
+            oxy_workspace_runtime::request::host_state::ScanInputs(
+                self.manager.clone(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
             self.layer_cache(),
@@ -224,7 +236,10 @@ impl Request {
         )
         .expect("measure-breakdown query");
         get_world_model_measure_breakdown(
-            WorkspaceManagerReadOnly(self.manager.clone()),
+            oxy_workspace_runtime::request::host_state::ScanInputs(
+                self.manager.clone(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
             self.layer_cache(),

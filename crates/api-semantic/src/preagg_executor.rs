@@ -37,8 +37,11 @@ use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 /// here as before so callers did not change.
 pub use oxy_preagg::cycle::{PreaggCycleRequest, RollupTarget};
 
+#[derive(Clone)]
 pub struct PreaggTaskExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the cycle's context is built with (depth E3).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 #[async_trait]
@@ -63,11 +66,11 @@ impl TaskExecutor for PreaggTaskExecutor {
         let (event_tx, event_rx) = mpsc::channel(256);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
-        let db = self.db.clone();
+        let exec = self.clone();
         let cancel_clone = cancel.clone();
 
         tokio::spawn(async move {
-            run_preagg_task_for_workspace(db, request, event_tx, outcome_tx, cancel_clone).await;
+            run_preagg_task_for_workspace(exec, request, event_tx, outcome_tx, cancel_clone).await;
         });
 
         Ok(ExecutingTask {
@@ -94,6 +97,7 @@ impl TaskExecutor for PreaggTaskExecutor {
 async fn build_task_config(
     db: &DatabaseConnection,
     workspace_id: Uuid,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<
     (
         OxyProjectContext,
@@ -110,7 +114,7 @@ async fn build_task_config(
         .clone();
     let renewal_threshold = oxy::config::preagg_check::resolve_renewal_threshold(cfg.as_ref());
     // Its own directory databases: every rollup rebuild writes first.
-    let ctx = OxyProjectContext::new(workspace_manager)
+    let ctx = OxyProjectContext::new(workspace_manager, host)
         .with_preagg_renewal_threshold_secs(renewal_threshold.as_secs())
         .with_own_directory_databases();
 
@@ -131,14 +135,15 @@ async fn build_task_config(
 /// [`run_preagg_task`] — the actual stale-detection + rebuild loop, unchanged
 /// from before this module ran per-workspace instead of per-process.
 async fn run_preagg_task_for_workspace(
-    db: DatabaseConnection,
+    exec: PreaggTaskExecutor,
     request: PreaggCycleRequest,
     event_tx: mpsc::Sender<(String, serde_json::Value)>,
     outcome_tx: mpsc::Sender<TaskOutcome>,
     cancel: CancellationToken,
 ) {
+    let PreaggTaskExecutor { db, host } = exec;
     let workspace_id = request.workspace_id;
-    let (ctx, config, cache) = match build_task_config(&db, workspace_id).await {
+    let (ctx, config, cache) = match build_task_config(&db, workspace_id, &host).await {
         Ok(v) => v,
         Err(e) => {
             let _ = outcome_tx
@@ -193,6 +198,7 @@ impl CycleWorkspace for PreaggViews {
     ) -> Result<Vec<(oxy_airlayer_compat::View, String)>, String> {
         let scan = oxy_workspace_runtime::scan_source::resolve_query_scan_source(
             self.0.workspace_manager(),
+            self.0.runtime_host().compile(),
         )
         .await
         .map_err(|e| e.message())?;

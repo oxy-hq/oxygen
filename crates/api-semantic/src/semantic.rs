@@ -31,7 +31,7 @@ use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::model::ConnectionOverrides;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
-use crate::{SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
+use crate::{ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
 use oxy::config::scan::{self, ScanDir, SemanticEntity, SemanticTarget};
 use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
@@ -454,7 +454,7 @@ pub struct SemanticQueryCompileResponse {
 /// `semantic_query` step uses, so the IDE preview and runtime stay in
 /// lockstep.
 pub async fn compile_semantic_query(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     engine_cache: SemanticEngineCacheCtx,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
     extract::Json(query): extract::Json<SemanticQueryConfig>,
@@ -462,7 +462,7 @@ pub async fn compile_semantic_query(
 {
     // Compile boundary first — this route is FleetOk and must not depend on a
     // working copy.
-    let source = resolve_query_scan_source(&workspace_manager)
+    let source = resolve_query_scan_source(&workspace_manager, &compile)
         .await
         .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
     let scan = source.scan.clone();
@@ -545,7 +545,7 @@ pub struct SemanticQueryExecuteRequest {
 /// the wrong warehouse — `resolve_and_compile` is the source of truth
 /// for both the SQL and the database name.
 pub async fn execute_semantic_query(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     PreaggCacheCtx {
@@ -557,7 +557,7 @@ pub async fn execute_semantic_query(
     extract::Json(payload): extract::Json<SemanticQueryExecuteRequest>,
 ) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {
     // Compile boundary first — see `resolve_query_scan_source`.
-    let source = resolve_query_scan_source(&workspace_manager)
+    let source = resolve_query_scan_source(&workspace_manager, &compile)
         .await
         .map_err(|e| sql_error_503(e.message()))?;
     let scan = source.scan.clone();

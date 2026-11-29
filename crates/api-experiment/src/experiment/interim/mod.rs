@@ -57,9 +57,15 @@ pub struct ExperimentInterimExecutor {
 
 impl ExperimentInterimExecutor {
     /// The production wiring: panels come from the workspace's warehouse.
-    pub fn warehouse(db: DatabaseConnection) -> Self {
+    pub fn warehouse(
+        db: DatabaseConnection,
+        compile: oxy_workspace_runtime::runtime_host::CompileHost,
+    ) -> Self {
         Self {
-            panels: Arc::new(WorkspacePanelSource { db: db.clone() }),
+            panels: Arc::new(WorkspacePanelSource {
+                db: db.clone(),
+                compile,
+            }),
             db,
             settings: EstimateSettings::default(),
         }

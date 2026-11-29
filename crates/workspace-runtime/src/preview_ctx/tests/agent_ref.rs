@@ -42,10 +42,14 @@ async fn a_nameless_agent_in_a_subdirectory_resolves_by_its_path() {
     let ws = seed_workspace(&db).await;
     let staging = seed_revision(&db, ws, "staging", json!([])).await;
     seed_nameless_agent(&db, staging).await;
-    let ctx =
-        PreviewPlatformContext::new_with(&db, &row(ws, staging), TestAirhouse::unconfigured())
-            .await
-            .expect("platform");
+    let ctx = PreviewPlatformContext::new_with(
+        &db,
+        &row(ws, staging),
+        TestAirhouse::unconfigured(),
+        &crate::test_support::host(),
+    )
+    .await
+    .expect("platform");
 
     // The path, the path without its extension, and the bare file stem the
     // compiler's `agent_ref` check also accepts (one `foo` in this revision).

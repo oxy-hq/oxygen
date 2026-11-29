@@ -263,10 +263,11 @@ pub async fn start_ask(
     // 4. Platform context (project-scoped). Pipeline needs an
     //    Arc<dyn PlatformContext>. Built inside a staging ask's hold, so it
     //    captures it and keeps holding on the task the run is driven on.
-    let proj_ctx = match boxed(|| scope_if(hold.clone(), gates_ctx.build_project_context())).await {
-        Ok(c) => c,
-        Err(resp) => return resp,
-    };
+    let proj_ctx =
+        match boxed(|| scope_if(hold.clone(), gates_ctx.build_project_context(&app_state))).await {
+            Ok(c) => c,
+            Err(resp) => return resp,
+        };
     let platform: Arc<dyn PlatformContext> = Arc::new(proj_ctx);
 
     // 5. Resolve the thread. Reuse the client's thread on a follow-up;

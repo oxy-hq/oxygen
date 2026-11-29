@@ -68,12 +68,17 @@ impl DocumentAgent {
     /// fallback is a working search with no written answer, and turning "no
     /// agent configured" into a `500` would take the sources away from a reader
     /// to punish an operator.
-    pub async fn resolve(db: &DatabaseConnection, org_id: Uuid, caller: Uuid) -> Option<Self> {
+    pub async fn resolve(
+        db: &DatabaseConnection,
+        org_id: Uuid,
+        caller: Uuid,
+        host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    ) -> Option<Self> {
         let workspace = org_workspace(db, org_id).await?;
         let project_id = workspace.id;
 
         let ctx = oxy_workspace_runtime::custom_apps_gates::build_project_context(
-            &workspace, caller, project_id,
+            &workspace, caller, project_id, host,
         )
         .await
         .map_err(|resp| {

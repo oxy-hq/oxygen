@@ -56,6 +56,7 @@ mod recursion_limit_guard;
 pub mod role_manifest;
 pub mod role_middleware;
 pub mod router;
+pub mod runtime_host;
 #[cfg(test)]
 mod served_router_tests;
 #[cfg(test)]

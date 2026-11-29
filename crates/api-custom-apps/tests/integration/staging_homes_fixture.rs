@@ -44,7 +44,12 @@ pub(crate) async fn workspace(databases: &str) -> Workspace {
         format!("databases:\n{databases}models: []\n"),
     )
     .expect("write config.yml");
-    let project = Arc::new(OxyProjectContext::new(manager(root.path()).await));
+    let project = Arc::new(OxyProjectContext::new(
+        manager(root.path()).await,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    ));
     Workspace {
         project,
         _root: root,

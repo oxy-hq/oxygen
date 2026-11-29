@@ -1,4 +1,5 @@
 use crate::config::SlackConfig;
+use crate::events::execution::SlackRunHost;
 use crate::signature::verify_request;
 use crate::types::InteractivityPayload;
 use crate::webhooks::handlers;
@@ -48,9 +49,12 @@ pub async fn handle_interactivity(
 
     // The picker actions below start an agent run, so they need the node's
     // rollup cache the same way an inbound event does.
-    let preagg = PreaggCacheCtx {
-        cache: app_state.preagg_cache.clone(),
-        renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+    let preagg = SlackRunHost {
+        preagg: PreaggCacheCtx {
+            cache: app_state.preagg_cache.clone(),
+            renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+        },
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(app_state.compile_host.clone()),
     };
     dispatch_interactivity(payload, preagg).await;
     (StatusCode::OK, "").into_response()
@@ -61,7 +65,7 @@ pub(crate) async fn dispatch_interactivity(
     // The node's Layer-1 pre-aggregation cache, used only by the two actions
     // that dispatch an agent run. A default means those runs compile their
     // semantic queries to warehouse SQL instead of reading a rollup.
-    preagg: PreaggCacheCtx,
+    preagg: SlackRunHost,
 ) {
     tracing::info!(
         actions = ?payload.actions.iter().map(|a| &a.action_id).collect::<Vec<_>>(),

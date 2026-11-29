@@ -86,6 +86,9 @@ async fn platform() -> (Arc<dyn PlatformContext>, tempfile::TempDir) {
     (
         Arc::new(oxy_workspace_runtime::project_ctx::OxyProjectContext::new(
             manager,
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
         )),
         root,
     )

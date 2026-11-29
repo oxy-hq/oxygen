@@ -225,7 +225,15 @@ pub(super) async fn worker_context_without_working_copy(
         .build()
         .await
         .expect("workspace manager");
-    (OxyProjectContext::new(wm), absent)
+    (
+        OxyProjectContext::new(
+            wm,
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        ),
+        absent,
+    )
 }
 
 /// The workspace's promoted revision, read the way the middleware reads it.

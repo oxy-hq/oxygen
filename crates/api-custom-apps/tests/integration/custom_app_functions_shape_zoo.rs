@@ -147,10 +147,15 @@ async fn load_warehouse_zoo(root: &Path, database: &str, engine: Engine, zoo: &L
         .build()
         .await
         .expect("workspace manager");
-    let connector = OxyProjectContext::new(manager)
-        .build_connector_for(database)
-        .await
-        .expect("connector");
+    let connector = OxyProjectContext::new(
+        manager,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
+    .build_connector_for(database)
+    .await
+    .expect("connector");
     fill_zoo(&*connector, engine, zoo).await;
 }
 

@@ -124,8 +124,9 @@ impl NoteModel for WorkspaceModel {
 pub async fn of_workspace(
     db: &DatabaseConnection,
     workspace_id: Uuid,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<WorkspaceModel, String> {
-    let ctx = oxy_workspace_runtime::driver_ctx::build_workspace_ctx(workspace_id, db)
+    let ctx = oxy_workspace_runtime::driver_ctx::build_workspace_ctx(workspace_id, db, host)
         .await
         .ok_or_else(|| "the app's workspace could not be loaded to read its model".to_string())?;
     let completer = agentic_pipeline::prepare_one_shot(&*ctx, None, AGENT_NAME)

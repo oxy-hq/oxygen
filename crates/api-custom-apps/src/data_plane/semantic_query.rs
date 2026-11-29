@@ -268,7 +268,7 @@ pub async fn run_semantic_query(
 
     // 4. Build workspace context — needed for the semantic scan path
     //    and the database connector.
-    let proj_ctx = match ctx.build_project_context().await {
+    let proj_ctx = match ctx.build_project_context(&app_state).await {
         Ok(ctx) => ctx,
         Err(resp) => return resp,
     };

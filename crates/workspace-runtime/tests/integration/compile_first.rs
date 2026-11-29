@@ -47,6 +47,7 @@ struct Fx {
     db: DatabaseConnection,
     ws: Uuid,
     github: MockServer,
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 impl Fx {
@@ -62,7 +63,15 @@ impl Fx {
         }
         oxy_app_core::pods::role_manifest::init_process_role_from_env();
         let ws = seed_workspace(&db, None).await;
-        Self { db, ws, github }
+        let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        );
+        Self {
+            db,
+            ws,
+            github,
+            host,
+        }
     }
 
     async fn github_has_the_branch(&self) {
@@ -240,7 +249,7 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
         .await
         .expect("a manager");
     let ctx: Arc<dyn PlatformContext> =
-        Arc::new(OxyProjectContext::new(manager).with_db(Arc::new(fx.db.clone())));
+        Arc::new(OxyProjectContext::new(manager, &fx.host).with_db(Arc::new(fx.db.clone())));
 
     let state = Arc::new(RuntimeState::new());
     let resolver = super::compile_from_git::preview_resolver(&fx.db);

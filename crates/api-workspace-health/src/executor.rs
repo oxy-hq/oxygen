@@ -24,6 +24,8 @@ pub const HEALTH_EVAL_KIND: &str = "health_eval_workspace";
 
 pub struct HealthEvalTaskExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the eval's workspace context is built with (depth E3).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 #[async_trait]
@@ -55,10 +57,10 @@ impl TaskExecutor for HealthEvalTaskExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
-        let db = self.db.clone();
+        let deps = (self.db.clone(), self.host.clone());
 
         tokio::spawn(async move {
-            run_health_eval_task(db, workspace_id, force_smoke, event_tx, outcome_tx).await;
+            run_health_eval_task(deps, workspace_id, force_smoke, event_tx, outcome_tx).await;
         });
 
         Ok(ExecutingTask {
@@ -71,7 +73,10 @@ impl TaskExecutor for HealthEvalTaskExecutor {
 }
 
 async fn run_health_eval_task(
-    db: DatabaseConnection,
+    (db, host): (
+        DatabaseConnection,
+        oxy_workspace_runtime::runtime_host::RuntimeHost,
+    ),
     workspace_id: uuid::Uuid,
     force_smoke: bool,
     event_tx: mpsc::Sender<(String, serde_json::Value)>,
@@ -86,9 +91,10 @@ async fn run_health_eval_task(
     // Guard against a panic inside the eval: if the future unwinds we still owe
     // the runtime a terminal outcome, otherwise dropping `outcome_tx` with
     // nothing sent leaves the run stuck `running` forever with no terminal event.
-    let result = std::panic::AssertUnwindSafe(run_eval_pass_single(&db, workspace_id, force_smoke))
-        .catch_unwind()
-        .await;
+    let result =
+        std::panic::AssertUnwindSafe(run_eval_pass_single(&db, workspace_id, force_smoke, &host))
+            .catch_unwind()
+            .await;
     let outcome = match result {
         Ok(Ok(summary)) => TaskOutcome::Done {
             answer: summary,
@@ -141,7 +147,12 @@ mod tests {
             eprintln!("{SKIP_MSG}");
             return;
         };
-        let exec = HealthEvalTaskExecutor { db };
+        let exec = HealthEvalTaskExecutor {
+            db,
+            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
                 kind: "preagg_cycle".into(),
@@ -161,7 +172,12 @@ mod tests {
             eprintln!("{SKIP_MSG}");
             return;
         };
-        let exec = HealthEvalTaskExecutor { db };
+        let exec = HealthEvalTaskExecutor {
+            db,
+            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
                 kind: HEALTH_EVAL_KIND.into(),
@@ -181,7 +197,12 @@ mod tests {
             eprintln!("{SKIP_MSG}");
             return;
         };
-        let exec = HealthEvalTaskExecutor { db };
+        let exec = HealthEvalTaskExecutor {
+            db,
+            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        };
         let err = match exec
             .execute(assignment(TaskSpec::Agent {
                 agent_id: "a".into(),

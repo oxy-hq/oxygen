@@ -82,15 +82,24 @@ pub struct ExperimentEstimateExecutor {
     pub db: DatabaseConnection,
     pub panels: Arc<dyn PanelSource>,
     pub settings: EstimateSettings,
+    /// The compile ports a retrospective run's group pin asks through.
+    pub compile: oxy_workspace_runtime::runtime_host::CompileHost,
 }
 
 impl ExperimentEstimateExecutor {
     /// The production wiring: panels come from the workspace's warehouse (PR 3's source).
-    pub fn warehouse(db: DatabaseConnection) -> Self {
+    pub fn warehouse(
+        db: DatabaseConnection,
+        compile: oxy_workspace_runtime::runtime_host::CompileHost,
+    ) -> Self {
         Self {
-            panels: Arc::new(WorkspacePanelSource { db: db.clone() }),
+            panels: Arc::new(WorkspacePanelSource {
+                db: db.clone(),
+                compile: compile.clone(),
+            }),
             db,
             settings: EstimateSettings::default(),
+            compile,
         }
     }
 }
@@ -118,15 +127,17 @@ impl TaskExecutor for ExperimentEstimateExecutor {
         let (event_tx, event_rx) = mpsc::channel(8);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let (db, panels, settings) = (self.db.clone(), Arc::clone(&self.panels), self.settings);
+        let compile = self.compile.clone();
         tokio::spawn(async move {
             let _events = event_tx; // no progress events; held open until the outcome
-            let outcome = match estimate_run(&db, panels.as_ref(), settings, payload.run_id).await {
-                Ok(answer) => TaskOutcome::Done {
-                    answer,
-                    metadata: None,
-                },
-                Err(e) => TaskOutcome::Failed(e),
-            };
+            let outcome =
+                match estimate_run(&db, panels.as_ref(), settings, payload.run_id, compile).await {
+                    Ok(answer) => TaskOutcome::Done {
+                        answer,
+                        metadata: None,
+                    },
+                    Err(e) => TaskOutcome::Failed(e),
+                };
             let _ = outcome_tx.send(outcome).await;
         });
         Ok(ExecutingTask {
@@ -272,6 +283,7 @@ async fn estimate_run(
     panels: &dyn PanelSource,
     settings: EstimateSettings,
     run_id: Uuid,
+    compile: oxy_workspace_runtime::runtime_host::CompileHost,
 ) -> Result<String, String> {
     let run = runs::run_by_id(db, run_id)
         .await
@@ -293,7 +305,7 @@ async fn estimate_run(
         })?;
     let aborted = matches!(state, RunState::Aborted);
     // A retrospective run was never checked: pin it here, from the design's pre window.
-    let run = retro::pin_retrospective(db, panels, run).await?;
+    let run = retro::pin_retrospective(db, panels, run, compile).await?;
     let inputs = store::load_inputs(db, &run, aborted).await?;
     let seed = estimate_seed(&inputs.config, &inputs.design_ref)?;
     let seeds = derive_seeds(seed);

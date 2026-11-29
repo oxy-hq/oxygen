@@ -248,6 +248,9 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
     let executor = PreviewAirwaySampleExecutor {
         db: fx.db.clone(),
         airhouse: Arc::new(DuckDbAirhouse::old(conn).unwrap()),
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     };
     let started = executor
         .execute(TaskAssignment {

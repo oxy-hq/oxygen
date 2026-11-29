@@ -67,6 +67,14 @@ pub struct AppState {
     pub compile_host: oxy_compile::CompileHost,
 }
 
+/// The compile ports for an extractor that takes them from router state
+/// (`oxy_workspace_runtime::request::host_state::ScanInputs`).
+impl axum::extract::FromRef<AppState> for oxy_compile::CompileHost {
+    fn from_ref(state: &AppState) -> Self {
+        state.compile_host.clone()
+    }
+}
+
 impl AppState {
     /// The observability store, resolved per call: the boot-time snapshot if it
     /// was set, otherwise whatever the global holds now. The fallback is what

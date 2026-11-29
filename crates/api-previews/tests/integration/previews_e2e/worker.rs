@@ -39,7 +39,15 @@ async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<dyn PlatformContext> {
         .build()
         .await
         .expect("base manager");
-    Arc::new(OxyProjectContext::new(manager).with_db(Arc::new(fx.db.clone())))
+    Arc::new(
+        OxyProjectContext::new(
+            manager,
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        )
+        .with_db(Arc::new(fx.db.clone())),
+    )
 }
 
 pub(super) async fn start(fx: &Fx) -> Worker {
@@ -50,6 +58,9 @@ pub(super) async fn start(fx: &Fx) -> Worker {
     let resolver = PreviewRunResolver::shared(
         &db,
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     );
     let mut registry = CustomTaskRegistry::new();
     registry.register(

@@ -9,8 +9,19 @@ use axum::body::Bytes;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
 use hmac::{Hmac, KeyInit, Mac};
+use oxy_api_slack::events::execution::SlackRunHost;
 use oxy_api_slack::webhooks::events::handle_events;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+
+/// A run host with no rollup cache over the compile runtime's lazy compile.
+fn run_host() -> SlackRunHost {
+    SlackRunHost {
+        preagg: PreaggCacheCtx::default(),
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    }
+}
 use sha2::Sha256;
 use tokio::sync::Mutex;
 
@@ -72,7 +83,7 @@ async fn url_verification_echoes_challenge() {
     let sig = sign_body(TEST_SIGNING_SECRET, ts, body);
     let headers = build_headers(ts, &sig);
 
-    let response = handle_events(headers, PreaggCacheCtx::default(), Bytes::from_static(body))
+    let response = handle_events(headers, run_host(), Bytes::from_static(body))
         .await
         .into_response();
 
@@ -111,13 +122,9 @@ async fn unknown_team_id_drops_silently() {
     let sig = sign_body(TEST_SIGNING_SECRET, ts, body);
     let headers = build_headers(ts, &sig);
 
-    let response = handle_events(
-        headers,
-        PreaggCacheCtx::default(),
-        Bytes::copy_from_slice(body),
-    )
-    .await
-    .into_response();
+    let response = handle_events(headers, run_host(), Bytes::copy_from_slice(body))
+        .await
+        .into_response();
 
     // Must be 200 — we don't 4xx unknown teams (Slack would retry forever).
     assert_eq!(response.status(), StatusCode::OK);
@@ -139,7 +146,7 @@ async fn bad_signature_rejected() {
         "v0=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
     );
 
-    let response = handle_events(headers, PreaggCacheCtx::default(), Bytes::from_static(body))
+    let response = handle_events(headers, run_host(), Bytes::from_static(body))
         .await
         .into_response();
 

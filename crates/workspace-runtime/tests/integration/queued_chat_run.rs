@@ -46,6 +46,14 @@ use crate::common::{Schema, fresh_db};
 
 const AGENT: &str = "sales";
 
+/// The host ports every context and resolver here is built with.
+static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host::RuntimeHost> =
+    std::sync::LazyLock::new(|| {
+        oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        )
+    });
+
 struct Fixture {
     db: DatabaseConnection,
     workspace_id: Uuid,
@@ -136,7 +144,12 @@ async fn queued_chat(f: &Fixture, who: Option<&Requester>) -> String {
 }
 
 fn executor(db: &DatabaseConnection) -> ChatRunExecutor {
-    ChatRunExecutor { db: db.clone() }
+    ChatRunExecutor {
+        db: db.clone(),
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    }
 }
 
 /// Hand `run_id`'s claim to the executor, as a worker that claimed it would.
@@ -189,7 +202,9 @@ async fn a_queued_chat_is_prepared_as_its_requester_at_the_recorded_role() {
         let run_id = queued_chat(&f, Some(&requester(&f, recorded))).await;
         let run = crud::get_run(&f.db, &run_id).await.unwrap().unwrap();
 
-        let prepared = prepare(&f.db, &run).await.expect("the requester's context");
+        let prepared = prepare(&f.db, &run, &HOST)
+            .await
+            .expect("the requester's context");
 
         assert_eq!(prepared.context.subject(), Some(f.user_id), "{recorded:?}");
         assert_eq!(prepared.context.role(), expected, "{recorded:?}");
@@ -297,6 +312,7 @@ async fn a_latency_pass_drives_a_queued_chat_to_a_terminal_event() {
             db,
             f.workspace_id,
             &requester(&f, None),
+            &HOST,
         )
         .await
         .expect("a workspace context"),
@@ -311,6 +327,7 @@ async fn a_latency_pass_drives_a_queued_chat_to_a_terminal_event() {
             Arc::new(CallerRunResolver::new(
                 db.clone(),
                 Arc::new(IdentityResolver),
+                &HOST,
             )),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
@@ -346,12 +363,13 @@ async fn a_latency_pass_drives_a_queued_chat_to_a_terminal_event() {
 #[tokio::test(flavor = "multi_thread")]
 async fn recovery_drives_a_run_that_records_its_requester_as_them() {
     let f = fixture().await;
-    let resolver = CallerRunResolver::new(f.db.clone(), Arc::new(IdentityResolver));
+    let resolver = CallerRunResolver::new(f.db.clone(), Arc::new(IdentityResolver), &HOST);
     let base: Arc<dyn PlatformContext> = Arc::new(
         oxy_workspace_runtime::queued_analytics::requester::requester_context(
             &f.db,
             f.workspace_id,
             &requester(&f, None),
+            &HOST,
         )
         .await
         .expect("a workspace context"),
@@ -452,6 +470,7 @@ async fn only_a_plain_chat_with_a_requester_is_started_on_the_queue() {
             &f.db,
             f.workspace_id,
             &requester(&f, Some("member")),
+            &HOST,
         )
         .await
         .expect("a member's context")
@@ -500,6 +519,7 @@ async fn a_queued_chat_start_is_driven_by_whichever_driver_claims_it() {
             db,
             f.workspace_id,
             &who,
+            &HOST,
         )
         .await
         .expect("a member's context"),
@@ -549,6 +569,7 @@ async fn a_queued_chat_start_is_driven_by_whichever_driver_claims_it() {
             Arc::new(CallerRunResolver::new(
                 db.clone(),
                 Arc::new(IdentityResolver),
+                &HOST,
             )),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
@@ -603,6 +624,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
             db,
             f.workspace_id,
             &who,
+            &HOST,
         )
         .await
         .expect("a member's context"),
@@ -672,6 +694,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
             Arc::new(CallerRunResolver::new(
                 db.clone(),
                 Arc::new(IdentityResolver),
+                &HOST,
             )),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
@@ -718,6 +741,7 @@ async fn workflow_app(
             &f.db,
             f.workspace_id,
             &requester(f, Some("member")),
+            &HOST,
         )
         .await
         .expect("a member's context"),
@@ -783,6 +807,7 @@ async fn only_a_workflow_started_for_a_requester_off_any_branch_is_queued() {
         &f.db,
         f.workspace_id,
         &requester(&f, Some("member")),
+        &HOST,
     )
     .await
     .expect("a member's context");

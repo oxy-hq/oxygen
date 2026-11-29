@@ -294,7 +294,7 @@ pub async fn start_automation_run(
     };
     let db = agentic_state.db.clone();
 
-    let proj_ctx = match gates_ctx.build_project_context().await {
+    let proj_ctx = match gates_ctx.build_project_context(&app_state).await {
         Ok(c) => c,
         Err(resp) => return resp,
     };

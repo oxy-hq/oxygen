@@ -17,7 +17,7 @@ use oxy_metric_monitoring::metric_tree_projection_run::{
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::{baseline_scope_core, load_layer_at, resolve_scan};
 use oxy_workspace_runtime::monitor_timezone::monitor_timezone_of;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
+use oxy_workspace_runtime::request::host_state::ScanInputs;
 
 // The projection itself (`run_projection`, its error and outcome) lives in
 // `oxy-metric-monitoring` beside the pure half — wire shapes, validation,
@@ -46,7 +46,7 @@ fn projection_error(err: ProjectionError) -> MetricTreeError {
 /// `POST .../semantic/metric-tree/projection` — history and forward curve for
 /// the levers and everything downstream of them.
 pub async fn post_projection(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -54,7 +54,7 @@ pub async fn post_projection(
 ) -> Result<Json<ProjectionResponse>, MetricTreeError> {
     // The scan source owns a materialised tempdir; hold it until the
     // projection has finished every read of `scan_path`.
-    let source = resolve_scan(&workspace_manager).await?;
+    let source = resolve_scan(&workspace_manager, &compile).await?;
     let layer = load_layer_at(&source.scan)?;
     // One read of `.monitor.yml`, compiled row first, for BOTH things the
     // projection takes from it: the file-level `timezone` the query buckets in

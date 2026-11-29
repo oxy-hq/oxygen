@@ -132,6 +132,7 @@ impl PreviewPlatformContext {
         db: &DatabaseConnection,
         row: &entity::workspace_preview_runs::Model,
         airhouse: Arc<dyn PreviewAirhousePorts>,
+        host: &crate::runtime_host::RuntimeHost,
     ) -> Result<Self, PreviewError> {
         let withheld = secrets::production_token_vars(db, row.workspace_id, row.revision_id)
             .await
@@ -141,7 +142,7 @@ impl PreviewPlatformContext {
         let airhouse = PreviewAirhouse::open(db, row, airhouse).await?;
         let sample = SampleSide::for_row(db, row, ports.as_ref()).await?;
         Ok(Self::from_parts(
-            OxyProjectContext::new(manager),
+            OxyProjectContext::new(manager, host),
             PreviewScope {
                 run_id: row.run_id.clone(),
                 preview_key: row.preview_key.clone(),

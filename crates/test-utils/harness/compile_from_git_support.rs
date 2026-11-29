@@ -35,7 +35,13 @@ pub(crate) use unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse;
 pub(crate) fn preview_resolver(
     db: &DatabaseConnection,
 ) -> Arc<dyn agentic_pipeline::platform::RunPlatformResolver> {
-    PreviewRunResolver::shared(db, UnconfiguredPreviewAirhouse::shared())
+    PreviewRunResolver::shared(
+        db,
+        UnconfiguredPreviewAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
 }
 
 pub(crate) const CONFIG: &str = "databases: []\nmodels: []\n";
@@ -136,7 +142,10 @@ pub(crate) async fn bound_platform(
         .build()
         .await
         .expect("bound manager");
-    let ctx = OxyProjectContext::new(manager).with_db(Arc::new(db.clone()));
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    );
+    let ctx = OxyProjectContext::new(manager, &host).with_db(Arc::new(db.clone()));
     (root, Arc::new(ctx))
 }
 

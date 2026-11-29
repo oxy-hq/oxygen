@@ -215,7 +215,12 @@ async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bo
         format!("databases:\n{databases}models: []\n"),
     )
     .expect("write config.yml");
-    let project = Arc::new(OxyProjectContext::new(manager(root.path()).await));
+    let project = Arc::new(OxyProjectContext::new(
+        manager(root.path()).await,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    ));
     let host = ProjectFunctionHost::new(
         project.clone() as Arc<dyn FunctionProjectContext>,
         Arc::new(NoQueries),

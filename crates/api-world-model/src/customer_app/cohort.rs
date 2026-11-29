@@ -167,7 +167,7 @@ pub async fn post_cohort(
     body: axum::body::Bytes,
 ) -> Response {
     // Gate before the cache read so a cached hit cannot bypass authorization.
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id).await {
+    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };

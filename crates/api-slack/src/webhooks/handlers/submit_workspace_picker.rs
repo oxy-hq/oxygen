@@ -1,6 +1,7 @@
 use base64::Engine;
 
 use crate::client::SlackClient;
+use crate::events::execution::SlackRunHost;
 use crate::events::execution::{SlackRunRequest, run_for_slack};
 use crate::resolution::user::{ResolvedUser, resolve as resolve_user};
 use crate::resolution::workspace_agent::pick_default_agent_path;
@@ -8,7 +9,6 @@ use crate::services::channel_defaults::{ChannelDefaultsService, UpsertChannelDef
 use crate::types::{InteractivityAction, InteractivityPayload};
 use crate::webhooks::handlers::pick_workspace::extract_channel_and_thread;
 use crate::webhooks::tenant_resolver;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
@@ -25,7 +25,7 @@ pub async fn handle(
     // The node's Layer-1 pre-aggregation cache for the run this dispatches. A
     // default carries no cache, so the agent's semantic queries compile to
     // warehouse SQL — the right answer, just without the rollup shortcut.
-    preagg: &PreaggCacheCtx,
+    preagg: &SlackRunHost,
 ) -> Result<(), OxyError> {
     // 1. Decode the original question from action.value.
     let encoded_q = action.value.as_deref().unwrap_or_default();

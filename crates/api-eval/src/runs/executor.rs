@@ -38,8 +38,11 @@ pub const EVAL_RUN_KIND: &str = "eval_run";
 /// The run row's `source_type`, which `GET …/evals/runs/{id}` filters on.
 pub const EVAL_RUN_SOURCE: &str = "eval_run";
 
+#[derive(Clone)]
 pub struct EvalRunExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the eval's context is built with (`TaskDeps::compile_host`).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
     /// The draining node's Layer-1 pre-aggregation cache (`TaskDeps::preagg`).
     /// The default (no cache) compiles every query to warehouse SQL.
     pub preagg: PreaggCacheCtx,
@@ -63,12 +66,11 @@ impl TaskExecutor for EvalRunExecutor {
         let (_event_tx, event_rx) = mpsc::channel(4);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
-        let db = self.db.clone();
-        let preagg = self.preagg.clone();
+        let exec = self.clone();
         let watch = cancel.clone();
         tokio::spawn(async move {
             let outcome = tokio::select! {
-                outcome = guarded(db, preagg, payload) => outcome,
+                outcome = guarded(exec, payload) => outcome,
                 () = watch.cancelled() => TaskOutcome::Cancelled,
             };
             let _ = outcome_tx.send(outcome).await;
@@ -84,13 +86,9 @@ impl TaskExecutor for EvalRunExecutor {
 
 /// A terminal outcome whatever happens: a panic inside the engine would
 /// otherwise drop the sender with nothing sent and leave the run `running`.
-async fn guarded(
-    db: DatabaseConnection,
-    preagg: PreaggCacheCtx,
-    payload: EvalRunPayload,
-) -> TaskOutcome {
+async fn guarded(exec: EvalRunExecutor, payload: EvalRunPayload) -> TaskOutcome {
     let workspace_id = payload.workspace_id;
-    match std::panic::AssertUnwindSafe(run_queued(&db, &preagg, payload))
+    match std::panic::AssertUnwindSafe(run_queued(&exec, payload))
         .catch_unwind()
         .await
     {
@@ -113,12 +111,8 @@ async fn guarded(
 
 /// Run every test file of the payload, in order, and render the results
 /// document `oxy test` wrote for the same files.
-async fn run_queued(
-    db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
-    payload: EvalRunPayload,
-) -> Result<String, String> {
-    let ctx = project_for(db, preagg, &payload).await?;
+async fn run_queued(exec: &EvalRunExecutor, payload: EvalRunPayload) -> Result<String, String> {
+    let ctx = project_for(exec, &payload).await?;
     let mut all = Vec::new();
     for file in &payload.test_files {
         all.extend(
@@ -133,11 +127,10 @@ async fn run_queued(
 /// The workspace's context over the promoted revision, as the caller, with the
 /// rollups a served chat would read.
 async fn project_for(
-    db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    exec: &EvalRunExecutor,
     payload: &EvalRunPayload,
 ) -> Result<Arc<OxyProjectContext>, String> {
-    let ctx = build_eval_workspace_ctx(payload.workspace_id, db, preagg)
+    let ctx = build_eval_workspace_ctx(payload.workspace_id, &exec.db, &exec.preagg, &exec.host)
         .await
         .ok_or_else(|| format!("workspace {} could not be loaded", payload.workspace_id))?;
     // Freshly built, so this is the only handle; stamping the identity needs
@@ -232,6 +225,9 @@ mod tests {
     fn executor() -> EvalRunExecutor {
         EvalRunExecutor {
             db: DatabaseConnection::default(),
+            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
             preagg: PreaggCacheCtx::default(),
         }
     }

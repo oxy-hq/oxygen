@@ -9,8 +9,10 @@ use std::sync::Arc;
 
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 
+use super::DriverEnv;
 use crate::project_ctx::OxyProjectContext;
 use crate::project_ctx::revision_rebuild::RevisionRebuilder;
+use crate::runtime_host::RuntimeHost;
 use crate::workspace_cache::WorkspaceContextCache;
 
 /// The background driver's context for a workspace, through `cache` — the one
@@ -32,18 +34,20 @@ pub async fn worker_project_ctx(
     workspace_id: uuid::Uuid,
     path: &str,
     promoted: Option<uuid::Uuid>,
-    db: &sea_orm::DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    env: DriverEnv<'_>,
 ) -> Option<Arc<OxyProjectContext>> {
+    let DriverEnv { db, preagg, host } = env;
     cache
         .get_or_build_tagged(workspace_id, promoted, || async {
-            let ctx = super::build_cloud_project_ctx_inner(workspace_id, path, db, preagg).await?;
+            let ctx =
+                super::build_cloud_project_ctx_inner(workspace_id, path, db, preagg, host).await?;
             let rebuilder = Arc::new(WorkerRevisionRebuilder {
                 cache: Arc::downgrade(cache),
                 workspace_id,
                 path: path.to_string(),
                 db: db.clone(),
                 preagg: preagg.clone(),
+                host: host.clone(),
             });
             Some(Arc::new(ctx.with_revision_rebuilder(rebuilder)))
         })
@@ -61,6 +65,7 @@ struct WorkerRevisionRebuilder {
     path: String,
     db: sea_orm::DatabaseConnection,
     preagg: PreaggCacheCtx,
+    host: RuntimeHost,
 }
 
 #[async_trait::async_trait]
@@ -95,8 +100,11 @@ impl RevisionRebuilder for WorkerRevisionRebuilder {
             self.workspace_id,
             &self.path,
             row.current_revision_id,
-            &self.db,
-            &self.preagg,
+            DriverEnv {
+                db: &self.db,
+                preagg: &self.preagg,
+                host: &self.host,
+            },
         )
         .await
     }

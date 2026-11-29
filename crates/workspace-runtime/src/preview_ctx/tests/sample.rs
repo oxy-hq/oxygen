@@ -132,9 +132,10 @@ async fn a_sample_lands_in_its_own_schemas_registered_first() {
     };
     let row = sample_row(&db).await;
     let ports = airhouse(PipelineWriter::Dsn(DSN.into()));
-    let ctx = PreviewPlatformContext::new_with(&db, &row, ports.clone())
-        .await
-        .expect("platform");
+    let ctx =
+        PreviewPlatformContext::new_with(&db, &row, ports.clone(), &crate::test_support::host())
+            .await
+            .expect("platform");
 
     let resolved = ctx
         .resolve_pipeline_destination("airhouse", "quickbooks")
@@ -188,7 +189,7 @@ async fn no_scoped_writer_refuses_the_sample_and_registers_nothing() {
     let ports = airhouse(PipelineWriter::Unavailable(
         "stand-in for airhouse 0.1.48".into(),
     ));
-    let ctx = PreviewPlatformContext::new_with(&db, &row, ports)
+    let ctx = PreviewPlatformContext::new_with(&db, &row, ports, &crate::test_support::host())
         .await
         .expect("platform");
     assert!(
@@ -216,9 +217,10 @@ async fn only_a_samples_platform_resolves_a_destination() {
     let mut row = sample_row(&db).await;
     row.kind = "procedure".into();
     let ports = airhouse(PipelineWriter::Dsn(DSN.into()));
-    let ctx = PreviewPlatformContext::new_with(&db, &row, ports.clone())
-        .await
-        .expect("platform");
+    let ctx =
+        PreviewPlatformContext::new_with(&db, &row, ports.clone(), &crate::test_support::host())
+            .await
+            .expect("platform");
     assert!(ctx.sample().is_none());
     assert!(
         ctx.resolve_pipeline_destination("airhouse", "quickbooks")

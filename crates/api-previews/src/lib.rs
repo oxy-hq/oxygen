@@ -206,6 +206,9 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(sample::PreviewAirwaySampleExecutor::airhouse(
                     deps.db.clone(),
+                    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                        deps.compile_host.clone(),
+                    ),
                 ))
             },
         },

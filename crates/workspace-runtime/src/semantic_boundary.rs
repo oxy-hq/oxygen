@@ -101,13 +101,16 @@ impl SemanticBoundary {
 /// `503 + X-Oxy-Needs-Recompile` contract as `semantic_query.rs` (and
 /// enqueues a lazy recompile) so the SDK's retry path kicks in rather than
 /// the handler compiling against an empty directory.
-pub async fn open_semantic_boundary(caller: GatedCaller<'_>) -> Result<SemanticBoundary, Response> {
+pub async fn open_semantic_boundary(
+    caller: GatedCaller<'_>,
+    host: &crate::runtime_host::RuntimeHost,
+) -> Result<SemanticBoundary, Response> {
     let project_id = caller.project_id();
 
     // 1. The gates (auth → origin → workspace → org membership) ran in the
     //    surface; `caller` is their answer.
     // 2. Per-request project context (WorkspaceManager + subject).
-    let proj_ctx = caller.build_project_context().await?;
+    let proj_ctx = caller.build_project_context(host).await?;
 
     // 3. Resolve the scan directory.
     let materialised = match scan_dir(&proj_ctx.workspace_manager().config_manager).await {
@@ -133,8 +136,7 @@ pub async fn open_semantic_boundary(caller: GatedCaller<'_>) -> Result<SemanticB
             // diskless and fell straight through.
             if !proj_ctx.workspace_manager().config_manager.can_read_disk() {
                 if let Ok(db) = oxy::database::client::establish_connection().await {
-                    oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(&db, project_id)
-                        .await;
+                    host.request_lazy_compile(&db, project_id).await;
                 }
                 let mut response = err_with_code(
                     StatusCode::SERVICE_UNAVAILABLE,

@@ -47,6 +47,7 @@ fn gate_error_response(e: &oxy_custom_apps::gate::GateError) -> Response {
 pub async fn enter_semantic_boundary(
     headers: &HeaderMap,
     project_id: Uuid,
+    state: &oxy_app_core::AppState,
 ) -> Result<(CustomAppContext, SemanticBoundary), Response> {
     // 1. Shared gates (auth → origin → workspace → org membership).
     let app = oxy_custom_apps::gate::check_custom_app_gates(
@@ -59,7 +60,8 @@ pub async fn enter_semantic_boundary(
     // 2. The project context and the scan, at the gate's caller and pin.
     //    `gated()` is the one place the gate's answer is built (it carries the
     //    staging pin that picks the result-cache partition).
-    let boundary = open_semantic_boundary(app.gated()).await?;
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(state.compile_host.clone());
+    let boundary = open_semantic_boundary(app.gated(), &host).await?;
     Ok((app, boundary))
 }
 

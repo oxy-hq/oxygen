@@ -50,7 +50,12 @@ pub(super) async fn host(
         .build()
         .await
         .expect("workspace manager");
-    let project = Arc::new(OxyProjectContext::new(manager));
+    let project = Arc::new(OxyProjectContext::new(
+        manager,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    ));
     into_arc(ProjectFunctionHost::new(
         project as Arc<dyn FunctionProjectContext>,
         Arc::new(NoQueries),

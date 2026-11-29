@@ -169,7 +169,7 @@ pub(super) async fn offline_ctx(withheld: HashSet<String>) -> PreviewPlatformCon
         airway_steps: AirwayStepMode::Hold,
     };
     PreviewPlatformContext::from_parts(
-        crate::project_ctx::OxyProjectContext::new(manager),
+        crate::project_ctx::OxyProjectContext::new(manager, &crate::test_support::host()),
         scope,
         withheld,
     )

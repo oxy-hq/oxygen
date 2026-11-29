@@ -52,7 +52,7 @@ pub struct LiveReconcileRunner {
     /// Central Postgres handle, needed to build the per-workspace semantic
     /// context that runs a semantic operand. `None` (e.g. in unit tests) leaves
     /// the measure unwired — such operands surface as an error.
-    db: Option<DatabaseConnection>,
+    db: Option<(DatabaseConnection, crate::RuntimeHost)>,
 }
 
 /// An external operand awaiting a fetch, tagged by its slot and carrying the
@@ -117,8 +117,8 @@ impl LiveReconcileRunner {
 
     /// Attach the DB handle so semantic/SQL operands can execute (the sweep
     /// builds a workspace-scoped semantic context from it).
-    pub fn with_db(mut self, db: DatabaseConnection) -> Self {
-        self.db = Some(db);
+    pub fn with_db(mut self, db: DatabaseConnection, host: crate::RuntimeHost) -> Self {
+        self.db = Some((db, host));
         self
     }
 
@@ -550,11 +550,11 @@ impl LiveReconcileRunner {
         sql: &str,
         period: &ResolvedWindow,
     ) -> Result<f64, String> {
-        let db = self
+        let (db, host) = self
             .db
             .as_ref()
             .ok_or_else(|| "no workspace context".to_string())?;
-        let ctx = build_workspace_ctx(workspace_id, db)
+        let ctx = build_workspace_ctx(workspace_id, db, host)
             .await
             .ok_or_else(|| "no workspace context".to_string())?;
         // Use the general, all-warehouse connector builder (the same path the
@@ -594,11 +594,11 @@ impl LiveReconcileRunner {
         period: &ResolvedWindow,
         keys: &[String],
     ) -> Result<Vec<(Vec<String>, f64)>, String> {
-        let db = self
+        let (db, host) = self
             .db
             .as_ref()
             .ok_or_else(|| "no workspace context".to_string())?;
-        let ctx = build_workspace_ctx(workspace_id, db)
+        let ctx = build_workspace_ctx(workspace_id, db, host)
             .await
             .ok_or_else(|| "no workspace context".to_string())?;
         let connector = ctx
@@ -641,10 +641,10 @@ impl ReconcileRunner for LiveReconcileRunner {
         // One context for the whole pass, so the config, the measure runner and
         // the toast bindings all describe the same revision. Building it per
         // helper let a compile landing mid-run split a verdict across two.
-        let Some(db) = self.db.as_ref() else {
+        let Some((db, host)) = self.db.as_ref() else {
             return Vec::new();
         };
-        let Some(ctx) = build_workspace_ctx(workspace_id, db).await else {
+        let Some(ctx) = build_workspace_ctx(workspace_id, db, host).await else {
             return Vec::new();
         };
 

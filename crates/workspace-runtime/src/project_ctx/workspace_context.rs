@@ -299,7 +299,10 @@ impl WorkspaceHost for OxyProjectContext {
             );
             return false;
         }
-        oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(db, workspace_id).await;
+        self.host
+            .compile()
+            .request_lazy_compile(db, workspace_id)
+            .await;
         true
     }
 
@@ -494,5 +497,12 @@ impl WorkspaceHost for OxyProjectContext {
                 })
             }
         }
+    }
+}
+
+impl OxyProjectContext {
+    /// The host ports this context was built with (depth E3).
+    pub fn runtime_host(&self) -> &crate::runtime_host::RuntimeHost {
+        &self.host
     }
 }

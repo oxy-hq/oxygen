@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use agentic_connector::{ConnectorError, DatabaseConnector};
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use indexmap::IndexMap;
@@ -35,6 +35,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
+
+use oxy_app_core::AppState;
 
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
@@ -137,6 +139,7 @@ pub struct QueryResponse {
 )]
 #[instrument(skip_all, fields(project_id = %project_id))]
 pub async fn run_query(
+    State(app_state): State<AppState>,
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
@@ -163,7 +166,7 @@ pub async fn run_query(
     }
 
     // ── 3. Build workspace context ────────────────────────────────────────
-    let proj_ctx = match ctx.build_project_context().await {
+    let proj_ctx = match ctx.build_project_context(&app_state).await {
         Ok(ctx) => ctx,
         Err(resp) => return resp,
     };
@@ -441,8 +444,14 @@ impl FunctionQueryExecutor for DataPlaneQueryExecutor {
         role: Option<entity::workspace_members::WorkspaceRole>,
     ) -> Result<Arc<dyn FunctionProjectContext>, ()> {
         // The row the caller already read stands in for the revision lookup.
+        // A unit executor holds no state, so it names the compile runtime's
+        // lazy compile itself: this crate already depends on it, and it is the
+        // one implementation `oxy-server` wires everywhere else (depth E3).
+        let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        );
         oxy_workspace_runtime::custom_apps_gates::build_project_context_with_fresh_workspace(
-            workspace, user_id, project_id, role,
+            workspace, user_id, project_id, role, &host,
         )
         .await
         .map(|ctx| Arc::new(ctx) as Arc<dyn FunctionProjectContext>)

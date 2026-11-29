@@ -36,7 +36,7 @@ const SURFACES: &[&str] = &[
     "../api-custom-apps/src/custom_apps_gates.rs",
     "../api-world-model/src/customer_app/mod.rs",
 ];
-const SURFACE_CALL: &str = "open_semantic_boundary(app.gated())";
+const SURFACE_CALL: &str = "open_semantic_boundary(app.gated(), &host)";
 const BOUNDARY_CALL: &str = "open_semantic_boundary(";
 /// What each surface wrapper runs before [`SURFACE_CALL`].
 const GATE_CALL: &str = "check_custom_app_gates(";

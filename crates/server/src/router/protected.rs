@@ -82,7 +82,10 @@ pub(super) fn build_protected_routes(
         .map_router(|r| {
             r.layer(middleware::from_fn(workspace_subscription_guard_middleware))
                 .layer(middleware::from_fn_with_state(
-                    app_state,
+                    oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                        app_state,
+                        crate::runtime_host::runtime_host(),
+                    ),
                     workspace_middleware,
                 ))
         });
@@ -299,7 +302,10 @@ pub(super) fn build_external_api_router(
         ServeMode::Cloud => curated
             .layer(middleware::from_fn(workspace_subscription_guard_middleware))
             .layer(middleware::from_fn_with_state(
-                app_state.clone(),
+                oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                    app_state.clone(),
+                    crate::runtime_host::runtime_host(),
+                ),
                 workspace_middleware,
             )),
         ServeMode::Local => curated.route_layer(middleware::from_fn_with_state(

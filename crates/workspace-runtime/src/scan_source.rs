@@ -13,10 +13,10 @@
 //! `agentic_wiring::scan_source` until 2026-11-22 (re-exported there). With
 //! it, the `{ message }` envelope the semantic routes answer a refusal in.
 //!
-//! Not a domain crate: both resolvers enqueue a compile on a miss
-//! (`oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile`, which
-//! reaches the compile self-heal and the reconcile check), so it sits in the
-//! workspace runtime, above the compile runtime.
+//! Not a domain crate: both resolvers ask for a compile on a miss, through the
+//! caller's [`oxy_compile::CompileHost`] (the compile runtime's
+//! `reconcile::enqueue::enqueue_lazy_compile`, which reaches the compile
+//! self-heal and the reconcile check; wired by `oxy-server`, depth E3).
 
 use axum::{extract, http::StatusCode};
 use oxy::adapters::workspace::manager::WorkspaceManager;
@@ -143,6 +143,7 @@ impl ScanUnavailable {
 /// FS, exactly as before.
 pub async fn resolve_query_scan_source<S: oxy::config::DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
+    compile: &oxy_compile::CompileHost,
 ) -> Result<QueryScanSource, ScanUnavailable> {
     let workspace_id = workspace_manager.workspace_id;
     // `scan_dir` covers both arms — the working copy's own path, or the compiled
@@ -174,7 +175,7 @@ pub async fn resolve_query_scan_source<S: oxy::config::DiskSlot>(
     // never run.
     let Ok(scan_path) = workspace_manager.config_manager.semantics_scan_dir() else {
         if let Ok(db) = oxy::database::client::establish_connection().await {
-            oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(&db, workspace_id).await;
+            compile.request_lazy_compile(&db, workspace_id).await;
         }
         return Err(ScanUnavailable {
             workspace_id,
@@ -203,6 +204,7 @@ pub async fn resolve_query_scan_source<S: oxy::config::DiskSlot>(
 /// `POST /workspace-health/{id}/eval` and the mid-deploy window.
 pub async fn resolve_compiled_scan_source<S: oxy::config::DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
+    compile: &oxy_compile::CompileHost,
 ) -> Result<QueryScanSource, ScanUnavailable> {
     let workspace_id = workspace_manager.workspace_id;
     match oxy::config::scan::compiled_scan_dir(&workspace_manager.config_manager).await {
@@ -214,8 +216,7 @@ pub async fn resolve_compiled_scan_source<S: oxy::config::DiskSlot>(
                 "compiled-only semantic scan: nothing compiled to read"
             );
             if let Ok(db) = oxy::database::client::establish_connection().await {
-                oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(&db, workspace_id)
-                    .await;
+                compile.request_lazy_compile(&db, workspace_id).await;
             }
             Err(ScanUnavailable {
                 workspace_id,
@@ -259,7 +260,8 @@ mod scan_source_tests {
         );
         assert!(!absent.is_dir(), "and the directory is not there");
 
-        let refused = resolve_query_scan_source(&manager).await;
+        let refused =
+            resolve_query_scan_source(&manager, crate::test_support::host().compile()).await;
         assert!(
             refused.is_err(),
             "a scan path from a node that holds nothing is worse than an error: \

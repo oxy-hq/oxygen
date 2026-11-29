@@ -109,7 +109,12 @@ pub(crate) async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<OxyProjectC
         .build()
         .await
         .expect("base manager");
-    Arc::new(OxyProjectContext::new(manager))
+    Arc::new(OxyProjectContext::new(
+        manager,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    ))
 }
 
 /// Drive the workspace's pending Global runs the way the latency worker does,
@@ -163,6 +168,9 @@ pub(crate) async fn run_to_the_end(fx: &Fx) -> Value {
         PreviewRunResolver::shared(
             &fx.db,
             oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
         ),
     )
     .await

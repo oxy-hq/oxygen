@@ -124,7 +124,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
         .to_string();
 
     // The build runs in the preview; its compare is queued once.
-    let resolver = Arc::new(PreviewRunResolver::new(fx.db.clone(), ports()));
+    let resolver = airhouse_resolver(&fx.db, ports());
     assert_eq!(drive_with(&fx, &build, resolver).await, "done");
     let queued = oxy_api_previews::maintenance::enqueue_compares(&fx.db)
         .await
@@ -194,4 +194,15 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
         .filter_map(|r| r["kind"].as_str())
         .collect();
     assert_eq!(kinds, vec!["compare", "transform_build"], "{list}");
+}
+
+/// The preview resolver over this module's in-process Airhouse.
+fn airhouse_resolver(
+    db: &DatabaseConnection,
+    airhouse: Arc<dyn PreviewAirhousePorts>,
+) -> Arc<PreviewRunResolver> {
+    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
+    );
+    Arc::new(PreviewRunResolver::new(db.clone(), airhouse, &host))
 }

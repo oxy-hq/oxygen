@@ -120,7 +120,15 @@ async fn demo_project() -> (Arc<OxyProjectContext>, tempfile::TempDir) {
         .build()
         .await
         .expect("workspace manager");
-    (Arc::new(OxyProjectContext::new(manager)), root)
+    (
+        Arc::new(OxyProjectContext::new(
+            manager,
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        )),
+        root,
+    )
 }
 
 /// Production's `events` holds 1 and 2 and its `other` holds 7; the sibling's

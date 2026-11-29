@@ -147,7 +147,10 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
 
     let gate = gate(f.workspace_id).await;
     let handler_context = gate
-        .build_project_context()
+        .build_project_context(&oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ))
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
     assert_eq!(handler_context.subject(), Some(f.t.guest_id));
@@ -169,7 +172,13 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
     assert_eq!(metadata["agent_id"], "ask", "metadata: {metadata}");
 
     // The identity recovery drives it with is the handler's, not the tick's.
-    let resolver = CallerRunResolver::new(f.t.db.clone(), Arc::new(IdentityResolver));
+    let resolver = CallerRunResolver::new(
+        f.t.db.clone(),
+        Arc::new(IdentityResolver),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    );
     let driven = resolver
         .caller_platform(&root)
         .await
@@ -190,6 +199,9 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
     let resolved = CallerRunResolver::shared(
         &f.t.db,
         crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     )
     .platform_for(&root, tick.clone())
     .await
@@ -252,12 +264,18 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
 
     let live = gate(f.workspace_id)
         .await
-        .build_project_context()
+        .build_project_context(&oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ))
         .await
         .unwrap_or_else(|_| panic!("the live context builds"));
     let staging_gate = gate(f.workspace_id).await.with_staging_pin(Some(pin));
     let handler_context = staging_gate
-        .build_project_context()
+        .build_project_context(&oxy_app_core::app_state::bare_app_state(
+            oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ))
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
     assert_eq!(handler_context.compiled_revision(), Some(pin));
@@ -276,11 +294,17 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
     )
     .await;
 
-    let driven = CallerRunResolver::new(f.t.db.clone(), Arc::new(IdentityResolver))
-        .caller_platform(&root)
-        .await
-        .expect("the recorded caller's context builds")
-        .expect("recorded");
+    let driven = CallerRunResolver::new(
+        f.t.db.clone(),
+        Arc::new(IdentityResolver),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
+    .caller_platform(&root)
+    .await
+    .expect("the recorded caller's context builds")
+    .expect("recorded");
     assert_eq!(
         driven.compiled_revision(),
         handler_context.compiled_revision()
@@ -300,6 +324,9 @@ async fn a_run_with_no_recorded_caller_keeps_the_ticks_platform() {
     let resolved = CallerRunResolver::shared(
         &f.t.db,
         crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     )
     .platform_for(&root, tick.clone())
     .await
@@ -316,6 +343,9 @@ async fn a_caller_that_cannot_be_rebuilt_is_never_replaced_by_the_tick() {
     let resolver = CallerRunResolver::shared(
         &f.t.db,
         crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     );
 
     let unreadable = root_with(
@@ -383,10 +413,16 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
     let (tick, _tick_dir) = tick_platform().await;
     let (preview, _preview_dir) = tick_platform().await;
 
-    let resolved = CallerRunResolver::new(f.t.db.clone(), Arc::new(Substitute(preview.clone())))
-        .platform_for(&root, tick)
-        .await
-        .expect("resolves");
+    let resolved = CallerRunResolver::new(
+        f.t.db.clone(),
+        Arc::new(Substitute(preview.clone())),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
+    .platform_for(&root, tick)
+    .await
+    .expect("resolves");
     assert!(Arc::ptr_eq(&resolved, &preview));
 }
 
@@ -417,11 +453,14 @@ fn every_recovery_entry_point_is_handed_the_caller_resolver() {
         "recovery.rs / periodic/mod.rs call a recovery entry point somewhere this test does not know about"
     );
     assert_eq!(
-        code.matches("CallerRunResolver::shared(db, super::preview_airhouse()),")
-            .count(),
+        code.matches("super::run_resolver(db),").count(),
         entry_points,
-        "every recovery entry point must be handed \
-         `CallerRunResolver::shared(db, super::preview_airhouse())`"
+        "every recovery entry point must be handed `super::run_resolver(db)`"
+    );
+    let drivers = read_repo_file("crates/server/src/drivers/mod.rs");
+    assert!(
+        drivers.contains("CallerRunResolver::shared(") && drivers.contains("preview_airhouse(),"),
+        "`run_resolver` is the caller resolver over the preview Airhouse"
     );
     assert_eq!(
         code.matches("PreviewRunResolver::").count(),

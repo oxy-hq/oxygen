@@ -93,7 +93,12 @@ async fn context_over(
         .build()
         .await
         .expect("workspace manager");
-    OxyProjectContext::new(manager)
+    OxyProjectContext::new(
+        manager,
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
+    )
 }
 
 #[tokio::test]

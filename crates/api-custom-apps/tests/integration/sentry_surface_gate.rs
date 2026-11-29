@@ -42,7 +42,12 @@ fn data_plane_surface_tag(host: &str) -> Option<String> {
                  headers: axum::http::HeaderMap| async move {
                     use axum::response::IntoResponse as _;
                     match oxy_api_custom_apps::custom_apps_gates::enter_semantic_boundary(
-                        &headers, project_id,
+                        &headers,
+                        project_id,
+                        &oxy_app_core::app_state::bare_app_state(
+                            oxy_server_authz::enforcer(),
+                            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        ),
                     )
                     .await
                     {

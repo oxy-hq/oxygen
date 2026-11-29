@@ -21,6 +21,7 @@
 
 mod authz_port;
 pub mod factory_access;
+pub mod host_state;
 pub mod preview_pin;
 mod preview_pin_authz;
 pub mod preview_read_only;

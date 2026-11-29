@@ -275,7 +275,15 @@ pub(crate) async fn platform() -> (Arc<dyn PlatformContext>, tempfile::TempDir) 
         .build()
         .await
         .expect("workspace manager");
-    (Arc::new(OxyProjectContext::new(manager)), root)
+    (
+        Arc::new(OxyProjectContext::new(
+            manager,
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        )),
+        root,
+    )
 }
 
 /// Polls the queue for the demo workspace's Global runs, as the latency worker does.

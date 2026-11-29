@@ -9,3 +9,9 @@ pub(crate) use oxy_test_utils::db::SKIP_MSG;
 pub(crate) async fn test_db() -> Option<sea_orm::DatabaseConnection> {
     oxy_test_utils::db::test_db::<agentic_runtime::migration::RuntimeMigrator>().await
 }
+
+/// The host a test context carries: the real compile runtime's lazy compile,
+/// the one `oxy-server` wires (depth E3).
+pub(crate) fn host() -> crate::runtime_host::RuntimeHost {
+    crate::runtime_host::RuntimeHost::new(oxy_compile_runtime::reconcile::enqueue::compile_host())
+}

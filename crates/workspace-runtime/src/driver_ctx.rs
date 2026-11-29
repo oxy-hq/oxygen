@@ -17,8 +17,20 @@ use oxy_app_core::serve_mode::LOCAL_WORKSPACE_ID;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use crate::project_ctx::OxyProjectContext;
+use crate::runtime_host::RuntimeHost;
 
 pub mod worker_ctx;
+
+/// What a driver context is built from, as one value: the database, the
+/// node's Layer-1 pre-aggregation cache, and the host ports (`oxy-server`
+/// wires them; depth E3). Taken where a builder would otherwise pass five
+/// arguments.
+#[derive(Clone, Copy)]
+pub struct DriverEnv<'a> {
+    pub db: &'a DatabaseConnection,
+    pub preagg: &'a PreaggCacheCtx,
+    pub host: &'a RuntimeHost,
+}
 
 /// The global driver's default tick interval, in seconds: how often
 /// `oxy-server`'s `drivers::recovery` loop runs when
@@ -32,6 +44,7 @@ pub async fn build_local_project_ctx(
     cwd: &std::path::Path,
     db: &DatabaseConnection,
     preagg: &PreaggCacheCtx,
+    host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     let mut builder = match WorkspaceBuilder::new(LOCAL_WORKSPACE_ID)
         .with_working_copy(cwd, None, oxy::config::OnMissing::Empty)
@@ -72,7 +85,7 @@ pub async fn build_local_project_ctx(
     // unless `db` is set — without it every compile fails with
     // "compile_dispatcher() returned None". See OxyProjectContext::with_db.
     Some(Arc::new(
-        OxyProjectContext::new(wm)
+        OxyProjectContext::new(wm, host)
             .with_db(Arc::new(db.clone()))
             .with_preagg(preagg),
     ))
@@ -108,13 +121,14 @@ fn with_db_secrets_manager(
 pub async fn build_workspace_ctx(
     workspace_id: uuid::Uuid,
     db: &DatabaseConnection,
+    host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     // No preagg context: this builder serves the workspace-health smoke probes
     // and the reconciliation check, both of which exist to test the WAREHOUSE.
     // Reconciliation compares an Oxy measure against a live external source, so
     // answering the Oxy side from a rollup would report drift that is really
     // rollup lag — the check would be measuring its own cache.
-    build_compiled_scan_ctx(workspace_id, db, &PreaggCacheCtx::default()).await
+    build_compiled_scan_ctx(workspace_id, db, &PreaggCacheCtx::default(), host).await
 }
 
 /// [`build_workspace_ctx`] for a queued eval run (`oxy-api-eval`'s
@@ -138,8 +152,9 @@ pub async fn build_eval_workspace_ctx(
     workspace_id: uuid::Uuid,
     db: &DatabaseConnection,
     preagg: &PreaggCacheCtx,
+    host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
-    build_compiled_scan_ctx(workspace_id, db, preagg).await
+    build_compiled_scan_ctx(workspace_id, db, preagg, host).await
 }
 
 /// The body [`build_workspace_ctx`] and [`build_eval_workspace_ctx`] share: the
@@ -149,6 +164,7 @@ async fn build_compiled_scan_ctx(
     workspace_id: uuid::Uuid,
     db: &DatabaseConnection,
     preagg: &PreaggCacheCtx,
+    host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     let path = match entity::workspaces::Entity::find_by_id(workspace_id)
         .one(db)
@@ -162,7 +178,7 @@ async fn build_compiled_scan_ctx(
             return None;
         }
     };
-    let ctx = build_cloud_project_ctx_inner(workspace_id, &path, db, preagg).await?;
+    let ctx = build_cloud_project_ctx_inner(workspace_id, &path, db, preagg, host).await?;
 
     // Resolve the semantic scan root from the PROMOTED REVISION, and only from
     // it. Two failures, one line:
@@ -186,7 +202,11 @@ async fn build_compiled_scan_ctx(
     // The scan is resolved ONCE and held for the life of the context: a
     // materialised scan is a tempdir, and every probe in the pass reads it.
     let ctx = ctx.requiring_compiled_semantic_scan();
-    let ctx = match crate::scan_source::resolve_compiled_scan_source(ctx.workspace_manager()).await
+    let ctx = match crate::scan_source::resolve_compiled_scan_source(
+        ctx.workspace_manager(),
+        host.compile(),
+    )
+    .await
     {
         Ok(scan) => ctx.with_semantic_scan(scan),
         Err(unavailable) => {
@@ -233,8 +253,15 @@ pub async fn build_requester_base_ctx(
     workspace_id: uuid::Uuid,
     path: &str,
     db: &DatabaseConnection,
+    host: &RuntimeHost,
 ) -> Result<OxyProjectContext, RequesterBaseError> {
-    build_cloud_project_ctx_result(workspace_id, path, db, &PreaggCacheCtx::default()).await
+    let preagg = PreaggCacheCtx::default();
+    let env = DriverEnv {
+        db,
+        preagg: &preagg,
+        host,
+    };
+    build_cloud_project_ctx_result(workspace_id, path, env).await
 }
 
 /// The revision a driver context built from `row` would pin now: the same
@@ -255,8 +282,10 @@ pub async fn build_cloud_project_ctx_inner(
     path: &str,
     db: &DatabaseConnection,
     preagg: &PreaggCacheCtx,
+    host: &RuntimeHost,
 ) -> Option<OxyProjectContext> {
-    build_cloud_project_ctx_result(workspace_id, path, db, preagg)
+    let env = DriverEnv { db, preagg, host };
+    build_cloud_project_ctx_result(workspace_id, path, env)
         .await
         .ok()
 }
@@ -265,8 +294,7 @@ pub async fn build_cloud_project_ctx_inner(
 async fn build_cloud_project_ctx_result(
     workspace_id: uuid::Uuid,
     path: &str,
-    db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    env: DriverEnv<'_>,
 ) -> Result<OxyProjectContext, RequesterBaseError> {
     // Resolve the config the same way the request middleware does: the promoted
     // compiled revision first, the working copy only on a miss.
@@ -294,10 +322,13 @@ async fn build_cloud_project_ctx_result(
             %workspace_id,
             "no compiled config and no working copy on this node; enqueuing a compile"
         );
-        oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(db, workspace_id).await;
+        env.host
+            .compile()
+            .request_lazy_compile(env.db, workspace_id)
+            .await;
         return Err(RequesterBaseError::NotCompiled);
     }
-    assemble_cloud_project_ctx(workspace_id, path, compiled_config, db, preagg).await
+    assemble_cloud_project_ctx(workspace_id, path, compiled_config, env).await
 }
 
 /// The context a node that has nothing compiled for a workspace drives that
@@ -316,8 +347,10 @@ pub async fn build_commit_compile_ctx(
     path: &str,
     db: &DatabaseConnection,
     preagg: &PreaggCacheCtx,
+    host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
-    assemble_cloud_project_ctx(workspace_id, path, None, db, preagg)
+    let env = DriverEnv { db, preagg, host };
+    assemble_cloud_project_ctx(workspace_id, path, None, env)
         .await
         .ok()
         .map(Arc::new)
@@ -327,8 +360,7 @@ async fn assemble_cloud_project_ctx(
     workspace_id: uuid::Uuid,
     path: &str,
     compiled_config: Option<uuid::Uuid>,
-    db: &DatabaseConnection,
-    preagg: &PreaggCacheCtx,
+    env: DriverEnv<'_>,
 ) -> Result<OxyProjectContext, RequesterBaseError> {
     let builder_init = WorkspaceBuilder::new(workspace_id)
         .with_working_copy(path, compiled_config, oxy::config::OnMissing::Empty)
@@ -366,9 +398,9 @@ async fn assemble_cloud_project_ctx(
     // context, and `compile_dispatcher()` (like the anomaly tools) is `None`
     // unless `db` is set — without it every compile fails with
     // "compile_dispatcher() returned None". See OxyProjectContext::with_db.
-    Ok(OxyProjectContext::new(wm)
-        .with_db(Arc::new(db.clone()))
-        .with_preagg(preagg))
+    Ok(OxyProjectContext::new(wm, env.host)
+        .with_db(Arc::new(env.db.clone()))
+        .with_preagg(env.preagg))
 }
 
 #[cfg(test)]
@@ -450,7 +482,7 @@ mod health_scan_wiring_tests {
         let eval = body("build_eval_workspace_ctx");
         assert!(
             eval.contains("preagg: &PreaggCacheCtx")
-                && eval.contains("build_compiled_scan_ctx(workspace_id, db, preagg)"),
+                && eval.contains("build_compiled_scan_ctx(workspace_id, db, preagg, host)"),
             "build_eval_workspace_ctx must pass its caller's preagg cache through; \
              without it an eval can never be answered from a rollup"
         );
@@ -466,7 +498,7 @@ mod health_scan_wiring_tests {
         );
         let shared = body("build_compiled_scan_ctx");
         assert!(
-            shared.contains("build_cloud_project_ctx_inner(workspace_id, &path, db, preagg)"),
+            shared.contains("build_cloud_project_ctx_inner(workspace_id, &path, db, preagg, host)"),
             "build_compiled_scan_ctx must build with the preagg it is given"
         );
     }

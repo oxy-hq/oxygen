@@ -15,13 +15,13 @@
 //! is both the right UX and the right way to avoid double-replies.
 
 use crate::error::SlackError;
+use crate::events::execution::SlackRunHost;
 use crate::events::execution::{SlackRunRequest, run_for_slack};
 use crate::linking::magic_link::new_link_url;
 use crate::resolution::entrypoint::run_or_prompt;
 use crate::resolution::thread_context::ThreadContextService;
 use crate::resolution::user::{ResolvedUser, resolve};
 use entity::slack_installations::Model as InstallationRow;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 
 pub struct MessageArgs {
     pub installation: InstallationRow,
@@ -37,7 +37,7 @@ pub struct MessageArgs {
     /// The node's Layer-1 pre-aggregation cache, threaded down to the agent
     /// run. A default carries no cache, which only costs the run a rollup
     /// read — the semantic queries compile to warehouse SQL instead.
-    pub preagg: PreaggCacheCtx,
+    pub preagg: SlackRunHost,
 }
 
 pub async fn handle(args: MessageArgs) -> Result<(), SlackError> {
@@ -85,7 +85,7 @@ async fn handle_dm(
     ts: String,
     channel: String,
     thread_ts_opt: Option<String>,
-    preagg: PreaggCacheCtx,
+    preagg: SlackRunHost,
 ) -> Result<(), SlackError> {
     let thread_ts = thread_ts_opt.unwrap_or_else(|| ts.clone());
 

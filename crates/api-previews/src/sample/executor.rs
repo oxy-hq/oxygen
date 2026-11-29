@@ -23,14 +23,20 @@ use oxy_workspace_runtime::preview_ctx::PreviewPlatformContext;
 pub struct PreviewAirwaySampleExecutor {
     pub db: DatabaseConnection,
     pub airhouse: Arc<dyn PreviewAirhousePorts>,
+    /// The host ports the preview platform's context is built with.
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 impl PreviewAirwaySampleExecutor {
     /// On the workspace's own Airhouse.
-    pub fn airhouse(db: DatabaseConnection) -> Self {
+    pub fn airhouse(
+        db: DatabaseConnection,
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    ) -> Self {
         Self {
             db,
             airhouse: WorkspaceAirhouse::shared(),
+            host,
         }
     }
 }
@@ -46,9 +52,14 @@ impl TaskExecutor for PreviewAirwaySampleExecutor {
             .filter(|r| r.kind == RUN_KIND)
             .ok_or_else(|| format!("preview sample {run_id} has no workspace_preview_runs row"))?;
         let options = SampleOptions::from_json(&row.options)?;
-        let platform = PreviewPlatformContext::new_with(&self.db, &row, Arc::clone(&self.airhouse))
-            .await
-            .map_err(|e| e.to_string())?;
+        let platform = PreviewPlatformContext::new_with(
+            &self.db,
+            &row,
+            Arc::clone(&self.airhouse),
+            &self.host,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
         let platform = Arc::new(platform);
         let sample = PreviewSample {
             preview_key: row.preview_key.clone(),

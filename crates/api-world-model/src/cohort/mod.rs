@@ -72,7 +72,8 @@ use oxy_app_core::write_hold::active as request_holds_writes;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
 use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
+use oxy_workspace_runtime::request::host_state::ScanInputs;
+use oxy_workspace_runtime::runtime_host::CompileHost;
 use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 
 /// `POST /api/{workspace_id}/semantic/cohort` — peer-cohort comparison for the
@@ -81,7 +82,7 @@ use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 /// Population-wide by construction; see the module docs for why this surface
 /// does not reach-scope the way its customer-app twin does.
 pub async fn post_cohort(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -89,7 +90,7 @@ pub async fn post_cohort(
 ) -> Result<Json<CohortResponse>, CohortError> {
     let statistic =
         parse_statistic(req.statistic.as_deref()).map_err(CohortError::InvalidStatistic)?;
-    let prepared = prepare_ide_cohort(&workspace_manager, &req).await?;
+    let prepared = prepare_ide_cohort(&workspace_manager, &req, &compile).await?;
     let preagg = RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -128,12 +129,13 @@ struct Caller {
 async fn prepare_ide_cohort(
     workspace_manager: &WorkspaceManager<ReadOnly>,
     req: &CohortRequest,
+    compile: &CompileHost,
 ) -> Result<PreparedCohort, CohortError> {
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Same invariant every metric-tree handler keeps — a
     // `spawn_blocking` task outlives handler cancellation, so nothing inside
     // one may read the scan path.
-    let source = resolve_query_scan_source(workspace_manager)
+    let source = resolve_query_scan_source(workspace_manager, compile)
         .await
         .map_err(|e| CohortError::ScanUnavailable(e.message()))?;
     // The text the metric-tree runner's `load_layer_at` gave this refusal.

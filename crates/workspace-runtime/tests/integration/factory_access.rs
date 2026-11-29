@@ -216,7 +216,12 @@ fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
     );
     inner
         .layer(middleware::from_fn_with_state(
-            state.clone(),
+            oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                state.clone(),
+                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+            ),
             workspace_middleware,
         ))
         .with_state(state)

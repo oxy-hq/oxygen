@@ -26,6 +26,8 @@ const MAX_WAIT_SECS: u64 = 30 * 60;
 
 pub struct MemoryMergeExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the requester's context is built with (depth E3).
+    pub host: crate::runtime_host::RuntimeHost,
 }
 
 #[async_trait]
@@ -35,8 +37,9 @@ impl TaskExecutor for MemoryMergeExecutor {
         let (_event_tx, events) = mpsc::channel(1);
         let (outcome_tx, outcomes) = mpsc::channel(1);
         let db = self.db.clone();
+        let host = self.host.clone();
         agentic_core::hub_task::spawn_with_hub(async move {
-            let outcome = merge(&db, &request).await;
+            let outcome = merge(&db, &host, &request).await;
             if outcome_tx.send(outcome).await.is_err() {
                 tracing::warn!("react memory merge: outcome dropped");
             }
@@ -62,7 +65,11 @@ fn request_of(spec: &TaskSpec) -> Result<MemoryMergeRequest, String> {
 
 /// Runs the merge as the triggering run's requester. A run or requester that
 /// is gone ends the task with nothing done: there is no one to merge as.
-async fn merge(db: &DatabaseConnection, request: &MemoryMergeRequest) -> TaskOutcome {
+async fn merge(
+    db: &DatabaseConnection,
+    host: &crate::runtime_host::RuntimeHost,
+    request: &MemoryMergeRequest,
+) -> TaskOutcome {
     let done = |answer: serde_json::Value| TaskOutcome::Done {
         answer: answer.to_string(),
         metadata: None,
@@ -73,7 +80,7 @@ async fn merge(db: &DatabaseConnection, request: &MemoryMergeRequest) -> TaskOut
         Ok(None) => return skipped("source run gone"),
         Err(e) => return retry(format!("source run lookup failed: {e}")),
     };
-    let platform = match requester_platform(db, &run).await {
+    let platform = match requester_platform(db, &run, host).await {
         Ok(Some(platform)) => platform,
         Ok(None) => return skipped("no requester"),
         Err(e) if e.is_transient() => return retry(e.to_string()),

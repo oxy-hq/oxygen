@@ -54,6 +54,8 @@ pub(super) struct EvalRun {
     /// caller's identity). `None` builds one per use from `workspace`, as
     /// `oxy test` always has.
     project: Option<Arc<OxyProjectContext>>,
+    /// The host ports a context built from `workspace` carries.
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
     pub source: Source,
     pub renderer: Renderer,
     writer: Sender<Event>,
@@ -64,6 +66,7 @@ impl EvalRun {
         Self {
             workspace: self.workspace.clone(),
             project: self.project.clone(),
+            host: self.host.clone(),
             source: Source {
                 parent_id: Some(self.source.id.clone()),
                 id: source_id,
@@ -79,7 +82,7 @@ impl EvalRun {
     pub fn project_ctx(&self) -> Arc<OxyProjectContext> {
         match &self.project {
             Some(ctx) => ctx.clone(),
-            None => Arc::new(OxyProjectContext::new(self.workspace.clone())),
+            None => Arc::new(OxyProjectContext::new(self.workspace.clone(), &self.host)),
         }
     }
 
@@ -128,9 +131,15 @@ impl EvalLauncher {
         mut self,
         workspace: WorkspaceManager<WorkingCopy>,
     ) -> Result<Self, OxyError> {
+        // `oxy test` on a working copy: no server wiring to take the host
+        // from, so this crate names the compile runtime's lazy compile, the
+        // one implementation `oxy-server` wires everywhere (depth E3).
         self.eval_run = Some(EvalRun {
             workspace,
             project: None,
+            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
             source: Source {
                 parent_id: None,
                 id: "eval".to_string(),
@@ -147,6 +156,7 @@ impl EvalLauncher {
     pub fn with_project(mut self, project: Arc<OxyProjectContext>) -> Result<Self, OxyError> {
         self.eval_run = Some(EvalRun {
             workspace: project.workspace_manager().clone(),
+            host: project.runtime_host().clone(),
             project: Some(project),
             source: Source {
                 parent_id: None,

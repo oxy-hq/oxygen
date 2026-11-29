@@ -24,7 +24,7 @@ use utoipa::ToSchema;
 
 use oxy_app_core::app_state::AppState;
 
-use crate::{SemanticLayerCacheCtx, WorkspaceManagerReadOnly, WorkspacePath};
+use crate::{ScanInputs, SemanticLayerCacheCtx, WorkspacePath};
 use oxy_workspace_runtime::scan_source::{ErrorResponse, resolve_query_scan_source, semantic_err};
 
 // ── Preagg status ─────────────────────────────────────────────────────────────
@@ -480,13 +480,13 @@ pub(crate) fn declared_rollups(
 /// uncached — so it reads the manifest through the blob bucket first
 /// (`sync_manifest_from_s3`) and the route is FleetOk.
 pub async fn get_preagg_status(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath {
         workspace_id: _workspace_id,
     }): Path<WorkspacePath>,
 ) -> Result<extract::Json<PreaggStatusResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
-    let scan = resolve_query_scan_source(&workspace_manager)
+    let scan = resolve_query_scan_source(&workspace_manager, &compile)
         .await
         .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
     let layer = layer_cache
@@ -1135,7 +1135,7 @@ pub struct PreaggRebuildResponse {
 /// for anyone who needs the whole story.
 pub async fn rebuild_preagg(
     State(state): State<AppState>,
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    ScanInputs(workspace_manager, compile): ScanInputs,
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Json(req): Json<PreaggRebuildRequest>,
@@ -1156,7 +1156,7 @@ pub async fn rebuild_preagg(
     // Validate against the declared set before spending a warehouse query on
     // it: a typo'd rollup name would otherwise submit a run that quietly
     // rebuilds nothing and reports success.
-    let scan = resolve_query_scan_source(&workspace_manager)
+    let scan = resolve_query_scan_source(&workspace_manager, &compile)
         .await
         .map_err(|e| semantic_err(StatusCode::SERVICE_UNAVAILABLE, e.message()))?;
     let layer = layer_cache

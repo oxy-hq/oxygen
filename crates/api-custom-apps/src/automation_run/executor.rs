@@ -64,6 +64,8 @@ pub const STARTED_EVENT: &str = "procedure_run_started";
 
 pub struct ProcedureRunExecutor {
     pub db: DatabaseConnection,
+    /// The host ports the caller's context is built with (depth E3).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
 }
 
 #[async_trait]
@@ -82,6 +84,7 @@ impl TaskExecutor for ProcedureRunExecutor {
         let cancel = CancellationToken::new();
         let job = Job {
             db: self.db.clone(),
+            host: self.host.clone(),
             task,
             // The worker trips the token it gets back on `ExecutingTask`; this
             // clone is the end that watches it.
@@ -111,6 +114,7 @@ impl TaskExecutor for ProcedureRunExecutor {
 
 struct Job {
     db: DatabaseConnection,
+    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
     task: ProcedureRunTask,
     cancel: CancellationToken,
     event_tx: mpsc::Sender<(String, JsonValue)>,
@@ -131,6 +135,7 @@ pub struct PreparedRun {
 pub async fn prepare(
     db: &DatabaseConnection,
     task: &ProcedureRunTask,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<PreparedRun, String> {
     let automation = task.automation_config()?;
     let workspace = Workspaces::find_by_id(task.workspace_id)
@@ -143,6 +148,7 @@ pub async fn prepare(
         task.user_id,
         task.workspace_id,
         task.staging_pin,
+        host,
     )
     .await
     .map_err(|response| {
@@ -161,6 +167,7 @@ pub async fn prepare(
 async fn run_job(job: Job) -> TaskOutcome {
     let Job {
         db,
+        host,
         task,
         cancel,
         event_tx,
@@ -171,7 +178,7 @@ async fn run_job(job: Job) -> TaskOutcome {
         return outcome;
     }
 
-    let prepared = match prepare(&db, &task).await {
+    let prepared = match prepare(&db, &task, &host).await {
         Ok(prepared) => prepared,
         Err(message) => {
             let e = AutomationRunError::Inline(message);

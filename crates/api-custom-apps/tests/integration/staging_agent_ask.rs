@@ -104,7 +104,14 @@ async fn platform(t: &Tenant, hold: Option<HoldScope>, root: &FsPath) -> Arc<Oxy
     workspace.path = Some(root.to_string_lossy().into_owned());
     let built = scope_if(
         hold,
-        build_project_context(&workspace, t.guest_id, demo_workspace_id()),
+        build_project_context(
+            &workspace,
+            t.guest_id,
+            demo_workspace_id(),
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        ),
     )
     .await;
     Arc::new(built.unwrap_or_else(|r| panic!("context build failed: {}", r.status())))
@@ -253,6 +260,9 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
         CallerRunResolver::shared(
             &t.db,
             crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
         ),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(run_ws),

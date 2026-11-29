@@ -33,6 +33,10 @@ use oxy_app_core::seams::TaskSeam;
 use oxy_workspace_health::eval_pass::EvalRunners;
 use sea_orm::DatabaseConnection;
 
+/// The workspace runtime's host ports, which the live runners build their
+/// contexts with (depth E3).
+pub(crate) use oxy_workspace_runtime::runtime_host::RuntimeHost;
+
 pub mod compiled_config;
 pub mod executor;
 pub mod handlers;
@@ -71,6 +75,9 @@ pub fn tasks() -> Vec<TaskSeam> {
         build: |deps| {
             Arc::new(executor::HealthEvalTaskExecutor {
                 db: deps.db.clone(),
+                host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                    deps.compile_host.clone(),
+                ),
             })
         },
     }]
@@ -83,10 +90,12 @@ pub async fn run_eval_pass_single(
     db: &DatabaseConnection,
     workspace_id: uuid::Uuid,
     force_smoke: bool,
+    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
 ) -> Result<String, String> {
     let now = chrono::Utc::now();
-    let reconcile = reconcile_runner::LiveReconcileRunner::from_env(now).with_db(db.clone());
-    let smoke = smoke::LiveSmokeRunner::from_env().with_db(db.clone());
+    let reconcile =
+        reconcile_runner::LiveReconcileRunner::from_env(now).with_db(db.clone(), host.clone());
+    let smoke = smoke::LiveSmokeRunner::from_env().with_db(db.clone(), host.clone());
     let runners = EvalRunners {
         reconcile: &reconcile,
         smoke: &smoke,

@@ -505,9 +505,16 @@ async fn a_check_that_cannot_run_says_so_on_the_run_and_keeps_what_was_recorded(
     // The seeded workspace has no checkout on this node: no context to read through.
     let run = fx.run().await;
     for _ in 0..2 {
-        let err = check_and_record(&fx.db, run.id, switch_at("2026-03-04"))
-            .await
-            .expect_err("no workspace context");
+        let err = check_and_record(
+            &fx.db,
+            run.id,
+            switch_at("2026-03-04"),
+            &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            ),
+        )
+        .await
+        .expect_err("no workspace context");
         assert!(err.contains("workspace context"), "{err}");
     }
     let after = fx.run().await;

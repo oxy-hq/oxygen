@@ -64,7 +64,11 @@ fn workspace_fault(what: &str, e: impl std::fmt::Display) -> OxyError {
     PanelRefusal::Workspace(format!("{what}: {e}")).into()
 }
 
-pub(super) async fn open(db: &DatabaseConnection, ctx: &PanelContext) -> Result<Opened, OxyError> {
+pub(super) async fn open(
+    db: &DatabaseConnection,
+    ctx: &PanelContext,
+    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
+) -> Result<Opened, OxyError> {
     let manager = build_workspace_manager(db, ctx.workspace_id)
         .await
         .map_err(|e| workspace_fault("building the workspace", e))?;
@@ -72,7 +76,7 @@ pub(super) async fn open(db: &DatabaseConnection, ctx: &PanelContext) -> Result<
         .map_err(OxyError::from)?;
 
     // The promoted revision only: pricing judges the workspace, it does not serve it.
-    let scan = resolve_compiled_scan_source(&manager)
+    let scan = resolve_compiled_scan_source(&manager, compile)
         .await
         .map_err(|e| workspace_fault("resolving the semantic model", e.message()))?;
     // `ScanDir`: the compiled model in memory or a directory on disk (#3833).

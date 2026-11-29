@@ -13,6 +13,9 @@ async fn a_spec_of_another_kind_is_refused_before_any_read() {
     let executor = AgentAskExecutor {
         // Disconnected: a read would fail the test with a different error.
         db: DatabaseConnection::default(),
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        ),
     };
     let refused = executor
         .execute(TaskAssignment {

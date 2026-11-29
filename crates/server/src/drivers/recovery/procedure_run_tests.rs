@@ -241,9 +241,8 @@ async fn a_single_process_executes_the_run_it_queued() {
     }];
 
     let preagg = PreaggCacheCtx::default();
-    let ctx = build_cloud_project_ctx_inner(workspace_id, &path, &db, &preagg)
+    let ctx = driver_ctx(workspace_id, &path, &db, &preagg)
         .await
-        .map(Arc::new)
         .expect("the driver builds a context for the workspace");
     let runtime = Arc::new(RuntimeState::new());
     let router = agentic_runtime::router::noop_router();
@@ -279,4 +278,18 @@ async fn a_single_process_executes_the_run_it_queued() {
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
+}
+
+/// The driver's context for `workspace_id`, over the host ports `oxy-server`
+/// wires.
+async fn driver_ctx(
+    workspace_id: uuid::Uuid,
+    path: &str,
+    db: &sea_orm::DatabaseConnection,
+    preagg: &PreaggCacheCtx,
+) -> Option<Arc<oxy_workspace_runtime::project_ctx::OxyProjectContext>> {
+    let host = crate::runtime_host::runtime_host();
+    build_cloud_project_ctx_inner(workspace_id, path, db, preagg, &host)
+        .await
+        .map(Arc::new)
 }

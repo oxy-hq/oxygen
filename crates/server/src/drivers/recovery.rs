@@ -20,7 +20,6 @@ use sea_orm::{DatabaseConnection, EntityTrait};
 
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::queued_analytics::caller::CallerRunResolver;
 // The driver's context builders, `oxy-workspace-runtime`'s `driver_ctx` since
 // decompose W6b (2026-11-23). `worker_ctx` is re-exported so `periodic` keeps
 // this path.
@@ -653,7 +652,7 @@ async fn recover_local(
 
     let Some(project_ctx) = ws_cache
         .get_or_build(LOCAL_WORKSPACE_ID, || async {
-            build_local_project_ctx(&cwd, db, &preagg).await
+            build_local_project_ctx(&cwd, db, &preagg, &crate::runtime_host::runtime_host()).await
         })
         .await
     else {
@@ -674,7 +673,7 @@ async fn recover_local(
             db.clone(),
             runtime,
             platform,
-            CallerRunResolver::shared(db, super::preview_airhouse()),
+            super::run_resolver(db),
             router,
             Some(LOCAL_WORKSPACE_ID),
             Some(build_custom_task_registry(db, &preagg, &custom_tasks)),
@@ -728,7 +727,7 @@ async fn recover_local(
             db.clone(),
             runtime,
             platform,
-            CallerRunResolver::shared(db, super::preview_airhouse()),
+            super::run_resolver(db),
             router,
             Some(LOCAL_WORKSPACE_ID),
             Some(build_custom_task_registry(db, &preagg, &custom_tasks)),
@@ -769,15 +768,15 @@ async fn recover_all_workspaces(
             continue;
         };
 
-        let Some(project_ctx) = worker_ctx::worker_project_ctx(
-            &ws_cache,
-            ws.id,
-            path,
-            ws.current_revision_id,
+        let host = crate::runtime_host::runtime_host();
+        let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
             db,
-            &preagg,
-        )
-        .await
+            preagg: &preagg,
+            host: &host,
+        };
+        let Some(project_ctx) =
+            worker_ctx::worker_project_ctx(&ws_cache, ws.id, path, ws.current_revision_id, env)
+                .await
         else {
             // build_cloud_project_ctx_inner already logged the failure cause.
             continue;
@@ -788,7 +787,7 @@ async fn recover_all_workspaces(
             db.clone(),
             runtime.clone(),
             platform,
-            CallerRunResolver::shared(db, super::preview_airhouse()),
+            super::run_resolver(db),
             router.clone(),
             Some(ws.id),
             Some(build_custom_task_registry(db, &preagg, &custom_tasks)),
@@ -978,7 +977,7 @@ async fn tick_local(
     };
     let Some(ctx) = ws_cache
         .get_or_build(LOCAL_WORKSPACE_ID, || async {
-            build_local_project_ctx(&cwd, db, preagg).await
+            build_local_project_ctx(&cwd, db, preagg, &crate::runtime_host::runtime_host()).await
         })
         .await
     else {
@@ -1138,15 +1137,20 @@ async fn tick_cloud(
             }
         };
 
-        let Some(ctx) =
-            worker_ctx::worker_project_ctx(ws_cache, ws_id, &path, promoted, db, preagg).await
+        let host = crate::runtime_host::runtime_host();
+        let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
+            db,
+            preagg,
+            host: &host,
+        };
+        let Some(ctx) = worker_ctx::worker_project_ctx(ws_cache, ws_id, &path, promoted, env).await
         else {
             // Nothing is compiled for this workspace and this node cannot
             // compile a working copy, so no context to run its work under. A
             // commit compile is the one thing that needs none, and it is how a
             // workspace gets its first revision without the Factory.
             if has_commit_compile(&pending, ws_id)
-                && let Some(ctx) = build_commit_compile_ctx(ws_id, &path, db, preagg).await
+                && let Some(ctx) = build_commit_compile_ctx(ws_id, &path, db, preagg, &host).await
             {
                 total += drive_pending(
                     db,
@@ -1305,7 +1309,12 @@ pub(super) fn build_custom_task_registry(
     // `tasks` below.)
     reg.register(
         agentic_pipeline::queued_run::CHAT_RUN_KIND,
-        Arc::new(oxy_workspace_runtime::queued_analytics::chat::ChatRunExecutor { db: db.clone() }),
+        Arc::new(
+            oxy_workspace_runtime::queued_analytics::chat::ChatRunExecutor {
+                db: db.clone(),
+                host: crate::runtime_host::runtime_host(),
+            },
+        ),
     );
     // Same shape as health eval: one executor instance, workspace context
     // rebuilt fresh per task from `workspace_id` in the payload. See
@@ -1313,13 +1322,19 @@ pub(super) fn build_custom_task_registry(
     // startup-bound worker.
     reg.register(
         "preagg_cycle",
-        Arc::new(PreaggTaskExecutor { db: db.clone() }),
+        Arc::new(PreaggTaskExecutor {
+            db: db.clone(),
+            host: crate::runtime_host::runtime_host(),
+        }),
     );
     // A served chat's memory merge, as the run's requester (same shape).
     reg.register(
         agentic_pipeline::queued_run::memory_merge::MEMORY_MERGE_KIND,
         Arc::new(
-            oxy_workspace_runtime::memory_merge_executor::MemoryMergeExecutor { db: db.clone() },
+            oxy_workspace_runtime::memory_merge_executor::MemoryMergeExecutor {
+                db: db.clone(),
+                host: crate::runtime_host::runtime_host(),
+            },
         ),
     );
     // Workspace previews' four kinds (the change check, the TTL drop, the
@@ -1339,7 +1354,12 @@ pub(super) fn build_custom_task_registry(
     // process without the custom-app, notification, health, anomaly and
     // preview ones, and
     // `oxy-server`'s own test holds the experiment ones to the composition.
-    let deps = oxy_app_core::seams::TaskDeps { db, preagg };
+    let compile_host = crate::runtime_host::compile_host();
+    let deps = oxy_app_core::seams::TaskDeps {
+        db,
+        preagg,
+        compile_host: &compile_host,
+    };
     for seam in tasks {
         reg.register(seam.kind, (seam.build)(&deps));
     }
@@ -1374,7 +1394,7 @@ async fn drive_pending(
         platform,
         // Preview-owned roots get the preview platform, a custom-app ask its
         // caller's context; everything else `platform`.
-        CallerRunResolver::shared(db, super::preview_airhouse()),
+        super::run_resolver(db),
         router.clone(),
         workspace_id,
         custom_executors,
