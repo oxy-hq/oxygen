@@ -115,8 +115,8 @@ impl Family {
 
 /// The manifest gate a host op is behind, checked by the broker before the
 /// op's implementation runs (`FunctionCapabilities::allows`). Each variant is
-/// one `hostField` of `oxyc`'s and the SDK's gate maps
-/// (`cli_capabilities_drift`, `sdk_testing_drift`).
+/// one key of `GATE_OPS` in the generated `host-contract.gen.ts`
+/// (`host_contract_gen`); `cli_capabilities_drift` holds the registry to the struct.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Capability {
     /// No manifest gate: every function may ask.

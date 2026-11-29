@@ -71,7 +71,7 @@ pub(in crate::custom_apps_functions) use destinations::{
 };
 
 /// Outbound fetch response size cap (design doc §11.9).
-const FETCH_MAX_BYTES: u64 = 10 * 1024 * 1024;
+pub(super) const FETCH_MAX_BYTES: u64 = 10 * 1024 * 1024;
 
 /// Total per-request wall-clock cap for `ctx.fetch` (connect + transfer). A
 /// backstop so a slow/never-responding upstream can't keep the isolate parked

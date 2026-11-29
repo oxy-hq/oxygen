@@ -31,6 +31,7 @@ import { bearerHeader } from "../auth/token-kind.js";
 import { CliError, ExitCode } from "../util/errors.js";
 import { GATED_CAPABILITIES } from "./capabilities.js";
 import { type CtxCall, describeLintIssue, type FunctionLintIssue } from "./function-lint.js";
+import { DIALECT_FACTS } from "./host-contract.gen.js";
 import { describeWrite } from "./staging-destinations.js";
 
 /** The fields of `DatabaseInfo` this reads; the route answers more. */
@@ -43,7 +44,9 @@ export interface DatabaseEngine {
 const LOOKUP_TIMEOUT_MS = 30_000;
 
 /** Dialects whose `INSERT … ON CONFLICT` the host lets through (`parses_on_conflict`). */
-export const UPSERT_DIALECTS: readonly string[] = ["postgres", "duckdb"];
+export const UPSERT_DIALECTS: readonly string[] = Object.entries(DIALECT_FACTS)
+  .filter(([, facts]) => facts.parsesOnConflict)
+  .map(([dialect]) => dialect);
 /** The one dialect `ctx.tx` opens a transaction on. */
 export const TX_DIALECTS: readonly string[] = ["postgres"];
 /** `destination_kind`: these take a write with no exception. */

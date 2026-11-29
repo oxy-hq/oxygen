@@ -1,27 +1,21 @@
 /**
- * Which manifest capability each `ctx.<area>.<op>` needs — the CLI's copy of
+ * Which manifest capability each `ctx.<area>.<op>` needs: the CLI's copy of
  * the fail-closed gates in the server's Oxy Functions host.
  *
- * ONE SOURCE OF TRUTH, AND IT IS NOT THIS FILE. `FunctionCapabilities` in
- * the host is the struct every gate reads: each `ctx.*` op refuses with
- * `<Area>CapabilityMissing` when its field is false, `check_storage_capability`
- * is the op-by-op split for `ctx.storage`, and `check_write_destination` plus
- * `host/destinations.rs` decide a `ctx.warehouse` / `ctx.tx` write. This file
- * names those fields so `oxyc validate` and `oxyc publish` can answer, before
- * the upload, what the host would answer at the first call.
- *
- * HELD TO THE STRUCT BY A RUST TEST. `cli_capabilities_drift.rs`, beside
- * `host.rs`, `include_str!`s this file and fails when the `hostField` values
- * below stop naming exactly the gate fields `FunctionCapabilities` carries, or
- * when the `storage.*` ops here stop matching `check_storage_capability`'s
- * arms. A gate added to the host without an entry here fails that test; an
- * entry here for a gate the host no longer has fails it too.
- *
- * THE RUST TEST READS TEXT, NOT TYPESCRIPT: after stripping comments it takes
- * every line starting `hostField:` and the `ops: […]` array after it (wrapped
- * across lines or not). Keep those two keys spelled as they are, and keep a
- * `hostField` out of any comment that is not a full-line one.
+ * The gate fields and the host ops behind them come from
+ * `host-contract.gen.ts`, which a Rust test renders from the host's own
+ * values and keeps current (`just gen-host-contract` regenerates it). This file
+ * adds what the host cannot say: the manifest key, the fix to print, and how a
+ * manifest entry declares the capability. A gate the host has and this file
+ * lacks, or an entry here for a gate the host does not have, is a compile
+ * error. `oxyc validate` and `oxyc publish` use it to answer, before the
+ * upload, what the host would answer at the first call.
  */
+
+import { GATE_OPS } from "./host-contract.gen.js";
+
+/** A `FunctionCapabilities` gate field, as the host names it. */
+export type GateField = keyof typeof GATE_OPS;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -53,7 +47,7 @@ function oxygenAsks(spec: Record<string, unknown>, a: string, b: string, value: 
 
 export interface GatedCapability {
   /** The `FunctionCapabilities` field in host.rs that gates these ops. */
-  readonly hostField: string;
+  readonly hostField: GateField;
   /** The capability as the docs and the host's refusals name it: `storage.write`. */
   readonly manifest: string;
   /** What to add to the function's oxy-app.json entry — the fix. */
@@ -79,7 +73,9 @@ export interface GatedCapability {
 }
 
 /**
- * Every gate in `FunctionCapabilities`, in the struct's order.
+ * Every gate in `FunctionCapabilities`, keyed by its host field. The type
+ * requires exactly the fields in `GATE_OPS`, so a missing or extra key is a
+ * compile error.
  *
  * `storage_retention`, `fetch_max_bytes`, `events_writer`, `event_catalog` and
  * `source_upload_pipelines` are also fields of that struct and are deliberately
@@ -87,97 +83,87 @@ export interface GatedCapability {
  * written as, the build's declared events (the app-level `events` block, which
  * the manifest schema checks `events.publish` against) and the pipelines an
  * upload may name (its gate is `source_uploads`) shape a call that is allowed
- * rather than gate a capability. The Rust test carries the same names as its exclusion
- * list, so another non-gate field has to be added in both places on purpose.
+ * rather than gate a capability.
  */
-export const GATED_CAPABILITIES: readonly GatedCapability[] = [
-  {
-    hostField: "secrets_write",
+const ENTRIES = {
+  secrets_write: {
     manifest: "secrets.write",
     declare: '"secrets": { "write": true }',
-    ops: ["secrets.set"],
+    ops: GATE_OPS.secrets_write,
     gate: "manifest",
     declares: (spec) => flag(spec, "secrets", "write")
   },
-  {
-    hostField: "email_send",
+  email_send: {
     manifest: "email.send",
     declare: '"email": { "send": true }',
-    ops: ["email.send"],
+    ops: GATE_OPS.email_send,
     gate: "manifest",
     declares: (spec) => flag(spec, "email", "send")
   },
-  {
-    hostField: "notify_kinds",
+  notify_kinds: {
     manifest: "notify",
     declare: '"notify": { "kinds": { "<kind>": {} } }',
-    ops: ["notify"],
+    ops: GATE_OPS.notify_kinds,
     gate: "manifest",
     declares: (spec) => isObject(spec.notify)
   },
-  {
-    hostField: "org_read",
+  org_read: {
     manifest: "org.read",
     declare: '"org": { "read": true }',
-    ops: ["org.people", "org.places", "org.assignments"],
+    ops: GATE_OPS.org_read,
     gate: "manifest",
     declares: (spec) => flag(spec, "org", "read")
   },
-  {
-    hostField: "platform_facts",
+  platform_facts: {
     manifest: "platform.facts",
     declare: '"platform": { "facts": true }',
-    ops: ["platform.facts"],
+    ops: GATE_OPS.platform_facts,
     gate: "manifest",
     declares: (spec) => flag(spec, "platform", "facts")
   },
-  {
-    hostField: "storage_read",
+  storage_read: {
     manifest: "storage.read",
     declare: '"storage": { "read": true }',
-    ops: ["storage.getDownloadUrl", "storage.get", "storage.head", "storage.list", "storage.copy"],
+    ops: GATE_OPS.storage_read,
     gate: "manifest",
     declares: (spec) => flag(spec, "storage", "read")
   },
-  {
-    hostField: "storage_write",
+  storage_write: {
     manifest: "storage.write",
     declare: '"storage": { "write": true }',
-    ops: ["storage.getUploadUrl", "storage.put", "storage.delete", "storage.copy"],
+    ops: GATE_OPS.storage_write,
     gate: "manifest",
     declares: (spec) => flag(spec, "storage", "write")
   },
-  {
-    hostField: "oltp",
+  oltp: {
     manifest: "oltp.enabled",
     declare: '"oltp": { "enabled": true }',
+    // `oltp.*` is a ctx area wildcard, not a host op name.
     ops: ["oltp.*"],
     gate: "manifest",
     declares: (spec) => flag(spec, "oltp", "enabled")
   },
-  {
-    hostField: "airhouse",
+  airhouse: {
     manifest: "airhouse.enabled",
     declare: '"airhouse": { "enabled": true }',
+    // `airhouse.*` is a ctx area wildcard; the lint also lists `events.changes` by hand.
     ops: ["airhouse.*", "events.changes"],
     gate: "manifest",
     declares: (spec) => flag(spec, "airhouse", "enabled")
   },
-  {
-    hostField: "events",
+  events: {
     manifest: "events",
     declare: '"events": { "publish": ["<name>"] }',
-    ops: ["events.publish", "tx.publish"],
+    ops: GATE_OPS.events,
     gate: "manifest",
     // As the host's `publishes()`: only a non-empty `events.publish` grants it.
     declares: (spec) =>
       isObject(spec.events) && Array.isArray(spec.events.publish) && spec.events.publish.length > 0
   },
-  {
-    hostField: "calls",
+  calls: {
     manifest: "calls",
     declare: '"calls": { "<app>": ["<function>"] }',
-    ops: ["apps.call", "apps.send"],
+    ops: GATE_OPS.calls,
     gate: "manifest",
     // As the host: the app's top-level `calls` (merged into each function's
     // spec by the lint, because it grants every function) names at least one pair.
@@ -185,10 +171,10 @@ export const GATED_CAPABILITIES: readonly GatedCapability[] = [
       isObject(spec.calls) &&
       Object.values(spec.calls).some((fns) => Array.isArray(fns) && fns.length > 0)
   },
-  {
-    hostField: "customer_warehouse_writes",
+  customer_warehouse_writes: {
     manifest: "customerWarehouseWrites",
     declare: '"customerWarehouseWrites": { "<database>": "<why this write stays there>" }',
+    // ctx member paths: `tx` is `ctx.tx(...)` itself, not the host op `tx.begin`.
     ops: ["warehouse.insert", "warehouse.exec", "warehouse.upsert", "tx"],
     gate: "destination",
     declares: (spec, database) => {
@@ -198,30 +184,28 @@ export const GATED_CAPABILITIES: readonly GatedCapability[] = [
       return typeof reason === "string" && reason.trim() !== "";
     }
   },
-  {
-    hostField: "frontline_devices",
+  frontline_devices: {
     manifest: "oxygen.frontline.devices",
     declare: '"oxygen": { "frontline": { "devices": "manage" } }',
-    ops: [
-      "oxygen.frontline.devices.list",
-      "oxygen.frontline.devices.create",
-      "oxygen.frontline.devices.reissueLink",
-      "oxygen.frontline.devices.revoke"
-    ],
+    ops: GATE_OPS.frontline_devices,
     gate: "manifest",
     // Asks, never grants: an org admin approves it after publish. The lint
     // checks the ask, which is all a bundle can say.
     declares: (spec) => oxygenAsks(spec, "frontline", "devices", "manage")
   },
-  {
-    hostField: "source_uploads",
+  source_uploads: {
     manifest: "oxygen.sourceUploads",
     declare: '"oxygen": { "sourceUploads": { "pipelines": ["<pipeline name>"] } }',
-    ops: ["oxygen.sourceUploads.report"],
+    ops: GATE_OPS.source_uploads,
     gate: "manifest",
     declares: (spec) => uploadsNamePipelines(spec)
   }
-];
+} as const satisfies Record<GateField, Omit<GatedCapability, "hostField">>;
+
+/** The entries as a list, in the order above, with `hostField` taken from the key. */
+export const GATED_CAPABILITIES: readonly GatedCapability[] = (
+  Object.keys(ENTRIES) as GateField[]
+).map((hostField) => ({ hostField, ...ENTRIES[hostField] }));
 
 /**
  * The `ctx.warehouse` / `ctx.tx` writes, which also need the database in the

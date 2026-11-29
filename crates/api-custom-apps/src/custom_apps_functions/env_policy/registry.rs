@@ -3,7 +3,7 @@
 //!
 //! A row carries the op's fixed name (`HOST_OPS`, the SDK and `oxyc`
 //! contract — the literals here are byte-identical to the ones they replaced
-//! and are pinned by `sdk_testing_drift` and `cli_capabilities_drift`), the
+//! and are rendered into `host-contract.gen.ts` by `host_contract_gen`), the
 //! [`Family`] it arrives on (one per `HostCall` variant), the [`Capability`]
 //! the manifest must grant, what every non-production environment decides
 //! for it ([`Staged`]), and how it holds ([`HoldBy`]). The broker

@@ -24,7 +24,7 @@ use agentic_connector::SqlTransaction;
 /// single function can occupy. Nested/parallel transactions are a design smell
 /// well before four — the ceiling exists to make a runaway loop fail with a
 /// sentence instead of exhausting the pool.
-const MAX_OPEN: usize = 4;
+pub(super) const MAX_OPEN: usize = 4;
 
 /// One open transaction, behind its own lock.
 ///

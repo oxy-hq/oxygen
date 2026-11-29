@@ -1,25 +1,22 @@
-//! Drift guard between the fail-closed gates in `host.rs` and `oxyc`'s copy
-//! of them, `sdk/cli/src/publish/capabilities.ts` — the map `oxyc validate`
-//! and `oxyc publish` lint an app's function sources against before a bundle
-//! is uploaded.
+//! Guards on the gate list in `host.rs`: `FunctionCapabilities`' fields against
+//! the host-op registry, and the text scans the other drift guards share.
 //!
-//! THE HOST IS THE TRUTH; THE CLI IS A COPY. A copy that names a gate the
-//! host dropped tells an author to declare a capability nothing reads, and a
-//! copy missing a gate the host added lets the exact bug the lint exists for
-//! ship again: works locally, `<Area>CapabilityMissing` in prod. Neither side
-//! can `use` the other — one is Rust, one is TypeScript — so this holds them
-//! together the way `role_manifest_tests.rs` holds the router to its manifest:
-//! `include_str!` on both files, comments stripped, two text scans, and a set
-//! comparison whose failure message names the field.
+//! What it checks: every field of `FunctionCapabilities` is either a gate some
+//! registry row reads or listed in [`NOT_GATES`], and the reverse. A
+//! `Capability` naming a field the struct lacks, or a gate no op answers to,
+//! fails here, so the registry cannot disagree with the struct.
+//!
+//! What it no longer checks: the gate -> ops map and the other host facts
+//! `oxyc` and `@oxy-hq/sdk/testing` copy. Those are generated from the host's
+//! own values by `host_contract_gen.rs`, which fails when the committed
+//! TypeScript is stale.
 //!
 //! Text scans, so it needs neither the `custom-app-functions` feature nor a
-//! database: it runs in `cargo nextest run -p oxy-api-custom-apps --lib` in every
-//! configuration, and `include_str!` makes a rename of either file a compile
-//! error rather than a test that quietly scans nothing.
+//! database, and `include_str!` makes a rename of `host.rs` a compile error
+//! rather than a test that quietly scans nothing.
 
 use std::collections::BTreeSet;
 
-const CLI_CAPABILITIES_TS: &str = include_str!("../../../../sdk/cli/src/publish/capabilities.ts");
 const HOST_RS: &str = include_str!("host.rs");
 
 /// Fields of `FunctionCapabilities` that are NOT gates: a retention policy, a
@@ -107,133 +104,6 @@ pub(super) fn host_capability_fields(host: &str) -> Vec<String> {
     fields
 }
 
-/// The ops the host refuses while the `FunctionCapabilities` field `field`
-/// is not granted — read off the host-op registry, which is what the broker
-/// enforces (`env_policy::HostOp::gated_by`).
-pub(super) fn host_ops_gated_by(field: &str) -> BTreeSet<String> {
-    super::env_policy::HostOp::gated_by(field)
-        .into_iter()
-        .map(str::to_string)
-        .collect()
-}
-
-/// One entry of `GATED_CAPABILITIES` as the text scan sees it.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct CliEntry {
-    pub(super) host_field: String,
-    pub(super) ops: Vec<String>,
-}
-
-/// Every `hostField: "…"` in the TypeScript, with the `ops: […]` that follows
-/// it — across lines if the formatter wrapped the array.
-pub(super) fn cli_entries(ts: &str) -> Vec<CliEntry> {
-    let mut entries: Vec<CliEntry> = Vec::new();
-    let mut lines = ts.lines().peekable();
-    while let Some(line) = lines.next() {
-        if let Some(rest) = line.strip_prefix("hostField:") {
-            entries.push(CliEntry {
-                host_field: quoted(rest).into_iter().next().unwrap_or_default(),
-                ops: Vec::new(),
-            });
-        } else if let Some(rest) = line.strip_prefix("ops:") {
-            let mut array = rest.to_string();
-            while !array.contains(']') {
-                let Some(more) = lines.next() else { break };
-                array.push_str(more);
-            }
-            if let Some(entry) = entries.last_mut() {
-                entry.ops = quoted(&array);
-            }
-        }
-    }
-    entries
-}
-
-#[test]
-fn the_cli_map_names_exactly_the_gates_host_rs_has() {
-    let host = strip_comments(HOST_RS);
-    let ts = strip_comments(CLI_CAPABILITIES_TS);
-
-    let struct_fields = host_capability_fields(&host);
-    assert!(
-        struct_fields.len() >= 8,
-        "parsed only {} fields from `FunctionCapabilities` — the text scan likely broke; fix it \
-         rather than weakening the guard: {struct_fields:?}",
-        struct_fields.len()
-    );
-    for excluded in NOT_GATES {
-        assert!(
-            struct_fields.iter().any(|f| f == excluded),
-            "`{excluded}` is listed as a non-gate here but is no longer a field of \
-             `FunctionCapabilities` — drop it from NOT_GATES"
-        );
-    }
-    let gates: BTreeSet<&str> = struct_fields
-        .iter()
-        .map(String::as_str)
-        .filter(|f| !NOT_GATES.contains(f))
-        .collect();
-
-    let entries = cli_entries(&ts);
-    let cli: BTreeSet<&str> = entries.iter().map(|e| e.host_field.as_str()).collect();
-    assert_eq!(
-        cli.len(),
-        entries.len(),
-        "sdk/cli/src/publish/capabilities.ts names a hostField twice: {entries:?}"
-    );
-
-    let missing: Vec<_> = gates.difference(&cli).collect();
-    let extra: Vec<_> = cli.difference(&gates).collect();
-    assert!(
-        missing.is_empty() && extra.is_empty(),
-        "sdk/cli/src/publish/capabilities.ts has drifted from `FunctionCapabilities` in host.rs.\n\
-         gates in host.rs with no CLI entry (add one, so `oxyc` refuses the call the host \
-         refuses): {missing:?}\n\
-         CLI entries naming no host gate (drop them, or add the gate to the host): {extra:?}\n\
-         If a new field shapes an allowed call rather than refusing one, list it in NOT_GATES \
-         beside `storage_retention` and `fetch_max_bytes`."
-    );
-    for entry in &entries {
-        assert!(
-            !entry.ops.is_empty(),
-            "CLI entry `{}` gates no `ctx` member — an entry with no ops lints nothing",
-            entry.host_field
-        );
-    }
-}
-
-#[test]
-fn the_cli_storage_ops_match_the_registry() {
-    let ts = strip_comments(CLI_CAPABILITIES_TS);
-    let (read, write) = (
-        host_ops_gated_by("storage_read"),
-        host_ops_gated_by("storage_write"),
-    );
-    assert!(
-        read.len() >= 4 && write.len() >= 3,
-        "the registry gates too few storage ops (read {read:?}, write {write:?})"
-    );
-
-    let entries = cli_entries(&ts);
-    let ops_of = |field: &str| -> BTreeSet<String> {
-        entries
-            .iter()
-            .find(|e| e.host_field == field)
-            .map(|e| e.ops.iter().cloned().collect())
-            .unwrap_or_default()
-    };
-    assert_eq!(
-        ops_of("storage_read"),
-        read,
-        "the `ctx.storage` ops `oxyc` gates on `storage.read` differ from the registry's"
-    );
-    assert_eq!(
-        ops_of("storage_write"),
-        write,
-        "the `ctx.storage` ops `oxyc` gates on `storage.write` differ from the registry's"
-    );
-}
-
 /// The registry's gate fields are the struct's gate fields: a `Capability`
 /// naming a field the struct lacks, or a struct gate no row reads, fails.
 #[test]
@@ -260,31 +130,7 @@ fn the_registry_gates_are_the_struct_fields() {
 }
 
 #[test]
-fn the_scans_ignore_commented_out_entries() {
-    let ts = strip_comments(
-        r#"
-        export const GATED_CAPABILITIES = [
-          // { hostField: "ghost_gate", ops: ["ghost.op"] },
-          /* hostField: "in_a_block",
-             ops: ["block.op"], */
-          {
-            hostField: "real_gate",
-            ops: [
-              "real.one",
-              "real.two"
-            ],
-          }
-        ];
-        "#,
-    );
-    assert_eq!(
-        cli_entries(&ts),
-        vec![CliEntry {
-            host_field: "real_gate".into(),
-            ops: vec!["real.one".into(), "real.two".into()],
-        }]
-    );
-
+fn the_scan_ignores_commented_out_fields() {
     let host = strip_comments(
         r#"
         /// pub not_a_field: bool,

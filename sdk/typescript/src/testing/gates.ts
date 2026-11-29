@@ -7,6 +7,7 @@
 // underscores), and `destinations` / `customerWarehouseWrites` are
 // per function. Making a caller split them invites the two halves to disagree.
 
+import { HOST_LIMITS } from "./host-contract.gen";
 import { contextError } from "./host-error";
 
 /** The loose shape a JSON import of `oxy-app.json` satisfies. */
@@ -75,9 +76,10 @@ function flag(spec: Record<string, unknown>, a: string, b: string): boolean {
 
 /**
  * The server's schema-name limit: 63 (Postgres' identifier cap) less `app_`
- * and the longest role suffix `_rw`.
+ * and the longest role suffix `_rw`. Generated: read from `HOST_LIMITS` in
+ * `host-contract.gen.ts`, which `just gen-host-contract` rewrites.
  */
-export const MAX_SCHEMA_NAME_LEN = 56;
+export const MAX_SCHEMA_NAME_LEN = HOST_LIMITS.maxSchemaNameLen;
 
 /**
  * `app_writer_name` + `WriterRef::schema_name`: the schema an app's slug

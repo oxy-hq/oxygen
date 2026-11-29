@@ -1,41 +1,40 @@
 //! Drift guard between the host and `@oxy-hq/sdk/testing`'s copy of it,
-//! `sdk/typescript/src/testing/host-contract.ts` — the words, gates, op names
-//! and rules `createTestContext` enforces on an app's unit tests.
+//! `sdk/typescript/src/testing/host-contract.ts` — the hand-copied part: the
+//! refusal words and the rules `createTestContext` enforces on an app's unit
+//! tests.
 //!
 //! THE HOST IS THE TRUTH; THE SDK IS A COPY. The test context exists so an
 //! app's tests meet the host's real gates, and it can only do that while its
 //! copy says what the host says: a refusal the host reworded is a test that
-//! passes on a sentence production no longer utters, and a gate the host
-//! added is the permissive-fake bug the context exists to end. Neither side
+//! passes on a sentence production no longer utters, and a gate refusal the
+//! host added is the permissive-fake bug the context exists to end. Neither side
 //! can `use` the other — one is Rust, one is TypeScript — so this holds them
 //! together the way `cli_capabilities_drift.rs` holds `oxyc`'s capability map:
 //! `include_str!` on every file, comments stripped, text scans, and a set
 //! comparison whose failure names what drifted.
 //!
-//! ONE DIRECTION. The contract is checked against the host, never the host
-//! against the contract:
-//! `HOST_OPS` stays the source of truth in `host_call_attrs.rs`, and
-//! `tests/custom_apps/canary_coverage.rs` keeps scanning the canary, not the
-//! SDK. What this file does NOT do, on purpose: it carries no
-//! paging classification, because `classify_host_error`'s heuristics stay in
-//! one place and the context records what the host's own error carries.
+//! What it checks: the refusal sentences the SDK context throws against the
+//! host's source, the host's capability-refusal templates against the SDK's,
+//! the absent globals against `oxyc`'s, and the fetch rules against
+//! `is_safe_outbound`.
 //!
-//! Text scans, not rendered gates (§7, answer 4): it needs neither the
-//! `custom-app-functions` feature nor a database, runs in
-//! `cargo nextest run -p oxy-api-custom-apps --lib` in every configuration, and a rename
-//! of any scanned file is a compile error rather than a scan of nothing.
+//! What it does not: the op list, the gate -> ops map, the limits and the
+//! dialect facts. Those are rendered from the host's compiled values into
+//! `host-contract.gen.ts` by `host_contract_gen.rs`, which fails when the
+//! committed file is stale. It also carries no paging classification, because
+//! `classify_host_error`'s heuristics stay in one place.
+//!
+//! Text scans, not rendered gates: it needs neither the `custom-app-functions`
+//! feature nor a database, runs in `cargo nextest run -p oxy-api-custom-apps --lib` in
+//! every configuration, and a rename of any scanned file is a compile error
+//! rather than a scan of nothing.
 
 use std::collections::BTreeSet;
 
-use super::env_policy::HostOp;
-
-use super::cli_capabilities_drift::{
-    NOT_GATES, cli_entries, host_capability_fields, host_ops_gated_by, quoted, strip_comments,
-};
+use super::cli_capabilities_drift::{quoted, strip_comments};
 
 const CONTRACT_TS: &str = include_str!("../../../../sdk/typescript/src/testing/host-contract.ts");
 const FUNCTION_LINT_TS: &str = include_str!("../../../../sdk/cli/src/publish/function-lint.ts");
-const GATES_TS: &str = include_str!("../../../../sdk/typescript/src/testing/gates.ts");
 /// Where `is_safe_outbound` lives: `oxy_shared`, because the Kubernetes token
 /// issuer fetch in `api-identity` uses the same guard as `ctx.fetch`.
 const PUBLIC_ONLY_RS: &str = include_str!("../../../shared/src/http/public_only.rs");
@@ -81,11 +80,6 @@ const SOURCES: &[(&str, &str)] = &[
         "postgres_tx/convert.rs",
         include_str!("../../../agentic/connector/src/postgres_tx/convert.rs"),
     ),
-    (
-        "connector.rs",
-        include_str!("../../../agentic/connector/src/connector.rs"),
-    ),
-    ("schema.rs", include_str!("../../../oltp/src/schema.rs")),
 ];
 
 /// The marker every capability-gate refusal in the host carries. Scanned so a
@@ -313,30 +307,6 @@ fn fn_body(raw: &str, start: &str) -> String {
 }
 
 #[test]
-fn the_sdk_host_op_union_is_the_hosts_closed_list() {
-    let ts = strip_comments(CONTRACT_TS);
-    let sdk: BTreeSet<String> = quoted(&block(&ts, "export const HOST_OPS", "] as const;"))
-        .into_iter()
-        .collect();
-    // The registry is the host's list; no scan of a Rust source for it.
-    let host: BTreeSet<String> = HostOp::ALL.iter().map(|op| op.name().to_string()).collect();
-    assert!(
-        sdk.len() >= 30,
-        "parsed only {} names from the SDK's HOST_OPS — the scan broke",
-        sdk.len()
-    );
-    let missing: Vec<_> = host.difference(&sdk).collect();
-    let extra: Vec<_> = sdk.difference(&host).collect();
-    assert!(
-        missing.is_empty() && extra.is_empty(),
-        "`HOST_OPS` in sdk/typescript/src/testing/host-contract.ts drifted from HOST_OPS in \
-         host_call_attrs.rs.\nhost ops the SDK lacks (add the name, and a member on the \
-         context that records under it): {missing:?}\nSDK names the host lacks (drop them): \
-         {extra:?}"
-    );
-}
-
-#[test]
 fn every_refusal_the_sdk_context_throws_is_in_the_hosts_source() {
     let ts = strip_comments(CONTRACT_TS);
     let entries = refusals(&ts);
@@ -406,60 +376,6 @@ fn every_capability_refusal_the_host_writes_has_a_template() {
         uncarried.len(),
         uncarried.join("\n")
     );
-}
-
-#[test]
-fn the_sdk_gates_name_exactly_the_gates_host_rs_has() {
-    let host = strip_comments(source("host.rs"));
-    let ts = strip_comments(CONTRACT_TS);
-    let struct_fields = host_capability_fields(&host);
-    let gates: BTreeSet<&str> = struct_fields
-        .iter()
-        .map(String::as_str)
-        .filter(|f| !NOT_GATES.contains(f))
-        .collect();
-    // GATES's own closer. Asking for `] as const;` found ABSENT_GLOBALS's
-    // instead, so the block ran on and the scan read that array too.
-    let entries = cli_entries(&block(
-        &ts,
-        "export const GATES",
-        "] as const satisfies readonly Gate[];",
-    ));
-    let sdk: BTreeSet<&str> = entries.iter().map(|e| e.host_field.as_str()).collect();
-    assert_eq!(
-        sdk.len(),
-        entries.len(),
-        "host-contract.ts names a hostField twice: {entries:?}"
-    );
-    let missing: Vec<_> = gates.difference(&sdk).collect();
-    let extra: Vec<_> = sdk.difference(&gates).collect();
-    assert!(
-        missing.is_empty() && extra.is_empty(),
-        "GATES in host-contract.ts has drifted from `FunctionCapabilities` in host.rs.\n\
-         gates in host.rs with no SDK entry (add one, so the context refuses the call the \
-         host refuses): {missing:?}\nSDK entries naming no host gate (drop them, or add the \
-         gate to the host): {extra:?}\nA field that shapes an allowed call rather than \
-         refusing one belongs in NOT_GATES in cli_capabilities_drift.rs."
-    );
-    for entry in &entries {
-        assert!(
-            !entry.ops.is_empty(),
-            "SDK gate `{}` gates no host op — an entry with no ops refuses nothing",
-            entry.host_field
-        );
-    }
-
-    // Every gate's ops, not only storage's: the SDK context refuses exactly
-    // the ops the broker refuses for that field, by the registry.
-    for entry in &entries {
-        let sdk: BTreeSet<String> = entry.ops.iter().cloned().collect();
-        assert_eq!(
-            sdk,
-            host_ops_gated_by(&entry.host_field),
-            "the ops the SDK gates on `{}` differ from the registry's",
-            entry.host_field
-        );
-    }
 }
 
 #[test]
@@ -549,156 +465,5 @@ fn the_template_matcher_reads_placeholders_as_wildcards() {
             source: "host.rs".into(),
             template: "say \"why\" on the function".into(),
         }]
-    );
-}
-
-/// `DIALECTS` names a deliberate subset of [`SqlDialect`], and says which.
-///
-/// The contract pins three engines a `TestDatabase` can be. `SqlDialect` has
-/// six, so this cannot be an equality check — but it must not be nothing
-/// either: without it a new engine, or a change to which engines parse
-/// `ON CONFLICT`, drifts silently and `warehouse.upsert`'s refusal names the
-/// wrong one. So: every dialect the contract names must exist in the host, its
-/// `parsesOnConflict` must match `parses_on_conflict`, and every host variant
-/// the contract omits must be listed here with the reason it is out of scope.
-#[test]
-fn the_sdk_dialects_are_a_named_subset_of_the_hosts() {
-    /// Host variants a `TestDatabase` deliberately cannot be, and why.
-    const OMITTED: &[(&str, &str)] = &[
-        (
-            "Sqlite",
-            "no Oxy connector reports it; it exists for SQL-shape questions",
-        ),
-        (
-            "BigQuery",
-            "no test fixture renders its types; add it with a zoo engine",
-        ),
-        (
-            "Snowflake",
-            "no test fixture renders its types; add it with a zoo engine",
-        ),
-    ];
-
-    let connector = strip_comments(source("connector.rs"));
-    let ts = strip_comments(CONTRACT_TS);
-
-    // The variants of the enum, from its declaration.
-    let decl = block(&connector, "pub enum SqlDialect", "}");
-    let variants: BTreeSet<String> = decl
-        .lines()
-        .skip(1)
-        .filter_map(|l| {
-            let t = l.trim().trim_end_matches(',');
-            let name = t.split('(').next().unwrap_or_default().trim();
-            (!name.is_empty() && name != "}" && name.chars().next().is_some_and(char::is_uppercase))
-                .then(|| name.to_string())
-        })
-        .collect();
-    assert!(
-        variants.contains("Postgres") && variants.contains("DuckDb"),
-        "did not parse SqlDialect's variants: {variants:?}"
-    );
-
-    // `Other` is the open arm; ClickHouse rides it through `SqlDialect::CLICKHOUSE`.
-    let named: BTreeSet<&str> = variants
-        .iter()
-        .map(String::as_str)
-        .filter(|v| *v != "Other")
-        .collect();
-    let omitted: BTreeSet<&str> = OMITTED.iter().map(|(v, _)| *v).collect();
-    let unexplained: Vec<_> = named
-        .iter()
-        .filter(|v| !omitted.contains(*v) && !matches!(**v, "Postgres" | "DuckDb"))
-        .collect();
-    assert!(
-        unexplained.is_empty(),
-        "SqlDialect gained {unexplained:?}: either give it a DIALECTS entry (and a zoo \
-         engine to render its types) or add it to OMITTED with the reason"
-    );
-
-    // What the contract names, and what the host says each one does.
-    let dialects = block(&ts, "export const DIALECTS", "} as const;");
-    let on_conflict = fn_body(&connector, "pub fn parses_on_conflict");
-    for (key, host_variant) in [
-        ("clickhouse", "Other"),
-        ("postgres", "Postgres"),
-        ("duckdb", "DuckDb"),
-    ] {
-        let line = dialects
-            .lines()
-            .find(|l| l.trim_start().starts_with(&format!("{key}:")))
-            .unwrap_or_else(|| panic!("DIALECTS lost its `{key}` entry"));
-        let sdk_parses = line.contains("parsesOnConflict: true");
-        let host_parses = host_variant != "Other" && on_conflict.contains(host_variant);
-        assert_eq!(
-            sdk_parses, host_parses,
-            "DIALECTS.{key}.parsesOnConflict disagrees with parses_on_conflict \
-             (host: {host_parses}); warehouse.upsert's refusal would name the wrong engine"
-        );
-    }
-}
-
-/// `writerSchema`'s length rule is a hand-copy of `MAX_NAME_LEN`, and it feeds
-/// both the gate (is this slug's schema derivable?) and the `{max}` the
-/// refusal renders — where the host renders the constant itself. A change to
-/// `MAX_IDENT_LEN` or to either affix moves the host's answer and leaves the
-/// SDK's where it was, so a test written against the context would keep
-/// passing on a slug production has started refusing. Recompute it here
-/// rather than restate it: the arithmetic is the contract.
-#[test]
-fn the_sdk_schema_name_cap_is_the_hosts_arithmetic() {
-    let schema = strip_comments(source("schema.rs"));
-
-    // `const NAME: usize = 63;` / `const NAME: &str = "app_";`
-    let usize_const = |name: &str| -> usize {
-        let needle = format!("const {name}: usize = ");
-        let rest = schema.split(&needle).nth(1).unwrap_or_else(|| {
-            panic!("crates/oltp/src/schema.rs no longer declares `{name}: usize`")
-        });
-        rest.split(';')
-            .next()
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or_else(|| panic!("`{name}` in schema.rs is no longer a literal usize"))
-    };
-    let str_const_len = |name: &str| -> usize {
-        let needle = format!("const {name}: &str = ");
-        let rest = schema
-            .split(&needle)
-            .nth(1)
-            .unwrap_or_else(|| panic!("crates/oltp/src/schema.rs no longer declares `{name}`"));
-        quoted(rest.split(';').next().unwrap_or_default())
-            .first()
-            .unwrap_or_else(|| panic!("`{name}` in schema.rs is no longer a string literal"))
-            .len()
-    };
-
-    let host_max =
-        usize_const("MAX_IDENT_LEN") - str_const_len("APP_PREFIX") - str_const_len("RW_SUFFIX");
-
-    // The one place the arithmetic is asserted to be the one `MAX_NAME_LEN` does.
-    assert!(
-        strip_comments(source("schema.rs"))
-            .contains("MAX_NAME_LEN: usize = MAX_IDENT_LEN - APP_PREFIX.len() - RW_SUFFIX.len()"),
-        "MAX_NAME_LEN is no longer `MAX_IDENT_LEN - APP_PREFIX - RW_SUFFIX`; \
-         this test recomputes that expression and must be updated with it"
-    );
-
-    let sdk_line = strip_comments(GATES_TS)
-        .lines()
-        .find(|l| l.contains("MAX_SCHEMA_NAME_LEN"))
-        .map(str::to_owned)
-        .expect("gates.ts no longer declares MAX_SCHEMA_NAME_LEN");
-    let sdk_max: usize = sdk_line
-        .split('=')
-        .nth(1)
-        .and_then(|v| v.trim().trim_end_matches(';').parse().ok())
-        .unwrap_or_else(|| panic!("MAX_SCHEMA_NAME_LEN is no longer a literal: `{sdk_line}`"));
-
-    assert_eq!(
-        sdk_max, host_max,
-        "MAX_SCHEMA_NAME_LEN in sdk/typescript/src/testing/gates.ts is {sdk_max}, but \
-         crates/oltp/src/schema.rs computes {host_max}; writerSchema would accept a slug \
-         the host refuses (or refuse one it accepts), and the refusal would render the \
-         wrong {{max}}"
     );
 }

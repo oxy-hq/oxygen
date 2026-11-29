@@ -2,89 +2,49 @@
  * The host's words, gates, op names and rules, as `@oxy-hq/sdk/testing`
  * enforces them on an app's unit tests.
  *
- * ONE SOURCE OF TRUTH, AND IT IS NOT THIS FILE. Every string below is quoted
- * from the host's source — `host.rs`, `host/destinations.rs`,
- * `host/airhouse_ops.rs`, `host/tx_ops.rs`, `upsert_support.rs`, `tx.rs`,
- * `runtime.rs` under
- * `crates/app/src/server/api/custom_apps_functions/`, and the connector's
- * `transaction.rs` / `postgres_tx/convert.rs` — never paraphrased.
- * `{placeholder}`s stand for what the host formats in (`{database}`,
- * `{dialect}`, …) and use the host's own names.
+ * TWO KINDS OF EXPORT.
  *
- * HELD TO THE HOST BY A RUST TEST. `sdk_testing_drift.rs`, beside `host.rs`,
- * `include_str!`s this file and fails when a `refusal:` here is no longer a
- * sentence its `source:` file contains, when `HOST_OPS` differs from the
- * host's closed list, when `GATES` stops naming exactly the fields of
- * `FunctionCapabilities`, when `ABSENT_GLOBALS` differs from `oxyc`'s lint
- * list, or when `FETCH_RULES` differs from `is_safe_outbound`. One direction
- * only: this file is checked against the host, the host is never checked
- * against this file.
+ * GENERATED from the server's own values: `HOST_OPS`, the ops of each gate
+ * (`GATES`), the limits (`FETCH_MAX_BYTES`, `MAX_OPEN_TRANSACTIONS`,
+ * `RESERVED_NOTIFY_KIND_PREFIX`, `MAX_NOTIFY_THREAD_CHARS`) and the dialect
+ * names and `ON CONFLICT` facts (`DIALECTS`). They are read from
+ * `host-contract.gen.ts`. Never edit that file: `just gen-host-contract`
+ * rewrites it, and a Rust unit test fails when it is stale. What stays here
+ * is only what the server cannot state: each gate's manifest name and which
+ * dialect opens transactions.
  *
- * THE HOST'S DRIFT TEST READS TEXT, NOT TYPESCRIPT: after stripping comments it takes
- * the block from `export const HOST_OPS` to `] as const;`, every object whose
- * key line ends `: {` and carries `source:` and `refusal:` lines, the
- * `hostField:` / `ops:` lines of `GATES`, the `name:` / `member:` lines of
- * `ABSENT_GLOBALS`, and every quoted string in `FETCH_RULES`. Keep those keys
- * spelled as they are, each `refusal:` a single string literal, and none of
- * them behind a comment that is not a full-line one.
+ * HELD TO THE HOST BY A RUST TEXT SCAN: `REFUSALS`, `ABSENT_GLOBALS` and
+ * `FETCH_RULES`. (`SURFACES` is written by hand and nothing checks it.) Every
+ * string in `REFUSALS` is quoted
+ * from the host's source, never paraphrased. `{placeholder}`s stand for what
+ * the host formats in (`{database}`, `{dialect}`, ...) and use the host's own
+ * names. `sdk_testing_drift.rs`, beside `host.rs`, `include_str!`s this file
+ * and fails when a `refusal:` here is no longer a sentence its `source:` file
+ * contains, when `ABSENT_GLOBALS` differs from `oxyc`'s lint list, or when
+ * `FETCH_RULES` differs from `is_safe_outbound`. One direction only: this
+ * file is checked against the host, the host is never checked against this
+ * file.
+ *
+ * THAT SCAN READS TEXT, NOT TYPESCRIPT. After stripping comments it takes
+ * every object whose key line ends `: {` and carries `source:` and
+ * `refusal:` lines, the `name:` / `member:` lines of `ABSENT_GLOBALS`, and
+ * every quoted string in `FETCH_RULES`. Keep those keys spelled as they are,
+ * each `refusal:` a single string literal, and none of them behind a comment
+ * that is not a full-line one.
  *
  * NO `contractVersion` (§7, answer 10): a reworded refusal reaches an app on
  * its next SDK bump, which is the right moment to see it; a version field
  * with no consumer is a mechanism nobody reads.
  */
 
+import { DIALECT_FACTS, GATE_OPS, HOST_LIMITS, HOST_OPS } from "./host-contract.gen";
+
 /**
- * Every name the host pages an op under — `HOST_OPS` in `host_call_attrs.rs`,
- * "pinned by unit tests to `host_op_name` and `runtime::host_call_span`". The
- * `HostOp` type is this list, so `"warehouse.inserts"` does not compile.
+ * Every name the host pages an op under, in the registry's order. Generated:
+ * re-exported from `host-contract.gen.ts`. The `HostOp` type is this list, so
+ * `"warehouse.inserts"` does not compile.
  */
-export const HOST_OPS = [
-  "query",
-  "query_stream",
-  "fetch",
-  "semantic.query",
-  "airway.run",
-  "warehouse.insert",
-  "warehouse.exec",
-  "warehouse.upsert",
-  "warehouse.query",
-  "tx.begin",
-  "tx.begin_oltp",
-  "tx.query",
-  "tx.exec",
-  "tx.commit",
-  "tx.rollback",
-  "oltp.query",
-  "oltp.exec",
-  "airhouse.query",
-  "airhouse.exec",
-  "airhouse.append",
-  "storage.getUploadUrl",
-  "storage.getDownloadUrl",
-  "storage.put",
-  "storage.get",
-  "storage.head",
-  "storage.list",
-  "storage.delete",
-  "storage.copy",
-  "secrets.set",
-  "email.send",
-  "notify",
-  "org.people",
-  "org.places",
-  "org.assignments",
-  "platform.facts",
-  "oxygen.frontline.devices.list",
-  "oxygen.frontline.devices.create",
-  "oxygen.frontline.devices.reissueLink",
-  "oxygen.frontline.devices.revoke",
-  "oxygen.sourceUploads.report",
-  "events.publish",
-  "tx.publish",
-  "apps.call",
-  "apps.send",
-  "events.changes"
-] as const;
+export { HOST_OPS };
 
 /** One of the host's closed list of op names. */
 export type HostOp = (typeof HOST_OPS)[number];
@@ -362,99 +322,55 @@ export const REFUSALS = {
 /** One capability gate: the `FunctionCapabilities` field and the ops it refuses. */
 export interface Gate {
   /** The `FunctionCapabilities` field in `host.rs`. */
-  readonly hostField: string;
+  readonly hostField: GateField;
   /** The capability as the manifest and the refusal name it: `storage.write`. */
   readonly manifest: string;
   /** The host ops refused while the manifest lacks it. */
   readonly ops: readonly HostOp[];
 }
 
+/** A `FunctionCapabilities` field that gates ops, as the generated file names it. */
+export type GateField = keyof typeof GATE_OPS;
+
 /**
- * Every gate in `FunctionCapabilities`, in the struct's order. `storage_read`
- * and `storage_write` list `check_storage_capability`'s arms (`copy` needs
- * both); `customer_warehouse_writes` is decided per database by
+ * Each gate field's manifest name, in the struct's order. Written by hand:
+ * the server has no such name to generate from. A field the generated file
+ * has and this map lacks, or the reverse, does not compile.
+ */
+const GATE_MANIFEST = {
+  secrets_write: "secrets.write",
+  email_send: "email.send",
+  notify_kinds: "notify",
+  org_read: "org.read",
+  platform_facts: "platform.facts",
+  storage_read: "storage.read",
+  storage_write: "storage.write",
+  oltp: "oltp.enabled",
+  airhouse: "airhouse.enabled",
+  events: "events",
+  calls: "calls",
+  customer_warehouse_writes: "customerWarehouseWrites",
+  frontline_devices: "oxygen.frontline.devices",
+  source_uploads: "oxygen.sourceUploads"
+} as const satisfies Record<GateField, string>;
+
+/**
+ * Every gate in `FunctionCapabilities`, in the struct's order. The ops come
+ * from the generated `GATE_OPS`; the manifest names from `GATE_MANIFEST`.
+ * `storage_read` and `storage_write` list `check_storage_capability`'s arms
+ * (`copy` needs both); `customer_warehouse_writes` is decided per database by
  * `destination_write_policy`, after the `destinations` allowlist.
  * `storage_retention`, `fetch_max_bytes`, `events_writer` and
  * `source_upload_pipelines` are fields of the struct and deliberately absent:
  * they shape an allowed call, they never refuse one.
  */
-export const GATES = [
-  {
-    hostField: "secrets_write",
-    manifest: "secrets.write",
-    ops: ["secrets.set"]
-  },
-  {
-    hostField: "email_send",
-    manifest: "email.send",
-    ops: ["email.send"]
-  },
-  {
-    hostField: "notify_kinds",
-    manifest: "notify",
-    ops: ["notify"]
-  },
-  {
-    hostField: "org_read",
-    manifest: "org.read",
-    ops: ["org.people", "org.places", "org.assignments"]
-  },
-  {
-    hostField: "platform_facts",
-    manifest: "platform.facts",
-    ops: ["platform.facts"]
-  },
-  {
-    hostField: "storage_read",
-    manifest: "storage.read",
-    ops: ["storage.getDownloadUrl", "storage.get", "storage.head", "storage.list", "storage.copy"]
-  },
-  {
-    hostField: "storage_write",
-    manifest: "storage.write",
-    ops: ["storage.getUploadUrl", "storage.put", "storage.delete", "storage.copy"]
-  },
-  {
-    hostField: "oltp",
-    manifest: "oltp.enabled",
-    ops: ["oltp.query", "oltp.exec", "tx.begin_oltp"]
-  },
-  {
-    hostField: "airhouse",
-    manifest: "airhouse.enabled",
-    ops: ["airhouse.query", "airhouse.exec", "airhouse.append", "events.changes"]
-  },
-  {
-    hostField: "events",
-    manifest: "events",
-    ops: ["events.publish", "tx.publish"]
-  },
-  {
-    hostField: "calls",
-    manifest: "calls",
-    ops: ["apps.call", "apps.send"]
-  },
-  {
-    hostField: "customer_warehouse_writes",
-    manifest: "customerWarehouseWrites",
-    ops: ["warehouse.insert", "warehouse.exec", "warehouse.upsert", "tx.begin"]
-  },
-  {
-    hostField: "frontline_devices",
-    manifest: "oxygen.frontline.devices",
-    ops: [
-      "oxygen.frontline.devices.list",
-      "oxygen.frontline.devices.create",
-      "oxygen.frontline.devices.reissueLink",
-      "oxygen.frontline.devices.revoke"
-    ]
-  },
-  {
-    hostField: "source_uploads",
-    manifest: "oxygen.sourceUploads",
-    ops: ["oxygen.sourceUploads.report"]
-  }
-] as const satisfies readonly Gate[];
+export const GATES: readonly Gate[] = (Object.keys(GATE_MANIFEST) as GateField[]).map(
+  (hostField) => ({
+    hostField,
+    manifest: GATE_MANIFEST[hostField],
+    ops: GATE_OPS[hostField]
+  })
+);
 
 /**
  * The globals the isolate does not define, as `oxyc`'s `isolate-global` lint
@@ -493,31 +409,43 @@ export const FETCH_RULES = {
   internalSuffixes: [".internal", ".local", ".localdomain", ".svc", ".cluster.local"]
 } as const;
 
-/** `FETCH_MAX_BYTES` in `host.rs`: the default `ctx.fetch` response ceiling. */
-export const FETCH_MAX_BYTES = 10 * 1024 * 1024;
+/** The default `ctx.fetch` response ceiling, in bytes. Generated, from `HOST_LIMITS`. */
+export const FETCH_MAX_BYTES = HOST_LIMITS.fetchMaxBytes;
 
-/** `MAX_OPEN` in `tx.rs`: transactions one invocation may hold open at once. */
-export const MAX_OPEN_TRANSACTIONS = 4;
-
-/**
- * `RESERVED_KIND_PREFIX` in `notifications/input.rs`: notification kinds an app
- * may not declare or send, kept for Oxygen's own notices.
- */
-export const RESERVED_NOTIFY_KIND_PREFIX = "oxy.";
-
-/** `MAX_THREAD_CHARS` in `notifications/input.rs`: the longest `ctx.notify` `thread`. */
-export const MAX_NOTIFY_THREAD_CHARS = 128;
+/** Transactions one invocation may hold open at once. Generated, from `HOST_LIMITS`. */
+export const MAX_OPEN_TRANSACTIONS = HOST_LIMITS.maxOpenTransactions;
 
 /**
- * How each dialect names itself in a refusal — `SqlDialect::as_str` in the
- * connector crate, which `upsert_support::check` and `transaction::unsupported`
- * format in. Only Postgres, DuckDB and SQLite parse `ON CONFLICT`
- * (`parses_on_conflict`), and only the Postgres connector opens a transaction.
+ * Notification kinds an app may not declare or send, kept for Oxygen's own
+ * notices. Generated, from `HOST_LIMITS`.
  */
-export const DIALECTS = {
-  clickhouse: { name: "ClickHouse", parsesOnConflict: false, opensTransactions: false },
-  postgres: { name: "PostgreSQL", parsesOnConflict: true, opensTransactions: true },
-  duckdb: { name: "DuckDB", parsesOnConflict: true, opensTransactions: false }
-} as const;
+export const RESERVED_NOTIFY_KIND_PREFIX = HOST_LIMITS.reservedNotifyKindPrefix;
 
-export type Dialect = keyof typeof DIALECTS;
+/** The longest `ctx.notify` `thread`. Generated, from `HOST_LIMITS`. */
+export const MAX_NOTIFY_THREAD_CHARS = HOST_LIMITS.maxNotifyThreadChars;
+
+/**
+ * How each dialect names itself in a refusal, and whether it parses
+ * `ON CONFLICT`. `name` and `parsesOnConflict` are generated, from
+ * `DIALECT_FACTS`. `opensTransactions` is written here: only the Postgres
+ * connector opens a transaction. A dialect added to or removed from the
+ * generated facts does not compile until this map follows.
+ */
+const OPENS_TRANSACTIONS = {
+  clickhouse: false,
+  postgres: true,
+  duckdb: false
+} as const satisfies Record<keyof typeof DIALECT_FACTS, boolean>;
+
+export const DIALECTS = Object.fromEntries(
+  (Object.keys(OPENS_TRANSACTIONS) as Dialect[]).map((dialect) => [
+    dialect,
+    { ...DIALECT_FACTS[dialect], opensTransactions: OPENS_TRANSACTIONS[dialect] }
+  ])
+) as {
+  readonly [D in Dialect]: (typeof DIALECT_FACTS)[D] & {
+    readonly opensTransactions: (typeof OPENS_TRANSACTIONS)[D];
+  };
+};
+
+export type Dialect = keyof typeof DIALECT_FACTS;

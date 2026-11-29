@@ -198,6 +198,10 @@ test-filter expr:
 gen-schemas:
     OXY_BLESS=1 {{lease}} cargo nextest run -p oxy-server --lib -E 'test(=cli::commands::json_schema_freshness::json_schemas_are_current)'
 
+# Rewrite sdk/**/host-contract.gen.ts from the host's compiled values (the freshness test in bless mode).
+gen-host-contract:
+    BLESS_HOST_CONTRACT=1 {{lease}} cargo nextest run -p oxy-api-custom-apps --lib -E 'test(host_contract_gen)'
+
 # Compile every test target without running any — catches breakage cheaply.
 test-build:
     {{lease}} cargo nextest list --workspace >/dev/null

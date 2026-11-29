@@ -3,8 +3,7 @@
 //! Every host method used to return `Result<_, String>`, and the *start* of
 //! that string was the contract twice over: `failure_signal` and
 //! `host_call_attrs` classify a failure by reading it, and `@oxy-hq/sdk`'s
-//! test context repeats the words (`sdk_testing_drift`,
-//! `cli_capabilities_drift`). A sentence reworded for any reason silently
+//! test context repeats the words (`sdk_testing_drift`). A sentence reworded for any reason silently
 //! reclassified a failure.
 //!
 //! [`HostError`] carries the kind beside the text, so the platform's own code

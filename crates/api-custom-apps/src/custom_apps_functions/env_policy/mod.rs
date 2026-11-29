@@ -108,6 +108,11 @@ mod env_branch_tests;
 mod golden;
 mod held;
 pub mod homes;
+/// Renders `host-contract.gen.ts` (the op list, gates, limits and dialect facts
+/// the SDK and `oxyc` copy) from the host's compiled values and fails when the
+/// committed file is stale. `host` and `tx` are behind the feature, hence the gate.
+#[cfg(all(test, feature = "custom-app-functions"))]
+mod host_contract_gen;
 mod oltp_branch_sql;
 /// The connection `ctx.oltp` opens for its admitted home; out of the V8-gated
 /// `host` (decompose DEL), since the console's data browser reads it too.
