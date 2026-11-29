@@ -549,7 +549,7 @@ pub struct BranchQuery {
 }
 
 pub async fn workspace_middleware(
-    State(WorkspaceMiddlewareState(app_state, host)): State<WorkspaceMiddlewareState>,
+    State(WorkspaceMiddlewareState(app_state, host, publisher)): State<WorkspaceMiddlewareState>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Query(query): Query<BranchQuery>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -637,7 +637,7 @@ pub async fn workspace_middleware(
                     user.id,
                     preagg_cache,
                     app_state.preagg_renewal_threshold_secs,
-                    (agentic_db, host),
+                    (agentic_db, host, publisher),
                     app_state.semantic_layer_cache,
                     app_state.semantic_engine_cache,
                     &mut request,
@@ -1028,7 +1028,7 @@ pub async fn resolve_effective_role(
 }
 
 /// The runtime's host ports at this boundary (depth E3; `host_state`).
-pub use super::host_state::{ScanInputs, WorkspaceMiddlewareState};
+pub use super::host_state::{PlatformPublisher, ScanInputs, WorkspaceMiddlewareState};
 
 /// The status for a `?branch=` value the workspace middleware could not
 /// resolve. A well-formed detached label that no longer matches the working
@@ -1052,7 +1052,7 @@ async fn try_attach_workspace_manager(
     user_id: Uuid,
     preagg_cache: Option<std::sync::Arc<std::sync::RwLock<RefreshKeyCache>>>,
     preagg_renewal_threshold_secs: Option<u64>,
-    (db, host): super::host_state::DbAndHost,
+    (db, host, publisher): super::host_state::DbAndHost,
     semantic_layer_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticLayerCache>,
     semantic_engine_cache: std::sync::Arc<oxy_app_core::workspace_cache::SemanticEngineCache>,
     request: &mut Request<axum::body::Body>,
@@ -1250,8 +1250,6 @@ async fn try_attach_workspace_manager(
         workspace_id,
     });
     let project_ctx = std::sync::Arc::new(ctx);
-    let platform: std::sync::Arc<dyn agentic_pipeline::platform::PlatformContext> =
-        project_ctx.clone();
     request
         .extensions_mut()
         .insert(workspace_manager.clone().into_read_only());
@@ -1279,7 +1277,9 @@ async fn try_attach_workspace_manager(
     if oxy::workspace_fs_probe::process_owns_workspace_files() {
         request.extensions_mut().insert(workspace_manager);
     }
-    request.extensions_mut().insert(platform);
+    // The facade's `Arc<dyn PlatformContext>`, through the composition root's
+    // port (depth E6, 5/5): this crate does not name the facade.
+    publisher.publish(project_ctx.clone(), request.extensions_mut());
     request.extensions_mut().insert(project_ctx);
     Ok(())
 }

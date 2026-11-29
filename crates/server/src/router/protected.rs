@@ -85,6 +85,7 @@ pub(super) fn build_protected_routes(
                     oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                         app_state,
                         crate::runtime_host::runtime_host(),
+                        crate::platform_publisher::PipelinePlatformPublisher::shared(),
                     ),
                     workspace_middleware,
                 ))
@@ -305,6 +306,7 @@ pub(super) fn build_external_api_router(
                 oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                     app_state.clone(),
                     crate::runtime_host::runtime_host(),
+                    crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 ),
                 workspace_middleware,
             )),

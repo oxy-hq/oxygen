@@ -15,7 +15,6 @@ use entity::{
     app_builds, app_functions, apps, org_members, org_members::OrgRole, organizations, users,
     workspaces,
 };
-use flate2::{Compression, write::GzEncoder};
 use oxy_api_custom_apps::custom_apps_build_store::build_prefix;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, publish};
 use sea_orm::{
@@ -93,24 +92,10 @@ async fn seed_tenant(db: &DatabaseConnection) -> Tenant {
     }
 }
 
-/// Shared with `custom_app_functions_fixture`, which bundles apps the same way.
-pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut builder = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
-    for (path, bytes) in files {
-        let mut header = tar::Header::new_gnu();
-        header.set_size(bytes.len() as u64);
-        header.set_mode(0o644);
-        header.set_cksum();
-        builder
-            .append_data(&mut header, path, *bytes)
-            .expect("append file");
-    }
-    builder
-        .into_inner()
-        .expect("finish tar")
-        .finish()
-        .expect("finish gzip")
-}
+/// Shared with `custom_app_functions_fixture`, which bundles apps the same way
+/// and holds it (a fixture file with no tests, so `oxy-server`'s group can
+/// include it too: depth E6, 5/5).
+pub(crate) use crate::custom_app_functions_fixture::tar_gz;
 
 fn input(t: &Tenant, build_id: &str, tarball: Vec<u8>) -> PublishInput {
     PublishInput {

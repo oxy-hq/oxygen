@@ -1,0 +1,36 @@
+//! The chat run's executor as these tests build it, and a claim handed to it —
+//! no tests of its own. Used by this group's `queued_chat_run` and by
+//! `oxy-server`'s `queued_chat_recovery` (depth E6, 5/5), which each
+//! `#[path]`-include it beside `fixture.rs` (`super::fixture`).
+
+use agentic_core::delegation::TaskAssignment;
+use agentic_pipeline::queued_run::chat_run_spec;
+use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use oxy_api_threads::chat_run::ChatRunExecutor;
+use sea_orm::DatabaseConnection;
+
+pub(crate) fn executor(db: &DatabaseConnection) -> ChatRunExecutor {
+    ChatRunExecutor {
+        db: db.clone(),
+        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+            crate::no_monitoring::adapters(),
+        ),
+    }
+}
+
+/// Hand `run_id`'s claim to the executor, as a worker that claimed it would.
+pub(crate) async fn claim(db: &DatabaseConnection, run_id: &str) -> ExecutingTask {
+    executor(db)
+        .execute(TaskAssignment {
+            task_id: run_id.to_string(),
+            parent_task_id: None,
+            run_id: run_id.to_string(),
+            spec: chat_run_spec(),
+            policy: None,
+            claim_epoch: agentic_core::NO_CLAIM,
+        })
+        .await
+        .expect("the executor accepts its own kind")
+}

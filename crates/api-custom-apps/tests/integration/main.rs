@@ -145,8 +145,6 @@
 mod common;
 #[path = "../../../test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
-#[path = "../../../test-utils/harness/unconfigured_preview_airhouse.rs"]
-mod unconfigured_preview_airhouse;
 
 mod admin_app_workspace_in_org;
 mod airhouse_overlay;
@@ -197,6 +195,9 @@ mod custom_app_live_build;
 mod custom_app_platform_runtime;
 mod custom_app_procedure_run_attempts;
 mod custom_app_procedure_run_fixture;
+// Shared with `oxy-server`'s `custom_app_ask_recovery` (depth E6, 5/5).
+#[allow(dead_code)] // `replica` and `started_run` serve only oxy-server's cases.
+mod custom_app_agent_ask_caller_fixture;
 mod custom_app_procedure_run_queue;
 mod custom_app_staging_held;
 mod custom_app_staging_pin;
@@ -281,7 +282,12 @@ mod seed_example_app;
 mod sentry_surface_gate;
 mod shape_zoo;
 mod shape_zoo_coverage;
+// The recovery resolver's requester record, from `oxy-api-threads`'
+// `queued_chat_run` (depth E6, 5/5).
+mod recovery_requester_record;
 mod staging_agent_ask;
+// Shared with `oxy-server`'s `custom_app_ask_recovery` (depth E6, 5/5).
+mod staging_agent_ask_fixture;
 mod staging_agent_ask_handlers;
 mod staging_airhouse_migrations;
 mod staging_airhouse_sibling;
@@ -308,30 +314,18 @@ mod staging_write_probe;
 mod storage_history_query;
 mod warehouse_writes_on_engines;
 
+/// `oxy-server`'s compile dispatcher, for the queued chat run's fixture
+/// (`recovery_requester_record`), as the other groups that drive compiles
+/// include it.
+#[path = "../../../server/src/compile_dispatcher.rs"]
+#[allow(dead_code)]
+mod compile_dispatcher;
 #[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 
-/// The serve route's required state as the tests mount it: the data-plane
-/// executor below and no preagg cache (no rebuild worker runs here).
-fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
-    oxy_api_custom_apps::serve::ServeState::new(
-        query_executor(),
-        oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
-    )
-}
-
-/// The data-plane query executor the functions tests mount, over a test host
-/// that drives no compiles (depth E3: the executor takes its host as a field).
-fn query_executor() -> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor> {
-    std::sync::Arc::new(
-        oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                no_compiles::factory(),
-                no_monitoring::adapters(),
-            ),
-        ),
-    )
-}
+/// The serve route's required state and the data-plane query executor the
+/// tests mount. In `custom_app_functions_fixture`, which has no tests of its
+/// own, so `oxy-server`'s group can include it (depth E6, 5/5).
+pub(crate) use custom_app_functions_fixture::{query_executor, serve_state};

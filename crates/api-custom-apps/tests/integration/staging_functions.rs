@@ -21,7 +21,6 @@
 //! pager (`staging_function_pager`). This module holds the helpers they share.
 
 use entity::{apps, audit_events};
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -30,16 +29,9 @@ use crate::common::demo_workspace_id;
 use crate::custom_app_functions_fixture::{
     FnCall, FunctionSpec, Tenant, call_function_with, invocations, publish_build, seeded_tenant,
 };
-
-/// Oxy staff: the Global Owner. Before any staging call of the test — the
-/// non-production decision is cached per (user, app) for a minute.
-pub(crate) fn make_guest_staff() {
-    unsafe { std::env::set_var("OXY_OWNER", LOCAL_GUEST_EMAIL) };
-}
-
-pub(crate) fn staging_host(t: &Tenant, app: &str) -> String {
-    format!("staging--{}--{app}.customer-apps.oxygen-hq.com", t.org_slug)
-}
+/// Oxy staff, and a staging host: in `staging_agent_ask_fixture`, a fixture with
+/// no tests that `oxy-server`'s group includes too (depth E6, 5/5).
+pub(crate) use crate::staging_agent_ask_fixture::{make_guest_staff, staging_host};
 
 pub(crate) fn sandbox_host(t: &Tenant, app: &str, handle: &str) -> String {
     format!(

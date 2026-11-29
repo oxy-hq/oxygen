@@ -150,6 +150,12 @@ tower = { workspace = true, features = ["util"] }
 # default-features off so the test build does not turn on oxy-server's V8
 # forwarding (`custom-app-functions`).
 oxy-server = { path = "../server", default-features = false, features = ["dev-tools"] }
+# `recovery_requester_record` (depth E6, 5/5) builds on `oxy-api-threads`'
+# queued chat fixture and fakes (`#[path]`-included): the fakes name the LLM
+# types, and the fixture's host takes `oxy-server`'s compile dispatcher, which
+# names the git client's trait.
+agentic-llm = { workspace = true }
+oxy-git = { workspace = true }
 # The integration tests reuse the shared harness (`#[path]`-included from
 # crates/test-utils/harness), which clones a per-run template database and needs
 # every migrator `Schema::All` can apply.

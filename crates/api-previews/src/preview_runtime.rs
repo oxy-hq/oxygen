@@ -1,5 +1,9 @@
 //! Which platform the global-run driver drives a root run with (D4).
 //!
+//! Up from `oxy-workspace-runtime` in depth E6 (5/5): the resolver names the
+//! facade's `PlatformContext`, which the workspace runtime no longer does.
+//! The preview platform it hands out (`PreviewPlatformContext`) stays there.
+//!
 //! [`PreviewRunResolver`] is the host's `RunPlatformResolver`: a root whose id
 //! is a `workspace_preview_runs` row gets a [`PreviewPlatformContext`] over that
 //! row's staging revision; every other root gets the base platform. Only
@@ -23,9 +27,9 @@ use agentic_pipeline::platform::{PlatformContext, RunPlatformResolver};
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
-use crate::preview_airhouse::PreviewAirhousePorts;
-use crate::preview_ctx::PreviewPlatformContext;
-use crate::runtime_host::RuntimeHost;
+use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
+use oxy_workspace_runtime::preview_ctx::PreviewPlatformContext;
+use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
 /// The kinds whose runs are driven on the base platform: the change check and
 /// the compare are `TaskSpec::Custom` work that reads through its own

@@ -25,3 +25,9 @@ mod workspace_repository_columns;
 mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+
+/// `oxy-server`'s `PlatformPublisher`, for the routers here that mount
+/// `workspace_middleware` (depth E6, 5/5: the workspace runtime publishes the
+/// facade's platform handle through it).
+#[path = "../../../server/src/platform_publisher.rs"]
+mod platform_publisher;

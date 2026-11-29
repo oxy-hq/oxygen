@@ -2,15 +2,21 @@
 
 The Oxy-side adapters that plug into the agentic stack. This crate bridges
 Oxy's `WorkspaceManager`, `entity` and `oxy::config::*` types into the agentic
-port traits declared in `agentic_pipeline::platform` (and the three pieces of
-`agentic_automation::WorkspaceContext`: `agentic_connector::ConnectorProvider`,
-`agentic_semantic::SemanticWorkspace`, `agentic_runtime::workspace_host::WorkspaceHost`;
-automation's blanket impl turns them into a `WorkspaceContext`, so `src/` never
-names agentic-automation). `ProjectContext` is four pieces the same way since
-depth E6 (`ProjectConnectors`, `ModelResolver`, `MetricWorkspace`,
-`ProjectHost`); this crate implements the pieces, stating every method, and
-pipeline's blanket impl turns them into a `ProjectContext`. When the platform refactor changes
-those types, the churn lands here.
+port traits, all of which sit below the facade:
+
+- the three pieces of `agentic_automation::WorkspaceContext`
+  (`agentic_connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`,
+  `agentic_runtime::workspace_host::WorkspaceHost`; depth E7), which
+  automation's blanket impl turns into a `WorkspaceContext`, so `src/` never
+  names agentic-automation;
+- the four pieces of `agentic_pipeline::platform::ProjectContext`
+  (`ProjectConnectors`, `ModelResolver`, `MetricWorkspace`, `ProjectHost`;
+  depth E6 2/5), which pipeline's blanket impl turns into a `ProjectContext`.
+  This crate states every piece method.
+
+`src/` does not depend on `agentic-pipeline` since depth E6 (5/5); only the
+tests do. When the platform refactor changes those types, the churn lands
+here.
 
 It sits below `oxy-server` and the `api-*` surfaces and above `oxy-app-core`.
 It has no routes and no migrator. `src/lib.rs` lists each module and when it
@@ -37,9 +43,15 @@ also builds one, but it is the legacy `--local` path: do not design around it.
 
 ```rust
 let project_ctx = Arc::new(OxyProjectContext::new(workspace_manager.clone(), &host));
-let platform: Arc<dyn PlatformContext> = project_ctx.clone();
-request.extensions_mut().insert(platform);
+// The facade's `Arc<dyn PlatformContext>`, inserted by oxy-server's
+// `PipelinePlatformPublisher` (`crates/server/src/platform_publisher.rs`):
+publisher.publish(project_ctx.clone(), request.extensions_mut());
 ```
+
+`publisher` is the required `PlatformPublisher` port, the third field of
+`WorkspaceMiddlewareState` (depth E6, 5/5). This crate cannot name the facade's
+handle, so the composition root does the coercion; a router that forgets the
+port does not compile.
 
 `host` is the required [`RuntimeHost`](src/runtime_host.rs): the ports this crate
 asks through but does not implement. Today that is the compile runtime's lazy
@@ -62,10 +74,17 @@ They never see `oxy::*` types.
   `OxyCompiledConfigReader` live in `crates/server/src/compile_dispatcher.rs`
   (depth E3), because they need `oxy-compile-runtime`, which this crate no
   longer depends on. They reach this crate through `RuntimeHost`. A second
-  exception (depth E6 4/5): the custom-app function seam's impl,
+  exception (depth E6 4/5 and 5/5): the adapters that name the facade
+  (`agentic-pipeline`), which this crate no longer depends on, each built on a
+  context this crate makes. They are the custom-app function seam's impl,
   `oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext`, a
-  newtype over `OxyProjectContext` that delegates to its `pub` methods; its
-  Airway seed drives the facade, which this crate is leaving. Other crates may construct `OxyProjectContext`. Test doubles and
+  newtype over `OxyProjectContext` that delegates to its `pub` methods, whose
+  Airway seed drives the facade; the two `RunPlatformResolver`s,
+  `oxy_api_custom_apps::agent_ask::caller::CallerRunResolver` (over
+  `build_caller_context` and `queued_analytics::requester`) and
+  `oxy_api_previews::preview_runtime::PreviewRunResolver` (over
+  `PreviewPlatformContext`), which `oxy-server`'s `drivers::run_resolver`
+  composes; and `oxy-server`'s `PipelinePlatformPublisher`. Other crates may construct `OxyProjectContext`. Test doubles and
   no-op stubs are fine anywhere. An example is the `NoThreadOwner` in
   `oxy-server`'s `route_declarations()`, which builds a router only to read
   its route roles.
@@ -73,4 +92,4 @@ They never see `oxy::*` types.
   `Arc<dyn PlatformContext>` instead.
 - **Do not query the platform `threads` table ad hoc.** If you need more of
   that kind of access, extend `ThreadOwnerLookup`, or add a similar trait in
-  `agentic_pipeline::platform`.
+  `agentic_runtime::agentic_state`, where it lives.

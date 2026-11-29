@@ -18,11 +18,6 @@ agentic-core = { workspace = true }
 # `project_ctx`: `ResolvedModelInfo` and `LlmVendor`, the project model it
 # resolves for the agents.
 agentic-llm = { workspace = true }
-# `ProjectContext` and `PlatformContext` (the adapters), `RunPlatformResolver`
-# and the queued-run calls. The plain types it used to name here are
-# agentic-runtime's and agentic-semantic's since depth E6 (1/5); the rest
-# leaves in E6 2/5 to 5/5.
-agentic-pipeline = { workspace = true }
 # `workspace_host`: the `WorkspaceHost` piece, `ContextRoot`,
 # `WorkspaceReadError`; `step_review` and `preview_names`. Since depth E6:
 # `Requester`, `PreviewScope`, `ResolvedPipelineDestination`,
@@ -108,6 +103,13 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (depth E6, 5/5): `src/` implements `ProjectContext`'s four pieces
+# (connector, llm, semantic, runtime) and publishes the facade's
+# `PlatformContext` through the `PlatformPublisher` port `oxy-server` fills, so
+# it names agentic-pipeline nowhere. The tests drive the facade: fakes that
+# implement `ProjectContext` directly, recovery, the migrators. No cycle:
+# agentic-pipeline does not depend on this crate.
+agentic-pipeline = { workspace = true }
 # Tests only (depth E4): the registry, DDL and sources guard this crate's own
 # preview Airhouse stand-in (`test_airhouse`) runs, and the DDL the
 # `preview_airhouse` tests check. Production reaches them through the

@@ -131,3 +131,20 @@ mod compile_dispatcher;
 
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+
+/// The run resolver the `compile_from_git_support` harness drives with. The
+/// production preview resolver is `oxy-api-previews`' since depth E6 (5/5),
+/// and this crate cannot dev-depend on it without a cycle (it depends on this
+/// one). The groups here drive compile runs only, never a preview-owned root,
+/// for which the preview resolver answers the base platform too.
+pub(crate) fn harness_run_resolver(
+    _db: &sea_orm::DatabaseConnection,
+) -> std::sync::Arc<dyn agentic_pipeline::platform::RunPlatformResolver> {
+    std::sync::Arc::new(agentic_pipeline::platform::IdentityResolver)
+}
+
+/// `oxy-server`'s `PlatformPublisher`, for the routers here that mount
+/// `workspace_middleware` (depth E6, 5/5: the workspace runtime publishes the
+/// facade's platform handle through it).
+#[path = "../../../server/src/platform_publisher.rs"]
+mod platform_publisher;

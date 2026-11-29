@@ -58,6 +58,10 @@ pub mod compile_staging;
 pub mod drop;
 pub mod handlers;
 pub mod maintenance;
+/// [`preview_runtime::PreviewRunResolver`], the global-run driver's
+/// `RunPlatformResolver` for preview-owned roots (up from the workspace
+/// runtime in depth E6).
+pub mod preview_runtime;
 pub mod revisions;
 pub mod runs;
 pub mod sample;

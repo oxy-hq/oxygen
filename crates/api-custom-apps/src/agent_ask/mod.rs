@@ -43,9 +43,10 @@ use oxy_app_core::AppState;
 use oxy_app_core::write_hold::scope_if;
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 
-/// Who an ask runs as when its request is not the one driving it. `oxy-app`'s,
-/// since recovery and the chat executor resolve every root through it.
-pub use oxy_workspace_runtime::queued_analytics::caller;
+/// Who an ask runs as when its request is not the one driving it, and the
+/// resolver recovery drives every root through. Up from the workspace runtime
+/// in depth E6 (5/5).
+pub mod caller;
 mod cancel;
 pub mod executor;
 mod pipeline;

@@ -19,31 +19,30 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::workspace_fs_probe::reset_leaks;
-use oxy_workspace_runtime::preview_runtime::PreviewRunResolver;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 
 pub(crate) const TOKEN: &str = "ghp_compile_from_git_test";
 
+// Named by the previews group's `harness_run_resolver`; unused where the
+// including group supplies another resolver.
 #[path = "unconfigured_preview_airhouse.rs"]
+#[allow(dead_code)]
 mod unconfigured_preview_airhouse;
+#[allow(unused_imports)]
 pub(crate) use unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse;
 
-/// The preview-run resolver these tests drive with, on
-/// [`UnconfiguredPreviewAirhouse`].
+/// The run resolver these tests drive with. The including group supplies it
+/// (`crate::harness_run_resolver`): the preview resolver is
+/// `oxy-api-previews`' since depth E6 (5/5), so that group hands it over on
+/// [`UnconfiguredPreviewAirhouse`], and `oxy-workspace-runtime`'s, which cannot
+/// depend on the previews surface without a cycle and drives no preview-owned
+/// run here, hands the facade's `IdentityResolver`.
 pub(crate) fn preview_resolver(
     db: &DatabaseConnection,
 ) -> Arc<dyn agentic_pipeline::platform::RunPlatformResolver> {
-    PreviewRunResolver::shared(
-        db,
-        UnconfiguredPreviewAirhouse::shared(),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-        ),
-    )
+    crate::harness_run_resolver(db)
 }
 
 pub(crate) const CONFIG: &str = "databases: []\nmodels: []\n";

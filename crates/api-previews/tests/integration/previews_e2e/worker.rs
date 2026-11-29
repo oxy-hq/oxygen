@@ -13,7 +13,7 @@ use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::CustomTaskRegistry;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_api_previews::analyze::{PREVIEW_ANALYZE_KIND, PreviewAnalyzeExecutor};
-use oxy_workspace_runtime::preview_runtime::PreviewRunResolver;
+use oxy_api_previews::preview_runtime::PreviewRunResolver;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use tokio::task::JoinHandle;
 

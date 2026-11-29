@@ -210,6 +210,7 @@ fn app(who: &Who) -> Router {
                     crate::no_compiles::factory(),
                     crate::no_monitoring::adapters(),
                 ),
+                crate::platform_publisher::PipelinePlatformPublisher::shared(),
             ),
             workspace_middleware,
         ),

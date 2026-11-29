@@ -280,6 +280,7 @@ fn app(user: AuthenticatedUser) -> Router {
                     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
                     crate::no_monitoring::adapters(),
                 ),
+                crate::platform_publisher::PipelinePlatformPublisher::shared(),
             ),
             workspace_middleware,
         ));

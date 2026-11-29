@@ -1,0 +1,109 @@
+//! Shared fixture for a custom app's staging-host agent ask — no tests of its
+//! own. Used by this group's `staging_agent_ask` (and, for Oxy staff and the
+//! staging host, `staging_functions` and the modules that import them from
+//! there), and by `oxy-server`'s `custom_app_ask_recovery`, which holds the
+//! case that drives production's recovery resolver whole: a surface may not
+//! depend on another, not even for tests (`internal-docs/domain-boundaries.md`
+//! S3; depth E6, 5/5). Both `#[path]`-include it, so what it names under
+//! `crate::` each group provides.
+
+use std::path::Path as FsPath;
+use std::sync::Arc;
+
+use axum::http::{HeaderMap, HeaderValue};
+use entity::users::UserStatus;
+use oxy_app_core::write_hold::{HoldScope, scope_if};
+use oxy_auth::types::AuthenticatedUser;
+use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_workspace_runtime::custom_apps_gates::build_project_context;
+use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use sea_orm::EntityTrait;
+use uuid::Uuid;
+
+use crate::common::demo_workspace_id;
+use crate::custom_app_functions_fixture::{Tenant, publish_build};
+
+/// A file DuckDB in [`working_copy`]: a database the held platform builds a
+/// connector for with no service behind it. The examples' databases are
+/// Airhouse, which this suite does not run.
+pub(crate) const DATABASE: &str = "scratch";
+
+/// The host ports every resolver and context here is built with.
+pub(crate) static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host::RuntimeHost> =
+    std::sync::LazyLock::new(|| {
+        oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
+        )
+    });
+
+/// A working copy declaring [`DATABASE`] over a directory of its own.
+pub(crate) fn working_copy() -> tempfile::TempDir {
+    let root = tempfile::tempdir().expect("working copy");
+    std::fs::create_dir(root.path().join("data")).expect("data dir");
+    std::fs::write(root.path().join("data/one.csv"), "x\n1\n").expect("data file");
+    std::fs::write(
+        root.path().join("config.yml"),
+        format!(
+            "databases:\n  - name: {DATABASE}\n    type: duckdb\n    dataset: data/\nmodels: []\n"
+        ),
+    )
+    .expect("config.yml");
+    root
+}
+
+pub(crate) fn guest(t: &Tenant) -> AuthenticatedUser {
+    AuthenticatedUser {
+        id: t.guest_id,
+        email: Some(LOCAL_GUEST_EMAIL.to_string()),
+        name: "Developer".to_string(),
+        picture: None,
+        credential: None,
+        status: UserStatus::Active,
+    }
+}
+
+pub(crate) fn on_host(host: &str) -> HeaderMap {
+    let mut h = HeaderMap::new();
+    h.insert("host", HeaderValue::from_str(host).unwrap());
+    h
+}
+
+/// An app published, promoted, from the demo workspace.
+pub(crate) async fn app(t: &Tenant, slug: &str) -> Uuid {
+    publish_build(t, slug, demo_workspace_id(), "ask-1", true, &[])
+        .await
+        .app_id
+}
+
+/// The platform `start_ask` builds, inside `hold` when there is one, over the
+/// demo workspace's row with its working copy at `root`.
+pub(crate) async fn platform(
+    t: &Tenant,
+    hold: Option<HoldScope>,
+    root: &FsPath,
+) -> Arc<OxyProjectContext> {
+    let mut workspace = entity::workspaces::Entity::find_by_id(demo_workspace_id())
+        .one(&t.db)
+        .await
+        .expect("query workspace")
+        .expect("the demo workspace is seeded");
+    workspace.path = Some(root.to_string_lossy().into_owned());
+    let built = scope_if(
+        hold,
+        build_project_context(&workspace, t.guest_id, demo_workspace_id(), &HOST),
+    )
+    .await;
+    Arc::new(built.unwrap_or_else(|r| panic!("context build failed: {}", r.status())))
+}
+
+/// Oxy staff: the Global Owner. Before any staging call of the test — the
+/// non-production decision is cached per (user, app) for a minute.
+pub(crate) fn make_guest_staff() {
+    unsafe { std::env::set_var("OXY_OWNER", LOCAL_GUEST_EMAIL) };
+}
+
+pub(crate) fn staging_host(t: &Tenant, app: &str) -> String {
+    format!("staging--{}--{app}.customer-apps.oxygen-hq.com", t.org_slug)
+}

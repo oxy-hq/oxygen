@@ -78,3 +78,20 @@ fn the_function_seam_impl_is_dropped_at_its_new_path() {
     assert_eq!(sentry_disposition(new, &Level::ERROR), Disposition::Drop);
     assert!(drop_log(Some(new)));
 }
+
+/// E6 (5/5), the same shape as the function seam above: the custom-app ask's
+/// recovery resolver went up from `oxy_workspace_runtime::queued_analytics::caller`
+/// to `oxy_api_custom_apps::agent_ask::caller`, which the `custom_apps` marker
+/// covers. It writes no log line at either path (`writes_no_log_lines` in that
+/// module keeps it so), so nothing is lost. The preview resolver's move
+/// (`oxy_api_previews::preview_runtime`) changes nothing: its pair is in
+/// `sentry_filter_w5_pins_tests`.
+#[test]
+fn the_caller_resolver_is_dropped_at_its_new_path() {
+    let old = "oxy_workspace_runtime::queued_analytics::caller";
+    let new = "oxy_api_custom_apps::agent_ask::caller";
+    assert_eq!(sentry_disposition(old, &Level::ERROR), Disposition::Event);
+    assert!(!drop_log(Some(old)));
+    assert_eq!(sentry_disposition(new, &Level::ERROR), Disposition::Drop);
+    assert!(drop_log(Some(new)));
+}

@@ -158,6 +158,12 @@ crates/api-threads/src/chat_run.rs                 @luong-komorebi @NTtanh
 crates/api-threads/src/memory_merge.rs             @luong-komorebi @NTtanh
 crates/api-threads/tests/integration/queued_chat_run.rs  @luong-komorebi @NTtanh
 crates/api-threads/tests/integration/queued_chat_run/    @luong-komorebi @NTtanh
+# The cases that drive the chat executor and the caller resolver together, up
+# into oxy-server's group in depth E6 5/5 (a surface may not depend on another),
+# owners unchanged.
+crates/server/tests/integration/queued_chat_recovery.rs  @luong-komorebi @NTtanh
+# Likewise from crates/api-custom-apps/ (its caller and staging recovery cases).
+crates/server/tests/integration/custom_app_ask_recovery.rs  @luong-komorebi @NTtanh
 crates/api-notifications/                          @luong-komorebi @NTtanh
 # The Slack bot and Slack delivery (the universal bot #2134, notifications that
 # reach the right person #3614), out of oxy-app since 2026-11-12 (was

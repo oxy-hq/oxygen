@@ -14,6 +14,12 @@
 //! pipeline refuses to build. What is under test is the row the start
 //! inserted first and the platform recovery would pick for it.
 //!
+//! The cases that drive production's resolver whole (the caller resolver over
+//! the preview resolver) are `oxy-server`'s `custom_app_ask_recovery` since
+//! depth E6 (5/5): the preview resolver is `oxy-api-previews`', and a surface
+//! may not depend on another, not even for tests. Their shared helpers are in
+//! `custom_app_agent_ask_caller_fixture`.
+//!
 //! **Needs** Postgres only.
 
 use std::sync::Arc;
@@ -21,205 +27,17 @@ use std::sync::Arc;
 use agentic_automation::WorkspaceContext;
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext, RunPlatformResolver};
 use async_trait::async_trait;
-use axum::Router;
-use axum::body::Body;
-use axum::http::{HeaderMap, Request, StatusCode};
-use axum::routing::post;
 use entity::{revisions, workspace_compiled_configs};
 use oxy_api_custom_apps::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
-use oxy_api_custom_apps::agent_ask::start_ask;
-use oxy_api_custom_apps::custom_apps_gates::{
-    CustomAppContext, CustomAppContextExt, check_custom_app_gates,
-};
-use oxy_app_core::app_state::bare_app_state;
-use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
-};
-use serde_json::{Value, json};
-use tokio_util::sync::CancellationToken;
+use oxy_api_custom_apps::custom_apps_gates::CustomAppContextExt;
+use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::common::read_repo_file;
-use crate::custom_app_procedure_run_fixture::{Fixture, driver_platform, fixture_with, send};
-
-const START_ROUTE: &str = "/projects/{project_id}/agents/{agent_id}/asks";
-
-/// One serve replica: the production start handler over state of its own.
-fn replica(db: &DatabaseConnection) -> Router {
-    let mut state = bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-    );
-    state.agentic_state = Some(Arc::new(agentic_http::new_agentic_state(
-        CancellationToken::new(),
-        db.clone(),
-        Arc::new(OxyThreadOwnerLookup::new(db.clone())),
-    )));
-    Router::new()
-        .route(START_ROUTE, post(start_ask))
-        .with_state(state)
-}
-
-/// The fixture's workspace, plus an agent a bundle can ask, compiled with it:
-/// the start reads the promoted revision, and an agent written to disk after
-/// the compile is one it does not hold (#4022).
-async fn workspace_with_an_agent() -> Fixture {
-    fixture_with(&[("ask.agentic.yml", "llm:\n  ref: none\n")]).await
-}
-
-/// `POST …/agents/ask/asks`, and the run row it inserted.
-///
-/// The fixture's workspace configures no database, so the pipeline refuses to
-/// build and the start answers `500` after marking the run failed. The row is
-/// inserted before that, by the same statement a `202` goes through, and it
-/// is the workspace's only run.
-async fn started_run(f: &Fixture) -> agentic_runtime::entity::run::Model {
-    let (status, body) = send(
-        &replica(&f.t.db),
-        Request::post(format!("/projects/{}/agents/ask/asks", f.workspace_id))
-            .header("content-type", "application/json")
-            .body(Body::from(
-                json!({ "v": 1, "question": "how many orders?" }).to_string(),
-            ))
-            .unwrap(),
-    )
-    .await;
-    assert!(
-        status == StatusCode::ACCEPTED || status == StatusCode::INTERNAL_SERVER_ERROR,
-        "start: {status} {body}"
-    );
-    let rows =
-        f.t.db
-            .query_all_raw(Statement::from_sql_and_values(
-                DatabaseBackend::Postgres,
-                "SELECT id FROM agentic_runs WHERE workspace_id = $1",
-                [f.workspace_id.into()],
-            ))
-            .await
-            .expect("runs of the workspace");
-    assert_eq!(rows.len(), 1, "the start inserts exactly one run: {body}");
-    let run_id: String = rows[0].try_get("", "id").expect("id");
-    agentic_runtime::crud::get_run(&f.t.db, &run_id)
-        .await
-        .expect("run lookup")
-        .expect("the start registers a run")
-}
-
-/// A root run of `workspace` carrying `metadata`, as recovery would read it.
-async fn root_with(
-    db: &DatabaseConnection,
-    workspace: Uuid,
-    metadata: Value,
-) -> agentic_runtime::entity::run::Model {
-    let id = Uuid::new_v4().to_string();
-    agentic_runtime::crud::insert_run(db, &id, "q", None, "analytics", Some(metadata), workspace)
-        .await
-        .expect("insert_run");
-    agentic_runtime::crud::get_run(db, &id)
-        .await
-        .expect("run lookup")
-        .expect("the run")
-}
-
-async fn gate(workspace: Uuid) -> CustomAppContext {
-    check_custom_app_gates(&HeaderMap::new(), workspace)
-        .await
-        .unwrap_or_else(|_| panic!("the guest passes the gate"))
-}
-
-/// The tick's platform, as recovery is handed it.
-async fn tick_platform() -> (Arc<dyn PlatformContext>, tempfile::TempDir) {
-    let (platform, dir) = driver_platform().await;
-    assert_eq!(
-        platform.subject(),
-        None,
-        "the control: a driver's own platform carries no caller"
-    );
-    let platform: Arc<dyn PlatformContext> = platform;
-    (platform, dir)
-}
-
-#[tokio::test]
-async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticated() {
-    let f = workspace_with_an_agent().await;
-    let root = started_run(&f).await;
-
-    let gate = gate(f.workspace_id).await;
-    let handler_context = gate
-        .build_project_context(&oxy_app_core::app_state::bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-        ))
-        .await
-        .unwrap_or_else(|_| panic!("the handler's context builds"));
-    assert_eq!(handler_context.subject(), Some(f.t.guest_id));
-    assert_eq!(handler_context.role(), None);
-
-    // The start wrote who asked beside the pipeline's own keys, in the row it
-    // inserted.
-    let metadata = root.metadata.clone().expect("the run has metadata");
-    assert_eq!(
-        metadata[RUN_CALLER_KEY],
-        RunCaller::of(&gate.gated()).to_metadata(),
-        "metadata: {metadata}"
-    );
-    assert_eq!(
-        metadata[RUN_CALLER_KEY],
-        json!({ "user_id": f.t.guest_id }),
-        "a live request records the caller and no pin"
-    );
-    assert_eq!(metadata["agent_id"], "ask", "metadata: {metadata}");
-
-    // The identity recovery drives it with is the handler's, not the tick's.
-    let resolver = CallerRunResolver::new(
-        f.t.db.clone(),
-        Arc::new(IdentityResolver),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-        ),
-    );
-    let driven = resolver
-        .caller_platform(&root)
-        .await
-        .expect("the recorded caller's context builds")
-        .expect("a run that records its caller is driven as that caller");
-    assert_eq!(driven.subject(), handler_context.subject(), "subject");
-    assert_eq!(driven.role(), handler_context.role(), "role");
-    assert_eq!(
-        driven.compiled_revision(),
-        handler_context.compiled_revision(),
-        "the revision it reads"
-    );
-
-    // And production's resolver hands recovery that context in place of the
-    // tick's own platform, which belongs to another workspace here.
-    let (tick, _dir) = tick_platform().await;
-    assert_ne!(tick.workspace_id(), f.workspace_id);
-    let resolved = CallerRunResolver::shared(
-        &f.t.db,
-        crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-        ),
-    )
-    .platform_for(&root, tick.clone())
-    .await
-    .expect("resolves");
-    assert!(
-        !Arc::ptr_eq(&resolved, &tick),
-        "a recorded ask must not be driven on the tick's subject-less platform"
-    );
-    assert_eq!(resolved.workspace_id(), f.workspace_id);
-}
+use crate::custom_app_agent_ask_caller_fixture::{
+    gate, root_with, tick_platform, workspace_with_an_agent,
+};
 
 async fn seed_staging_revision(db: &DatabaseConnection, workspace: Uuid) -> Uuid {
     let now = chrono::Utc::now().fixed_offset();
@@ -327,76 +145,6 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
     assert_eq!(driven.role(), handler_context.role());
 }
 
-/// Every run that is not a custom-app ask — chat, a schedule, an ask started
-/// before the record existed — stays on the platform it was driven on before.
-#[tokio::test]
-async fn a_run_with_no_recorded_caller_keeps_the_ticks_platform() {
-    let f = workspace_with_an_agent().await;
-    let root = root_with(&f.t.db, f.workspace_id, json!({ "agent_id": "ask" })).await;
-    let (tick, _dir) = tick_platform().await;
-
-    let resolved = CallerRunResolver::shared(
-        &f.t.db,
-        crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-        ),
-    )
-    .platform_for(&root, tick.clone())
-    .await
-    .expect("resolves");
-    assert!(Arc::ptr_eq(&resolved, &tick));
-}
-
-/// A record that cannot be read, and a caller whose workspace is gone, leave
-/// the root undriven. Neither falls back to the tick's platform.
-#[tokio::test]
-async fn a_caller_that_cannot_be_rebuilt_is_never_replaced_by_the_tick() {
-    let f = workspace_with_an_agent().await;
-    let (tick, _dir) = tick_platform().await;
-    let resolver = CallerRunResolver::shared(
-        &f.t.db,
-        crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-        ),
-    );
-
-    let unreadable = root_with(
-        &f.t.db,
-        f.workspace_id,
-        json!({ "agent_id": "ask", RUN_CALLER_KEY: "someone" }),
-    )
-    .await;
-    let error = resolver
-        .platform_for(&unreadable, tick.clone())
-        .await
-        .err()
-        .expect("an unreadable record is not driven");
-    assert!(error.contains("unreadable"), "{error}");
-
-    let caller = RunCaller {
-        user_id: f.t.guest_id,
-        staging_pin: None,
-    };
-    let orphan = root_with(
-        &f.t.db,
-        Uuid::new_v4(),
-        json!({ "agent_id": "ask", RUN_CALLER_KEY: caller.to_metadata() }),
-    )
-    .await;
-    let error = resolver
-        .platform_for(&orphan, tick.clone())
-        .await
-        .err()
-        .expect("a run whose workspace is gone is not driven");
-    assert!(error.contains("no longer exists"), "{error}");
-}
-
 /// A resolver that always substitutes one platform, as the preview resolver
 /// does for a preview-owned root.
 struct Substitute(Arc<dyn PlatformContext>);
@@ -478,13 +226,24 @@ fn every_recovery_entry_point_is_handed_the_caller_resolver() {
         "every recovery entry point must be handed `super::run_resolver(db)`"
     );
     let drivers = read_repo_file("crates/server/src/drivers/mod.rs");
+    // Since depth E6 (5/5) the caller resolver (oxy-api-custom-apps) and the
+    // preview resolver (oxy-api-previews) are siblings, so `run_resolver`
+    // composes them: the caller resolver over the preview resolver over the
+    // preview Airhouse, all in that one door.
     assert!(
-        drivers.contains("CallerRunResolver::shared(") && drivers.contains("preview_airhouse(),"),
-        "`run_resolver` is the caller resolver over the preview Airhouse"
+        drivers.contains("CallerRunResolver::shared(")
+            && drivers.contains("PreviewRunResolver::shared(")
+            && drivers.contains("preview_airhouse(),"),
+        "`run_resolver` is the caller resolver over the preview resolver over the preview Airhouse"
+    );
+    assert_eq!(
+        drivers.matches("PreviewRunResolver::").count(),
+        1,
+        "the preview resolver is built once in drivers/mod.rs, inside `run_resolver`"
     );
     assert_eq!(
         code.matches("PreviewRunResolver::").count(),
         0,
-        "the preview resolver is composed inside `CallerRunResolver::shared`, not passed alone"
+        "the preview resolver is composed inside `run_resolver`, not passed alone"
     );
 }

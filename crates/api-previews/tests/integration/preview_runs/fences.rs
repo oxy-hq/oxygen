@@ -8,7 +8,7 @@ use std::sync::Arc;
 use agentic_automation::preview_names::scoped;
 use agentic_pipeline::platform::{PlatformContext, RunPlatformResolver};
 use axum::http::StatusCode;
-use oxy_workspace_runtime::preview_runtime::PreviewRunResolver;
+use oxy_api_previews::preview_runtime::PreviewRunResolver;
 use serde_json::{Value, json};
 use uuid::Uuid;
 

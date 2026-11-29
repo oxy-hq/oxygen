@@ -51,15 +51,23 @@ pub(crate) fn preview_airhouse()
     oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared()
 }
 
-/// The resolver every recovery entry point is handed: the caller resolver over
-/// the preview Airhouse and this binary's host ports (depth E3). One door, so a
-/// recovery entry point cannot be handed a resolver missing either.
+/// The resolver every recovery entry point is handed: the caller resolver
+/// (`oxy-api-custom-apps`) over the preview resolver (`oxy-api-previews`, on
+/// the preview Airhouse), both on this binary's host ports (depth E3). The two
+/// surfaces are siblings and cannot name each other, so they are composed
+/// here (depth E6, 5/5). One door, so a recovery entry point cannot be handed
+/// a resolver missing any of it.
 pub(crate) fn run_resolver(
     db: &sea_orm::DatabaseConnection,
 ) -> std::sync::Arc<dyn agentic_pipeline::platform::RunPlatformResolver> {
-    oxy_workspace_runtime::queued_analytics::caller::CallerRunResolver::shared(
+    let host = crate::runtime_host::runtime_host();
+    oxy_api_custom_apps::agent_ask::caller::CallerRunResolver::shared(
         db,
-        preview_airhouse(),
-        &crate::runtime_host::runtime_host(),
+        oxy_api_previews::preview_runtime::PreviewRunResolver::shared(
+            db,
+            preview_airhouse(),
+            &host,
+        ),
+        &host,
     )
 }

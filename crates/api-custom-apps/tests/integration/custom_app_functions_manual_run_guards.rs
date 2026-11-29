@@ -234,7 +234,10 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
         "the functions fixture's `serve_router` no longer mounts `serve_dispatch` on \
          `/customer-apps/{{*path}}` with the shared `serve_state()`"
     );
-    let tests = code("crates/api-custom-apps/tests/integration/main.rs");
+    // `serve_state()` itself is in the functions fixture since depth E6 (5/5),
+    // which `main.rs` re-exports at `crate::serve_state` (so does `oxy-server`'s
+    // group, which includes the fixture too).
+    let tests = code("crates/api-custom-apps/tests/integration/custom_app_functions_fixture.rs");
     assert!(
         fn_body(&tests, "serve_state").contains("ServeState::new(query_executor(),"),
         "the tests' `serve_state()` no longer carries the `DataPlaneQueryExecutor` production \

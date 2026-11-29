@@ -64,3 +64,50 @@ mod local_mode_router;
 // pinned into `serial-db` beside `local_mode_router`.
 mod admin_guard_pins;
 mod token_auth;
+
+// Recovery through the resolver production uses whole: the custom-app ask's
+// `CallerRunResolver` (`oxy-api-custom-apps`) over `PreviewRunResolver`
+// (`oxy-api-previews`), and a queued chat claimed by `ChatRunExecutor`
+// (`oxy-api-threads`) and driven through that resolver. Each case needs two
+// surfaces, and a surface may not depend on another (depth E6, 5/5). The
+// custom-app cases build on the demo seed, so they need `dev-tools` too.
+#[cfg(feature = "dev-tools")]
+mod custom_app_ask_recovery;
+mod queued_chat_recovery;
+
+// What those cases' fixtures, `#[path]`-included from the groups they came
+// from, name under `crate::`.
+/// `oxy-server`'s compile dispatcher, under the name the fixtures use.
+mod compile_dispatcher {
+    pub(crate) use oxy_server::compile_dispatcher::*;
+}
+#[cfg(feature = "dev-tools")]
+#[path = "../../../api-custom-apps/tests/integration/custom_app_functions_fixture.rs"]
+#[allow(dead_code)]
+mod custom_app_functions_fixture;
+#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[allow(dead_code)]
+mod no_compiles;
+#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[allow(dead_code)]
+mod no_monitoring;
+#[cfg(feature = "dev-tools")]
+#[path = "../../../test-utils/harness/unconfigured_preview_airhouse.rs"]
+#[allow(dead_code)]
+mod unconfigured_preview_airhouse;
+// The fixture's serve router mounts `crate::serve_state()`, as in its own group.
+#[cfg(feature = "dev-tools")]
+#[allow(unused_imports)]
+pub(crate) use custom_app_functions_fixture::serve_state;
+#[cfg(feature = "dev-tools")]
+#[path = "../../../api-custom-apps/tests/integration/custom_app_agent_ask_caller_fixture.rs"]
+#[allow(dead_code)]
+mod custom_app_agent_ask_caller_fixture;
+#[cfg(feature = "dev-tools")]
+#[path = "../../../api-custom-apps/tests/integration/custom_app_procedure_run_fixture.rs"]
+#[allow(dead_code)]
+mod custom_app_procedure_run_fixture;
+#[cfg(feature = "dev-tools")]
+#[path = "../../../api-custom-apps/tests/integration/staging_agent_ask_fixture.rs"]
+#[allow(dead_code)]
+mod staging_agent_ask_fixture;

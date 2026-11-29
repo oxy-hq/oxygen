@@ -55,7 +55,6 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use crate::common::{Schema, examples_path, test_db_with};
-use crate::custom_apps_publish_function_artifacts::tar_gz;
 
 /// The org `seed_demo` creates, which every app here is published into.
 pub(crate) const ORG_SLUG: &str = "local";
@@ -447,5 +446,52 @@ pub(crate) fn flat_api_router() -> Router {
         seams.public.routes,
         seams.admin,
         seams.admin_nests,
+    )
+}
+
+/// An in-memory tar.gz of `files`, the bundle layout `oxyc publish` uploads.
+/// Also `custom_apps_publish_function_artifacts::tar_gz`.
+pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
+        Vec::new(),
+        flate2::Compression::default(),
+    ));
+    for (path, bytes) in files {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, path, *bytes)
+            .expect("append file");
+    }
+    builder
+        .into_inner()
+        .expect("finish tar")
+        .finish()
+        .expect("finish gzip")
+}
+
+/// The serve route's required state as the tests mount it: the data-plane
+/// executor below and no preagg cache (no rebuild worker runs here).
+pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
+    oxy_api_custom_apps::serve::ServeState::new(
+        query_executor(),
+        oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
+    )
+}
+
+/// The data-plane query executor the functions tests mount, over a test host
+/// that drives no compiles (depth E3: the executor takes its host as a field).
+pub(crate) fn query_executor()
+-> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor> {
+    std::sync::Arc::new(
+        oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
+            oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                crate::no_compiles::factory(),
+                crate::no_monitoring::adapters(),
+            ),
+        ),
     )
 }

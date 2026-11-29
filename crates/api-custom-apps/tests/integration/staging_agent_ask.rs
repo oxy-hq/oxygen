@@ -19,106 +19,34 @@
 //! own scope (its thread source, run stamp and held rows are the sandbox's,
 //! never staging's); refused, when its row says so, as before.
 //!
+//! The case that drives production's recovery resolver whole (a stamped run
+//! is retired) is `oxy-server`'s `custom_app_ask_recovery` since depth E6
+//! (5/5): that resolver composes two surfaces, and a surface may not depend on
+//! another, not even for tests. The helpers both use are in
+//! `staging_agent_ask_fixture`.
+//!
 //! The environment guard's allowance (only the ask routes, staging only) is
 //! unit-tested beside it in `oxy-app-core`.
 
-use std::path::Path as FsPath;
 use std::sync::Arc;
 
-use agentic_pipeline::platform::preview_stamp::{INTERRUPTED, RUN_STAMP, stamp};
+use agentic_pipeline::platform::preview_stamp::{RUN_STAMP, stamp};
 use agentic_pipeline::platform::{PlatformContext, ProjectContext};
 use axum::extract::{Path, Query};
-use axum::http::{HeaderMap, HeaderValue, StatusCode};
-use entity::users::UserStatus;
-use oxy_api_custom_apps::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
+use axum::http::{HeaderValue, StatusCode};
 use oxy_api_custom_apps::agent_ask_staging::{ask_scope, staging_run_matches, thread_source};
 use oxy_api_custom_apps::custom_apps_staging_held::{HeldQuery, list_held};
-use oxy_app_core::write_hold::{HoldScope, scope_if};
+use oxy_app_core::write_hold::HoldScope;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::types::AuthenticatedUser;
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
-use oxy_workspace_runtime::custom_apps_gates::build_project_context;
-use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use sea_orm::EntityTrait;
 use serde_json::json;
 use uuid::Uuid;
 
 use crate::common::demo_workspace_id;
-use crate::custom_app_functions_fixture::{Tenant, publish_build, seeded_tenant};
+use crate::custom_app_functions_fixture::{Tenant, seeded_tenant};
+use crate::staging_agent_ask_fixture::{DATABASE, app, guest, on_host, platform, working_copy};
 use crate::staging_functions::{
     create_sandbox, held_rows, make_guest_staff, production_host, sandbox_host, staging_host,
 };
-
-/// A file DuckDB in [`working_copy`]: a database the held platform builds a
-/// connector for with no service behind it. The examples' databases are
-/// Airhouse, which this suite does not run.
-const DATABASE: &str = "scratch";
-
-/// The host ports every resolver and context here is built with.
-static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host::RuntimeHost> =
-    std::sync::LazyLock::new(|| {
-        oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-        )
-    });
-
-/// A working copy declaring [`DATABASE`] over a directory of its own.
-fn working_copy() -> tempfile::TempDir {
-    let root = tempfile::tempdir().expect("working copy");
-    std::fs::create_dir(root.path().join("data")).expect("data dir");
-    std::fs::write(root.path().join("data/one.csv"), "x\n1\n").expect("data file");
-    std::fs::write(
-        root.path().join("config.yml"),
-        format!(
-            "databases:\n  - name: {DATABASE}\n    type: duckdb\n    dataset: data/\nmodels: []\n"
-        ),
-    )
-    .expect("config.yml");
-    root
-}
-
-fn guest(t: &Tenant) -> AuthenticatedUser {
-    AuthenticatedUser {
-        id: t.guest_id,
-        email: Some(LOCAL_GUEST_EMAIL.to_string()),
-        name: "Developer".to_string(),
-        picture: None,
-        credential: None,
-        status: UserStatus::Active,
-    }
-}
-
-fn on_host(host: &str) -> HeaderMap {
-    let mut h = HeaderMap::new();
-    h.insert("host", HeaderValue::from_str(host).unwrap());
-    h
-}
-
-/// An app published, promoted, from the demo workspace.
-async fn app(t: &Tenant, slug: &str) -> Uuid {
-    publish_build(t, slug, demo_workspace_id(), "ask-1", true, &[])
-        .await
-        .app_id
-}
-
-/// The platform `start_ask` builds, inside `hold` when there is one, over the
-/// demo workspace's row with its working copy at `root`.
-async fn platform(t: &Tenant, hold: Option<HoldScope>, root: &FsPath) -> Arc<OxyProjectContext> {
-    let mut workspace = entity::workspaces::Entity::find_by_id(demo_workspace_id())
-        .one(&t.db)
-        .await
-        .expect("query workspace")
-        .expect("the demo workspace is seeded");
-    workspace.path = Some(root.to_string_lossy().into_owned());
-    let built = scope_if(
-        hold,
-        build_project_context(&workspace, t.guest_id, demo_workspace_id(), &HOST),
-    )
-    .await;
-    Arc::new(built.unwrap_or_else(|r| panic!("context build failed: {}", r.status())))
-}
 
 async fn body(resp: axum::response::Response) -> serde_json::Value {
     let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
@@ -206,81 +134,6 @@ async fn a_staging_ask_holds_every_write_and_the_console_lists_it() {
     assert_eq!(audit[0].actor_user_id, Some(t.guest_id));
     assert_eq!(audit[0].metadata["app_id"], json!(app_id));
     assert_eq!(audit[0].metadata["mode"], "agent");
-}
-
-#[tokio::test]
-async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
-    let t = seeded_tenant().await;
-    let slug = "stg-ask-stamp";
-    let app_id = app(&t, slug).await;
-    make_guest_staff();
-    let hold = ask_scope(
-        &t.db,
-        &on_host(&staging_host(&t, slug)),
-        &guest(&t),
-        demo_workspace_id(),
-    )
-    .await
-    .ok()
-    .flatten()
-    .expect("a staging hold");
-    let root = working_copy();
-    let held: Arc<dyn PlatformContext> = platform(&t, Some(hold), root.path()).await;
-
-    // Its own workspace id, so recovery here touches this run alone. No
-    // workspace has that id, so the caller recorded below can never be
-    // rebuilt: the run must still be retired, not skipped on every tick.
-    let run_ws = Uuid::new_v4();
-    let mut metadata = json!({ "agent_id": "analytics" });
-    stamp(held.as_ref(), &mut metadata);
-    assert_eq!(metadata[RUN_STAMP]["app_id"], json!(app_id), "{metadata}");
-    // What `start_ask` records next to the stamp since #3475.
-    metadata[RUN_CALLER_KEY] = RunCaller {
-        user_id: guest(&t).id,
-        staging_pin: None,
-    }
-    .to_metadata();
-    let run_id = format!("ask-{}", Uuid::new_v4().simple());
-    agentic_runtime::crud::insert_run(
-        &t.db,
-        &run_id,
-        "q",
-        None,
-        "analytics",
-        Some(metadata),
-        run_ws,
-    )
-    .await
-    .expect("insert the run as start_analytics does");
-
-    // A restart: production's platform, every root resumed.
-    let production: Arc<dyn PlatformContext> = platform(&t, None, root.path()).await;
-    agentic_pipeline::recovery::recover_active_runs(
-        t.db.clone(),
-        Arc::new(agentic_runtime::state::RuntimeState::new()),
-        production,
-        // The resolver production recovery uses, not a stand-in.
-        CallerRunResolver::shared(
-            &t.db,
-            crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
-            &HOST,
-        ),
-        Arc::new(agentic_runtime::router::NoopTaskRouter),
-        Some(run_ws),
-        None,
-        agentic_pipeline::recovery::DrivePolicy::ALL,
-    )
-    .await;
-
-    let row = agentic_runtime::crud::get_run(&t.db, &run_id)
-        .await
-        .unwrap()
-        .expect("run");
-    assert_eq!(row.task_status.as_deref(), Some("failed"), "{row:?}");
-    assert!(
-        row.error_message.unwrap_or_default().contains(INTERRUPTED),
-        "retired, never driven on production"
-    );
 }
 
 #[tokio::test]

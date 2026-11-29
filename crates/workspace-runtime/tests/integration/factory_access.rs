@@ -225,6 +225,7 @@ fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
                     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
                     crate::no_monitoring::adapters(),
                 ),
+                crate::platform_publisher::PipelinePlatformPublisher::shared(),
             ),
             workspace_middleware,
         ))

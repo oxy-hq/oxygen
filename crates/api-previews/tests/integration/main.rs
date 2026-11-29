@@ -33,6 +33,22 @@ mod compile_request_fixture;
 mod compile_from_git {
     pub(crate) use crate::compile_from_git_support::*;
 }
+/// The run resolver the `compile_from_git_support` harness drives with: the
+/// production preview resolver on the unconfigured preview Airhouse.
+pub(crate) fn harness_run_resolver(
+    db: &sea_orm::DatabaseConnection,
+) -> std::sync::Arc<dyn agentic_pipeline::platform::RunPlatformResolver> {
+    oxy_api_previews::preview_runtime::PreviewRunResolver::shared(
+        db,
+        crate::compile_from_git_support::UnconfiguredPreviewAirhouse::shared(),
+        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+            crate::no_monitoring::adapters(),
+        ),
+    )
+}
+
 mod compile_request {
     pub(crate) use crate::compile_request_fixture as fixture;
 }
@@ -55,3 +71,9 @@ mod compile_dispatcher;
 
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+
+/// `oxy-server`'s `PlatformPublisher`, for the routers here that mount
+/// `workspace_middleware` (depth E6, 5/5: the workspace runtime publishes the
+/// facade's platform handle through it).
+#[path = "../../../server/src/platform_publisher.rs"]
+mod platform_publisher;

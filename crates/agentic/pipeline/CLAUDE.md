@@ -86,8 +86,9 @@ dependency to this crate.
 ## Rules
 
 - This crate MAY import all agentic crates — it's the composition layer.
-- **`src/` MUST NOT import** `oxy`, `oxy-shared`, or any other platform crate
-  besides `entity`. It **does** depend on `entity` (a real `Cargo.toml`
+- **`src/` MUST NOT import** `oxy`, `oxy-project`, or any other platform crate
+  besides `entity` and `oxy-shared` (which is below everything, so every crate
+  may depend on it: `internal-docs/backend-architecture.md`). It **does** depend on `entity` (a real `Cargo.toml`
   dependency) — imported with `use entity::` in exactly two files,
   `airway_config.rs` (`entity::airway_source_config`) and `backfill.rs`
   (`entity::backfill_checkpoints`, `entity::backfill_ranges`). The stage-2

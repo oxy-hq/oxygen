@@ -25,6 +25,12 @@ fn the_preview_platform_keeps_its_sentry_lines_after_moving_down() {
             "oxy_app::server::previews::runtime".to_string(),
             "oxy_workspace_runtime::preview_runtime".to_string(),
         ),
+        // Then up into the previews surface in depth E6 (5/5), since it names
+        // the facade's `PlatformContext`.
+        (
+            "oxy_workspace_runtime::preview_runtime".to_string(),
+            "oxy_api_previews::preview_runtime".to_string(),
+        ),
     ];
     for sub in [
         "airhouse",

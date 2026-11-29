@@ -52,6 +52,8 @@ mod managed_connection_resolver;
 mod metrics_server;
 mod observability_boot;
 mod outer_service;
+/// The workspace runtime's `PlatformPublisher` port (depth E6).
+pub mod platform_publisher;
 #[cfg(test)]
 mod recursion_limit_guard;
 pub mod role_manifest;

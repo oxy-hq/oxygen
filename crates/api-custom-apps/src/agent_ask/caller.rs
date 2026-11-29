@@ -23,6 +23,12 @@
 //! This is the identity half of moving asks onto the task queue
 //! (`internal-docs/worker-fleet.md` § "Custom-app runs on the queue"): a queued
 //! ask is driven by the same three entry points, so it inherits this as is.
+//!
+//! Up from `oxy-workspace-runtime::queued_analytics` in depth E6 (5/5): the
+//! resolver names the facade's `PlatformContext`, which the workspace runtime
+//! no longer does. The contexts it drives on (`build_caller_context`,
+//! `requester_platform`) stay there. Nothing here logs: the `custom_apps`
+//! marker would drop its lines from Sentry (`writes_no_log_lines`).
 
 use std::sync::Arc;
 
@@ -34,10 +40,10 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::custom_apps_gates::{GatedCaller, build_caller_context};
-use crate::preview_airhouse::PreviewAirhousePorts;
-use crate::preview_runtime::PreviewRunResolver;
-use crate::project_ctx::OxyProjectContext;
+use oxy_workspace_runtime::custom_apps_gates::{GatedCaller, build_caller_context};
+use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use oxy_workspace_runtime::queued_analytics::requester::requester_platform;
+use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
 /// The key the record sits under in `agentic_runs.metadata`.
 pub const RUN_CALLER_KEY: &str = "custom_app_caller";
@@ -106,7 +112,7 @@ impl RunCaller {
         &self,
         db: &DatabaseConnection,
         workspace_id: Uuid,
-        host: &crate::runtime_host::RuntimeHost,
+        host: &RuntimeHost,
     ) -> Result<OxyProjectContext, CallerContextError> {
         let workspace = Workspaces::find_by_id(workspace_id)
             .one(db)
@@ -135,14 +141,14 @@ pub struct CallerRunResolver {
     db: DatabaseConnection,
     inner: Arc<dyn RunPlatformResolver>,
     /// The host ports a caller's or requester's context is built with.
-    host: crate::runtime_host::RuntimeHost,
+    host: RuntimeHost,
 }
 
 impl CallerRunResolver {
     pub fn new(
         db: DatabaseConnection,
         inner: Arc<dyn RunPlatformResolver>,
-        host: &crate::runtime_host::RuntimeHost,
+        host: &RuntimeHost,
     ) -> Self {
         let host = host.clone();
         Self { db, inner, host }
@@ -151,21 +157,18 @@ impl CallerRunResolver {
     /// The resolver every recovery entry point is handed
     /// (`drivers::recovery`): a preview-owned root on its preview platform, a
     /// custom-app ask as its caller, a run a workspace request started as its
-    /// requester, everything else on the tick's. `preview_airhouse` is where
-    /// preview runs' managed-Airhouse writes go: `oxy-server` hands it the
-    /// workspace's own (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`),
-    /// and this crate builds none, so a caller that forgets it does not
-    /// compile.
+    /// requester, everything else on the tick's. `preview` is the preview
+    /// resolver, asked first (`oxy_api_previews::preview_runtime::PreviewRunResolver`
+    /// over the workspace's own preview Airhouse). `oxy-server` composes the
+    /// two (`drivers::run_resolver`): this crate cannot name the previews
+    /// surface, a sibling, and a required argument means a caller that forgets
+    /// it does not compile (depth E6, 5/5).
     pub fn shared(
         db: &DatabaseConnection,
-        preview_airhouse: Arc<dyn PreviewAirhousePorts>,
-        host: &crate::runtime_host::RuntimeHost,
+        preview: Arc<dyn RunPlatformResolver>,
+        host: &RuntimeHost,
     ) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(
-            db.clone(),
-            PreviewRunResolver::shared(db, preview_airhouse, host),
-            host,
-        ))
+        Arc::new(Self::new(db.clone(), preview, host))
     }
 
     /// The context `root` is driven on when it records its caller; `None`
@@ -210,10 +213,9 @@ impl RunPlatformResolver for CallerRunResolver {
             Err(e) => return Err(e.to_string()),
         }
         // A run a workspace request started records its requester: driven as
-        // them, at the role the request resolved (`queued_analytics::requester`).
-        match crate::queued_analytics::requester::requester_platform(&self.db, root, &self.host)
-            .await
-        {
+        // them, at the role the request resolved
+        // (`oxy_workspace_runtime::queued_analytics::requester`).
+        match requester_platform(&self.db, root, &self.host).await {
             Ok(Some(context)) => Ok(Arc::new(context)),
             Ok(None) => Ok(platform),
             Err(e) => Err(e.to_string()),
@@ -226,6 +228,34 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// The `custom_apps` marker in this module's path drops its lines from
+    /// Sentry, which it did not at `oxy_workspace_runtime::queued_analytics::caller`.
+    /// It writes none, so nothing is lost; this keeps it so.
+    #[test]
+    fn writes_no_log_lines() {
+        let source = include_str!("caller.rs");
+        let production = source
+            .split("#[cfg(test)]")
+            .next()
+            .expect("the production half");
+        for needle in [
+            "tracing::",
+            "error!(",
+            "warn!(",
+            "info!(",
+            "debug!(",
+            "trace!(",
+            "event!(",
+        ] {
+            assert!(
+                !production.contains(needle),
+                "{needle} in agent_ask/caller.rs: its lines would be dropped from Sentry by \
+                 the `custom_apps` marker; log from a kept module instead, or add the path \
+                 to `CUSTOM_APPS_MARKER_EXEMPT`"
+            );
+        }
+    }
 
     fn caller(staging_pin: Option<Uuid>) -> RunCaller {
         RunCaller {

@@ -14,188 +14,39 @@
 //! most once, and what a re-claim reports — which is the half that matters
 //! when the pod driving a chat is killed mid-run.
 //!
+//! Since depth E6 (5/5) the cases that drive recovery through the caller
+//! resolver are elsewhere, since that resolver is `oxy-api-custom-apps`' and a
+//! surface may not depend on another, not even for tests: the two that also
+//! drive the chat executor are `oxy-server`'s `queued_chat_recovery`, and the
+//! two that drive only the resolver are `oxy-api-custom-apps`'
+//! `recovery_requester_record`.
+//!
 //! Run with:
 //! `cargo nextest run -p oxy-api-threads --test integration -E 'test(queued_chat_run)'`
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
-use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_pipeline::platform::{
-    IdentityResolver, PlatformContext, Requester, RunPlatformResolver,
-};
+use agentic_core::delegation::TaskOutcome;
+use agentic_pipeline::platform::{PlatformContext, Requester};
 use agentic_pipeline::queued_run::INTERRUPTED_MESSAGE;
-use agentic_pipeline::queued_run::{
-    CHAT_RUN_KIND, QueuedAnalyticsRun, chat_run_spec, seed_queued_analytics_run,
-};
-use agentic_pipeline::run_execution::{begin_execution, get_run_execution};
+use agentic_pipeline::run_execution::begin_execution;
 use agentic_runtime::crud;
-use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{CustomTaskRegistry, ExecutingTask, TaskExecutor};
 use entity::workspace_members::WorkspaceRole;
-use entity::{organizations, users, workspaces};
-use oxy_api_threads::chat_run::{ChatRunExecutor, prepare};
-use oxy_workspace_runtime::queued_analytics::caller::CallerRunResolver;
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
-};
+use oxy_api_threads::chat_run::prepare;
+use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;
-
-use crate::common::{Schema, fresh_db};
 
 // The bare platform and thread lookup oxy-workspace-runtime's
 // `run_routes_workspace_scope` defines, copied here with this file (depth E6
 // 4/5): that group is not reachable from this one.
 mod fakes;
-
-const AGENT: &str = "sales";
-
-/// The host ports every context and resolver here is built with.
-static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host::RuntimeHost> =
-    std::sync::LazyLock::new(|| {
-        oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-        )
-    });
-
-struct Fixture {
-    db: DatabaseConnection,
-    workspace_id: Uuid,
-    user_id: Uuid,
-    _dir: tempfile::TempDir,
-}
-
-/// One org, one user, one workspace on disk with an agent that names no usable
-/// model.
-async fn fixture() -> Fixture {
-    let (db, _url) = fresh_db(Schema::All).await;
-    let user_id = Uuid::new_v4();
-    users::ActiveModel {
-        id: ActiveValue::Set(user_id),
-        email: ActiveValue::Set(Some(format!("chat-{user_id}@example.com"))),
-        name: ActiveValue::Set("Chat".into()),
-        picture: ActiveValue::Set(None),
-        email_verified: ActiveValue::Set(true),
-        ..Default::default()
-    }
-    .insert(&db)
-    .await
-    .expect("seed user");
-    let org_id = Uuid::new_v4();
-    organizations::ActiveModel {
-        id: ActiveValue::Set(org_id),
-        name: ActiveValue::Set("Chat Org".into()),
-        slug: ActiveValue::Set(format!("chat-org-{org_id}")),
-        ..Default::default()
-    }
-    .insert(&db)
-    .await
-    .expect("seed org");
-    let dir = tempfile::tempdir().expect("workspace dir");
-    std::fs::write(dir.path().join("config.yml"), "databases: []\nmodels: []\n")
-        .expect("write config.yml");
-    std::fs::write(
-        dir.path().join(format!("{AGENT}.agentic.yml")),
-        "llm:\n  ref: none\n",
-    )
-    .expect("write the agent");
-    let workspace_id = Uuid::new_v4();
-    workspaces::ActiveModel {
-        id: ActiveValue::Set(workspace_id),
-        name: ActiveValue::Set(format!("chat-{workspace_id}")),
-        org_id: ActiveValue::Set(Some(org_id)),
-        path: ActiveValue::Set(Some(dir.path().to_string_lossy().to_string())),
-        ..Default::default()
-    }
-    .insert(&db)
-    .await
-    .expect("seed workspace");
-    Fixture {
-        db,
-        workspace_id,
-        user_id,
-        _dir: dir,
-    }
-}
-
-fn requester(f: &Fixture, role: Option<&str>) -> Requester {
-    Requester {
-        user_id: f.user_id,
-        role: role.map(str::to_string),
-    }
-}
-
-/// A chat as the start seeds it: the run with its requester, its extension
-/// row, one `queued` Global entry of the chat kind.
-async fn queued_chat(f: &Fixture, who: Option<&Requester>) -> String {
-    let run = QueuedAnalyticsRun {
-        run_id: Uuid::new_v4().to_string(),
-        workspace_id: f.workspace_id,
-        agent_id: AGENT.into(),
-        question: "how did the stores do?".into(),
-        thread_id: None,
-        thinking_mode: Default::default(),
-        metadata: who
-            .map(|r| (Requester::KEY.to_string(), r.to_metadata()))
-            .into_iter()
-            .collect(),
-        spec: chat_run_spec(),
-    };
-    seed_queued_analytics_run(&f.db, &run)
-        .await
-        .expect("seed the chat");
-    run.run_id
-}
-
-fn executor(db: &DatabaseConnection) -> ChatRunExecutor {
-    ChatRunExecutor {
-        db: db.clone(),
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-        ),
-    }
-}
-
-/// Hand `run_id`'s claim to the executor, as a worker that claimed it would.
-async fn claim(db: &DatabaseConnection, run_id: &str) -> ExecutingTask {
-    executor(db)
-        .execute(TaskAssignment {
-            task_id: run_id.to_string(),
-            parent_task_id: None,
-            run_id: run_id.to_string(),
-            spec: chat_run_spec(),
-            policy: None,
-            claim_epoch: agentic_core::NO_CLAIM,
-        })
-        .await
-        .expect("the executor accepts its own kind")
-}
-
-async fn report(mut task: ExecutingTask) -> (Vec<(String, Value)>, TaskOutcome) {
-    let outcome = tokio::time::timeout(Duration::from_secs(30), task.outcomes.recv())
-        .await
-        .expect("the attempt reports within the deadline")
-        .expect("an attempt always reports an outcome");
-    let mut events = Vec::new();
-    while let Ok(event) = task.events.try_recv() {
-        events.push(event);
-    }
-    (events, outcome)
-}
-
-async fn began(db: &DatabaseConnection, run_id: &str) -> bool {
-    get_run_execution(db, run_id)
-        .await
-        .unwrap()
-        .expect("extension row")
-        .started_at
-        .is_some()
-}
+// The fixture and the executor these tests build, shared with the groups that
+// hold the cases needing another surface (depth E6, 5/5): see `fixture.rs`.
+mod chat_fixture;
+mod fixture;
+use chat_fixture::claim;
+use fixture::{AGENT, Fixture, GREET, HOST, began, fixture, queued_chat, report, requester};
 
 /// The identity half: the context the executor builds is the requester's, at
 /// the role the request resolved — where a driver tick's own has no subject
@@ -300,107 +151,6 @@ async fn a_second_claim_closes_a_chat_whose_attempt_went_quiet() {
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(events[0].0, "error");
     assert_eq!(events[0].1["message"], json!(INTERRUPTED_MESSAGE));
-}
-
-/// Through the queue: a latency-worker pass finds the chat, the executor takes
-/// the stamp and starts its pipeline once, and the pipeline's failure reaches
-/// the run's row and, as a terminal `error`, its log.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_latency_pass_drives_a_queued_chat_to_a_terminal_event() {
-    let f = fixture().await;
-    let db = &f.db;
-    let run_id = queued_chat(&f, Some(&requester(&f, Some("member")))).await;
-    let mut registry = CustomTaskRegistry::new();
-    registry.register(CHAT_RUN_KIND, Arc::new(executor(db)));
-    let registry = Arc::new(registry);
-    let state = Arc::new(RuntimeState::new());
-    // Stands in for the tick's platform; what matters is that the resolver
-    // replaces it with the requester's.
-    let base: Arc<dyn PlatformContext> = Arc::new(
-        oxy_workspace_runtime::queued_analytics::requester::requester_context(
-            db,
-            f.workspace_id,
-            &requester(&f, None),
-            &HOST,
-        )
-        .await
-        .expect("a workspace context"),
-    );
-
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let run = loop {
-        agentic_pipeline::recovery::recover_pending_global_runs(
-            db.clone(),
-            state.clone(),
-            base.clone(),
-            Arc::new(CallerRunResolver::new(
-                db.clone(),
-                Arc::new(IdentityResolver),
-                &HOST,
-            )),
-            agentic_runtime::router::noop_router(),
-            Some(f.workspace_id),
-            Some(registry.clone()),
-            agentic_pipeline::recovery::DrivePolicy::ALL,
-        )
-        .await;
-        let run = crud::get_run(db, &run_id).await.unwrap().unwrap();
-        if run.task_status.as_deref() != Some("running") {
-            break run;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the queued chat was never driven"
-        );
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    };
-
-    assert_eq!(run.task_status.as_deref(), Some("failed"));
-    assert_ne!(run.error_message.as_deref(), Some(INTERRUPTED_MESSAGE));
-    assert!(began(db, &run_id).await, "the attempt took the run first");
-    let events = crud::get_all_events(db, &run_id).await.unwrap();
-    assert!(
-        events.iter().any(|e| e.event_type == "error"),
-        "no terminal event on the log: {:?}",
-        events.iter().map(|e| &e.event_type).collect::<Vec<_>>()
-    );
-}
-
-/// Recovery's resolver drives a run that records its requester as them — a
-/// chat its driver died in is resumed as the member who asked, not on the
-/// tick's subject-less platform — and leaves every other run on the tick's.
-#[tokio::test(flavor = "multi_thread")]
-async fn recovery_drives_a_run_that_records_its_requester_as_them() {
-    let f = fixture().await;
-    let resolver = CallerRunResolver::new(f.db.clone(), Arc::new(IdentityResolver), &HOST);
-    let base: Arc<dyn PlatformContext> = Arc::new(
-        oxy_workspace_runtime::queued_analytics::requester::requester_context(
-            &f.db,
-            f.workspace_id,
-            &requester(&f, None),
-            &HOST,
-        )
-        .await
-        .expect("a workspace context"),
-    );
-
-    let recorded = requester(&f, Some("member"));
-    let run_id = queued_chat(&f, Some(&recorded)).await;
-    let root = crud::get_run(&f.db, &run_id).await.unwrap().unwrap();
-    let platform = resolver
-        .platform_for(&root, base.clone())
-        .await
-        .expect("a platform");
-    assert!(!Arc::ptr_eq(&platform, &base));
-    assert_eq!(platform.requester(), Some(recorded));
-
-    let unrecorded = queued_chat(&f, None).await;
-    let root = crud::get_run(&f.db, &unrecorded).await.unwrap().unwrap();
-    let platform = resolver.platform_for(&root, base.clone()).await.unwrap();
-    assert!(
-        Arc::ptr_eq(&platform, &base),
-        "no record: the tick's platform"
-    );
 }
 
 /// A member's context, wrapped to answer as a workspace preview's does.
@@ -512,224 +262,6 @@ async fn only_a_plain_chat_with_a_requester_is_started_on_the_queue() {
         workspace_id: f.workspace_id,
     };
     assert_eq!(plain.queueable(&nobody), None, "no requester, no queue");
-}
-
-/// The start itself, end to end: `queue_chat` seeds the run as the request's
-/// member, a latency pass drives it on the queue, and the pipeline's own
-/// failure reaches the run's log. An agent that does not exist is refused on
-/// the start, before any run exists.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_queued_chat_start_is_driven_by_whichever_driver_claims_it() {
-    let f = fixture().await;
-    let db = &f.db;
-    let who = requester(&f, Some("member"));
-    let platform: Arc<dyn PlatformContext> = Arc::new(
-        oxy_workspace_runtime::queued_analytics::requester::requester_context(
-            db,
-            f.workspace_id,
-            &who,
-            &HOST,
-        )
-        .await
-        .expect("a member's context"),
-    );
-    let chat = |agent: &str| agentic_pipeline::queued_run::ChatStart {
-        workspace_id: f.workspace_id,
-        agent_id: agent.into(),
-        question: "how did the stores do?".into(),
-        thread_id: None,
-        thinking_mode: Default::default(),
-        recorded_runtime: None,
-    };
-
-    let refused =
-        agentic_pipeline::queued_run::queue_chat(db, &platform, chat("no_such_agent"), who.clone())
-            .await
-            .expect_err("an agent that does not exist");
-    assert!(
-        matches!(
-            &refused,
-            agentic_pipeline::queued_run::QueueChatError::Agent(e) if !e.is_retryable()
-        ),
-        "{refused:?}"
-    );
-
-    let run_id = agentic_pipeline::queued_run::queue_chat(db, &platform, chat(AGENT), who.clone())
-        .await
-        .expect("queued");
-    let run = crud::get_run(db, &run_id).await.unwrap().unwrap();
-    assert_eq!(
-        Requester::recorded(run.metadata.as_ref()).unwrap(),
-        Some(who)
-    );
-    let entry = crud::get_queue_entry(db, &run_id).await.unwrap().unwrap();
-    assert_eq!(entry.queue_status, "queued");
-    assert_eq!(entry.spec["kind"], json!(CHAT_RUN_KIND));
-
-    let mut registry = CustomTaskRegistry::new();
-    registry.register(CHAT_RUN_KIND, Arc::new(executor(db)));
-    let registry = Arc::new(registry);
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let run = loop {
-        agentic_pipeline::recovery::recover_pending_global_runs(
-            db.clone(),
-            Arc::new(RuntimeState::new()),
-            platform.clone(),
-            Arc::new(CallerRunResolver::new(
-                db.clone(),
-                Arc::new(IdentityResolver),
-                &HOST,
-            )),
-            agentic_runtime::router::noop_router(),
-            Some(f.workspace_id),
-            Some(registry.clone()),
-            agentic_pipeline::recovery::DrivePolicy::ALL,
-        )
-        .await;
-        let run = crud::get_run(db, &run_id).await.unwrap().unwrap();
-        if run.task_status.as_deref() != Some("running") {
-            break run;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the queued chat was never driven"
-        );
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    };
-    assert_eq!(run.task_status.as_deref(), Some("failed"));
-    assert!(began(db, &run_id).await);
-}
-
-/// No warehouse, no LLM: one inline step.
-const GREET: &str = r#"
-name: greet
-tasks:
-  - name: greeting
-    type: formatter
-    template: "hello"
-"#;
-
-/// `/agentic-workflows` runs, the same way: a run started for a requester is
-/// seeded `Global` with who asked on its insert, nothing is registered in the
-/// process that took the request, and a latency pass on any driver runs it to
-/// the end — as that requester.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
-    use axum::body::Body;
-    use axum::http::Request;
-    use tower::ServiceExt;
-
-    let f = fixture().await;
-    let db = &f.db;
-    std::fs::create_dir_all(f._dir.path().join("automations")).unwrap();
-    std::fs::write(
-        f._dir.path().join("automations/greet.automation.yml"),
-        GREET,
-    )
-    .unwrap();
-    let who = requester(&f, Some("member"));
-    let context = Arc::new(
-        oxy_workspace_runtime::queued_analytics::requester::requester_context(
-            db,
-            f.workspace_id,
-            &who,
-            &HOST,
-        )
-        .await
-        .expect("a member's context"),
-    );
-    let platform: Arc<dyn PlatformContext> = context;
-    let state = Arc::new(
-        agentic_http::new_agentic_state(
-            tokio_util::sync::CancellationToken::new(),
-            db.clone(),
-            Arc::new(fakes::NoThreads),
-        )
-        .with_queued_starts(true),
-    );
-    let user = oxy_auth::types::AuthenticatedUser {
-        id: f.user_id,
-        email: Some("member@acme.test".into()),
-        name: "Member".into(),
-        picture: None,
-        status: entity::users::UserStatus::Active,
-        credential: None,
-    };
-    let app = axum::Router::new()
-        .nest(
-            "/agentic-workflows",
-            agentic_http::automation_router(state.clone()),
-        )
-        .layer(axum::Extension(platform.clone()))
-        .layer(axum::Extension(user));
-
-    let response = app
-        .oneshot(
-            Request::post("/agentic-workflows/runs")
-                .header("content-type", "application/json")
-                .body(Body::from(
-                    json!({ "workflow_ref": "automations/greet.automation.yml" }).to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(response.status(), axum::http::StatusCode::OK);
-    let body: Value = serde_json::from_slice(
-        &axum::body::to_bytes(response.into_body(), 1 << 20)
-            .await
-            .unwrap(),
-    )
-    .unwrap();
-    let run_id = body["run_id"].as_str().expect("run_id").to_string();
-
-    let run = crud::get_run(db, &run_id).await.unwrap().unwrap();
-    assert_eq!(
-        Requester::recorded(run.metadata.as_ref()).unwrap(),
-        Some(who)
-    );
-    let entry = crud::get_queue_entry(db, &run_id).await.unwrap().unwrap();
-    assert_eq!(entry.queue_status, "queued");
-    assert!(!entry.scope_owned, "Global: any driver may take it");
-    assert!(!state.notifiers.contains_key(&run_id));
-    assert!(!state.cancel_txs.contains_key(&run_id));
-
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let run = loop {
-        agentic_pipeline::recovery::recover_pending_global_runs(
-            db.clone(),
-            Arc::new(RuntimeState::new()),
-            platform.clone(),
-            Arc::new(CallerRunResolver::new(
-                db.clone(),
-                Arc::new(IdentityResolver),
-                &HOST,
-            )),
-            agentic_runtime::router::noop_router(),
-            Some(f.workspace_id),
-            None,
-            agentic_pipeline::recovery::DrivePolicy::ALL,
-        )
-        .await;
-        let run = crud::get_run(db, &run_id).await.unwrap().unwrap();
-        if !matches!(
-            run.task_status.as_deref(),
-            Some("running" | "delegating" | "waiting_on_child" | "waiting_on_children")
-        ) {
-            break run;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the queued workflow was never finished"
-        );
-        tokio::time::sleep(Duration::from_millis(200)).await;
-    };
-    assert_eq!(
-        run.task_status.as_deref(),
-        Some("done"),
-        "{:?}",
-        run.error_message
-    );
 }
 
 /// The `/agentic-workflows` router as a member of the fixture's workspace

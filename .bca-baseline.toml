@@ -6225,25 +6225,25 @@ metric = "abc"
 value = 53.08483775994799
 
 [[entry]]
-path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+path = "crates/server/tests/integration/queued_chat_recovery.rs"
 qualified = "a_latency_pass_drives_a_queued_chat_to_a_terminal_event"
 metric = "abc"
 value = 40.570925550201586
 
 [[entry]]
-path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+path = "crates/server/tests/integration/queued_chat_recovery.rs"
 qualified = "a_queued_chat_start_is_driven_by_whichever_driver_claims_it"
 metric = "abc"
 value = 49.05099387372289
 
 [[entry]]
-path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+path = "crates/api-custom-apps/tests/integration/recovery_requester_record.rs"
 qualified = "a_workflow_started_for_a_requester_is_driven_from_the_queue"
 metric = "abc"
 value = 73.76313442364011
 
 [[entry]]
-path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+path = "crates/api-threads/tests/integration/queued_chat_run/fixture.rs"
 qualified = "fixture"
 metric = "abc"
 value = 43.289721643826724

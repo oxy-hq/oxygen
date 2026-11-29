@@ -80,8 +80,10 @@
 //! - [`preview_ctx`]: `PreviewPlatformContext`, the `PlatformContext` a
 //!   workspace preview's procedure dry run and Airway sample run on (reads at
 //!   the staging revision, writes held or confined to the preview's schemas).
-//! - [`preview_runtime`]: `PreviewRunResolver`, the global-run driver's
-//!   `RunPlatformResolver` that hands a preview-owned root that platform.
+//! - `preview_runtime`: `PreviewRunResolver`, the global-run driver's
+//!   `RunPlatformResolver` that hands a preview-owned root that platform; up
+//!   to `oxy-api-previews` in depth E6 (5/5), since it names the facade's
+//!   `PlatformContext`.
 //!
 //! Then, on 2026-11-22 (W6a), the custom-app data plane's composition root
 //! (`oxy-app` re-exports each at its old path for its `tests/`:
@@ -104,7 +106,8 @@
 //! `server::queued_analytics`, and `server::router::recovery`'s
 //! `build_workspace_ctx` and `worker_ctx`):
 //!
-//! - [`queued_analytics`]: who a driven run runs as (`caller`, `requester`).
+//! - [`queued_analytics`]: who a driven run runs as (`requester`; `caller`
+//!   went up to `oxy-api-custom-apps` in depth E6).
 //!   The claim-safe attempt every executor of a queued analytics run shares
 //!   (admission, heartbeat, `Settled`) arrived with it and moved down to
 //!   `agentic_pipeline::queued_run` in depth E6 (3/5); the chat run's executor,
@@ -127,7 +130,6 @@ pub mod monitor_timezone;
 pub mod preagg_workspace;
 pub mod preview_airhouse;
 pub mod preview_ctx;
-pub mod preview_runtime;
 pub mod project_ctx;
 pub mod queued_analytics;
 pub mod react_results;

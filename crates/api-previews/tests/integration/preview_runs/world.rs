@@ -11,7 +11,7 @@ use agentic_pipeline::platform::{PlatformContext, RunPlatformResolver};
 use agentic_runtime::state::RuntimeState;
 use axum::http::StatusCode;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy_workspace_runtime::preview_runtime::PreviewRunResolver;
+use oxy_api_previews::preview_runtime::PreviewRunResolver;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
