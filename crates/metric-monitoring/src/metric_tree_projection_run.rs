@@ -91,43 +91,53 @@ pub type ScopeFn = fn(&SemanticLayer, Option<(&str, &str)>) -> Result<Vec<QueryF
 pub type ExecutorFactory =
     Box<dyn FnOnce(&SemanticLayer) -> Result<Box<QueryExecutor>, String> + Send>;
 
-/// The workspace's monitor settings, or the defaults (UTC, no entries).
+/// The workspace's monitor settings: the monitor entries from `compiled`, and
+/// the platform's reading of the file-level `timezone`.
 ///
 /// `compiled` is `ConfigManager::monitor_config()`: compiled row first, so the
 /// resolution works on a stateless replica, with the working copy as the
-/// fallback for a workspace that has not been promoted yet. Deliberately
-/// lossy: a malformed `.monitor.yml` is the scan path's error to report, and
-/// must not cost an unrelated projection its curves. Losing it costs UTC
-/// bucketing and the granularity-default seasonality, which is what this
-/// endpoint used before it read the file at all.
+/// fallback for a workspace that has not been promoted yet. The entries are
+/// read lossily: a malformed `.monitor.yml` is the scan path's error to
+/// report, and must not cost an unrelated projection its curves, so it costs
+/// only the granularity-default seasonality.
+///
+/// `timezone` is required, and is `oxy_workspace_runtime::monitor_timezone`'s
+/// lenient reading of the same row: the reader the metric-tree runner buckets
+/// explain and scan with. Taking it here rather than from the strict parse is
+/// what keeps the projection and the runner in one zone (depth E9b). A file
+/// that fails the strict parse still supplies its declared zone.
 pub fn monitor_settings_lossy<E: std::fmt::Debug>(
     workspace_id: Uuid,
     compiled: Result<Option<serde_json::Value>, E>,
+    timezone: Option<String>,
 ) -> MonitorSettings {
-    let definition = match compiled {
-        Ok(Some(definition)) => definition,
-        Ok(None) => return MonitorSettings::default(),
+    let monitors = match compiled {
+        Ok(Some(definition)) => match parse_monitor_settings(definition) {
+            Ok(settings) => settings.monitors,
+            Err(e) => {
+                tracing::debug!(
+                    target: "metric_monitoring",
+                    workspace_id = %workspace_id,
+                    error = ?e,
+                    "projection: monitor config did not deserialise; falling back to the \
+                     granularity-default seasonality"
+                );
+                Vec::new()
+            }
+        },
+        Ok(None) => Vec::new(),
         Err(e) => {
             tracing::debug!(
                 target: "metric_monitoring",
                 workspace_id = %workspace_id,
                 error = ?e,
-                "projection: could not read .monitor.yml; bucketing in UTC and falling \
-                 back to the granularity-default seasonality"
+                "projection: could not read .monitor.yml; falling back to the \
+                 granularity-default seasonality"
             );
-            return MonitorSettings::default();
+            Vec::new()
         }
     };
-    parse_monitor_settings(definition).unwrap_or_else(|e| {
-        tracing::debug!(
-            target: "metric_monitoring",
-            workspace_id = %workspace_id,
-            error = ?e,
-            "projection: monitor config did not deserialise; bucketing in UTC and falling \
-             back to the granularity-default seasonality"
-        );
-        MonitorSettings::default()
-    })
+    MonitorSettings { timezone, monitors }
 }
 
 /// Validate, query, fit — the whole projection, independent of which surface
@@ -295,29 +305,40 @@ mod tests {
     }
 
     #[test]
-    fn missing_or_unreadable_settings_fall_back_to_the_defaults() {
+    fn missing_or_unreadable_settings_have_no_entries() {
         let ws = Uuid::nil();
-        let none = monitor_settings_lossy::<String>(ws, Ok(None));
-        assert!(none.timezone.is_none() && none.monitors.is_empty());
-        let err = monitor_settings_lossy(ws, Err("io".to_string()));
-        assert!(err.timezone.is_none() && err.monitors.is_empty());
+        assert!(
+            monitor_settings_lossy::<String>(ws, Ok(None), None)
+                .monitors
+                .is_empty()
+        );
+        assert!(
+            monitor_settings_lossy(ws, Err("io".to_string()), None)
+                .monitors
+                .is_empty()
+        );
         let bad = monitor_settings_lossy::<String>(
             ws,
             Ok(Some(
                 serde_json::json!({ "timezone": ["not", "a", "string"] }),
             )),
+            None,
         );
         assert!(bad.timezone.is_none() && bad.monitors.is_empty());
     }
 
     #[test]
-    fn a_readable_config_supplies_its_timezone() {
+    fn the_timezone_is_the_one_passed_in() {
+        // A file the strict parse refuses (an unknown key) keeps the zone the
+        // platform read; only its entries are lost.
         let s = monitor_settings_lossy::<String>(
             Uuid::nil(),
             Ok(Some(
-                serde_json::json!({ "timezone": "America/Los_Angeles" }),
+                serde_json::json!({ "timezone": "Europe/Amsterdam", "not_a_key": 1 }),
             )),
+            Some("Europe/Amsterdam".to_string()),
         );
-        assert_eq!(s.timezone.as_deref(), Some("America/Los_Angeles"));
+        assert_eq!(s.timezone.as_deref(), Some("Europe/Amsterdam"));
+        assert!(s.monitors.is_empty());
     }
 }

@@ -16,6 +16,7 @@ use oxy_metric_monitoring::metric_tree_projection_run::{
 };
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::{baseline_scope_core, load_layer_at, resolve_scan};
+use oxy_workspace_runtime::monitor_timezone::monitor_timezone_of;
 use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
 
 // The projection itself (`run_projection`, its error and outcome) lives in
@@ -61,10 +62,11 @@ pub async fn post_projection(
     // timezone is needed even when the request pins its own periods — and
     // because this route is FleetOk, so the answer must not depend on which
     // replica holds a working copy.
-    let settings = monitor_settings_lossy(
-        workspace_manager.workspace_id,
-        workspace_manager.config_manager.monitor_config().await,
-    );
+    let compiled = workspace_manager.config_manager.monitor_config().await;
+    // The runner's lenient timezone reader, so the projection buckets in the
+    // zone explain and scan do (depth E9b).
+    let timezone = monitor_timezone_of(&compiled);
+    let settings = monitor_settings_lossy(workspace_manager.workspace_id, compiled, timezone);
     let exec = ProjectionExec {
         preagg_cache: preagg_ctx.cache.clone(),
         preagg_renewal_threshold_secs: preagg_ctx
@@ -90,6 +92,93 @@ mod tests {
     use super::*;
     use axum::http::StatusCode;
     use axum::response::IntoResponse;
+
+    /// The runner and the projection read one timezone (depth E9b).
+    ///
+    /// The runner buckets with `monitor_timezone_of`; the projection's settings
+    /// take their timezone from the same reader. Wherever the strict parse
+    /// (`parse_monitor_settings`) succeeds on a real zone, the reader must
+    /// equal its `timezone`. Each case states what both return; 4b and 5 are
+    /// the two places they differ on purpose.
+    #[test]
+    fn the_runner_and_the_projection_read_one_timezone() {
+        use oxy_metric_monitoring::metric_tree_projection::parse_monitor_settings;
+        use serde_json::json;
+
+        let ws = uuid::Uuid::nil();
+        let settings_tz = |compiled: Result<Option<serde_json::Value>, String>| {
+            let tz = monitor_timezone_of(&compiled);
+            monitor_settings_lossy(ws, compiled, tz).timezone
+        };
+
+        // 1. A valid file declaring a zone: both return the zone.
+        let valid = json!({ "timezone": "America/Los_Angeles", "monitors": [] });
+        let strict = parse_monitor_settings(valid.clone()).expect("valid file parses");
+        assert_eq!(strict.timezone.as_deref(), Some("America/Los_Angeles"));
+        assert_eq!(
+            monitor_timezone_of::<String>(&Ok(Some(valid.clone()))),
+            strict.timezone
+        );
+        assert_eq!(settings_tz(Ok(Some(valid))), strict.timezone);
+
+        // 2. A valid file declaring no zone: both return None (UTC).
+        let no_zone = json!({ "monitors": [] });
+        let strict = parse_monitor_settings(no_zone.clone()).expect("valid file parses");
+        assert_eq!(strict.timezone, None);
+        assert_eq!(
+            monitor_timezone_of::<String>(&Ok(Some(no_zone.clone()))),
+            None
+        );
+        assert_eq!(settings_tz(Ok(Some(no_zone))), None);
+
+        // 3. No config row (no `.monitor.yml`): both return None (UTC).
+        assert_eq!(monitor_timezone_of::<String>(&Ok(None)), None);
+        assert_eq!(settings_tz(Ok(None)), None);
+
+        // 4. A `timezone` that is not a string: the strict parse refuses the
+        //    file, and both return None (UTC).
+        let bad_zone = json!({ "timezone": ["not", "a", "string"] });
+        assert!(parse_monitor_settings(bad_zone.clone()).is_err());
+        assert_eq!(
+            monitor_timezone_of::<String>(&Ok(Some(bad_zone.clone()))),
+            None
+        );
+        assert_eq!(settings_tz(Ok(Some(bad_zone))), None);
+
+        // 4b. A string that is not an IANA zone: the strict parse passes it
+        //     through (only the scan's loader checks names), so the projection
+        //     used to send it to the warehouse and fail. The reader refuses it
+        //     the way the scan's loader does, and both return None (UTC).
+        let unknown = json!({ "timezone": "America/LosAngeles" });
+        assert_eq!(
+            parse_monitor_settings(unknown.clone())
+                .expect("the strict parse does not check names")
+                .timezone
+                .as_deref(),
+            Some("America/LosAngeles")
+        );
+        assert_eq!(
+            monitor_timezone_of::<String>(&Ok(Some(unknown.clone()))),
+            None
+        );
+        assert_eq!(settings_tz(Ok(Some(unknown))), None);
+
+        // 5. The broken file, pinned on purpose: a valid zone plus an unknown
+        //    key. The strict parse refuses it (`MonitorConfig` denies unknown
+        //    fields), so the projection used to fall back to UTC. It no longer
+        //    does: both the runner and the projection return the declared zone.
+        //    The scan path still reports the file as an error.
+        let broken = json!({ "timezone": "Europe/Amsterdam", "not_a_key": 1 });
+        assert!(parse_monitor_settings(broken.clone()).is_err());
+        assert_eq!(
+            monitor_timezone_of::<String>(&Ok(Some(broken.clone()))).as_deref(),
+            Some("Europe/Amsterdam")
+        );
+        assert_eq!(
+            settings_tz(Ok(Some(broken))).as_deref(),
+            Some("Europe/Amsterdam")
+        );
+    }
 
     #[test]
     fn projection_error_status_codes() {

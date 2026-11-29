@@ -91,8 +91,9 @@ pub struct OxyMetricTreeRunner {
     user_id: Uuid,
     role: WorkspaceRole,
     preagg: RunnerPreagg,
-    /// Memoized file-level `.monitor.yml` timezone, read on first use.
-    default_timezone: std::sync::OnceLock<Option<String>>,
+    /// Memoized file-level `.monitor.yml` timezone, read on first use from the
+    /// compiled row ([`crate::monitor_timezone`]).
+    default_timezone: tokio::sync::OnceCell<Option<String>>,
     /// When set, the semantic model is read from this scan instead of
     /// `config_manager.semantics_scan_path()`. Customer-app requests run on the
     /// stateless serve fleet, where the workspace FS scan path does not exist —
@@ -131,7 +132,7 @@ impl OxyMetricTreeRunner {
             user_id,
             role,
             preagg: RunnerPreagg::default(),
-            default_timezone: std::sync::OnceLock::new(),
+            default_timezone: tokio::sync::OnceCell::new(),
             scan_root: ScanRoot::WorkingCopy,
             engine_cache: None,
             holds_writes: oxy_app_core::write_hold::active(),
@@ -192,15 +193,13 @@ impl OxyMetricTreeRunner {
     }
 
     /// The workspace's default bucketing timezone. Read at most once per
-    /// runner. `None` means UTC.
-    fn default_timezone(&self) -> Option<String> {
+    /// runner, from the compiled `.monitor.yml` (the working copy only as the
+    /// compile boundary's own fallback), with the same lenient reader the
+    /// scenario projection uses, so the two always agree. `None` means UTC.
+    async fn default_timezone(&self) -> Option<String> {
         self.default_timezone
-            .get_or_init(|| {
-                self.workspace_manager
-                    .config_manager
-                    .working_copy()
-                    .and_then(|wc| read_default_timezone(wc.root()))
-            })
+            .get_or_init(|| crate::monitor_timezone::monitor_timezone(&self.workspace_manager))
+            .await
             .clone()
     }
 
@@ -508,7 +507,10 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
         // `None` from the caller means "workspace default", not "UTC" — this is
         // how the analytics agent's detect_anomalies tool inherits the same
         // timezone the scheduled scans use.
-        let timezone = timezone.or_else(|| self.default_timezone());
+        let timezone = match timezone {
+            Some(tz) => Some(tz),
+            None => self.default_timezone().await,
+        };
         // airlayer applies the `date_range` WHERE clause to the RAW,
         // unconverted column while the SELECT buckets the timezone-*converted*
         // one, so a non-UTC request clips or partially-sums its first and
@@ -782,25 +784,6 @@ impl OxyMetricTreeRunner {
             preagg: self.preagg.clone(),
             holds_writes: self.holds_writes,
         })
-    }
-}
-
-/// File-level `timezone` from a workspace's `.monitor.yml`, or `None` when the
-/// file is absent or unreadable. Deliberately lossy: a malformed monitor config
-/// must not break unrelated metric-tree queries — the scan path reports the
-/// real parse error.
-pub(crate) fn read_default_timezone(workspace_root: &std::path::Path) -> Option<String> {
-    let path = oxy_metric_monitoring::default_config_path(workspace_root);
-    match oxy_metric_monitoring::load_from_file(&path) {
-        Ok(cfg) => cfg.timezone,
-        Err(e) => {
-            tracing::debug!(
-                target: "metric_monitoring",
-                error = %e,
-                "could not read a default timezone from .monitor.yml; using UTC"
-            );
-            None
-        }
     }
 }
 
@@ -1785,39 +1768,6 @@ mod tests {
             )),
         );
         assert!(result.is_err(), "missing Parquet should return Err");
-    }
-
-    #[test]
-    fn default_timezone_reads_the_file_level_monitor_config() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join(".monitor.yml"),
-            "timezone: America/Los_Angeles\nmonitors:\n  - measure: a.b\n    time_dimension: a.t\n",
-        )
-        .unwrap();
-        assert_eq!(
-            read_default_timezone(dir.path()),
-            Some("America/Los_Angeles".to_string())
-        );
-    }
-
-    #[test]
-    fn default_timezone_is_none_without_a_monitor_config() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(read_default_timezone(dir.path()), None);
-    }
-
-    #[test]
-    fn default_timezone_is_none_when_the_config_is_unreadable() {
-        // A malformed .monitor.yml must not poison every metric-tree query —
-        // fall back to UTC and let the scan path surface the real error.
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(
-            dir.path().join(".monitor.yml"),
-            "timezone: [not, a, string]\n",
-        )
-        .unwrap();
-        assert_eq!(read_default_timezone(dir.path()), None);
     }
 
     #[test]

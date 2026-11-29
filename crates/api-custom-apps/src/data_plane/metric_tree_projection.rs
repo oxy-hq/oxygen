@@ -35,6 +35,7 @@ use oxy_metric_monitoring::metric_tree_projection_run::{
 };
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 use oxy_workspace_runtime::metric_tree_exec::{ProjectionExec, baseline_scope_core};
+use oxy_workspace_runtime::monitor_timezone::monitor_timezone_of;
 use oxy_workspace_runtime::semantic_boundary::{
     cache_lookup, cache_store, err_with_code, load_layer, wants_refresh,
 };
@@ -103,10 +104,11 @@ pub async fn post_projection(
         .workspace_manager()
         .clone()
         .into_read_only();
-    let settings = monitor_settings_lossy(
-        workspace_manager.workspace_id,
-        workspace_manager.config_manager.monitor_config().await,
-    );
+    let compiled = workspace_manager.config_manager.monitor_config().await;
+    // The runner's lenient timezone reader, so the projection buckets in the
+    // zone explain and scan do (depth E9b).
+    let timezone = monitor_timezone_of(&compiled);
+    let settings = monitor_settings_lossy(workspace_manager.workspace_id, compiled, timezone);
     let exec = ProjectionExec {
         workspace_manager,
         user_id: boundary.user_id,

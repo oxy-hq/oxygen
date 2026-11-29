@@ -119,6 +119,7 @@ pub mod memory_merge_executor;
 pub mod metric_sink;
 pub mod metric_tree_exec;
 pub mod metric_tree_runner;
+pub mod monitor_timezone;
 pub mod preagg_workspace;
 pub mod preview_airhouse;
 pub mod preview_ctx;
