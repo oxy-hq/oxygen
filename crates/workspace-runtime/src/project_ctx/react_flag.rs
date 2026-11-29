@@ -1,7 +1,7 @@
 //! The per-org react flags (`react_runtime`, `react_memory`), read for this
 //! context's workspace.
 
-use sea_orm::EntityTrait;
+use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
 use oxy_feature_flags::{FlagContext, REACT_RUNTIME, is_enabled, is_enabled_for};
@@ -11,7 +11,7 @@ use super::OxyProjectContext;
 /// Whose flag a context reads: the workspace's org, no org at all, or an org
 /// it could not read.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum FlagOrg {
+pub(crate) enum FlagOrg {
     /// The org the caller named, or the workspace row's.
     Org(Uuid),
     /// The workspace row has no org (a legacy workspace): it gets what every
@@ -39,13 +39,43 @@ impl FlagOrg {
     /// flag's value for everyone else ([`is_enabled`]: the kill switch and a
     /// stored fallthrough still apply); one whose org cannot be read stays on
     /// the FSM.
-    fn react_runtime(&self) -> bool {
+    pub(crate) fn react_runtime(&self) -> bool {
         match self {
             FlagOrg::Org(org_id) => is_enabled_for(REACT_RUNTIME, &FlagContext::org(*org_id)),
             FlagOrg::NoOrg => is_enabled(REACT_RUNTIME),
             FlagOrg::Unknown(_) => false,
         }
     }
+}
+
+/// `react_runtime` for `workspace_id`'s org, looked up in `db` with the
+/// same rules as an [`OxyProjectContext`] that names no org ([`FlagOrg`]):
+/// no database, a missing row or a failed lookup reads off, with a warning.
+/// The workspace-preview platform reads its flag here, so a staff dry run
+/// follows the previewed org's flag as a served chat does.
+pub(crate) async fn react_runtime_for(db: Option<&DatabaseConnection>, workspace_id: Uuid) -> bool {
+    let lookup = match db {
+        Some(db) => workspace_org(db, workspace_id).await,
+        None => Err("the context has no database".to_string()),
+    };
+    let org = FlagOrg::from_lookup(lookup);
+    if let FlagOrg::Unknown(reason) = &org {
+        tracing::warn!(%workspace_id, reason, flag = REACT_RUNTIME, "no org to read the flag for; it reads off");
+    }
+    org.react_runtime()
+}
+
+/// The workspace row's `org_id` (`Ok(None)`: the row has none).
+async fn workspace_org(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+) -> Result<Option<Uuid>, String> {
+    let row = entity::workspaces::Entity::find_by_id(workspace_id)
+        .one(db)
+        .await
+        .map_err(|e| format!("workspace lookup failed: {e}"))?
+        .ok_or("the workspace row is missing")?;
+    Ok(row.org_id)
 }
 
 impl OxyProjectContext {
@@ -90,17 +120,11 @@ impl OxyProjectContext {
         if let Some(org_id) = self.org_id {
             return FlagOrg::Org(org_id);
         }
-        FlagOrg::from_lookup(self.workspace_org(workspace_id).await)
-    }
-
-    async fn workspace_org(&self, workspace_id: Uuid) -> Result<Option<Uuid>, String> {
-        let db = self.db.as_deref().ok_or("the context has no database")?;
-        let row = entity::workspaces::Entity::find_by_id(workspace_id)
-            .one(db)
-            .await
-            .map_err(|e| format!("workspace lookup failed: {e}"))?
-            .ok_or("the workspace row is missing")?;
-        Ok(row.org_id)
+        let lookup = match self.db.as_deref() {
+            Some(db) => workspace_org(db, workspace_id).await,
+            None => Err("the context has no database".to_string()),
+        };
+        FlagOrg::from_lookup(lookup)
     }
 }
 
@@ -160,6 +184,13 @@ mod tests {
             unnamed.flag_org(workspace_id).await,
             FlagOrg::Unknown(_)
         ));
+    }
+
+    /// The lookup the workspace-preview platform reads its flag through
+    /// fails closed the same way: with no database to read the org in, off.
+    #[tokio::test]
+    async fn the_shared_lookup_reads_off_with_no_database() {
+        assert!(!super::react_runtime_for(None, uuid::Uuid::new_v4()).await);
     }
 
     /// A workspace with no org gets what every org no override names gets:

@@ -624,3 +624,50 @@ async fn a_served_start_counts_each_fsm_run_once() {
     assert_eq!(event["reason"], "no_databases");
     assert_eq!(event["run_id"], RUN_ID);
 }
+
+/// A staff dry run's agent step, once picked (the preview platform reads the
+/// org's flag): served on react through a connector with a read-only path,
+/// as a held Postgres or ClickHouse is, and counted nowhere. One with none
+/// (the preview's Airhouse) stays on the FSM, counted `preview` with its kind.
+#[tokio::test]
+async fn a_dry_run_agent_step_is_served_on_react_where_it_can_be() {
+    use crate::executor::preview_hold_tests::{PreviewAirwayPlatform, preview_scope};
+    use crate::fsm_fallback::tests::capture;
+    use crate::react_run::tests::Five;
+    let preview = PreviewAirwayPlatform {
+        scope: Some(preview_scope()),
+        request_preview: false,
+        yaml_reads: Default::default(),
+    };
+    let (db, pick) = (
+        sea_orm::DatabaseConnection::default(),
+        fresh_pick(true, false, false).await,
+    );
+    let config = AgentConfig::from_yaml("instructions: hi\n").unwrap();
+    let serve = |connector: Arc<dyn DatabaseConnector>| {
+        let (db, config, pick, preview) = (&db, &config, &pick, &preview);
+        async move {
+            let inputs = ServedInputs {
+                connectors: HashMap::from([("wh".to_string(), connector)]),
+                ..inputs(ThinkingMode::Auto)
+            };
+            let check = ServeCheck {
+                platform: preview,
+                config,
+                inputs: &inputs,
+                base_dir: std::path::Path::new("."),
+            };
+            serves_react(db, RUN_ID, pick, check).await
+        }
+    };
+    let (captured, _guard) = capture();
+    assert!(serve(Arc::new(Five)).await, "a read-only path: react");
+    assert!(captured.events().is_empty(), "served on react: no count");
+    assert!(!serve(Arc::new(NoBackstop)).await, "no read-only path: fsm");
+    let event = captured.one();
+    assert_eq!(event["reason"], "preview");
+    assert_eq!(
+        event["db_type"],
+        NoBackstop.dialect().to_string().to_ascii_lowercase()
+    );
+}

@@ -201,12 +201,11 @@ pub(crate) async fn picks_react(
 }
 
 /// Counts a headless run [`picks_react`] did not send to react: the
-/// harness's agent says `runtime: fsm`; a flagged entry's flag is off (or
-/// the host is a staff preview).
+/// harness's agent says `runtime: fsm`; a flagged entry's flag is off.
 fn count_unpicked(platform: &dyn PlatformContext, policy: ReactPolicy, agent: &str) {
     let fallback = match policy {
         ReactPolicy::Harness => Fallback::because(Reason::AgentRuntimeFsm),
-        ReactPolicy::Flag(_) => Fallback::flag_off(platform),
+        ReactPolicy::Flag(_) => Fallback::because(Reason::FlagOff),
     };
     let site = Site {
         entry: policy.entry(),
@@ -229,7 +228,7 @@ pub(crate) fn count_refused(
         agent,
         run_id: None,
     };
-    fsm_fallback::emit(platform, site, &Fallback::refused(refused));
+    fsm_fallback::emit(platform, site, &Fallback::refused_on(platform, refused));
 }
 
 /// The refusals a react build makes before any model work: no database,

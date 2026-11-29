@@ -270,8 +270,10 @@ pub trait ProjectContext: Send + Sync {
 
     /// Whether the per-org `react_runtime` flag is on for this workspace's
     /// org. With it on, a served chat runs on the react runtime, whatever the
-    /// agent's `runtime:` key says. `false`, the default and
-    /// the answer of any host that cannot tell, keeps it on the FSM.
+    /// agent's `runtime:` key says, and so does a staff dry run's agent step
+    /// (the preview platform reads the previewed org's flag). `false`, the
+    /// default and the answer of any host that cannot tell, keeps it on the
+    /// FSM.
     async fn react_runtime_enabled(&self) -> bool {
         false
     }
@@ -290,7 +292,9 @@ pub trait ProjectContext: Send + Sync {
     /// read-only path: an `airhouse_managed` database, over a credential
     /// Airhouse confirmed read-only. `None`, the default and the answer of
     /// any host that cannot (a preview, a context holding writes), leaves the
-    /// database as it is, and react keeps such an agent on the FSM.
+    /// database as it is: react queries it through the host's own connector
+    /// when that has a read-only path (a held Postgres or ClickHouse does),
+    /// and keeps the agent on the FSM when it has none.
     async fn read_only_connector(&self, _db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {
         None
     }

@@ -174,34 +174,54 @@ fn a_start_is_an_agent_task_only_on_an_existing_row_no_person_can_answer() {
     assert_eq!(Entry::of_start(false, true), Entry::ServedStart);
 }
 
-/// SQL back is the reason whatever the flag; flag on alone picks react; a
-/// staff preview's off flag says `preview`.
+/// SQL back is the reason whatever the flag; flag on alone picks react; an
+/// off flag is `flag_off` on every host, a staff dry run's included: the
+/// preview platform reads the previewed org's flag.
 #[test]
 fn an_unpicked_run_says_why() {
-    fn reason(p: &dyn PlatformContext, flag: bool, sql: bool) -> Option<Reason> {
-        Fallback::unpicked(p, flag, sql).map(|f| f.reason)
+    let reason = |flag, sql| Fallback::unpicked(flag, sql).map(|f| f.reason);
+    assert_eq!(reason(true, false), None);
+    assert_eq!(reason(false, false), Some(Reason::FlagOff));
+    assert_eq!(reason(true, true), Some(Reason::SqlMode));
+    assert_eq!(reason(false, true), Some(Reason::SqlMode));
+}
+
+fn preview_platform(dry_run: bool) -> PreviewAirwayPlatform {
+    PreviewAirwayPlatform {
+        scope: dry_run.then(preview_scope),
+        request_preview: !dry_run,
+        yaml_reads: AtomicUsize::new(0),
     }
-    let plain = &NoPlatform;
-    assert_eq!(reason(plain, true, false), None);
-    assert_eq!(reason(plain, false, false), Some(Reason::FlagOff));
-    assert_eq!(reason(plain, true, true), Some(Reason::SqlMode));
-    assert_eq!(reason(plain, false, true), Some(Reason::SqlMode));
-    let preview = PreviewAirwayPlatform {
-        scope: Some(preview_scope()),
-        request_preview: false,
-        yaml_reads: AtomicUsize::new(0),
+}
+
+/// In a staff dry run a database with no read-only path is `preview`, kind
+/// kept: the dry run's platform withholds the managed Airhouse's read-only
+/// connection. Every other refusal there, and the same refusal on any other
+/// host (a request pinned to a preview, held like a staging ask, included),
+/// reads as it does anywhere.
+#[test]
+fn a_dry_run_with_no_read_only_path_says_preview() {
+    let none = Refusal::NoReadOnly {
+        name: "airhouse".into(),
+        dialect: "DuckDB".into(),
     };
-    assert_eq!(reason(&preview, false, false), Some(Reason::Preview));
-    let staging = PreviewAirwayPlatform {
-        scope: None,
-        request_preview: true,
-        yaml_reads: AtomicUsize::new(0),
-    };
+    let dry_run = preview_platform(true);
+    let fallback = Fallback::refused_on(&dry_run, &none);
+    assert_eq!(fallback.reason, Reason::Preview);
+    assert_eq!(fallback.db_type.as_deref(), Some("duckdb"));
     assert_eq!(
-        reason(&staging, false, false),
-        Some(Reason::FlagOff),
-        "a held-writes host reads the org's real flag"
+        Fallback::refused_on(&dry_run, &Refusal::NoViews),
+        Fallback::because(Reason::NoSemanticViews),
+        "a refusal the dry run does not cause keeps its reason"
     );
+    for other in [
+        &preview_platform(false) as &dyn PlatformContext,
+        &NoPlatform,
+    ] {
+        let fallback = Fallback::refused_on(other, &none);
+        assert_eq!(fallback.reason, Reason::NoReadOnlyConnection);
+        assert_eq!(fallback.db_type.as_deref(), Some("duckdb"));
+    }
 }
 
 /// The event's fields, and nothing a question, a database or an error said.

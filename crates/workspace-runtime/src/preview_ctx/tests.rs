@@ -7,6 +7,7 @@
 
 mod agent_ref;
 mod fixture;
+mod react;
 mod sample;
 mod sample_secrets;
 

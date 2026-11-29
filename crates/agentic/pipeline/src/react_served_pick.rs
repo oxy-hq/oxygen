@@ -148,7 +148,7 @@ async fn served_fallback(
              fsm returns without running it, so it uses the fsm"
         );
     }
-    Fallback::unpicked(platform, flag, sql_mode)
+    Fallback::unpicked(flag, sql_mode)
 }
 
 /// The `runtime` key for this attempt: `react` when it was picked. A row
@@ -199,7 +199,7 @@ pub(crate) async fn serves_react(
         agent: &agent,
         run_id: Some(run_id),
     };
-    fsm_fallback::emit(platform, site, &Fallback::refused(&why));
+    fsm_fallback::emit(platform, site, &Fallback::refused_on(platform, &why));
     let fsm = serde_json::json!({ RUNTIME_KEY: FSM });
     let _ = stamp_existing_run(db, run_id, fsm, false).await;
     false

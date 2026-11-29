@@ -175,7 +175,10 @@ impl DatabaseConnector for PreviewAirhouseConnector {
     }
 
     /// No database-level read-only path: a preview reads through leased
-    /// Airhouse sessions, which this connector does not lock.
+    /// Airhouse sessions, which this connector does not lock. So react, which
+    /// needs one, keeps an agent on this database on the FSM in a dry run; a
+    /// read-only lease scope (a credential Airhouse confirmed read-only,
+    /// behind this connector's verifier and overlay) would give it one.
     fn supports_read_only(&self) -> bool {
         false
     }

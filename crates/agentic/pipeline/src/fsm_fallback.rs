@@ -84,7 +84,10 @@ pub(crate) enum Reason {
     ReadOnlyNotReady,
     /// A resume of a run that started on the FSM.
     FsmResume,
-    /// A staff workspace preview, which never runs react.
+    /// A staff dry run (a platform with a preview scope) where a database
+    /// has no read-only path (`db_type` names its kind). The managed Airhouse
+    /// is the kind that has one elsewhere and not there; any other kind has
+    /// none anywhere.
     Preview,
     /// The harness, for an agent that says `runtime: fsm`. An agent with no
     /// key runs react there, and falls back only for a preflight refusal.
@@ -186,25 +189,33 @@ impl Fallback {
         }
     }
 
-    /// Why a run that did not ask for react is not on it, with the flag
-    /// read: `None` is a run that goes to react. A run that wants SQL back
-    /// says so whatever the flag says, since only the FSM can answer it and
-    /// deleting the FSM breaks it either way. A staff preview's host answers
-    /// the flag off by design, and says `preview`.
-    pub(crate) fn unpicked(platform: &dyn PlatformContext, flag: bool, sql: bool) -> Option<Self> {
-        match (sql, flag) {
-            (true, _) => Some(Self::because(Reason::SqlMode)),
-            (false, true) => None,
-            (false, false) => Some(Self::flag_off(platform)),
+    /// [`Self::refused`] on `platform`: a database with no read-only path in
+    /// a staff dry run (a [`PlatformContext::preview_scope`]) is `preview`,
+    /// with its kind, since the dry run's platform withholds the managed
+    /// Airhouse's read-only connection (its `read_only_connector`). Every
+    /// other refusal, and every refusal on any other host (a preview-pinned
+    /// request and a staging ask included), reads as it does anywhere.
+    pub(crate) fn refused_on(platform: &dyn PlatformContext, refusal: &Refusal) -> Self {
+        let fallback = Self::refused(refusal);
+        match fallback.reason {
+            Reason::NoReadOnlyConnection if platform.preview_scope().is_some() => Self {
+                reason: Reason::Preview,
+                ..fallback
+            },
+            _ => fallback,
         }
     }
 
-    /// The flag read off: `preview` on a staff preview's host, which answers
-    /// it off by design, else `flag_off`.
-    pub(crate) fn flag_off(platform: &dyn PlatformContext) -> Self {
-        match platform.preview_scope() {
-            Some(_) => Self::because(Reason::Preview),
-            None => Self::because(Reason::FlagOff),
+    /// Why a run that did not ask for react is not on it, with the flag
+    /// read: `None` is a run that goes to react. A run that wants SQL back
+    /// says so whatever the flag says, since only the FSM can answer it and
+    /// deleting the FSM breaks it either way. A staff preview reads the
+    /// previewed org's flag, so its off flag is `flag_off` too.
+    pub(crate) fn unpicked(flag: bool, sql: bool) -> Option<Self> {
+        match (sql, flag) {
+            (true, _) => Some(Self::because(Reason::SqlMode)),
+            (false, true) => None,
+            (false, false) => Some(Self::because(Reason::FlagOff)),
         }
     }
 }

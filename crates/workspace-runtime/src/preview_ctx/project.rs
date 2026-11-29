@@ -115,7 +115,8 @@ impl ProjectContext for PreviewPlatformContext {
         self.inner.timezone()
     }
 
-    /// Off: usage metrics would be attributed to the workspace production runs.
+    /// Off, for the FSM and react alike: usage metrics would be attributed to
+    /// the workspace production runs.
     fn metric_sink(&self) -> Option<SharedMetricSink> {
         None
     }
@@ -161,24 +162,46 @@ impl ProjectContext for PreviewPlatformContext {
         None
     }
 
-    /// `false`: a preview answers on the FSM, whatever the org's
-    /// `react_runtime` flag says, so a staff dry run never trials the pilot.
+    /// The previewed org's `react_runtime` flag, read as a served chat reads
+    /// it: a dry run's agent steps run on react, by default, wherever react
+    /// can serve the agent. An org that cannot be read reads off.
+    ///
+    /// What react reaches here is what the FSM reaches: every connector comes
+    /// from [`Self::resolve_pre_built_connector`], held. A held connector
+    /// keeps its warehouse's own read-only path (`HoldingConnector::
+    /// supports_read_only` forwards it), so Postgres and ClickHouse serve
+    /// react behind the classifier, the read-only session and the
+    /// warehouse's read-only query. The managed Airhouse's preview connector
+    /// has none ([`Self::read_only_connector`]), so such an agent stays on
+    /// the FSM.
     async fn react_runtime_enabled(&self) -> bool {
-        false
+        crate::project_ctx::react_flag::react_runtime_for(self.flag_db.as_ref(), self.workspace_id)
+            .await
     }
 
-    /// `false`: a preview never runs react, and its runs read and write no
-    /// memory, whatever the org's `react_memory` flag says.
+    /// `false`, whatever the org's `react_memory` flag says: a preview writes
+    /// nothing, so a react run here reads and writes no notes and queues no
+    /// merge.
     async fn react_memory_enabled(&self) -> bool {
         false
     }
 
-    /// `None`: a preview never runs react, so it stores no results.
+    /// `None`: a preview's query results are not archived. The FSM keeps no
+    /// copy of them either; a react run keeps its rows in the run's memory
+    /// and the capped previews in its events, as on every host with no
+    /// archive.
     fn result_archive(&self) -> Option<Arc<dyn agentic_runtime::react::ResultArchive>> {
         None
     }
 
-    /// `None`: a preview never runs react, and its connectors are held.
+    /// `None`: react queries a preview through its held connectors
+    /// ([`Self::resolve_pre_built_connector`]), never one built around them.
+    /// A held Postgres, ClickHouse or read-only DuckDB connector already has
+    /// a read-only path. The managed Airhouse does not, and the read-only
+    /// Airhouse credential is no substitute: it reads production's tables
+    /// directly, past the preview's verifier and its overlay of the run's own
+    /// writes, so an agent step would see different data from the steps
+    /// around it. Such an agent runs on the FSM, counted `preview`.
     async fn read_only_connector(
         &self,
         _db_name: &str,

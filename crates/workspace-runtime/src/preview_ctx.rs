@@ -33,6 +33,13 @@
 //!   bare config would be built into an unwrapped connector), secrets never
 //!   persist, production's QuickBooks token vars resolve to nothing, and the
 //!   rollup, metric-tree, anomaly and compile ports are all off.
+//! * **Agent steps run on react where a served chat would**
+//!   ([`project`]'s `react_runtime_enabled`): the previewed org's flag, read
+//!   through the platform's own database, never the inner context's. React
+//!   queries the same held connectors the FSM does; Postgres and ClickHouse
+//!   keep their read-only path behind the hold, the managed Airhouse's
+//!   preview connector has none, so its agents stay on the FSM. Memory,
+//!   usage metrics and the result archive stay off.
 //! * **An Airway sample's platform** (phase 2b S11, [`sample`]) additionally
 //!   resolves its pipeline's destination into the preview's own schemas on a
 //!   confined Writer, and may write exactly one secret: the rotating var of
@@ -120,6 +127,11 @@ pub struct PreviewPlatformContext {
     /// An Airway sample's destination and sandbox ([`sample`]); `None` on
     /// every other run's platform.
     sample: Option<SampleSide>,
+    /// Where the previewed workspace's org is read, for its `react_runtime`
+    /// flag ([`crate::project_ctx::react_flag::react_runtime_for`]). The
+    /// inner context gets no database: that would switch on ports a preview
+    /// keeps off. `None` (a platform built from parts) reads the flag off.
+    flag_db: Option<DatabaseConnection>,
 }
 
 impl PreviewPlatformContext {
@@ -152,7 +164,8 @@ impl PreviewPlatformContext {
             withheld,
         )
         .with_airhouse(airhouse)
-        .with_sample(sample))
+        .with_sample(sample)
+        .with_flag_db(db.clone()))
     }
 
     /// Assemble from parts — `new_with` and the tests. No Airhouse side: add one
@@ -170,7 +183,14 @@ impl PreviewPlatformContext {
             connectors: tokio::sync::Mutex::new(HashMap::new()),
             airhouse: None,
             sample: None,
+            flag_db: None,
         }
+    }
+
+    /// Read the org's `react_runtime` flag through `db`.
+    pub(crate) fn with_flag_db(mut self, db: DatabaseConnection) -> Self {
+        self.flag_db = Some(db);
+        self
     }
 
     pub(crate) fn with_airhouse(mut self, airhouse: PreviewAirhouse) -> Self {

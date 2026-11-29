@@ -5,7 +5,8 @@
 //! the org's `react_memory` flag is off or no user requested the run (a run
 //! with no requester never shares a bucket). Read-only, with no memory tools
 //! and no reflection turn, for a custom app's staging or sandbox ask, which
-//! writes nothing for real; a workspace preview reads the flag as off.
+//! writes nothing for real. A staff dry run reads the flag as off, so its
+//! react runs have no memory at all.
 
 use std::sync::Arc;
 
