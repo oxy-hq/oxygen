@@ -1,6 +1,7 @@
 //! The preview Airhouse connector, against a fake Airhouse behind its port.
 
 mod fake;
+mod read_only;
 mod sessions;
 
 use std::sync::{Arc, RwLock};
@@ -314,6 +315,12 @@ fn writers_are_pooled_per_scope_and_transactions_apart() {
     assert_eq!(
         backend.pool_key(&Scope::Reader, Use::Transaction),
         format!("preview:tx:{ws}:{KEY}")
+    );
+    // The read-only Reader is a different credential: never the step's
+    // Reader's connection.
+    assert_eq!(
+        backend.pool_key(&Scope::ReadOnly, Use::Shared),
+        format!("preview:ro:{ws}:{KEY}")
     );
 }
 

@@ -9,7 +9,7 @@ use super::super::{AirhouseTokenBroker, BrokerError, BrokerSubject, CacheEntry};
 use crate::admin::{AirhouseAdminClient, EphemeralCredential, UserRole};
 use crate::preview_sql::PreviewNamespace;
 
-const KEY: &str = "feat_je_v2_92a1b7";
+pub(super) const KEY: &str = "feat_je_v2_92a1b7";
 pub(super) const TTL: Duration = Duration::from_secs(900);
 
 pub(super) fn ns() -> PreviewNamespace {
@@ -22,7 +22,7 @@ pub(super) fn schema(live: &str) -> String {
 
 /// A broker whose Admin API is nowhere: a test that reaches the network or the
 /// tenant lookup fails with some other error, never the one it asserts.
-fn broker() -> AirhouseTokenBroker {
+pub(super) fn broker() -> AirhouseTokenBroker {
     AirhouseTokenBroker::new(
         AirhouseAdminClient::new("http://127.0.0.1:9", "tok"),
         crate::platform::InstalledPlatformDb::shared(),
@@ -42,6 +42,7 @@ pub(super) fn preview_subject(ws: Uuid, schemas: &[String]) -> BrokerSubject {
         workspace_id: ws,
         preview_key: KEY.into(),
         schemas: schemas.to_vec(),
+        read_only: false,
     }
 }
 

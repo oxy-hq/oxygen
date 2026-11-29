@@ -86,8 +86,10 @@ pub(crate) enum Reason {
     FsmResume,
     /// A staff dry run (a platform with a preview scope) where a database
     /// has no read-only path (`db_type` names its kind). The managed Airhouse
-    /// is the kind that has one elsewhere and not there; any other kind has
-    /// none anywhere.
+    /// has one there (its preview connector's read-only scope); a kind still
+    /// counted here (a mirrored DuckDB, a static Airhouse, Snowflake, …) has
+    /// none anywhere. A managed Airhouse that withholds the `read_only` claim
+    /// is `read_only_not_ready`, not this.
     Preview,
     /// The harness, for an agent that says `runtime: fsm`. An agent with no
     /// key runs react there, and falls back only for a preflight refusal.
@@ -191,11 +193,12 @@ impl Fallback {
 
     /// [`Self::refused`] on `platform`: a database with no read-only path in
     /// a staff dry run (a [`PlatformContext::preview_scope`]) is `preview`,
-    /// with its kind, since the dry run's platform withholds the managed
-    /// Airhouse's read-only connection (its `read_only_connector`). Every
+    /// with its kind, so a dry run's count reads apart from a served chat's.
+    /// The managed Airhouse is no longer one of them: its preview connector
+    /// has a read-only path, and a refused readiness keeps its own reason. Every
     /// other refusal, and every refusal on any other host (a preview-pinned
-    /// request and a staging ask included, which get that connection held),
-    /// reads as it does anywhere.
+    /// request and a staging ask included, which get the managed Airhouse's
+    /// read-only connection held), reads as it does anywhere.
     pub(crate) fn refused_on(platform: &dyn PlatformContext, refusal: &Refusal) -> Self {
         let fallback = Self::refused(refusal);
         match fallback.reason {

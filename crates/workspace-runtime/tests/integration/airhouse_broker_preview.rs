@@ -3,7 +3,8 @@
 //! Airhouse whose `GET /admin/v1/capabilities` does not report
 //! `mint.write_schemas` (older than 0.1.49; they answer 404) gets no Writer
 //! mint at all, and a Writer that comes back without the exact echo is refused
-//! and revoked rather than handed out.
+//! and revoked rather than handed out. A dry run's read-only Reader asks for
+//! the `read_only` claim and is handed out only when Airhouse echoes it.
 //!
 //! Run with: `cargo nextest run -p oxy-workspace-runtime --test integration -E 'test(airhouse_broker_preview)'`
 
@@ -167,6 +168,60 @@ async fn an_airhouse_that_cannot_scope_writers_gets_no_preview_writer_mint() {
                 matches!(err, BrokerError::ScopedWritersUnsupported),
                 "{says:?}: {err}"
             );
+        }
+    }
+}
+
+/// A staff dry run's read-only Reader (`mint_read_only_for_preview`): the mint
+/// asks for `read_only` as a Reader under the preview's subject, with no write
+/// scope. Echoed, it is handed out and cached; not echoed (an Airhouse older
+/// than #256), it is refused and revoked, never handed out.
+#[tokio::test]
+async fn a_read_only_preview_reader_is_handed_out_only_with_the_echo() {
+    const TENANT: &str = "broker-preview-ro";
+    set_test_encryption_key();
+    let db = test_db().await;
+    let ws = seed_workspace(&db, TENANT).await;
+    seed_tenant_with_sa(&db, ws, TENANT).await;
+    let ns = PreviewNamespace::for_branch(ws, "feat/je-v2");
+
+    for echoed in [true, false] {
+        let server = MockServer::start().await;
+        let key = ns.key().to_string();
+        Mock::given(method("POST"))
+            .and(path(format!("/admin/v1/tenants/{TENANT}/tokens")))
+            .respond_with(move |req: &wiremock::Request| {
+                let body: Value = serde_json::from_slice(&req.body).unwrap();
+                assert_eq!(body["read_only"], json!(true), "{body}");
+                assert_eq!(body["role"], json!("reader"), "{body}");
+                assert!(body.get("write_schemas").is_none(), "{body}");
+                let subject = body["subject"].as_str().unwrap_or_default();
+                assert!(subject.ends_with(&format!(":preview:{key}")), "{subject}");
+                let mut cred = mint_response(TENANT, "reader", 900);
+                cred["username"] = "eph_preview".into();
+                cred["read_only"] = echoed.into();
+                ResponseTemplate::new(201).set_body_json(cred)
+            })
+            .expect(1)
+            .mount(&server)
+            .await;
+        mount_revoke(&server, TENANT, u64::from(!echoed)).await;
+
+        let broker = make_broker(&server);
+        if echoed {
+            for _ in 0..2 {
+                let cred = broker
+                    .mint_read_only_for_preview(ws, &ns, TTL)
+                    .await
+                    .expect("a Reader Airhouse confirmed read-only");
+                assert!(cred.read_only);
+            }
+        } else {
+            let err = broker
+                .mint_read_only_for_preview(ws, &ns, TTL)
+                .await
+                .expect_err("a Reader without the echo was handed out");
+            assert!(matches!(err, BrokerError::ReadOnlyUnsupported), "{err}");
         }
     }
 }

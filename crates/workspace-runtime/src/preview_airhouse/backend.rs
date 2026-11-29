@@ -19,6 +19,11 @@ use crate::airhouse_pool::{self, PREVIEW_KEY_PREFIX};
 pub enum Scope {
     /// A Reader: the batch writes nothing.
     Reader,
+    /// A Reader Airhouse confirmed may only read (the `read_only` claim,
+    /// echoed): the reads react sends through `execute_query_read_only` in a
+    /// staff dry run. Never a write and never a transaction: the connector
+    /// refuses both before it asks for one.
+    ReadOnly,
     /// A Writer confined to these preview schemas: sorted, never empty.
     Writer(Vec<String>),
 }
@@ -90,10 +95,12 @@ pub trait PreviewAirhouseBackend: Send + Sync {
     async fn checkout(&self, scope: &Scope, usage: Use) -> Result<Lease, ConnectorError>;
 }
 
-/// The workspace's Airhouse: a Reader on the analytics endpoint, or a Writer
-/// on the primary one, each minted for the preview
+/// The workspace's Airhouse: a Reader or a read-only Reader on the analytics
+/// endpoint, or a Writer on the primary one, each minted for the preview
 /// (`AirhouseTokenBroker::mint_for_preview`, which refuses a Writer Airhouse
-/// did not confine to the asked-for schemas) and pooled per identity.
+/// did not confine to the asked-for schemas;
+/// `AirhouseTokenBroker::mint_read_only_for_preview`, which refuses a Reader
+/// without the `read_only` echo) and pooled per identity.
 pub struct AirhouseBackend {
     workspace_id: Uuid,
     ns: PreviewNamespace,
@@ -105,6 +112,7 @@ impl AirhouseBackend {
     }
 
     /// `preview:<workspace>:<key>` for the Reader,
+    /// `preview:ro:<workspace>:<key>` for the read-only Reader,
     /// `preview:<workspace>:<key>:<schema>[,<schema>…]` for a Writer; a
     /// transaction's are `preview:tx:…`, so they are never shared.
     pub(super) fn pool_key(&self, scope: &Scope, usage: Use) -> String {
@@ -112,13 +120,17 @@ impl AirhouseBackend {
             Use::Shared => "",
             Use::Transaction => "tx:",
         };
+        let ro = match scope {
+            Scope::ReadOnly => "ro:",
+            Scope::Reader | Scope::Writer(_) => "",
+        };
         let base = format!(
-            "{PREVIEW_KEY_PREFIX}{tx}{}:{}",
+            "{PREVIEW_KEY_PREFIX}{tx}{ro}{}:{}",
             self.workspace_id,
             self.ns.key()
         );
         match scope {
-            Scope::Reader => base,
+            Scope::Reader | Scope::ReadOnly => base,
             Scope::Writer(schemas) => format!("{base}:{}", schemas.join(",")),
         }
     }
@@ -143,42 +155,83 @@ impl PreviewAirhouseBackend for AirhouseBackend {
     }
 }
 
-/// Mint for the preview and open a wire connection. Writes go to the primary
-/// endpoint, never the analytics pool.
+/// Which wire endpoint a scope's connection opens on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Endpoint {
+    /// The analytics pool, or the primary where there is none: reads.
+    Analytics,
+    /// The primary: writes never go to the analytics pool.
+    Primary,
+}
+
+/// How a scope's credential is minted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mint<'a> {
+    /// `AirhouseTokenBroker::mint_for_preview` at `role`, confined to
+    /// `schemas` (none for a Reader).
+    Preview {
+        role: UserRole,
+        schemas: &'a [String],
+    },
+    /// `AirhouseTokenBroker::mint_read_only_for_preview`: refused unless
+    /// Airhouse echoes the `read_only` claim, so an Airhouse older than #256
+    /// gives no connection, and `read_only_ready` says so.
+    ReadOnly,
+}
+
+/// Where `scope`'s connection opens and how its credential is minted.
+pub(super) fn credential_for(scope: &Scope) -> (Endpoint, Mint<'_>) {
+    match scope {
+        Scope::Reader => (
+            Endpoint::Analytics,
+            Mint::Preview {
+                role: UserRole::Reader,
+                schemas: &[],
+            },
+        ),
+        Scope::ReadOnly => (Endpoint::Analytics, Mint::ReadOnly),
+        Scope::Writer(schemas) => (
+            Endpoint::Primary,
+            Mint::Preview {
+                role: UserRole::Writer,
+                schemas: schemas.as_slice(),
+            },
+        ),
+    }
+}
+
+/// Mint for the preview and open a wire connection ([`credential_for`]).
 async fn connect(
     workspace_id: Uuid,
     ns: &PreviewNamespace,
     scope: &Scope,
     pool_key: &str,
 ) -> Result<Arc<AirhouseConnector>, OxyError> {
-    let (endpoint, schemas, role) = match scope {
-        Scope::Reader => (
-            airhouse::analytics_wire_endpoint().or_else(airhouse::wire_endpoint),
-            &[][..],
-            UserRole::Reader,
-        ),
-        Scope::Writer(schemas) => (
-            airhouse::wire_endpoint(),
-            schemas.as_slice(),
-            UserRole::Writer,
-        ),
-    };
-    let endpoint = endpoint.ok_or_else(|| {
+    let (endpoint, mint) = credential_for(scope);
+    let endpoint = match endpoint {
+        Endpoint::Analytics => airhouse::analytics_wire_endpoint().or_else(airhouse::wire_endpoint),
+        Endpoint::Primary => airhouse::wire_endpoint(),
+    }
+    .ok_or_else(|| {
         OxyError::ConfigurationError("Airhouse is not configured on this deployment".into())
     })?;
     let broker = airhouse::token_broker().ok_or_else(|| {
         OxyError::ConfigurationError("the Airhouse token broker is not initialised".into())
     })?;
-    let cred = broker
-        .mint_for_preview(
-            workspace_id,
-            ns,
-            schemas,
-            role,
-            airhouse::DEFAULT_INTERNAL_TTL,
-        )
-        .await
-        .map_err(OxyError::from)?;
+    let ttl = airhouse::DEFAULT_INTERNAL_TTL;
+    let cred = match mint {
+        Mint::Preview { role, schemas } => {
+            broker
+                .mint_for_preview(workspace_id, ns, schemas, role, ttl)
+                .await
+        }
+        Mint::ReadOnly => {
+            broker
+                .mint_read_only_for_preview(workspace_id, ns, ttl)
+                .await
+        }
+    }
+    .map_err(OxyError::from)?;
     // Previews share the deployment's airhouse slots with the analytics path
     // and `ctx.airhouse`, so this connect goes against the same process-wide
     // budget and retries the same `53300` backpressure.

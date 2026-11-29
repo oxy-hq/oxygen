@@ -92,6 +92,32 @@ impl DatabaseConnector for NoBackstop {
     }
 }
 
+/// A staff dry run's preview Airhouse connector on an Airhouse that withholds
+/// the `read_only` claim (older than #256): it has the read-only path, but its
+/// readiness probe, the read-only checkout, is refused.
+pub(crate) struct WithheldClaim;
+
+#[async_trait::async_trait]
+impl DatabaseConnector for WithheldClaim {
+    fn dialect(&self) -> SqlDialect {
+        SqlDialect::DuckDb
+    }
+
+    async fn execute_query(&self, _: &str, _: u64) -> Result<ExecutionResult, ConnectorError> {
+        Ok(ExecutionResult::empty())
+    }
+
+    fn supports_read_only(&self) -> bool {
+        true
+    }
+
+    async fn read_only_ready(&self) -> Result<(), ConnectorError> {
+        Err(ConnectorError::ConnectionError(
+            "this Airhouse does not mint read-only credentials".into(),
+        ))
+    }
+}
+
 /// A platform the build never reaches past its first checks.
 pub(crate) struct NoPlatform;
 

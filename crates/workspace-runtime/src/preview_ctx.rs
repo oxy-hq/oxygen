@@ -37,9 +37,10 @@
 //!   ([`project`]'s `react_runtime_enabled`): the previewed org's flag, read
 //!   through the platform's own database, never the inner context's. React
 //!   queries the same held connectors the FSM does; Postgres and ClickHouse
-//!   keep their read-only path behind the hold, the managed Airhouse's
-//!   preview connector has none, so its agents stay on the FSM. Memory,
-//!   usage metrics and the result archive stay off.
+//!   keep their read-only path behind the hold, and the managed Airhouse's
+//!   preview connector has its own (the run's verifier and overlay on a
+//!   credential Airhouse confirmed read-only, `crate::preview_airhouse`).
+//!   Memory, usage metrics and the result archive stay off.
 //! * **An Airway sample's platform** (phase 2b S11, [`sample`]) additionally
 //!   resolves its pipeline's destination into the preview's own schemas on a
 //!   confined Writer, and may write exactly one secret: the rotating var of

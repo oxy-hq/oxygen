@@ -41,11 +41,12 @@ impl ProjectConnectors for PreviewPlatformContext {
     /// `None`: react queries a preview through its held connectors
     /// ([`Self::resolve_pre_built_connector`]), never one built around them.
     /// A held Postgres, ClickHouse or read-only DuckDB connector already has
-    /// a read-only path. The managed Airhouse does not, and the read-only
-    /// Airhouse credential is no substitute: it reads production's tables
-    /// directly, past the preview's verifier and its overlay of the run's own
-    /// writes, so an agent step would see different data from the steps
-    /// around it. Such an agent runs on the FSM, counted `preview`.
+    /// a read-only path, and so does the managed Airhouse's preview connector
+    /// (its `Scope::ReadOnly`, behind the run's verifier and overlay). The
+    /// served chats' read-only Airhouse connector is no substitute: it reads
+    /// production's tables directly, past the verifier and the overlay of the
+    /// run's own writes, so an agent step would see different data from the
+    /// steps around it.
     async fn read_only_connector(
         &self,
         _db_name: &str,
@@ -196,8 +197,9 @@ impl ProjectHost for PreviewPlatformContext {
     /// supports_read_only` forwards it), so Postgres and ClickHouse serve
     /// react behind the classifier, the read-only session and the
     /// warehouse's read-only query. The managed Airhouse's preview connector
-    /// has none ([`Self::read_only_connector`]), so such an agent stays on
-    /// the FSM.
+    /// has its own read-only scope; an Airhouse that withholds the
+    /// `read_only` claim fails react's readiness, and the agent stays on the
+    /// FSM (`read_only_not_ready`).
     async fn react_runtime_enabled(&self) -> bool {
         crate::project_ctx::react_flag::react_runtime_for(self.flag_db.as_ref(), self.workspace_id)
             .await

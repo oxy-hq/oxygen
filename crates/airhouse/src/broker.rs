@@ -178,12 +178,16 @@ pub enum BrokerSubject {
     /// schemas (`preview_<key>__<live schema>`). Audited as
     /// `system:workspace:<uuid>:preview:<key>`. Every mint for it is checked
     /// against the key, and a Writer is refused unless Airhouse echoes exactly
-    /// `schemas`; see [`AirhouseTokenBroker::mint_for_preview`].
+    /// `schemas`; see [`AirhouseTokenBroker::mint_for_preview`]. A
+    /// `read_only` one is a Reader that asks for the `read_only` claim and is
+    /// refused unless Airhouse echoes it, as a [`SystemPurpose::ReadOnlyQuery`]
+    /// is; see [`AirhouseTokenBroker::mint_read_only_for_preview`].
     #[cfg(feature = "preview-sql")]
     Preview {
         workspace_id: Uuid,
         preview_key: String,
         schemas: Vec<String>,
+        read_only: bool,
     },
 }
 
@@ -363,16 +367,19 @@ impl BrokerSubject {
         )
     }
 
-    /// Whether a mint for this subject asks for the `read_only` claim. Only
-    /// [`SystemPurpose::ReadOnlyQuery`] does.
+    /// Whether a mint for this subject asks for the `read_only` claim:
+    /// [`SystemPurpose::ReadOnlyQuery`] (a react run's queries) and a
+    /// read-only preview Reader (a staff dry run's agent steps).
     fn read_only(&self) -> bool {
-        matches!(
-            self,
+        match self {
             BrokerSubject::System {
                 purpose: SystemPurpose::ReadOnlyQuery,
                 ..
-            }
-        )
+            } => true,
+            #[cfg(feature = "preview-sql")]
+            BrokerSubject::Preview { read_only, .. } => *read_only,
+            _ => false,
+        }
     }
 
     /// Whether a mint for this subject asks Airhouse to answer every read
@@ -430,6 +437,12 @@ pub fn airhouse_role_for(role: WorkspaceRole) -> UserRole {
 /// A scoped credential's key also names its scope (`write_schemas`), so two
 /// differently scoped credentials — an app's or a preview's Writer — never
 /// share an entry.
+///
+/// A preview's read-only Reader is audited as the preview, like its plain
+/// Reader, but is a different credential: its key ends `#read_only`, so a
+/// plain Reader is never handed out where the claim was asked for, nor the
+/// reverse. The key still starts `…:preview:<key>`, so
+/// `forget_preview_credentials` drops it with the rest.
 fn cache_key(workspace_id: Uuid, subject: &BrokerSubject, role: UserRole) -> CacheKey {
     let audited = subject.audit_subject();
     let scoped = match subject.write_schemas(role) {
@@ -438,6 +451,10 @@ fn cache_key(workspace_id: Uuid, subject: &BrokerSubject, role: UserRole) -> Cac
     };
     let keyed = match subject {
         BrokerSubject::App { schema, .. } => format!("{scoped}#schema={schema}"),
+        #[cfg(feature = "preview-sql")]
+        BrokerSubject::Preview {
+            read_only: true, ..
+        } => format!("{scoped}#read_only"),
         _ => scoped,
     };
     (workspace_id, keyed, role)

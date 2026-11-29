@@ -538,13 +538,16 @@ async fn a_served_start_counts_each_fsm_run_once() {
 
 /// A staff dry run's agent step, once picked (the preview platform reads the
 /// org's flag): served on react through a connector with a read-only path,
-/// as a held Postgres or ClickHouse is, and counted nowhere. One with none
-/// (the preview's Airhouse) stays on the FSM, counted `preview` with its kind.
+/// as a held Postgres or ClickHouse is and the preview's Airhouse now is, and
+/// counted nowhere. One with none stays on the FSM, counted `preview` with
+/// its kind. The preview's Airhouse on an Airhouse that withholds the
+/// `read_only` claim refuses react's readiness: FSM, `read_only_not_ready`
+/// with `db_type: duckdb`, not `preview`.
 #[tokio::test]
 async fn a_dry_run_agent_step_is_served_on_react_where_it_can_be() {
     use crate::executor::preview_hold_tests::{PreviewAirwayPlatform, preview_scope};
     use crate::fsm_fallback::tests::capture;
-    use crate::react_run::tests::Five;
+    use crate::react_run::tests::{Five, WithheldClaim};
     let preview = PreviewAirwayPlatform {
         scope: Some(preview_scope()),
         request_preview: false,
@@ -581,6 +584,12 @@ async fn a_dry_run_agent_step_is_served_on_react_where_it_can_be() {
         event["db_type"],
         NoBackstop.dialect().to_string().to_ascii_lowercase()
     );
+
+    let (captured, _guard) = capture();
+    assert!(!serve(Arc::new(WithheldClaim)).await, "claim withheld: fsm");
+    let event = captured.one();
+    assert_eq!(event["reason"], "read_only_not_ready");
+    assert_eq!(event["db_type"], "duckdb");
 }
 
 #[path = "react_served_read_only_tests.rs"]

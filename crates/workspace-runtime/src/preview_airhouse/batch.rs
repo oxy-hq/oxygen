@@ -89,6 +89,27 @@ pub(super) fn plan(
     })
 }
 
+/// `plan` for a read-only call (`execute_query_read_only`): it must write
+/// nothing and open no transaction, and then runs on [`Scope::ReadOnly`], a
+/// credential Airhouse confirmed may only read. Refused otherwise, before any
+/// connection is asked for. Its reads were verified and overlaid by [`plan`]
+/// as every other batch's are, so they see the run's copies.
+pub(super) fn read_only(mut plan: Plan) -> Result<Plan, Refused> {
+    if let Scope::Writer(schemas) = &plan.scope {
+        return Err(Refused(format!(
+            "a read-only query writes {}; only a procedure step writes in a preview",
+            schemas.join(", ")
+        )));
+    }
+    if plan.usage == Use::Transaction {
+        return Err(Refused(
+            "a read-only query opens a transaction; send the read alone".into(),
+        ));
+    }
+    plan.scope = Scope::ReadOnly;
+    Ok(plan)
+}
+
 /// Refuse a write to a relation the run's shadow map does not record ([`plan`]).
 fn recorded(
     statement: &Verified,

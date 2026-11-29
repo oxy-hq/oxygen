@@ -118,14 +118,39 @@ impl AirhouseTokenBroker {
             workspace_id,
             preview_key: ns.key().to_string(),
             schemas: scope,
+            read_only: false,
         };
         self.mint(workspace_id, subject, role, ttl).await
     }
 
+    /// Mint a Reader for preview `ns` of `workspace_id` that Airhouse
+    /// confirmed may only read: it asks for the `read_only` claim (#256), and
+    /// a credential that does not echo it is evicted and revoked, never handed
+    /// out ([`BrokerError::ReadOnlyUnsupported`]), by the rule a react run's
+    /// [`Self::mint_read_only`] follows. A staff dry run's agent steps read
+    /// on it, behind the preview connector's verifier and overlay. Its cache
+    /// entry is its own: a plain preview Reader never answers for it.
+    pub async fn mint_read_only_for_preview(
+        &self,
+        workspace_id: Uuid,
+        ns: &PreviewNamespace,
+        ttl: Duration,
+    ) -> Result<EphemeralCredential, BrokerError> {
+        let subject = BrokerSubject::Preview {
+            workspace_id,
+            preview_key: ns.key().to_string(),
+            schemas: Vec::new(),
+            read_only: true,
+        };
+        self.mint(workspace_id, subject, UserRole::Reader, ttl)
+            .await
+    }
+
     /// Every mint of a [`BrokerSubject::Preview`], whichever entry point
     /// built it: the request is checked, a Writer needs a deployment that
-    /// scopes Writers, and the credential (cached or fresh) must come back
-    /// scoped as asked.
+    /// scopes Writers, a read-only Reader must come back with the `read_only`
+    /// echo (`mint_read_only_checked`), and the credential (cached or fresh)
+    /// must come back scoped as asked.
     pub(super) async fn mint_preview(
         &self,
         workspace_id: Uuid,
@@ -136,18 +161,23 @@ impl AirhouseTokenBroker {
         let BrokerSubject::Preview {
             preview_key,
             schemas,
+            read_only,
             ..
         } = subject
         else {
             return Err(BrokerError::PreviewScope("not a preview subject".into()));
         };
-        check_request(preview_key, schemas, role)?;
+        check_request(preview_key, schemas, role, *read_only)?;
         if role == UserRole::Writer {
             self.require_scoped_writers().await?;
         }
-        let cred = self
-            .mint_or_cached(workspace_id, subject, role, ttl)
-            .await?;
+        let cred = if *read_only {
+            self.mint_read_only_checked(workspace_id, subject, role, ttl)
+                .await?
+        } else {
+            self.mint_or_cached(workspace_id, subject, role, ttl)
+                .await?
+        };
         if let Err(refused) = confirm_scope(schemas, role, &cred) {
             self.discard(workspace_id, subject, role, &cred).await;
             if matches!(refused, BrokerError::UnscopedWriter { .. }) {
@@ -253,11 +283,26 @@ impl AirhouseTokenBroker {
 /// compared with it as given, so a reordered scope would otherwise find a
 /// valid shared credential, fail the comparison, and evict and revoke it.
 ///
+/// A read-only claim is only ever a Reader's with no schemas: asked on a
+/// Writer it would be a Writer Airhouse refuses to mint, or one that writes.
+///
 /// [`mint_for_preview`]: AirhouseTokenBroker::mint_for_preview
-fn check_request(preview_key: &str, schemas: &[String], role: UserRole) -> Result<(), BrokerError> {
+fn check_request(
+    preview_key: &str,
+    schemas: &[String],
+    role: UserRole,
+    read_only: bool,
+) -> Result<(), BrokerError> {
     let refuse = |why: String| Err(BrokerError::PreviewScope(why));
     let ns = PreviewNamespace::from_key(preview_key)
         .map_err(|e| BrokerError::PreviewScope(e.to_string()))?;
+    if read_only && (role != UserRole::Reader || !schemas.is_empty()) {
+        return refuse(format!(
+            "a read-only preview credential is a Reader with no write scope, not a {} with \
+             {schemas:?}",
+            role.as_str()
+        ));
+    }
     match role {
         UserRole::Admin => refuse(
             "a preview never mints an Admin; it writes only through a Writer confined to its \
@@ -321,7 +366,7 @@ fn confirm_scope(
 }
 
 /// Whether a cache entry's subject is a [`BrokerSubject::Preview`]'s,
-/// `system:workspace:<id>:preview:<key>[|<scope>]`. The live-table reads of
+/// `system:workspace:<id>:preview:<key>[|<scope>][#read_only]`. The live-table reads of
 /// `SystemPurpose::Preview` end at `:preview` and are not one.
 fn is_preview_subject(subject: &str) -> bool {
     subject
@@ -347,3 +392,6 @@ mod tests;
 
 #[cfg(test)]
 mod capability_tests;
+
+#[cfg(test)]
+mod read_only_tests;

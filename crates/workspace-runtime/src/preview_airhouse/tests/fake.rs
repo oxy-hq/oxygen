@@ -35,7 +35,13 @@ pub struct FakeAirhouse {
     pub poisoned: Arc<AtomicBool>,
     /// The one connection transactions get, held for the lease's life.
     pub tx_slot: Arc<tokio::sync::Mutex<()>>,
+    /// A read-only checkout fails with this, as the broker's refusal of a
+    /// Reader Airhouse minted without the `read_only` echo does.
+    pub withhold_read_only: Option<&'static str>,
 }
+
+/// What a [`FakeAirhouse::withholding_read_only`] answers a read-only checkout.
+pub const WITHHELD: &str = "this Airhouse does not mint read-only credentials (fake)";
 
 impl FakeAirhouse {
     pub fn failing_on(needles: &[&'static str]) -> Self {
@@ -48,6 +54,14 @@ impl FakeAirhouse {
     pub fn hanging_on(needle: &'static str) -> Self {
         Self {
             hang_on: Some(needle),
+            ..Self::default()
+        }
+    }
+
+    /// One older than #256: no read-only credential.
+    pub fn withholding_read_only() -> Self {
+        Self {
+            withhold_read_only: Some(WITHHELD),
             ..Self::default()
         }
     }
@@ -102,6 +116,9 @@ impl PreviewAirhouseBackend for FakeAirhouse {
             log.checkouts.push((scope.clone(), usage));
             log.checkouts.len()
         };
+        if let (Scope::ReadOnly, Some(why)) = (scope, self.withhold_read_only) {
+            return Err(ConnectorError::ConnectionError(why.into()));
+        }
         let conn = Arc::new(FakeConn {
             n,
             log: Arc::clone(&self.log),

@@ -19,6 +19,16 @@
 //!    on such an Airhouse preview writes stay held. A batch that only reads
 //!    runs on a Reader.
 //!
+//! **React's reads** (`execute_query_read_only`, a staff dry run's agent
+//! steps) are planned the same way, so they pass the same verifier and read
+//! the same copies as the steps around them. A plan that writes or opens a
+//! transaction is refused before any connection is asked for, and the rest
+//! runs on [`Scope::ReadOnly`]: a Reader that asked for Airhouse's
+//! `read_only` claim (#256) and was refused unless Airhouse echoed it
+//! (`AirhouseTokenBroker::mint_read_only_for_preview`). `read_only_ready`
+//! asks for that connection, so an Airhouse that withholds the claim refuses
+//! react's start (`read_only_not_ready`) and the step runs on the FSM.
+//!
 //! Reads get the overlay (D6): a read of `S.t` goes to the preview's copy when
 //! the run's [`ShadowMap`] has one, unless the run reads live only. The reads
 //! inside a write (`INSERT … SELECT`) do not: a procedure step's SQL was
@@ -60,7 +70,7 @@ use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use agentic_connector::{
     AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, SchemaInfo, SqlDialect,
-    SqlTransaction, StringLiteral, read_only_unsupported,
+    SqlTransaction, StringLiteral,
 };
 use agentic_core::result::{TypedRowStream, TypedValue};
 use airhouse::preview_sql::{PreviewNamespace, Refused, RewriteOptions, ShadowMap};
@@ -174,28 +184,35 @@ impl DatabaseConnector for PreviewAirhouseConnector {
         Ok(result.unwrap_or_else(ExecutionResult::empty))
     }
 
-    /// No database-level read-only path: a preview reads through leased
-    /// Airhouse sessions, which this connector does not lock. So react, which
-    /// needs one, keeps an agent on this database on the FSM in a dry run; a
-    /// read-only lease scope (a credential Airhouse confirmed read-only,
-    /// behind this connector's verifier and overlay) would give it one.
+    /// The read-only path is [`Scope::ReadOnly`], a credential Airhouse
+    /// confirmed may only read, behind this connector's verifier and overlay
+    /// (module doc). Whether this Airhouse mints one is `read_only_ready`'s
+    /// to say.
     fn supports_read_only(&self) -> bool {
-        false
+        true
     }
 
-    /// Verified like every call, then refused (see `supports_read_only`).
+    /// Verified and overlaid like every call; a write or a transaction is
+    /// refused before anything is checked out, and the rest runs on the
+    /// read-only credential.
     async fn execute_query_read_only(
         &self,
         sql: &str,
         sample_limit: u64,
     ) -> Result<ExecutionResult, ConnectorError> {
-        let _ = (self.plan(sql)?, sample_limit);
-        Err(read_only_unsupported(self.dialect()))
+        let plan = batch::read_only(self.plan(sql)?).map_err(|r| refused(&self.ns, &r))?;
+        let result = self.run(plan, Call::Query(sample_limit)).await?;
+        Ok(result.unwrap_or_else(ExecutionResult::empty))
     }
 
-    /// Refused for the same reason (see `supports_read_only`).
+    /// The probe is the checkout: a connection on the read-only credential,
+    /// which the broker mints only when Airhouse echoed the claim. Its
+    /// refusal (an Airhouse older than #256) is passed through.
     async fn read_only_ready(&self) -> Result<(), ConnectorError> {
-        Err(read_only_unsupported(self.dialect()))
+        self.backend
+            .checkout(&Scope::ReadOnly, Use::Shared)
+            .await
+            .map(drop)
     }
 
     async fn execute_query_full(&self, sql: &str) -> Result<TypedRowStream, ConnectorError> {

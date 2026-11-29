@@ -195,10 +195,10 @@ fn preview_platform(dry_run: bool) -> PreviewAirwayPlatform {
 }
 
 /// In a staff dry run a database with no read-only path is `preview`, kind
-/// kept: the dry run's platform withholds the managed Airhouse's read-only
-/// connection. Every other refusal there, and the same refusal on any other
-/// host (a request pinned to a preview, held like a staging ask, included),
-/// reads as it does anywhere.
+/// kept. A refused readiness (the managed Airhouse withholding the
+/// `read_only` claim) keeps its own reason. Every other refusal there, and
+/// the same refusal on any other host (a request pinned to a preview, held
+/// like a staging ask, included), reads as it does anywhere.
 #[test]
 fn a_dry_run_with_no_read_only_path_says_preview() {
     let none = Refusal::NoReadOnly {
@@ -214,6 +214,16 @@ fn a_dry_run_with_no_read_only_path_says_preview() {
         Fallback::because(Reason::NoSemanticViews),
         "a refusal the dry run does not cause keeps its reason"
     );
+    // The preview's Airhouse has a read-only path now; an Airhouse that
+    // withholds the claim fails its readiness, which keeps its own reason.
+    let withheld = Refusal::NotReady {
+        name: "airhouse".into(),
+        dialect: "DuckDB".into(),
+        error: "this Airhouse does not mint read-only credentials".into(),
+    };
+    let fallback = Fallback::refused_on(&dry_run, &withheld);
+    assert_eq!(fallback.reason, Reason::ReadOnlyNotReady);
+    assert_eq!(fallback.db_type.as_deref(), Some("duckdb"));
     for other in [
         &preview_platform(false) as &dyn PlatformContext,
         &NoPlatform,

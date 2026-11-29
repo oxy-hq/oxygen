@@ -36,6 +36,9 @@ pub(crate) struct TestAirhouse {
     writers: Writers,
     /// Writer checkouts still to fail (a connection that drops), then none.
     failing_writes: Arc<AtomicUsize>,
+    /// Whether a read-only checkout fails, as the broker refuses a Reader
+    /// Airhouse minted without the `read_only` echo (older than #256).
+    withhold_read_only: bool,
 }
 
 impl TestAirhouse {
@@ -66,6 +69,7 @@ impl TestAirhouse {
             connector: Arc::new(DuckDbConnector::new(batches)),
             writers,
             failing_writes: Arc::new(AtomicUsize::new(0)),
+            withhold_read_only: false,
         })
     }
 
@@ -73,6 +77,13 @@ impl TestAirhouse {
     /// dropped connection would.
     pub(crate) fn with_failing_writes(self, n: usize) -> Self {
         self.failing_writes.store(n, Ordering::SeqCst);
+        self
+    }
+
+    /// Like an Airhouse older than #256: it mints no read-only Reader, so
+    /// react's readiness probe on the preview connector fails.
+    pub(crate) fn withholding_read_only(mut self) -> Self {
+        self.withhold_read_only = true;
         self
     }
 
@@ -85,11 +96,19 @@ impl TestAirhouse {
 struct Batches {
     conn: Arc<dyn DatabaseConnector>,
     failing_writes: Arc<AtomicUsize>,
+    withhold_read_only: bool,
 }
+
+/// What a read-only checkout answers where the stand-in withholds the claim.
+pub(crate) const READ_ONLY_WITHHELD: &str =
+    "this Airhouse does not mint read-only credentials (stand-in for one older than #256)";
 
 #[async_trait]
 impl PreviewAirhouseBackend for Batches {
     async fn checkout(&self, scope: &Scope, _usage: Use) -> Result<Lease, ConnectorError> {
+        if self.withhold_read_only && *scope == Scope::ReadOnly {
+            return Err(ConnectorError::ConnectionError(READ_ONLY_WITHHELD.into()));
+        }
         let fail = matches!(scope, Scope::Writer(_))
             && self
                 .failing_writes
@@ -147,6 +166,7 @@ impl PreviewAirhousePorts for TestAirhouse {
         Arc::new(Batches {
             conn: Arc::clone(&self.connector),
             failing_writes: Arc::clone(&self.failing_writes),
+            withhold_read_only: self.withhold_read_only,
         })
     }
 
