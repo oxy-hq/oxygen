@@ -196,10 +196,14 @@ pub struct AgentConfig {
     #[serde(default)]
     pub semantic_engine: Option<SemanticEngineConfig>,
 
-    /// Which agent runtime runs this agent: `fsm` (default, the staged
-    /// pipeline) or `react` (the tool-calling loop). A typo is a parse error.
+    /// Which runtime `oxy test` and the eval route run this agent on. Unset
+    /// runs `react` (the tool-calling loop), falling back to the FSM only
+    /// when react cannot serve the agent; `react` runs react and reports a
+    /// refusal as an error; `fsm` runs the staged FSM pipeline. Served chats,
+    /// Slack and the health probe follow the org's flag and ignore this key.
+    /// A typo is a parse error.
     #[serde(default)]
-    pub runtime: AgentRuntime,
+    pub runtime: Option<AgentRuntime>,
 
     /// React runtime only: the `query` tool accepts semantic-model queries
     /// and refuses raw `sql`, so every number comes from SQL the semantic
@@ -210,11 +214,10 @@ pub struct AgentConfig {
 }
 
 /// The runtime an `.agentic.yml` opts into.
-#[derive(Default, Deserialize, JsonSchema, Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Deserialize, JsonSchema, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentRuntime {
     /// The staged FSM pipeline.
-    #[default]
     Fsm,
     /// The react tool-calling loop.
     React,

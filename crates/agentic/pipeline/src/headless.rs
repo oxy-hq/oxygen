@@ -33,7 +33,7 @@ pub use memory_merge::merge_eval_notes;
 /// `ForwardWithStates` forwards the same way and also wires the orchestrator's
 /// own events (`StateEnter` / `StateExit` / `FanOut` / `SubSpec*`), which
 /// `Forward` never carries on an FSM run — the eval harness's timing breakdown
-/// needs them. On a react run (the harness's opt-in, or Slack and the health
+/// needs them. On a react run (the harness's default, or Slack and the health
 /// probe under the org's flag), every row that maps to an event is forwarded,
 /// core `done` / `error` included, whichever destination it is.
 pub(crate) enum EventDestination {
@@ -214,9 +214,12 @@ pub async fn run_agentic_streaming(
 /// `Done`, ...). Opt-in, so existing streaming surfaces (Slack, documents, the
 /// health probe) keep receiving exactly what they did. Used by the eval
 /// harness to time each pipeline state.
-/// It is the one headless entry that honors `runtime: react`
+/// It is the one headless entry that reads the agent's `runtime:` key
 /// ([`HARNESS_ENTRY_REACT`]), and it ignores the org's flag; the others follow
-/// the flag and ignore the key.
+/// the flag and ignore the key. An agent with no key runs on react, and on
+/// the FSM only when react refuses it; `runtime: fsm` runs the FSM. Either
+/// runtime's first event is `RuntimeSelected`, so the harness records the one
+/// that ran.
 /// `memory` is the eval's notes ([`EvalMemory`]): only a react run reads or
 /// writes them, and an FSM run ignores them.
 pub async fn run_agentic_streaming_with_states(
@@ -271,13 +274,16 @@ async fn run_agentic_headless(
         return react_run::run_headless(&*platform, &config, ctx, run, prompt, destination).await;
     }
 
+    let wire_orchestrator = matches!(destination, EventDestination::ForwardWithStates(_));
+    let events = spawn_event_pump(destination);
+    if wire_orchestrator {
+        announce_fsm(&events);
+    }
     let (solver, automation_files) = config
         .build_solver_with_context(&base_dir, ctx)
         .await
         .map_err(|e| HeadlessError::Run(format!("failed to build agentic solver: {e}")))?;
 
-    let wire_orchestrator = matches!(destination, EventDestination::ForwardWithStates(_));
-    let events = spawn_event_pump(destination);
     let solver = FsmTools::of(&*platform).equip(solver.with_events(events.clone()));
     // Same rule as the two PipelineBuilder sites: only inject a
     // automation runner when the agent's `context:` actually resolved
@@ -303,14 +309,27 @@ async fn run_agentic_headless(
         .map_err(|e| HeadlessError::Run(orchestrator_error_text(e)))
 }
 
+/// The harness's FSM run says so first, as a react run does
+/// (`emit_runtime_selected`), so the eval records the runtime that ran rather
+/// than assuming one. Only on the harness's destination: Slack and the probe
+/// receive exactly what they always did.
+fn announce_fsm(events: &EventStream<AnalyticsEvent>) {
+    let selected = Event::Domain(AnalyticsEvent::RuntimeSelected {
+        runtime: crate::react_served::FSM.into(),
+    });
+    if events.try_send(selected).is_err() {
+        tracing::warn!("agentic event sink full; dropping the fsm's runtime_selected");
+    }
+}
+
 /// Which runtime the run takes ([`react_run::picks_react`]), and the context
 /// built for it: the react connectors for a react run, the FSM's otherwise.
-/// Under the flag, an agent the react build would refuse (no database,
-/// `semantic_only` with no views, no read-only path: [`react_run::preflight`];
-/// a key react ignores is no refusal) runs on the FSM
-/// with the FSM's connectors and the reason logged, as a served chat does
-/// (`react_served::serves_react`), so turning the flag on never breaks an
-/// agent react cannot serve yet.
+/// Under the flag, and on the harness for an agent with no `runtime:` key, an
+/// agent the react build would refuse (no database, `semantic_only` with no
+/// views, no read-only path: [`react_run::preflight`]; a key react ignores is
+/// no refusal) runs on the FSM with the FSM's connectors and the reason
+/// logged, as a served chat does (`react_served::serves_react`), so react as
+/// the default never breaks an agent react cannot serve yet.
 async fn pick_runtime(
     platform: &dyn PlatformContext,
     (config, agent_ref): (&AgentConfig, &str),
@@ -330,7 +349,7 @@ async fn pick_runtime(
             tracing::info!(
                 agent_ref,
                 reason = %why,
-                "react_runtime is on; this agent runs on the fsm"
+                "react cannot serve this agent; it runs on the fsm"
             );
             react_run::count_refused(platform, policy, agent_ref, &why);
             let fsm = build_context(platform, config, domain_docs, base_dir, false).await;

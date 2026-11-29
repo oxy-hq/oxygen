@@ -587,16 +587,20 @@ fn resolve_vendor_falls_back_to_ref_then_default() {
 
 // ── runtime key ───────────────────────────────────────────────────────────
 
+/// No key is told apart from `runtime: fsm`: the harness runs the first on
+/// react and the second on the FSM.
 #[test]
-fn runtime_defaults_to_fsm() {
+fn runtime_is_unset_without_the_key() {
     let config = AgentConfig::from_yaml("instructions: hi\n").unwrap();
-    assert_eq!(config.runtime, AgentRuntime::Fsm);
+    assert_eq!(config.runtime, None);
 }
 
 #[test]
-fn runtime_react_parses() {
+fn runtime_react_and_fsm_parse() {
     let config = AgentConfig::from_yaml("runtime: react\n").unwrap();
-    assert_eq!(config.runtime, AgentRuntime::React);
+    assert_eq!(config.runtime, Some(AgentRuntime::React));
+    let config = AgentConfig::from_yaml("runtime: fsm\n").unwrap();
+    assert_eq!(config.runtime, Some(AgentRuntime::Fsm));
 }
 
 #[test]

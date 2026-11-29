@@ -268,7 +268,7 @@ fn bird_react_agents_build() {
         }
         let yaml = std::fs::read_to_string(&path).unwrap();
         let config = AgentConfig::from_yaml(&yaml).unwrap_or_else(|e| panic!("{name}: {e}"));
-        assert_eq!(config.runtime, AgentRuntime::React, "{name}");
+        assert_eq!(config.runtime, Some(AgentRuntime::React), "{name}");
         let found = ignored_keys(&config, &BuildContext::default(), &dir, false);
         assert!(found.is_empty(), "{name}: {found:?}");
         seen += 1;
@@ -455,7 +455,7 @@ const DEMO_REACT: &str = include_str!("../../../../examples/analytics.react.agen
 #[test]
 fn the_demo_react_twin_is_accepted() {
     let config = AgentConfig::from_yaml(DEMO_REACT).unwrap();
-    assert_eq!(config.runtime, AgentRuntime::React);
+    assert_eq!(config.runtime, Some(AgentRuntime::React));
     let ctx = BuildContext::default();
     let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
     // The check passes a context that does not resolve, so prove this one does.
@@ -467,13 +467,21 @@ fn the_demo_react_twin_is_accepted() {
 
 /// The twin is the FSM agent minus its `states:` block (react ignores those
 /// keys) and its automation glob (react cannot run an automation as an
-/// answer), plus `runtime: react`, below a header comment. Any other drift would make
-/// a parity difference the config's, not the runtime's.
+/// answer), with `runtime: react` for the FSM agent's `runtime: fsm` (the
+/// harness runs an agent with no key on react, so the oracle says so), each
+/// below a header comment. Any other drift would make a parity difference the
+/// config's, not the runtime's.
 #[test]
 fn the_demo_react_twin_differs_from_the_fsm_agent_only_by_runtime() {
     let mut in_states = false;
     let fsm: Vec<&str> = DEMO_FSM
         .lines()
+        .skip_while(|l| l.starts_with('#'))
+        .collect();
+    assert_eq!(fsm.iter().filter(|l| **l == "runtime: fsm").count(), 1);
+    let fsm: Vec<&str> = fsm
+        .into_iter()
+        .filter(|l| *l != "runtime: fsm")
         .filter(|l| {
             if l.starts_with("states:") {
                 in_states = true;

@@ -69,13 +69,15 @@ class CasesTests(unittest.TestCase):
         self.assertEqual(body(react), body(fsm))
 
     def test_react_agents_differ_only_by_runtime(self):
+        # The FSM arm says `runtime: fsm`: the harness runs an agent with no key on react.
         root = Path(__file__).resolve().parent.parent
         for db in config.DBS:
             fsm = (root / f"{db}.agentic.yml").read_text().splitlines()
             react = (root / f"{db}.react.agentic.yml").read_text().splitlines()
             self.assertEqual(react.count("runtime: react"), 1, db)
-            self.assertEqual([l for l in react if l != "runtime: react"], fsm, db)
-            self.assertFalse(any(l.startswith("runtime:") for l in fsm), db)
+            self.assertEqual(fsm.count("runtime: fsm"), 1, db)
+            swapped = ["runtime: fsm" if l == "runtime: react" else l for l in react]
+            self.assertEqual(swapped, fsm, db)
 
     def test_semantic_agents_differ_from_react_only_by_semantic_only(self):
         root = Path(__file__).resolve().parent.parent

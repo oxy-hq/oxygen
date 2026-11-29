@@ -297,13 +297,13 @@ async fn headless_react_suspend_fails_like_the_fsm() {
 }
 
 #[test]
-fn headless_fsm_agent_is_unchanged() {
-    let fsm = AgentConfig::from_yaml("instructions: hi\n").unwrap();
-    assert_eq!(fsm.runtime, AgentRuntime::Fsm);
-    assert!(
-        !runs_react(&fsm),
-        "an agent with no `runtime:` key stays on the FSM"
-    );
+fn only_an_explicit_react_key_is_an_opt_in() {
+    let unset = AgentConfig::from_yaml("instructions: hi\n").unwrap();
+    assert_eq!(unset.runtime, None);
+    assert!(!runs_react(&unset));
+    let fsm = AgentConfig::from_yaml("runtime: fsm\n").unwrap();
+    assert_eq!(fsm.runtime, Some(AgentRuntime::Fsm));
+    assert!(!runs_react(&fsm));
     let react = AgentConfig::from_yaml("runtime: react\n").unwrap();
     assert!(runs_react(&react));
 }
@@ -318,32 +318,35 @@ fn the_slack_and_health_probe_entries_follow_the_flag() {
     assert_eq!(EVAL_ENTRY_REACT, ReactPolicy::Flag(Entry::Health));
 }
 
-/// The harness honors the agent's opt-in and nothing else: the trait
-/// default's flag is off, and the run keeps `ask_user` with no fallback.
+/// The harness reads the agent's key and no flag (the trait default's flag
+/// is off): no key runs react with the fallback, `runtime: react` runs react
+/// with none, and `runtime: fsm` runs the FSM, counted once. Every react pick
+/// keeps `ask_user`.
 #[tokio::test]
-async fn react_opt_in_is_honored_on_the_eval_harness_entry() {
+async fn the_harness_picks_from_the_runtime_key_with_react_the_default() {
     use super::{HARNESS_ENTRY_REACT, HeadlessReact};
-    let react = AgentConfig::from_yaml("runtime: react\n").unwrap();
-    assert_eq!(HARNESS_ENTRY_REACT, ReactPolicy::Allow);
-    let picked = picks_react(&NoPlatform, &react, HARNESS_ENTRY_REACT, "a.agentic.yml").await;
-    let asks = HeadlessReact {
+    assert_eq!(HARNESS_ENTRY_REACT, ReactPolicy::Harness);
+    async fn pick(yaml: &str) -> Option<HeadlessReact> {
+        let config = AgentConfig::from_yaml(yaml).unwrap();
+        picks_react(&NoPlatform, &config, HARNESS_ENTRY_REACT, "a.agentic.yml").await
+    }
+    let (captured, _guard) = crate::fsm_fallback::tests::capture();
+    let unset = HeadlessReact {
+        can_ask: true,
+        falls_back: true,
+    };
+    assert_eq!(pick("instructions: hi\n").await, Some(unset));
+    let explicit = HeadlessReact {
         can_ask: true,
         falls_back: false,
     };
-    assert_eq!(picked, Some(asks));
-    let fsm = AgentConfig::from_yaml("instructions: hi\n").unwrap();
-    let (captured, _guard) = crate::fsm_fallback::tests::capture();
-    assert_eq!(
-        picks_react(&NoPlatform, &fsm, ReactPolicy::Allow, "a.agentic.yml").await,
-        None,
-        "Allow honors an opt-in; it never makes an FSM agent react"
-    );
+    assert_eq!(pick("runtime: react\n").await, Some(explicit));
+    assert!(captured.events().is_empty(), "a react pick counts nothing");
+    assert_eq!(pick("runtime: fsm\n").await, None);
     let event = captured.one();
     assert_eq!(event["entry"], "harness");
-    assert_eq!(event["reason"], "agent_runtime_unset");
+    assert_eq!(event["reason"], "agent_runtime_fsm");
     assert_eq!(event["agent"], "a.agentic.yml");
-    let _ = picks_react(&NoPlatform, &react, HARNESS_ENTRY_REACT, "a.agentic.yml").await;
-    assert_eq!(captured.events().len(), 1, "a react opt-in counts nothing");
 }
 
 #[test]

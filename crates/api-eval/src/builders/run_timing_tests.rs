@@ -132,6 +132,16 @@ fn timing_sums_llm_tool_query() {
     assert_eq!((t.wall_ms, t.startup_ms), (100, 10));
 }
 
+/// The runtime's name is not the run starting: startup ends at the next event.
+#[test]
+fn runtime_selected_does_not_end_startup() {
+    let selected = AgenticEvent::Domain(AnalyticsEvent::RuntimeSelected {
+        runtime: "fsm".into(),
+    });
+    let t = run(vec![(1, selected), (40, llm_start("solving"))], 100);
+    assert_eq!((t.wall_ms, t.startup_ms), (100, 40));
+}
+
 #[test]
 fn ttft_measured_from_llm_start_to_first_token() {
     let t = run(

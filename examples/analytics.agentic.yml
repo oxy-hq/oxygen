@@ -1,3 +1,8 @@
+# `runtime: fsm` (last line) pins `oxy test` and the eval route to the FSM for
+# this agent, which is the FSM arm of the parity cases in
+# testing/parity.fsm.test.yml (its react twin is analytics.react.agentic.yml).
+# Without the key they run react. Chats, Slack and the health probe ignore it:
+# they follow the org's react_runtime flag. Drop it when the FSM is deleted.
 llm:
   # A model this config.yml declares. `claude` is demo_project's name for it,
   # and this file was copied from there: here it failed at run time with
@@ -24,3 +29,4 @@ states:
     max_retries: 10
   interpreting:
     thinking: disabled
+runtime: fsm

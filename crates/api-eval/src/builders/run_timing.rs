@@ -47,7 +47,14 @@ impl TimingAccumulator {
     }
 
     pub(super) fn observe(&mut self, at: Instant, ev: &AgenticEvent<AnalyticsEvent>) {
-        self.first_event.get_or_insert(at);
+        // `RuntimeSelected` only names the runtime: the harness's FSM run sends
+        // it before its solver build, so it does not end startup.
+        if !matches!(
+            ev,
+            AgenticEvent::Domain(AnalyticsEvent::RuntimeSelected { .. })
+        ) {
+            self.first_event.get_or_insert(at);
+        }
         self.t.fanout |= implies_fanout(ev);
         match ev {
             AgenticEvent::Core(core) => self.observe_core(at, core),

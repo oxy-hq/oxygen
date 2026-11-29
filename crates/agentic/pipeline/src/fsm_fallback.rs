@@ -86,8 +86,9 @@ pub(crate) enum Reason {
     FsmResume,
     /// A staff workspace preview, which never runs react.
     Preview,
-    /// The harness, for an agent with no `runtime: react`.
-    AgentRuntimeUnset,
+    /// The harness, for an agent that says `runtime: fsm`. An agent with no
+    /// key runs react there, and falls back only for a preflight refusal.
+    AgentRuntimeFsm,
 }
 
 impl Reason {
@@ -101,7 +102,7 @@ impl Reason {
             Self::ReadOnlyNotReady => "read_only_not_ready",
             Self::FsmResume => "fsm_resume",
             Self::Preview => "preview",
-            Self::AgentRuntimeUnset => "agent_runtime_unset",
+            Self::AgentRuntimeFsm => "agent_runtime_fsm",
         }
     }
 }

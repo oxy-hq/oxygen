@@ -34,13 +34,14 @@ python3 -m unittest discover -s evals/bird/tests -t evals/bird
 
 `evals/bird/` is itself an Oxy workspace: `config.yml` declares the four
 `bird_<db>` Postgres databases (read-only role `bird_ro`, loopback port 15433) and one
-model, `eval-model`. Each `<db>.agentic.yml` is an analytics agent on that database with
-`llm.ref: eval-model` and no FSM overrides; semantic models go in `evals/bird/<db>/`.
+model, `eval-model`. Each `<db>.agentic.yml` is the FSM arm: an analytics agent on that
+database with `llm.ref: eval-model`, no FSM overrides and `runtime: fsm` (without the key,
+`oxy test` runs an agent on react). Semantic models go in `evals/bird/<db>/`.
 
 ```bash
 export BIRD_PG_PASSWORD=bird_ro
 export ANTHROPIC_API_KEY=...
-python3 evals/bird/bird.py gen-cases            # rewrites <db>.test.yml (1 run per case)
+python3 evals/bird/bird.py gen-cases --runtime fsm   # rewrites <db>.test.yml (1 run per case)
 cd evals/bird && ../../target/debug/oxy dev test financial.test.yml --case 0 --format json
 ```
 
@@ -57,13 +58,15 @@ cd evals/bird && ../../target/debug/oxy dev test financial.test.yml --case 0 --f
 
 ## The react arm and the comparison
 
-`<db>.react.agentic.yml` is its FSM file plus `runtime: react` (a test checks that nothing else
-differs). `gen-cases --runtime react` writes only `<db>.react.test.yml` (suite `bird-react-<db>`,
+**`gen-cases` and `report` default to the react arm**, as `oxy test` defaults to react;
+`--runtime fsm` selects the FSM arm. `<db>.react.agentic.yml` is its FSM file with
+`runtime: react` in place of `runtime: fsm` (a test checks that nothing else differs).
+`gen-cases` (or `--runtime react`) writes only `<db>.react.test.yml` (suite `bird-react-<db>`,
 same cases); the FSM files stay as they are. Run it the same way, from `evals/bird`:
 
 ```bash
 ../../target/debug/oxy dev test financial.react.test.yml --output-json   # -> financial.react.test.results.json
-python3 evals/bird/bird.py report --runtime react --dir <dir> --model ... --price-in ... --price-out ...
+python3 evals/bird/bird.py report --dir <dir> --model ... --price-in ... --price-out ...
 python3 evals/bird/bird.py compare --fsm-dir <dir> --react-dir <dir> --model ... --price-in ... --price-out ...
 ```
 
@@ -71,8 +74,10 @@ python3 evals/bird/bird.py compare --fsm-dir <dir> --react-dir <dir> --model ...
   (a test pins that), so react may run only SQL the semantic model compiles. `gen-cases
   --runtime semantic` writes `<db>.semantic.test.yml`; `report --runtime semantic`, and
   `compare --react-arm semantic --react-dir <dir>` against the FSM. Its records say `react`.
-- Every record carries `runtime` (`react` once the run's `RuntimeSelected` event is seen, else
-  `fsm`). A record without the field is `fsm`, which is how the archived baseline loads.
+- Every record carries `runtime`, read from the run's `RuntimeSelected` event, which both
+  runtimes send on the harness: it is the runtime that ran, so an agent with no `runtime:` key
+  that fell back to the FSM records `fsm`. A record without the field is `fsm`, which is how the
+  archived baseline loads.
   `load_results` raises when a record disagrees with the requested runtime; a run that failed
   before answering records none and is exempt.
 - A react run's answer SQL is its `AnswerResult` (the result the answer cites), which arrives
@@ -94,6 +99,15 @@ python3 evals/bird/bird.py compare --fsm-dir <dir> --react-dir <dir> --model ...
   (it cannot be checked) and is printed.
 - `compare` prints per-db and pooled tables (answer accuracy, EX, Soft-F1, median latency,
   median turns, tokens, cost) and the question ids whose judge verdicts differ.
+
+## Frozen FSM references
+
+Two FSM artifacts stay as they are until the FSM is deleted (Phase 5 of
+`internal-docs/agent-engine-runtime.md`). Do not regenerate or edit them:
+
+- `reports/2026-11-18-fsm-baseline.md`, the FSM baseline every later report compares against.
+- `tests/fixtures/fsm_archive/`, three FSM records in the shape that run wrote (no `runtime`
+  or `model` field), which the report tests load to pin how an archived record reads.
 
 ## Memory passes (react only)
 

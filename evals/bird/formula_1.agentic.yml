@@ -5,3 +5,4 @@ llm:
 context:
   - ./formula_1/*.view.yml
   - ./formula_1/*.topic.yml
+runtime: fsm

@@ -5,3 +5,4 @@ llm:
 context:
   - ./california_schools/*.view.yml
   - ./california_schools/*.topic.yml
+runtime: fsm

@@ -11,7 +11,12 @@ from birdlib.cases import HALVES, RUNTIMES  # noqa: E402
 from birdlib import fetch as fetch_mod  # noqa: E402
 
 
-def main(argv: list[str] | None = None) -> int:
+# The arm `gen-cases` and `report` default to: react, as `oxy test` does for an agent
+# with no `runtime:` key. The FSM arm is `--runtime fsm` (its agents say `runtime: fsm`).
+DEFAULT_RUNTIME = "react"
+
+
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="bird.py", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("fetch", help="download the zip and question jsonl into the cache")
@@ -20,14 +25,15 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("smoke", help="check row counts, read-only role, and gold SQL")
     gen = sub.add_parser("gen-cases", help="write <db>.test.yml files from the cached questions")
     gen.add_argument("--runs", type=int, default=1, help="runs per case (default 1)")
-    gen.add_argument("--runtime", choices=RUNTIMES, default="fsm",
-                     help="react writes <db>.react.test.yml against <db>.react.agentic.yml; "
+    gen.add_argument("--runtime", choices=RUNTIMES, default=DEFAULT_RUNTIME,
+                     help="react (default) writes <db>.react.test.yml against "
+                     "<db>.react.agentic.yml; fsm writes <db>.test.yml against <db>.agentic.yml; "
                      "semantic (react with semantic_only) writes <db>.semantic.test.yml")
     gen.add_argument("--half", choices=HALVES, default=None,
                      help="only the first (a) or second (b) half of each db's questions by id, "
                      "written to <db>[.<runtime>].half-<a|b>.test.yml (memory transfer pass)")
     rp = sub.add_parser("report", help="render the report from <db>[.react].test.results.json")
-    rp.add_argument("--runtime", choices=RUNTIMES, default="fsm")
+    rp.add_argument("--runtime", choices=RUNTIMES, default=DEFAULT_RUNTIME)
     rp.add_argument("--dir", default=None, help="results directory (default evals/bird)")
     cp = sub.add_parser("compare", help="FSM vs react tables from two results directories")
     cp.add_argument("--fsm-dir", required=True)
@@ -44,7 +50,11 @@ def main(argv: list[str] | None = None) -> int:
                        help="$ per 1M cache-write tokens (default 1.25x price-in, 5-minute TTL)")
     ev = sub.add_parser("evidence", help="print a db's evidence strings and column descriptions")
     ev.add_argument("db", choices=config.DBS)
-    args = p.parse_args(argv)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         return _run(args)
     except ValueError as e:  # a refusal: mismatched models, runtimes or arms

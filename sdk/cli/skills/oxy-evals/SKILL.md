@@ -111,8 +111,11 @@ cases:
 - **`asks_user: true`** makes a clarifying question a graded outcome: the question becomes the
   record's `actual_output`, the answer text is not judged, and the case passes. A run that
   answers instead fails. Without it, a question is still a run error.
-- **Tool names differ between runtimes** (`runtime: react` and the default), so prefer the
-  flags to `tools:` when a case must hold for both.
+- **Evals run an agent on react by default**, as chats do. An agent react cannot serve (no
+  database, `semantic_only` with no views, a database with no read-only connection) runs on
+  the older FSM runtime instead, and `runtime: fsm` in the `.agentic.yml` pins it there;
+  each record's `runtime` (`react` or `fsm`) says which one ran. Tool names differ between the
+  two, so prefer the flags to `tools:` when a case must hold for both.
 - What the run did is in every agentic record's `observed` object, met or not; check it when
   writing an expectation.
 

@@ -198,7 +198,9 @@ struct RunUsage {
     output_tokens: i32,
     final_sql: Option<String>,
     llm_rounds: u32,
-    /// `react` once a `RuntimeSelected` event is seen; every other run is the FSM.
+    /// What the run's `RuntimeSelected` event names: the harness sends one on
+    /// either runtime (`react` or `fsm`), so this is the runtime that ran,
+    /// not a default. `None` only for a stream that never said.
     runtime: Option<String>,
     /// The model of the first `LlmEnd` that names one.
     model: Option<String>,
@@ -218,7 +220,7 @@ impl Default for RunUsage {
             output_tokens: 0,
             final_sql: None,
             llm_rounds: 0,
-            runtime: Some("fsm".to_string()),
+            runtime: None,
             model: None,
             sql_pinned: false,
             answer_source: None,
@@ -509,9 +511,26 @@ mod tests {
         assert_eq!(usage.runtime.as_deref(), Some("react"));
     }
 
+    fn selected_fsm() -> AgenticEvent<AnalyticsEvent> {
+        AgenticEvent::Domain(AnalyticsEvent::RuntimeSelected {
+            runtime: "fsm".into(),
+        })
+    }
+
+    /// The recorded runtime is the one the stream names, never assumed: an
+    /// agent with no `runtime:` key may run on either.
+    #[test]
+    fn the_recorded_runtime_is_the_one_the_run_selected() {
+        assert_eq!(RunUsage::default().runtime, None);
+        assert_eq!(observe_all(&[selected()]).runtime.as_deref(), Some("react"));
+        let fsm = observe_all(&[selected_fsm()]).runtime;
+        assert_eq!(fsm.as_deref(), Some("fsm"));
+    }
+
     #[test]
     fn fsm_run_keeps_last_successful_sql() {
         let usage = observe_all(&[
+            selected_fsm(),
             executed("a", true),
             executed("b", false),
             executed("c", true),

@@ -331,6 +331,14 @@ class CliTests(unittest.TestCase):
             self.assertEqual(bird.main(argv), 2)
         self.assertEqual(err.getvalue(), "error: arms differ\n")
 
+    def test_gen_cases_and_report_default_to_react(self):
+        import bird
+        parser = bird.build_parser()
+        self.assertEqual(parser.parse_args(["gen-cases"]).runtime, "react")
+        argv = ["report", "--model", "m", "--price-in", "1", "--price-out", "1"]
+        self.assertEqual(parser.parse_args(argv).runtime, "react")
+        self.assertEqual(parser.parse_args(["gen-cases", "--runtime", "fsm"]).runtime, "fsm")
+
 
 class QuerySourceTests(unittest.TestCase):
     def _rec(self, qid, verdict, source, execs=None):

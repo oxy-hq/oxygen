@@ -32,10 +32,13 @@
       "$ref": "#/definitions/LlmConfigYaml"
     },
     "runtime": {
-      "description": "Which agent runtime runs this agent: `fsm` (default, the staged pipeline) or `react` (the tool-calling loop). A typo is a parse error.",
-      "allOf": [
+      "description": "Which runtime `oxy test` and the eval route run this agent on. Unset runs `react` (the tool-calling loop), falling back to the FSM only when react cannot serve the agent; `react` runs react and reports a refusal as an error; `fsm` runs the staged FSM pipeline. Served chats, Slack and the health probe follow the org's flag and ignore this key. A typo is a parse error.",
+      "anyOf": [
         {
           "$ref": "#/definitions/AgentRuntime"
+        },
+        {
+          "type": "null"
         }
       ]
     },

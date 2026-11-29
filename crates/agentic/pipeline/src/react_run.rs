@@ -88,20 +88,22 @@ pub(crate) fn omit_notes(trace: &agentic_llm::TraceRedaction, memory: &RunMemory
     }
 }
 
-/// Whether `config` opts into the react runtime. An agent with no
-/// `runtime:` key stays on the FSM.
+/// Whether `config` says `runtime: react`. Read only to log an opt-in a
+/// flagged entry does not honor; the harness reads the key in
+/// [`harness_pick`].
 fn runs_react(config: &AgentConfig) -> bool {
-    config.runtime == AgentRuntime::React
+    config.runtime == Some(AgentRuntime::React)
 }
 
 /// Whether a headless entry point may run react, and on what. Each entry
 /// states its own; there is no default, so a new caller has to choose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReactPolicy {
-    /// Honor the `.agentic.yml` opt-in (the eval harness, `oxy test`), and
-    /// nothing else: no flag, no fallback, and `ask_user` stays, because the
-    /// harness grades a run that asked ([`CLARIFYING_QUESTION_PREFIX`]).
-    Allow,
+    /// The eval harness (`oxy test`, the eval route): the agent's `runtime:`
+    /// key decides, and no flag ([`harness_pick`]). React is the default;
+    /// `ask_user` stays, because the harness grades a run that asked
+    /// ([`CLARIFYING_QUESTION_PREFIX`]).
+    Harness,
     /// Follow the org's `react_runtime` flag, as a served chat does
     /// (`react_served::picks_served`), whatever the agent's `runtime:` key
     /// says. The run has no person to ask, so it gets no `ask_user`; an agent
@@ -109,6 +111,16 @@ pub(crate) enum ReactPolicy {
     /// Workspace Health probe). It names the entry its FSM runs are counted
     /// under ([`fsm_fallback`]).
     Flag(Entry),
+}
+
+impl ReactPolicy {
+    /// The entry this policy's FSM runs are counted under.
+    fn entry(self) -> Entry {
+        match self {
+            Self::Harness => Entry::Harness,
+            Self::Flag(entry) => entry,
+        }
+    }
 }
 
 /// [`crate::run_agentic_eval`]'s policy: the Workspace Health probe follows
@@ -119,8 +131,8 @@ pub(crate) const EVAL_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Health
 /// answer, so it gets no `ask_user` either.
 pub(crate) const STREAMING_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Slack);
 /// [`crate::run_agentic_streaming_with_states`]'s policy: the eval harness
-/// honors the agent's `runtime: react`, and only that.
-pub(crate) const HARNESS_ENTRY_REACT: ReactPolicy = ReactPolicy::Allow;
+/// reads the agent's `runtime:` key, react by default.
+pub(crate) const HARNESS_ENTRY_REACT: ReactPolicy = ReactPolicy::Harness;
 
 /// How a headless run that [`picks_react`] sends to react is built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,73 +141,91 @@ pub(crate) struct HeadlessReact {
     /// harness: its clarifying question is graded.
     pub can_ask: bool,
     /// An agent the react build would refuse runs on the FSM instead
-    /// ([`preflight`]), as a served chat does. Under the flag only: the
-    /// harness asked for react and reports its refusal. A key react ignores
-    /// is no refusal: the agent runs on react without it.
+    /// ([`preflight`]), as a served chat does: under the flag, and on the
+    /// harness for an agent with no `runtime:` key. An explicit
+    /// `runtime: react` asked for react, so the harness reports its refusal.
+    /// A key react ignores is no refusal: the agent runs on react without it.
     pub falls_back: bool,
 }
 
+/// The harness's pick from the agent's `runtime:` key alone:
+///
+/// | `runtime:` | runs on | a preflight refusal |
+/// |---|---|---|
+/// | unset | react | falls back to the FSM, counted with its reason |
+/// | `react` | react | is the run's error |
+/// | `fsm` | the FSM, counted as `agent_runtime_fsm` | - |
+fn harness_pick(config: &AgentConfig) -> Option<HeadlessReact> {
+    let falls_back = match config.runtime {
+        Some(AgentRuntime::Fsm) => return None,
+        Some(AgentRuntime::React) => false,
+        None => true,
+    };
+    Some(HeadlessReact {
+        can_ask: true,
+        falls_back,
+    })
+}
+
 /// Whether this headless run goes to react under the entry's `policy`, and
-/// how. `Allow`: the agent opts in. `Flag`: the org's flag is on. An opt-in
-/// that does not run react is logged, so a react agent answering on the FSM
-/// is visible rather than silent.
+/// how. `Harness`: the agent's key ([`harness_pick`]). `Flag`: the org's flag
+/// is on. An opt-in a flagged entry does not run on react is logged, so a
+/// react agent answering on the FSM is visible rather than silent.
 pub(crate) async fn picks_react(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
     policy: ReactPolicy,
     agent_ref: &str,
 ) -> Option<HeadlessReact> {
-    let (react, how) = match policy {
-        ReactPolicy::Allow => (runs_react(config), (true, false)),
+    let picked = match policy {
+        ReactPolicy::Harness => harness_pick(config),
         ReactPolicy::Flag(_) => {
             let on = crate::react_served::picks_served(platform, agent_ref, false).await;
-            (on, (false, true))
+            on.then_some(HeadlessReact {
+                can_ask: false,
+                falls_back: true,
+            })
         }
     };
-    if !react {
+    if picked.is_none() {
         count_unpicked(platform, policy, agent_ref);
     }
-    if !react && runs_react(config) {
+    if picked.is_none() && runs_react(config) {
         tracing::info!(
             agent_ref,
             "agent opts into runtime: react; the org's react_runtime flag is off, so this \
              entry runs the fsm"
         );
     }
-    react.then_some(HeadlessReact {
-        can_ask: how.0,
-        falls_back: how.1,
-    })
+    picked
 }
 
 /// Counts a headless run [`picks_react`] did not send to react: the
-/// harness's agent has no `runtime: react`; a flagged entry's flag is off (or
+/// harness's agent says `runtime: fsm`; a flagged entry's flag is off (or
 /// the host is a staff preview).
 fn count_unpicked(platform: &dyn PlatformContext, policy: ReactPolicy, agent: &str) {
-    let (entry, fallback) = match policy {
-        ReactPolicy::Allow => (Entry::Harness, Fallback::because(Reason::AgentRuntimeUnset)),
-        ReactPolicy::Flag(entry) => (entry, Fallback::flag_off(platform)),
+    let fallback = match policy {
+        ReactPolicy::Harness => Fallback::because(Reason::AgentRuntimeFsm),
+        ReactPolicy::Flag(_) => Fallback::flag_off(platform),
     };
     let site = Site {
-        entry,
+        entry: policy.entry(),
         agent,
         run_id: None,
     };
     fsm_fallback::emit(platform, site, &fallback);
 }
 
-/// Counts a flagged headless run that falls back after [`refusal`].
+/// Counts a headless run that falls back after [`refusal`]: a flagged entry,
+/// or the harness on an agent with no `runtime:` key.
 pub(crate) fn count_refused(
     platform: &dyn PlatformContext,
     policy: ReactPolicy,
     agent: &str,
     refused: &Refusal,
 ) {
-    let ReactPolicy::Flag(entry) = policy else {
-        return;
-    };
     let site = Site {
-        entry,
+        entry: policy.entry(),
         agent,
         run_id: None,
     };

@@ -5,3 +5,4 @@ llm:
 context:
   - ./financial/*.view.yml
   - ./financial/*.topic.yml
+runtime: fsm

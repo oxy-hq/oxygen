@@ -1,5 +1,8 @@
 # BIRD Mini-Dev FSM baseline
 
+> **Frozen reference.** The FSM arm's baseline, kept as it was run until the FSM is deleted.
+> Do not regenerate or edit it; `bird.py` now defaults to the react arm (`--runtime fsm` for this one).
+
 Eval model: `claude-opus-4-8` ($5.0/M input, $25.0/M output, $0.5/M cache read, $6.25/M cache write). Judge model: `claude-opus-4-8`.
 
 **Answer accuracy: 44.4% (72/162 judged)**; EX 11.7%, Soft-F1 25.5%; 162 graded, 1 skipped, 0 judge errors; $118.09 agent cost.

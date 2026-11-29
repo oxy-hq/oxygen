@@ -149,7 +149,7 @@ fn every_reason_and_entry_has_a_distinct_name() {
         Reason::ReadOnlyNotReady,
         Reason::FsmResume,
         Reason::Preview,
-        Reason::AgentRuntimeUnset,
+        Reason::AgentRuntimeFsm,
     ];
     let names: std::collections::BTreeSet<_> = reasons.iter().map(|r| r.as_str()).collect();
     assert_eq!(names.len(), reasons.len());
