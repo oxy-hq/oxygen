@@ -27,9 +27,3 @@ llm:
 
 context:
   - ./oltp_semantics/**/*
-
-states:
-  specifying:
-    max_retries: 10
-  interpreting:
-    thinking: disabled

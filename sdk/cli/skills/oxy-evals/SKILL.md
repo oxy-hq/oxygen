@@ -340,7 +340,7 @@ the project exports traces to Oxy's observability, the run's trace shows the sam
 | B. Missing or unfindable measure | `source: llm` where a measure should have answered, or arithmetic done in the answer | a measure, or its name and description |
 | C. Instructions vague or misdirecting | wrong interpretation, varying definitions across runs | `instructions:` or a `.md` context doc |
 | D. Canonical answer exists as SQL | the same question keeps producing different SQL | a Verified Query |
-| E. Validation rejects a correct result | `analytics_validation_failed` loops, `max iterations exceeded` | `validation:` |
+| E. Validation rejects a correct result (`runtime: fsm` only) | `analytics_validation_failed` loops, `max iterations exceeded` | `validation:` |
 | F. Judge false negative | `cot` agrees with the expected answer, `choice` is FAIL | report it. Don't touch the agent |
 | G. Prompt underspecified | clarifying-question errors, different readings across runs | report it, and propose a sharper prompt |
 | H. Data unavailable | no view or table holds it | report it. Don't fake support |
@@ -363,11 +363,11 @@ Symptoms, evidence, and a worked fix for each:
      carries a `description:`. When the agent's search matches its file name or description,
      the SQL runs verbatim, with no SQL generation. A `.sql` file **without** that block is
      only a style example for SQL generation, and is never run as an answer.
-3. **Instructions:** top-level `instructions:` reaches every LLM call. `states.<state>.
-   instructions:` reaches one stage: `clarifying`, `specifying`, `solving` or `interpreting`.
+3. **Instructions:** top-level `instructions:` reaches every LLM call. The default (react)
+   runtime ignores `states.<state>.instructions:`, so put every rule at the top level.
    Write general rules ("revenue means net of refunds", "rank by units unless asked
    otherwise"). Never put the expected answer, or a number from it, into instructions.
-4. **Validation:** the `validation:` block **replaces** the 15 default rules rather than
+4. **Validation** (`runtime: fsm` only; react ignores it): the `validation:` block **replaces** the 15 default rules rather than
    adjusting them. To switch off or retune one rule, list every rule that should still run.
    An empty `validation: {}` disables them all.
 

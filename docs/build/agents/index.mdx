@@ -35,7 +35,7 @@ specific **affordance**: a capability it can use while reasoning.
   query as-is when a question matches.
 - Give it **domain docs** (`.md`) and it inherits your business terminology.
 - Give it **automations** (`.automation.yml`) and it can discover and delegate to
-  them.
+  them. The default runtime ignores automations in `context:`.
 
 The agent's behavior — which tools it can call, which shortcuts it can take — is
 a direct function of the context you provide. This is why an agent is only as
@@ -104,14 +104,18 @@ The file stem is the agent's ID — `analytics.agentic.yml` is referenced as
 | --- | --- |
 | `databases` | Connector names from `config.yml` the agent can query. |
 | `llm` | Model configuration — usually a `ref` to a named model in `config.yml`. |
-| `context` | Globs, relative to the file, that ground the agent and grant affordances: `*.view.yml` / `*.topic.yml` (semantic model), `*.sql` (example or verified queries), `*.md` (domain docs), `*.automation.yml` (discoverable automations). See [Context & affordances](/guide/build/agents/provide-context). |
+| `context` | Globs, relative to the file, that ground the agent and grant affordances: `*.view.yml` / `*.topic.yml` (semantic model), `*.sql` (example or verified queries), `*.md` (domain docs), `*.automation.yml` (discoverable automations; ignored by the default runtime). See [Context & affordances](/guide/build/agents/provide-context). |
 | `instructions` | A system prompt injected across stages — persona, domain conventions, terminology. |
 | `states` | Per-stage overrides (see below). |
 | `thinking` | Reasoning mode: `adaptive`, `disabled`, `{ effort: <level> }` (`low`, `medium`, `high`, `xhigh`, or `max`), or `{ budget_tokens: N }` (Claude 4.6 and earlier only — prefer `effort`). Never `thinking: false` — use `thinking: disabled`. |
 | `timezone` | IANA timezone (e.g. `America/Los_Angeles`) for resolving relative dates like "yesterday". Overrides the project-wide `timezone` in `config.yml`; defaults to UTC. |
-| `validation` | Tune or disable the built-in result checks, e.g. `validation: { rules: { solved: [ { name: outlier_detection, threshold_sigma: 3.0 } ] } }`. All rules run with defaults when omitted. |
+| `validation` | Tune or disable the built-in result checks, e.g. `validation: { rules: { solved: [ { name: outlier_detection, threshold_sigma: 3.0 } ] } }`. All rules run with defaults when omitted. Ignored by the default runtime. |
 
 ### Per-stage overrides
+
+<Note>
+  The default runtime ignores `states:` tuning (except `solving`'s `model` and `thinking`) and `validation`; it uses the top-level `instructions`, `llm` and `thinking`.
+</Note>
 
 Each stage — `clarifying`, `specifying`, `solving`, `executing`,
 `interpreting` — can be tuned independently. Use a cheap model for triage and a

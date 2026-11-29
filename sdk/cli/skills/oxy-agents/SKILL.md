@@ -4,7 +4,8 @@ description: >-
   Use when creating, editing, reviewing or debugging an Oxy agent, a `.agentic.yml` file that
   answers questions from the semantic model by clarifying, specifying, solving (SQL), executing
   and interpreting. Triggers include "create an analytics agent", "my agent picks the wrong
-  metric", "my solving instructions are ignored", "the agent never uses my verified query", "the
+  metric", "my solving instructions are ignored", "react ignores config keys", "ignored_keys", "the
+  agent never uses my verified query", "the
   agent can't see a database", "which tools can a state call", "set thinking, effort,
   budget_tokens or extended thinking", "per-state model or max_retries", "validation rules",
   "Cube or Looker semantic_engine", "analytics vs app-builder agent", "`.agent.yml` or
@@ -43,8 +44,8 @@ the pipeline. You do not define its states or its tools.
   your editor" panel) and pushed, which compiles them.
 - **Automations are a different file.** Deterministic multi-step work is an
   automation, `.automation.yml` (`.procedure.yml` still works). `.workflow.yml`
-  is no longer recognised at all. An agent can *run* an automation it finds in
-  its context. It cannot *be* one.
+  is no longer recognised at all. An agent is not an automation, and on the
+  default runtime it cannot run one as an answer either (see Runtime).
 - **Instruction-only agents skip the pipeline.** A file with `instructions:`
   and no `databases:`, `context:` or `states:` is answered with one LLM call
   and queries nothing. Add any of those three and you get the full pipeline.
@@ -53,6 +54,34 @@ the pipeline. You do not define its states or its tools.
 model. **Use a verified query** (a `.sql` file with an `oxy:` header, below)
 when one question must always get exactly the same SQL. **Use an automation**
 when the steps are fixed and need no LLM to choose between them.
+
+## Runtime: react is the default, and it ignores the pipeline tuning
+
+Agents run on the **react** runtime by default: one model in a tool loop
+(`search`, `read`, `query`, `chart`, `ask_user` and a few analysis tools)
+that answers from the semantic model, verified queries and raw SQL. The staged pipeline described
+under "How a question flows" (`runtime: fsm`) is being removed. In a chat, the
+runtime is chosen by the org's rollout, not by the agent's `runtime:` key, so
+`runtime: fsm` is not a way to keep the keys below working.
+
+React **ignores** these keys. They still parse; the run goes on without them,
+and the server logs a warning and records them on a chat's run as
+`ignored_keys`:
+
+| Key | Under react |
+| --- | --- |
+| `states.<any>.instructions` | ignored: put the guidance in top-level `instructions` |
+| `states.<any>.max_retries` | ignored: the loop has its own turn and cost budgets |
+| `states.<not solving>.model`, `.thinking` | ignored: only `states.solving.model` / `.thinking` apply (prefer `llm.model` / top-level `thinking`) |
+| `validation` | ignored: no result checks run |
+| `semantic_engine` | ignored: queries go only to the views in `context:` |
+| `llm.max_tokens`, `llm.advisor` | applied on Anthropic models; ignored on OpenAI and OpenAI-compatible |
+| automation files in `context:` | ignored (`context (automations)`): an automation cannot be run as an answer |
+
+Everything else (`instructions`, `timezone`, `databases`, the rest of
+`context`, `llm`, `thinking`, `llm.extended_thinking`) is honoured. **Write new
+agents without the ignored keys.** The sections below that describe them are
+marked *FSM only*.
 
 ## Minimal file
 
@@ -69,12 +98,17 @@ every database its context references. The full annotated file is
 [templates/agentic-template.yml](templates/agentic-template.yml).
 
 Top-level keys: `instructions`, `timezone`, `databases`, `context`, `llm`,
-`thinking`, `states`, `validation`, `semantic_engine`. All are optional.
+`thinking`, and the FSM-only `states`, `validation`, `semantic_engine`. All
+are optional.
 **Unknown keys are ignored silently at every level**, by the runtime and by
 both validators. A typo such as `stats:` or `solve:` costs you the setting
 with no error.
 
-## How a question flows
+## How a question flows (FSM only)
+
+This section and the next describe the `runtime: fsm` pipeline, which react
+replaces. On react there are no states; the model calls tools until it can
+answer.
 
 ```
 clarifying → specifying → solving → executing → interpreting → done
@@ -114,7 +148,7 @@ The practical consequence: **guidance every answer needs goes in the global
 `instructions:`, `clarifying` or `interpreting`, never only in `solving`.** On a
 well-modelled workspace, solving rarely runs.
 
-## Tools each state can call
+## Tools each state can call (FSM only)
 
 The tool set is fixed by the runtime and is not configurable. There is no
 `tools:` key.
@@ -135,11 +169,11 @@ workspace previews or scheduled runs.
 
 ## The fields that matter
 
-**`instructions`** go into every LLM state's system prompt. Use them for the
-persona, business conventions ("fiscal year starts in February", "customer
-means the `customers` view") and which views or topics to prefer. Per-state
-`instructions` are **appended** to these, not substituted, so don't repeat the
-global text in them.
+**`instructions`** are the agent's system prompt (on the FSM, every LLM
+state's). Use them for the persona, business conventions ("fiscal year starts
+in February", "customer means the `customers` view"), which views or topics to
+prefer, and any SQL style rules. On react they are the only guidance the model
+gets: per-state `instructions` are ignored.
 
 **`timezone`** is an IANA name used for "today", "yesterday" and "last week".
 It falls back to config.yml's `timezone:`, then UTC. An invalid name fails the
@@ -148,8 +182,8 @@ run.
 **`databases`** lists names from config.yml `databases:`. The agent can query
 exactly these plus every database its context files reference: a view's
 `datasource` (or `data_source`), a verified query's `database:`, or an
-automation task's `database:`. There is **no fallback to every database in
-config.yml**. With none at all, the run fails with `no databases configured`.
+automation task's `database:` (so removing an automation from `context:` can
+remove a database). There is **no fallback to every database in config.yml**. With none at all, the run fails with `no databases configured`.
 
 **`context`** takes globs relative to the agent file's directory. Each match is
 bucketed by its file name:
@@ -157,10 +191,10 @@ bucketed by its file name:
 | Matches | Becomes |
 | --- | --- |
 | `*.view.yml`, `*.topic.yml` | the semantic catalog |
-| `*.sql` with an `oxy:` header | a **verified query**: found by `search_automations` and run verbatim |
-| `*.sql` without the header | SQL style examples in the solving prompt only |
-| `*.md` | domain notes in the clarifying and interpreting prompts |
-| `*.automation.yml`, `*.procedure.yml` | automations the agent may pick and run |
+| `*.sql` with an `oxy:` header | a **verified query**, run verbatim when chosen (react lists it in the prompt; the FSM finds it with `search_automations`) |
+| `*.sql` without the header | example SQL (react: searchable and readable; FSM: the solving prompt) |
+| `*.md` | domain notes (react: searchable and readable; FSM: the clarifying and interpreting prompts) |
+| `*.automation.yml`, `*.procedure.yml` | FSM only: automations the agent may pick and run. **Ignored by react; don't list them** |
 | anything else | ignored |
 
 A verified query opts in with a leading comment block:
@@ -192,7 +226,8 @@ can come back empty in the cloud.
   `/chat/completions`.
 - Google/Gemini models are not supported in agents.
 
-**`states`** honours four keys: `clarifying`, `specifying`, `solving` and
+**`states`** (*FSM only*; react ignores all of it except `solving.model` and
+`solving.thinking`) honours four keys: `clarifying`, `specifying`, `solving` and
 `interpreting`.
 
 - `executing` has no LLM, so it is accepted and does nothing. Every other key
@@ -205,20 +240,22 @@ can come back empty in the cloud.
   failure-retry count. Defaults: specifying 5, solving 3, interpreting 5.
   Clarifying has a fixed limit and ignores the setting.
 
-**`validation`** sets the result checks. Leave it out and 15 default checks
+**`validation`** (*FSM only*; react ignores it) sets the result checks. Leave it out and 15 default checks
 run. If you include it, it **replaces** the defaults: only the rules you list
 run, and a stage you leave empty is not checked. To switch one check off or
 retune it, list every rule that should still run. Rule names and parameters
 are in [references/quick-reference.md](references/quick-reference.md).
 
-**`semantic_engine`** routes queries through Cube or Looker ahead of Oxy's own
+**`semantic_engine`** (*FSM only*; react ignores it) routes queries through Cube or Looker ahead of Oxy's own
 semantic model. `${VAR}` placeholders are read from the server's environment,
 not from workspace secrets. The engine is pinged when a run starts, and an
 unreachable engine fails the run.
 
 ## Thinking and models
 
-Thinking is resolved per state, in this order:
+React uses the solving rule below: `states.solving.thinking`, then
+`llm.thinking`, then top-level `thinking`, then adaptive. Set it at the top
+level. On the FSM, thinking is resolved per state, in this order:
 
 1. the state's own `thinking`
 2. `llm.thinking`
@@ -228,8 +265,8 @@ Thinking is resolved per state, in this order:
 
 A global value replaces every built-in default. So top-level
 `thinking: adaptive` makes clarifying, specifying and interpreting think too,
-and `llm.thinking: disabled` turns thinking off in solving. Prefer per-state
-settings.
+and `llm.thinking: disabled` turns thinking off in solving. On the FSM, prefer
+per-state settings.
 
 | Form | Meaning |
 | --- | --- |
@@ -258,12 +295,14 @@ silently means `medium`.
 
 `llm.extended_thinking: {model, thinking}` is used while the user has the
 **extended thinking** toggle on (`--thinking-mode extended_thinking` from the
-CLI). It replaces the model and the thinking setting in every state. Without
+CLI). It replaces the model and the thinking setting (on the FSM, in every
+state). Without
 the block, the toggle changes nothing.
 
 Leave `llm.max_tokens` unset unless you need a hard cap. When it is unset, Oxy
 uses 4,096 without thinking and 16,384 (or the budget plus 4,096) with
 thinking. A value you set is used as-is, and thinking tokens count against it.
+React applies it on Anthropic models only.
 
 ## Validate, run, test
 
@@ -309,9 +348,10 @@ To point an editor at the schema, start the file with:
 | agent can't see a table it "should" | the agent only reaches databases it declares or references | add it to `databases:` |
 | wrong model answers, or an auth error on the first question | `llm.ref` is not a `name:` in config.yml, so the agent fell back to a built-in Claude model and the server's `ANTHROPIC_API_KEY`; or the model's key secret is unset | fix the name; set the key |
 | "does not have a metric tree configured" | the question was classified as root cause or opportunity, and this workspace or run has no metric tree | define a metric tree, or ask for the numbers directly |
-| `solving` instructions never take effect | the semantic model compiled the question, so solving was skipped | move them to the global `instructions:` or `clarifying` |
+| per-state `instructions` never take effect | react ignores them; on the FSM, the semantic model compiled the question, so solving was skipped | move them to the global `instructions:` |
+| `max_retries`, `validation` or an automation in `context:` changes nothing | react ignores them (recorded as `ignored_keys` on the run) | remove them |
 | verified query never chosen | `.sql` has no `oxy:` header, or isn't matched by `context:` | add the header and a `description`; check the glob |
-| state override does nothing | misspelled key, or `executing` / `clarifying.max_retries` | use the four honoured keys |
+| state override does nothing | react honours only `states.solving.model` / `.thinking`; on the FSM, a misspelled key or `executing` / `clarifying.max_retries` | set `llm` / top-level `thinking` instead |
 | thinking silently off | `thinking: enabled` or another unknown string | use one of the forms above |
 | `thinking: false` rejected | boolean, not a mode | `thinking: disabled` |
 | a default check stopped running | a `validation:` section replaced the defaults | list every rule you still want |

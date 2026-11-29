@@ -96,21 +96,15 @@ convention.
 
 - **A definition or a business fact** goes in a `.md` doc matched by `context:`. Docs are
   injected into the prompts that clarify the question and write the answer.
-- **A rule for every step** goes in top-level `instructions:`.
-- **A rule for one stage** goes in `states.<state>.instructions`, for one of `clarifying`
-  (reading the question), `specifying` (choosing measures and filters), `solving` (writing
-  SQL) or `interpreting` (writing the answer).
+- **A rule** goes in top-level `instructions:`. The default (react) runtime reads guidance
+  from there only and ignores `states.<state>.instructions`, so don't put it per stage.
 
 ```yaml
 instructions: |
   "Revenue" means net revenue (after refunds and discounts) unless the user says gross.
-states:
-  clarifying:
-    instructions: |
-      Read "last quarter" as the most recent completed fiscal quarter; the fiscal year starts
-      on 1 February.
-  interpreting:
-    instructions: State the period and every filter applied in the answer's first sentence.
+  Read "last quarter" as the most recent completed fiscal quarter; the fiscal year starts
+  on 1 February.
+  State the period and every filter applied in the answer's first sentence.
 
 context:
   - ../semantics/**/*.view.yml
@@ -154,7 +148,8 @@ that end in `max iterations exceeded`, or answers that drift away from the right
 retry. Common causes: `non_empty`, when "none" is a correct answer; `outlier_detection` on
 naturally spiky data; and `freshness_check` on a source that loads late.
 
-**Fix:** retune the rule. The `validation:` block **replaces** the default set, so list every
+**Fix:** this applies to `runtime: fsm` agents only; the default (react) runtime runs no
+validation rules and ignores `validation:`. On the FSM, retune the rule. The `validation:` block **replaces** the default set, so list every
 rule that should still run. A stage you leave out isn't checked at all, and a misspelled rule
 name stops the agent from loading. The 15 defaults:
 

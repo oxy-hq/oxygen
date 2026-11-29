@@ -8,7 +8,6 @@ databases:
 - primary_database
 context:
 - data/*.sql
-- procedures/fruit_sales_report.automation.yml
 instructions: |
   ## Instructions
   You are an Data Analyst expert. Your task is to help the user generate and execute sql query to answer user's question.

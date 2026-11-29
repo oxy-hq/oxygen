@@ -57,6 +57,10 @@ for detail. This back-edge routing is what makes the pipeline self-correcting.
 
 ## Retries
 
+<Note>
+  The default runtime ignores per-state `max_retries`; its loop has its own turn and cost budgets.
+</Note>
+
 Every stage has its own retry budget, set per-state in the agent config:
 
 ```yaml
@@ -73,6 +77,10 @@ Retry context carries the prior error and attempt count forward, so a re-attempt
 is informed rather than blind.
 
 ## Per-stage model & reasoning overrides
+
+<Note>
+  The default runtime ignores per-state `instructions`, `max_retries`, and `model` / `thinking` outside `solving`; it uses the top-level `instructions`, `llm` and `thinking`.
+</Note>
 
 Because each stage does a different job, each one can run a different model and
 reasoning mode. Triage is cheap; SQL generation benefits from a stronger model;

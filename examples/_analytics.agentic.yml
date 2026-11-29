@@ -6,10 +6,4 @@ llm:
     thinking: adaptive
 context:
   - ./semantics/**/*
-  - ./procedures/**/*.automation.yml
   - ./data/*.sql
-states:
-  specifying:
-    max_retries: 10
-  interpreting:
-    thinking: disabled

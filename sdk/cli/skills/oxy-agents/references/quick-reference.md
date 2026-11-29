@@ -13,21 +13,22 @@ starter file is [../templates/agentic-template.yml](../templates/agentic-templat
 | Referenced as | its workspace-relative path, e.g. `agents/sales.agentic.yml`. The UI shows the stem (`sales`) |
 | Unknown keys | ignored silently at every level, by the runtime and by both validators |
 | Duplicate keys | a YAML parse error |
+| Runtime | **react** by default. It ignores `states:` (except `solving.model` / `.thinking`), `validation`, `semantic_engine`, automations in `context:`, and `llm.max_tokens` / `llm.advisor` off Anthropic; the run goes on and records them as `ignored_keys`. Rows marked *FSM only* below are those keys |
 | Editor schema | `# yaml-language-server: $schema=https://raw.githubusercontent.com/oxy-hq/oxygen/refs/heads/main/json-schemas/agentic.json` |
 
 ## Top-level fields
 
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `instructions` | string | none | Added to every LLM state's system prompt |
+| `instructions` | string | none | The system prompt (FSM: every LLM state's). On react, the only place for guidance |
 | `timezone` | IANA name | config.yml `timezone:`, then UTC | Used for "today" and relative dates. An invalid name fails the run |
 | `databases` | list of config.yml database names | `[]` | Combined with the databases the context references. There is no all-databases fallback |
 | `context` | list of globs | `[]` | Relative to the agent file's directory |
 | `llm` | map | see below | Model, key, thinking |
 | `thinking` | thinking form | none | Global thinking. Overrides each state's built-in default; `llm.thinking` overrides it |
-| `states` | map | `{}` | Per-state overrides |
-| `validation` | map | 15 default rules | **Replaces** the defaults when present |
-| `semantic_engine` | map | none | Cube or Looker ahead of Oxy's semantic model |
+| `states` | map | `{}` | *FSM only* per-state overrides; react reads only `solving.model` / `.thinking` |
+| `validation` | map | 15 default rules | *FSM only*. **Replaces** the defaults when present |
+| `semantic_engine` | map | none | *FSM only*. Cube or Looker ahead of Oxy's semantic model |
 
 An instruction-only agent (`instructions`, and no `databases`, `context` or
 `states`) is one LLM call. It runs no pipeline and no queries.
@@ -41,7 +42,7 @@ An instruction-only agent (`instructions`, and no `databases`, `context` or
 | `vendor` | from `ref`, else `anthropic` | `anthropic`, `open_ai` (Responses API) or `open_ai_compat` (`/chat/completions`). The runtime also accepts `openai` and `openai_compat`, and so does `oxyc validate` |
 | `api_key` | from `ref`, else `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` on the server | Prefer `ref` |
 | `base_url` | from `ref`, else the provider default | `open_ai_compat` defaults to `http://localhost:11434/v1` |
-| `max_tokens` | 4,096 without thinking; 16,384 (or budget + 4,096) with thinking | A value you set is used as-is, and thinking tokens count against it |
+| `max_tokens` | 4,096 without thinking; 16,384 (or budget + 4,096) with thinking | A value you set is used as-is, and thinking tokens count against it. React applies it on Anthropic only |
 | `thinking` | none | Beats top-level `thinking` |
 | `extended_thinking` | none | `{model, thinking}`. Replaces both in every state while the user's extended-thinking toggle is on |
 
@@ -49,7 +50,9 @@ A `ref` that is not in config.yml is not an error at load time. The agent falls
 back to a built-in Claude model and the server's `ANTHROPIC_API_KEY`.
 Google/Gemini models are not supported in agents.
 
-## `states:`
+## `states:` (FSM only)
+
+React ignores this section except `solving.model` and `solving.thinking`.
 
 | Key | LLM | Thinking default | `max_retries` default | Prompt extras |
 | --- | --- | --- | --- | --- |
@@ -80,7 +83,8 @@ Any other key (`solve`, `diagnosing`, …) is ignored silently.
 | `false` / `true` | parse error |
 
 Precedence, highest first: the extended-thinking toggle, then `states.<s>.thinking`,
-then `llm.thinking`, then top-level `thinking`, then the state default.
+then `llm.thinking`, then top-level `thinking`, then the state default. React
+applies the `solving` row (default adaptive).
 
 | Provider | `adaptive` | `effort` | `budget_tokens` |
 | --- | --- | --- | --- |
@@ -97,9 +101,9 @@ then `llm.thinking`, then top-level `thinking`, then the state default.
 | `*.view.yml`, `*.view.yaml` | semantic catalog | its `datasource` / `data_source` adds a database |
 | `*.topic.yml`, `*.topic.yaml` | semantic catalog | |
 | `*.sql` with an `oxy:` header | verified query, run verbatim when chosen | header `database:` adds a database |
-| `*.sql` without the header | SQL examples in the solving prompt | |
-| `*.md` | domain notes for clarifying and interpreting | |
-| `*.automation.yml/.yaml`, `*.procedure.yml/.yaml` | automations `search_automations` can return | task `database:` values add databases |
+| `*.sql` without the header | example SQL (react: search/read; FSM: the solving prompt) | |
+| `*.md` | domain notes (react: search/read; FSM: clarifying and interpreting) | |
+| `*.automation.yml/.yaml`, `*.procedure.yml/.yaml` | *FSM only*: automations `search_automations` can return. React ignores them | task `database:` values add databases |
 | anything else | ignored | |
 
 Verified-query header fields: `description` (used to match the question) and
@@ -113,7 +117,7 @@ Verified-query header fields: `description` (used to match the question) and
 */
 ```
 
-## Tools by state (fixed; no `tools:` key)
+## Tools by state (FSM only; fixed; no `tools:` key)
 
 | State | Tools |
 | --- | --- |
@@ -128,7 +132,7 @@ Root-cause and opportunity questions need a metric tree. Without one the agent
 replies that the workspace "does not have a metric tree configured". Metric-tree
 and anomaly tools are not offered in workspace previews or scheduled runs.
 
-## `validation:`
+## `validation:` (FSM only)
 
 Absent: the 15 rules marked default run. Present: only the listed rules run (an
 entry with `enabled: false` is skipped), and a stage with no list is not
@@ -164,7 +168,7 @@ Where a failure goes (diagnosing):
 | ambiguous column | clarifying |
 | outlier, freshness gap, bad chart config | interpreting (answers and states the caveat) |
 
-## `semantic_engine:`
+## `semantic_engine:` (FSM only)
 
 | Field | Cube | Looker |
 | --- | --- | --- |
