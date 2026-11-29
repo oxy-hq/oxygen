@@ -23,7 +23,6 @@ agentic-llm = { workspace = true }
 # agentic-runtime's and agentic-semantic's since depth E6 (1/5); the rest
 # leaves in E6 2/5 to 5/5.
 agentic-pipeline = { workspace = true }
-# `memory_merge_executor`: the worker's `ExecutingTask` and `TaskExecutor`.
 # `workspace_host`: the `WorkspaceHost` piece, `ContextRoot`,
 # `WorkspaceReadError`; `step_review` and `preview_names`. Since depth E6:
 # `Requester`, `PreviewScope`, `ResolvedPipelineDestination`,

@@ -263,6 +263,8 @@ retries = 2
 # `oxy-api-threads`' integration group: `chat_org_standing`, which moved out of
 # oxy-app's `platform` binary with the chat handlers (2026-11-16) — oxy-app's
 # harness (`common::fresh_db`, its own database per test), same group.
+# `queued_chat_run` joined it from oxy-workspace-runtime's group with the chat
+# run's executor (depth E6 4/5), on the same harness.
 # `thread_role_guards` (from the `authz` binary) opens no database and stays
 # ungrouped and fully parallel, as it was there.
 [[profile.default.overrides]]

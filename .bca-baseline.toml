@@ -6225,6 +6225,30 @@ metric = "abc"
 value = 53.08483775994799
 
 [[entry]]
+path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+qualified = "a_latency_pass_drives_a_queued_chat_to_a_terminal_event"
+metric = "abc"
+value = 40.570925550201586
+
+[[entry]]
+path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+qualified = "a_queued_chat_start_is_driven_by_whichever_driver_claims_it"
+metric = "abc"
+value = 49.05099387372289
+
+[[entry]]
+path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+qualified = "a_workflow_started_for_a_requester_is_driven_from_the_queue"
+metric = "abc"
+value = 73.76313442364011
+
+[[entry]]
+path = "crates/api-threads/tests/integration/queued_chat_run.rs"
+qualified = "fixture"
+metric = "abc"
+value = 43.289721643826724
+
+[[entry]]
 path = "crates/api-workspace-config/src/integrations/quickbooks/oauth/authorize.rs"
 qualified = "authorize_by_slug"
 metric = "nargs"
@@ -10586,30 +10610,6 @@ path = "crates/workspace-runtime/tests/integration/preagg_promote_nudge.rs"
 qualified = "promote_revision"
 metric = "abc"
 value = 44.181444068749045
-
-[[entry]]
-path = "crates/workspace-runtime/tests/integration/queued_chat_run.rs"
-qualified = "a_latency_pass_drives_a_queued_chat_to_a_terminal_event"
-metric = "abc"
-value = 40.570925550201586
-
-[[entry]]
-path = "crates/workspace-runtime/tests/integration/queued_chat_run.rs"
-qualified = "a_queued_chat_start_is_driven_by_whichever_driver_claims_it"
-metric = "abc"
-value = 49.05099387372289
-
-[[entry]]
-path = "crates/workspace-runtime/tests/integration/queued_chat_run.rs"
-qualified = "a_workflow_started_for_a_requester_is_driven_from_the_queue"
-metric = "abc"
-value = 73.76313442364011
-
-[[entry]]
-path = "crates/workspace-runtime/tests/integration/queued_chat_run.rs"
-qualified = "fixture"
-metric = "abc"
-value = 43.289721643826724
 
 [[entry]]
 path = "crates/world-model/src/graph/breakdown.rs"

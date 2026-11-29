@@ -3,6 +3,10 @@
 //! claimed it. Registered into the `CustomTaskRegistry` by
 //! `drivers::recovery`; `PipelineTaskExecutor` delegates the kind here.
 //!
+//! Up from `oxy-workspace-runtime`'s `queued_analytics::chat` in depth E6
+//! (4/5): it composes that crate's requester context with a pipeline start,
+//! as the custom-app ask's executor does in `oxy-api-custom-apps`.
+//!
 //! Every plain chat reaches it: `agentic-http`'s `create_run` queues the kind
 //! (`queue_chat`). It was registered a release ahead of that start, so no
 //! driver is left that fails the kind as unknown — the order the custom-app
@@ -19,7 +23,7 @@
 //!   onboarding and the Builder domain edit the working copy and stay with the
 //!   request that starts them.
 //! * **The identity is the request's.** The run records its requester
-//!   ([`super::requester`]); the context is built for that user at that role.
+//!   (`oxy_workspace_runtime::queued_analytics::requester`); the context is built for that user at that role.
 //!   A run with no record is failed, never driven as the driver.
 //! * **No Builder bridges of its own.** The run's pipeline is built without
 //!   them, as an ask's is. Nothing in an analytics run reaches for them: its
@@ -41,13 +45,16 @@ use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use tracing::Instrument;
 
-use super::requester::{RequesterContextError, requester_context};
-use crate::project_ctx::OxyProjectContext;
+use oxy_workspace_runtime::project_ctx::OxyProjectContext;
+use oxy_workspace_runtime::queued_analytics::requester::{
+    RequesterContextError, requester_context,
+};
+use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
 pub struct ChatRunExecutor {
     pub db: DatabaseConnection,
     /// The host ports the requester's context is built with (depth E3).
-    pub host: crate::runtime_host::RuntimeHost,
+    pub host: RuntimeHost,
 }
 
 /// Refuse any spec that is not a queued chat, rather than guess at it.
@@ -124,7 +131,7 @@ pub enum PrepareError {
 pub async fn prepare(
     db: &DatabaseConnection,
     run: &run::Model,
-    host: &crate::runtime_host::RuntimeHost,
+    host: &RuntimeHost,
 ) -> Result<PreparedChat, PrepareError> {
     let chat = ChatStart::from_run(run).map_err(PrepareError::NotAChat)?;
     let requester = Requester::recorded(run.metadata.as_ref())

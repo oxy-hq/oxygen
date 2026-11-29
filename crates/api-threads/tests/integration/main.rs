@@ -7,6 +7,11 @@
 //! own, cloned from a per-run template. That puts this binary in nextest's
 //! `db-per-test` group (`.config/nextest.toml`), all but `thread_role_guards`.
 
+// `queued_chat_run` drives an agentic-http route and the notice it sends in one
+// async body, which needs a type-layout depth past the default 128 (as in
+// `oxy-workspace-runtime`'s group, where it came from).
+#![recursion_limit = "256"]
+
 #[path = "../../../test-utils/harness/mod.rs"]
 mod common;
 
@@ -16,10 +21,20 @@ mod admin_explorer_staff_scope;
 // Rehomed from `oxy-app`'s `platform` group with the chat handlers it drives
 // (2026-11-16). Its own database per test.
 mod chat_org_standing;
+// Up from `oxy-workspace-runtime`'s group with the chat run's executor
+// (depth E6 4/5): a queued chat driven by `chat_run::ChatRunExecutor`. Its own
+// database per test.
+mod queued_chat_run;
 // Rehomed from `oxy-app`'s `authz` group with the thread handlers it drives
 // (2026-11-16). In-process: no database, fully parallel.
 mod thread_role_guards;
 
+/// `oxy-server`'s compile dispatcher, for `queued_chat_run`'s runtime host, as
+/// `oxy-workspace-runtime`'s and `oxy-api-previews`' groups include it.
+/// Only its factory is used here, hence the `dead_code` allowance.
+#[path = "../../../server/src/compile_dispatcher.rs"]
+#[allow(dead_code)]
+mod compile_dispatcher;
 #[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]

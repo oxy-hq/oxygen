@@ -104,10 +104,13 @@
 //! `server::queued_analytics`, and `server::router::recovery`'s
 //! `build_workspace_ctx` and `worker_ctx`):
 //!
-//! - [`queued_analytics`]: the chat run's executor, and who a driven run runs
-//!   as (`caller`, `requester`). The claim-safe attempt every executor of a
-//!   queued analytics run shares (admission, heartbeat, `Settled`) arrived with
-//!   it and moved down to `agentic_pipeline::queued_run` in depth E6.
+//! - [`queued_analytics`]: who a driven run runs as (`caller`, `requester`).
+//!   The claim-safe attempt every executor of a queued analytics run shares
+//!   (admission, heartbeat, `Settled`) arrived with it and moved down to
+//!   `agentic_pipeline::queued_run` in depth E6 (3/5); the chat run's executor,
+//!   with the memory merge's (`memory_merge_executor`), went up to
+//!   `oxy-api-threads` in E6 (4/5), and the `FunctionProjectContext` impl
+//!   (`project_ctx::function_context`) to `oxy-api-custom-apps` as a newtype.
 //! - [`driver_ctx`]: the `OxyProjectContext` a run driver, a health or
 //!   reconciliation sweep and a requester's run build with no request behind
 //!   them, and the driver's revision-tagged cache of it (`worker_ctx`).
@@ -117,7 +120,6 @@ pub mod app_airhouse;
 pub mod connector;
 pub mod custom_apps_gates;
 pub mod driver_ctx;
-pub mod memory_merge_executor;
 pub mod metric_sink;
 pub mod metric_tree_exec;
 pub mod metric_tree_runner;

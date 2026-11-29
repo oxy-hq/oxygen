@@ -34,14 +34,14 @@ impl Lake {
 #[async_trait::async_trait]
 impl FunctionProjectContext for Lake {
     fn workspace_manager(&self) -> &WorkspaceManager<WorkingCopy> {
-        FunctionProjectContext::workspace_manager(&*self.inner)
+        OxyProjectContext::workspace_manager(&self.inner)
     }
 
     async fn build_connector_for(
         &self,
         db_name: &str,
     ) -> Result<Arc<dyn DatabaseConnector>, oxy_shared::errors::OxyError> {
-        FunctionProjectContext::build_connector_for(&*self.inner, db_name).await
+        self.inner.build_connector_for(db_name).await
     }
 
     async fn build_app_airhouse_connector(

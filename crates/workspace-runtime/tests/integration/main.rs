@@ -36,7 +36,8 @@
 //!   real databases on the same cluster through `common::admin_url`.
 //! * The rest of `oxy-app`'s `platform` binary that is not the compile or OLTP
 //!   cluster (decompose R-d): the staff-scope fences, the run routes'
-//!   workspace scope and the coordinator on any replica, the queued chat run,
+//!   workspace scope and the coordinator on any replica, the queued chat run
+//!   (up to `oxy-api-threads` with its executor in depth E6 4/5),
 //!   the Factory and frontline gates, the fleet claim, the master-key checks,
 //!   migration rollback safety and tolerance, and `data_placement`.
 //! * What was left of `oxy-app`'s `authz` binary (decompose R-d):
@@ -116,7 +117,6 @@ mod oltp_env_branches_recut;
 mod oltp_env_branches_stale;
 mod oltp_provisioner;
 mod preagg_promote_nudge;
-mod queued_chat_run;
 mod revision_miss_not_from_disk;
 mod rollout_gates;
 mod run_routes_workspace_scope;

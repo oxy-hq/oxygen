@@ -10313,6 +10313,11 @@ dependencies = [
 name = "oxy-api-threads"
 version = "0.5.162"
 dependencies = [
+ "agentic-automation",
+ "agentic-connector",
+ "agentic-core",
+ "agentic-http",
+ "agentic-llm",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -10329,9 +10334,12 @@ dependencies = [
  "oxy-app-core",
  "oxy-auth",
  "oxy-cameras",
+ "oxy-compile",
  "oxy-compile-runtime",
+ "oxy-git",
  "oxy-oltp",
  "oxy-platform",
+ "oxy-previews",
  "oxy-server-authz",
  "oxy-shared",
  "oxy-test-utils",
@@ -10341,6 +10349,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-postgres",
  "tokio-util",

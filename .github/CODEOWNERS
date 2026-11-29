@@ -152,6 +152,12 @@ crates/route-catalog/                              @luong-komorebi @NTtanh
 crates/api-operating-graph/                        @luong-komorebi @NTtanh
 # Org chat moved into `oxy-api-threads` (2026-11-16), owners unchanged.
 crates/api-threads/src/chat/                       @luong-komorebi @NTtanh
+# The queued chat run's and memory merge's executors, up from
+# crates/workspace-runtime/ in depth E6 4/5 (2026-11-29), owners unchanged.
+crates/api-threads/src/chat_run.rs                 @luong-komorebi @NTtanh
+crates/api-threads/src/memory_merge.rs             @luong-komorebi @NTtanh
+crates/api-threads/tests/integration/queued_chat_run.rs  @luong-komorebi @NTtanh
+crates/api-threads/tests/integration/queued_chat_run/    @luong-komorebi @NTtanh
 crates/api-notifications/                          @luong-komorebi @NTtanh
 # The Slack bot and Slack delivery (the universal bot #2134, notifications that
 # reach the right person #3614), out of oxy-app since 2026-11-12 (was

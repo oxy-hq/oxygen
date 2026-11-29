@@ -33,6 +33,12 @@
 //! [`admin`] is the staff console's Explorer (cross-tenant thread and run
 //! search), riding `SurfaceSeams::admin` behind `PlatformExplorer` — moved out of
 //! `oxy-app`'s `admin::explorer` in the admin split.
+//!
+//! [`chat_run`] and [`memory_merge`] are the queue executors for a queued chat
+//! run and a served chat's memory merge, up from `oxy-workspace-runtime` in
+//! depth E6 (4/5). Each rebuilds the requester's context through that crate and
+//! drives the facade (`agentic_pipeline::queued_run`). They mount no routes:
+//! `oxy-server`'s `drivers::recovery` registers them on every driver.
 
 // The same headroom every surface crate takes (see
 // `crates/server/src/recursion_limit_guard.rs`): an async handler's future can
@@ -44,6 +50,8 @@ pub mod agent;
 pub mod artifacts;
 pub mod chart;
 pub mod chat;
+pub mod chat_run;
+pub mod memory_merge;
 pub mod result_files;
 pub mod thread;
 

@@ -103,9 +103,10 @@ pub trait FunctionRuntime: Send + Sync {
 
 /// The per-invocation project context a function runs against — warehouse
 /// connectors, workspace config, and the Airway seed. This seam owns the
-/// contract (the runtime consumes it); the production impl is `agentic_wiring::OxyProjectContext` (named
-/// outside the custom-apps boundary), so the runtime depends on the trait
-/// rather than on `agentic_wiring`. Injected at `ProjectFunctionHost`
+/// contract (the runtime consumes it); the production impl is
+/// `oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext`, a
+/// newtype over `OxyProjectContext` (depth E6), so the runtime depends on the
+/// trait rather than on the workspace runtime. Injected at `ProjectFunctionHost`
 /// construction, exactly like [`FunctionQueryExecutor`].
 ///
 /// `start_airway_seed` wraps `start_airway_run` so the pipeline's

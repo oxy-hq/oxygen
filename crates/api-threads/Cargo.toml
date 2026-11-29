@@ -25,6 +25,14 @@ oxy-server-authz = { workspace = true }
 oxy = { workspace = true }
 # Deleting a thread refuses while a run is live on it (`thread_has_live_run`).
 agentic-runtime = { workspace = true }
+# The queue executors (`chat_run`, `memory_merge`, up from
+# oxy-workspace-runtime in depth E6 4/5): the queued-run sequence and the
+# memory merge they drive (`queued_run`), and the task vocabulary
+# (`TaskAssignment`, `TaskSpec`, `TaskOutcome`).
+agentic-pipeline = { workspace = true }
+agentic-core = { workspace = true }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
 entity = { workspace = true }
 arrow = { workspace = true }
 axum = { workspace = true }
@@ -61,11 +69,19 @@ migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
-async-trait = { workspace = true }
 url = { workspace = true }
 tempfile = { workspace = true }
 oxy-test-utils = { workspace = true }    # the harness takes its Postgres from here
-agentic-pipeline = { workspace = true }
+# `queued_chat_run` (up from oxy-workspace-runtime's group in depth E6 4/5):
+# the agentic routes it drives, the fakes it builds a platform from, and
+# oxy-server's compile dispatcher, `#[path]`-included as the other groups do.
+agentic-automation = { workspace = true }
+agentic-connector = { workspace = true }
+agentic-http = { workspace = true }
+agentic-llm = { workspace = true }
+oxy-compile = { workspace = true }
+oxy-git = { workspace = true }
+oxy-previews = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }
 

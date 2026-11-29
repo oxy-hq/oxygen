@@ -458,7 +458,10 @@ impl FunctionQueryExecutor for DataPlaneQueryExecutor {
             workspace, user_id, project_id, role, &self.host,
         )
         .await
-        .map(|ctx| Arc::new(ctx) as Arc<dyn FunctionProjectContext>)
+        .map(|ctx| {
+            Arc::new(super::function_context::OxyFunctionContext::new(ctx))
+                as Arc<dyn FunctionProjectContext>
+        })
         .map_err(|_| ())
     }
 }

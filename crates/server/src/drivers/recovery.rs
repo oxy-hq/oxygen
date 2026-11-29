@@ -1309,12 +1309,10 @@ pub(super) fn build_custom_task_registry(
     // `tasks` below.)
     reg.register(
         agentic_pipeline::queued_run::CHAT_RUN_KIND,
-        Arc::new(
-            oxy_workspace_runtime::queued_analytics::chat::ChatRunExecutor {
-                db: db.clone(),
-                host: crate::runtime_host::runtime_host(),
-            },
-        ),
+        Arc::new(oxy_api_threads::chat_run::ChatRunExecutor {
+            db: db.clone(),
+            host: crate::runtime_host::runtime_host(),
+        }),
     );
     // Same shape as health eval: one executor instance, workspace context
     // rebuilt fresh per task from `workspace_id` in the payload. See
@@ -1330,12 +1328,10 @@ pub(super) fn build_custom_task_registry(
     // A served chat's memory merge, as the run's requester (same shape).
     reg.register(
         agentic_pipeline::queued_run::memory_merge::MEMORY_MERGE_KIND,
-        Arc::new(
-            oxy_workspace_runtime::memory_merge_executor::MemoryMergeExecutor {
-                db: db.clone(),
-                host: crate::runtime_host::runtime_host(),
-            },
-        ),
+        Arc::new(oxy_api_threads::memory_merge::MemoryMergeExecutor {
+            db: db.clone(),
+            host: crate::runtime_host::runtime_host(),
+        }),
     );
     // Workspace previews' four kinds (the change check, the TTL drop, the
     // transform compare, the Airway sample) are `oxy-api-previews`' since

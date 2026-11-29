@@ -21,6 +21,7 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
+use oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use uuid::Uuid;
@@ -212,7 +213,7 @@ impl Workspace {
     }
 
     pub(crate) fn ctx(&self) -> Arc<dyn FunctionProjectContext> {
-        self.project.clone() as Arc<dyn FunctionProjectContext>
+        Arc::new(OxyFunctionContext(self.project.clone())) as Arc<dyn FunctionProjectContext>
     }
 }
 

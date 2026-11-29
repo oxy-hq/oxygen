@@ -25,7 +25,6 @@ mod agent_lookup;
 mod compile_cooldown;
 mod context_documents;
 mod context_root;
-mod function_context;
 mod monitor_scan;
 mod preview_hold;
 mod project_context;

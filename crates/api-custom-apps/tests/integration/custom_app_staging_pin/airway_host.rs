@@ -17,6 +17,7 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
+use oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -59,7 +60,7 @@ pub(super) async fn host(
         ),
     ));
     into_arc(ProjectFunctionHost::new(
-        project as Arc<dyn FunctionProjectContext>,
+        Arc::new(OxyFunctionContext(project)) as Arc<dyn FunctionProjectContext>,
         Arc::new(NoQueries),
         db.clone(),
         vec![],

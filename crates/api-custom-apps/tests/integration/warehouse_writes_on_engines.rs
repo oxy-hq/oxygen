@@ -30,6 +30,7 @@ use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
 use oxy_api_custom_apps::custom_apps_functions::seam::{
     FunctionProjectContext, FunctionQueryExecutor,
 };
+use oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use serde_json::json;
 use uuid::Uuid;
@@ -206,6 +207,11 @@ async fn workspace(databases: &str, destinations: &[&str]) -> Workspace {
     workspace_with(databases, destinations, true).await
 }
 
+/// The project context as a function sees it (the data plane's newtype).
+fn function_ctx(project: &Arc<OxyProjectContext>) -> Arc<dyn FunctionProjectContext> {
+    Arc::new(OxyFunctionContext(project.clone()))
+}
+
 /// [`workspace`], choosing whether the destinations carry a
 /// `customerWarehouseWrites` reason.
 async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bool) -> Workspace {
@@ -224,7 +230,7 @@ async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bo
         ),
     ));
     let host = ProjectFunctionHost::new(
-        project.clone() as Arc<dyn FunctionProjectContext>,
+        function_ctx(&project),
         Arc::new(NoQueries),
         // Only a write that lands after the invocation ends touches it.
         sea_orm::DatabaseConnection::default(),

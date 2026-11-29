@@ -61,7 +61,11 @@ They never see `oxy::*` types.
   is the compile worker's: `OxyCompileDispatcher`, its factory and
   `OxyCompiledConfigReader` live in `crates/server/src/compile_dispatcher.rs`
   (depth E3), because they need `oxy-compile-runtime`, which this crate no
-  longer depends on. They reach this crate through `RuntimeHost`. Other crates may construct `OxyProjectContext`. Test doubles and
+  longer depends on. They reach this crate through `RuntimeHost`. A second
+  exception (depth E6 4/5): the custom-app function seam's impl,
+  `oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext`, a
+  newtype over `OxyProjectContext` that delegates to its `pub` methods; its
+  Airway seed drives the facade, which this crate is leaving. Other crates may construct `OxyProjectContext`. Test doubles and
   no-op stubs are fine anywhere. An example is the `NoThreadOwner` in
   `oxy-server`'s `route_declarations()`, which builds a router only to read
   its route roles.

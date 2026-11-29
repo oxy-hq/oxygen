@@ -101,6 +101,12 @@ mod sentry_filter_w7_pins_tests;
 #[cfg(test)]
 mod sentry_filter_w6b_pins_tests;
 
+// Sentry pins for depth E6 4/5's moves (the chat run's and memory merge's
+// executors up into `oxy-api-threads`, the function seam's impl into
+// `oxy-api-custom-apps`), kept out of the over-budget `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_e6_pins_tests;
+
 // Sentry pins for decompose R0's move (the router seams into `oxy-app-core`),
 // kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]

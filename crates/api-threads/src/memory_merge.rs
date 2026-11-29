@@ -5,6 +5,9 @@
 //! health-eval executors. Each task rebuilds the context its triggering run
 //! was requested in ([`requester_platform`]), so the merge reads the agent and
 //! its model key as that user, and the note owner is that user.
+//!
+//! Up from `oxy-workspace-runtime`'s `memory_merge_executor` in depth E6
+//! (4/5), beside the chat run's executor ([`crate::chat_run`]).
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_pipeline::queued_run::memory_merge::{
@@ -16,7 +19,8 @@ use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::queued_analytics::requester::requester_platform;
+use oxy_workspace_runtime::queued_analytics::requester::requester_platform;
+use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
 /// How long a merge waits before its context is tried again (the workspace
 /// is not compiled on this node yet, or a lookup failed), and for how long in
@@ -27,7 +31,7 @@ const MAX_WAIT_SECS: u64 = 30 * 60;
 pub struct MemoryMergeExecutor {
     pub db: DatabaseConnection,
     /// The host ports the requester's context is built with (depth E3).
-    pub host: crate::runtime_host::RuntimeHost,
+    pub host: RuntimeHost,
 }
 
 #[async_trait]
@@ -67,7 +71,7 @@ fn request_of(spec: &TaskSpec) -> Result<MemoryMergeRequest, String> {
 /// is gone ends the task with nothing done: there is no one to merge as.
 async fn merge(
     db: &DatabaseConnection,
-    host: &crate::runtime_host::RuntimeHost,
+    host: &RuntimeHost,
     request: &MemoryMergeRequest,
 ) -> TaskOutcome {
     let done = |answer: serde_json::Value| TaskOutcome::Done {

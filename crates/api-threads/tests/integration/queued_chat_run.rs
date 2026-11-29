@@ -15,7 +15,7 @@
 //! when the pod driving a chat is killed mid-run.
 //!
 //! Run with:
-//! `cargo nextest run -p oxy-workspace-runtime --test integration -E 'test(queued_chat_run)'`
+//! `cargo nextest run -p oxy-api-threads --test integration -E 'test(queued_chat_run)'`
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,8 +34,8 @@ use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::{CustomTaskRegistry, ExecutingTask, TaskExecutor};
 use entity::workspace_members::WorkspaceRole;
 use entity::{organizations, users, workspaces};
+use oxy_api_threads::chat_run::{ChatRunExecutor, prepare};
 use oxy_workspace_runtime::queued_analytics::caller::CallerRunResolver;
-use oxy_workspace_runtime::queued_analytics::chat::{ChatRunExecutor, prepare};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement,
 };
@@ -43,6 +43,11 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::common::{Schema, fresh_db};
+
+// The bare platform and thread lookup oxy-workspace-runtime's
+// `run_routes_workspace_scope` defines, copied here with this file (depth E6
+// 4/5): that group is not reachable from this one.
+mod fakes;
 
 const AGENT: &str = "sales";
 
@@ -503,7 +508,7 @@ async fn only_a_plain_chat_with_a_requester_is_started_on_the_queue() {
         None,
         "a preview's platform"
     );
-    let nobody = crate::run_routes_workspace_scope::Platform {
+    let nobody = fakes::Platform {
         workspace_id: f.workspace_id,
     };
     assert_eq!(plain.queueable(&nobody), None, "no requester, no queue");
@@ -638,7 +643,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
         agentic_http::new_agentic_state(
             tokio_util::sync::CancellationToken::new(),
             db.clone(),
-            Arc::new(crate::run_routes_workspace_scope::NoThreads),
+            Arc::new(fakes::NoThreads),
         )
         .with_queued_starts(true),
     );
@@ -755,7 +760,7 @@ async fn workflow_app(
         agentic_http::new_agentic_state(
             tokio_util::sync::CancellationToken::new(),
             f.db.clone(),
-            Arc::new(crate::run_routes_workspace_scope::NoThreads),
+            Arc::new(fakes::NoThreads),
         )
         .with_queued_starts(queued_starts),
     );
@@ -827,7 +832,7 @@ async fn only_a_workflow_started_for_a_requester_off_any_branch_is_queued() {
         AutomationAdmission::default().queueable(&PreviewOf(member)),
         None
     );
-    let nobody = crate::run_routes_workspace_scope::Platform {
+    let nobody = fakes::Platform {
         workspace_id: f.workspace_id,
     };
     assert_eq!(AutomationAdmission::default().queueable(&nobody), None);

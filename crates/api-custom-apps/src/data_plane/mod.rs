@@ -28,6 +28,7 @@
 //! lines reach the platform logs; the warehouse connector's own lines
 //! (`agentic_connector`) are still shaped in Sentry Logs.
 
+pub mod function_context;
 pub mod metric_tree;
 pub mod metric_tree_projection;
 pub mod query;
