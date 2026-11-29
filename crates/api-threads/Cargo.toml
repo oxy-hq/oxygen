@@ -46,6 +46,9 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `no_monitoring` (test-utils harness): the monitoring-port fake every test
+# AppState and RuntimeHost takes (depth E9d).
+oxy-airlayer-compat = { workspace = true }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
 # The shared harness installs the platform port (`ProcessPlatformDb::install`)

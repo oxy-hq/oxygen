@@ -57,6 +57,7 @@ pub async fn handle_interactivity(
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             app_state.compile_host.clone(),
             app_state.compile_dispatcher.clone(),
+            app_state.monitoring.clone(),
         ),
     };
     dispatch_interactivity(payload, preagg).await;

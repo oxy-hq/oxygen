@@ -12,6 +12,9 @@ airlayer = { workspace = true }
 async-trait = { workspace = true }   # `MetricTreeRunner`, `AnomalyStore`
 chrono = { workspace = true }        # `metric_tree_series`: the bucket dates and the timezone pad/trim
 lru = { workspace = true }
+# `monitoring`: the database the monitoring ports hand an anomaly store and a
+# scan over (depth E9d).
+sea-orm = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }    # `AnomalyRecord::filters`, the explain cache
 serde_yaml = { workspace = true }

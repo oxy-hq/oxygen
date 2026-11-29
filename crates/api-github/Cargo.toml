@@ -41,6 +41,9 @@ urlencoding = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `no_monitoring` (test-utils harness): the monitoring-port fake every test
+# AppState and RuntimeHost takes (depth E9d).
+oxy-airlayer-compat = { workspace = true }
 # `no_compiles`'s refusing `CompileDispatcher` (depth E3).
 async-trait = { workspace = true }
 # The compile dispatcher a test's `bare_app_state` takes (depth E3).

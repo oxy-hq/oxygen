@@ -278,6 +278,7 @@ mod tests {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ));
         for decl in workspace_route_roles() {
             let uri = decl
@@ -316,6 +317,7 @@ mod tests {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ));
         let id = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
         for path in [
@@ -360,3 +362,6 @@ mod tests {
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

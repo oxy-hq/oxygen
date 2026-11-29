@@ -59,6 +59,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                     host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                         deps.compile_host.clone(),
                         deps.compile_dispatcher.clone(),
+                        deps.monitoring.clone(),
                     ),
                 })
             },
@@ -77,6 +78,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                             deps.compile_host.clone(),
                             deps.compile_dispatcher.clone(),
+                            deps.monitoring.clone(),
                         ),
                     },
                 )
@@ -177,7 +179,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                     oxy_api_custom_apps::custom_apps_build_checks::ai::executor::BuildChecksAiExecutor {
                         db: deps.db.clone(),
                         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                            deps.compile_host.clone(), deps.compile_dispatcher.clone(),
+                            deps.compile_host.clone(), deps.compile_dispatcher.clone(), deps.monitoring.clone(),
                         ),
                     },
                 )

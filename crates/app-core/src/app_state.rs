@@ -71,6 +71,12 @@ pub struct AppState {
     /// workspace runtime with the compile ports.
     pub compile_dispatcher:
         std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,
+    /// The metric-monitoring ports (`oxy_airlayer_compat::MonitoringAdapters`):
+    /// the anomaly store and the scheduled scan a context built here hands out.
+    /// Required like the compile ports; the host wires
+    /// `oxy_metric_monitoring::OxyMonitoring`, and the API crates hand it to
+    /// the workspace runtime's `RuntimeHost` (depth E9d).
+    pub monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
 }
 
 /// The compile ports for an extractor that takes them from router state
@@ -106,6 +112,7 @@ pub fn bare_app_state(
     compile_dispatcher: std::sync::Arc<
         dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory,
     >,
+    monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
 ) -> AppState {
     AppState {
         enterprise: false,
@@ -121,12 +128,16 @@ pub fn bare_app_state(
         authz,
         compile_host,
         compile_dispatcher,
+        monitoring,
     }
 }
 
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;
 
 #[cfg(test)]
 mod tests {
@@ -157,6 +168,7 @@ mod tests {
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: no_compiles::factory(),
+            monitoring: no_monitoring::adapters(),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

@@ -53,6 +53,9 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `no_monitoring` (test-utils harness): the monitoring-port fake every test
+# AppState and RuntimeHost takes (depth E9d).
+oxy-airlayer-compat = { workspace = true }
 # The shared harness installs the platform port (`ProcessPlatformDb::install`)
 # per test database, as oxy-server does at boot.
 oxy-platform = { workspace = true }

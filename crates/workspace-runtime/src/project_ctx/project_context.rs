@@ -350,9 +350,7 @@ impl ProjectContext for OxyProjectContext {
             return None;
         }
         let db = self.db.clone()?;
-        Some(Arc::new(oxy_metric_monitoring::store::OxyAnomalyStore {
-            db,
-        }))
+        Some(self.host.monitoring().anomaly_store(db))
     }
 
     /// Off while holding writes: a scan persists anomalies.

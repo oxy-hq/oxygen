@@ -274,6 +274,7 @@ mod tests {
                         oxy_server_authz::enforcer(),
                         oxy_compile_runtime::reconcile::enqueue::compile_host(),
                         crate::no_compiles::factory(),
+                        crate::no_monitoring::adapters(),
                     ));
             for (j, set) in paths.iter().enumerate() {
                 let want = if i == j {
@@ -315,6 +316,7 @@ mod tests {
                 oxy_server_authz::enforcer(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
+                crate::no_monitoring::adapters(),
             ));
         for path in [
             "/billing",
@@ -349,6 +351,7 @@ mod tests {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ));
         for path in [
             "/orgs/not-a-uuid/billing",
@@ -415,6 +418,7 @@ mod tests {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ));
         assert_eq!(
             trace(&router, "/webhooks/stripe").await,
@@ -438,3 +442,6 @@ mod tests {
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

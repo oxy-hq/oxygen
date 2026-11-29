@@ -107,6 +107,7 @@ async fn a_queued_run_is_finished_by_a_driver_that_never_saw_the_request() {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));

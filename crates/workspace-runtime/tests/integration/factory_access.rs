@@ -214,6 +214,7 @@ fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_monitoring::adapters(),
     );
     inner
         .layer(middleware::from_fn_with_state(
@@ -222,6 +223,7 @@ fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+                    crate::no_monitoring::adapters(),
                 ),
             ),
             workspace_middleware,

@@ -152,6 +152,7 @@ async fn load_warehouse_zoo(root: &Path, database: &str, engine: Engine, zoo: &L
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     )
     .build_connector_for(database)

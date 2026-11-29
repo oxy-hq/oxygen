@@ -61,6 +61,7 @@ fn state(t: &Tenant) -> AppState {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
     }
 }
 

@@ -25,3 +25,5 @@ mod toast_webhook_compile_boundary;
 
 #[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[path = "../../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

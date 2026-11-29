@@ -56,8 +56,6 @@ oxy-git = { workspace = true }
 # `metric_tree_*`: the semantic engine, the layer and the metric-tree ops, and
 # the `MetricTreeRunner` and `AnomalyStore` ports it fills.
 oxy-airlayer-compat = { workspace = true }
-# `metric_tree_*`: the metric-tree series, scenario and projection domain.
-oxy-metric-monitoring = { workspace = true }
 oxy-observability = { workspace = true }
 # `resolver`: the read-only analyst connection a `type: oltp` database
 # translates to (`connector`).

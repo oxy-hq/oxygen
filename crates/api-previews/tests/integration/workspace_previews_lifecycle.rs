@@ -183,6 +183,7 @@ fn api(user: AuthenticatedUser) -> Router {
                 oxy_server_authz::enforcer(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+                crate::no_monitoring::adapters(),
             ),
             workspace_access_middleware,
         ));

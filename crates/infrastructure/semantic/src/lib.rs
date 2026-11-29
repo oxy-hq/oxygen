@@ -10,11 +10,18 @@
 //! `internal-docs/semantic-validation-standardization.md`.
 //!
 //! Pure infrastructure: depends on `airlayer`, `serde` and small utility
-//! crates only. No `oxy-*`, no `agentic-*`. Importable by any agentic domain,
-//! the host adapters, and the CLI alike. That is also why it holds the two
-//! driven ports written in airlayer's types, [`MetricTreeRunner`] and
-//! [`anomaly_store::AnomalyStore`]: platform crates implement and drive them
-//! without depending on `agentic-analytics`.
+//! crates only, plus `sea-orm` for one deliberate addition below. No `oxy-*`,
+//! no `agentic-*`. Importable by any agentic domain, the host adapters, and the
+//! CLI alike. That is also why it holds the two driven ports written in
+//! airlayer's types, [`MetricTreeRunner`] and [`anomaly_store::AnomalyStore`]:
+//! platform crates implement and drive them without depending on
+//! `agentic-analytics`.
+//!
+//! The deliberate addition (depth E9d): [`monitoring::MonitoringAdapters`],
+//! the port that hands out an anomaly store and runs a scheduled scan over a
+//! database. It sits beside the two ports it serves so `AppState` and the
+//! workspace runtime can name it without the metric-monitoring domain, which
+//! implements it; it is the reason this crate depends on `sea-orm`.
 //!
 //! It is also the **sole** crate in the workspace that may declare `airlayer`
 //! as a dependency. Everything oxy uses is re-exported below, so an airlayer
@@ -30,6 +37,7 @@ pub mod layer_cache;
 pub mod lever_conflicts;
 pub mod metric_tree_runner;
 pub mod metric_tree_series;
+pub mod monitoring;
 mod one_door_guard;
 mod params;
 pub mod predict_dialect;
@@ -39,6 +47,7 @@ pub use engine_cache::{EngineKey, LayerSource, SemanticEngineCache, dialect_fing
 pub use layer_cache::{LayerKey, SemanticLayerCache};
 pub use lever_conflicts::{LeverConflict, lever_conflicts, reject_lever_conflicts};
 pub use metric_tree_runner::{MetricTreeRunner, MetricTreeRunnerError, load_tree};
+pub use monitoring::MonitoringAdapters;
 pub use params::substitute_params;
 pub use predict_dialect::{predict_dialect, view_database};
 pub use rollup_liveness::live_rollups_or_decline;

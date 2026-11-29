@@ -204,6 +204,7 @@ fn airhouse_resolver(
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_monitoring::adapters(),
     );
     Arc::new(PreviewRunResolver::new(db.clone(), airhouse, &host))
 }

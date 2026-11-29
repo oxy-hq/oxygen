@@ -251,6 +251,7 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+            crate::no_monitoring::adapters(),
         ),
     };
     let started = executor

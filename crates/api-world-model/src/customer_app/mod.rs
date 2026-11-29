@@ -63,6 +63,7 @@ pub async fn enter_semantic_boundary(
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         state.compile_host.clone(),
         state.compile_dispatcher.clone(),
+        state.monitoring.clone(),
     );
     let boundary = open_semantic_boundary(app.gated(), &host).await?;
     Ok((app, boundary))

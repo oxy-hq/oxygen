@@ -512,6 +512,7 @@ async fn a_check_that_cannot_run_says_so_on_the_run_and_keeps_what_was_recorded(
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
+                crate::no_monitoring::adapters(),
             ),
         )
         .await

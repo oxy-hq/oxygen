@@ -51,6 +51,7 @@ fn replica(db: &DatabaseConnection) -> Router {
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
+        crate::no_monitoring::adapters(),
     );
     state.agentic_state = Some(Arc::new(agentic_http::new_agentic_state(
         CancellationToken::new(),
@@ -152,6 +153,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the handler's context builds"));
@@ -180,6 +182,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     );
     let driven = resolver
@@ -205,6 +208,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     )
     .platform_for(&root, tick.clone())
@@ -272,6 +276,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the live context builds"));
@@ -281,6 +286,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ))
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
@@ -306,6 +312,7 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     )
     .caller_platform(&root)
@@ -334,6 +341,7 @@ async fn a_run_with_no_recorded_caller_keeps_the_ticks_platform() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     )
     .platform_for(&root, tick.clone())
@@ -354,6 +362,7 @@ async fn a_caller_that_cannot_be_rebuilt_is_never_replaced_by_the_tick() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     );
 
@@ -428,6 +437,7 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     )
     .platform_for(&root, tick)

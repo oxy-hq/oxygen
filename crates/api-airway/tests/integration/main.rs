@@ -15,3 +15,5 @@ mod leases;
 
 #[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[path = "../../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

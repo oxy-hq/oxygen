@@ -19,6 +19,9 @@ pub use oxy_compile::CompileHost;
 use std::sync::Arc;
 
 use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFactory};
+/// Re-exported so a surface that builds a host names the monitoring port
+/// through the runtime.
+pub use oxy_airlayer_compat::MonitoringAdapters;
 
 /// What a [`crate::project_ctx::OxyProjectContext`] and the runtime's
 /// free-standing readers need from the host.
@@ -27,14 +30,29 @@ pub struct RuntimeHost {
     compile: CompileHost,
     /// What runs a `TaskSpec::Compile` a context drives (`compile_dispatcher()`).
     dispatcher: Arc<dyn CompileDispatcherFactory>,
+    /// The metric-monitoring ports: the anomaly store a context hands its
+    /// analytics tools, and the scheduled scan (`MonitorScanPort`). Depth E9d;
+    /// `oxy-metric-monitoring`'s `OxyMonitoring` in production.
+    monitoring: Arc<dyn MonitoringAdapters>,
 }
 
 impl RuntimeHost {
-    pub fn new(compile: CompileHost, dispatcher: Arc<dyn CompileDispatcherFactory>) -> Self {
+    pub fn new(
+        compile: CompileHost,
+        dispatcher: Arc<dyn CompileDispatcherFactory>,
+        monitoring: Arc<dyn MonitoringAdapters>,
+    ) -> Self {
         Self {
             compile,
             dispatcher,
+            monitoring,
         }
+    }
+
+    /// The metric-monitoring ports. Whether a context may use them (it holds
+    /// a database, it is not holding writes) is the context's decision.
+    pub fn monitoring(&self) -> &dyn MonitoringAdapters {
+        self.monitoring.as_ref()
     }
 
     /// The compile dispatcher over `db`, for a context that may compile.

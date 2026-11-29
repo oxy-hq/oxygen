@@ -16,6 +16,7 @@ async fn a_spec_of_another_kind_is_refused_before_any_read() {
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     };
     let refused = executor

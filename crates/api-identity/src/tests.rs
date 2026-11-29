@@ -42,6 +42,7 @@ async fn every_declared_path_is_mounted() {
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
+        crate::no_monitoring::adapters(),
     );
     let api = token_routes()
         .merge(session_routes())

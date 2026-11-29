@@ -281,6 +281,7 @@ pub(crate) async fn platform() -> (Arc<dyn PlatformContext>, tempfile::TempDir) 
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
+                crate::no_monitoring::adapters(),
             ),
         )),
         root,

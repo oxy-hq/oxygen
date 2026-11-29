@@ -128,3 +128,6 @@ mod workspace_repo_facts;
 /// (depth E3: it left this crate for the composition root).
 #[path = "../../../server/src/compile_dispatcher.rs"]
 mod compile_dispatcher;
+
+#[path = "../../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

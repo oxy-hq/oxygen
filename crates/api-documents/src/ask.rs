@@ -355,6 +355,7 @@ async fn answering_engine(
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         state.compile_host.clone(),
         state.compile_dispatcher.clone(),
+        state.monitoring.clone(),
     );
     match DocumentAgent::resolve(db, org_id, caller, &host).await {
         Some(agent) => Box::new(agent),

@@ -104,6 +104,7 @@ async fn tick_context(
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+        crate::no_monitoring::adapters(),
     );
     let preagg = PreaggCacheCtx::default();
     let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
@@ -218,6 +219,7 @@ async fn a_request_context_does_not_re_resolve() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+            crate::no_monitoring::adapters(),
         ),
     );
     promote_with_pipeline(&db, ws_id, dir.path(), r1).await;

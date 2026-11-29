@@ -310,6 +310,8 @@ mod warehouse_writes_on_engines;
 
 #[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[path = "../../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;
 
 /// The data-plane query executor the functions tests mount, over a test host
 /// that drives no compiles (depth E3: the executor takes its host as a field).
@@ -319,6 +321,7 @@ fn query_executor() -> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQ
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 no_compiles::factory(),
+                no_monitoring::adapters(),
             ),
         ),
     )

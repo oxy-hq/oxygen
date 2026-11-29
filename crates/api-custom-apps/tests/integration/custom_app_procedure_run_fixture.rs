@@ -167,6 +167,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         authz: oxy_server_authz::enforcer(),
         compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
     };
     Router::new()
         .route(START_ROUTE, post(start_automation_run))
@@ -257,6 +258,7 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
+                crate::no_monitoring::adapters(),
             ),
         )),
         root,
@@ -272,6 +274,7 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
             host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 crate::no_compiles::factory(),
+                crate::no_monitoring::adapters(),
             ),
         }),
     );

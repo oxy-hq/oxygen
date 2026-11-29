@@ -127,6 +127,7 @@ async fn every_workspace_route_is_mounted() {
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
+        crate::no_monitoring::adapters(),
     ));
     for uri in WORKSPACE_MOUNTED {
         assert_eq!(
@@ -224,6 +225,7 @@ async fn every_chat_route_is_mounted() {
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
+        crate::no_monitoring::adapters(),
     ));
     for uri in CHAT_MOUNTED {
         assert_eq!(

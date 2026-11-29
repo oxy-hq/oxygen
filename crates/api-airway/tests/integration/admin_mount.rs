@@ -52,6 +52,7 @@ fn admin_tree() -> Router {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ))
 }
 

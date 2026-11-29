@@ -78,6 +78,7 @@ pub fn tasks() -> Vec<TaskSeam> {
                 host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     deps.compile_host.clone(),
                     deps.compile_dispatcher.clone(),
+                    deps.monitoring.clone(),
                 ),
             })
         },
@@ -134,3 +135,6 @@ mod tests {
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

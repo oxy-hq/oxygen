@@ -123,6 +123,7 @@ fn workspace_tree() -> Router {
                 oxy_server_authz::enforcer(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 std::sync::Arc::new(oxy_server::compile_dispatcher::OxyCompileDispatcherFactory),
+                oxy_server::runtime_host::monitoring(),
             ),
             workspace_access_middleware,
         ))

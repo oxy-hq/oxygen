@@ -49,6 +49,7 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+            crate::no_monitoring::adapters(),
         ),
     )
     .platform_for(&run_row(&fx, &run_id).await, base_platform)
@@ -101,6 +102,7 @@ async fn a_preview_marked_root_without_a_registry_row_is_retired() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+            crate::no_monitoring::adapters(),
         ),
     );
     let marked = [

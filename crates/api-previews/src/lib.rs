@@ -209,6 +209,7 @@ pub fn tasks() -> Vec<TaskSeam> {
                     oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                         deps.compile_host.clone(),
                         deps.compile_dispatcher.clone(),
+                        deps.monitoring.clone(),
                     ),
                 ))
             },
@@ -332,6 +333,7 @@ mod tests {
             oxy_server_authz::enforcer(),
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ));
         for (uri, want) in [
             ("/compile/staging", StatusCode::METHOD_NOT_ALLOWED),
@@ -358,3 +360,6 @@ mod tests {
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

@@ -199,6 +199,7 @@ fn app(who: &Who) -> Router {
         oxy_server_authz::enforcer(),
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
+        crate::no_monitoring::adapters(),
     );
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
         middleware::from_fn_with_state(
@@ -207,6 +208,7 @@ fn app(who: &Who) -> Router {
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     crate::no_compiles::factory(),
+                    crate::no_monitoring::adapters(),
                 ),
             ),
             workspace_middleware,

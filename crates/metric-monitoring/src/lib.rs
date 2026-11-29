@@ -54,6 +54,7 @@ pub mod metric_tree_scenario;
 /// The bucketed time-series request, owned by `oxy-airlayer-compat` since depth
 /// E9a. Re-exported at its old path.
 pub use oxy_airlayer_compat::metric_tree_series;
+pub mod monitoring;
 pub mod notify;
 pub mod persist;
 pub mod preview;
@@ -77,6 +78,7 @@ pub use detect::{
 };
 pub use forecast::{DEFAULT_INTERVAL_LEVEL, ProjectError, ProjectInputs, ProjectedBucket, project};
 pub use gates::min_history_buckets;
+pub use monitoring::OxyMonitoring;
 pub use notify::NotifyConfig;
 pub use persist::{load_open_events, persist_scan, upsert_anomalies, upsert_coverage};
 pub use service::{

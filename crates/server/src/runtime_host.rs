@@ -18,10 +18,16 @@ pub fn compile_dispatcher()
     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory)
 }
 
-/// The workspace runtime's host ports, over [`compile_host`] and
-/// [`compile_dispatcher`].
+/// The metric-monitoring ports (depth E9d): `AppState::monitoring` and
+/// `TaskDeps` carry them, and every context's host holds them.
+pub fn monitoring() -> std::sync::Arc<dyn oxy_workspace_runtime::runtime_host::MonitoringAdapters> {
+    oxy_metric_monitoring::monitoring::adapters()
+}
+
+/// The workspace runtime's host ports, over [`compile_host`],
+/// [`compile_dispatcher`] and [`monitoring`].
 pub fn runtime_host() -> RuntimeHost {
-    RuntimeHost::new(compile_host(), compile_dispatcher())
+    RuntimeHost::new(compile_host(), compile_dispatcher(), monitoring())
 }
 
 /// The Slack integration's background work (`oxy_api_slack::boot`), with the

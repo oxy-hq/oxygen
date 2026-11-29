@@ -80,6 +80,7 @@ pub fn tasks() -> Vec<TaskSeam> {
                 host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     deps.compile_host.clone(),
                     deps.compile_dispatcher.clone(),
+                    deps.monitoring.clone(),
                 ),
                 // A served chat's rollups: an eval scores the answer a chat gives.
                 preagg: deps.preagg.clone(),
@@ -125,3 +126,6 @@ pub async fn run(
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;

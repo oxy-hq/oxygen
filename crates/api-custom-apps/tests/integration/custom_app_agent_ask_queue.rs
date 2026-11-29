@@ -107,6 +107,7 @@ fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     }
 }
@@ -165,6 +166,7 @@ async fn a_queued_ask_is_prepared_as_the_caller_who_asked() {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     )
     .await
@@ -453,6 +455,7 @@ fn caller_resolver(db: &DatabaseConnection) -> Arc<CallerRunResolver> {
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_compile_runtime::reconcile::enqueue::compile_host(),
         crate::no_compiles::factory(),
+        crate::no_monitoring::adapters(),
     );
     Arc::new(CallerRunResolver::new(
         db.clone(),

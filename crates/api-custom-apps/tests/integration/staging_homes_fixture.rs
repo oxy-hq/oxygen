@@ -48,6 +48,7 @@ pub(crate) async fn workspace(databases: &str) -> Workspace {
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
             crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
         ),
     ));
     Workspace {
