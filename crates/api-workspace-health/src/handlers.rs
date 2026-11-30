@@ -112,7 +112,7 @@ pub async fn trigger_workspace_health_eval(
             StatusCode::NOT_FOUND => error_body(status, "workspace_not_found", None),
             other => error_body(other, "scope_unreadable", None),
         })?;
-    let run_id = agentic_pipeline::scheduler::enqueue_health_eval(&db, workspace_id, params.smoke)
+    let run_id = agentic_runtime::schedules::enqueue_health_eval(&db, workspace_id, params.smoke)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e).into_response())?;
     Ok((StatusCode::ACCEPTED, Json(TriggerEvalResponse { run_id })).into_response())

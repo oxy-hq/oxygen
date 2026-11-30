@@ -59,7 +59,7 @@ pub(super) async fn run_solver(
     // a missing model/key fails fast before any judging, and the client is built
     // once and reused across pairs instead of per pair.
     let project_ctx = execution_context.project_ctx();
-    let judge = agentic_pipeline::prepare_one_shot(
+    let judge = agentic_ports::one_shot::prepare_one_shot(
         &*project_ctx,
         correctness_solver.model_ref.as_deref(),
         "eval-judge",

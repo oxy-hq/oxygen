@@ -270,6 +270,7 @@ impl EventHandler for EvalEventsHandler {
 pub type LocalWorkspace = (
     WorkspaceManager<WorkingCopy>,
     oxy_workspace_runtime::runtime_host::RuntimeHost,
+    crate::builders::Analytics,
 );
 
 pub async fn run_eval<P: AsRef<Path>, H: EventHandler + Send + 'static>(
@@ -320,11 +321,11 @@ pub async fn regrade_eval<P: AsRef<Path>, H: EventHandler + Send + 'static>(
 }
 
 async fn launch_eval<H: EventHandler + Send + 'static>(
-    (workspace_manager, host): LocalWorkspace,
+    (workspace_manager, host, analytics): LocalWorkspace,
     input: EvalInput,
     event_handler: H,
 ) -> Result<Vec<EvalResult>, OxyError> {
-    let result = EvalLauncher::new()
+    let result = EvalLauncher::new(analytics)
         .with_workspace(workspace_manager, host)
         .await?
         .launch(input, event_handler)

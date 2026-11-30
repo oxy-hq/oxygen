@@ -21,20 +21,27 @@
 
 use std::sync::Arc;
 
-use agentic_pipeline::HeadlessError;
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::drivers::{HeadlessMode, HeadlessRequest};
+use agentic_ports::errors::HeadlessError;
+use agentic_ports::platform::PlatformContext;
 
 use super::ProbeFailure;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 pub(crate) async fn ask(
+    analytics: &super::super::Analytics,
     ctx: &Arc<OxyProjectContext>,
     agent_ref: &str,
     prompt: &str,
 ) -> Result<(), ProbeFailure> {
     let platform: Arc<dyn PlatformContext> = ctx.clone();
-    agentic_pipeline::run_agentic_eval(platform, agent_ref, prompt.to_string())
-        .await
+    let request = HeadlessRequest {
+        platform,
+        agent_ref: agent_ref.to_string(),
+        prompt: prompt.to_string(),
+        mode: HeadlessMode::Eval,
+    };
+    (analytics.headless(request).await)
         .map(|_| ())
         .map_err(|e| failure(agent_ref, e))
 }

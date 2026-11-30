@@ -43,7 +43,8 @@ use std::sync::Arc;
 
 use agentic_analytics::{AnalyticsEvent, ChartConfig, QuerySource};
 use agentic_core::events::Event;
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::drivers::{AnalyticsRuns, EventRow, HeadlessMode, HeadlessRequest};
+use agentic_ports::platform::PlatformContext;
 use oxy::exec_types::event::ArtifactKind;
 use oxy::types::{AnswerContent, AnswerStream, ArtifactValue, ExecuteSQL, SemanticQuery};
 use oxy_shared::errors::OxyError;
@@ -52,6 +53,13 @@ use uuid::Uuid;
 
 use super::result_chart::ResultChart;
 use crate::chart_render;
+
+/// What the bridge runs on: the run's platform and the analytics driver port
+/// that runs the agent headlessly.
+pub struct BridgeTarget {
+    pub platform: Arc<dyn PlatformContext>,
+    pub analytics: Arc<dyn AnalyticsRuns>,
+}
 
 /// Run the agentic agent `agent_ref` names with `question`, translating
 /// the agent's event stream into `AnswerStream` items written to
@@ -62,32 +70,37 @@ use crate::chart_render;
 /// `answer_tx` is closed once the run finishes so the consumer's loop
 /// terminates.
 pub async fn run_with_renderer(
-    platform: Arc<dyn PlatformContext>,
+    target: BridgeTarget,
     agent_ref: &str,
     question: &str,
     workspace_id: Uuid,
     answer_tx: mpsc::Sender<AnswerStream>,
 ) -> Result<String, OxyError> {
-    let (event_tx, mut event_rx) = mpsc::channel::<Event<AnalyticsEvent>>(256);
+    // The port streams each event as its `(event_type, payload)` row; the
+    // translator reads it back as the analytics event it was.
+    let (event_tx, mut event_rx) = mpsc::channel::<EventRow>(256);
 
     // Translator: read agentic events, push AnswerStream items into the
     // renderer channel. Lives as long as the pipeline runs.
     let translator_tx = answer_tx.clone();
     let translator = tokio::spawn(async move {
         let state = TranslatorState::new(workspace_id);
-        while let Some(event) = event_rx.recv().await {
-            state.handle(event, &translator_tx).await;
+        let mut noticed = false;
+        while let Some(row) = event_rx.recv().await {
+            state.handle_row(row, &translator_tx, &mut noticed).await;
         }
     });
 
-    let pipeline_result = agentic_pipeline::run_agentic_streaming(
-        platform,
-        agent_ref,
-        question.to_string(),
-        event_tx,
-    )
-    .await
-    .map_err(OxyError::RuntimeError);
+    let request = HeadlessRequest {
+        platform: target.platform,
+        agent_ref: agent_ref.to_string(),
+        prompt: question.to_string(),
+        mode: HeadlessMode::Stream(event_tx),
+    };
+    // `Stream`'s error is `HeadlessError::Run`, whose text is the string
+    // `run_agentic_streaming` returned.
+    let pipeline_result = (target.analytics.headless(request).await)
+        .map_err(|e| OxyError::RuntimeError(e.to_string()));
 
     // Pipeline finished; the translator's `event_rx` will close as
     // `event_tx` drops out of scope. Wait for it to finish draining so
@@ -117,6 +130,32 @@ struct TranslatorState {
 impl TranslatorState {
     fn new(workspace_id: Uuid) -> Self {
         Self { workspace_id }
+    }
+
+    /// Read one event row back and [`Self::handle`] it. A row that does not
+    /// read back is an artifact this thread cannot show: it is reported the
+    /// way a chart that could not be drawn is, as a body breadcrumb pointing at
+    /// Oxygen ([`send_unshown_breadcrumb`], once per run, `noticed`), and the
+    /// answer keeps flowing. Logged by its type only: a decode error can quote
+    /// the payload.
+    async fn handle_row(
+        &self,
+        (event_type, payload): EventRow,
+        tx: &mpsc::Sender<AnswerStream>,
+        noticed: &mut bool,
+    ) {
+        match Event::<AnalyticsEvent>::from_row(&event_type, &payload) {
+            Ok(event) => self.handle(event, tx).await,
+            Err(_) => {
+                tracing::warn!(
+                    %event_type,
+                    "agentic_bridge: an event row did not read back; leaving a breadcrumb"
+                );
+                if !std::mem::replace(noticed, true) {
+                    send_unshown_breadcrumb(tx).await;
+                }
+            }
+        }
     }
 
     async fn handle(&self, event: Event<AnalyticsEvent>, tx: &mpsc::Sender<AnswerStream>) {
@@ -344,6 +383,17 @@ impl TranslatorState {
     }
 }
 
+/// The body line a run leaves when part of its answer could not be read back
+/// here ([`TranslatorState::handle_row`]).
+async fn send_unshown_breadcrumb(tx: &mpsc::Sender<AnswerStream>) {
+    let _ = tx
+        .send(make_stream(AnswerContent::Text {
+            content: "\n\n⚠️ Part of this answer could not be shown here — view it in Oxygen\n"
+                .to_string(),
+        }))
+        .await;
+}
+
 /// The body line a chart that could not be drawn leaves behind.
 async fn send_breadcrumb(tx: &mpsc::Sender<AnswerStream>, title: &str) {
     let _ = tx
@@ -508,6 +558,35 @@ mod chart_translator_tests;
 #[cfg(test)]
 mod translator_tests {
     use super::*;
+
+    /// A row that does not read back leaves one breadcrumb, however many such
+    /// rows the run has, and the rows around it still translate.
+    #[tokio::test]
+    async fn an_undecodable_row_leaves_one_breadcrumb_and_the_answer_flows() {
+        let state = TranslatorState::new(Uuid::new_v4());
+        let (tx, mut rx) = mpsc::channel(16);
+        let mut noticed = false;
+        let bad = || ("no_such_event".to_string(), serde_json::json!({ "x": 1 }));
+        state.handle_row(bad(), &tx, &mut noticed).await;
+        state.handle_row(bad(), &tx, &mut noticed).await;
+        let good = Event::<AnalyticsEvent>::Domain(AnalyticsEvent::SemanticShortcutResolved {
+            sql: "select 1".into(),
+        })
+        .serialize();
+        state.handle_row(good, &tx, &mut noticed).await;
+        drop(tx);
+        let items = collect(&mut rx);
+        let breadcrumbs = items
+            .iter()
+            .filter(|i| matches!(&i.content, AnswerContent::Text { content } if content.contains("view it in Oxygen")))
+            .count();
+        assert_eq!(breadcrumbs, 1, "one breadcrumb for the run");
+        assert!(
+            items.len() > 1,
+            "the decodable row still translated: {} items",
+            items.len()
+        );
+    }
 
     fn collect(rx: &mut mpsc::Receiver<AnswerStream>) -> Vec<AnswerStream> {
         let mut out = Vec::new();

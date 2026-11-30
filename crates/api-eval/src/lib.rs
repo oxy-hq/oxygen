@@ -37,12 +37,9 @@ pub mod runs;
 mod service;
 mod test_command;
 
-use std::sync::Arc;
-
 use axum::Router;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;
-use oxy_app_core::seams::TaskSeam;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The workspace seam's share, merged inside `/api/{workspace_id}`: the eval
@@ -70,28 +67,11 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 const WORKSPACE_ROUTE_ROLES: &[RouteRoleDecl] =
     &[fleet("/evals/runs"), fleet("/evals/runs/{run_id}")];
 
-/// The task kind this surface queues and runs: one eval run.
-pub fn tasks() -> Vec<TaskSeam> {
-    vec![TaskSeam {
-        kind: runs::executor::EVAL_RUN_KIND,
-        build: |deps| {
-            Arc::new(runs::executor::EvalRunExecutor {
-                db: deps.db.clone(),
-                host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                    deps.compile_host.clone(),
-                    deps.compile_dispatcher.clone(),
-                    deps.monitoring.clone(),
-                    deps.compiled_revisions.clone(),
-                    oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                ),
-                // A served chat's rollups: an eval scores the answer a chat gives.
-                preagg: deps.preagg.clone(),
-            })
-        },
-    }]
-}
+// The task kind this surface queues and runs (one eval run,
+// `runs::executor::EVAL_RUN_KIND`) is registered by `oxy-server`'s
+// `build_custom_task_registry` itself since depth agentic-4 B2, not handed in as
+// a `TaskSeam`: `runs::executor::EvalRunExecutor` needs the analytics driver
+// port, which a seam cannot carry (`TaskDeps` is `oxy-app-core`'s).
 
 // `oxy dev test`: flattened into `oxy-server`'s `dev` group, registered only
 // with its `dev-tools` feature (dev tooling; deployments use `oxyc evals`).
@@ -114,14 +94,17 @@ pub enum Command {
 /// `oxy-app`'s dispatcher, which prints it and exits 1.
 ///
 /// `host` is the host ports the eval's project contexts carry: `oxy-server`'s.
+/// `analytics` runs the eval's agents: `oxy-server`'s detached driver ports,
+/// since `oxy dev test` has no `AgenticState` (depth agentic-4, B2).
 pub async fn run(
     command: Command,
     host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    analytics: builders::Analytics,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match command {
         Command::Test(test_args) => {
             oxy_telemetry::sentry_config::add_operation_context("test", test_args.file.as_deref());
-            test_command::handle_test_command(test_args, host).await?;
+            test_command::handle_test_command(test_args, host, analytics).await?;
         }
     }
     Ok(())

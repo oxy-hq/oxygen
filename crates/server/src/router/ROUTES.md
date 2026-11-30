@@ -50,6 +50,14 @@ depends on them. Its GitHub App webhook receiver (`POST /webhooks/github`) left
 `public.rs` on 2026-11-15 for the same crate, merged beside the public tree
 through `SurfaceSeams::public` (role in its `public_route_roles()`).
 
+A surface whose handlers start or read agentic runs (`oxy-api-documents`'
+`/documents/ask`, Slack's webhooks) hands its router in as a **builder** instead,
+`fn(&AgenticDrivers) -> Router` in `oxy-server`'s `driver_seams` (depth
+agentic-4 B2): the router assembly calls it once the agentic driver ports
+exist and merges the result into the same `api` / `public` seam, so the path,
+the middleware order and the role declaration (still in `SurfaceSeams`) are
+unchanged. The handler takes the port in a closure, never an `Extension`.
+
 Likewise the IDE's World Model Graph (`/semantic/world-model*`) and peer cohorts
 (`/semantic/cohort`) are absent from the workspace tree below: they live in
 `oxy-api-world-model` (`workspace_routes()`, roles in `workspace_route_roles()`)

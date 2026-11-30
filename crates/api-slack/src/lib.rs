@@ -68,13 +68,20 @@ const FLEET: RouteRole = RouteRole::FleetOk;
 
 /// The unauthenticated half: Slack's webhooks, the OAuth callback and the
 /// account-link landing page.
-pub fn public_routes() -> Router<AppState> {
+pub fn public_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
     Router::new()
         .route("/slack/oauth/callback", get(oauth::callback::callback))
-        .route("/slack/events", post(webhooks::events::handle_events_route))
+        .route(
+            "/slack/events",
+            post(webhooks::events::handle_events_route_with(
+                drivers.analytics.clone(),
+            )),
+        )
         .route(
             "/slack/interactivity",
-            post(webhooks::interactivity::handle_interactivity),
+            post(webhooks::interactivity::handle_interactivity_with(
+                drivers.analytics.clone(),
+            )),
         )
         .route("/slack/link", get(linking::landing::landing))
         .route("/slack/link/confirm", post(linking::landing::confirm))

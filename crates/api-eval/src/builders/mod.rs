@@ -56,6 +56,9 @@ pub(super) struct EvalRun {
     project: Option<Arc<OxyProjectContext>>,
     /// The host ports a context built from `workspace` carries.
     host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What runs the eval's agents and merges its notes: the analytics driver
+    /// port (depth agentic-4, B2), handed to [`EvalLauncher::new`].
+    analytics: Analytics,
     pub source: Source,
     pub renderer: Renderer,
     writer: Sender<Event>,
@@ -67,6 +70,7 @@ impl EvalRun {
             workspace: self.workspace.clone(),
             project: self.project.clone(),
             host: self.host.clone(),
+            analytics: self.analytics.clone(),
             source: Source {
                 parent_id: Some(self.source.id.clone()),
                 id: source_id,
@@ -84,6 +88,11 @@ impl EvalRun {
             Some(ctx) => ctx.clone(),
             None => Arc::new(OxyProjectContext::new(self.workspace.clone(), &self.host)),
         }
+    }
+
+    /// The analytics driver port the eval's agents run on.
+    pub fn analytics(&self) -> &Analytics {
+        &self.analytics
     }
 
     /// Whether a target ref may be checked against a working copy on this
@@ -108,21 +117,21 @@ impl EvalRun {
     }
 }
 
+/// The analytics driver port an eval runs its agents on.
+pub type Analytics = std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>;
+
 pub struct EvalLauncher {
     eval_run: Option<EvalRun>,
+    analytics: Analytics,
     buf_writer: BufWriter,
 }
 
-impl Default for EvalLauncher {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl EvalLauncher {
-    pub fn new() -> Self {
+    /// A launcher whose eval runs its agents on `analytics`.
+    pub fn new(analytics: Analytics) -> Self {
         Self {
             eval_run: None,
+            analytics,
             buf_writer: BufWriter::new(),
         }
     }
@@ -138,6 +147,7 @@ impl EvalLauncher {
             workspace,
             project: None,
             host,
+            analytics: self.analytics.clone(),
             source: Source {
                 parent_id: None,
                 id: "eval".to_string(),
@@ -155,6 +165,7 @@ impl EvalLauncher {
         self.eval_run = Some(EvalRun {
             workspace: project.workspace_manager().clone(),
             host: project.runtime_host().clone(),
+            analytics: self.analytics.clone(),
             project: Some(project),
             source: Source {
                 parent_id: None,

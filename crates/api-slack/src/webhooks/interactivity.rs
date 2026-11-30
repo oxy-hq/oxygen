@@ -10,7 +10,28 @@ use axum::response::IntoResponse;
 use chrono::Utc;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 
+// The `POST /slack/interactivity` handler over `analytics`, the driver port
+// `oxy-server` hands `crate::public_routes` (depth agentic-4, B2): a closure,
+// not an `Extension`. The body is `handle_interactivity`.
+pub fn handle_interactivity_with(
+    analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
+) -> impl Fn(HeaderMap, State<oxy_app_core::AppState>, Bytes) -> crate::webhooks::events::WebhookFuture
++ Clone
++ Send
++ Sync
++ 'static {
+    move |headers, state, body| {
+        let analytics = analytics.clone();
+        Box::pin(async move {
+            handle_interactivity(analytics, headers, state, body)
+                .await
+                .into_response()
+        })
+    }
+}
+
 pub async fn handle_interactivity(
+    analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
     headers: HeaderMap,
     State(app_state): State<oxy_app_core::AppState>,
     body: Bytes,
@@ -63,6 +84,7 @@ pub async fn handle_interactivity(
                 .airhouse_pool
                 .ceiling(),
         ),
+        analytics,
     };
     dispatch_interactivity(payload, preagg).await;
     (StatusCode::OK, "").into_response()

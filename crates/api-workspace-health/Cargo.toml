@@ -24,7 +24,7 @@ oxy-shared = { workspace = true }
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }     # the task executor
-agentic-pipeline = { workspace = true }    # the eval enqueue, platform/project contexts
+agentic-ports = { workspace = true }       # the agent probe's headless driver port, platform/project contexts
 agentic-analytics = { workspace = true }   # the measure runner a semantic operand runs on
 
 async-trait = { workspace = true }
@@ -61,6 +61,9 @@ oxy-oltp = { workspace = true }
 tempfile = { workspace = true }
 url = { workspace = true }
 oxy-test-utils = { workspace = true }      # the in-source DB harness; the harness takes its Postgres from here
+# The harness runs the domains' migrators (`agentic_pipeline::*Migrator`), and
+# the executor's tests hand it the detached driver ports (depth agentic-4, B2).
+agentic-pipeline = { workspace = true }
 
 [lints]
 workspace = true

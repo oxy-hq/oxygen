@@ -258,9 +258,9 @@ pub async fn start_server_and_web_app(
     // read it without threading it through every call.
     oxy_shared::serve_mode::set_process_mode(mode);
 
-    if matches!(mode, ServeMode::Cloud) {
-        crate::runtime_host::start_slack_background();
-    }
+    // Slack's background work (Socket Mode, the stale-row sweep) starts with
+    // the other surface jobs, once the driver ports exist
+    // (`serve_background::ServeBoot::start_surface_jobs`, depth agentic-4 B2).
 
     let shutdown_token = CancellationToken::new();
     let startup_cwd = std::env::current_dir().map_err(|e| {

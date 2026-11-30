@@ -27,6 +27,11 @@
 //! and would do it silently. That is why [`super::search::Turn`] carries ids
 //! and prose but never bodies.
 
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use agentic_ports::drivers::AnalyticsRuns;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -128,12 +133,30 @@ pub struct AskResponse {
     pub sources: Vec<DocumentSummary>,
 }
 
+/// What [`ask_with`]'s handler returns: [`ask`]'s future, boxed.
+type AskFuture = Pin<Box<dyn Future<Output = Result<Json<AskResponse>, StatusCode>> + Send>>;
+
 /// `POST /api/documents/ask`
 ///
 /// Served by the fleet like every document route: [`DocumentAgent`] resolves
 /// its agent from the workspace's compiled revision, so any replica answers.
+// The handler over `analytics`, the driver port `oxy-server` hands
+// `crate::routes` (depth agentic-4, B2): a closure, not an `Extension`, so a
+// route mounted without the port does not compile. The body is [`ask`].
+pub fn ask_with(
+    analytics: Arc<dyn AnalyticsRuns>,
+) -> impl Fn(State<AppState>, AuthenticatedUserExtractor, Json<AskRequest>) -> AskFuture
++ Clone
++ Send
++ Sync
++ 'static {
+    move |state, user, body| Box::pin(ask(analytics.clone(), state, user, body))
+}
+
+/// [`ask_with`]'s body, over `analytics`.
 #[instrument(skip_all, fields(org = %req.org_id, session = ?req.session_id))]
 pub async fn ask(
+    analytics: Arc<dyn AnalyticsRuns>,
     State(app_state): State<AppState>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(req): Json<AskRequest>,
@@ -179,7 +202,7 @@ pub async fn ask(
             .collect(),
     };
 
-    let engine = answering_engine(&db, req.org_id, user.id, &app_state).await;
+    let engine = answering_engine(&db, req.org_id, user.id, &app_state, analytics).await;
     let (rows, answer) = retrieve_and_answer(
         &db,
         engine.as_ref(),
@@ -351,6 +374,7 @@ async fn answering_engine(
     org_id: Uuid,
     caller: Uuid,
     state: &AppState,
+    analytics: Arc<dyn AnalyticsRuns>,
 ) -> Box<dyn DocumentSearch> {
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         state.compile_host.clone(),
@@ -361,7 +385,7 @@ async fn answering_engine(
             .airhouse_pool
             .ceiling(),
     );
-    match DocumentAgent::resolve(db, org_id, caller, &host).await {
+    match DocumentAgent::resolve(db, org_id, caller, &host, analytics).await {
         Some(agent) => Box::new(agent),
         None => Box::new(PostgresSearch),
     }

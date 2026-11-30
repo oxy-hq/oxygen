@@ -1,0 +1,59 @@
+//! The surfaces whose routes need the driver ports (depth agentic-4, B2).
+//!
+//! `SurfaceSeams` (`oxy-app-core`) carries routers the composition builds in
+//! `main`, before any `AgenticState` exists, and app-core may not name
+//! `agentic-ports`. So a surface whose handlers start or read agentic runs
+//! hands this root a **builder** instead: `fn(&AgenticDrivers) -> Router`, here,
+//! and the router assembly (`router::entry`) calls it once the drivers exist,
+//! merging the result into the same seam the router used to arrive on. Path,
+//! middleware order and the route's pod declaration (`route_roles()`, still in
+//! `SurfaceSeams`) are unchanged: only when the router is built moves.
+//!
+//! A builder takes the drivers by reference and hands each handler the port it
+//! needs by value, in a closure (`ask::ask_with`): never an `Extension`, so a
+//! route mounted without the port does not compile.
+
+use agentic_ports::drivers::AgenticDrivers;
+
+use crate::router::AppState;
+
+/// A surface's router, built over the driver ports.
+pub type DriverRoutes = fn(&AgenticDrivers) -> axum::Router<AppState>;
+
+/// The builders, by the seam their router merges into.
+pub struct DriverSeams {
+    /// Merged with `SurfaceSeams::api`, at the protected-tree root.
+    pub api: &'static [DriverRoutes],
+    /// Merged with `SurfaceSeams::public`, beside the public tree.
+    pub public: &'static [DriverRoutes],
+}
+
+/// The surfaces that need the drivers. A surface joins here, not in
+/// `surface_seams()`, in the PR that moves it onto the ports.
+pub const DRIVER_SEAMS: DriverSeams = DriverSeams {
+    // `/documents/ask` answers through `AnalyticsRuns::headless`.
+    api: &[oxy_api_documents::routes],
+    // Slack's webhooks start agent runs.
+    public: &[oxy_api_slack::public_routes],
+};
+
+/// [`DRIVER_SEAMS`]' routers, built.
+pub struct DriverRouters {
+    pub api: axum::Router<AppState>,
+    pub public: axum::Router<AppState>,
+}
+
+impl DriverSeams {
+    /// Every builder, over `drivers`, merged per seam.
+    pub fn build(&self, drivers: &AgenticDrivers) -> DriverRouters {
+        let merged = |builders: &[DriverRoutes]| {
+            builders.iter().fold(axum::Router::new(), |router, build| {
+                router.merge(build(drivers))
+            })
+        };
+        DriverRouters {
+            api: merged(self.api),
+            public: merged(self.public),
+        }
+    }
+}

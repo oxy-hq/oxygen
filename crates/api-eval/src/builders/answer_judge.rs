@@ -35,9 +35,9 @@ pub(super) trait AnswerJudge: Send + Sync {
 }
 
 #[async_trait]
-impl AnswerJudge for agentic_pipeline::OneShotCompleter {
+impl AnswerJudge for agentic_ports::one_shot::OneShotCompleter {
     async fn complete(&self, system: &str, user: &str) -> Result<String, String> {
-        agentic_pipeline::OneShotCompleter::complete(self, system, user).await
+        agentic_ports::one_shot::OneShotCompleter::complete(self, system, user).await
     }
 }
 

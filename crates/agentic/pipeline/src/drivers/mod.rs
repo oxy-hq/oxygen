@@ -57,6 +57,21 @@ impl PipelineDrivers {
         }
     }
 
+    /// The four ports for a process or test with no `AgenticState`: a
+    /// disconnected database, a runtime state of their own and no task router.
+    ///
+    /// For the callers that use only the headless runs and `merge_eval_notes`,
+    /// which read none of the three: `oxy dev test` and tests that build a
+    /// surface without running a stack. Anything that reads the database fails
+    /// with its `DbErr`; nothing here fails silently.
+    pub fn detached() -> AgenticDrivers {
+        Self::agentic_drivers(PipelineDeps {
+            db: DatabaseConnection::default(),
+            runtime: Arc::new(RuntimeState::new()),
+            router: Arc::new(agentic_runtime::router::NoopTaskRouter),
+        })
+    }
+
     fn db(&self) -> &DatabaseConnection {
         &self.deps.db
     }

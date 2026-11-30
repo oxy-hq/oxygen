@@ -23,13 +23,10 @@
 // The live runners' futures nest deep enough to need it, as `oxy-app`'s do.
 #![recursion_limit = "256"]
 
-use std::sync::Arc;
-
 use axum::Router;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;
 use oxy_app_core::seams::AdminSection;
-use oxy_app_core::seams::TaskSeam;
 use oxy_workspace_health::eval_pass::EvalRunners;
 use sea_orm::DatabaseConnection;
 
@@ -68,26 +65,11 @@ pub fn admin_routes() -> Router<AppState> {
         )
 }
 
-/// The task kinds this surface runs: one workspace's health eval.
-pub fn tasks() -> Vec<TaskSeam> {
-    vec![TaskSeam {
-        kind: executor::HEALTH_EVAL_KIND,
-        build: |deps| {
-            Arc::new(executor::HealthEvalTaskExecutor {
-                db: deps.db.clone(),
-                host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                    deps.compile_host.clone(),
-                    deps.compile_dispatcher.clone(),
-                    deps.monitoring.clone(),
-                    deps.compiled_revisions.clone(),
-                    oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                ),
-            })
-        },
-    }]
-}
+// The task kind this surface runs (one workspace's health eval) is registered
+// by `oxy-server`'s `build_custom_task_registry` itself since depth agentic-4
+// B2, not handed in as a `TaskSeam`: its executor
+// (`executor::HealthEvalTaskExecutor`) needs the analytics driver port, which a
+// seam cannot carry (`TaskDeps` is `oxy-app-core`'s and names no port).
 
 /// One workspace's eval with the live runners: the domain's
 /// [`oxy_workspace_health::eval_pass::run_eval_pass_single`], handed the
@@ -97,11 +79,12 @@ pub async fn run_eval_pass_single(
     workspace_id: uuid::Uuid,
     force_smoke: bool,
     host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    analytics: smoke::Analytics,
 ) -> Result<String, String> {
     let now = chrono::Utc::now();
     let reconcile =
         reconcile_runner::LiveReconcileRunner::from_env(now).with_db(db.clone(), host.clone());
-    let smoke = smoke::LiveSmokeRunner::from_env().with_db(db.clone(), host.clone());
+    let smoke = smoke::LiveSmokeRunner::from_env().with_db(db.clone(), host.clone(), analytics);
     let runners = EvalRunners {
         reconcile: &reconcile,
         smoke: &smoke,
@@ -126,13 +109,15 @@ mod test_support {
 
 #[cfg(test)]
 mod tests {
-    /// The kind string is the persisted task-queue contract, and `oxy-app`
-    /// requires it by string (`HEALTH_TASK_KINDS`), since it cannot name this
-    /// crate's constant.
+    /// The kind string is the persisted task-queue contract, and `oxy-app-core`
+    /// names it by string (`HEALTH_TASK_KINDS`), since it cannot name this
+    /// crate's constant. `oxy-server` registers the executor under it.
     #[test]
-    fn the_task_kind_is_the_one_oxy_app_requires() {
-        let kinds: Vec<&str> = super::tasks().iter().map(|t| t.kind).collect();
-        assert_eq!(kinds, oxy_app_core::seams::HEALTH_TASK_KINDS);
+    fn the_task_kind_is_the_one_oxy_app_core_names() {
+        assert_eq!(
+            [super::executor::HEALTH_EVAL_KIND],
+            oxy_app_core::seams::HEALTH_TASK_KINDS
+        );
     }
 }
 

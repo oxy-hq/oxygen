@@ -25,6 +25,7 @@ pub mod admin;
 pub mod agentic_surface;
 mod app_platform;
 pub mod auth_provider_check;
+pub mod driver_seams;
 // Which build this process is (the image tag, and what `build.rs` stamps): up
 // from `oxy-app`'s `server::build_identity` in decompose BID (2026-11-25).
 // Outside `core_routes/` on purpose: `oxy-route-catalog`'s build script watches
@@ -124,7 +125,7 @@ fn api_seam_routes() -> SeamRouter {
                 .layer(axum::Extension(custom_apps_seams::app_lifecycle())),
         )
         .merge(oxy_api_tenancy::onboarding::routes())
-        .merge(oxy_api_documents::routes())
+        // `oxy-api-documents` needs the driver ports: `driver_seams`.
         .merge(oxy_api_frontline::routes())
         .merge(oxy_api_identity::routes())
         .merge(oxy_api_operating_graph::routes())
@@ -163,7 +164,7 @@ fn public_seam_routes() -> SeamRouter {
         .merge(oxy_api_frontline::public_routes())
         .merge(oxy_api_identity::public_routes())
         .merge(oxy_api_custom_apps::public_routes())
-        .merge(oxy_api_slack::public_routes())
+        // Slack's webhooks need the driver ports: `driver_seams`.
         .merge(oxy_api_world_model::public_routes())
         .merge(oxy_api_github::public_routes())
         // Stripe's webhook (`POST /webhooks/stripe`), `oxy-api-billing`'s since
@@ -500,12 +501,10 @@ pub fn surface_seams() -> SurfaceSeams {
             .into_iter()
             .chain(oxy_api_experiment::tasks())
             .chain(oxy_api_notifications::tasks())
-            .chain(oxy_api_workspace_health::tasks())
             // Insights delivery, queued by a monitor scan's `notify:` block
             // (in-tree in `oxy-app` until 2026-11-21).
             .chain(oxy_api_metric_monitoring::tasks())
             .chain(oxy_api_previews::tasks())
-            .chain(oxy_api_eval::tasks())
             .collect(),
         // Chat's delivery listener first: `new_agentic_state` started it
         // ahead of every other listener, before it moved (2026-11-16).

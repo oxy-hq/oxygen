@@ -58,14 +58,15 @@ fn the_in_tree_kinds_are_registered_without_the_seam() {
     assert!(reg.get("preagg_cycle").is_some());
 }
 
-/// The health eval is `oxy-api-workspace-health`'s: absent without the seam,
-/// present once it is handed in.
+/// The health eval and the eval run need the driver ports, which a seam cannot
+/// carry, so this root registers them itself (`driver_tasks`, depth agentic-4
+/// B2): present with no seam at all.
 #[test]
-fn the_health_eval_kind_comes_only_from_the_seam() {
-    assert!(
-        registry(&[]).get("health_eval_workspace").is_none(),
-        "`oxy-app` must not register the health eval itself"
-    );
+fn the_kinds_that_need_the_drivers_are_registered_without_a_seam() {
+    let reg = registry(&[]);
+    for kind in ["health_eval_workspace", "eval_run"] {
+        assert!(reg.get(kind).is_some(), "`{kind}` is not registered");
+    }
 }
 
 /// Insights delivery is `oxy-api-metric-monitoring`'s since 2026-11-21: absent

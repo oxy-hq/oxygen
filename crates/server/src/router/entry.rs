@@ -154,6 +154,9 @@ pub async fn api_router_with_state(
     // to another process — and it boots on every deploy and scale-up.
     // The process's `AgenticState`, with the driver ports built over it.
     let agentic = new_agentic_state(shutdown_token, !disable_inprocess_workers).await?;
+    // The driver seams' routers join their seams now that the drivers exist.
+    let (extra_api_routes, extra_public_routes) =
+        with_driver_routes(extra_api_routes, extra_public_routes, &agentic);
 
     // Layer-1 (per-query) preagg refresh-key cache, shared with every request
     // via `AppState` → `PreaggCacheCtx`. Node-local and workspace-agnostic (a
@@ -176,21 +179,7 @@ pub async fn api_router_with_state(
     // `pre_aggregations.refresh_worker.renewal_threshold`, which is the same
     // key the rebuild cycle reads. Publishing a process-wide number here would
     // outrank it.
-    let (preagg_cache, preagg_renewal_threshold_secs): (
-        Option<
-            std::sync::Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>,
-        >,
-        Option<u64>,
-    ) = if !startup_cwd.as_os_str().is_empty() {
-        (
-            Some(std::sync::Arc::new(std::sync::RwLock::new(
-                agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
-            ))),
-            None,
-        )
-    } else {
-        (None, None)
-    };
+    let (preagg_cache, preagg_renewal_threshold_secs) = layer1_preagg_cache(&startup_cwd);
 
     // The boot jobs — the global ticks, the run drivers, the shutdown hook,
     // compile maintenance, the audit prune, the token-usage flush, the
@@ -429,6 +418,8 @@ pub async fn internal_api_router(
     // skips both to avoid racing with the primary recovery task on the same
     // runs. Its shutdown hook is `serve`'s to spawn, from the state returned.
     let agentic = new_agentic_state(shutdown_token, false).await?;
+    let (extra_api_routes, extra_public_routes) =
+        with_driver_routes(extra_api_routes, extra_public_routes, &agentic);
 
     // The internal API is an internal-auth MIRROR of the main app, so it mounts
     // the SAME extracted surface crates (via the seams) that `api_router` does.
@@ -481,6 +472,38 @@ fn layer_seam_extensions(
         None => routes,
     };
     routes.layer(axum::Extension(subscription_gate))
+}
+
+/// The node's Layer-1 (per-query) preagg refresh-key cache: one when the
+/// router serves a working directory, none otherwise. Out of
+/// [`api_router_with_state`], whose comment above the call says why.
+fn layer1_preagg_cache(
+    startup_cwd: &std::path::Path,
+) -> (
+    Option<std::sync::Arc<std::sync::RwLock<agentic_semantic::refresh_key_cache::RefreshKeyCache>>>,
+    Option<u64>,
+) {
+    if startup_cwd.as_os_str().is_empty() {
+        return (None, None);
+    }
+    (
+        Some(std::sync::Arc::new(std::sync::RwLock::new(
+            agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
+        ))),
+        None,
+    )
+}
+
+/// `api` and `public` with the driver seams' routers merged in
+/// (`crate::driver_seams`), built over `agentic`'s drivers: the routes of the
+/// surfaces whose handlers need them, on the seam they always arrived on.
+fn with_driver_routes(
+    api: Router<AppState>,
+    public: Router<AppState>,
+    agentic: &AgenticSurface,
+) -> (Router<AppState>, Router<AppState>) {
+    let built = crate::driver_seams::DRIVER_SEAMS.build(&agentic.drivers);
+    (api.merge(built.api), public.merge(built.public))
 }
 
 async fn new_agentic_state(

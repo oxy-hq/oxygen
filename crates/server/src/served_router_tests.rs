@@ -286,12 +286,12 @@ fn the_composition_carries_the_notifications_surface() {
     }
 }
 
-/// `serve` and `worker` both drain the health eval the schedule tick queues.
+/// Their executors need the driver ports: the registry registers them (`driver_tasks`).
 #[test]
-fn the_composition_carries_the_health_eval() {
+fn the_composition_leaves_the_driver_kinds_to_the_registry() {
     let kinds: Vec<&str> = surface_seams().tasks.iter().map(|t| t.kind).collect();
-    for kind in crate::router::HEALTH_TASK_KINDS {
-        assert!(kinds.contains(&kind), "no executor for `{kind}`: {kinds:?}");
+    for kind in ["health_eval_workspace", "eval_run"] {
+        assert!(!kinds.contains(&kind), "seam has {kind}: {kinds:?}");
     }
 }
 

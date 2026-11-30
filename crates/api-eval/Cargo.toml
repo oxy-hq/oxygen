@@ -23,7 +23,7 @@ entity = { workspace = true }              # WorkspaceRole on the queued payload
 agentic-analytics = { workspace = true }
 agentic-connector = { workspace = true }
 agentic-core = { workspace = true }
-agentic-pipeline = { workspace = true }
+agentic-ports = { workspace = true }      # the eval's headless run + memory merge (`AnalyticsRuns`), one-shot judge, platform
 agentic-runtime = { workspace = true }     # the run row, the queue, the task executor
 
 anyhow = { workspace = true }
@@ -55,3 +55,5 @@ workspace = true
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }
 serde_yaml = { workspace = true }
+# The detached driver ports the executor's tests hand it (depth agentic-4, B2).
+agentic-pipeline = { workspace = true }

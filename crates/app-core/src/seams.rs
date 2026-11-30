@@ -624,10 +624,12 @@ pub const NOTIFICATION_TASK_KINDS: [&str; 2] =
     ["notification_deliver", "notification_quiet_summary"];
 
 /// The `TaskSpec::Custom` kind the health schedule tick and the console's
-/// "Re-evaluate" / "Run now" queue (`agentic_pipeline::scheduler`): one
-/// workspace's health eval. Its executor is `oxy-api-workspace-health`'s,
-/// handed in through [`SurfaceSeams::tasks`]; a test there holds its constant
-/// to this string.
+/// "Re-evaluate" / "Run now" queue (`agentic_runtime::schedules`): one
+/// workspace's health eval. Its executor is `oxy-api-workspace-health`'s; a
+/// test there holds its constant to this string. Since depth agentic-4 B2 it
+/// is not handed in through [`SurfaceSeams::tasks`]: it needs the agentic
+/// driver ports, which a seam cannot carry, so `oxy-server` registers it on
+/// every driver itself and [`require_task_kinds`] no longer asks for it.
 pub const HEALTH_TASK_KINDS: [&str; 1] = ["health_eval_workspace"];
 
 /// The `TaskSpec::Custom` kind a monitor scan queues when its `.monitor.yml`
@@ -689,7 +691,6 @@ pub fn require_task_kinds(tasks: &[TaskSeam]) -> Result<(), String> {
     let missing: Vec<&str> = CUSTOM_APP_TASK_KINDS
         .iter()
         .chain(NOTIFICATION_TASK_KINDS.iter())
-        .chain(HEALTH_TASK_KINDS.iter())
         .chain(ANOMALY_TASK_KINDS.iter())
         .chain(PREVIEW_TASK_KINDS.iter())
         .copied()
@@ -802,7 +803,6 @@ mod tests {
             tasks: CUSTOM_APP_TASK_KINDS
                 .iter()
                 .chain(NOTIFICATION_TASK_KINDS.iter())
-                .chain(HEALTH_TASK_KINDS.iter())
                 .chain(ANOMALY_TASK_KINDS.iter())
                 .chain(PREVIEW_TASK_KINDS.iter())
                 .map(|k| task(k))
@@ -945,12 +945,14 @@ mod tests {
         assert!(err.contains("notification_deliver"), "{err}");
     }
 
+    /// The health eval left the seams in depth agentic-4 B2: `oxy-server`
+    /// registers it on every driver itself, so a composition without it
+    /// starts.
     #[test]
-    fn a_missing_health_kind_is_a_startup_error_that_names_it() {
+    fn the_health_kind_is_not_asked_of_the_seams() {
         let mut seams = complete();
         seams.tasks.retain(|t| t.kind != "health_eval_workspace");
-        let err = require_task_kinds(&seams.tasks).unwrap_err();
-        assert!(err.contains("health_eval_workspace"), "{err}");
+        assert_eq!(require_task_kinds(&seams.tasks), Ok(()));
     }
 
     /// Insights delivery is `oxy-api-metric-monitoring`'s since 2026-11-21. A

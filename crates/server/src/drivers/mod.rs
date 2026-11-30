@@ -26,6 +26,7 @@
 mod audit_anchor;
 mod billing_reconciler;
 mod drive_policy;
+mod driver_tasks;
 pub(crate) mod fleet_jobs;
 pub(crate) mod periodic;
 mod preview_tick;

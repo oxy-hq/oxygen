@@ -1354,12 +1354,11 @@ pub(super) fn build_custom_task_registry(
     // read-back, the estimate, the interim reading), and the notification kinds
     // (`oxy-api-notifications`: a send's push, email and Slack delivery —
     // `ctx.notify`'s and every platform notice's, queued in the send's own
-    // transaction — and the summary of the pushes quiet hours held), and the
-    // per-workspace health eval (`oxy-api-workspace-health`), and insights
-    // delivery (`oxy-api-metric-monitoring`). A kind absent here
+    // transaction — and the summary of the pushes quiet hours held), and
+    // insights delivery (`oxy-api-metric-monitoring`). A kind absent here
     // fails its tasks as unknown, so `require_task_kinds` refuses to start a
-    // process without the custom-app, notification, health, anomaly and
-    // preview ones, and
+    // process without the custom-app, notification, anomaly and preview ones,
+    // and
     // `oxy-server`'s own test holds the experiment ones to the composition.
     let (compile_host, compile_dispatcher, monitoring) = (
         crate::runtime_host::compile_host(),
@@ -1378,6 +1377,9 @@ pub(super) fn build_custom_task_registry(
     for seam in tasks.seams.iter() {
         reg.register(seam.kind, (seam.build)(&deps));
     }
+    // The kinds whose executors need the driver ports (the health eval, the
+    // eval run) are this root's to build: `driver_tasks`.
+    super::driver_tasks::register(&mut reg, &deps, &tasks.drivers);
     Arc::new(reg)
 }
 

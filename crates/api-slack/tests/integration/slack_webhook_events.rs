@@ -26,6 +26,8 @@ fn run_host() -> SlackRunHost {
                 .airhouse_pool
                 .ceiling(),
         ),
+        // No agent runs here: the webhook's verification and dispatch only.
+        analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
     }
 }
 use sha2::Sha256;

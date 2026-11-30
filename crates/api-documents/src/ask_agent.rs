@@ -24,7 +24,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::drivers::{AnalyticsRuns, HeadlessMode, HeadlessRequest};
+use agentic_ports::platform::PlatformContext;
 use entity::{documents, workspaces};
 use oxy_shared::errors::OxyError;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
@@ -53,6 +54,9 @@ const BODY_CHARS: usize = 8_000;
 
 pub struct DocumentAgent {
     platform: Arc<dyn PlatformContext>,
+    /// What answers the question: the analytics driver port `oxy-server`
+    /// hands this surface's routes (depth agentic-4, B2).
+    analytics: Arc<dyn AnalyticsRuns>,
     /// The agent's workspace ref, read from the compiled revision when the
     /// question is asked — not a path on this node's disk.
     agent_ref: String,
@@ -73,6 +77,7 @@ impl DocumentAgent {
         org_id: Uuid,
         caller: Uuid,
         host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+        analytics: Arc<dyn AnalyticsRuns>,
     ) -> Option<Self> {
         let workspace = org_workspace(db, org_id).await?;
         let project_id = workspace.id;
@@ -118,6 +123,7 @@ impl DocumentAgent {
 
         Some(Self {
             platform: ctx,
+            analytics,
             agent_ref,
             retrieval: PostgresSearch,
         })
@@ -195,16 +201,22 @@ impl DocumentSearch for DocumentAgent {
         history: &[Turn],
     ) -> Result<Option<Answer>, OxyError> {
         let prompt = build_prompt(question, candidates, bodies, history);
-        // `run_agentic_answer`, not `run_agentic_eval`. The latter drives the
+        // `HeadlessMode::Answer` (`run_agentic_answer`), not `Eval`. The latter drives the
         // analytics FSM, which refuses to build a solver without a warehouse
         // connector — `no databases configured`, raised before it reads a word
         // of the prompt. Satisfying it would mean handing a documents question
         // the ability to run SQL, which is the one thing this design is built
         // not to do. See the facade's own docs for the split.
-        let text =
-            agentic_pipeline::run_agentic_answer(self.platform.clone(), &self.agent_ref, prompt)
-                .await
-                .map_err(OxyError::AgentError)?;
+        let request = HeadlessRequest {
+            platform: self.platform.clone(),
+            agent_ref: self.agent_ref.clone(),
+            prompt,
+            mode: HeadlessMode::Answer,
+        };
+        // `Answer`'s error is `HeadlessError::Run`, whose text is the string
+        // `run_agentic_answer` returned.
+        let text = (self.analytics.headless(request).await)
+            .map_err(|e| OxyError::AgentError(e.to_string()))?;
 
         let text = text.trim().to_string();
         if text.is_empty() {

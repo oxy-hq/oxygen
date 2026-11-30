@@ -39,7 +39,14 @@ pub fn runtime_host() -> RuntimeHost {
 }
 
 /// The Slack integration's background work (`oxy_api_slack::boot`), with the
-/// host ports its Socket Mode runs build their context with.
-pub fn start_slack_background() {
-    oxy_api_slack::boot::start_background(runtime_host());
+/// host ports its Socket Mode runs build their context with and the analytics
+/// driver port they run on (no rollup cache: Socket Mode has no `AppState`).
+pub fn start_slack_background(
+    analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
+) {
+    oxy_api_slack::boot::start_background(oxy_api_slack::events::execution::SlackRunHost {
+        preagg: Default::default(),
+        host: runtime_host(),
+        analytics,
+    });
 }

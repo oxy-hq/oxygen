@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use agentic_pipeline::platform::ProjectContext;
+use agentic_ports::platform::ProjectContext;
 use oxy::config::health_check::SemanticProbeTarget;
 use oxy_airlayer_compat::engine::query::QueryRequest;
 

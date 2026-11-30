@@ -26,6 +26,9 @@ pub struct HealthEvalTaskExecutor {
     pub db: DatabaseConnection,
     /// The host ports the eval's workspace context is built with (depth E3).
     pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the smoke test's agent probe runs on: the analytics driver port
+    /// (depth agentic-4, B2).
+    pub analytics: crate::smoke::Analytics,
 }
 
 #[async_trait]
@@ -57,7 +60,7 @@ impl TaskExecutor for HealthEvalTaskExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
-        let deps = (self.db.clone(), self.host.clone());
+        let deps = (self.db.clone(), self.host.clone(), self.analytics.clone());
 
         tokio::spawn(async move {
             run_health_eval_task(deps, workspace_id, force_smoke, event_tx, outcome_tx).await;
@@ -73,9 +76,10 @@ impl TaskExecutor for HealthEvalTaskExecutor {
 }
 
 async fn run_health_eval_task(
-    (db, host): (
+    (db, host, analytics): (
         DatabaseConnection,
         oxy_workspace_runtime::runtime_host::RuntimeHost,
+        crate::smoke::Analytics,
     ),
     workspace_id: uuid::Uuid,
     force_smoke: bool,
@@ -91,10 +95,15 @@ async fn run_health_eval_task(
     // Guard against a panic inside the eval: if the future unwinds we still owe
     // the runtime a terminal outcome, otherwise dropping `outcome_tx` with
     // nothing sent leaves the run stuck `running` forever with no terminal event.
-    let result =
-        std::panic::AssertUnwindSafe(run_eval_pass_single(&db, workspace_id, force_smoke, &host))
-            .catch_unwind()
-            .await;
+    let result = std::panic::AssertUnwindSafe(run_eval_pass_single(
+        &db,
+        workspace_id,
+        force_smoke,
+        &host,
+        analytics,
+    ))
+    .catch_unwind()
+    .await;
     let outcome = match result {
         Ok(Ok(summary)) => TaskOutcome::Done {
             answer: summary,
@@ -158,6 +167,7 @@ mod tests {
                     .airhouse_pool
                     .ceiling(),
             ),
+            analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -189,6 +199,7 @@ mod tests {
                     .airhouse_pool
                     .ceiling(),
             ),
+            analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -220,6 +231,7 @@ mod tests {
                     .airhouse_pool
                     .ceiling(),
             ),
+            analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
         };
         let err = match exec
             .execute(assignment(TaskSpec::Agent {

@@ -60,13 +60,16 @@ pub struct SlackRunRequest {
     pub preagg: SlackRunHost,
 }
 
-/// What a Slack-started run builds its context with: the node's Layer-1
-/// pre-aggregation cache and the runtime's host ports (depth E3), carried
-/// together from the webhook that read them off `AppState`.
+/// What a Slack-started run builds its context with, and runs on: the node's
+/// Layer-1 pre-aggregation cache and the runtime's host ports (depth E3),
+/// carried together from the webhook that read them off `AppState`, and the
+/// analytics driver port `oxy-server` hands the routes and Socket Mode (depth
+/// agentic-4, B2).
 #[derive(Clone)]
 pub struct SlackRunHost {
     pub preagg: PreaggCacheCtx,
     pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    pub analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
 }
 
 // Public API
@@ -245,7 +248,7 @@ async fn run_agentic_for_slack(
             .with_preagg(&preagg.preagg.parts())
             .with_org(org_id),
     );
-    let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> = project_ctx;
+    let platform: Arc<dyn agentic_ports::platform::PlatformContext> = project_ctx;
 
     // Renderer channel: bridge writes AnswerStream items; renderer drains
     // them into the SlackRenderResult (body markdown + queued charts + SQL).
@@ -270,10 +273,13 @@ async fn run_agentic_for_slack(
     // answers "not found" rather than reading the file.
     let agent_ref = agent_path.to_string();
     let question_owned = question.to_string();
-    let platform_for_bridge = platform.clone();
+    let target = agentic_bridge::BridgeTarget {
+        platform: platform.clone(),
+        analytics: preagg.analytics.clone(),
+    };
     let bridge_handle = tokio::spawn(async move {
         agentic_bridge::run_with_renderer(
-            platform_for_bridge,
+            target,
             &agent_ref,
             &question_owned,
             workspace_id,

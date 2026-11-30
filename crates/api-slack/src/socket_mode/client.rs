@@ -14,13 +14,16 @@ const MAX_BACKOFF: Duration = Duration::from_secs(30);
 /// Never returns under normal operation.
 pub async fn run_socket_loop(
     app_level_token: String,
-    host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    // The host ports and the driver port the agent runs Socket Mode starts
+    // build their context with and run on, with no rollup cache: Socket Mode
+    // runs outside the Axum stack, so there is no `AppState` to take one from.
+    run_host: crate::events::execution::SlackRunHost,
 ) {
     let client = SlackClient::new();
     let mut backoff = MIN_BACKOFF;
 
     loop {
-        match run_once(&client, &app_level_token, &host).await {
+        match run_once(&client, &app_level_token, &run_host).await {
             Ok(()) => {
                 // Clean close (disconnect frame) — reset backoff and loop.
                 backoff = MIN_BACKOFF;
@@ -41,7 +44,7 @@ pub async fn run_socket_loop(
 async fn run_once(
     client: &SlackClient,
     app_level_token: &str,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
+    run_host: &crate::events::execution::SlackRunHost,
 ) -> Result<(), oxy_shared::errors::OxyError> {
     let url = client.apps_connections_open(app_level_token).await?;
     tracing::info!("slack socket mode: connecting to {}", redact_url(&url));
@@ -83,10 +86,7 @@ async fn run_once(
                 // Socket mode runs outside the Axum stack, so there is no
                 // AppState to take the node's rollup cache from; agent runs
                 // started here compile their semantic queries to warehouse SQL.
-                let run_host = crate::events::execution::SlackRunHost {
-                    preagg: Default::default(),
-                    host: host.clone(),
-                };
+                let run_host = run_host.clone();
                 tokio::spawn(async move {
                     if let Err(e) = dispatch_event(payload, run_host).await {
                         tracing::error!("slack socket mode event dispatch: {e}");
@@ -101,10 +101,7 @@ async fn run_once(
                 if let Err(e) = ws.send(Message::text(ack)).await {
                     tracing::warn!("slack socket mode: ack failed: {e}");
                 }
-                let run_host = crate::events::execution::SlackRunHost {
-                    preagg: Default::default(),
-                    host: host.clone(),
-                };
+                let run_host = run_host.clone();
                 tokio::spawn(async move {
                     dispatch_interactivity(payload, run_host).await;
                 });

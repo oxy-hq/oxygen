@@ -16,6 +16,10 @@ use chrono::Utc;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use serde_json::json;
 
+/// What a webhook handler factory's handler returns: the route's future, boxed.
+pub type WebhookFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = axum::response::Response> + Send>>;
+
 /// Axum entry point. Its only job is to lift the node's rollup cache out of
 /// `AppState` — this route is public and never passes through the workspace
 /// middleware, so nothing else inserts a `PreaggCacheCtx` for it.
@@ -23,7 +27,31 @@ use serde_json::json;
 /// The signature-verification and dispatch logic lives in [`handle_events`],
 /// which takes the cache directly so the webhook smoke tests can drive it
 /// without standing up an `AppState`.
+// The handler over `analytics`, the driver port `oxy-server` hands
+// `crate::public_routes` (depth agentic-4, B2): a closure, not an `Extension`,
+// so the route cannot be mounted without the port. The body is
+// [`handle_events_route`].
+pub fn handle_events_route_with(
+    analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
+) -> impl Fn(HeaderMap, State<oxy_app_core::AppState>, Bytes) -> WebhookFuture
++ Clone
++ Send
++ Sync
++ 'static {
+    move |headers, state, body| {
+        let analytics = analytics.clone();
+        Box::pin(async move {
+            handle_events_route(analytics, headers, state, body)
+                .await
+                .into_response()
+        })
+    }
+}
+
+/// [`handle_events_route_with`]'s body: lift the rollup cache and the host
+/// ports out of `AppState`, then [`handle_events`].
 pub async fn handle_events_route(
+    analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
     headers: HeaderMap,
     State(app_state): State<oxy_app_core::AppState>,
     body: Bytes,
@@ -42,6 +70,7 @@ pub async fn handle_events_route(
                 .airhouse_pool
                 .ceiling(),
         ),
+        analytics,
     };
     handle_events(headers, preagg, body).await
 }

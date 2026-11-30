@@ -5,9 +5,10 @@
 /// Start the Slack integration's background work, reading its configuration
 /// from the environment. Logs and returns when Slack is disabled or
 /// misconfigured: webhooks then answer 503, and nothing else starts.
-/// `host` is the runtime's host ports, which `oxy-server` wires: the agent runs
-/// Socket Mode starts build their context with it.
-pub fn start_background(host: oxy_workspace_runtime::runtime_host::RuntimeHost) {
+/// `run_host` is the runtime's host ports and the analytics driver port, which
+/// `oxy-server` wires (no rollup cache): the agent runs Socket Mode starts
+/// build their context with it and run on it.
+pub fn start_background(run_host: crate::events::execution::SlackRunHost) {
     use super::config::SlackConfig;
     match SlackConfig::from_env() {
         SlackConfig::Enabled(cfg) => {
@@ -19,7 +20,7 @@ pub fn start_background(host: oxy_workspace_runtime::runtime_host::RuntimeHost) 
             if let Some(app_level_token) = cfg.app_level_token.clone() {
                 tracing::info!("slack: Socket Mode enabled (OXY_SLACK_APP_LEVEL_TOKEN set)");
                 tokio::spawn(async move {
-                    super::socket_mode::run_socket_loop(app_level_token, host).await;
+                    super::socket_mode::run_socket_loop(app_level_token, run_host).await;
                 });
             } else {
                 tracing::info!("slack: using HTTP webhooks (OXY_SLACK_APP_LEVEL_TOKEN unset)");

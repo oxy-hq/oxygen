@@ -11,16 +11,18 @@
 //!
 //! - [`AgenticSurface`] goes to the router assembly
 //!   (`router::{protected, workspace}`) in place of the bare `AgenticState`, so
-//!   no route tree can be built without the drivers. `agentic-http` and the
-//!   `oxy-api-*` surfaces take them as router arguments from B2–B5.
+//!   no route tree can be built without the drivers. An `oxy-api-*` surface
+//!   whose handlers need them hands its router in as a builder instead of a
+//!   built router (`crate::driver_seams`, B2), which the assembly calls with
+//!   them; `agentic-http` takes them as a router argument in B5.
 //! - [`CustomTasks`] goes to the executor registration
 //!   (`drivers::recovery::build_custom_task_registry`) with the surfaces' task
-//!   seams, so no worker's registry can be built without them. The executors
-//!   this root registers itself (the chat run, the memory merge) can take them
-//!   as constructor arguments. A seam-built executor (the custom-app ask, the
-//!   preview sample) cannot yet: a seam builds from `oxy_app_core::seams::TaskDeps`,
-//!   which must not name `agentic-ports`. How those reach the drivers is open
-//!   for B3–B4.
+//!   seams, so no worker's registry can be built without them. A seam builds
+//!   its executor from `oxy_app_core::seams::TaskDeps`, which must not name
+//!   `agentic-ports`, so an executor that needs the drivers is registered by
+//!   this root instead (`drivers::driver_tasks`: the health eval and the eval
+//!   run since B2; the chat run, the memory merge, the custom-app ask and the
+//!   preview sample as B3–B4 move them).
 
 use std::sync::Arc;
 
@@ -37,6 +39,13 @@ pub fn drivers_for(state: &AgenticState) -> AgenticDrivers {
         runtime: state.runtime.clone(),
         router: state.router.clone(),
     })
+}
+
+/// The driver ports for a command with no `AgenticState` (`oxy dev test`):
+/// headless runs and the eval's note merge only, which read no database, runtime
+/// state or task router (`PipelineDrivers::detached`).
+pub fn detached_drivers() -> AgenticDrivers {
+    PipelineDrivers::detached()
 }
 
 /// What the router assembly mounts the agentic surfaces with: the process's

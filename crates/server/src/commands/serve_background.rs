@@ -185,6 +185,13 @@ impl ServeBoot {
         // token-usage flush above. Each is in-process, not a `TaskSpec`: it acts on
         // this process's memory or is a cheap idempotent sweep that every replica
         // runs.
+        // Slack's (cloud only): its Socket Mode runs start agents, on this
+        // process's driver ports. Before 2026-11-30 (depth agentic-4 B2) it
+        // started ahead of the router, which had no drivers to give it.
+        if matches!(self.mode, ServeMode::Cloud) {
+            let drivers = crate::agentic_surface::drivers_for(&self.agentic_state);
+            crate::runtime_host::start_slack_background(drivers.analytics);
+        }
         let deps = oxy_app_core::seams::BackgroundDeps {
             db: &self.agentic_state.db,
             shutdown: &self.agentic_state.shutdown_token,

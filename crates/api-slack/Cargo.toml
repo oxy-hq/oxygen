@@ -25,7 +25,7 @@ oxy-shared = { workspace = true }    # OxyError, fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-analytics = { workspace = true }
 agentic-core = { workspace = true }
-agentic-pipeline = { workspace = true }
+agentic-ports = { workspace = true }     # the run's headless driver port + PlatformContext
 
 async-trait = { workspace = true }
 axum = { workspace = true }
@@ -57,6 +57,9 @@ oxy-airlayer-compat = { workspace = true }
 agentic-runtime = { workspace = true }
 # The run host `slack_webhook_events` hands the handler (depth E3).
 oxy-compile-runtime = { workspace = true }
+# The detached driver ports that run host carries (depth agentic-4, B2): a
+# dev-dependency only, the crate's own code names agentic-ports.
+agentic-pipeline = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }
 

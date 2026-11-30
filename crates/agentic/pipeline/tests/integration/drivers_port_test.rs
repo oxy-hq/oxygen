@@ -194,6 +194,24 @@ fn an_analytics_event_survives_its_row() {
             "y": ["sales"], "rows": [["a", 3]],
         }),
         serde_json::json!({
+            "event_type": "query_executed", "query": "select 2", "row_count": 0,
+            "duration_ms": 3, "success": false, "error": "boom", "columns": [],
+            "rows": [], "source": "llm", "is_preagg": true,
+            "semantic_query": {
+                "measures": ["orders.total"], "dimensions": ["orders.status"],
+                "filters": [{ "member": "orders.status", "operator": "equals", "values": ["paid"] }],
+                "time_dimensions": [{ "dimension": "orders.at", "granularity": "day", "date_range": ["2026-01-01", "2026-02-01"] }],
+                "order": [{ "id": "orders.total", "desc": true }],
+                "limit": 10, "assumptions": ["paid only"],
+            },
+        }),
+        serde_json::json!({ "event_type": "query_generated", "sql": "select 3", "sub_spec_index": 1 }),
+        serde_json::json!({ "event_type": "semantic_shortcut_resolved", "sql": "select 4" }),
+        serde_json::json!({
+            "event_type": "execution_failed", "query": "select 5", "error": "no table",
+            "source": "llm", "will_retry": true,
+        }),
+        serde_json::json!({
             "event_type": "chart_rendered",
             "config": { "chart_type": "bar", "x": "store", "y": "sales" },
             "columns": ["store", "sales"], "rows": [["a", 3]],
@@ -208,6 +226,119 @@ fn an_analytics_event_survives_its_row() {
         assert!(
             matches!(read, Event::Domain(_)),
             "{event_type} is a domain event"
+        );
+        assert_eq!(
+            read.serialize(),
+            (event_type.clone(), payload),
+            "{event_type}"
+        );
+    }
+}
+
+/// The core events eval and slack read (usage, timing, the reflection phase,
+/// tool calls, fan-out) read back from their rows as the same events.
+#[test]
+fn a_core_event_survives_its_row() {
+    use agentic_core::events::{CoreEvent, Outcome};
+    let trace = || "t1".to_string();
+    let emitted = vec![
+        CoreEvent::StateEnter {
+            state: "solving".into(),
+            revision: 2,
+            trace_id: trace(),
+            sub_spec_index: Some(1),
+        },
+        CoreEvent::StateExit {
+            state: "solving".into(),
+            outcome: Outcome::Advanced,
+            trace_id: trace(),
+            sub_spec_index: None,
+        },
+        CoreEvent::LlmStart {
+            state: "solving".into(),
+            prompt_tokens: 120,
+            sub_spec_index: None,
+        },
+        CoreEvent::LlmToken {
+            token: "Re".into(),
+            sub_spec_index: Some(0),
+        },
+        CoreEvent::LlmEnd {
+            state: "solving".into(),
+            output_tokens: 40,
+            input_tokens: 0,
+            cache_creation_input_tokens: 5,
+            cache_read_input_tokens: 0,
+            duration_ms: 900,
+            model: "m".into(),
+            sub_spec_index: None,
+            advisor_calls: 0,
+            advisor_input_tokens: 0,
+            advisor_output_tokens: 0,
+        },
+        CoreEvent::LlmEnd {
+            state: "reflect".into(),
+            output_tokens: 1,
+            input_tokens: 2,
+            cache_creation_input_tokens: 0,
+            cache_read_input_tokens: 3,
+            duration_ms: 4,
+            model: "m".into(),
+            sub_spec_index: Some(2),
+            advisor_calls: 1,
+            advisor_input_tokens: 7,
+            advisor_output_tokens: 8,
+        },
+        CoreEvent::ThinkingStart {
+            state: "solving".into(),
+            sub_spec_index: None,
+        },
+        CoreEvent::ThinkingToken {
+            token: "hm".into(),
+            sub_spec_index: None,
+        },
+        CoreEvent::ThinkingEnd {
+            state: "solving".into(),
+            sub_spec_index: None,
+        },
+        CoreEvent::ToolCall {
+            name: "query".into(),
+            input: "{}".into(),
+            llm_duration_ms: 0,
+            sub_spec_index: None,
+        },
+        CoreEvent::ToolResult {
+            name: "query".into(),
+            output: "1".into(),
+            duration_ms: 9,
+            is_error: true,
+            sub_spec_index: None,
+        },
+        CoreEvent::FanOut {
+            spec_count: 3,
+            trace_id: trace(),
+        },
+        CoreEvent::SubSpecStart {
+            index: 0,
+            total: 3,
+            trace_id: trace(),
+        },
+        CoreEvent::SubSpecEnd {
+            index: 0,
+            trace_id: trace(),
+        },
+        CoreEvent::Done { trace_id: trace() },
+        CoreEvent::Error {
+            message: "boom".into(),
+            trace_id: trace(),
+        },
+    ];
+    for event in emitted {
+        let (event_type, payload) = Event::<AnalyticsEvent>::Core(event).serialize();
+        let read = Event::<AnalyticsEvent>::from_row(&event_type, &payload).expect("reads back");
+        assert!(
+            matches!(read, Event::Core(_)),
+            "{event_type} is a core event"
         );
         assert_eq!(
             read.serialize(),

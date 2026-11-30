@@ -5,6 +5,7 @@
 //! these lived in `oxy-app`, so they inherit the standard auth stack from
 //! `apply_middleware` rather than reproducing it.
 
+use agentic_ports::drivers::AgenticDrivers;
 use axum::Router;
 use axum::middleware::from_fn;
 use axum::routing::{get, patch, post};
@@ -16,10 +17,12 @@ use oxy_shared::fleet_role::RouteRoleDecl;
 use crate::{ask, ask_sessions, categories, handlers, manage, review, search, shelf, versions};
 
 /// Every document route: the read side at the root, the manage side under
-/// `/orgs/{org_id}`.
-pub fn routes() -> Router<AppState> {
+/// `/orgs/{org_id}`. `drivers` answers the ask (`/documents/ask`):
+/// `oxy-server` builds this router once it has them (its `driver_seams`, depth
+/// agentic-4 B2).
+pub fn routes(drivers: &AgenticDrivers) -> Router<AppState> {
     Router::new()
-        .merge(read_routes())
+        .merge(read_routes(drivers))
         .nest("/orgs/{org_id}", org_routes())
 }
 
@@ -44,7 +47,7 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// front, which rejects exactly the frontline workers a Knowledge base is for.
 /// The `org_id` therefore arrives as a query parameter and is checked, never
 /// trusted, by `visibility::resolve_standing`.
-fn read_routes() -> Router<AppState> {
+fn read_routes(drivers: &AgenticDrivers) -> Router<AppState> {
     Router::new()
         .route("/documents", get(handlers::list))
         // Static segment, so the router matches it ahead of `/documents/{id}`
@@ -53,7 +56,10 @@ fn read_routes() -> Router<AppState> {
         // The one document route that is NOT on the fleet (see `route_roles`).
         // Kept a separate route from `/documents/search` precisely so that pin
         // does not spread to every search in the product — see `ask`.
-        .route("/documents/ask", post(ask::ask))
+        .route(
+            "/documents/ask",
+            post(ask::ask_with(drivers.analytics.clone())),
+        )
         // The session store, one segment deeper and on the OTHER side of the
         // fleet split. These read and write Postgres and nothing else, so
         // looking back at what you asked survives the ide restarting even
@@ -143,7 +149,7 @@ mod tests {
     /// constructing it is enough to catch a duplicate path within this surface.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes();
+        let _ = routes(&agentic_pipeline::drivers::PipelineDrivers::detached());
     }
 
     /// Reproduce the merge point against a stand-in of oxy-app's protected
@@ -156,6 +162,8 @@ mod tests {
         let _root: Router<AppState> = Router::new()
             .route("/work", get(h))
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
-            .merge(routes());
+            .merge(routes(
+                &agentic_pipeline::drivers::PipelineDrivers::detached(),
+            ));
     }
 }

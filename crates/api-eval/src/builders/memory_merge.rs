@@ -20,8 +20,9 @@ pub(super) async fn after_pass(run: &EvalRun, target: &AgenticInput) {
     let Some(notes) = merge_target(run.reads_working_copy(), |k| std::env::var_os(k)) else {
         return;
     };
-    let outcome =
-        agentic_pipeline::merge_eval_notes(run.project_ctx(), &target.config_path, &notes).await;
+    let outcome = (run.analytics())
+        .merge_eval_notes(run.project_ctx(), &target.config_path, &notes)
+        .await;
     if let Err(e) = &outcome {
         tracing::warn!(error = %e, notes = %notes.display(), "memory merge failed");
     }

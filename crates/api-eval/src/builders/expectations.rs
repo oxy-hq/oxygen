@@ -110,7 +110,7 @@ pub(super) fn unexpected_question(
     }
     Some(format!(
         "{}{question}",
-        agentic_pipeline::CLARIFYING_QUESTION_PREFIX
+        agentic_ports::errors::CLARIFYING_QUESTION_PREFIX
     ))
 }
 

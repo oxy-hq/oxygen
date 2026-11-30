@@ -30,8 +30,13 @@ pub struct LiveSmokeRunner {
     limits: SmokeLimits,
     /// Central Postgres handle, needed to build the per-workspace context every
     /// probe runs against. `None` (unit tests) means no probe can run.
-    db: Option<(DatabaseConnection, crate::RuntimeHost)>,
+    /// With it, the analytics driver port the agent probe runs on (depth
+    /// agentic-4, B2).
+    db: Option<(DatabaseConnection, crate::RuntimeHost, Analytics)>,
 }
+
+/// The analytics driver port `oxy-server` hands the health eval's executor.
+pub type Analytics = std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>;
 
 impl LiveSmokeRunner {
     pub fn from_env() -> Self {
@@ -41,8 +46,13 @@ impl LiveSmokeRunner {
         }
     }
 
-    pub fn with_db(mut self, db: DatabaseConnection, host: crate::RuntimeHost) -> Self {
-        self.db = Some((db, host));
+    pub fn with_db(
+        mut self,
+        db: DatabaseConnection,
+        host: crate::RuntimeHost,
+        analytics: Analytics,
+    ) -> Self {
+        self.db = Some((db, host, analytics));
         self
     }
 }
@@ -53,7 +63,7 @@ impl SmokeRunner for LiveSmokeRunner {
     /// workspace's project context — only reached when there is no promoted
     /// compiled revision (local mode / draft branch).
     async fn working_copy_config(&self, workspace_id: uuid::Uuid) -> Option<SmokeTestConfig> {
-        let (db, host) = self.db.as_ref()?;
+        let (db, host, _) = self.db.as_ref()?;
         let ctx = build_workspace_ctx(workspace_id, db, host).await?;
         ctx.workspace_manager()
             .config_manager
@@ -89,7 +99,7 @@ impl SmokeRunner for LiveSmokeRunner {
             }
         };
 
-        let Some((db, host)) = self.db.as_ref() else {
+        let Some((db, host, analytics)) = self.db.as_ref() else {
             return cannot_run("no database handle for the smoke runner");
         };
         let Some(ctx) = build_workspace_ctx(workspace_id, db, host).await else {
@@ -100,7 +110,11 @@ impl SmokeRunner for LiveSmokeRunner {
         if targets.is_empty() {
             return verdicts;
         }
-        verdicts.extend(execute_all(&ctx, workspace_id, targets, &self.limits).await);
+        let on = ProbeOn {
+            ctx,
+            analytics: analytics.clone(),
+        };
+        verdicts.extend(execute_all(&on, workspace_id, targets, &self.limits).await);
         // Probes complete out of order; sort so the checks table and the payload
         // diff are stable across runs.
         verdicts.sort_by(|a, b| a.check.cmp(&b.check));
@@ -108,15 +122,22 @@ impl SmokeRunner for LiveSmokeRunner {
     }
 }
 
+/// What a probe runs against: the workspace's context, and the analytics
+/// driver port the agent probe asks through.
+struct ProbeOn {
+    ctx: Arc<OxyProjectContext>,
+    analytics: Analytics,
+}
+
 /// Run every target with bounded concurrency, under a whole-run backstop.
 async fn execute_all(
-    ctx: &Arc<OxyProjectContext>,
+    on: &ProbeOn,
     workspace_id: uuid::Uuid,
     targets: Vec<Target>,
     limits: &SmokeLimits,
 ) -> Vec<SmokeVerdict> {
     let probe_stream = futures::stream::iter(targets)
-        .map(|t| run_one(ctx, t, limits))
+        .map(|t| run_one(on, t, limits))
         .buffer_unordered(limits.concurrency)
         .collect::<Vec<_>>();
 
@@ -141,11 +162,7 @@ async fn execute_all(
 }
 
 /// Run one probe under its time budget and map the outcome to a verdict.
-async fn run_one(
-    ctx: &Arc<OxyProjectContext>,
-    target: Target,
-    limits: &SmokeLimits,
-) -> SmokeVerdict {
+async fn run_one(on: &ProbeOn, target: Target, limits: &SmokeLimits) -> SmokeVerdict {
     let kind = target.kind();
     let label = target.label();
     // The agent probe makes real LLM calls and is the long pole by an order of
@@ -156,7 +173,7 @@ async fn run_one(
     };
 
     let started = Instant::now();
-    let outcome = tokio::time::timeout(budget, execute(ctx, &target)).await;
+    let outcome = tokio::time::timeout(budget, execute(on, &target)).await;
     let elapsed = started.elapsed().as_millis() as u64;
 
     match outcome {
@@ -167,13 +184,13 @@ async fn run_one(
     }
 }
 
-async fn execute(ctx: &Arc<OxyProjectContext>, target: &Target) -> Result<(), ProbeFailure> {
+async fn execute(on: &ProbeOn, target: &Target) -> Result<(), ProbeFailure> {
     match target {
-        Target::Connection(db_name) => probes::ping(ctx, db_name).await,
-        Target::Semantic(t) => probes::query(ctx, t).await,
+        Target::Connection(db_name) => probes::ping(&on.ctx, db_name).await,
+        Target::Semantic(t) => probes::query(&on.ctx, t).await,
         Target::Agent {
             agent_ref, prompt, ..
-        } => probes::ask(ctx, agent_ref, prompt).await,
+        } => probes::ask(&on.analytics, &on.ctx, agent_ref, prompt).await,
     }
 }
 

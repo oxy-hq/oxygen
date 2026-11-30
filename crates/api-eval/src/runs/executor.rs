@@ -46,6 +46,9 @@ pub struct EvalRunExecutor {
     /// The draining node's Layer-1 pre-aggregation cache (`TaskDeps::preagg`).
     /// The default (no cache) compiles every query to warehouse SQL.
     pub preagg: PreaggCacheCtx,
+    /// What the eval's agents run on: the analytics driver port (depth
+    /// agentic-4, B2).
+    pub analytics: crate::builders::Analytics,
 }
 
 #[async_trait]
@@ -116,7 +119,7 @@ async fn run_queued(exec: &EvalRunExecutor, payload: EvalRunPayload) -> Result<S
     let mut all = Vec::new();
     for file in &payload.test_files {
         all.extend(
-            run_one_file(&ctx, &payload, file)
+            run_one_file(exec, &ctx, &payload, file)
                 .await
                 .map_err(|e| e.to_string())?,
         );
@@ -151,6 +154,7 @@ async fn project_for(
 }
 
 async fn run_one_file(
+    exec: &EvalRunExecutor,
     ctx: &Arc<OxyProjectContext>,
     payload: &EvalRunPayload,
     file: &str,
@@ -182,7 +186,7 @@ async fn run_one_file(
         regrade_from: payload.regrade.clone().map(RegradeSource::Text),
         test: Some(test),
     };
-    let mut results: Vec<EvalResult> = EvalLauncher::new()
+    let mut results: Vec<EvalResult> = EvalLauncher::new(exec.analytics.clone())
         .with_project(ctx.clone())?
         .launch(input, Quiet)
         .await?
@@ -240,6 +244,7 @@ mod tests {
                     .ceiling(),
             ),
             preagg: PreaggCacheCtx::default(),
+            analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
         }
     }
 
@@ -275,10 +280,10 @@ mod tests {
         assert!(other.contains("unexpected spec"), "{other}");
     }
 
-    /// The kind string is persisted on queue rows.
+    /// The kind string is persisted on queue rows. `oxy-server` registers the
+    /// executor under it (`drivers::driver_tasks`).
     #[test]
     fn the_task_kind_is_pinned() {
-        let kinds: Vec<&str> = crate::tasks().iter().map(|t| t.kind).collect();
-        assert_eq!(kinds, ["eval_run"]);
+        assert_eq!(EVAL_RUN_KIND, "eval_run");
     }
 }

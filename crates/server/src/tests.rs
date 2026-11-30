@@ -48,12 +48,16 @@ fn a_dev_tools_build_has_the_dev_group_and_not_the_old_spellings() {
 }
 
 /// Composing the seams panics on a path collision between sibling crates,
-/// which would otherwise surface only as a boot panic.
+/// which would otherwise surface only as a boot panic. The driver seams'
+/// routers merge into the same seams at boot (`driver_seams`), so they are
+/// composed with them here.
 #[test]
 fn the_seams_compose_without_conflict() {
-    let _ = api_seam_routes();
+    let drivers = agentic_pipeline::drivers::PipelineDrivers::detached();
+    let built = crate::driver_seams::DRIVER_SEAMS.build(&drivers);
+    let _ = api_seam_routes().merge(built.api);
     let _ = workspace_seam_routes();
-    let _ = public_seam_routes();
+    let _ = public_seam_routes().merge(built.public);
 }
 
 /// `oxy-app` serves whatever table it is handed and an empty one is valid
