@@ -1298,7 +1298,23 @@ airform-core = { git = "https://github.com/oxy-hq/airform.git", rev = "3e3e82886
 # no new config field. An `amazon_ads` pipeline that omits `resources:` WILL
 # pull all twelve on its next run. bmg's (`ads_api`) lists three, so it does not
 # change until it names the new ones.
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.68", default-features = false, features = [
+#
+# 0.1.68 carries airway-internal#263: `ledger_summary` merges on day, SKU,
+# disposition and location, so the 7-day overlap stops landing each balance 13
+# times.
+#
+# 0.1.69 carries airway-internal#265: a tenth seller `sp_api` resource,
+# `catalog_parents`, the Amazon variation parent of every listed ASIN as a
+# daily snapshot (merged on snapshot_date and asin). It reads the ASINs from a
+# `GET_MERCHANT_LISTINGS_DATA` document (reused when one from the last day
+# exists) and looks them up with the Catalog Items API's `searchCatalogItems`,
+# 20 per call. Only GET calls, except a `createReport` on a day with no
+# listings document to reuse. `git diff --name-only 0.1.68 0.1.69` is the new
+# `sp_api/catalog_parents.rs`, `sp_api.rs`, `sp_api/vendor_orders.rs`,
+# CHANGELOG and the version lines: no trait change, no new dependency, no new
+# config field. A seller `sp_api` pipeline that omits `resources:` WILL run it
+# on its next run (about 28 catalog calls a day for bmg's `amazon_sp`).
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.69", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }
