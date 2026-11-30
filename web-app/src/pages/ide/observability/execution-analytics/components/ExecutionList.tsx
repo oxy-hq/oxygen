@@ -1,6 +1,10 @@
-import { History, List as ListIcon, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  ClockCounterClockwiseIcon,
+  ListBulletsIcon,
+  ShieldCheckIcon,
+  SparkleIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Card,
   CardContent,
@@ -91,10 +95,10 @@ export default function ExecutionList({ projectId, days }: ExecutionListProps) {
 
   if (isLoading) {
     return (
-      <Card className='bg-transparent shadow-none'>
+      <Card className='shadow-none'>
         <CardHeader>
           <div className='flex items-center gap-2'>
-            <History className='h-5 w-5 text-primary' />
+            <ClockCounterClockwiseIcon className='h-5 w-5 text-foreground' />
             <CardTitle>Recent Executions</CardTitle>
           </div>
           <CardDescription>Browse and filter execution history</CardDescription>
@@ -111,10 +115,10 @@ export default function ExecutionList({ projectId, days }: ExecutionListProps) {
   }
 
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader className='pb-0'>
         <div className='flex items-center gap-2'>
-          <History className='h-5 w-5 text-primary' />
+          <ClockCounterClockwiseIcon className='h-5 w-5 text-foreground' />
           <CardTitle>Recent Executions</CardTitle>
         </div>
         <CardDescription>Browse and filter execution history</CardDescription>
@@ -124,17 +128,17 @@ export default function ExecutionList({ projectId, days }: ExecutionListProps) {
           <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
             <TabsList>
               <TabsTrigger value='all' className='flex items-center gap-2'>
-                <ListIcon className='h-4 w-4' />
+                <ListBulletsIcon className='h-4 w-4' />
                 All
                 <span className='ml-1 bg-muted px-1.5 py-0.5 text-xs'>{counts.all}</span>
               </TabsTrigger>
               <TabsTrigger value='verified' className='flex items-center gap-2'>
-                <ShieldCheck className='h-4 w-4' />
+                <ShieldCheckIcon className='h-4 w-4' />
                 Verified
                 <span className='ml-1 bg-muted px-1.5 py-0.5 text-xs'>{counts.verified}</span>
               </TabsTrigger>
               <TabsTrigger value='generated' className='flex items-center gap-2'>
-                <Sparkles className='h-4 w-4' />
+                <SparkleIcon className='h-4 w-4' />
                 Generated
                 <span className='ml-1 bg-muted px-1.5 py-0.5 text-xs'>{counts.generated}</span>
               </TabsTrigger>
@@ -146,7 +150,7 @@ export default function ExecutionList({ projectId, days }: ExecutionListProps) {
                 <SelectTrigger className='w-40'>
                   <SelectValue placeholder='Type' />
                 </SelectTrigger>
-                <SelectContent className={DESIGN_REFERENCE}>
+                <SelectContent>
                   <SelectItem className='cursor-pointer' value='all'>
                     All Types
                   </SelectItem>
@@ -163,7 +167,7 @@ export default function ExecutionList({ projectId, days }: ExecutionListProps) {
                 <SelectTrigger className='w-32'>
                   <SelectValue placeholder='Status' />
                 </SelectTrigger>
-                <SelectContent className={DESIGN_REFERENCE}>
+                <SelectContent>
                   <SelectItem className='cursor-pointer' value='all'>
                     All Status
                   </SelectItem>

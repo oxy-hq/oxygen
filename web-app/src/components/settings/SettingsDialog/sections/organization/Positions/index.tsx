@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Loader2, Plus } from "lucide-react";
+import { BriefcaseIcon, CircleNotchIcon, PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import TableWrapper from "@/components/settings/components/TableWrapper";
 import { Button } from "@/components/ui/shadcn/button";
@@ -53,24 +53,24 @@ export default function PositionsSection({ org, viewerRole }: PositionsSectionPr
           onClick={() => setCreating(true)}
           data-testid='settings-positions-new'
         >
-          <Plus className='size-4' aria-hidden='true' />
+          <PlusIcon className='size-4' aria-hidden='true' />
           New position
         </Button>
       </SectionActions>
 
-      {roles.data && <p className='text-muted-foreground text-sm'>{positionSummary(roles.data)}</p>}
+      {roles.data && <p className='text-muted-foreground text-md'>{positionSummary(roles.data)}</p>}
 
       {roles.isPending ? (
         <div className='flex min-h-24 items-center justify-center'>
-          <Loader2 className='h-4 w-4 animate-spin text-muted-foreground' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin text-muted-foreground' />
           <span className='sr-only'>Loading positions</span>
         </div>
       ) : roles.isError ? (
-        <p className='py-8 text-center text-destructive text-sm'>Failed to load positions.</p>
+        <p className='py-8 text-center text-destructive text-md'>Failed to load positions.</p>
       ) : sorted.length === 0 ? (
         <div className='flex flex-col items-center gap-3 rounded-md border py-10 text-center'>
-          <BriefcaseBusiness className='h-8 w-8 text-muted-foreground/30' />
-          <p className='max-w-sm text-muted-foreground text-sm'>
+          <BriefcaseIcon className='h-8 w-8 text-muted-foreground/30' />
+          <p className='max-w-sm text-muted-foreground text-md'>
             No positions yet. Add the ones your people hold, then assign them at each location.
           </p>
           <Button
@@ -80,7 +80,7 @@ export default function PositionsSection({ org, viewerRole }: PositionsSectionPr
             onClick={() => setCreating(true)}
             data-testid='settings-positions-new-empty'
           >
-            <Plus className='h-4 w-4' />
+            <PlusIcon className='h-4 w-4' />
             New position
           </Button>
         </div>

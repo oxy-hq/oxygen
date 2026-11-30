@@ -1,5 +1,4 @@
-import { ArrowUpFromLine } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { ArrowLineUpIcon } from "@phosphor-icons/react";
 import { SidebarMenuSubButton, SidebarMenuSubItem } from "@/components/ui/shadcn/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 
@@ -24,11 +23,9 @@ const MeasureItem = ({ name, isSelected, onToggle, induced, promotedFrom }: Meas
       {induced && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <ArrowUpFromLine className='shrink-0 text-muted-foreground' size={12} />
+            <ArrowLineUpIcon className='shrink-0 text-muted-foreground' size={12} />
           </TooltipTrigger>
-          <TooltipContent className={DESIGN_REFERENCE} side='right'>
-            Induced from {promotedFrom}
-          </TooltipContent>
+          <TooltipContent side='right'>Induced from {promotedFrom}</TooltipContent>
         </Tooltip>
       )}
     </SidebarMenuSubButton>

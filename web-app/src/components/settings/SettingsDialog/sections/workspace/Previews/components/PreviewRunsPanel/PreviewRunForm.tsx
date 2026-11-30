@@ -1,4 +1,4 @@
-import { Play } from "lucide-react";
+import { PlayIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/shadcn/button";
@@ -115,7 +115,7 @@ export default function PreviewRunForm({
           ))}
         </datalist>
         <Button type='submit' size='sm' disabled={start.isPending} data-testid='preview-run-submit'>
-          <Play />
+          <PlayIcon />
           {start.isPending ? "Starting…" : "Dry-run"}
         </Button>
       </div>

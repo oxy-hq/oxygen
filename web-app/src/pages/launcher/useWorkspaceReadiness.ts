@@ -1,4 +1,4 @@
-import { Database, GitFork, KeyRound } from "lucide-react";
+import { DatabaseIcon, GitForkIcon, KeyIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useOpenSettings } from "@/components/settings/useSettingsRoute";
@@ -19,7 +19,7 @@ import { getAgentNameFromPath } from "@/libs/utils/string";
 import useCurrentOrg from "@/stores/useCurrentOrg";
 
 export interface SetupGap {
-  icon: typeof Database;
+  icon: typeof DatabaseIcon;
   label: string;
   action: () => void;
   cta: string;
@@ -230,7 +230,7 @@ export default function useWorkspaceReadiness(): WorkspaceReadiness {
     // the gate is restated here so the rows can't outlive a probe change).
     if (canFinishSetup && llmKeyMissingForAgent) {
       gaps.push({
-        icon: KeyRound,
+        icon: KeyIcon,
         label: "LLM API key not set",
         action: () => {
           void navigate(routes.ONBOARDING);
@@ -240,7 +240,7 @@ export default function useWorkspaceReadiness(): WorkspaceReadiness {
     }
     if (canFinishSetup && warehousesNeedingCreds.length > 0) {
       gaps.push({
-        icon: KeyRound,
+        icon: KeyIcon,
         label:
           warehousesNeedingCreds.length === 1
             ? `Missing credentials for ${warehousesNeedingCreds[0].name}`
@@ -255,7 +255,7 @@ export default function useWorkspaceReadiness(): WorkspaceReadiness {
     // work too. Everyone else learns why chat is locked from the composer.
     if (canFinishSetup && !hasDatabases) {
       gaps.push({
-        icon: Database,
+        icon: DatabaseIcon,
         label: "No database connection",
         action: () => openSettings("workspace.databases"),
         cta: "Configure"
@@ -263,7 +263,7 @@ export default function useWorkspaceReadiness(): WorkspaceReadiness {
     }
     if (canFinishSetup && !hasPublicAgents) {
       gaps.push({
-        icon: GitFork,
+        icon: GitForkIcon,
         label: "No agents configured",
         action: () => {
           void navigate(routes.IDE.ROOT);

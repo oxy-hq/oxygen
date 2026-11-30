@@ -1,4 +1,4 @@
-import { Info, type LucideIcon } from "lucide-react";
+import { InfoIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -94,7 +94,7 @@ function Notice({
 }) {
   return (
     <div className='flex gap-2 rounded-lg border bg-muted/40 p-4 text-xs' data-testid={testId}>
-      <Info className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' aria-hidden />
+      <InfoIcon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' aria-hidden />
       <div className='flex flex-col gap-1'>
         <p className='font-medium'>{title}</p>
         <p className='text-muted-foreground leading-relaxed'>{children}</p>
@@ -104,7 +104,7 @@ function Notice({
 }
 
 interface EmptyStateProps {
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   title: string;
   children: ReactNode;
   /** The one thing to do next, when there is one. */
@@ -120,7 +120,7 @@ export function EmptyState({ icon: Icon, title, children, action, testId }: Empt
       data-testid={testId}
     >
       <Icon className='size-5 text-muted-foreground' aria-hidden />
-      <p className='font-medium text-sm'>{title}</p>
+      <p className='font-medium text-md'>{title}</p>
       <p className='max-w-sm text-muted-foreground text-xs leading-relaxed'>{children}</p>
       {action && <div className='mt-2'>{action}</div>}
     </div>

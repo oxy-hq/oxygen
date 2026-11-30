@@ -1,4 +1,12 @@
-import { AlertTriangle, ArrowRight, ArrowUp, Database, GitCommit } from "lucide-react";
+import {
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  DatabaseIcon,
+  GitCommitIcon,
+  WarningIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import type { EltPipelineModel } from "./model";
@@ -27,26 +35,32 @@ export const PipelineHeader: React.FC<{ model: EltPipelineModel }> = ({ model })
         <div className='ml-auto flex flex-wrap items-center gap-3 text-muted-foreground text-xs'>
           <span className='tabular-nums'>{rollup.totalTables} tables</span>
           {rollup.loadedTables > 0 && (
-            <span className='text-status-success'>✓ {rollup.loadedTables} loaded</span>
+            <span className='text-status-success'>
+              <CheckIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+              {rollup.loadedTables} loaded
+            </span>
           )}
           {rollup.failedTables > 0 && (
-            <span className='text-destructive'>✗ {rollup.failedTables} failed</span>
+            <span className='text-destructive'>
+              <XIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+              {rollup.failedTables} failed
+            </span>
           )}
         </div>
       </div>
 
       {pipelineError && (
-        <Banner tone='error' icon={AlertTriangle}>
+        <Banner tone='error' icon={WarningIcon}>
           <span className='font-medium'>Pipeline error:</span> {pipelineError}
         </Banner>
       )}
       {cancelled && !pipelineError && (
-        <Banner tone='warn' icon={AlertTriangle}>
+        <Banner tone='warn' icon={WarningIcon}>
           Run was cancelled mid-flight.
         </Banner>
       )}
       {schemaChanges.length > 0 && (
-        <Banner tone='info' icon={GitCommit}>
+        <Banner tone='info' icon={GitCommitIcon}>
           <span className='font-medium'>
             Schema evolved · {schemaChanges.length} change
             {schemaChanges.length === 1 ? "" : "s"}
@@ -60,28 +74,33 @@ export const PipelineHeader: React.FC<{ model: EltPipelineModel }> = ({ model })
 
 const Endpoint: React.FC<{ label: string; kind: "source" | "destination" }> = ({ label, kind }) => (
   <div className='flex items-center gap-2 border border-border bg-muted/40 px-3 py-1.5'>
-    <Database
-      className={cn("h-4 w-4 shrink-0", kind === "source" ? "text-status-success" : "text-chart-3")}
+    <DatabaseIcon
+      className={cn(
+        "h-4 w-4 shrink-0",
+        kind === "source" ? "text-chart-cat-5" : "text-chart-cat-3"
+      )}
     />
     <div className='min-w-0'>
-      <p className='text-muted-foreground text-xs uppercase tracking-wide'>{kind}</p>
-      <p className='truncate font-medium font-mono text-sm'>{label}</p>
+      <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        {kind}
+      </p>
+      <p className='truncate font-medium font-mono text-md'>{label}</p>
     </div>
   </div>
 );
 
 const FlowArrow: React.FC<{ rollup: EltPipelineModel["rollup"] }> = ({ rollup }) => (
   <div className='flex items-center gap-2 text-muted-foreground text-xs'>
-    <ArrowRight className='h-4 w-4' />
+    <ArrowRightIcon className='h-4 w-4' />
     <span className='flex items-center gap-1 tabular-nums'>
-      <ArrowUp className='h-3 w-3' />
+      <ArrowUpIcon className='h-3 w-3' />
       {formatRows(rollup.rowsExtracted)} in
     </span>
-    <ArrowRight className='h-4 w-4' />
+    <ArrowRightIcon className='h-4 w-4' />
     <span className='flex items-center gap-1 tabular-nums'>
       {formatRows(rollup.rowsLoaded)} out
     </span>
-    <ArrowRight className='h-4 w-4' />
+    <ArrowRightIcon className='h-4 w-4' />
   </div>
 );
 
@@ -93,9 +112,9 @@ const Banner: React.FC<{
   <div
     className={cn(
       "flex items-start gap-2 border-border border-t px-4 py-2 text-xs",
-      tone === "error" && "bg-destructive/5 text-destructive",
-      tone === "warn" && "bg-warning/10 text-warning",
-      tone === "info" && "bg-primary/5 text-foreground"
+      tone === "error" && "bg-status-error-bg text-status-error",
+      tone === "warn" && "bg-status-warning-bg text-status-warning",
+      tone === "info" && "bg-status-info-bg text-foreground"
     )}
   >
     <Icon className='mt-0.5 h-3.5 w-3.5 shrink-0' />

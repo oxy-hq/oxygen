@@ -1,5 +1,4 @@
-import { Globe, Loader2 } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { CircleNotchIcon, GlobeIcon } from "@phosphor-icons/react";
 import { Label } from "@/components/ui/shadcn/label";
 import {
   Select,
@@ -59,8 +58,8 @@ export function OrgSubdomainSettings({ orgId }: { orgId: string }) {
     <section className='space-y-4 border border-border/60 bg-card p-6'>
       <div className='space-y-1'>
         <div className='flex items-center gap-2'>
-          <Globe className='size-4 text-muted-foreground' />
-          <h3 className='font-semibold text-sm'>Org subdomain</h3>
+          <GlobeIcon className='size-4 text-muted-foreground' />
+          <h3 className='font-semibold text-md'>Org subdomain</h3>
           {data.enabled ? <AdminStatusPill tone='ok' label='Enabled' /> : null}
         </div>
         <p className='text-muted-foreground text-xs'>
@@ -91,7 +90,9 @@ export function OrgSubdomainSettings({ orgId }: { orgId: string }) {
           </span>
         </div>
         <div className='flex items-center gap-3'>
-          {setSub.isPending && <Loader2 className='size-3.5 animate-spin text-muted-foreground' />}
+          {setSub.isPending && (
+            <CircleNotchIcon className='size-3.5 animate-spin text-muted-foreground' />
+          )}
           <Switch
             checked={data.enabled}
             disabled={setSub.isPending || (data.reserved && !data.enabled)}
@@ -111,7 +112,7 @@ export function OrgSubdomainSettings({ orgId }: { orgId: string }) {
           <SelectTrigger id='org-subdomain-default'>
             <SelectValue placeholder='Pick a project' />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value={NO_DEFAULT}>No default (dispatcher picks)</SelectItem>
             {data.workspaces.map((w) => (
               <SelectItem key={w.id} value={w.id}>

@@ -1,5 +1,5 @@
+import { CircleNotchIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { isAxiosError } from "axios";
-import { Loader2, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -178,7 +178,7 @@ export function TeamEditor({
                   <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                     <PopoverTrigger asChild>
                       <Button variant='outline' size='sm' disabled={candidates.length === 0}>
-                        <Plus className='size-4' aria-hidden />
+                        <PlusIcon className='size-4' aria-hidden />
                         Add person
                       </Button>
                     </PopoverTrigger>
@@ -217,7 +217,7 @@ export function TeamEditor({
                     {members.map((m) => (
                       <li key={m.user_id} className='flex items-center gap-2 px-3 py-2'>
                         <div className='min-w-0 flex-1'>
-                          <p className='truncate text-sm'>{m.name}</p>
+                          <p className='truncate text-md'>{m.name}</p>
                           <p className='truncate text-muted-foreground text-xs'>{m.email}</p>
                         </div>
                         <Button
@@ -227,7 +227,7 @@ export function TeamEditor({
                           onClick={() => handleRemove(m.user_id, m.name)}
                           aria-label={`Remove ${m.name} from the team`}
                         >
-                          <X className='size-4' aria-hidden />
+                          <XIcon className='size-4' aria-hidden />
                         </Button>
                       </li>
                     ))}
@@ -238,7 +238,7 @@ export function TeamEditor({
           )}
 
           {error && (
-            <p role='alert' className='text-destructive text-sm'>
+            <p role='alert' className='text-destructive text-md'>
               {error}
             </p>
           )}
@@ -249,7 +249,7 @@ export function TeamEditor({
             {isEditing ? "Done" : "Cancel"}
           </Button>
           <Button onClick={handleSaveDetails} disabled={saving}>
-            {saving && <Loader2 className='size-4 animate-spin' aria-hidden />}
+            {saving && <CircleNotchIcon className='size-4 animate-spin' aria-hidden />}
             {isEditing ? "Save changes" : "Create team"}
           </Button>
         </div>

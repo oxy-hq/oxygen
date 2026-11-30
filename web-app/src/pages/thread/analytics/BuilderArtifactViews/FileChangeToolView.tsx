@@ -1,4 +1,5 @@
 import CodeDiffView from "@/components/Code/CodeDiffView";
+import { eyebrow } from "@/components/ui/reference/tokens";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { parseToolJson } from "../analyticsArtifactHelpers";
 
@@ -201,15 +202,15 @@ export const FileChangeToolView = ({
       <div className='flex min-h-0 flex-1 flex-col gap-4'>
         <div className='grid grid-cols-2 gap-2'>
           <div className='col-span-2 rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Path</p>
+            <p className={eyebrow}>Path</p>
             <p className='break-all font-medium font-mono text-xs'>{filePath}</p>
           </div>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Action</p>
+            <p className={eyebrow}>Action</p>
             <p className='font-medium font-mono text-xs'>{action}</p>
           </div>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>State</p>
+            <p className={eyebrow}>State</p>
             <p className='font-medium font-mono text-xs'>{stateLabel}</p>
           </div>
         </div>

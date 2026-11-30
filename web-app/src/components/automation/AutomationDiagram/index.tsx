@@ -53,7 +53,7 @@ const AutomationDiagram: React.FC<AutomationDiagramProps> = ({
 
   if (layoutFailed) {
     return (
-      <div className='flex h-full w-full items-center justify-center text-destructive text-sm'>
+      <div className='flex h-full w-full items-center justify-center text-destructive text-md'>
         Failed to draw the automation diagram
       </div>
     );

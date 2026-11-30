@@ -1,4 +1,4 @@
-import { Workflow as Automation } from "lucide-react";
+import { FlowArrowIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import OutputLogs from "@/components/automation/output/Logs";
 import PageHeader from "@/components/PageHeader";
@@ -56,14 +56,14 @@ const AutomationThread = ({
         <PageHeader className='items-center border-border border-b-1'>
           <div className='flex h-full flex-1 items-center justify-center p-2'>
             <div className='flex items-center gap-1 text-muted-foreground'>
-              <Automation className='h-4 min-h-4 w-4 min-w-4' />
-              <p className='break-all text-sm'>{sourcePath}</p>
+              <FlowArrowIcon className='h-4 min-h-4 w-4 min-w-4' />
+              <p className='break-all text-md'>{sourcePath}</p>
             </div>
             <div className='flex h-full items-stretch px-4'>
               <Separator orientation='vertical' />
             </div>
 
-            <p className='text-base-foreground text-sm'>{thread?.title}</p>
+            <p className='text-base-foreground text-md'>{thread?.title}</p>
           </div>
         </PageHeader>
       )}

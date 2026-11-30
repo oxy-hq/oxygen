@@ -1,11 +1,11 @@
 import {
-  CheckCircle2,
-  CircleMinus,
-  CircleSlash,
-  Loader2,
-  ShieldCheck,
-  XCircle
-} from "lucide-react";
+  CheckCircleIcon,
+  CircleNotchIcon,
+  MinusCircleIcon,
+  ProhibitIcon,
+  ShieldCheckIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import type { RunEventEntry } from "@/services/api/coordinator";
@@ -21,7 +21,7 @@ const FailedRollupRow: React.FC<{ label: string; error?: string }> = ({ label, e
   return (
     <div className='space-y-0.5'>
       <div className='flex items-center gap-1.5 text-destructive text-xs'>
-        <XCircle className='h-3 w-3 shrink-0' />
+        <XCircleIcon className='h-3 w-3 shrink-0' />
         <span>{label}</span>
       </div>
       {summary && (
@@ -83,7 +83,7 @@ export const EventLog: React.FC<{ events: RunEventEntry[] }> = ({ events }) => {
         if (ev.event_type === "preagg_rollup_fresh") {
           return (
             <div key={ev.seq} className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-              <ShieldCheck className='h-3 w-3 shrink-0' />
+              <ShieldCheckIcon className='h-3 w-3 shrink-0' />
               <span>{label}</span>
               <span className='opacity-60'>— up to date</span>
             </div>
@@ -93,7 +93,7 @@ export const EventLog: React.FC<{ events: RunEventEntry[] }> = ({ events }) => {
           if (settled.has(label)) return null;
           return (
             <div key={ev.seq} className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-              <Loader2 className='h-3 w-3 shrink-0 animate-spin' />
+              <CircleNotchIcon className='h-3 w-3 shrink-0 animate-spin' />
               <span>{label}</span>
             </div>
           );
@@ -101,7 +101,7 @@ export const EventLog: React.FC<{ events: RunEventEntry[] }> = ({ events }) => {
         if (ev.event_type === "preagg_rollup_done") {
           return (
             <div key={ev.seq} className='flex items-center gap-1.5 text-success text-xs'>
-              <CheckCircle2 className='h-3 w-3 shrink-0' />
+              <CheckCircleIcon className='h-3 w-3 shrink-0' />
               <span>{label}</span>
             </div>
           );
@@ -111,7 +111,7 @@ export const EventLog: React.FC<{ events: RunEventEntry[] }> = ({ events }) => {
           // than leave it serving the previous build.
           return (
             <div key={ev.seq} className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-              <CircleMinus className='h-3 w-3 shrink-0' />
+              <MinusCircleIcon className='h-3 w-3 shrink-0' />
               <span>{label}</span>
               <span className='opacity-60'>— no rows, rollup removed</span>
             </div>
@@ -124,7 +124,7 @@ export const EventLog: React.FC<{ events: RunEventEntry[] }> = ({ events }) => {
           const database = payloadText(ev.payload.database);
           return (
             <div key={ev.seq} className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-              <CircleSlash className='h-3 w-3 shrink-0' />
+              <ProhibitIcon className='h-3 w-3 shrink-0' />
               <span>{label}</span>
               <span className='opacity-60'>
                 — skipped, datasource {database ? `"${database}" ` : ""}not configured

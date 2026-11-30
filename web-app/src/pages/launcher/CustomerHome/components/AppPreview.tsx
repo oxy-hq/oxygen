@@ -1,4 +1,4 @@
-import { Gear } from "@phosphor-icons/react";
+import { GearIcon } from "@phosphor-icons/react";
 import { AppArt } from "@/components/apps/AppArt";
 import { AppMark } from "@/components/apps/AppMark";
 import { focusRing, textBase, textSm, tile } from "@/components/ui/reference/tokens";
@@ -69,7 +69,7 @@ export function AppPreview({
           iconUrl={app.icon_url}
           name={app.name}
           size='xl'
-          className='size-10 border-0 text-sm'
+          className='size-10 border-0 text-md'
           testId={`launcher-app-card-mark-${app.slug}`}
         />
         {/* The name has the row's whole width and keeps its line at all times: with a mouse
@@ -119,7 +119,7 @@ export function AppPreview({
             )}
           >
             {/* 20px, a step above the 16px control icon: it floats over a card and has to be found. */}
-            <Gear className='size-5 shrink-0' aria-hidden />
+            <GearIcon className='size-5 shrink-0' aria-hidden />
           </button>
         )}
       </span>

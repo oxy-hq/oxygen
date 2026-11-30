@@ -1,8 +1,6 @@
-import { LogOut, Settings } from "lucide-react";
+import { GearIcon, SignOutIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
-import { UserAvatar } from "@/components/UserAvatar";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
-import { Button } from "@/components/ui/shadcn/button";
+import { AccountTrigger } from "@/components/Shell/RailUserMenu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +9,6 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
-import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
 import { adminSettingsReachable } from "@/pages/admin/AdminLayout/adminNav";
 import type { UserInfo } from "@/types/auth";
@@ -25,7 +22,12 @@ function useLocalUserInfo(): UserInfo | null {
   }
 }
 
-export function Footer() {
+/**
+ * The rail's account menu, drawn as the product rail draws it (`RailUserMenu`'s
+ * `AccountTrigger`): open, a row with the avatar in the marks' column and the person's
+ * name; closed, the avatar alone. The menu is the console's: Settings, Log out.
+ */
+export function Footer({ open = true }: { open?: boolean } = {}) {
   const { logout } = useAuth();
   const currentUser = useLocalUserInfo();
   // Standing comes from `GET /user`, the same read the rail above filters on — the
@@ -44,56 +46,37 @@ export function Footer() {
   const isGuest = !currentUser;
 
   return (
-    <div className='border-border-subtle border-t p-2'>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant='ghost'
-            data-testid='admin-sidebar-user-menu'
-            className='flex h-auto w-full items-center gap-2.5 px-2 py-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0'
-          >
-            <UserAvatar
-              name={name}
-              email={email}
-              picture={picture}
-              className='h-6 w-6 shrink-0 rounded'
-            />
-            <div className='grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden'>
-              <span className='truncate font-medium text-[13px] text-sidebar-foreground'>
-                {name || email.split("@")[0]}
-              </span>
-              <span className='truncate text-[11px] text-muted-foreground'>{email}</span>
-            </div>
-          </Button>
-        </DropdownMenuTrigger>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <AccountTrigger
+          open={open}
+          profile={{ name: name || email.split("@")[0], email, picture }}
+          data-testid='admin-sidebar-user-menu'
+        />
+      </DropdownMenuTrigger>
 
-        {!isGuest && (
-          <DropdownMenuContent
-            side='top'
-            align='start'
-            sideOffset={4}
-            className={cn(DESIGN_REFERENCE, "min-w-56")}
-          >
-            {canUseSettings && (
-              // A real link, so it can be opened in a new tab like the rail entries.
-              <DropdownMenuItem asChild className='cursor-pointer'>
-                <Link to={ROUTES.ADMIN.SETTINGS} data-testid='admin-sidebar-settings'>
-                  <Settings className='h-4 w-4' />
-                  <span>Settings</span>
-                </Link>
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem
-              className='cursor-pointer text-destructive focus:text-destructive'
-              onClick={logout}
-              data-testid='admin-sidebar-logout'
-            >
-              <LogOut className='h-4 w-4' />
-              <span>Log out</span>
+      {!isGuest && (
+        // Beside the rail, as the product rail's menu opens.
+        <DropdownMenuContent side='right' align='end' className='min-w-48'>
+          {canUseSettings && (
+            // A real link, so it can be opened in a new tab like the rail entries.
+            <DropdownMenuItem asChild className='cursor-pointer'>
+              <Link to={ROUTES.ADMIN.SETTINGS} data-testid='admin-sidebar-settings'>
+                <GearIcon className='h-4 w-4' />
+                <span>Settings</span>
+              </Link>
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        )}
-      </DropdownMenu>
-    </div>
+          )}
+          <DropdownMenuItem
+            className='cursor-pointer text-destructive focus:text-destructive'
+            onClick={logout}
+            data-testid='admin-sidebar-logout'
+          >
+            <SignOutIcon className='h-4 w-4' />
+            <span>Log out</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      )}
+    </DropdownMenu>
   );
 }

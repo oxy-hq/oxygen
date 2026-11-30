@@ -112,7 +112,7 @@ export default function SimulationPanel() {
       />
 
       {runs.length === 0 && (
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>
           No runs yet. Run a world to watch its estimate walk toward a truth the model was never
           told.
         </p>
@@ -121,7 +121,7 @@ export default function SimulationPanel() {
       {detail && (
         <>
           {detail.run.status === "failed" && (
-            <p className='border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive leading-relaxed'>
+            <p className='border border-destructive/40 bg-destructive/10 p-2 text-2xs text-destructive leading-relaxed'>
               {detail.run.error ?? "the run failed"}
             </p>
           )}
@@ -138,7 +138,7 @@ export default function SimulationPanel() {
           <section className='flex flex-col gap-1.5'>
             <SectionHeader title='Fits' subtitle={`period ${shownPeriod}`} />
             {fitsAtPeriod.length === 0 ? (
-              <p className='text-[11px] text-muted-foreground'>no fit at this period yet</p>
+              <p className='text-2xs text-muted-foreground'>no fit at this period yet</p>
             ) : (
               // One per row. Two columns fit at the panel's widest and nowhere
               // else, and a grid that drops to one column at most widths is

@@ -1,4 +1,4 @@
-import { Loader2, RotateCw } from "lucide-react";
+import { ArrowClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 
 /** "Run again": queues a new attempt of the build's checks on staging. It is the
@@ -26,9 +26,9 @@ export const RerunButton = ({
     data-testid='build-checks-rerun'
   >
     {busy ? (
-      <Loader2 className='size-3 animate-spin motion-reduce:animate-none' />
+      <CircleNotchIcon className='size-3 animate-spin motion-reduce:animate-none' />
     ) : (
-      <RotateCw className='size-3' />
+      <ArrowClockwiseIcon className='size-3' />
     )}
     Run again
   </Button>

@@ -1,4 +1,11 @@
-import { Brain, ChevronsRight, Code2, Database, GitBranch, Wrench } from "lucide-react";
+import {
+  BrainIcon,
+  CaretDoubleRightIcon,
+  CodeSimpleIcon,
+  DatabaseIcon,
+  GitBranchIcon,
+  WrenchIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
@@ -33,7 +40,7 @@ export const Waterfall: React.FC<{ events: RunEventEntry[] }> = ({ events }) => 
 
   if (model.phases.length === 0) {
     return (
-      <div className='px-4 py-10 text-center text-muted-foreground text-sm'>
+      <div className='px-4 py-10 text-center text-muted-foreground text-md'>
         No phase transitions captured for this run yet. Once the agent enters its first FSM state,
         bars will appear here.
       </div>
@@ -120,32 +127,32 @@ const ChildRow: React.FC<{
   const widthPct = Math.max((child.durationMs / totalMs) * 100, 0.4);
   const Icon =
     child.kind === "llm"
-      ? Brain
+      ? BrainIcon
       : child.kind === "tool"
-        ? Wrench
+        ? WrenchIcon
         : child.kind === "subrun"
-          ? GitBranch
+          ? GitBranchIcon
           : child.kind === "query"
-            ? Database
+            ? DatabaseIcon
             : child.kind === "step"
-              ? ChevronsRight
-              : Code2;
+              ? CaretDoubleRightIcon
+              : CodeSimpleIcon;
   // Bar tone is monochrome by design: child kind is conveyed by the
   // icon (Brain / Wrench / GitBranch / Database / etc.), so coloring
   // the bar by kind too would be rainbow-encoding the same fact.
   // Error → destructive (the one categorical color worth keeping —
-  // it overrides everything below it visually). Otherwise a primary
-  // tint, scaled subtly: LLM rounds are the load-bearing signal so
+  // it overrides everything below it visually). Otherwise the sequential
+  // ramp, scaled subtly: LLM rounds are the load-bearing signal so
   // they read full-strength; tools / sub-runs / queries / steps step
-  // down to /50 so they recede behind the structural rhythm.
+  // down a step so they recede behind the structural rhythm.
   const tone =
     child.status === "error"
-      ? "bg-destructive/70"
+      ? "bg-status-error-series"
       : child.kind === "llm"
-        ? "bg-primary/70"
+        ? "bg-chart-seq-2"
         : child.kind === "thinking"
           ? "bg-muted-foreground/30"
-          : "bg-primary/50";
+          : "bg-chart-seq-1";
 
   // Note: deliberately no `onMouseLeave` clear. Leaving the cursor over
   // empty space between rows previously dropped focus and re-set it

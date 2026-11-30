@@ -43,7 +43,7 @@ export const AdminDetailTabs = <T extends string>({
             onClick={() => onChange(tab.id)}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group relative flex min-h-7 items-center gap-1.5 px-2.5 text-[11px] uppercase tracking-eyebrow transition-colors",
+              "group relative flex min-h-7 items-center gap-1.5 px-2.5 text-2xs uppercase tracking-eyebrow transition-colors",
               focusRingInset,
               active ? segmentOn : segmentOff
             )}
@@ -52,7 +52,7 @@ export const AdminDetailTabs = <T extends string>({
             {tab.count !== undefined ? (
               <span
                 className={cn(
-                  "rounded-full bg-status-neutral-bg px-1.5 py-0.5 font-medium text-[10px] tabular-nums tracking-normal",
+                  "rounded-full bg-status-neutral-bg px-1.5 py-0.5 font-medium text-3xs tabular-nums tracking-normal",
                   active ? "text-foreground" : "text-muted-foreground"
                 )}
               >

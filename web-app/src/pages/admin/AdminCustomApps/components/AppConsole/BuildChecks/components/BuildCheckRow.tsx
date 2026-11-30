@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminStatusPill } from "@/pages/admin/components/AdminStatusPill";
@@ -45,7 +45,7 @@ export const BuildCheckRow = ({
         className='flex w-full items-center gap-2.5 py-2 text-left hover:bg-muted/40'
         data-testid={`build-check-${check.kind}-toggle`}
       >
-        <ChevronRight
+        <CaretRightIcon
           className={cn(
             "size-3 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-90"
@@ -58,7 +58,7 @@ export const BuildCheckRow = ({
             {check.label}
             {check.advisory && (
               <span
-                className='rounded-sm bg-muted px-1 py-px font-normal text-[10px] text-muted-foreground'
+                className='rounded-sm bg-muted px-1 py-px font-normal text-3xs text-muted-foreground'
                 data-testid='build-check-informs'
               >
                 informs

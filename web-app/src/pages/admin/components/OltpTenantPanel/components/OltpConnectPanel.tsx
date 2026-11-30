@@ -1,4 +1,4 @@
-import { Copy, Eye, ShieldAlert } from "lucide-react";
+import { CopyIcon, EyeIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -46,7 +46,7 @@ export const OltpConnectPanel = ({
         onClick={() => credentials.mutate("analyst")}
         data-testid='admin-org-oltp-reveal-analyst'
       >
-        <Eye className='size-3' />
+        <EyeIcon className='size-3' />
         Analyst DSN — read-only
       </Button>
 
@@ -55,7 +55,7 @@ export const OltpConnectPanel = ({
           {/* Labelled, because these repeat the schema names shown in the strip
               across the page and only the icon said they mean something else
               here: one is "what exists", this is "a live write credential". */}
-          <span className='mr-0.5 text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+          <span className='font-semibold mr-0.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
             write
           </span>
           {/* Plain buttons: `<Button>` carries `.t-button`, whose unlayered
@@ -70,7 +70,7 @@ export const OltpConnectPanel = ({
               className='inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 font-mono text-muted-foreground text-xs outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50'
               data-testid={`admin-org-oltp-reveal-${s.schema}`}
             >
-              <ShieldAlert className='size-3 shrink-0' />
+              <ShieldWarningIcon className='size-3 shrink-0' />
               {s.schema}
             </button>
           ))}
@@ -92,7 +92,7 @@ export const OltpConnectPanel = ({
             onClick={() => copy(credentials.data.dsn)}
             aria-label='Copy connection string'
           >
-            <Copy className='size-3' />
+            <CopyIcon className='size-3' />
           </Button>
         </div>
       )}

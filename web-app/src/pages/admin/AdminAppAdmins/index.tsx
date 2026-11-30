@@ -1,6 +1,5 @@
-import { Pencil, ShieldCheck, Trash2 } from "lucide-react";
+import { PencilSimpleIcon, ShieldCheckIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -118,7 +117,7 @@ export default function AdminAppAdmins() {
         isEmpty={(rows) => rows.length === 0}
         empty={
           <AdminEmptyState
-            icon={ShieldCheck}
+            icon={ShieldCheckIcon}
             title='No staff access granted yet.'
             description='Grant one above to let someone into the admin console.'
           />
@@ -151,7 +150,7 @@ export default function AdminAppAdmins() {
                         {/* Naming it beats leaving the operator to work out why their own
                           row is the one they cannot touch. */}
                         {bound.own?.id === admin.id && (
-                          <span className='ml-1.5 text-[10px] text-muted-foreground'>You</span>
+                          <span className='ml-1.5 text-3xs text-muted-foreground'>You</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -213,7 +212,7 @@ export default function AdminAppAdmins() {
                             aria-label={`Edit ${admin.email}`}
                             data-testid='admin-app-admins-edit'
                           >
-                            <Pencil className='size-4 text-muted-foreground' />
+                            <PencilSimpleIcon className='size-4 text-muted-foreground' />
                           </Button>
                           <Button
                             variant='ghost'
@@ -223,7 +222,7 @@ export default function AdminAppAdmins() {
                             aria-label={`Remove ${admin.email}`}
                             data-testid='admin-app-admins-remove'
                           >
-                            <Trash2 className='size-4 text-muted-foreground' />
+                            <TrashIcon className='size-4 text-muted-foreground' />
                           </Button>
                         </div>
                       </TableCell>
@@ -242,7 +241,7 @@ export default function AdminAppAdmins() {
           if (!open && !remove.isPending) setPendingDelete(null);
         }}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Revoke staff access?</AlertDialogTitle>
             <AlertDialogDescription>

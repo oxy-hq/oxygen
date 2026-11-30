@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
@@ -91,7 +91,7 @@ export const ChangedScreen = ({
           className='flex min-w-0 flex-1 items-center gap-2 py-1 text-left hover:bg-muted/40'
           data-testid='build-check-change-toggle'
         >
-          <ChevronRight
+          <CaretRightIcon
             className={cn(
               "size-3 shrink-0 text-muted-foreground transition-transform",
               open && "rotate-90"

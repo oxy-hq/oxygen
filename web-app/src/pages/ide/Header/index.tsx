@@ -1,6 +1,6 @@
-import { Home } from "lucide-react";
+import { HouseIcon } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
-import { DESIGN_REFERENCE, focusRing } from "@/components/ui/reference/tokens";
+import { focusRing } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
@@ -42,10 +42,10 @@ const Header = () => {
         variant='ghost'
         size='sm'
         onClick={handleHomeClick}
-        tooltip={{ content: "Back to Home", side: "right", className: DESIGN_REFERENCE }}
+        tooltip={{ content: "Back to Home", side: "right" }}
         className={cn("h-8 w-8", focusRing)}
       >
-        <Home className='h-4 w-4' />
+        <HouseIcon className='h-4 w-4' />
       </Button>
       <WorkspaceSwitcher />
       <span className='h-4 w-px shrink-0 bg-border-subtle' aria-hidden />

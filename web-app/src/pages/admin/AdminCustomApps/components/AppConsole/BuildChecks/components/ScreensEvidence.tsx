@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { BuildCheckDetail } from "@/types/appBuildChecks";
@@ -45,7 +45,7 @@ const UnlistedScreens = ({ unlisted }: { unlisted: UnlistedReading }) => {
       <summary
         className={cn("flex cursor-pointer list-none items-center gap-1.5", ADMIN_TONE.warn.text)}
       >
-        <ChevronRight className='size-3 transition-transform group-open:rotate-90' />
+        <CaretRightIcon className='size-3 transition-transform group-open:rotate-90' />
         {unlisted.total} linked screen{unlisted.total === 1 ? "" : "s"} not checked
       </summary>
       <div className='flex flex-col gap-1 pt-1 pl-5'>

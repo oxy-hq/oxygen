@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { TooltipWrapper } from "@/components/ui/shadcn/utils/with-tooltip";
 import { cn } from "@/libs/shadcn/utils";
@@ -57,7 +57,7 @@ export function formatMeasureValue(raw: string): string {
 
 export function SectionSpinner({ label = "loading…" }: { label?: string }) {
   return (
-    <div className='flex items-center gap-2 py-2 font-mono text-[10px] text-muted-foreground'>
+    <div className='flex items-center gap-2 py-2 font-mono text-3xs text-muted-foreground'>
       <svg
         className='size-3 animate-spin'
         viewBox='0 0 24 24'
@@ -81,20 +81,25 @@ export function SectionHeader({
   subtitle?: string;
   color?: "default" | "green" | "violet";
 }) {
+  // A section of one kind (observed attributes, calculated ones) says its kind with a
+  // swatch in that kind's categorical colour; the title itself stays in the ink, since a
+  // status colour on a kind reads as a verdict and a kind colour is too light for 12px text.
   return (
     <div className='flex items-baseline justify-between gap-2'>
-      <span
-        className={cn(
-          "text-[9.5px] uppercase tracking-wider",
-          color === "green" && "text-status-success",
-          color === "violet" && "text-[color:var(--vis-purple)]",
-          color === "default" && "text-foreground"
+      <span className='inline-flex items-center gap-1.5 font-semibold text-foreground text-xs uppercase tracking-eyebrow'>
+        {color !== "default" && (
+          <span
+            aria-hidden
+            className={cn(
+              "inline-block size-1.5 shrink-0 rounded-full",
+              color === "green" ? "bg-chart-cat-5" : "bg-chart-cat-2"
+            )}
+          />
         )}
-      >
         {title}
       </span>
       {subtitle && (
-        <span className='shrink-0 truncate text-[9.5px] text-muted-foreground'>{subtitle}</span>
+        <span className='shrink-0 truncate text-3xs text-muted-foreground'>{subtitle}</span>
       )}
     </div>
   );
@@ -141,9 +146,9 @@ export function MagnitudeBar({ fraction, className }: { fraction: number; classN
 /** A hoverable ⓘ that moves always-on fine print into a tooltip. */
 export function InfoTip({ content }: { content: string }) {
   return (
-    <TooltipWrapper tooltip={content} className='max-w-64 text-[11px] leading-relaxed'>
+    <TooltipWrapper tooltip={content} className='max-w-64 text-2xs leading-relaxed'>
       <span className='inline-flex cursor-help align-middle text-muted-foreground transition-colors hover:text-foreground'>
-        <Info className='size-3' />
+        <InfoIcon className='size-3' />
       </span>
     </TooltipWrapper>
   );
@@ -152,7 +157,7 @@ export function InfoTip({ content }: { content: string }) {
 /** A terse metadata chip (e.g. `linear`, `high`), optionally explained on hover. */
 export function MetaBadge({ children, tooltip }: { children: ReactNode; tooltip?: string }) {
   const badge = (
-    <span className='border border-border-subtle px-1 py-px font-mono text-[9px] text-muted-foreground uppercase tracking-wide'>
+    <span className='font-semibold border border-border-subtle px-1 py-px font-mono text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {children}
     </span>
   );

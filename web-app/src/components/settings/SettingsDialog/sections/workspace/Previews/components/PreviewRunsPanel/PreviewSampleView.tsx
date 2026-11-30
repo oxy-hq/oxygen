@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/shadcn/badge";
+import { formatDate } from "@/libs/utils/date";
 import type { PreviewRunSample } from "@/types/workspace";
 import PreviewVerdictBadge from "../PreviewVerdictBadge";
 
@@ -16,7 +17,7 @@ export default function PreviewSampleView({ sample }: { sample: PreviewRunSample
         <span className='text-muted-foreground'>dataset {sample.dataset}</span>
         {sample.window ? (
           <span className='text-muted-foreground'>
-            {sample.window.from} → {sample.window.to}
+            {formatDate(sample.window.from)} → {formatDate(sample.window.to)}
           </span>
         ) : (
           <span className='text-muted-foreground'>no window</span>
@@ -57,7 +58,7 @@ export default function PreviewSampleView({ sample }: { sample: PreviewRunSample
           {sample.findings.map((finding, i) => (
             // Findings carry no id of their own — same key convention as the checks panel.
             // biome-ignore lint/suspicious/noArrayIndexKey: findings have no stable id
-            <li key={`${finding.kind}-${i}`} className='flex flex-col gap-1 border-t pt-2 text-sm'>
+            <li key={`${finding.kind}-${i}`} className='flex flex-col gap-1 border-t pt-2 text-md'>
               <div className='flex flex-wrap items-center gap-2'>
                 <PreviewVerdictBadge verdict={finding.verdict} />
                 <span className='text-muted-foreground text-xs'>{finding.kind}</span>

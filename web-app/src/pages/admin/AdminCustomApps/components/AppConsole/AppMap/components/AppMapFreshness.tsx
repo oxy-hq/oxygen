@@ -1,4 +1,4 @@
-import { RotateCw, TriangleAlert } from "lucide-react";
+import { ArrowClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { errMessage } from "@/hooks/api/errMessage";
 import { cn } from "@/libs/shadcn/utils";
@@ -31,13 +31,13 @@ export const AppMapFreshness = ({
         className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs", ADMIN_TONE.warn.text)}
         data-testid='admin-app-map-traces-error'
       >
-        <TriangleAlert className='size-3 shrink-0' />
+        <WarningIcon className='size-3 shrink-0' />
         <span>
           Couldn&rsquo;t read recent runs ({errMessage(error, "no detail")}). Only what the manifest
           declares is drawn on the right.
         </span>
         <Button variant='ghost' size='sm' className='h-6 gap-1 px-1.5 text-xs' onClick={onRetry}>
-          <RotateCw className='size-3' />
+          <ArrowClockwiseIcon className='size-3' />
           Retry
         </Button>
       </div>

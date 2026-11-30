@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Sheet,
   SheetContent,
@@ -57,7 +56,7 @@ export function CompileDetailSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className={`${DESIGN_REFERENCE} w-full gap-0 overflow-y-auto sm:max-w-lg`}>
+      <SheetContent className='w-full gap-0 overflow-y-auto sm:max-w-lg'>
         <SheetHeader>
           <SheetTitle className='flex items-center gap-2'>
             Compile detail
@@ -108,7 +107,7 @@ export function CompileDetailSheet({
               <div className='mt-2 space-y-3'>
                 {grouped.map(([kind, list]) => (
                   <div key={kind}>
-                    <p className='font-medium text-[11px] text-muted-foreground uppercase tracking-wide'>
+                    <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
                       {KIND_LABEL[kind] ?? kind} ({list.length})
                     </p>
                     <ul className='mt-1 space-y-0.5'>
@@ -119,7 +118,7 @@ export function CompileDetailSheet({
                         >
                           <span className='text-foreground'>{entity.name}</span>
                           <span
-                            className='truncate font-mono text-[11px] text-muted-foreground/70'
+                            className='truncate font-mono text-2xs text-muted-foreground/70'
                             title={entity.file_path}
                           >
                             {entity.file_path}

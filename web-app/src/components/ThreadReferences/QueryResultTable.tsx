@@ -1,4 +1,4 @@
-import { Table as TableIcon } from "lucide-react";
+import { TableIcon } from "@phosphor-icons/react";
 import Papa from "papaparse";
 import {
   Table,
@@ -24,7 +24,7 @@ export const QueryResultTable = ({ result, resultFile, isTruncated }: ResultTabl
       <div className='flex flex-col gap-4'>
         <VirtualizedTable filePath={resultFile} pageSize={100} key={resultFile} maxHeight='32rem' />
         {isTruncated && (
-          <p className='text-center text-muted-foreground text-sm'>
+          <p className='text-center text-muted-foreground text-md'>
             Large result set loaded via Arrow format
           </p>
         )}

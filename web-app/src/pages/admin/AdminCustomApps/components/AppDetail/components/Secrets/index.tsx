@@ -1,4 +1,4 @@
-import { Plus, TriangleAlert } from "lucide-react";
+import { PlusIcon, WarningIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useAppEnvironments } from "@/hooks/api/customApps/useAppEnvironments";
@@ -154,7 +154,7 @@ export const Secrets = ({
               onClick={() => setEditing({ key: "", stored: false })}
               data-testid='admin-app-secrets-add'
             >
-              <Plus className='size-3' />
+              <PlusIcon className='size-3' />
               Add secret
             </Button>
           </div>
@@ -229,7 +229,7 @@ const DeclarationError = ({ message }: { message: string }) => (
     className='flex items-start gap-1.5 border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs'
     data-testid='admin-app-secrets-declaration-error'
   >
-    <TriangleAlert className='mt-px size-3 shrink-0 text-warning' />
+    <WarningIcon className='mt-px size-3 shrink-0 text-warning' />
     <span className='text-muted-foreground'>{message}</span>
   </div>
 );
@@ -260,7 +260,7 @@ export const SecretsBadge = ({
   if (!data?.missing_required) return null;
   return (
     <span
-      className=' bg-destructive/15 px-1.5 py-px font-medium text-[10px] text-destructive tabular-nums tracking-normal'
+      className=' bg-destructive/15 px-1.5 py-px font-medium text-3xs text-destructive tabular-nums tracking-normal'
       data-testid='admin-app-secrets-missing-badge'
     >
       {data.missing_required} missing

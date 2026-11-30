@@ -1,4 +1,4 @@
-import { ChevronRight, Eye } from "lucide-react";
+import { CaretRightIcon, EyeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useMarkChangesSeen } from "@/hooks/api/customApps/useBuildChecks";
@@ -67,7 +67,7 @@ export const ChangesEvidence = ({
             className='flex items-center gap-2 py-1 text-left text-muted-foreground text-xs hover:bg-muted/40'
             data-testid='build-check-changes-same-toggle'
           >
-            <ChevronRight
+            <CaretRightIcon
               className={cn("size-3 shrink-0 transition-transform", showSame && "rotate-90")}
               aria-hidden
             />
@@ -113,7 +113,7 @@ const Seen = ({
         title={seen.at ? new Date(seen.at).toLocaleString() : undefined}
         data-testid='build-check-seen'
       >
-        <Eye className='size-3.5 shrink-0' aria-hidden />
+        <EyeIcon className='size-3.5 shrink-0' aria-hidden />
         <span className='truncate'>
           Seen by {seen.by}
           {seen.at ? ` · ${timeAgo(seen.at)}` : ""}
@@ -137,7 +137,7 @@ const Seen = ({
         onClick={() => mark.mutate({ build: scope.build, attempt })}
         data-testid='build-check-mark-seen'
       >
-        <Eye className='size-3' aria-hidden />
+        <EyeIcon className='size-3' aria-hidden />
         Mark as seen
       </Button>
     </span>

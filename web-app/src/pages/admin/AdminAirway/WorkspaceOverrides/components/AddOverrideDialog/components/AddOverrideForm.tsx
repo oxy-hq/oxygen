@@ -46,7 +46,7 @@ export function AddOverrideForm({
   return (
     <div className='space-y-4'>
       <div>
-        <span className='mb-1.5 block font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+        <span className='mb-1.5 block font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           Workspace
         </span>
         <WorkspacePicker

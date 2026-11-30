@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Input } from "@/components/ui/shadcn/input";
 import {
   Select,
@@ -77,13 +76,13 @@ export function DeploymentFieldRow({
         <div className='flex items-center gap-1.5'>
           <span className='font-medium text-foreground text-xs'>{field.label}</span>
           {field.unit && (
-            <span className='text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+            <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
               {field.unit}
             </span>
           )}
           {drifted && (
             <span
-              className='inline-flex items-center gap-1 border border-warning/40 bg-warning/10 px-1 py-px font-medium text-[10px] text-warning'
+              className='inline-flex items-center gap-1 border border-warning/40 bg-warning/10 px-1 py-px font-medium text-3xs text-warning'
               data-testid={`${testId}-drift`}
             >
               <span className='size-1.5 rounded-full bg-warning' />
@@ -109,7 +108,7 @@ export function DeploymentFieldRow({
           <SelectTrigger className='h-8 w-full text-xs' data-testid={`${testId}-input`}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value='default'>{DEFAULT_LABEL}</SelectItem>
             <SelectItem value='true'>true</SelectItem>
             <SelectItem value='false'>false</SelectItem>

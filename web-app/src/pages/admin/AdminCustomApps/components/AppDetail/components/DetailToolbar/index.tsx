@@ -1,16 +1,15 @@
 import {
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Monitor,
-  PanelRight,
-  RotateCw,
-  Smartphone,
-  Tablet
-} from "lucide-react";
+  ArrowClockwiseIcon,
+  ArrowSquareOutIcon,
+  DeviceMobileIcon,
+  DeviceTabletIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  MonitorIcon,
+  SidebarSimpleIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { AppMark } from "@/components/apps/AppMark";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,10 +61,13 @@ export interface DetailToolbarProps {
   showTabs?: boolean;
 }
 
-const DEVICE_LABELS: Record<Device, { icon: typeof Smartphone; label: string; size: string }> = {
-  mobile: { icon: Smartphone, label: "Mobile", size: "390 × 844" },
-  tablet: { icon: Tablet, label: "Tablet", size: "820 × 1180" },
-  desktop: { icon: Monitor, label: "Desktop", size: "Fill" }
+const DEVICE_LABELS: Record<
+  Device,
+  { icon: typeof DeviceMobileIcon; label: string; size: string }
+> = {
+  mobile: { icon: DeviceMobileIcon, label: "Mobile", size: "390 × 844" },
+  tablet: { icon: DeviceTabletIcon, label: "Tablet", size: "820 × 1180" },
+  desktop: { icon: MonitorIcon, label: "Desktop", size: "Fill" }
 };
 
 /**
@@ -199,10 +201,10 @@ export const DetailToolbar = ({
                   onClick={onReload}
                   aria-label='Reload preview'
                 >
-                  <RotateCw className='size-3.5' />
+                  <ArrowClockwiseIcon className='size-3.5' />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent className={DESIGN_REFERENCE}>Reload</TooltipContent>
+              <TooltipContent>Reload</TooltipContent>
             </Tooltip>
 
             {/* Device dropdown. Was three inline pills; collapsed to a
@@ -225,7 +227,7 @@ export const DetailToolbar = ({
                 <ActiveDeviceIcon className='size-3.5' />
                 <span>{DEVICE_LABELS[device].label}</span>
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE} align='end'>
+              <SelectContent align='end'>
                 {(["mobile", "tablet", "desktop"] as Device[]).map((d) => {
                   const { icon: Icon, label, size } = DEVICE_LABELS[d];
                   return (
@@ -274,14 +276,12 @@ export const DetailToolbar = ({
                 data-testid='admin-app-channel-published'
                 className='h-7 gap-1.5 px-2 data-[state=on]:bg-status-success-bg data-[state=on]:text-status-success-text'
               >
-                <Eye className='size-3.5' />
+                <EyeIcon className='size-3.5' />
                 <span className='text-xs'>{production.label}</span>
               </ToggleGroupItem>
             </TooltipTrigger>
             {production.note && (
-              <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs`}>
-                {production.note}
-              </TooltipContent>
+              <TooltipContent className='max-w-xs'>{production.note}</TooltipContent>
             )}
           </Tooltip>
           <Tooltip>
@@ -296,12 +296,12 @@ export const DetailToolbar = ({
                   data-testid='admin-app-channel-draft'
                   className='h-7 gap-1.5 px-2 data-[state=on]:bg-status-warning-bg data-[state=on]:text-status-warning-text'
                 >
-                  <EyeOff className='size-3.5' />
+                  <EyeSlashIcon className='size-3.5' />
                   <span className='text-xs'>Staging</span>
                 </ToggleGroupItem>
               </span>
             </TooltipTrigger>
-            <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs`}>
+            <TooltipContent className='max-w-xs'>
               {draft.kind === "staging"
                 ? "Frames the staging host: the draft build, writes held."
                 : draft.kind === "unavailable"
@@ -322,12 +322,10 @@ export const DetailToolbar = ({
                 aria-label={dossierOpen ? "Hide details" : "Show details"}
                 aria-pressed={dossierOpen}
               >
-                <PanelRight className='size-3.5' />
+                <SidebarSimpleIcon className='size-3.5' />
               </Button>
             </TooltipTrigger>
-            <TooltipContent className={DESIGN_REFERENCE}>
-              {dossierOpen ? "Hide details" : "Show details"}
-            </TooltipContent>
+            <TooltipContent>{dossierOpen ? "Hide details" : "Show details"}</TooltipContent>
           </Tooltip>
         )}
 
@@ -357,10 +355,10 @@ export const DetailToolbar = ({
               }
               aria-label='Open customer URL in a new tab'
             >
-              <ExternalLink className='size-3.5' />
+              <ArrowSquareOutIcon className='size-3.5' />
             </Button>
           </TooltipTrigger>
-          <TooltipContent className={`${DESIGN_REFERENCE} max-w-md space-y-1.5`}>
+          <TooltipContent className='max-w-md space-y-1.5'>
             {app.url_subdomain && (
               <div>
                 <span className='block text-xs opacity-60'>Subdomain URL (recommended)</span>
@@ -381,7 +379,7 @@ export const DetailToolbar = ({
           if (!open) setPendingChannel(null);
         }}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{pendingCopy?.title ?? ""}</AlertDialogTitle>
             <AlertDialogDescription>{pendingCopy?.description ?? ""}</AlertDialogDescription>

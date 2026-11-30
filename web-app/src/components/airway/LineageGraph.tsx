@@ -9,6 +9,7 @@
  * into a single destination node. No backend involvement.
  */
 
+import { DatabaseIcon } from "@phosphor-icons/react";
 import {
   Background,
   BackgroundVariant,
@@ -22,7 +23,6 @@ import {
   ReactFlowProvider,
   useNodesState
 } from "@xyflow/react";
-import { Database } from "lucide-react";
 import type React from "react";
 import { useEffect, useMemo } from "react";
 import "@xyflow/react/dist/style.css";
@@ -36,12 +36,12 @@ const ROW_H = 84;
 /** Border/text classes per status — semantic tokens only. Exported for the admin
  *  Data flow canvas, so the two graphs mark a node the same way. */
 export const STATUS_CLASSES: Record<ResourceStatus, string> = {
-  pending: "border-border text-muted-foreground",
-  extracting: "border-primary",
-  normalizing: "border-primary",
-  loading: "border-primary",
-  done: "border-primary bg-primary/10",
-  error: "border-destructive text-destructive"
+  pending: "border-status-neutral-line text-muted-foreground",
+  extracting: "border-status-info-line",
+  normalizing: "border-status-info-line",
+  loading: "border-status-info-line",
+  done: "border-status-success-line bg-status-success-bg",
+  error: "border-status-error-line text-status-error"
 };
 
 /** xyflow's <Controls> ships light-mode defaults; these map its CSS variables to
@@ -82,8 +82,8 @@ const TableNode: React.FC<NodeProps> = ({ data }) => {
       title={d.fullTable}
     >
       <Handle type='target' position={Position.Left} className='!bg-muted-foreground' />
-      <div className='truncate font-medium text-sm'>{d.label}</div>
-      <div className='mt-1 flex justify-between text-[10px] text-muted-foreground tabular-nums'>
+      <div className='truncate font-medium text-md'>{d.label}</div>
+      <div className='mt-1 flex justify-between text-2xs text-muted-foreground tabular-nums'>
         <span>E {num(d.rowsExtracted)}</span>
         <span>N {num(d.rowsNormalized)}</span>
         <span>L {num(d.rowsLoaded)}</span>
@@ -96,10 +96,10 @@ const TableNode: React.FC<NodeProps> = ({ data }) => {
 const DestinationNode: React.FC<NodeProps> = ({ data }) => {
   const d = data as { label: string };
   return (
-    <div className='flex w-44 items-center gap-2 rounded-md border-[1.5px] border-primary bg-primary/10 px-3 py-2 shadow-sm'>
+    <div className='flex w-44 items-center gap-2 rounded-md border-[1.5px] border-border-subtle bg-field px-3 py-2 shadow-sm'>
       <Handle type='target' position={Position.Left} className='!bg-muted-foreground' />
-      <Database className='h-4 w-4 shrink-0' />
-      <span className='truncate font-medium text-sm'>{d.label}</span>
+      <DatabaseIcon className='h-4 w-4 shrink-0' />
+      <span className='truncate font-medium text-md'>{d.label}</span>
     </div>
   );
 };
@@ -192,7 +192,7 @@ const LineageGraph: React.FC<{ view: AirwayRunView }> = ({ view }) => {
 
   if (built.length === 0) {
     return (
-      <div className='px-4 py-10 text-center text-muted-foreground text-sm'>
+      <div className='px-4 py-10 text-center text-muted-foreground text-md'>
         No resources yet — waiting for the first extract.
       </div>
     );

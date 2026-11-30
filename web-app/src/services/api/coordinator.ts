@@ -75,6 +75,8 @@ export interface RunEventEntry {
   seq: number;
   event_type: string;
   payload: Record<string, unknown>;
+  /** When the event was written (RFC 3339). Absent from a server that predates it. */
+  created_at?: string;
 }
 
 export interface LlmUsage {

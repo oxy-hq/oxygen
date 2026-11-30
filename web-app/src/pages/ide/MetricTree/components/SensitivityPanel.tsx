@@ -41,14 +41,14 @@ export function SensitivityPanel({ measureId }: SensitivityPanelProps) {
   }
   if (error) {
     return (
-      <p className='p-4 text-[11px] text-destructive'>
+      <p className='p-4 text-2xs text-destructive'>
         {error instanceof Error ? error.message : "Failed to load drivers."}
       </p>
     );
   }
   if (!data || data.drivers.length === 0) {
     return (
-      <p className='p-4 text-[11px] text-muted-foreground leading-relaxed'>
+      <p className='p-4 text-2xs text-muted-foreground leading-relaxed'>
         No drivers found for <span className='font-mono text-foreground'>{measureId}</span>. It is a
         leaf metric, or no <span className='font-mono'>drivers:</span> are declared upstream.
       </p>
@@ -69,7 +69,7 @@ export function SensitivityPanel({ measureId }: SensitivityPanelProps) {
                 <MetaBadge>{driver.edge_kind}</MetaBadge>
               </div>
               <MagnitudeBar fraction={STRENGTH_FRACTION[driver.strength] ?? 0} />
-              <div className='flex flex-wrap gap-x-2 gap-y-0.5 text-[9.5px] text-muted-foreground'>
+              <div className='flex flex-wrap gap-x-2 gap-y-0.5 text-3xs text-muted-foreground'>
                 <span>{driver.direction}</span>
                 <span>strength {driver.strength}</span>
                 {driver.effective_coefficient != null && (
@@ -78,7 +78,7 @@ export function SensitivityPanel({ measureId }: SensitivityPanelProps) {
                 {driver.lag != null && <span>lag {driver.lag}d</span>}
               </div>
               {driver.path.length > 1 && (
-                <p className='truncate text-[9.5px] text-muted-foreground'>
+                <p className='truncate text-3xs text-muted-foreground'>
                   via {driver.path.join(" → ")}
                 </p>
               )}

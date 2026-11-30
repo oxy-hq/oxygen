@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ErrorAlert from "@/components/ui/ErrorAlert";
@@ -45,9 +45,9 @@ export default function MetricsDetailPage() {
       <div className='flex h-full flex-col'>
         <div className='flex items-center border-b p-4'>
           <Button variant='ghost' size='icon' onClick={handleBack} className='hover:bg-muted'>
-            <ArrowLeft className='h-4 w-4' />
+            <ArrowLeftIcon className='h-4 w-4' />
           </Button>
-          <h1 className='ml-4 font-semibold text-xl'>{decodedMetricName}</h1>
+          <h1 className='ml-4 font-semibold text-lg'>{decodedMetricName}</h1>
         </div>
         <div className='flex flex-1 items-center justify-center'>
           <Spinner className='size-8 text-muted-foreground' />
@@ -61,9 +61,9 @@ export default function MetricsDetailPage() {
       <div className='flex h-full flex-col'>
         <div className='flex items-center border-b p-4'>
           <Button variant='ghost' size='icon' onClick={handleBack} className='hover:bg-muted'>
-            <ArrowLeft className='h-4 w-4' />
+            <ArrowLeftIcon className='h-4 w-4' />
           </Button>
-          <h1 className='ml-4 font-semibold text-xl'>{decodedMetricName}</h1>
+          <h1 className='ml-4 font-semibold text-lg'>{decodedMetricName}</h1>
         </div>
         <div className='flex flex-1 items-center justify-center p-4'>
           <ErrorAlert message='Failed to load metric details' />

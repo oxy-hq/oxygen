@@ -1,8 +1,7 @@
+import { PlusIcon } from "@phosphor-icons/react";
 import axios from "axios";
-import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -160,7 +159,7 @@ export default function ProvisionSubscriptionDialog({ org, onClose, onSuccess }:
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className={`${DESIGN_REFERENCE} max-w-lg`}>
+        <DialogContent className='max-w-lg'>
           <DialogHeader>
             <DialogTitle>Provision subscription — {org.name}</DialogTitle>
           </DialogHeader>
@@ -205,7 +204,7 @@ export default function ProvisionSubscriptionDialog({ org, onClose, onSuccess }:
                   className='w-full'
                   disabled={supportedPrices.length === 0 || allPricesAdded}
                 >
-                  <Plus className='mr-1 h-3.5 w-3.5' />
+                  <PlusIcon className='mr-1 h-3.5 w-3.5' />
                   {allPricesAdded ? "All prices added" : "Add price"}
                 </Button>
 

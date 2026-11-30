@@ -17,8 +17,8 @@ import { okCount } from "../../activity";
  */
 const USAGE_TOKENS = {
   ok: "--chart-seq-4",
-  errors4xx: "--warning",
-  errors5xx: "--destructive"
+  errors4xx: "--status-warning-series",
+  errors5xx: "--status-error-series"
 } as const;
 
 type SeriesKey = keyof typeof USAGE_TOKENS;

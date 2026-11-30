@@ -1,8 +1,7 @@
+import { ArrowSquareOutIcon, WarningIcon } from "@phosphor-icons/react";
 import { AxiosError } from "axios";
-import { AlertTriangle, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Combobox } from "@/components/ui/shadcn/combobox";
 import {
@@ -114,7 +113,7 @@ export const CreateCustomAppDialog = ({ open, onOpenChange }: Props) => {
           form is the scroll container so header + footer stay anchored.
           overflow-hidden + min-w-0 clamp long URLs horizontally. */}
       <DialogContent
-        className={`${DESIGN_REFERENCE} flex max-h-[85vh] max-w-xl flex-col overflow-hidden`}
+        className='flex max-h-[85vh] max-w-xl flex-col overflow-hidden'
         data-testid='admin-apps-create-dialog'
       >
         <DialogHeader>
@@ -162,7 +161,7 @@ export const CreateCustomAppDialog = ({ open, onOpenChange }: Props) => {
                   role='alert'
                   className='flex items-start gap-2 border border-destructive/40 bg-destructive/10 p-3 text-destructive text-xs'
                 >
-                  <AlertTriangle className='mt-0.5 size-4 shrink-0' />
+                  <WarningIcon className='mt-0.5 size-4 shrink-0' />
                   <span className='min-w-0 flex-1 break-words'>{submitError}</span>
                 </div>
               )}
@@ -370,7 +369,7 @@ const TemplatePicker = ({
             <SelectTrigger id='app-template' data-testid='admin-apps-create-template'>
               <SelectValue placeholder={isLoading ? "Loading templates…" : "Register only"} />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               <SelectItem value={NO_TEMPLATE} data-testid='admin-apps-create-template-none'>
                 Register only — ship with oxyc publish
               </SelectItem>
@@ -415,7 +414,7 @@ const CreatedSummary = ({ app, onDone }: { app: CustomApp; onDone: () => void })
           target='_blank'
           rel='noopener noreferrer'
         >
-          {app.url} <ExternalLink className='size-3' />
+          {app.url} <ArrowSquareOutIcon className='size-3' />
         </a>
       </SummaryRow>
       {app.bootstrap_pr_url && (
@@ -426,7 +425,7 @@ const CreatedSummary = ({ app, onDone }: { app: CustomApp; onDone: () => void })
             target='_blank'
             rel='noopener noreferrer'
           >
-            {app.bootstrap_pr_url} <ExternalLink className='size-3' />
+            {app.bootstrap_pr_url} <ArrowSquareOutIcon className='size-3' />
           </a>
         </SummaryRow>
       )}

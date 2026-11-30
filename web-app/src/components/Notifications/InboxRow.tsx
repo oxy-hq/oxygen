@@ -1,5 +1,5 @@
+import { ClockIcon, WarningIcon } from "@phosphor-icons/react";
 import { formatDistanceToNowStrict } from "date-fns";
-import { Clock, TriangleAlert } from "lucide-react";
 import { useMarkNotificationRead } from "@/hooks/api/notifications";
 import { cn } from "@/libs/shadcn/utils";
 import type { InboxItem } from "@/types/notifications";
@@ -17,7 +17,7 @@ function when(iso: string): string {
 function LevelMark({ item }: { item: InboxItem }) {
   const accent = item.level ? LEVEL_ACCENT[item.level] : undefined;
   if (!accent) return null;
-  const Icon = item.level === "critical" ? TriangleAlert : Clock;
+  const Icon = item.level === "critical" ? WarningIcon : ClockIcon;
   return (
     <span className={cn("flex shrink-0 items-center", accent.text)}>
       <Icon aria-hidden className='size-3' />
@@ -31,7 +31,7 @@ function RowContent({ item, unread }: { item: InboxItem; unread: boolean }) {
     <>
       <span
         aria-hidden
-        className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? "bg-primary" : "invisible")}
+        className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? "bg-dot-info" : "invisible")}
       />
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span className='flex items-center justify-between gap-2 text-muted-foreground text-xs'>
@@ -46,12 +46,12 @@ function RowContent({ item, unread }: { item: InboxItem; unread: boolean }) {
           </time>
         </span>
         {item.title === null ? (
-          <span className='text-muted-foreground text-sm italic'>
+          <span className='text-muted-foreground text-md italic'>
             Couldn't load this notification
           </span>
         ) : (
           <>
-            <span className={cn("text-sm", unread && "font-medium")}>{item.title}</span>
+            <span className={cn("text-md", unread && "font-medium")}>{item.title}</span>
             {item.body && (
               <span className='line-clamp-2 text-muted-foreground text-xs'>{item.body}</span>
             )}

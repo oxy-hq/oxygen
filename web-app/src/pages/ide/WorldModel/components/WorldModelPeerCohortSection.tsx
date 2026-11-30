@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useCohortQuery, useTimeDimensions } from "@/hooks/api/useMetricTree";
 import type { CohortRequest, CohortSubject, OpportunityInstance } from "@/types/metricTree";
@@ -114,9 +114,9 @@ export function WorldModelPeerCohortSection({
         data-testid={`wm-peers-toggle-${measure}`}
       >
         {open ? (
-          <ChevronDown size={12} className='shrink-0 text-muted-foreground' />
+          <CaretDownIcon size={12} className='shrink-0 text-muted-foreground' />
         ) : (
-          <ChevronRight size={12} className='shrink-0 text-muted-foreground' />
+          <CaretRightIcon size={12} className='shrink-0 text-muted-foreground' />
         )}
         <span className='min-w-0 flex-1'>
           <SectionHeader
@@ -137,7 +137,7 @@ export function WorldModelPeerCohortSection({
               a time dimension, so its own error display never runs. */}
           {!!timeDimsError && (
             <p
-              className='font-mono text-[10px] text-destructive leading-relaxed'
+              className='font-mono text-3xs text-destructive leading-relaxed'
               data-testid='wm-peers-error'
             >
               {errorMessage(timeDimsError) ?? "Failed to load this view's time dimensions."}
@@ -145,7 +145,7 @@ export function WorldModelPeerCohortSection({
           )}
 
           {!timeDimsPending && !timeDimsError && !timeDim && (
-            <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+            <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
               No date or datetime dimension is declared on <code>{view}</code>, so there is no
               period to compare over.
             </p>
@@ -155,7 +155,7 @@ export function WorldModelPeerCohortSection({
 
           {notDeclared && (
             <p
-              className='font-mono text-[10px] text-muted-foreground leading-relaxed'
+              className='font-mono text-3xs text-muted-foreground leading-relaxed'
               data-testid='wm-peers-undeclared'
             >
               The <code>default_cohort:</code> on <code>{measure}</code> could not be resolved
@@ -167,7 +167,7 @@ export function WorldModelPeerCohortSection({
 
           {!!cohort.error && !notDeclared && (
             <p
-              className='font-mono text-[10px] text-destructive leading-relaxed'
+              className='font-mono text-3xs text-destructive leading-relaxed'
               data-testid='wm-peers-error'
             >
               {cohort.error instanceof Error
@@ -179,7 +179,7 @@ export function WorldModelPeerCohortSection({
           {!!data && (
             <>
               <p
-                className='font-mono text-[9.5px] text-muted-foreground leading-relaxed'
+                className='font-mono text-3xs text-muted-foreground leading-relaxed'
                 data-testid='wm-peers-provenance'
               >
                 cohort <span className='text-foreground'>{data.cohort}</span> · {data.statistic} of
@@ -197,7 +197,7 @@ export function WorldModelPeerCohortSection({
 
               {!self && selfExcluded && (
                 <p
-                  className='font-mono text-[10px] text-muted-foreground leading-relaxed'
+                  className='font-mono text-3xs text-muted-foreground leading-relaxed'
                   data-testid='wm-peers-self-excluded'
                 >
                   This {instance.entity} was left out of the comparison:{" "}
@@ -207,7 +207,7 @@ export function WorldModelPeerCohortSection({
 
               {!self && !selfExcluded && (
                 <p
-                  className='font-mono text-[10px] text-muted-foreground leading-relaxed'
+                  className='font-mono text-3xs text-muted-foreground leading-relaxed'
                   data-testid='wm-peers-self-missing'
                 >
                   This {instance.entity} is in neither the compared nor the excluded set for this
@@ -217,13 +217,13 @@ export function WorldModelPeerCohortSection({
 
               {data.excluded.length > 0 && (
                 <div className='flex flex-col gap-0.5' data-testid='wm-peers-excluded'>
-                  <span className='text-[9.5px] text-muted-foreground uppercase tracking-wider'>
+                  <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
                     Left out of the comparison
                   </span>
                   {data.excluded.map((e) => (
                     <p
                       key={e.key}
-                      className='font-mono text-[10px] text-muted-foreground leading-relaxed'
+                      className='font-mono text-3xs text-muted-foreground leading-relaxed'
                     >
                       <span className='text-foreground'>{e.key}</span> — {e.reason}
                     </p>
@@ -245,11 +245,11 @@ export function WorldModelPeerCohortSection({
 function SelfRow({ subject }: { subject: CohortSubject }) {
   return (
     <div className='flex flex-col gap-0.5' data-testid='wm-peers-self'>
-      <div className='flex items-baseline justify-between gap-2 font-mono text-[10px]'>
+      <div className='flex items-baseline justify-between gap-2 font-mono text-3xs'>
         <span className='text-muted-foreground'>this instance</span>
         <span className='text-foreground'>{formatCompact(subject.value)}</span>
       </div>
-      <div className='flex items-baseline justify-between gap-2 font-mono text-[10px]'>
+      <div className='flex items-baseline justify-between gap-2 font-mono text-3xs'>
         <span className='text-muted-foreground'>
           peer benchmark ({subject.peer_count} {subject.peer_count === 1 ? "peer" : "peers"})
         </span>
@@ -261,16 +261,13 @@ function SelfRow({ subject }: { subject: CohortSubject }) {
         </span>
       </div>
       {subject.peer_count > 0 && (
-        <div className='flex items-baseline justify-between gap-2 font-mono text-[10px]'>
+        <div className='flex items-baseline justify-between gap-2 font-mono text-3xs'>
           <span className='text-muted-foreground'>gap (positive = upside)</span>
           <span className='text-foreground'>{formatDelta(subject.gap)}</span>
         </div>
       )}
       {!subject.sufficient && (
-        <p
-          className='font-mono text-[9.5px] text-warning leading-relaxed'
-          data-testid='wm-peers-thin'
-        >
+        <p className='font-mono text-3xs text-warning leading-relaxed' data-testid='wm-peers-thin'>
           Thin cohort: {subject.peer_count} {subject.peer_count === 1 ? "peer" : "peers"}, below
           this cohort's <code>min_peers</code>. The comparison is shown as computed — judge it
           accordingly.

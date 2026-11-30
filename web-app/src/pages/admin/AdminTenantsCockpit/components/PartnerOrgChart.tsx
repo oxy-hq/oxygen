@@ -1,4 +1,4 @@
-import { Building2, Handshake } from "lucide-react";
+import { BuildingsIcon, HandshakeIcon } from "@phosphor-icons/react";
 import RelationshipChart, { type RelationshipNodeData } from "@/components/graph/RelationshipChart";
 import type { AdminPartnerDetail } from "@/types/adminPartners";
 
@@ -24,7 +24,7 @@ export default function PartnerOrgChart({ partner }: { partner: AdminPartnerDeta
           operatorCount === 1 ? "" : "s"
         } · ${clientCount} client${clientCount === 1 ? "" : "s"}`,
         tone: "root",
-        icon: Handshake
+        icon: HandshakeIcon
       }
     },
     ...partner.managed_orgs.map((o) => ({
@@ -32,7 +32,7 @@ export default function PartnerOrgChart({ partner }: { partner: AdminPartnerDeta
       data: {
         label: o.org_name ?? o.org_id,
         sublabel: o.org_slug ?? undefined,
-        icon: Building2
+        icon: BuildingsIcon
       } satisfies RelationshipNodeData
     }))
   ];

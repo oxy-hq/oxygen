@@ -1,5 +1,4 @@
-import { Play } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { PlayIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
@@ -31,11 +30,11 @@ const HeaderActions = ({
               title='Run query'
               data-testid='semantic-run-query'
             >
-              {loading ? <Spinner /> : <Play className='h-4 w-4' />}
+              {loading ? <Spinner /> : <PlayIcon className='h-4 w-4' />}
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent className={DESIGN_REFERENCE}>
+        <TooltipContent>
           {disabled ? disabledMessage || "Select dimensions or measures to run query" : "Run query"}
         </TooltipContent>
       </Tooltip>

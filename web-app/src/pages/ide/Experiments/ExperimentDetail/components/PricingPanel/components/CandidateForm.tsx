@@ -1,4 +1,4 @@
-import { Loader2, Plus } from "lucide-react";
+import { CircleNotchIcon, PlusIcon } from "@phosphor-icons/react";
 import type { BaseSyntheticEvent } from "react";
 import { type UseFormReturn, useFieldArray } from "react-hook-form";
 import { Button } from "@/components/ui/shadcn/button";
@@ -78,12 +78,12 @@ export default function CandidateForm({
           onClick={() => append(newCandidate(shape))}
           data-testid='experiment-price-add-candidate'
         >
-          <Plus className='h-4 w-4' />
+          <PlusIcon className='h-4 w-4' />
           Add a candidate
         </Button>
         <p
           className={
-            count > MAX_CANDIDATES ? "text-destructive text-sm" : "text-muted-foreground text-sm"
+            count > MAX_CANDIDATES ? "text-destructive text-md" : "text-muted-foreground text-md"
           }
           data-testid='experiment-price-count'
         >
@@ -97,7 +97,7 @@ export default function CandidateForm({
       )}
       <div className='flex flex-wrap items-center gap-3'>
         <Button type='submit' disabled={disabled || busy} data-testid='experiment-price-submit'>
-          {busy && <Loader2 className='h-4 w-4 animate-spin' />}
+          {busy && <CircleNotchIcon className='h-4 w-4 animate-spin' />}
           {count > 1 ? `Price ${count} candidates` : "Price this design"}
         </Button>
         {denied && (

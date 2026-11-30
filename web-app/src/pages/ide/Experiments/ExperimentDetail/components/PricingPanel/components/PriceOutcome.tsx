@@ -102,7 +102,7 @@ export default function PriceOutcome({
                   key={proposal.id}
                   className={cn(
                     "flex flex-col gap-3 border bg-card p-3",
-                    isSelected && "border-primary ring-1 ring-primary"
+                    isSelected && "border-border-strong bg-row-selected ring-1 ring-border-strong"
                   )}
                   data-testid={`experiment-candidate-${position}`}
                   data-proposal-id={proposal.id}
@@ -128,7 +128,7 @@ export default function PriceOutcome({
                   </div>
                   <button
                     type='button'
-                    className='text-left font-medium text-sm hover:underline'
+                    className='text-left font-medium text-md hover:underline'
                     aria-pressed={isSelected}
                     onClick={() => setSelectedId(proposal.id)}
                     data-testid={`experiment-candidate-select-${position}`}
@@ -137,7 +137,7 @@ export default function PriceOutcome({
                   </button>
                   <div>
                     <div
-                      className='font-semibold text-2xl tabular-nums'
+                      className='font-semibold text-xl tabular-nums'
                       data-testid={`experiment-candidate-mde-unit-day-${position}`}
                     >
                       {formatUnitDay(proposal.mde_unit_day, grain)}

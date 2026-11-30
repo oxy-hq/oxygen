@@ -7,7 +7,7 @@ import { RevisionRow } from "./RevisionRow";
 type Selection = ReturnType<typeof useRowSelection>;
 
 const HEAD_CLS =
-  "h-8 bg-muted/40 font-medium text-[10px] text-muted-foreground uppercase tracking-wider";
+  "h-8 bg-muted/40 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow";
 
 /**
  * Flat "All revisions" data-grid — sticky header, hairline borders,

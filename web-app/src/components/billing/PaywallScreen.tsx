@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { SignOutIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import JoinOrgDialog from "@/components/org/JoinOrgDialog";
@@ -88,13 +88,13 @@ export function PaywallScreen({ isAdmin }: PaywallScreenProps) {
       <div className='flex items-center justify-between gap-2 p-6 font-medium'>
         <div className='flex items-center gap-2'>
           <img src={theme === "dark" ? "/oxy-dark.svg" : "/oxy-light.svg"} alt='Oxy' />
-          <span className='truncate text-sm'>Oxygen</span>
+          <span className='truncate text-md'>Oxygen</span>
         </div>
         {currentUser?.email && (
           <div className='group relative'>
             <div className='flex cursor-pointer flex-col items-end text-right leading-tight'>
               <span className='text-muted-foreground text-xs'>Logged in as</span>
-              <span className='truncate font-normal text-sm'>{currentUser.email}</span>
+              <span className='truncate font-normal text-md'>{currentUser.email}</span>
             </div>
             <div className='pointer-events-none absolute top-full right-0 z-10 pt-2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'>
               <Button
@@ -104,7 +104,7 @@ export function PaywallScreen({ isAdmin }: PaywallScreenProps) {
                 aria-label='Log out'
                 className='gap-1.5 shadow-sm'
               >
-                <LogOut className='size-3.5' />
+                <SignOutIcon className='size-3.5' />
                 Log out
               </Button>
             </div>
@@ -115,13 +115,13 @@ export function PaywallScreen({ isAdmin }: PaywallScreenProps) {
       <div className='flex flex-1 items-center justify-center px-6 pb-16'>
         <div className='w-full max-w-md space-y-6 rounded-2xl border bg-card p-8 text-center'>
           <div className='space-y-2'>
-            <h1 className='font-serif text-2xl tracking-tight'>{copy.title}</h1>
-            <p className='text-muted-foreground text-sm'>{copy.description}</p>
+            <h1 className='font-serif text-xl tracking-tight'>{copy.title}</h1>
+            <p className='text-muted-foreground text-md'>{copy.description}</p>
           </div>
 
           {otherOrgs.length > 0 ? (
             <div className='space-y-2 text-left'>
-              <p className='text-muted-foreground text-xs uppercase tracking-wide'>
+              <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
                 Switch to another organization
               </p>
               <div className='space-y-1'>
@@ -130,7 +130,7 @@ export function PaywallScreen({ isAdmin }: PaywallScreenProps) {
                     key={org.id}
                     type='button'
                     onClick={() => navigate(ROUTES.ORG(org.slug).ROOT)}
-                    className='flex w-full items-center justify-between rounded-md border bg-background p-3 text-sm transition-colors hover:bg-accent hover:text-accent-foreground'
+                    className='flex w-full items-center justify-between rounded-md border bg-background p-3 text-md transition-colors hover:bg-accent hover:text-accent-foreground'
                   >
                     <span className='font-medium'>{org.name}</span>
                     <span className='text-muted-foreground text-xs capitalize'>{org.role}</span>

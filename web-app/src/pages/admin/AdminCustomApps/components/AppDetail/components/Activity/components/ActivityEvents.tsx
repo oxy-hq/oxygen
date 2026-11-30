@@ -1,4 +1,4 @@
-import { Activity as ActivityIcon } from "lucide-react";
+import { PulseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import {
@@ -19,8 +19,8 @@ export const ActivityEvents = ({ appId }: { appId: string }) => {
 
   return (
     <section data-testid='admin-app-activity-events'>
-      <h3 className='mb-2 flex items-center gap-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wider'>
-        <ActivityIcon className='size-3.5' />
+      <h3 className='mb-2 flex items-center gap-1.5 font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        <PulseIcon className='size-3.5' />
         Events (last 7 days)
       </h3>
       {groups.isLoading ? (
@@ -39,7 +39,7 @@ export const ActivityEvents = ({ appId }: { appId: string }) => {
       ) : (
         <div className='overflow-x-auto border'>
           <table className='w-full whitespace-nowrap text-xs'>
-            <thead className='bg-muted/40 text-muted-foreground text-xs uppercase tracking-wider'>
+            <thead className='font-semibold bg-muted/40 text-muted-foreground text-xs uppercase tracking-eyebrow'>
               <tr>
                 <th className='px-3 py-2 text-left font-medium'>Event</th>
                 <th className='px-3 py-2 text-right font-medium'>Count</th>

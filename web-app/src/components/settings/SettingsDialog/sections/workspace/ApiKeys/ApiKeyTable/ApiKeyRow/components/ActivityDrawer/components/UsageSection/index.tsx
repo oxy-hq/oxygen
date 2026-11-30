@@ -69,13 +69,13 @@ const UsageSection: React.FC<{ usage: ApiKeyUsageDay[] }> = ({ usage }) => {
               testId='api-key-activity-usage-ok'
             />
             <LegendTotal
-              swatch='bg-warning'
+              swatch='bg-status-warning-series'
               value={totals.errors4xx}
               label='4xx'
               testId='api-key-activity-usage-4xx'
             />
             <LegendTotal
-              swatch='bg-destructive'
+              swatch='bg-status-error-series'
               value={totals.errors5xx}
               label='5xx'
               testId='api-key-activity-usage-5xx'

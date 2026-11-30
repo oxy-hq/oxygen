@@ -1,6 +1,5 @@
-import { CalendarClock } from "lucide-react";
+import { CalendarDotsIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
@@ -64,7 +63,7 @@ export function TimeRangeControl({ value, onChange }: TimeRangeControlProps) {
   };
 
   return (
-    <div className='flex items-center gap-2'>
+    <div className='flex flex-wrap items-center gap-2'>
       <Tabs
         value={isCustom ? "" : value.value}
         onValueChange={(v) => v && onChange({ kind: "preset", value: v as DurationValue })}
@@ -85,11 +84,11 @@ export function TimeRangeControl({ value, onChange }: TimeRangeControlProps) {
             className='gap-1.5'
             title='Pick an absolute time range'
           >
-            <CalendarClock className='size-3.5' />
+            <CalendarDotsIcon className='size-3.5' />
             {isCustom ? formatRangeLabel(value.from, value.to) : "Custom"}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align='end' className={`${DESIGN_REFERENCE} w-72 space-y-3`}>
+        <PopoverContent align='end' className='w-72 space-y-3'>
           <div className='space-y-1.5'>
             <Label htmlFor='range-from' className='text-muted-foreground text-xs'>
               From

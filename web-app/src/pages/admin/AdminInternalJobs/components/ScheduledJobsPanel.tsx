@@ -1,4 +1,4 @@
-import { Clock, Loader2, Play } from "lucide-react";
+import { CircleNotchIcon, ClockIcon, PlayIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useRunScheduledJob, useScheduledJobs } from "@/hooks/api/internalJobs";
@@ -19,7 +19,7 @@ export const ScheduledJobsPanel = () => {
   return (
     <section className='space-y-3' data-testid='admin-internal-jobs-scheduled'>
       <header>
-        <h3 className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+        <h3 className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           Scheduled jobs
         </h3>
       </header>
@@ -43,13 +43,13 @@ export const ScheduledJobsPanel = () => {
                   <div className='flex min-w-0 flex-col gap-1'>
                     <div className='flex items-center gap-2'>
                       <span className='font-mono text-xs'>{job.name}</span>
-                      <span className='inline-flex items-center gap-1 rounded-full bg-muted/60 px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground tabular-nums'>
-                        <Clock className='size-2.5' />
+                      <span className='inline-flex items-center gap-1 rounded-full bg-muted/60 px-1.5 py-0.5 font-medium text-3xs text-muted-foreground tabular-nums'>
+                        <ClockIcon className='size-2.5' />
                         every {formatInterval(job.interval_secs)}
                       </span>
                     </div>
                     <p className='text-muted-foreground text-xs'>{job.description}</p>
-                    <p className='text-[11px] text-muted-foreground tabular-nums'>
+                    <p className='text-2xs text-muted-foreground tabular-nums'>
                       Last run: {job.last_known_run_at ? relativeTime(job.last_known_run_at) : "—"}
                     </p>
                   </div>
@@ -62,9 +62,9 @@ export const ScheduledJobsPanel = () => {
                       className='shrink-0 gap-1.5'
                     >
                       {running ? (
-                        <Loader2 className='size-3.5 animate-spin' />
+                        <CircleNotchIcon className='size-3.5 animate-spin' />
                       ) : (
-                        <Play className='size-3.5' />
+                        <PlayIcon className='size-3.5' />
                       )}
                       Run now
                     </Button>

@@ -66,7 +66,7 @@ export const LatencyStrip = ({
             {/* Beside the line, on whichever side has room. */}
             <span
               className={cn(
-                "absolute -top-0.5 whitespace-nowrap font-medium text-[10px] leading-none",
+                "absolute -top-0.5 whitespace-nowrap font-medium text-3xs leading-none",
                 d.p95At > 0.85 ? "right-1" : "left-1"
               )}
             >
@@ -75,7 +75,7 @@ export const LatencyStrip = ({
           </div>
         )}
       </div>
-      <div className='flex justify-between text-[10px] text-muted-foreground tabular-nums'>
+      <div className='flex justify-between text-3xs text-muted-foreground tabular-nums'>
         <span>{formatLatency(d.lo)}</span>
         <span>{formatLatency(d.hi)}</span>
       </div>

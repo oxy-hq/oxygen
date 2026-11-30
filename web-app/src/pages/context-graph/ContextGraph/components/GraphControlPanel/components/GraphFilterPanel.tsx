@@ -1,4 +1,4 @@
-import { Filter } from "lucide-react";
+import { FunnelIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import {
@@ -30,19 +30,19 @@ export function GraphFilterPanel({
   return (
     <div className='mt-3 border-sidebar-border border-t pt-3'>
       <div className='mb-2 flex items-center gap-2'>
-        <Filter className='h-4 w-4 text-sidebar-foreground/70' />
-        <span className='font-semibold text-sidebar-foreground text-sm'>Focus View</span>
+        <FunnelIcon className='h-4 w-4 text-sidebar-foreground/70' />
+        <span className='font-semibold text-sidebar-foreground text-md'>Focus View</span>
       </div>
       <Select value={focusType} onValueChange={(value) => onFocusTypeChange(value as FocusType)}>
         <SelectTrigger
-          className='h-9 border-sidebar-border bg-sidebar-accent text-sidebar-foreground text-sm'
+          className='h-9 border-sidebar-border bg-sidebar-accent text-sidebar-foreground text-md'
           data-testid='context-graph-filter-type'
         >
           <SelectValue placeholder='Select focus' />
         </SelectTrigger>
         <SelectContent>
           {FOCUS_OPTIONS.map(({ value, label, icon }) => (
-            <SelectItem key={value} value={value} className='cursor-pointer text-sm'>
+            <SelectItem key={value} value={value} className='cursor-pointer text-md'>
               <div className='flex items-center gap-2'>
                 {icon}
                 <span>{label}</span>
@@ -64,7 +64,7 @@ export function GraphFilterPanel({
             onCheckedChange={(checked) => onExpandAllChange(checked === true)}
             disabled={!focusedNodeId}
           />
-          <label htmlFor='expand-all' className='text-sm'>
+          <label htmlFor='expand-all' className='text-md'>
             Expand all connected
           </label>
         </div>
@@ -73,7 +73,7 @@ export function GraphFilterPanel({
 
       {focusedNodeId && (
         <div className='mt-2 border-sidebar-border border-t pt-2'>
-          <Button onClick={onReset} variant='outline' size='sm' className='w-full text-sm'>
+          <Button onClick={onReset} variant='outline' size='sm' className='w-full text-md'>
             Reset View
           </Button>
         </div>

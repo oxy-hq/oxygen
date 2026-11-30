@@ -1,4 +1,4 @@
-import { Calendar } from "lucide-react";
+import { CalendarIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import {
   Card,
@@ -36,11 +36,11 @@ export default function RecentUsageSection({
     return breakdown;
   }, [recentUsage]);
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader>
         <div className='flex items-center justify-between'>
           <div className='flex items-center gap-2'>
-            <Calendar className='h-5 w-5 text-primary' />
+            <CalendarIcon className='h-5 w-5 text-foreground' />
             <CardTitle>Recent Usage</CardTitle>
           </div>
           <div className='flex items-center gap-2'>
@@ -67,7 +67,7 @@ export default function RecentUsageSection({
             ))}
           </div>
         ) : (
-          <p className='text-muted-foreground text-sm'>No recent usage data available</p>
+          <p className='text-muted-foreground text-md'>No recent usage data available</p>
         )}
       </CardContent>
     </Card>

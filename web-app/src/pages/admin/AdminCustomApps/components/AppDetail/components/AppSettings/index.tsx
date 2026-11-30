@@ -1,4 +1,4 @@
-import { ExternalLink, Trash2, Triangle } from "lucide-react";
+import { ArrowSquareOutIcon, TrashIcon, TriangleIcon } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { useDeleteApp } from "@/hooks/api/customApps/useDeleteApp";
@@ -54,9 +54,9 @@ export const AppSettings = ({ app, lifecycle = true }: { app: CustomApp; lifecyc
                 rel='noopener noreferrer'
                 data-testid='admin-app-settings-bootstrap-pr'
               >
-                <Triangle className='size-3.5' />
+                <TriangleIcon className='size-3.5' />
                 Open PR
-                <ExternalLink className='size-3.5' />
+                <ArrowSquareOutIcon className='size-3.5' />
               </a>
             </Button>
           }
@@ -75,7 +75,7 @@ export const AppSettings = ({ app, lifecycle = true }: { app: CustomApp; lifecyc
             onClick={handleDelete}
             data-testid='admin-app-settings-delete'
           >
-            <Trash2 className='size-3.5' />
+            <TrashIcon className='size-3.5' />
             {isDeleting ? "Deleting…" : "Delete"}
           </Button>
         }

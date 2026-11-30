@@ -20,7 +20,7 @@ export function EdgeLabel({ edge, className }: { edge: string; className?: strin
 
   return (
     <div
-      className={cn("flex min-w-0 flex-col font-mono text-[10px] text-muted-foreground", className)}
+      className={cn("flex min-w-0 flex-col font-mono text-3xs text-muted-foreground", className)}
       title={edge}
     >
       <span className='truncate'>{driver}</span>

@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, Mail } from "lucide-react";
+import { ArrowLeftIcon, CalendarDotsIcon, EnvelopeIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { useUsageReport } from "@/hooks/api/usageReport";
@@ -37,13 +37,13 @@ export function WeeklyUsage() {
         <div className='flex items-center gap-2'>
           <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
             <Link to={ROUTES.ADMIN.OBSERVABILITY} data-testid='admin-usage-report-cost'>
-              <ArrowLeft className='size-3.5' />
+              <ArrowLeftIcon className='size-3.5' />
               Cost to serve
             </Link>
           </Button>
           <Button asChild variant='outline' size='sm' className='h-7 gap-1.5 px-2.5 text-xs'>
             <Link to={ROUTES.ADMIN.SETTINGS} data-testid='admin-usage-report-email-settings'>
-              <Mail className='size-3' />
+              <EnvelopeIcon className='size-3' />
               Email settings
             </Link>
           </Button>
@@ -58,7 +58,7 @@ export function WeeklyUsage() {
         isEmpty={(data) => data.report === null}
         empty={
           <AdminEmptyState
-            icon={CalendarClock}
+            icon={CalendarDotsIcon}
             title='No report yet.'
             description='The first one is written on a Monday, once a full week has ended.'
             data-testid='admin-usage-report-empty'

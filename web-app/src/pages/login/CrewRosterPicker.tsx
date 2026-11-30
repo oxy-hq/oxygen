@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/shadcn/input-group";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -22,9 +22,9 @@ const RECENT_GRID = "grid grid-cols-2 gap-2 md:grid-cols-4";
  * (the recent row's tint included) can leave a picked name pale.
  */
 const TILE =
-  "group relative h-auto min-h-14 w-full items-center justify-start whitespace-normal py-2 pr-2 pl-4 text-left font-medium text-base leading-tight data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/90 data-[state=on]:hover:text-primary-foreground";
+  "group relative h-auto min-h-14 w-full items-center justify-start whitespace-normal py-2 pr-2 pl-4 text-left font-medium text-base leading-tight data-[state=on]:border-border-strong data-[state=on]:bg-row-selected data-[state=on]:text-foreground data-[state=on]:hover:bg-row-selected data-[state=on]:hover:text-foreground";
 
-const SECTION_LABEL = "font-semibold text-muted-foreground text-xs uppercase tracking-wide";
+const SECTION_LABEL = "font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow";
 
 /**
  * The shift board: every name on this kiosk's roster as a tile, in one A–Z
@@ -116,7 +116,7 @@ const CrewRosterPicker = ({
       {showsNameSearch(staff) && (
         <InputGroup className='h-12 shrink-0'>
           <InputGroupAddon>
-            <Search aria-hidden='true' />
+            <MagnifyingGlassIcon aria-hidden='true' />
           </InputGroupAddon>
           <InputGroupInput
             type='search'
@@ -242,7 +242,7 @@ const NameTile = ({
       <span
         aria-hidden='true'
         data-letter-mark=''
-        className='absolute top-1 left-1.5 font-semibold text-muted-foreground text-xs leading-none group-data-[state=on]:text-primary-foreground/70'
+        className='absolute top-1 left-1.5 font-semibold text-muted-foreground text-xs leading-none group-data-[state=on]:text-dim-foreground'
       >
         {letter}
       </span>

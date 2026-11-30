@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -55,18 +55,18 @@ export function WorkspaceOverrides({
   return (
     <div data-testid={`admin-airway-overrides-${sourceKind}`}>
       <div className='mb-1.5 flex items-center justify-between gap-2'>
-        <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+        <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           Workspace overrides
         </span>
         <Button
           type='button'
           variant='outline'
           size='sm'
-          className='h-6 gap-1 px-2 text-[11px]'
+          className='h-6 gap-1 px-2 text-2xs'
           onClick={() => setAddOpen(true)}
           data-testid={`admin-airway-add-override-${sourceKind}`}
         >
-          <Plus className='size-3' /> Add override
+          <PlusIcon className='size-3' /> Add override
         </Button>
       </div>
 
@@ -130,7 +130,7 @@ export function WorkspaceOverrides({
                     {deleteOverride.isPending && pendingRemoval?.workspace_id === o.workspace_id ? (
                       <Spinner className='size-3.5' />
                     ) : (
-                      <Trash2 className='size-3.5' />
+                      <TrashIcon className='size-3.5' />
                     )}
                   </Button>
                 </TableCell>

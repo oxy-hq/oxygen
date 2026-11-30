@@ -55,9 +55,9 @@ describe("metricTreeToFlow", () => {
     const component = edges.find((e) => e.data?.kind === "component");
     const driver = edges.find((e) => e.data?.kind === "driver");
     expect(component?.style?.strokeDasharray).toBeUndefined();
-    expect(component?.style?.stroke).toBe("var(--success)");
+    expect(component?.style?.stroke).toBe("var(--chart-cat-5)");
     expect(driver?.style?.strokeDasharray).toBe("6 4");
-    expect(driver?.style?.stroke).toBe("var(--primary)");
+    expect(driver?.style?.stroke).toBe("var(--chart-cat-1)");
   });
 
   // React Flow's `animated` flag attaches `animation: dashdraw 0.5s linear

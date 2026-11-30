@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/shadcn/dialog";
 import type { ProvisionMethod } from "../constants";
 
@@ -62,7 +61,7 @@ export function MethodDetailDialog({ method, onClose }: MethodDetailDialogProps)
   const detail = DETAILS[method];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-md`}>
+      <DialogContent className='max-w-md'>
         <DialogHeader>
           <DialogTitle>{detail.title}</DialogTitle>
         </DialogHeader>

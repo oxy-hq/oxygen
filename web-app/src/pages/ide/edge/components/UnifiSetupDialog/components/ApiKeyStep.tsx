@@ -1,4 +1,4 @@
-import { AlertCircle } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
@@ -66,7 +66,7 @@ const ApiKeyStep: React.FC<Props> = ({ onSuccess }) => {
 
       {preview.isError && (
         <Alert variant='destructive'>
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>Couldn't reach UniFi</AlertTitle>
           <AlertDescription>{(preview.error as Error).message}</AlertDescription>
         </Alert>

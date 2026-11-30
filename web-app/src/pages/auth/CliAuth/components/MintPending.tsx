@@ -19,7 +19,7 @@ interface Props {
 const MintPending: React.FC<Props> = ({ failed, onRetry, loadingLabel, failedText }) =>
   failed ? (
     <div
-      className='mt-6 flex flex-col items-start gap-3 py-2 text-sm leading-5.5'
+      className='mt-6 flex flex-col items-start gap-3 py-2 text-md leading-5.5'
       data-testid='cli-auth-mint-options-error'
     >
       <p>{failedText}</p>

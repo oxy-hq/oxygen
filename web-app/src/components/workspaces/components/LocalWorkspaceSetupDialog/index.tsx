@@ -1,4 +1,4 @@
-import { BookOpen, Loader2, Plus } from "lucide-react";
+import { BookOpenIcon, CircleNotchIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -64,27 +64,27 @@ export function LocalWorkspaceSetupDialog() {
 
         {step === "loading" && (
           <div className='flex flex-col items-center gap-3 py-10'>
-            <Loader2 className='h-5 w-5 animate-spin text-primary' />
-            <p className='text-muted-foreground text-sm'>Setting up workspace…</p>
+            <CircleNotchIcon className='h-5 w-5 animate-spin text-status-info' />
+            <p className='text-muted-foreground text-md'>Setting up workspace…</p>
           </div>
         )}
 
         {step === "pick" && (
           <div className='flex flex-col gap-2'>
-            <p className='mb-2 text-muted-foreground text-sm'>
+            <p className='mb-2 text-muted-foreground text-md'>
               No <code className='rounded bg-muted px-1'>config.yml</code> found in this directory.
               Pick how you'd like to start.
             </p>
             <OptionCard
               label='01'
-              icon={<BookOpen className='h-3.5 w-3.5' />}
+              icon={<BookOpenIcon className='h-3.5 w-3.5' />}
               title='Demo workspace'
               description='Explore Oxygen with a sample project including example agents and SQL.'
               onClick={handleDemo}
             />
             <OptionCard
               label='02'
-              icon={<Plus className='h-3.5 w-3.5' />}
+              icon={<PlusIcon className='h-3.5 w-3.5' />}
               title='Empty workspace'
               description="Start from scratch. We'll create a minimal config.yml here."
               onClick={handleEmpty}
@@ -94,7 +94,7 @@ export function LocalWorkspaceSetupDialog() {
 
         {step === "skipped" && (
           <div className='flex flex-col gap-4'>
-            <p className='text-sm'>
+            <p className='text-md'>
               Demo workspace created. {skippedFiles.length} existing file
               {skippedFiles.length === 1 ? " was" : "s were"} left untouched:
             </p>

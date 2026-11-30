@@ -1,5 +1,4 @@
-import { DollarSign } from "lucide-react";
-import { resolveColor } from "@/components/Echarts/resolveColor";
+import { CurrencyDollarIcon } from "@phosphor-icons/react";
 import {
   Card,
   CardContent,
@@ -32,11 +31,11 @@ export default function CostByModel({ projectId, days }: CostByModelProps) {
   const hasUnpriced = rows.some((m) => m.costUsd === 0 && m.tokens > 0);
 
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader className='pb-2'>
         <div className='flex items-center justify-between'>
           <div className='flex items-center gap-2'>
-            <DollarSign className='h-5 w-5 text-primary' />
+            <CurrencyDollarIcon className='h-5 w-5 text-foreground' />
             <CardTitle>Cost &amp; Tokens by Model</CardTitle>
           </div>
           {data ? (
@@ -58,14 +57,14 @@ export default function CostByModel({ projectId, days }: CostByModelProps) {
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <div className='flex h-24 items-center justify-center text-muted-foreground text-sm'>
+          <div className='flex h-24 items-center justify-center text-muted-foreground text-md'>
             {isLoading ? "Loading…" : "No LLM calls in range"}
           </div>
         ) : (
           <div className='overflow-x-auto'>
-            <table className='w-full text-sm'>
+            <table className='w-full text-md'>
               <thead>
-                <tr className='border-border border-b text-muted-foreground text-xs uppercase tracking-wide'>
+                <tr className='font-semibold border-border border-b text-muted-foreground text-xs uppercase tracking-eyebrow'>
                   <th className='py-2 text-left font-medium'>Model</th>
                   <th className='py-2 text-right font-medium'>Calls</th>
                   <th className='py-2 text-right font-medium'>Tokens</th>
@@ -82,7 +81,8 @@ export default function CostByModel({ projectId, days }: CostByModelProps) {
                         <span className='flex items-center gap-2 font-mono text-xs'>
                           <span
                             className='inline-block h-2 w-2 '
-                            style={{ background: resolveColor(DOT_TOKENS[i % DOT_TOKENS.length]) }}
+                            // A DOM swatch reads the token itself, so it follows the mode with the page.
+                            style={{ background: `var(${DOT_TOKENS[i % DOT_TOKENS.length]})` }}
                           />
                           {m.model}
                         </span>

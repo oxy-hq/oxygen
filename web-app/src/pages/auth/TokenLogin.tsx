@@ -106,7 +106,7 @@ const TokenLogin: React.FC = () => {
   return (
     <AuthLayout>
       <div
-        className='flex items-center justify-center gap-3 py-10 text-muted-foreground text-sm'
+        className='flex items-center justify-center gap-3 py-10 text-muted-foreground text-md'
         data-testid='token-login-pending'
       >
         <Spinner />
@@ -126,7 +126,7 @@ const FailureCard: React.FC<FailureCardProps> = ({ failure, onBack }) => {
   const { title, description } = describeTokenLoginFailure(failure);
   return (
     <AuthCard title={title} description={description} testId='token-login-error'>
-      <code className='rounded-md bg-muted px-3 py-2 font-mono text-sm'>{NEW_LINK_COMMAND}</code>
+      <code className='rounded-md bg-muted px-3 py-2 font-mono text-md'>{NEW_LINK_COMMAND}</code>
       <Button variant='outline' onClick={onBack} className='w-full'>
         Back to sign in
       </Button>

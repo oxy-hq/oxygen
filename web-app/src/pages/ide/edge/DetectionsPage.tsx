@@ -1,8 +1,7 @@
-import { ChevronRight, Film, Filter, PlayCircle } from "lucide-react";
+import { CaretRightIcon, FilmStripIcon, FunnelIcon, PlayCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -187,7 +186,7 @@ const DetectionsPage: React.FC = () => {
           <SelectTrigger id='det-camera' className='w-56'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value='all'>All cameras{selectedSite ? " in site" : ""}</SelectItem>
             {scopedCameras.map((c) => (
               <SelectItem key={c.id} value={c.id}>
@@ -204,7 +203,7 @@ const DetectionsPage: React.FC = () => {
           <SelectTrigger id='det-range' className='w-44'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {RANGE_OPTIONS.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
@@ -220,7 +219,7 @@ const DetectionsPage: React.FC = () => {
           <SelectTrigger id='det-trigger' className='w-44'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value='all'>All triggers</SelectItem>
             {triggerTypes.map((t) => (
               <SelectItem key={t} value={t}>
@@ -247,7 +246,7 @@ const DetectionsPage: React.FC = () => {
         </div>
 
         <div className='flex items-center gap-1.5'>
-          <Filter className='h-3.5 w-3.5 text-muted-foreground' />
+          <FunnelIcon className='h-3.5 w-3.5 text-muted-foreground' />
           {(["all", "critical", "warning", "info"] as SeverityFilter[]).map((s) => (
             <Button
               key={s}
@@ -274,7 +273,16 @@ const DetectionsPage: React.FC = () => {
           >
             Disagreements
             {disagreeCount > 0 && (
-              <Badge variant='secondary' className='ml-1.5 h-4 px-1 text-[10px]'>
+              // On the brand fill (filter on) the count takes the button's own ink; the
+              // neutral tag's grey on blue read at 1.8:1.
+              <Badge
+                variant='secondary'
+                className={cn(
+                  "ml-1.5 h-4 px-1 text-3xs",
+                  agreementFilter === "disagree" &&
+                    "bg-inverse-foreground/15 text-inverse-foreground"
+                )}
+              >
                 {disagreeCount}
               </Badge>
             )}
@@ -297,7 +305,7 @@ const DetectionsPage: React.FC = () => {
               <TableHead>Trigger</TableHead>
               <TableHead>Confidence</TableHead>
               <TableHead>Report</TableHead>
-              <TableHead className='w-44'>VLM ↔ YOLO</TableHead>
+              <TableHead className='w-44'>VLM vs YOLO</TableHead>
               <TableHead className='w-16 text-right' aria-label='Open' />
             </TableRow>
           </TableHeader>
@@ -312,8 +320,8 @@ const DetectionsPage: React.FC = () => {
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className='py-8 text-center text-muted-foreground text-sm'>
-                  <Film className='mx-auto mb-2 h-6 w-6' />
+                <TableCell colSpan={8} className='py-8 text-center text-muted-foreground text-md'>
+                  <FilmStripIcon className='mx-auto mb-2 h-6 w-6' />
                   {tagged.length === 0
                     ? "No detections in this range."
                     : "No detections match the current filters."}
@@ -342,7 +350,7 @@ const DetectionsPage: React.FC = () => {
                       />
                       {severityLabel(severity)}
                       {isFailure && (
-                        <Badge variant='destructive' className='ml-1 text-[10px]'>
+                        <Badge variant='destructive' className='ml-1 text-3xs'>
                           violation
                         </Badge>
                       )}
@@ -369,7 +377,7 @@ const DetectionsPage: React.FC = () => {
                       whitespace at all still wraps. `line-clamp-3`
                       caps the cell at three lines; full text lives
                       on the detail page once that exists. */}
-                  <TableCell className='text-foreground text-sm'>
+                  <TableCell className='text-foreground text-md'>
                     <TooltipProvider delayDuration={150}>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -384,7 +392,7 @@ const DetectionsPage: React.FC = () => {
                         <TooltipContent
                           side='bottom'
                           align='start'
-                          className={`${DESIGN_REFERENCE} max-w-xl whitespace-pre-wrap break-all p-3 text-left font-mono text-xs leading-relaxed`}
+                          className='max-w-xl whitespace-pre-wrap break-all p-3 text-left font-mono text-xs leading-relaxed'
                         >
                           {r.report_text}
                         </TooltipContent>
@@ -404,8 +412,8 @@ const DetectionsPage: React.FC = () => {
                       }}
                       aria-label='Open in Playback'
                     >
-                      <PlayCircle className='h-4 w-4' />
-                      <ChevronRight className='h-3.5 w-3.5' />
+                      <PlayCircleIcon className='h-4 w-4' />
+                      <CaretRightIcon className='h-3.5 w-3.5' />
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -446,17 +454,14 @@ const ArbitrationCell: React.FC<{
   }
   if (agreementStatus === "inconclusive") {
     return (
-      <Badge
-        variant='outline'
-        className='border-border bg-muted/30 text-[10px] text-muted-foreground'
-      >
+      <Badge variant='outline' className='border-border bg-muted/30 text-3xs text-muted-foreground'>
         no signal
       </Badge>
     );
   }
   if (agreementStatus === "agree") {
     return (
-      <Badge variant='outline' className='border-dot-success/40 bg-dot-success/5 text-[10px]'>
+      <Badge variant='outline' className='border-dot-success/40 bg-dot-success/5 text-3xs'>
         agree
       </Badge>
     );
@@ -479,7 +484,7 @@ const ArbitrationCell: React.FC<{
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: this wrapper only stops event propagation so the parent <TableRow role=link> doesn't intercept button clicks; the interactive elements inside (<Button>) carry their own handlers.
     <div className='flex flex-col gap-1' onClick={stop} onKeyDown={stop}>
-      <Badge variant='destructive' className='w-fit text-[10px]'>
+      <Badge variant='destructive' className='w-fit text-3xs'>
         disagree
       </Badge>
       <div className='flex flex-wrap gap-1'>
@@ -488,7 +493,7 @@ const ArbitrationCell: React.FC<{
           variant={arbVerdict === "vlm_right" ? "default" : "outline"}
           onClick={setVerdict("vlm_right")}
           disabled={putMutation.isPending || deleteMutation.isPending}
-          className='h-5 px-1.5 text-[10px]'
+          className='h-5 px-1.5 text-3xs'
           title='Mark VLM as the correct verdict — captures this frame as a training signal.'
         >
           VLM
@@ -498,7 +503,7 @@ const ArbitrationCell: React.FC<{
           variant={arbVerdict === "yolo_right" ? "default" : "outline"}
           onClick={setVerdict("yolo_right")}
           disabled={putMutation.isPending || deleteMutation.isPending}
-          className='h-5 px-1.5 text-[10px]'
+          className='h-5 px-1.5 text-3xs'
         >
           YOLO
         </Button>
@@ -507,7 +512,7 @@ const ArbitrationCell: React.FC<{
           variant={arbVerdict === "neither" ? "default" : "outline"}
           onClick={setVerdict("neither")}
           disabled={putMutation.isPending || deleteMutation.isPending}
-          className='h-5 px-1.5 text-[10px]'
+          className='h-5 px-1.5 text-3xs'
         >
           neither
         </Button>

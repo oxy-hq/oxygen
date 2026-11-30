@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
@@ -45,7 +45,7 @@ const DeadGroup = ({ group }: { group: AppEventDeadGroup }) => {
         onClick={() => setOpen((v) => !v)}
         className='flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:outline-none'
       >
-        <ChevronRight
+        <CaretRightIcon
           className={cn(
             "mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-90"
@@ -53,7 +53,7 @@ const DeadGroup = ({ group }: { group: AppEventDeadGroup }) => {
         />
         <span
           className={cn(
-            "shrink-0 px-1 py-px font-medium text-[10px] tabular-nums",
+            "shrink-0 px-1 py-px font-medium text-3xs tabular-nums",
             ADMIN_TONE.danger.bg,
             ADMIN_TONE.danger.text
           )}
@@ -81,7 +81,7 @@ const DeadGroup = ({ group }: { group: AppEventDeadGroup }) => {
                 </span>
               </div>
               {d.lastError ? (
-                <pre className='whitespace-pre-wrap break-words bg-muted/40 px-2 py-1 font-mono text-[11px] text-muted-foreground'>
+                <pre className='whitespace-pre-wrap break-words bg-muted/40 px-2 py-1 font-mono text-2xs text-muted-foreground'>
                   {d.lastError}
                 </pre>
               ) : null}

@@ -1,4 +1,4 @@
-import { Camera as CameraIcon, MapPin } from "lucide-react";
+import { CameraIcon, MapPinIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -85,10 +85,10 @@ const CameraSidebar: React.FC<Props> = ({
       {grouped.map((g) => (
         <section key={g.siteId} className='flex flex-col'>
           <div className='sticky top-0 z-10 flex items-center justify-between gap-2 border-border border-b bg-card px-3 py-1.5'>
-            <h3 className='flex items-center gap-1.5 font-semibold text-[10px] text-muted-foreground uppercase tracking-wider'>
-              <MapPin className='h-3 w-3' /> {g.siteName}
+            <h3 className='flex items-center gap-1.5 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
+              <MapPinIcon className='h-3 w-3' /> {g.siteName}
             </h3>
-            <span className='text-[10px] text-muted-foreground'>
+            <span className='text-3xs text-muted-foreground'>
               {g.cameras.length} camera{g.cameras.length === 1 ? "" : "s"}
             </span>
           </div>
@@ -104,7 +104,7 @@ const CameraSidebar: React.FC<Props> = ({
                     onClick={() => onSelect(c.id)}
                     className={cn(
                       "flex w-full gap-2 border border-transparent p-1.5 text-left transition-colors hover:bg-muted/40",
-                      isActive && "border-primary bg-primary/5"
+                      isActive && "border-border-strong bg-row-selected"
                     )}
                     data-testid={`camera-sidebar-item-${c.id}`}
                   >
@@ -116,7 +116,7 @@ const CameraSidebar: React.FC<Props> = ({
                       {violations > 0 && (
                         <Badge
                           variant='destructive'
-                          className='absolute top-1 left-1 h-4 px-1 text-[9px]'
+                          className='absolute top-1 left-1 h-4 border-transparent bg-status-error-series px-1 text-3xs text-white'
                         >
                           {violations}
                         </Badge>
@@ -124,10 +124,10 @@ const CameraSidebar: React.FC<Props> = ({
                     </div>
                     <div className='flex min-w-0 flex-1 flex-col justify-center'>
                       <p className='truncate font-medium text-xs'>{c.name}</p>
-                      <p className='truncate text-[10px] text-muted-foreground'>
+                      <p className='truncate text-3xs text-muted-foreground'>
                         {c.role ?? "unassigned"}
                       </p>
-                      <p className='text-[10px] text-muted-foreground tabular-nums'>
+                      <p className='text-3xs text-muted-foreground tabular-nums'>
                         {summary?.total_reports ?? 0} detections
                       </p>
                     </div>

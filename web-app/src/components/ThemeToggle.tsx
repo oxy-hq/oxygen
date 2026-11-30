@@ -1,5 +1,4 @@
-import { Monitor, Moon, Sun } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -11,16 +10,16 @@ import { cn } from "@/libs/shadcn/utils";
 import { chooseThemeMode } from "@/stores/themeSync";
 import useTheme, { type ThemeMode } from "@/stores/useTheme";
 
-const MODE_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor }
+const MODE_OPTIONS: { value: ThemeMode; label: string; icon: typeof SunIcon }[] = [
+  { value: "light", label: "Light", icon: SunIcon },
+  { value: "dark", label: "Dark", icon: MoonIcon },
+  { value: "system", label: "System", icon: MonitorIcon }
 ];
 
-const TRIGGER_ICON: Record<ThemeMode, typeof Sun> = {
-  light: Sun,
-  dark: Moon,
-  system: Monitor
+const TRIGGER_ICON: Record<ThemeMode, typeof SunIcon> = {
+  light: SunIcon,
+  dark: MoonIcon,
+  system: MonitorIcon
 };
 
 interface ThemeToggleProps {
@@ -48,7 +47,7 @@ export function ThemeToggle({ className, align = "end", side = "top" }: ThemeTog
       {/* Its one caller is Nexus's rail, so this menu is always opened from inside the
           reference subtree — and it portals out of it, so it carries the scope itself. A
           second caller outside Nexus would need this made conditional. */}
-      <DropdownMenuContent align={align} side={side} className={cn(DESIGN_REFERENCE, "min-w-36")}>
+      <DropdownMenuContent align={align} side={side} className={cn("min-w-36")}>
         {MODE_OPTIONS.map(({ value, label, icon: Icon }) => (
           <DropdownMenuItem
             key={value}

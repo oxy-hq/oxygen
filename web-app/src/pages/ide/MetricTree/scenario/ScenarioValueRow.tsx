@@ -26,7 +26,7 @@ export function ScenarioValueRow({ data }: { data: ScenarioNodeData }) {
 
   if (state === "unvalued") {
     return (
-      <p className='text-[10px] text-muted-foreground'>
+      <p className='text-3xs text-muted-foreground'>
         {/* `?? "no baseline value"` as well as the presence check: the same
             unguarded index over a wire-narrowed union that `ConfidenceMark`
             just fixed. A reason the server grows later would otherwise render
@@ -40,7 +40,9 @@ export function ScenarioValueRow({ data }: { data: ScenarioNodeData }) {
   if (state === "lever") {
     return (
       <div className='flex flex-wrap items-baseline gap-1.5'>
-        <span className='bg-primary/15 px-1 py-0.5 font-medium text-[9px] text-primary'>LEVER</span>
+        <span className='bg-status-info-bg px-1 py-0.5 font-medium text-3xs text-status-info'>
+          LEVER
+        </span>
         {baseline === undefined && delta === undefined ? (
           // Neither valued nor resolvable — an absolute target typed against a
           // measure with no baseline. What was typed is all there is to show.
@@ -63,7 +65,7 @@ export function ScenarioValueRow({ data }: { data: ScenarioNodeData }) {
         <span className='font-mono text-muted-foreground text-xs tabular-nums'>
           {baseline !== undefined ? formatValue(baseline) : "—"}
         </span>
-        <span className='text-[10px] text-muted-foreground'>unchanged</span>
+        <span className='text-3xs text-muted-foreground'>unchanged</span>
       </div>
     );
   }

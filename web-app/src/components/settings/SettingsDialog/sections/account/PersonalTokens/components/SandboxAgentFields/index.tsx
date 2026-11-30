@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CornerDownLeft } from "lucide-react";
+import { ArrowBendDownLeftIcon, ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useId } from "react";
 import { KeyHint } from "@/components/ui/KeyHint";
@@ -65,14 +65,14 @@ const SandboxAgentFields: React.FC<Props> = ({ apps, picked, limits, refusal, to
           </p>
           <p className='hidden items-center gap-1.5 text-xs sm:flex' aria-hidden='true'>
             <KeyHint>
-              <ArrowUp className='size-3' />
+              <ArrowUpIcon className='size-3' />
             </KeyHint>
             <KeyHint>
-              <ArrowDown className='size-3' />
+              <ArrowDownIcon className='size-3' />
             </KeyHint>
             move
             <KeyHint className='ml-1.5'>
-              <CornerDownLeft className='size-3' />
+              <ArrowBendDownLeftIcon className='size-3' />
             </KeyHint>
             pick
           </p>

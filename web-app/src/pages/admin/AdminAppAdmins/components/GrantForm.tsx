@@ -1,6 +1,5 @@
-import { Loader2, RefreshCw, UserPlus } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { type FormEvent, useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardContent } from "@/components/ui/shadcn/card";
@@ -178,7 +177,7 @@ export function GrantForm({
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className={DESIGN_REFERENCE}>
+                <SelectContent>
                   {/* Only what this operator may issue. A Global Admin offered "Global
                       Admin" here would be offered a 403 — the delegation bound admits a
                       grant strictly weaker than their own, never an equal one. Rendering
@@ -268,9 +267,7 @@ export function GrantForm({
                         onCheckedChange={() => toggleOrg(org.id)}
                       />
                       <span className='text-xs'>{org.name}</span>
-                      <span className='font-mono text-[10px] text-muted-foreground'>
-                        {org.slug}
-                      </span>
+                      <span className='font-mono text-3xs text-muted-foreground'>{org.slug}</span>
                     </Label>
                   ))
                 )}
@@ -317,19 +314,19 @@ export function GrantForm({
               >
                 {create.isPending ? (
                   <>
-                    <Loader2 className='size-4 animate-spin' />
+                    <CircleNotchIcon className='size-4 animate-spin' />
                     Saving…
                   </>
                 ) : replacing ? (
                   // Name the actual outcome. "Grant access" on a call that overwrites an
                   // existing role is the label lying about the verb.
                   <>
-                    <RefreshCw className='size-4' />
+                    <ArrowsClockwiseIcon className='size-4' />
                     Replace grant
                   </>
                 ) : (
                   <>
-                    <UserPlus className='size-4' />
+                    <UserPlusIcon className='size-4' />
                     Grant access
                   </>
                 )}

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { CircleNotchIcon, EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 
 /** The shape both surfaces agree on: a schema, and whether analytics reads it. */
@@ -50,11 +50,11 @@ export const OltpSchemaStrip = ({
         const chip = (
           <>
             {busy ? (
-              <Loader2 className='size-2.5 shrink-0 animate-spin' />
+              <CircleNotchIcon className='size-2.5 shrink-0 animate-spin' />
             ) : s.analytics_visible ? (
-              <Eye className='size-2.5 shrink-0' />
+              <EyeIcon className='size-2.5 shrink-0' />
             ) : (
-              <EyeOff className='size-2.5 shrink-0' />
+              <EyeSlashIcon className='size-2.5 shrink-0' />
             )}
             <span className='truncate'>{s.schema}</span>
           </>

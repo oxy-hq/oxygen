@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Select,
   SelectContent,
@@ -21,7 +20,7 @@ export default function RoleSelect({
       <SelectTrigger className='h-8 w-28'>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className={DESIGN_REFERENCE}>
+      <SelectContent>
         <SelectItem value='owner'>Owner</SelectItem>
         <SelectItem value='admin'>Admin</SelectItem>
         <SelectItem value='member'>Member</SelectItem>

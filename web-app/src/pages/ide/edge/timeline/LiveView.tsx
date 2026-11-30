@@ -1,4 +1,4 @@
-import { Radio } from "lucide-react";
+import { BroadcastIcon } from "@phosphor-icons/react";
 import type React from "react";
 import LivePlayer from "./LivePlayer";
 
@@ -18,7 +18,7 @@ const LiveView: React.FC<{
     {/* "LIVE" badge — small, top-left, with a pulsing dot so the
         operator can tell at a glance this is live not a recording. */}
     <div className='absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-black/60 px-2 py-1 text-white text-xs'>
-      <Radio className='h-3 w-3 animate-pulse text-status-error' />
+      <BroadcastIcon className='h-3 w-3 animate-pulse text-dot-info' aria-hidden />
       <span className='font-semibold tracking-wide'>LIVE</span>
       {cameraName && <span className='text-white/80'>· {cameraName}</span>}
     </div>

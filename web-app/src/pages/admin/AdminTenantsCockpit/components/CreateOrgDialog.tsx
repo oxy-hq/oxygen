@@ -1,6 +1,5 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -70,11 +69,11 @@ export default function CreateOrgDialog({ onCreated }: { onCreated?: (orgId: str
     >
       <DialogTrigger asChild>
         <Button size='sm' className='gap-1.5' data-testid='admin-create-org'>
-          <Plus className='size-4' />
+          <PlusIcon className='size-4' />
           New org
         </Button>
       </DialogTrigger>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-md`}>
+      <DialogContent className='max-w-md'>
         <DialogHeader>
           <DialogTitle>Create organization</DialogTitle>
           <DialogDescription>

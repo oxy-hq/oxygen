@@ -21,7 +21,7 @@ export function ProjectionBody({ note, projection, curve, isFetching }: Projecti
               declined" look identical on a chart with one line on it. */}
           {curve.kind === "refused" && (
             <div
-              className='text-[11px] text-muted-foreground leading-relaxed'
+              className='text-2xs text-muted-foreground leading-relaxed'
               data-testid='projection-refusal'
             >
               {SCENARIO_REFUSAL_TEXT[curve.reason]}
@@ -33,7 +33,7 @@ export function ProjectionBody({ note, projection, curve, isFetching }: Projecti
       ) : null}
       {note && (
         <div
-          className='text-[11px] text-muted-foreground leading-relaxed'
+          className='text-2xs text-muted-foreground leading-relaxed'
           data-testid='projection-note'
         >
           {note}
@@ -59,7 +59,7 @@ export function ProjectionBody({ note, projection, curve, isFetching }: Projecti
 function Pending() {
   return (
     <div
-      className='flex w-full items-center justify-center gap-2 text-[11px] text-muted-foreground'
+      className='flex w-full items-center justify-center gap-2 text-2xs text-muted-foreground'
       style={{ height: PROJECTION_CHART_HEIGHT }}
       data-testid='projection-pending'
     >

@@ -16,7 +16,7 @@ export const AuthLayout = ({ children }: { children: React.ReactNode }) => {
         <div className='flex justify-center gap-2 md:justify-start'>
           <a href='/' className='flex items-center gap-2 font-medium'>
             <img src={theme === "dark" ? "/oxygen-dark.svg" : "/oxygen-light.svg"} alt='Oxygen' />
-            <span className='truncate font-medium text-sm'>Oxygen</span>
+            <span className='truncate font-medium text-md'>Oxygen</span>
           </a>
         </div>
         <div className='flex flex-1 items-center justify-center'>
@@ -38,8 +38,8 @@ interface AuthCardProps {
 export const AuthCard = ({ title, description, testId, children }: AuthCardProps) => (
   <div className='flex flex-col gap-5 rounded-xl border bg-card p-6' data-testid={testId}>
     <div className='flex flex-col gap-1'>
-      <h1 className='font-semibold text-xl'>{title}</h1>
-      {description && <p className='text-muted-foreground text-sm'>{description}</p>}
+      <h1 className='font-semibold text-lg'>{title}</h1>
+      {description && <p className='text-muted-foreground text-md'>{description}</p>}
     </div>
     {children}
   </div>

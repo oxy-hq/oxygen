@@ -104,7 +104,7 @@ export const ColumnPane = ({
       data-testid={`admin-apps-browser-column-${id}`}
       className={cn("flex min-h-0 shrink-0 flex-col border-r", width)}
     >
-      <div className='shrink-0 border-b px-2 py-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+      <div className='font-semibold shrink-0 border-b px-2 py-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
         {label}
       </div>
       {rows.length === 0 ? (

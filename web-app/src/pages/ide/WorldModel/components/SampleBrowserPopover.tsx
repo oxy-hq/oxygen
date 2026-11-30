@@ -1,4 +1,10 @@
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import {
+  ArrowDownIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  MagnifyingGlassIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useWmFilterInstances, WM_FILTER_INSTANCES_PAGE_SIZE } from "@/hooks/api/useWorldModel";
 import { cn } from "@/libs/shadcn/utils";
@@ -76,23 +82,23 @@ export function SampleBrowserPopover({
         data-testid='wm-sample-browser'
       >
         {/* Header */}
-        <div className='flex shrink-0 items-baseline justify-between gap-2 border-border border-b px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider'>
+        <div className='font-semibold flex shrink-0 items-baseline justify-between gap-2 border-border border-b px-2.5 py-1.5 font-mono text-xs uppercase tracking-eyebrow'>
           <span className='text-info'>Reachable {entityLabel}</span>
           <span className='text-muted-foreground'>{matched} total</span>
         </div>
 
         {/* Search */}
         <div className='flex shrink-0 items-center gap-1.5 border-border border-b bg-background/60 px-1.5'>
-          <Search className='h-3 w-3 shrink-0 text-muted-foreground' />
+          <MagnifyingGlassIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
           <input
             type='text'
             value={search}
             onChange={(e) => changeSearch(e.target.value)}
             placeholder={`Search ${entityLabel}s…`}
-            className='h-7 flex-1 bg-transparent text-[11px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none'
+            className='h-7 flex-1 bg-transparent text-2xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none'
           />
           {search && (
-            <span className='shrink-0 font-mono text-[9px] text-muted-foreground'>
+            <span className='shrink-0 font-mono text-3xs text-muted-foreground'>
               {data?.items.length ?? 0}
             </span>
           )}
@@ -103,7 +109,7 @@ export function SampleBrowserPopover({
               className='flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground'
               title='Clear'
             >
-              <X className='h-2.5 w-2.5' />
+              <XIcon className='h-2.5 w-2.5' />
             </button>
           )}
         </div>
@@ -111,9 +117,9 @@ export function SampleBrowserPopover({
         {/* List */}
         <ul className='flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5'>
           {isLoading ? (
-            <li className='px-1 py-2 font-mono text-[10px] text-muted-foreground'>loading…</li>
+            <li className='px-1 py-2 font-mono text-3xs text-muted-foreground'>loading…</li>
           ) : !data?.items.length ? (
-            <li className='px-1 py-2 font-mono text-[10px] text-muted-foreground'>
+            <li className='px-1 py-2 font-mono text-3xs text-muted-foreground'>
               {search ? `— no matches for "${search}"` : "No reachable rows"}
             </li>
           ) : (
@@ -122,7 +128,7 @@ export function SampleBrowserPopover({
                 <button
                   type='button'
                   className={cn(
-                    "flex w-full min-w-0 items-center gap-1 border border-border bg-background/40 px-2 py-1 text-left text-[11px] hover:border-info"
+                    "flex w-full min-w-0 items-center gap-1 border border-border bg-background/40 px-2 py-1 text-left text-2xs hover:border-info"
                   )}
                   onClick={() => {
                     onPick(inst);
@@ -130,7 +136,7 @@ export function SampleBrowserPopover({
                   }}
                   title={inst.key}
                 >
-                  <span className='shrink-0 text-info'>↓</span>
+                  <ArrowDownIcon className='size-3 shrink-0 text-info' aria-hidden />
                   <span className='min-w-0 flex-1 truncate text-foreground'>{inst.display}</span>
                 </button>
               </li>
@@ -140,7 +146,7 @@ export function SampleBrowserPopover({
 
         {/* Pager — driven by `has_more` (next) and the current page (prev). */}
         {(canPrev || canNext) && (
-          <div className='flex shrink-0 items-center justify-between border-border border-t px-2 py-1 font-mono text-[9px] text-muted-foreground'>
+          <div className='flex shrink-0 items-center justify-between border-border border-t px-2 py-1 font-mono text-3xs text-muted-foreground'>
             <button
               type='button'
               disabled={!canPrev}
@@ -148,7 +154,7 @@ export function SampleBrowserPopover({
               className='flex items-center gap-0.5 px-1 py-0.5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30'
               title='Previous page'
             >
-              <ChevronLeft className='h-2.5 w-2.5' />
+              <CaretLeftIcon className='h-2.5 w-2.5' />
               prev
             </button>
             <span className='tabular-nums'>
@@ -162,7 +168,7 @@ export function SampleBrowserPopover({
               title='Next page'
             >
               next
-              <ChevronRight className='h-2.5 w-2.5' />
+              <CaretRightIcon className='h-2.5 w-2.5' />
             </button>
           </div>
         )}

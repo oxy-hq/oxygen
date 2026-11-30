@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import {
   Collapsible,
@@ -20,7 +20,7 @@ export default function HowCalculated({
   return (
     <Collapsible className='group/how'>
       <CollapsibleTrigger className='flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground'>
-        <ChevronRight className='size-3.5 transition-transform group-data-[state=open]/how:rotate-90' />
+        <CaretRightIcon className='size-3.5 transition-transform group-data-[state=open]/how:rotate-90' />
         {title}
       </CollapsibleTrigger>
       <CollapsibleContent

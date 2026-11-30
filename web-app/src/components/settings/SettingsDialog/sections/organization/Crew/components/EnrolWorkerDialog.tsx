@@ -156,7 +156,7 @@ function EnrolWorkerForm({
           className={identifierError ? "border-destructive focus-visible:ring-destructive" : ""}
         />
         {identifierError ? (
-          <p id='enrol-identifier-error' className='text-destructive text-sm'>
+          <p id='enrol-identifier-error' className='text-destructive text-md'>
             {identifierError}
           </p>
         ) : (
@@ -194,7 +194,7 @@ function EnrolWorkerForm({
           if (formError) setFormError(null);
         }}
       />
-      {formError && <p className='text-destructive text-sm'>{formError}</p>}
+      {formError && <p className='text-destructive text-md'>{formError}</p>}
       <div className='flex justify-end gap-2'>
         <Button type='button' variant='outline' size='sm' onClick={onDone}>
           Cancel

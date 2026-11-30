@@ -1,4 +1,4 @@
-import { KeyRound, Plus } from "lucide-react";
+import { KeyIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -192,7 +192,7 @@ export default function AdminTokens() {
             onClick={() => setCreating(true)}
             data-testid={`${AREA}-new`}
           >
-            <Plus className='size-3.5' />
+            <PlusIcon className='size-3.5' />
             New publish token
           </Button>
         ) : null
@@ -206,7 +206,7 @@ export default function AdminTokens() {
         isEmpty={(data) => data.length === 0 && refused.length === 0}
         empty={
           <AdminEmptyState
-            icon={KeyRound}
+            icon={KeyIcon}
             title='No tokens yet.'
             description='A publish token appears when someone creates one for CI, a sandbox token when an engineer approves an agent, and a staff token when someone runs oxyc login.'
             data-testid={`${AREA}-empty`}
@@ -354,7 +354,7 @@ const KindChip = ({
     aria-pressed={on}
     data-testid={`${AREA}-kind-${testId}`}
     className={cn(
-      " px-2 py-1 font-medium text-[11px] transition-colors",
+      " px-2 py-1 font-medium text-2xs transition-colors",
       on
         ? "bg-foreground text-background"
         : "text-muted-foreground hover:bg-muted hover:text-foreground"

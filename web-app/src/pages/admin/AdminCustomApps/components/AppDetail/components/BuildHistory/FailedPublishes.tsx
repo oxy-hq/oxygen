@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -41,7 +41,7 @@ export const FailedPublishes = ({ attempts }: { attempts: PublishAttempt[] | und
       {older.length > 0 && (
         <Collapsible data-testid='admin-app-failed-publishes-older'>
           <CollapsibleTrigger className='group flex items-center gap-1.5 text-left text-muted-foreground text-xs hover:text-foreground'>
-            <ChevronRight className='size-3 shrink-0 transition-transform group-data-[state=open]:rotate-90' />
+            <CaretRightIcon className='size-3 shrink-0 transition-transform group-data-[state=open]:rotate-90' />
             {older.length} older {older.length === 1 ? "failure" : "failures"}
           </CollapsibleTrigger>
           <CollapsibleContent className='pt-1'>
@@ -71,7 +71,7 @@ const FailedPublish = ({ attempt }: { attempt: PublishAttempt }) => {
         </span>
         <span
           className={cn(
-            " px-1.5 py-px font-medium text-[10px]",
+            " px-1.5 py-px font-medium text-3xs",
             ADMIN_TONE.danger.bg,
             ADMIN_TONE.danger.text
           )}

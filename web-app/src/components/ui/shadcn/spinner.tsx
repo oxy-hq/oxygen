@@ -1,11 +1,9 @@
-import type { LucideProps } from "lucide-react";
-import { Loader2Icon } from "lucide-react";
-
+import { CircleNotchIcon, type IconProps } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 
-function Spinner({ className, ...props }: LucideProps) {
+function Spinner({ className, ...props }: IconProps) {
   return (
-    <Loader2Icon
+    <CircleNotchIcon
       role='status'
       aria-label='Loading'
       className={cn("size-4 animate-spin", className)}

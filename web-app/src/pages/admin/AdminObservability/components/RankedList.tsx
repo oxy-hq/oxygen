@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, MinusIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { cn } from "@/libs/shadcn/utils";
 import type { FleetRow } from "@/services/api/adminObservability";
@@ -36,7 +36,7 @@ export const RankedList = ({
     className='grid grid-cols-[2rem_2.25rem_minmax(0,1fr)_max-content_max-content]'
     data-testid='admin-observability-ranked'
   >
-    <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b px-3 py-1.5 text-[11px] text-muted-foreground'>
+    <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b px-3 py-1.5 text-2xs text-muted-foreground'>
       <span className='text-right'>#</span>
       <span className='sr-only'>Movement</span>
       <span className='pl-2'>Organization</span>
@@ -67,7 +67,7 @@ export const RankedList = ({
             <div className='flex min-w-0 items-baseline gap-1.5'>
               <span className='truncate font-medium'>{o.row.org_name}</span>
               {tone !== "muted" ? (
-                <span className={cn("shrink-0 text-[10px]", ADMIN_TONE[tone].text)}>
+                <span className={cn("shrink-0 text-3xs", ADMIN_TONE[tone].text)}>
                   {pct(o.row.failure_rate, 1)} app errors
                 </span>
               ) : null}
@@ -80,7 +80,7 @@ export const RankedList = ({
             {o.versus != null && o.versus.kind !== "new" ? (
               <div
                 className={cn(
-                  "text-[10px]",
+                  "text-3xs",
                   isCostJump(o) ? ADMIN_TONE.warn.text : "text-muted-foreground"
                 )}
               >
@@ -105,7 +105,7 @@ const Movement = ({ movement }: { movement: RankedOrg["movement"] }) => {
   if (movement === "new") {
     return (
       <span
-        className='text-center text-[10px] text-muted-foreground'
+        className='text-center text-3xs text-muted-foreground'
         title='Cost under $0.01 in the prior window'
       >
         new
@@ -115,17 +115,17 @@ const Movement = ({ movement }: { movement: RankedOrg["movement"] }) => {
   if (movement === 0) {
     return (
       <span className='text-center text-muted-foreground' title='No change in rank'>
-        <Minus aria-hidden className='mx-auto size-3 opacity-50' />
+        <MinusIcon aria-hidden className='mx-auto size-3 opacity-50' />
         <span className='sr-only'>No change in rank</span>
       </span>
     );
   }
   const up = movement > 0;
-  const Icon = up ? ArrowUp : ArrowDown;
+  const Icon = up ? ArrowUpIcon : ArrowDownIcon;
   return (
     <span
       className={cn(
-        "flex items-center justify-center gap-0.5 text-[10px] tabular-nums",
+        "flex items-center justify-center gap-0.5 text-3xs tabular-nums",
         up ? "text-foreground" : "text-muted-foreground"
       )}
       title={`${up ? "Up" : "Down"} ${Math.abs(movement)} since the prior window`}

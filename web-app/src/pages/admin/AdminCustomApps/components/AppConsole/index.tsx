@@ -1,4 +1,4 @@
-import { CircleSlash } from "lucide-react";
+import { ProhibitIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -97,14 +97,14 @@ export const AppConsole = ({ app, railed = false }: { app: CustomApp; railed?: b
             environment={environment}
             className={railed ? "lg:hidden" : undefined}
           />
-          <main
+          <div
             className='min-w-0 flex-1'
             data-testid='apps-console-main'
             data-page={page ?? "missing"}
           >
             {page === null ? (
               <AdminEmptyState
-                icon={CircleSlash}
+                icon={ProhibitIcon}
                 title={`This app's console has no "${consolePage}" page.`}
                 action={
                   <Button asChild variant='outline' size='sm' className='h-7 text-xs'>
@@ -126,7 +126,7 @@ export const AppConsole = ({ app, railed = false }: { app: CustomApp; railed?: b
                 onEnvironmentChange={setEnvironment}
               />
             )}
-          </main>
+          </div>
         </div>
       </div>
     </div>

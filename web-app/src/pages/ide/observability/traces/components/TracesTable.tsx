@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import {
@@ -66,11 +66,11 @@ export function TracesTable({
                 </TableCell>
                 <TableCell className='align-middle'>
                   {row.isError ? (
-                    <AlertCircle className='size-4 text-destructive' />
+                    <WarningCircleIcon className='size-4 text-destructive' />
                   ) : (
                     // Grey, not green: almost every row is healthy, and a
                     // column of green ticks hides the red one.
-                    <CheckCircle2 className='size-4 text-muted-foreground' />
+                    <CheckCircleIcon className='size-4 text-muted-foreground' />
                   )}
                 </TableCell>
                 <TableCell className='max-w-0'>
@@ -79,7 +79,7 @@ export function TracesTable({
                       spanName={trace.spanName}
                       className='size-3.5 shrink-0 text-muted-foreground'
                     />
-                    <span className='truncate font-medium text-sm'>{row.title}</span>
+                    <span className='truncate font-medium text-md'>{row.title}</span>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -87,18 +87,18 @@ export function TracesTable({
                     {row.spanLabel}
                   </Badge>
                 </TableCell>
-                <TableCell className='truncate font-mono text-muted-foreground text-xs'>
+                <TableCell className='max-w-40 truncate font-mono text-muted-foreground text-xs'>
                   {row.entityRef ?? "—"}
                 </TableCell>
                 <TableCell
                   className={cn(
-                    "text-right text-sm tabular-nums",
+                    "text-right text-md tabular-nums",
                     row.isError && "text-destructive"
                   )}
                 >
                   {formatDuration(row.durationMs)}
                 </TableCell>
-                <TableCell className='text-right text-muted-foreground text-sm tabular-nums'>
+                <TableCell className='text-right text-muted-foreground text-md tabular-nums'>
                   {row.tokensTotal ? row.tokensTotal.toLocaleString() : "—"}
                 </TableCell>
                 <TableCell className='text-right text-muted-foreground text-xs tabular-nums'>

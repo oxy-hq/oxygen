@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import type { TimelineSpan } from "@/services/api/traces";
@@ -33,7 +33,7 @@ function spanMeta(span: TimelineSpan): { label: string; isError: boolean } | nul
   const category = getSpanCategory(span);
   if (isErrorStatus(span.statusCode)) {
     const err = getSpanError(span);
-    if (err) return { label: `✕ ${err}`, isError: true };
+    if (err) return { label: err, isError: true };
   }
   if (category === "llm") {
     const tokens = getSpanTokens(span);
@@ -89,7 +89,7 @@ export function TimelineSpanRow({
         className={cn(
           "group flex cursor-pointer items-center px-2 py-1.5 transition-colors",
           isSelected
-            ? "border-l-2 border-l-primary bg-primary/15"
+            ? "border-l-2 border-l-transparent bg-row-selected"
             : "border-l-2 border-l-transparent hover:bg-accent/50"
         )}
         onClick={() => {
@@ -123,9 +123,9 @@ export function TimelineSpanRow({
                 className='z-10 flex h-4 w-4 items-center justify-center border border-border bg-background transition-colors hover:bg-muted'
               >
                 {expanded ? (
-                  <ChevronDown className='h-3 w-3 text-muted-foreground' />
+                  <CaretDownIcon className='h-3 w-3 text-muted-foreground' />
                 ) : (
-                  <ChevronRight className='h-3 w-3 text-muted-foreground' />
+                  <CaretRightIcon className='h-3 w-3 text-muted-foreground' />
                 )}
               </button>
             ) : (
@@ -141,13 +141,13 @@ export function TimelineSpanRow({
             spanName={span.spanName}
             className='h-4 w-4 flex-shrink-0 text-muted-foreground'
           />
-          <span className='truncate font-medium text-sm' title={span.spanName}>
+          <span className='truncate font-medium text-md' title={span.spanName}>
             {formatSpanLabel(span.spanName)}
           </span>
           {meta && (
             <span
               className={cn(
-                "flex-shrink-0 truncate font-mono text-[10px] tabular-nums",
+                "min-w-0 max-w-[45%] shrink truncate font-mono text-3xs tabular-nums",
                 meta.isError ? "text-destructive" : "text-muted-foreground"
               )}
               title={meta.label}
@@ -155,7 +155,7 @@ export function TimelineSpanRow({
               {meta.label}
             </span>
           )}
-          {isError && <AlertCircle className='h-3.5 w-3.5 flex-shrink-0 text-destructive' />}
+          {isError && <WarningCircleIcon className='h-3.5 w-3.5 flex-shrink-0 text-destructive' />}
         </div>
 
         {/* Timeline bar */}
@@ -173,7 +173,8 @@ export function TimelineSpanRow({
               "absolute top-0.5 bottom-0.5 transition-all",
               barClass,
               isError && "ring-1 ring-destructive",
-              isCritical && "outline outline-dashed outline-1 outline-primary/70 outline-offset-1"
+              isCritical &&
+                "outline outline-dashed outline-1 outline-status-info-series outline-offset-1"
             )}
             style={{
               left: `${Math.max(0, offset)}%`,
@@ -190,7 +191,8 @@ export function TimelineSpanRow({
               />
             )}
             {width > 12 && (
-              <span className='absolute inset-0 z-10 flex items-center truncate px-1.5 font-medium text-[10px] text-white'>
+              // On a page-coloured chip, so it reads on any bar's colour (white text did not).
+              <span className='absolute top-1/2 left-1 z-10 max-w-[calc(100%-0.5rem)] -translate-y-1/2 truncate bg-background/80 px-0.5 font-medium text-3xs text-foreground leading-none'>
                 {formatDuration(span.durationMs)}
               </span>
             )}

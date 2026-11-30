@@ -63,7 +63,7 @@ export const ConsoleNav = ({
                 {count > 0 ? (
                   <span
                     className={cn(
-                      "ml-auto px-1 py-px font-medium text-[10px] tabular-nums max-lg:ml-1",
+                      "ml-auto px-1 py-px font-medium text-3xs tabular-nums max-lg:ml-1",
                       ADMIN_TONE.danger.bg,
                       ADMIN_TONE.danger.text
                     )}

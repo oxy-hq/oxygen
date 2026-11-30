@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import CollapsibleSection from "./CollapsibleSection";
 import SortRow, { type SortField } from "./SortRow";
@@ -42,7 +42,7 @@ const OrdersDisplay = ({
           ))}
           {onAddOrder && (
             <Button variant='ghost' size='sm' className='w-fit' onClick={onAddOrder}>
-              <Plus />
+              <PlusIcon />
               Add ordering
             </Button>
           )}
@@ -56,9 +56,9 @@ const OrdersDisplay = ({
             >
               <span className='font-medium'>{order.field.split(".").pop()}</span>
               {order.direction.toLowerCase() === "asc" ? (
-                <ArrowUp className='h-3 w-3 text-muted-foreground' />
+                <ArrowUpIcon className='h-3 w-3 text-muted-foreground' />
               ) : (
-                <ArrowDown className='h-3 w-3 text-muted-foreground' />
+                <ArrowDownIcon className='h-3 w-3 text-muted-foreground' />
               )}
             </span>
           ))}

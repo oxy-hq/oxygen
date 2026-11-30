@@ -120,7 +120,7 @@ export function PreviewCard() {
     <Card className='overflow-hidden' data-testid='feature-flag-preview'>
       <div className='flex flex-wrap items-end justify-between gap-3 border-border/60 border-b px-4 py-3'>
         <div>
-          <h3 className='font-semibold text-sm'>Preview</h3>
+          <h3 className='font-semibold text-md'>Preview</h3>
           <p className='text-muted-foreground text-xs'>What an org, or one person, gets now.</p>
         </div>
         <div className='flex flex-wrap gap-2'>

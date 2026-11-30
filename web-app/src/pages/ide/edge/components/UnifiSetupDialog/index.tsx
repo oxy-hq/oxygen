@@ -1,8 +1,7 @@
-import { AlertCircle, Loader2 } from "lucide-react";
+import { CircleNotchIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -78,8 +77,11 @@ const UnifiSetupDialog: React.FC<Props> = ({ open, onOpenChange, onImported, mod
   // scan-loading. Guard against double-firing across StrictMode
   // mounts: the mutation hook's own pending flag would handle a
   // racing call but the effect cleanup keeps it tidy.
+  // Only while the dialog is open: it is mounted closed (the Sites tab keeps one ready),
+  // and a closed scan-stored dialog starts on scan-loading, so without the `open` check
+  // every visit to the tab sent the preview, a call out to the UniFi controller.
   useEffect(() => {
-    if (step.kind !== "scan-loading") return;
+    if (!open || step.kind !== "scan-loading") return;
     let cancelled = false;
     preview
       .mutateAsync({})
@@ -101,7 +103,7 @@ const UnifiSetupDialog: React.FC<Props> = ({ open, onOpenChange, onImported, mod
     // mutation reference can churn on re-renders without affecting
     // the request we want to fire.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step.kind, preview.mutateAsync]);
+  }, [open, step.kind, preview.mutateAsync]);
 
   const handleImported = (result: UnifiImportResult) => {
     toast.success(
@@ -119,7 +121,7 @@ const UnifiSetupDialog: React.FC<Props> = ({ open, onOpenChange, onImported, mod
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-2xl overflow-x-hidden`}>
+      <DialogContent className='max-w-2xl overflow-x-hidden'>
         <DialogHeader>
           <DialogTitle>{isScanMode ? "Scan UniFi sites" : "Connect UniFi"}</DialogTitle>
           <DialogDescription>
@@ -136,8 +138,8 @@ const UnifiSetupDialog: React.FC<Props> = ({ open, onOpenChange, onImported, mod
         )}
 
         {step.kind === "scan-loading" && (
-          <div className='flex items-center justify-center gap-2 py-10 text-muted-foreground text-sm'>
-            <Loader2 className='h-4 w-4 animate-spin' />
+          <div className='flex items-center justify-center gap-2 py-10 text-muted-foreground text-md'>
+            <CircleNotchIcon className='h-4 w-4 animate-spin' />
             Scanning UniFi account…
           </div>
         )}
@@ -145,7 +147,7 @@ const UnifiSetupDialog: React.FC<Props> = ({ open, onOpenChange, onImported, mod
         {step.kind === "scan-error" && (
           <div className='flex flex-col gap-4'>
             <Alert variant='destructive'>
-              <AlertCircle />
+              <WarningCircleIcon />
               <AlertTitle>Couldn't reach UniFi</AlertTitle>
               <AlertDescription>{step.message}</AlertDescription>
             </Alert>

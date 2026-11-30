@@ -1,4 +1,4 @@
-import { ImageUp, Trash2 } from "lucide-react";
+import { ImageIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { orgLogoUrl } from "@/components/org/OrgLogo";
@@ -71,7 +71,7 @@ export default function OrgLogoUpload({ org }: { org: Organization }) {
   return (
     <div className='space-y-2'>
       <Label>Logo</Label>
-      <div className='flex items-center gap-4 rounded-lg border p-4'>
+      <div className='flex items-center gap-4 rounded-lg border bg-card p-4'>
         <div className='flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted'>
           {previewUrl ? (
             <img
@@ -82,7 +82,7 @@ export default function OrgLogoUpload({ org }: { org: Organization }) {
               className='h-full w-full object-contain'
             />
           ) : (
-            <span className='font-bold text-3xl text-muted-foreground'>
+            <span className='font-bold text-2xl text-muted-foreground'>
               {org.name.slice(0, 1).toUpperCase()}
             </span>
           )}
@@ -101,7 +101,7 @@ export default function OrgLogoUpload({ org }: { org: Organization }) {
           />
           <div className='flex flex-wrap items-center gap-2'>
             <Button variant='outline' onClick={() => fileRef.current?.click()} disabled={busy}>
-              <ImageUp className='h-4 w-4' />
+              <ImageIcon className='h-4 w-4' />
               {previewUrl ? "Replace" : "Upload"}
             </Button>
             {previewUrl && (
@@ -111,7 +111,7 @@ export default function OrgLogoUpload({ org }: { org: Organization }) {
                 disabled={busy}
                 className='text-muted-foreground hover:text-destructive'
               >
-                <Trash2 className='h-4 w-4' />
+                <TrashIcon className='h-4 w-4' />
                 Remove
               </Button>
             )}

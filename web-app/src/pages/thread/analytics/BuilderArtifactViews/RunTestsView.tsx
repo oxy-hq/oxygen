@@ -1,3 +1,4 @@
+import { eyebrow } from "@/components/ui/reference/tokens";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { MetricKind, type TestResult } from "@/types/eval";
 import { parseToolJson } from "../analyticsArtifactHelpers";
@@ -114,32 +115,30 @@ export const RunTestsView = ({ item }: { item: ArtifactItem }) => {
       <div className='flex min-h-0 flex-1 flex-col gap-4'>
         <div className='grid grid-cols-2 gap-2'>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Scope</p>
+            <p className={eyebrow}>Scope</p>
             <p className='font-medium font-mono text-xs'>
               {input?.file_path ? "Single test file" : "All discovered tests"}
             </p>
           </div>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Files Run</p>
+            <p className={eyebrow}>Files Run</p>
             <p className='font-medium font-mono text-xs'>
               {(normalized.testsRun || files.length).toLocaleString()}
             </p>
           </div>
           {input?.file_path && (
             <div className='col-span-2 rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Requested File
-              </p>
+              <p className={eyebrow}>Requested File</p>
               <p className='break-all font-medium font-mono text-xs'>{input.file_path}</p>
             </div>
           )}
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Suites</p>
+            <p className={eyebrow}>Suites</p>
             <p className='font-medium font-mono text-xs'>{suiteCount.toLocaleString()}</p>
           </div>
           {averageScore !== null && (
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Avg Score</p>
+              <p className={eyebrow}>Avg Score</p>
               <p className='font-medium font-mono text-xs'>{averageScore.toFixed(2)}</p>
             </div>
           )}
@@ -166,7 +165,7 @@ export const RunTestsView = ({ item }: { item: ArtifactItem }) => {
                       <p className='break-all font-medium font-mono text-xs'>
                         {file.test_file ?? "Discovered tests"}
                       </p>
-                      <div className='mt-1 flex flex-wrap gap-3 text-[11px] text-muted-foreground'>
+                      <div className='mt-1 flex flex-wrap gap-3 text-2xs text-muted-foreground'>
                         {fileScore !== undefined && fileScore !== null && (
                           <span>Overall score: {fileScore.toFixed(2)}</span>
                         )}
@@ -181,7 +180,7 @@ export const RunTestsView = ({ item }: { item: ArtifactItem }) => {
 
                         return (
                           <div key={suiteKey} className='rounded border'>
-                            <div className='border-b bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground'>
+                            <div className='border-b bg-muted/20 px-3 py-2 text-2xs text-muted-foreground'>
                               <span>Suite {suiteIndex + 1}</span>
                               {suite.total_attempted !== undefined && (
                                 <span className='ml-3'>Attempts: {suite.total_attempted}</span>
@@ -197,7 +196,7 @@ export const RunTestsView = ({ item }: { item: ArtifactItem }) => {
                                   {result.errors.map((error) => (
                                     <p
                                       key={`${suiteKey}-${error}`}
-                                      className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-[11px] text-destructive'
+                                      className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-2xs text-destructive'
                                     >
                                       {error}
                                     </p>

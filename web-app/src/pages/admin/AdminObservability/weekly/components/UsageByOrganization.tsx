@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/shadcn/card";
@@ -70,7 +70,7 @@ export function UsageByOrganization({ orgs }: { orgs: readonly UsageOrg[] }) {
   return (
     <section className='space-y-2' data-testid='admin-usage-report-orgs'>
       <div className='space-y-1'>
-        <h3 className='font-semibold text-sm'>By organization</h3>
+        <h3 className='font-semibold text-md'>By organization</h3>
         <p className='text-muted-foreground text-xs'>
           Figures are for the week of the report. Change is the number of people compared with the
           week before.{compact ? " Open an organization to see its apps." : null}
@@ -121,7 +121,7 @@ export function UsageByOrganization({ orgs }: { orgs: readonly UsageOrg[] }) {
                                 className='-ml-1 p-0.5 text-muted-foreground hover:text-foreground'
                                 data-testid={`admin-usage-report-org-${org.org_id}-toggle`}
                               >
-                                <ChevronRight
+                                <CaretRightIcon
                                   className={cn(
                                     "size-3 transition-transform",
                                     expanded && "rotate-90"

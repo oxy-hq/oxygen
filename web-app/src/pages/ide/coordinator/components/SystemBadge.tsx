@@ -1,4 +1,4 @@
-import { Cog } from "lucide-react";
+import { GearIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 
@@ -15,7 +15,7 @@ export const SystemBadge: React.FC<{
   if (variant === "icon") {
     return (
       <span role='img' aria-label='System-managed daemon' title='System-managed daemon'>
-        <Cog className={cn("h-4 w-4 shrink-0 text-muted-foreground", className)} />
+        <GearIcon className={cn("h-4 w-4 shrink-0 text-muted-foreground", className)} />
       </span>
     );
   }
@@ -28,7 +28,7 @@ export const SystemBadge: React.FC<{
       )}
       title='System-managed daemon — not a user-scheduled job'
     >
-      <Cog className='h-3 w-3 shrink-0' />
+      <GearIcon className='h-3 w-3 shrink-0' />
       System
     </span>
   );

@@ -22,7 +22,7 @@ export default function AdminSettings() {
       data-testid='admin-settings'
     >
       <section className='space-y-3' data-testid='admin-settings-email'>
-        <h3 className='font-semibold text-sm'>Email notifications</h3>
+        <h3 className='font-semibold text-md'>Email notifications</h3>
         <AdminAsync query={preference} noun='your email preference' rows={2}>
           {(loaded) => <UsageReportEmailSetting preference={loaded} />}
         </AdminAsync>

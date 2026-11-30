@@ -35,7 +35,7 @@ export default function PreviewSourceRow({
 
   return (
     <div
-      className='flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm'
+      className='flex flex-wrap items-center gap-2 rounded-md border bg-card p-2 text-md'
       data-testid={testId}
     >
       <span className='font-medium font-mono'>{source.pipeline}</span>

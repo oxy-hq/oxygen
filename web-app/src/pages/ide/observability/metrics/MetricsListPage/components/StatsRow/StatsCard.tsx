@@ -20,7 +20,7 @@ export default function StatsCard({
   isLoading
 }: StatsCardProps) {
   return (
-    <Card className='overflow-hidden bg-transparent shadow-none'>
+    <Card className='overflow-hidden shadow-none'>
       <CardContent className='p-4'>
         <div className='flex items-start justify-between'>
           <div className='min-w-0 space-y-1'>
@@ -29,7 +29,7 @@ export default function StatsCard({
               {isLoading && <Spinner className='size-3 text-muted-foreground' />}
             </div>
             <div className='flex items-baseline gap-2'>
-              <p className='truncate font-bold text-2xl tracking-tight'>{value}</p>
+              <p className='truncate font-bold text-xl tracking-tight'>{value}</p>
               {trend && !isLoading && (
                 <span
                   className={cn(
@@ -44,7 +44,7 @@ export default function StatsCard({
             </div>
             <p className='text-muted-foreground text-xs'>{subtitle}</p>
           </div>
-          <div className='bg-primary/10 p-2 text-primary'>{icon}</div>
+          <div className='bg-muted p-2 text-muted-foreground'>{icon}</div>
         </div>
       </CardContent>
     </Card>

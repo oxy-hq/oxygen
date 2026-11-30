@@ -1,7 +1,6 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -104,7 +103,7 @@ const LogsPanel: React.FC<Props> = ({ workspaceId, boxId }) => {
             <SelectTrigger id='log-severity' className='h-8 w-40 text-xs'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {SEVERITIES.map((s) => (
                 <SelectItem key={s.value} value={s.value}>
                   {s.label}
@@ -145,9 +144,9 @@ const LogsPanel: React.FC<Props> = ({ workspaceId, boxId }) => {
             aria-label='Refresh logs'
           >
             {isFetching ? (
-              <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
+              <CircleNotchIcon className='mr-1.5 h-3.5 w-3.5 animate-spin' />
             ) : (
-              <RefreshCw className='mr-1.5 h-3.5 w-3.5' />
+              <ArrowsClockwiseIcon className='mr-1.5 h-3.5 w-3.5' />
             )}
             Refresh
           </Button>
@@ -165,7 +164,7 @@ const LogsPanel: React.FC<Props> = ({ workspaceId, boxId }) => {
       </div>
 
       {error ? (
-        <div className='border border-destructive bg-destructive/10 p-3 text-destructive text-sm'>
+        <div className='border border-destructive bg-destructive/10 p-3 text-destructive text-md'>
           Failed to load logs: {error.message}
         </div>
       ) : rows.length === 0 ? (
@@ -212,10 +211,10 @@ const LogRowView: React.FC<{ row: LogRow }> = ({ row }) => {
 };
 
 const EmptyState: React.FC<{ fetching: boolean }> = ({ fetching }) => (
-  <div className='flex flex-col items-center gap-2 border border-border border-dashed p-6 text-muted-foreground text-sm'>
+  <div className='flex flex-col items-center gap-2 border border-border border-dashed p-6 text-muted-foreground text-md'>
     {fetching ? (
       <>
-        <Loader2 className='h-4 w-4 animate-spin' />
+        <CircleNotchIcon className='h-4 w-4 animate-spin' />
         <span>Loading logs…</span>
       </>
     ) : (

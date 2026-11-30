@@ -1,4 +1,4 @@
-import { Calendar, ChevronDown, ChevronRight, Clock } from "lucide-react";
+import { CalendarIcon, CaretDownIcon, CaretRightIcon, ClockIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   SidebarMenuButton,
@@ -9,15 +9,15 @@ import {
 } from "@/components/ui/shadcn/sidebar";
 
 const granularityOptions = [
-  { value: "value", label: "value (raw)", icon: Clock },
-  { value: "year", label: "year", icon: Calendar },
-  { value: "quarter", label: "quarter", icon: Calendar },
-  { value: "month", label: "month", icon: Calendar },
-  { value: "week", label: "week", icon: Calendar },
-  { value: "day", label: "day", icon: Calendar },
-  { value: "hour", label: "hour", icon: Clock },
-  { value: "minute", label: "minute", icon: Clock },
-  { value: "second", label: "second", icon: Clock }
+  { value: "value", label: "value (raw)", icon: ClockIcon },
+  { value: "year", label: "year", icon: CalendarIcon },
+  { value: "quarter", label: "quarter", icon: CalendarIcon },
+  { value: "month", label: "month", icon: CalendarIcon },
+  { value: "week", label: "week", icon: CalendarIcon },
+  { value: "day", label: "day", icon: CalendarIcon },
+  { value: "hour", label: "hour", icon: ClockIcon },
+  { value: "minute", label: "minute", icon: ClockIcon },
+  { value: "second", label: "second", icon: ClockIcon }
 ];
 
 interface DimensionItemProps {
@@ -50,14 +50,14 @@ const DimensionItem = ({
         isActive={isSelected}
         className='text-sidebar-foreground hover:bg-sidebar-accent'
       >
-        {isTimeDimension && (isExpanded ? <ChevronDown /> : <ChevronRight />)}
+        {isTimeDimension && (isExpanded ? <CaretDownIcon /> : <CaretRightIcon />)}
         <span className='flex min-w-0 flex-1 items-center gap-1.5'>
           <span className='truncate'>{name}</span>
           {selectedGranularity && (
             <span className='shrink-0 text-muted-foreground text-xs'>({selectedGranularity})</span>
           )}
         </span>
-        {isTimeDimension && <Clock />}
+        {isTimeDimension && <ClockIcon />}
       </SidebarMenuButton>
 
       {isTimeDimension && isExpanded && (

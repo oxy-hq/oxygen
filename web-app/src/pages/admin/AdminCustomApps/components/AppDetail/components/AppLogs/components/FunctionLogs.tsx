@@ -1,4 +1,4 @@
-import { Info, TriangleAlert } from "lucide-react";
+import { InfoIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -65,7 +65,7 @@ export const FunctionLogs = ({
           className={cn("flex items-center gap-1.5 text-xs", ADMIN_TONE.danger.text)}
           data-testid='admin-app-logs-error'
         >
-          <TriangleAlert className='size-3 shrink-0' aria-hidden />
+          <WarningIcon className='size-3 shrink-0' aria-hidden />
           Could not read function logs.
         </p>
       ) : (
@@ -104,7 +104,7 @@ const FunctionLogList = ({
   const withDate = hours > 24;
   return (
     <div className='overflow-hidden border'>
-      <div className='flex gap-3 border-border/60 border-b px-3 py-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+      <div className='font-semibold flex gap-3 border-border/60 border-b px-3 py-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
         <span className={cn("shrink-0", LOG_TRACKS.time(withDate))}>UTC</span>
         <span className={cn("shrink-0", LOG_TRACKS.level)}>Level</span>
         <span>Output</span>
@@ -123,7 +123,7 @@ const FunctionLogList = ({
           className='flex items-start gap-1.5 border-border/60 border-t bg-muted/40 px-3 py-2 text-xs'
           data-testid='admin-app-logs-truncated'
         >
-          <Info className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
+          <InfoIcon className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
           <span>
             Showing the newest{" "}
             <span className='font-medium tabular-nums'>{limit.toLocaleString()}</span> lines of{" "}

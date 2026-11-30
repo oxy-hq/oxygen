@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { dateAgo, parseUtcTimestamp } from "@/libs/utils/date";
@@ -36,15 +36,15 @@ export default function PreviewRunRow({
     <div className='flex flex-col gap-1.5' data-testid={testId}>
       <button
         type='button'
-        className='flex w-full flex-wrap items-center gap-2 rounded-md border p-2 text-left text-sm hover:bg-muted/50'
+        className='flex w-full flex-wrap items-center gap-2 rounded-md border p-2 text-left text-md hover:bg-muted/50'
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-testid={`${testId}-toggle`}
       >
         {open ? (
-          <ChevronDown className='size-3.5 shrink-0' />
+          <CaretDownIcon className='size-3.5 shrink-0' />
         ) : (
-          <ChevronRight className='size-3.5 shrink-0' />
+          <CaretRightIcon className='size-3.5 shrink-0' />
         )}
         <span className='truncate font-mono'>{run.target_ref}</span>
         {run.kind !== "procedure" && <Badge variant='outline'>{KIND_LABEL[run.kind]}</Badge>}

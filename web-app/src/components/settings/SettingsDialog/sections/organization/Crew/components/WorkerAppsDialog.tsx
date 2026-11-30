@@ -85,7 +85,7 @@ function WorkerAppsForm({
   return (
     <form onSubmit={handleSubmit} className='flex flex-col gap-4 pt-1'>
       <AppChecklist idPrefix='worker-app' apps={apps} selected={selected} onChange={setSelected} />
-      {error && <p className='text-destructive text-sm'>{error}</p>}
+      {error && <p className='text-destructive text-md'>{error}</p>}
       <div className='flex justify-end gap-2'>
         <Button type='button' variant='outline' size='sm' onClick={onDone}>
           Cancel

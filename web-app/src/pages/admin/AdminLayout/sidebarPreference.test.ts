@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ADMIN_RAIL_EXPANDED_KEY, useAdminRailOpen } from "./sidebarPreference";
+import { ADMIN_RAIL_EXPANDED_KEY, useAdminRailOpen, useRailShortcut } from "./sidebarPreference";
 
 /**
  * The specification for "a preference you did not set, applied on a surface you were not
@@ -76,5 +76,47 @@ describe("useAdminRailOpen", () => {
     } finally {
       Storage.prototype.getItem = getItem;
     }
+  });
+});
+
+describe("useRailShortcut", () => {
+  const press = (init: KeyboardEventInit, target: EventTarget = window) =>
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+    });
+
+  /// shadcn's provider bound ⌘B on `window`; the console's rail is no longer shadcn's,
+  /// so without this an operator's ⌘B did nothing.
+  it("opens and closes the rail on ⌘B and on Ctrl+B", () => {
+    const { result } = renderHook(() => {
+      const [open, setOpen] = useAdminRailOpen();
+      useRailShortcut(open, setOpen);
+      return open;
+    });
+    expect(result.current).toBe(true);
+    press({ key: "b", metaKey: true });
+    expect(result.current).toBe(false);
+    press({ key: "b", ctrlKey: true });
+    expect(result.current).toBe(true);
+    // A plain B, or ⌘⇧B, is someone else's.
+    press({ key: "b" });
+    press({ key: "B", metaKey: true, shiftKey: true });
+    expect(result.current).toBe(true);
+  });
+
+  it("leaves ⌘B to a rich editor, where it is bold", () => {
+    const editor = document.createElement("div");
+    editor.contentEditable = "true";
+    // jsdom has no editing host, so say so the way a browser would.
+    Object.defineProperty(editor, "isContentEditable", { value: true });
+    document.body.append(editor);
+    const { result } = renderHook(() => {
+      const [open, setOpen] = useAdminRailOpen();
+      useRailShortcut(open, setOpen);
+      return open;
+    });
+    press({ key: "b", metaKey: true }, editor);
+    expect(result.current).toBe(true);
+    editor.remove();
   });
 });

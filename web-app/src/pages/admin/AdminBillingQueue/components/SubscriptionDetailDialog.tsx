@@ -1,7 +1,6 @@
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowSquareOutIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { SubscriptionItemsList } from "@/components/billing/SubscriptionItemsList";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -35,7 +34,7 @@ export default function SubscriptionDetailDialog({ org, onClose }: Props) {
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className={`${DESIGN_REFERENCE} max-w-xl`}>
+        <DialogContent className='max-w-xl'>
           <DialogHeader>
             <DialogTitle>Subscription — {org.name}</DialogTitle>
           </DialogHeader>
@@ -56,7 +55,7 @@ export default function SubscriptionDetailDialog({ org, onClose }: Props) {
             {data ? (
               <>
                 <Button variant='outline' onClick={() => setResyncOpen(true)} className='gap-1'>
-                  <RefreshCw className='h-3.5 w-3.5' />
+                  <ArrowsClockwiseIcon className='h-3.5 w-3.5' />
                   Resync from Stripe
                 </Button>
                 <Button asChild variant='outline'>
@@ -66,7 +65,7 @@ export default function SubscriptionDetailDialog({ org, onClose }: Props) {
                     rel='noopener noreferrer'
                     className='gap-1'
                   >
-                    Open in Stripe <ExternalLink className='h-3.5 w-3.5' />
+                    Open in Stripe <ArrowSquareOutIcon className='h-3.5 w-3.5' />
                   </a>
                 </Button>
               </>
@@ -123,7 +122,9 @@ function SubscriptionDetailBody({ detail }: { detail: AdminSubscriptionDetail })
       <Separator />
 
       <div className='space-y-2'>
-        <div className='text-muted-foreground text-xs uppercase tracking-wide'>Items</div>
+        <div className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+          Items
+        </div>
         <SubscriptionItemsList items={detail.items} showItemPeriods />
       </div>
 
@@ -160,7 +161,9 @@ function LatestInvoiceSection({
 
   return (
     <div className='space-y-2'>
-      <div className='text-muted-foreground text-xs uppercase tracking-wide'>Latest invoice</div>
+      <div className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        Latest invoice
+      </div>
 
       <div className='space-y-2 border p-3'>
         <div className='flex flex-wrap items-center gap-2'>
@@ -209,7 +212,7 @@ function LatestInvoiceSection({
                 rel='noopener noreferrer'
                 className='gap-1'
               >
-                Hosted invoice <ExternalLink className='h-3.5 w-3.5' />
+                Hosted invoice <ArrowSquareOutIcon className='h-3.5 w-3.5' />
               </a>
             </Button>
           ) : null}
@@ -220,7 +223,7 @@ function LatestInvoiceSection({
               rel='noopener noreferrer'
               className='gap-1'
             >
-              Open in Stripe <ExternalLink className='h-3.5 w-3.5' />
+              Open in Stripe <ArrowSquareOutIcon className='h-3.5 w-3.5' />
             </a>
           </Button>
         </div>

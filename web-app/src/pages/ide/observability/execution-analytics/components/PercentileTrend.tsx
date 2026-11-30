@@ -1,5 +1,5 @@
+import { TrendUpIcon } from "@phosphor-icons/react";
 import type { EChartsOption } from "echarts";
-import { TrendingUp } from "lucide-react";
 import { useMemo } from "react";
 import EChart from "@/components/Echarts/EChart";
 import { resolveColor } from "@/components/Echarts/resolveColor";
@@ -11,11 +11,14 @@ import {
   CardTitle
 } from "@/components/ui/shadcn/card";
 import { useExecutionPercentiles } from "@/hooks/api/useExecutionAnalytics";
+import useTheme, { type ResolvedTheme } from "@/stores/useTheme";
 import type { PercentilesResponse } from "../types";
 
 const fmtMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`);
 
-function buildOption(data: PercentilesResponse): EChartsOption {
+/** `_mode` is read by nothing here: the colours come from the tokens for the current mode
+ *  (`resolveColor`). It is an argument so the option is built again when the mode flips. */
+function buildOption(data: PercentilesResponse, _mode: ResolvedTheme): EChartsOption {
   const dates = data.series.map((p) => p.date);
   const line = (name: string, token: string, values: number[]) => ({
     name,
@@ -66,13 +69,14 @@ interface PercentileTrendProps {
 
 export default function PercentileTrend({ projectId, days }: PercentileTrendProps) {
   const { data, isLoading } = useExecutionPercentiles(projectId, days);
-  const option = useMemo(() => (data ? buildOption(data) : null), [data]);
+  const mode = useTheme((s) => s.theme);
+  const option = useMemo(() => (data ? buildOption(data, mode) : null), [data, mode]);
 
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader className='pb-2'>
         <div className='flex items-center gap-2'>
-          <TrendingUp className='h-5 w-5 text-primary' />
+          <TrendUpIcon className='h-5 w-5 text-foreground' />
           <CardTitle>Latency Percentiles</CardTitle>
         </div>
         <CardDescription>p50 / p95 / p99 over time</CardDescription>
@@ -81,7 +85,7 @@ export default function PercentileTrend({ projectId, days }: PercentileTrendProp
         {option && data && data.series.length > 0 ? (
           <EChart option={option} height={220} loading={isLoading} />
         ) : (
-          <div className='flex h-[220px] items-center justify-center text-muted-foreground text-sm'>
+          <div className='flex h-[220px] items-center justify-center text-muted-foreground text-md'>
             {isLoading ? "Loading…" : "No executions in range"}
           </div>
         )}

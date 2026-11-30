@@ -1,4 +1,4 @@
-import { ArrowUpRight, DollarSign } from "lucide-react";
+import { ArrowUpRightIcon, CurrencyDollarIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import ROUTES from "@/libs/utils/routes";
 import type { OrgUsageDetail } from "@/services/api/adminMetrics";
@@ -35,7 +35,7 @@ export const OrgCostCard = ({
           data-testid='admin-org-cost-observability-link'
         >
           Cost &amp; performance
-          <ArrowUpRight className='size-3' />
+          <ArrowUpRightIcon className='size-3' />
         </Link>
       }
     >
@@ -49,8 +49,8 @@ export const OrgCostCard = ({
       ) : (
         <div className='space-y-4'>
           <div className='flex items-baseline gap-2'>
-            <DollarSign className='size-4 text-muted-foreground' />
-            <span className='font-semibold text-2xl tabular-nums tracking-tight'>
+            <CurrencyDollarIcon className='size-4 text-muted-foreground' />
+            <span className='font-semibold text-xl tabular-nums tracking-tight'>
               {usd(usage.total.cost_usd)}
             </span>
           </div>

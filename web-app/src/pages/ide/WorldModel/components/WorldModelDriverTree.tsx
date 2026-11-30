@@ -21,7 +21,7 @@ function NodeValue({ node }: { node: WmBreakdownNode }) {
   if (node.unvalued_reason) {
     return (
       <span
-        className='shrink-0 font-mono text-[9px] text-muted-foreground italic'
+        className='shrink-0 font-mono text-3xs text-muted-foreground italic'
         title={node.unvalued_reason}
       >
         {node.unvalued_reason}
@@ -32,7 +32,7 @@ function NodeValue({ node }: { node: WmBreakdownNode }) {
     return <span className='h-3 w-12 shrink-0 animate-pulse bg-muted' />;
   }
   return (
-    <span className='shrink-0 font-mono text-[12px] text-info tabular-nums' title={node.value}>
+    <span className='shrink-0 font-mono text-xs text-info tabular-nums' title={node.value}>
       {formatMeasureValue(node.value)}
     </span>
   );
@@ -57,13 +57,13 @@ function DriverRow({
         <div className='flex min-w-0 items-baseline gap-1.5'>
           <span
             className={cn(
-              "w-3 shrink-0 text-center font-mono text-[11px] leading-none",
+              "w-3 shrink-0 text-center font-mono text-2xs leading-none",
               measureSymbolColor(node.measure_type)
             )}
           >
             {measureSymbol(node.measure_type)}
           </span>
-          <span className='min-w-0 truncate text-[11.5px] text-foreground'>{node.label}</span>
+          <span className='min-w-0 truncate text-2xs text-foreground'>{node.label}</span>
         </div>
         <NodeValue node={node} />
       </div>
@@ -73,7 +73,7 @@ function DriverRow({
         return (
           <div key={edge.from} className='flex items-start gap-1'>
             <span
-              className='w-3 shrink-0 pt-0.5 text-center font-mono text-[12px] text-muted-foreground'
+              className='w-3 shrink-0 pt-0.5 text-center font-mono text-xs text-muted-foreground'
               title={edge.operator}
             >
               {OP_GLYPH[edge.operator]}
@@ -99,7 +99,7 @@ function TreeMessage({ children, error = false }: { children: React.ReactNode; e
   return (
     <div
       className={cn(
-        "py-1 font-mono text-[10px]",
+        "py-1 font-mono text-3xs",
         error ? "text-destructive" : "text-muted-foreground"
       )}
     >

@@ -8,14 +8,14 @@ interface Props {
 
 export function SubscriptionItemsList({ items, showItemPeriods = false }: Props) {
   if (items.length === 0) {
-    return <div className='text-muted-foreground text-sm'>No items.</div>;
+    return <div className='text-muted-foreground text-md'>No items.</div>;
   }
   return (
     <ul className='space-y-2'>
       {items.map((item) => (
         <li key={item.id} className='rounded-md border p-3'>
           <div className='flex items-baseline justify-between gap-2'>
-            <div className='font-medium text-sm'>{itemTitle(item)}</div>
+            <div className='font-medium text-md'>{itemTitle(item)}</div>
             <div className='text-muted-foreground text-xs'>×{item.quantity}</div>
           </div>
           <div className='text-muted-foreground text-xs'>

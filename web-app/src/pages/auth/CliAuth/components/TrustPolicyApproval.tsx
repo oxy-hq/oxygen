@@ -1,4 +1,4 @@
-import { Workflow } from "lucide-react";
+import { FlowArrowIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
@@ -52,7 +52,7 @@ const Lead: React.FC<{ hostname: string; email?: string }> = ({ hostname, email 
  */
 const TrustNotice: React.FC = () => (
   <Alert className='mt-6 border-foreground' data-testid='cli-auth-trust-policy-notice'>
-    <Workflow aria-hidden='true' />
+    <FlowArrowIcon aria-hidden='true' />
     <AlertTitle className='line-clamp-none'>
       Runs of this GitHub Actions workflow will publish as the account
     </AlertTitle>
@@ -69,7 +69,7 @@ const TrustNotice: React.FC = () => (
 const Summary: React.FC<{ preview: TrustPolicyMintPreview }> = ({ preview }) => {
   const { org, account, app, policy } = preview;
   return (
-    <dl className='mt-6 text-sm leading-5.5' data-testid='cli-auth-trust-policy'>
+    <dl className='mt-6 text-md leading-5.5' data-testid='cli-auth-trust-policy'>
       <Row label='Organization'>
         <div className='break-words' data-testid='cli-auth-tp-org'>
           <span className='font-medium'>{org.name}</span>{" "}
@@ -127,7 +127,7 @@ const Summary: React.FC<{ preview: TrustPolicyMintPreview }> = ({ preview }) => 
 
 /** What was asked, as oxyc sent it, on a request that can't be approved. */
 const Asked: React.FC<{ ask: TrustPolicyAsk }> = ({ ask }) => (
-  <dl className='mt-6 text-sm leading-5.5' data-testid='cli-auth-tp-asked'>
+  <dl className='mt-6 text-md leading-5.5' data-testid='cli-auth-tp-asked'>
     <Row label='Organization'>
       <div className='break-words font-medium'>{ask.org}</div>
     </Row>

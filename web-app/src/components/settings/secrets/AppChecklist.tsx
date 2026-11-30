@@ -124,7 +124,7 @@ export const AppChecklist = ({
                 className={`flex min-w-0 flex-1 flex-col ${isLocked ? "cursor-default" : "cursor-pointer"}`}
                 title={isLocked ? lockedReason : undefined}
               >
-                <span className='truncate text-sm'>{app.app_name}</span>
+                <span className='truncate text-md'>{app.app_name}</span>
                 <span className='truncate font-mono text-muted-foreground text-xs'>
                   {app.app_slug}
                 </span>

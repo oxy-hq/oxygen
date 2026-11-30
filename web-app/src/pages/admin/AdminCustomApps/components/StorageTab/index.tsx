@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useFleetStorage, useSweepStorage } from "@/hooks/api/customApps/useAppStorage";
@@ -79,7 +79,7 @@ export default function StorageTab() {
     <div className='flex min-h-0 flex-1 flex-col overflow-auto' data-testid='admin-storage-tab'>
       <header className='flex items-center justify-between border-b p-2'>
         <div>
-          <h2 className='font-semibold text-sm'>Custom-app storage</h2>
+          <h2 className='font-semibold text-md'>Custom-app storage</h2>
           <p className='text-muted-foreground text-xs'>
             {data?.rows.length ?? 0} measured app{data?.rows.length === 1 ? "" : "s"}
             {data?.softLimitBytes
@@ -94,7 +94,9 @@ export default function StorageTab() {
           disabled={sweep.isPending}
           data-testid='admin-storage-measure-now'
         >
-          <RefreshCw className={sweep.isPending ? "mr-1 size-3 animate-spin" : "mr-1 size-3"} />
+          <ArrowsClockwiseIcon
+            className={sweep.isPending ? "mr-1 size-3 animate-spin" : "mr-1 size-3"}
+          />
           Measure now
         </Button>
       </header>
@@ -121,7 +123,7 @@ export default function StorageTab() {
         <div className='min-w-0 flex-1 overflow-auto border-r'>
           {isLoading ? (
             <div className='flex items-center gap-2 p-2 text-muted-foreground text-xs'>
-              <Loader2 className='size-3 animate-spin' /> Loading usage…
+              <CircleNotchIcon className='size-3 animate-spin' /> Loading usage…
             </div>
           ) : (
             <FleetTable

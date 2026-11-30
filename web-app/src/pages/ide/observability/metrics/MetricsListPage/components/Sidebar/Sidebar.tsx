@@ -1,4 +1,4 @@
-import { Database, FileText } from "lucide-react";
+import { DatabaseIcon, FileTextIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import {
   Card,
@@ -93,10 +93,10 @@ export default function Sidebar({ analyticsData, isLoading }: SidebarProps) {
   return (
     <div className='space-y-6'>
       {/* Source Type Distribution */}
-      <Card className='bg-transparent shadow-none'>
+      <Card className='shadow-none'>
         <CardHeader className='pb-3'>
           <CardTitle className='flex items-center gap-2 text-base'>
-            <Database className='h-4 w-4' />
+            <DatabaseIcon className='h-4 w-4' />
             By Source Type
             {isLoading && <Spinner className='size-3 text-muted-foreground' />}
           </CardTitle>
@@ -108,10 +108,10 @@ export default function Sidebar({ analyticsData, isLoading }: SidebarProps) {
       </Card>
 
       {/* Context Type Distribution */}
-      <Card className='bg-transparent shadow-none'>
+      <Card className='shadow-none'>
         <CardHeader className='pb-3'>
           <CardTitle className='flex items-center gap-2 text-base'>
-            <FileText className='h-4 w-4' />
+            <FileTextIcon className='h-4 w-4' />
             By Context Type
             {isLoading && <Spinner className='size-3 text-muted-foreground' />}
           </CardTitle>

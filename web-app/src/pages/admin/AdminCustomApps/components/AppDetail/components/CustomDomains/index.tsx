@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -85,7 +85,7 @@ export const CustomDomains = ({ appId }: { appId: string }) => {
           disabled={!normalizeDomainInput(input) || add.isPending}
           data-testid='admin-app-domain-add'
         >
-          <Plus className='size-3.5' />
+          <PlusIcon className='size-3.5' />
           {add.isPending ? "Adding…" : "Add domain"}
         </Button>
       </form>

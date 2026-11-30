@@ -1,4 +1,4 @@
-import { Building2, Lock } from "lucide-react";
+import { BuildingsIcon, LockIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import type { AppVisibility } from "@/types/appAccess";
 
@@ -28,7 +28,7 @@ export function AppAccessBadge({
     // an admin and a role they thought they'd removed when they opened the app up.
     return (
       <Badge variant='secondary' className='gap-1 font-normal'>
-        <Building2 className='size-3' aria-hidden />
+        <BuildingsIcon className='size-3' aria-hidden />
         Whole org
         {grantCount !== undefined && grantCount > 0 && (
           <span
@@ -43,7 +43,7 @@ export function AppAccessBadge({
   }
   return (
     <Badge variant='outline' className='gap-1 font-normal'>
-      <Lock className='size-3' aria-hidden />
+      <LockIcon className='size-3' aria-hidden />
       Restricted
       {grantCount !== undefined && grantCount > 0 && (
         <span className='text-muted-foreground'>· {grantCount}</span>

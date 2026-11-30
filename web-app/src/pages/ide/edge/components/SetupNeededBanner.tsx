@@ -1,4 +1,4 @@
-import { ChevronRight, ShieldAlert } from "lucide-react";
+import { CaretRightIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
@@ -56,12 +56,12 @@ const SetupNeededBanner: React.FC = () => {
       data-testid='setup-needed-banner'
     >
       <div className='flex min-w-0 items-center gap-2'>
-        <ShieldAlert className='h-4 w-4 shrink-0' />
+        <ShieldWarningIcon className='h-4 w-4 shrink-0' />
         <div className='flex min-w-0 flex-col text-xs'>
           <span className='font-medium'>
             {pending.length} {noun} awaiting review
           </span>
-          <span className='text-status-warning/80'>
+          <span className='text-foreground'>
             Camera analytics is off by default. Confirm consent and set zones to start producing
             compliance reports.
           </span>
@@ -72,7 +72,7 @@ const SetupNeededBanner: React.FC = () => {
         className='inline-flex shrink-0 items-center gap-1 border border-dot-warning/50 bg-dot-warning/10 px-2.5 py-1 font-medium text-xs hover:bg-dot-warning/20'
       >
         Review
-        <ChevronRight className='h-3.5 w-3.5' />
+        <CaretRightIcon className='h-3.5 w-3.5' />
       </Link>
     </div>
   );

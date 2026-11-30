@@ -19,7 +19,7 @@ const LastUsedSection: React.FC<{ lastUsed: ApiKeyLastUsed | null }> = ({ lastUs
     <h3 className='font-medium text-xs'>Last used</h3>
     {lastUsed ? (
       <div className='flex flex-col gap-2 text-xs'>
-        <RelativeTime iso={lastUsed.at} className='font-medium text-sm' />
+        <RelativeTime iso={lastUsed.at} className='font-medium text-md' />
         <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1'>
           <Field label='IP address' value={lastUsed.ip} mono />
           <Field label='Client' value={lastUsed.user_agent} />

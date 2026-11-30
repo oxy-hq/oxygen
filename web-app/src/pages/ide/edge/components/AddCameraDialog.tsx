@@ -1,8 +1,7 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -90,7 +89,7 @@ const AddCameraDialog: React.FC<Props> = ({ open, onOpenChange, defaultSiteId })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={DESIGN_REFERENCE}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Add camera</DialogTitle>
           <DialogDescription>
@@ -114,7 +113,7 @@ const AddCameraDialog: React.FC<Props> = ({ open, onOpenChange, defaultSiteId })
                   }
                 />
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE}>
+              <SelectContent>
                 {sites.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
@@ -180,7 +179,7 @@ const AddCameraDialog: React.FC<Props> = ({ open, onOpenChange, defaultSiteId })
           <Button onClick={onSubmit} disabled={submitDisabled}>
             {mutation.isPending ? (
               <>
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <CircleNotchIcon className='mr-2 h-4 w-4 animate-spin' />
                 Adding…
               </>
             ) : (

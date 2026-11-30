@@ -1,12 +1,16 @@
-import { useLocation } from "react-router-dom";
-import { SidebarGroup, SidebarGroupLabel, SidebarMenu } from "@/components/ui/shadcn/sidebar";
+import { useLocation, useNavigate } from "react-router-dom";
+import OxyLogo from "@/components/OxyLogo";
+import type { RailItem } from "@/components/Shell/RailItem";
+import { ShellNavSheet } from "@/components/Shell/ShellNavSheet";
+import { ToggleRail } from "@/components/Shell/ToggleRail";
+import { iconControl } from "@/components/ui/reference/tokens";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
 import { useWorkspaceHealth } from "@/hooks/api/workspaceHealth/useWorkspaceHealth";
+import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
-import { ConsoleRail } from "@/pages/admin/components/ConsoleRail";
+import { ADMIN_TONE } from "../../../components/adminTone";
 import { ADMIN_NAV, ADMIN_NAV_GROUPS, itemReachable, navItemReachable } from "../../adminNav";
 import { Footer } from "./components/Footer";
-import { NavItem } from "./components/NavItem";
 
 /**
  * Whether a rail entry is the page you are on.
@@ -21,8 +25,23 @@ function isItemActive(to: string, pathname: string, tenantType: string): boolean
   return pathname.startsWith(itemPath);
 }
 
-export function AdminSidebar() {
+const GROUP_KEYS = Object.keys(ADMIN_NAV_GROUPS) as (keyof typeof ADMIN_NAV_GROUPS)[];
+
+/** The Workspace-health count's colours, in the console's one status vocabulary: danger
+ *  once a workspace is unhealthy rather than merely degraded, warn before that. */
+function attentionTone(hasUnhealthy: boolean): { tag: string; dot: string } {
+  const tone = ADMIN_TONE[hasUnhealthy ? "danger" : "warn"];
+  return { tag: cn(tone.bg, tone.text), dot: tone.dot };
+}
+
+/**
+ * The console's entries as the product rail draws them (`ToggleRail`): one group per
+ * `ADMIN_NAV_GROUPS` heading, only the entries this person's standing reaches, and on
+ * Workspace health how many workspaces want a person.
+ */
+export function useAdminRail(): { groups: RailItem[][]; groupTitles: string[] } {
   const location = useLocation();
+  const navigate = useNavigate();
   // The directory's active entity type, so the tenant nav shortcuts light up in
   // lockstep with the directory's own header switcher (both read `?type=`).
   const currentTenantType = new URLSearchParams(location.search).get("type") ?? "orgs";
@@ -50,38 +69,82 @@ export function AdminSidebar() {
   // each rail link still shows only to whoever holds its own.
   const visibleItems = ADMIN_NAV.filter((item) => itemReachable(item, { isOwner, capabilities }));
 
-  // The logo goes to the console home, which every staff member who got through the
-  // door can open — it gates its own sections. `firstReachableAdminRoute` stays the
-  // answer to a different question (where to send someone off a route they can't be on).
-  const logoTarget = ROUTES.ADMIN.ROOT;
+  const toRailItem = (item: (typeof ADMIN_NAV)[number]): RailItem => {
+    const Icon = item.icon;
+    const isHealth = item.to === ROUTES.ADMIN.WORKSPACE_HEALTH;
+    return {
+      key: item.to,
+      label: item.label,
+      testId: `admin-rail-${item.to.replace(/^\/admin\/?/, "").replace(/[/?=]/g, "-") || "home"}`,
+      icon: <Icon className={iconControl} />,
+      active: isItemActive(item.to, location.pathname, currentTenantType),
+      // A real link, so an entry still opens in a new tab; a plain click stays in the SPA.
+      href: item.to,
+      onSelect: () => {
+        void navigate(item.to);
+      },
+      attention: isHealth
+        ? {
+            count: attentionCount,
+            tone: attentionTone(hasUnhealthy),
+            label: `${attentionCount} ${attentionCount === 1 ? "workspace needs" : "workspaces need"} attention`,
+            testId: "workspace-health-nav-badge"
+          }
+        : undefined
+    };
+  };
 
+  const shown = GROUP_KEYS.map((group) => ({
+    title: ADMIN_NAV_GROUPS[group],
+    items: visibleItems.filter((i) => i.group === group).map(toRailItem)
+  })).filter((g) => g.items.length > 0);
+  return { groups: shown.map((g) => g.items), groupTitles: shown.map((g) => g.title) };
+}
+
+/** The console's mark at the rail's head: Oxygen's, 20px in the head's 28px cell. */
+function AdminMark() {
   return (
-    <ConsoleRail badge='Admin' logoTo={logoTarget} footer={<Footer />}>
-      {(Object.keys(ADMIN_NAV_GROUPS) as (keyof typeof ADMIN_NAV_GROUPS)[]).map((group) => {
-        const items = visibleItems.filter((i) => i.group === group);
-        if (items.length === 0) return null;
-        return (
-          <SidebarGroup key={group} className='px-2 pt-2'>
-            <SidebarGroupLabel>{ADMIN_NAV_GROUPS[group]}</SidebarGroupLabel>
-            <SidebarMenu>
-              {items.map((item) => (
-                <NavItem
-                  key={item.to}
-                  to={item.to}
-                  label={item.label}
-                  icon={item.icon}
-                  isActive={isItemActive(item.to, location.pathname, currentTenantType)}
-                  attention={
-                    item.to === ROUTES.ADMIN.WORKSPACE_HEALTH
-                      ? { count: attentionCount, severe: hasUnhealthy }
-                      : undefined
-                  }
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        );
-      })}
-    </ConsoleRail>
+    <span className='flex size-7 items-center justify-center [&>img]:size-5'>
+      <OxyLogo />
+    </span>
+  );
+}
+
+/**
+ * The admin console's rail: the product rail (`components/Shell/ToggleRail`), so the
+ * console and the home are drawn as one product. Oxygen's mark and "Admin" at the head
+ * (the mark turns into the open / close toggle under the pointer), the console's groups
+ * with their titles while open, and the account menu at the foot.
+ *
+ * Closed it is the 48px strip of marks, each named in a hint; open, 224px with names.
+ * Its open state is the console's own (`sidebarPreference`), not the product rail's.
+ */
+export function AdminSidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { groups, groupTitles } = useAdminRail();
+  return (
+    <ToggleRail
+      open={open}
+      onToggle={onToggle}
+      logo={<AdminMark />}
+      name='Admin'
+      groups={groups}
+      groupTitles={groupTitles}
+      scroll='all'
+      bottom={<Footer open={open} />}
+    />
+  );
+}
+
+/** The rail's phone form, for the top bar below `md`: the same entries in the drawer. */
+export function AdminNavSheet() {
+  const { groups, groupTitles } = useAdminRail();
+  return (
+    <ShellNavSheet
+      title='Admin'
+      top={<AdminMark />}
+      groups={groups}
+      groupTitles={groupTitles}
+      bottom={<Footer open />}
+    />
   );
 }

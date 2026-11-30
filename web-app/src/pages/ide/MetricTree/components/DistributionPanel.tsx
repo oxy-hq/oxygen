@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Label } from "@/components/ui/shadcn/label";
 import {
   Select,
@@ -76,7 +75,7 @@ export function DistributionPanel({ measureId }: DistributionPanelProps) {
 
   if (!measureId) {
     return (
-      <p className='p-4 text-muted-foreground text-sm'>
+      <p className='p-4 text-muted-foreground text-md'>
         Select a measure in the graph to see its distribution.
       </p>
     );
@@ -96,7 +95,7 @@ export function DistributionPanel({ measureId }: DistributionPanelProps) {
           <SelectTrigger id='dist-time-dim' size='sm' className='h-8 text-xs'>
             <SelectValue placeholder={timeDimsLoading ? "Loading…" : "Select…"} />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {candidates.map((c) => (
               <SelectItem key={c} value={c} className='text-xs'>
                 {c}
@@ -135,7 +134,7 @@ export function DistributionPanel({ measureId }: DistributionPanelProps) {
       )}
 
       {request && distribution.error && (
-        <p className='text-destructive text-sm'>
+        <p className='text-destructive text-md'>
           {distribution.error instanceof Error
             ? distribution.error.message
             : "Failed to load the distribution."}

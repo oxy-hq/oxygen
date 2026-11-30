@@ -1,4 +1,10 @@
-import { ChevronDown, ChevronRight, Clock, Code2, KeyRound } from "lucide-react";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  ClockIcon,
+  CodeSimpleIcon,
+  KeyIcon
+} from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { useAppFunctions } from "@/hooks/api/customApps/useAppFunctions";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
@@ -93,7 +99,7 @@ const FunctionRow = ({
 }) => {
   const open = selected === fn.name;
   const setOpen = () => onSelect(open ? null : fn.name);
-  const Chevron = open ? ChevronDown : ChevronRight;
+  const Chevron = open ? CaretDownIcon : CaretRightIcon;
   return (
     <li className=' border border-border bg-card' data-testid={`admin-app-function-${fn.name}`}>
       <button
@@ -103,7 +109,7 @@ const FunctionRow = ({
         aria-expanded={open}
       >
         <Chevron className='size-3.5 shrink-0 text-muted-foreground' />
-        <Code2 className='size-3.5 shrink-0 text-vis-violet' />
+        <CodeSimpleIcon className='size-3.5 shrink-0 text-vis-violet' />
         <span className='truncate font-mono text-xs'>{fn.name}</span>
         <div className='ml-auto flex shrink-0 items-center gap-1'>
           <SurfaceBadges fn={fn} />
@@ -132,7 +138,7 @@ const SurfaceBadges = ({ fn }: { fn: AppFunctionSummary }) => (
     )}
     {fn.schedule && (
       <Badge variant='secondary' className='h-5 gap-1'>
-        <Clock className='size-3' />
+        <ClockIcon className='size-3' />
         Scheduled
       </Badge>
     )}
@@ -152,7 +158,7 @@ const SurfaceBadges = ({ fn }: { fn: AppFunctionSummary }) => (
     )}
     {fn.secrets_write && (
       <Badge variant='secondary' className='h-5 gap-1' title='Writes app-scoped secrets'>
-        <KeyRound className='size-3' />
+        <KeyIcon className='size-3' />
         Secrets
       </Badge>
     )}

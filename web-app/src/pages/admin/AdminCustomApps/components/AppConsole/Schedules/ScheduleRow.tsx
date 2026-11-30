@@ -1,4 +1,4 @@
-import { Loader2, Play } from "lucide-react";
+import { CircleNotchIcon, PlayIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -71,9 +71,9 @@ export const ScheduleRow = ({
             data-testid='admin-app-schedule-run'
           >
             {run.isPending ? (
-              <Loader2 className='size-3 animate-spin' />
+              <CircleNotchIcon className='size-3 animate-spin' />
             ) : (
-              <Play className='size-3' />
+              <PlayIcon className='size-3' />
             )}
             Run now
           </Button>
@@ -83,7 +83,7 @@ export const ScheduleRow = ({
         <p className='pl-1 text-muted-foreground text-xs'>Reading the last fire…</p>
       ) : last ? (
         <div className='flex flex-col'>
-          <span className='text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+          <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Last scheduled run
           </span>
           <ul>

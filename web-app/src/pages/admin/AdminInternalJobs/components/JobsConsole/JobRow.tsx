@@ -1,4 +1,10 @@
-import { ChevronDown, ChevronRight, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  CircleNotchIcon,
+  TrashIcon
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { cn } from "@/libs/utils/cn";
@@ -67,13 +73,13 @@ export const JobRow = ({
           aria-expanded={expanded}
         >
           {expanded ? (
-            <ChevronDown className='size-3.5 shrink-0 text-muted-foreground' />
+            <CaretDownIcon className='size-3.5 shrink-0 text-muted-foreground' />
           ) : (
-            <ChevronRight className='size-3.5 shrink-0 text-muted-foreground' />
+            <CaretRightIcon className='size-3.5 shrink-0 text-muted-foreground' />
           )}
           <span className={cn("size-1.5 shrink-0 rounded-full", tone.accent)} aria-hidden />
-          <span className='font-mono text-[11px]'>{row.task_type ?? "?"}</span>
-          <span className={cn("font-medium text-[10px] uppercase tracking-wide", tone.text)}>
+          <span className='font-mono text-2xs'>{row.task_type ?? "?"}</span>
+          <span className={cn("font-semibold text-xs uppercase tracking-eyebrow", tone.text)}>
             {row.queue_status}
           </span>
         </button>
@@ -92,7 +98,7 @@ export const JobRow = ({
           ) : null}
         </button>
 
-        <span className='max-w-40 truncate font-mono text-[10px] text-muted-foreground'>
+        <span className='max-w-40 truncate font-mono text-3xs text-muted-foreground'>
           {row.worker_id ?? "—"}
         </span>
         <span className='text-muted-foreground text-xs tabular-nums'>
@@ -115,9 +121,9 @@ export const JobRow = ({
                 title='Re-enqueue'
               >
                 {retrying ? (
-                  <Loader2 className='size-3.5 animate-spin' />
+                  <CircleNotchIcon className='size-3.5 animate-spin' />
                 ) : (
-                  <RotateCcw className='size-3.5' />
+                  <ArrowCounterClockwiseIcon className='size-3.5' />
                 )}
               </Button>
               <Button
@@ -130,9 +136,9 @@ export const JobRow = ({
                 title='Delete'
               >
                 {deleting ? (
-                  <Loader2 className='size-3.5 animate-spin' />
+                  <CircleNotchIcon className='size-3.5 animate-spin' />
                 ) : (
-                  <Trash2 className='size-3.5' />
+                  <TrashIcon className='size-3.5' />
                 )}
               </Button>
             </>

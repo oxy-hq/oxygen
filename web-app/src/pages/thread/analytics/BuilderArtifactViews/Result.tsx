@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import {
@@ -25,7 +25,7 @@ const Similarity = ({ score, records }: SimilarityMetric) => {
           }
         }}
       >
-        <ChevronRight
+        <CaretRightIcon
           className={`h-4 w-4 transition-transform duration-300 ease-in-out ${
             showResult ? "rotate-90" : "rotate-0"
           }`}
@@ -41,7 +41,7 @@ const Similarity = ({ score, records }: SimilarityMetric) => {
           }`}
         >
           {inconsistencies.map((record) => (
-            <div key={record.cot} className='py-2 font-mono text-muted-foreground text-sm'>
+            <div key={record.cot} className='py-2 font-mono text-muted-foreground text-md'>
               <p className='py-2'>Inconsistencies were found</p>
 
               <ReactMarkdown
@@ -107,7 +107,7 @@ const Recall = ({ score, records }: RecallMetric) => {
           }
         }}
       >
-        <ChevronRight
+        <CaretRightIcon
           className={`h-4 w-4 transition-transform duration-300 ease-in-out ${
             showResult ? "rotate-90" : "rotate-0"
           }`}
@@ -125,7 +125,7 @@ const Recall = ({ score, records }: RecallMetric) => {
           {inconsistencies.map((record) => (
             <div
               key={record.retrieved_contexts.join(",")}
-              className='py-2 font-mono text-muted-foreground text-sm'
+              className='py-2 font-mono text-muted-foreground text-md'
             >
               <p className='py-2'>Recall Score: {record.score}</p>
               <p className='text-success'>

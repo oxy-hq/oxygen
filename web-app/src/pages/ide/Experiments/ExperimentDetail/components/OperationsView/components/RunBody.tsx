@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 import { CheckList } from "@/pages/ide/Experiments/components/glance/CheckList";
 import { ToneBadge } from "@/pages/ide/Experiments/components/glance/tone";
@@ -32,7 +32,7 @@ export default function RunBody({
     <div className='flex flex-col gap-4'>
       {run.not_advancing && (
         <Alert variant='destructive' data-testid='experiment-not-advancing'>
-          <AlertTriangle />
+          <WarningIcon />
           <AlertTitle>Not advancing</AlertTitle>
           <AlertDescription>
             This experiment's scheduler isn't running — nothing will flip until it is.
@@ -41,7 +41,7 @@ export default function RunBody({
       )}
       {run.guardrail_breach && (
         <Alert variant='destructive' data-testid='experiment-guardrail-breach'>
-          <AlertTriangle />
+          <WarningIcon />
           <AlertTitle>Guardrail breached</AlertTitle>
           <AlertDescription>
             <p className='whitespace-pre-wrap'>{run.guardrail_breach}</p>

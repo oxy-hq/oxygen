@@ -15,7 +15,7 @@ export const Echarts = (props: EchartsProps) => (
         className='chart-wrapper'
         data-chart-index={props.chartIndex ?? 0}
       >
-        {props.title && <h2 className='font-bold text-foreground text-xl'>{props.title}</h2>}
+        {props.title && <h2 className='font-bold text-foreground text-lg'>{props.title}</h2>}
         <div style={{ width: "100%", height: props.height ?? "400px" }} />
       </div>
     }

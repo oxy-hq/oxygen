@@ -1,4 +1,4 @@
-import { Copy } from "lucide-react";
+import { CopyIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
 import { useCopyAppSecret } from "@/hooks/api/customApps/useAppSecrets";
@@ -87,16 +87,16 @@ export const CopyFrom = ({
           type='button'
           size='sm'
           variant='ghost'
-          className='h-5 gap-1 px-1.5 text-[11px] text-muted-foreground'
+          className='h-5 gap-1 px-1.5 text-2xs text-muted-foreground'
           disabled={copy.isPending}
           onClick={() => run(from)}
         >
-          <Copy className='size-3' />
+          <CopyIcon className='size-3' />
           Copy from {from}
         </Button>
       ))}
       {entry.declared && !entry.shared && (
-        <span className='text-[11px] text-muted-foreground'>
+        <span className='text-2xs text-muted-foreground'>
           or mark it <code>&quot;shared&quot;: true</code> in <code>oxy-app.json</code> to read
           production&rsquo;s value.
         </span>

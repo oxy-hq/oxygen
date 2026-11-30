@@ -1,8 +1,7 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -72,7 +71,7 @@ const AddSiteDialog: React.FC<Props> = ({ open, onOpenChange }) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={DESIGN_REFERENCE}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Add site</DialogTitle>
           <DialogDescription>
@@ -137,7 +136,7 @@ const AddSiteDialog: React.FC<Props> = ({ open, onOpenChange }) => {
           <Button onClick={onSubmit} disabled={mutation.isPending || !name.trim()}>
             {mutation.isPending ? (
               <>
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <CircleNotchIcon className='mr-2 h-4 w-4 animate-spin' />
                 Creating…
               </>
             ) : (

@@ -34,11 +34,11 @@ const MintPage: React.FC<Props> = ({ status, title, lead, children }) => (
         Oxygen
       </div>
       {/* The spinner follows the title, so every state's title starts on the same edge. */}
-      <h1 className='mt-12 flex items-center gap-2.5 text-balance font-semibold text-xl leading-7 tracking-tight'>
+      <h1 className='mt-12 flex items-center gap-2.5 text-balance font-semibold text-lg leading-7 tracking-tight'>
         {title}
         {status === "working" && <Spinner className='size-4 shrink-0 text-muted-foreground' />}
       </h1>
-      <p className='mt-1.5 text-pretty text-muted-foreground text-sm leading-5.5'>{lead}</p>
+      <p className='mt-1.5 text-pretty text-muted-foreground text-md leading-5.5'>{lead}</p>
       {children}
     </main>
   </div>

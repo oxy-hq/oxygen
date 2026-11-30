@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -56,7 +56,7 @@ export default function AddViaPATDialog({ orgId, open, onClose, onConnected }: P
               href='https://github.com/settings/tokens/new?scopes=repo&description=Oxy'
               target='_blank'
               rel='noreferrer'
-              className='text-primary underline-offset-4 hover:underline'
+              className='text-link underline-offset-4 hover:underline'
             >
               github.com/settings/tokens
             </a>{" "}
@@ -80,7 +80,7 @@ export default function AddViaPATDialog({ orgId, open, onClose, onConnected }: P
           </div>
 
           <Button className='w-full' onClick={handleSubmit} disabled={!token.trim() || isPending}>
-            {isPending && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+            {isPending && <CircleNotchIcon className='mr-2 h-4 w-4 animate-spin' />}
             Connect
           </Button>
         </div>

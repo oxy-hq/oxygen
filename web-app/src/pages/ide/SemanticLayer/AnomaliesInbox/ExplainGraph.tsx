@@ -82,7 +82,7 @@ function GraphNode({ data }: NodeProps) {
         className={cn("flex flex-col gap-0.5 border px-3 py-2 transition-colors", directionClass)}
         style={{ width: NODE_WIDTH, minHeight: NODE_HEIGHT, ...bgStyle }}
       >
-        <p className='truncate font-medium text-foreground text-sm'>{title}</p>
+        <p className='truncate font-medium text-foreground text-md'>{title}</p>
         <p className='truncate text-muted-foreground text-xs'>{subtitle}</p>
         <p className='truncate text-foreground/80 text-xs tabular-nums'>{detail}</p>
       </div>
@@ -238,7 +238,7 @@ function edge(
     labelBgPadding: [6, 2],
     labelBgBorderRadius: 4,
     style: {
-      stroke: isDriver ? "var(--primary)" : "var(--muted-foreground)",
+      stroke: isDriver ? "var(--status-info-series)" : "var(--muted-foreground)",
       strokeWidth: 1.5,
       strokeDasharray: isDriver ? "6 4" : undefined
     }

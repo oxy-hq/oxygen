@@ -849,7 +849,7 @@ describe("ReportBody — at a glance", () => {
       "data-tone",
       "success"
     );
-    expect(within(summary).getByTestId("experiment-report-estimate")).toHaveClass("text-4xl");
+    expect(within(summary).getByTestId("experiment-report-estimate")).toHaveClass("text-2xl");
     expect(within(summary).getByTestId("experiment-report-interval")).toBeInTheDocument();
   });
 

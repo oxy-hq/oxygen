@@ -1,5 +1,5 @@
+import { CaretDownIcon } from "@phosphor-icons/react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Collapsible,
@@ -72,7 +72,7 @@ export function PolicyPreview({
         data-testid={`admin-airway-preview-toggle-${sourceKind}`}
       >
         <span className='font-medium text-xs'>Preview</span>
-        <ChevronDown className='size-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180' />
+        <CaretDownIcon className='size-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180' />
       </CollapsibleTrigger>
       <CollapsibleContent className='space-y-3 border-t px-3 py-3'>
         {/* Only mounted while `open`, so the lazy query is already running by

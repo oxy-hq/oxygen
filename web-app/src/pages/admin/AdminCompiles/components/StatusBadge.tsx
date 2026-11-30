@@ -16,7 +16,7 @@ export const StatusBadge = ({
   status: string | null | undefined;
   className?: string;
 }) => (
-  <Badge className={cn(statusAccent(status), "px-1.5 py-0 text-[10px]", className)}>
+  <Badge className={cn(statusAccent(status), "px-1.5 py-0 text-3xs", className)}>
     {status ?? "—"}
   </Badge>
 );

@@ -36,10 +36,10 @@ function RelationshipNode({ data }: NodeProps<Node<RelationshipNodeData>>) {
     <div
       className={cn(
         "min-w-40 max-w-64 rounded-lg border bg-card px-3 py-2 shadow-sm transition-colors",
-        tone === "root" && "border-primary/40",
+        tone === "root" && "border-border-strong",
         tone === "muted" && "border-border/60 bg-muted/40",
         tone === "default" && "border-border",
-        onClick && "cursor-pointer hover:border-primary/50"
+        onClick && "cursor-pointer hover:border-border-strong"
       )}
       onClick={onClick}
       onKeyDown={onClick ? (e) => e.key === "Enter" && onClick() : undefined}
@@ -49,7 +49,7 @@ function RelationshipNode({ data }: NodeProps<Node<RelationshipNodeData>>) {
       <Handle type='target' position={Position.Top} className='!bg-border !size-1.5 !border-0' />
       <div className='flex items-center gap-1.5'>
         {Icon && <Icon className='size-3.5 shrink-0 text-muted-foreground' />}
-        <span className='truncate font-medium text-sm'>{label}</span>
+        <span className='truncate font-medium text-md'>{label}</span>
       </div>
       {sublabel && <div className='truncate text-muted-foreground text-xs'>{sublabel}</div>}
       <Handle type='source' position={Position.Bottom} className='!bg-border !size-1.5 !border-0' />
@@ -123,7 +123,7 @@ function Chart({
     return (
       <div
         style={{ height }}
-        className='flex w-full items-center justify-center rounded-lg border bg-muted/20 text-destructive text-sm'
+        className='flex w-full items-center justify-center rounded-lg border bg-muted/20 text-destructive text-md'
       >
         Failed to draw the chart
       </div>

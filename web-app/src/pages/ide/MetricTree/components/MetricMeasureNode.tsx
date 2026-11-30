@@ -27,7 +27,7 @@ export function MetricMeasureNode({ data }: NodeProps) {
         <div className='flex items-baseline justify-between gap-1.5'>
           <span
             className={cn(
-              "truncate font-medium text-[12px] leading-tight",
+              "truncate font-medium text-xs leading-tight",
               dimmed ? "text-muted-foreground" : "text-foreground"
             )}
             title={measureDescription(node) ?? measureTitle(node)}
@@ -38,7 +38,7 @@ export function MetricMeasureNode({ data }: NodeProps) {
 
         {/* Row 2: owning view · aggregation. The view rather than the qualified
             id, which would just repeat the name already in row 1. */}
-        <div className='flex min-w-0 items-center gap-1.5 font-mono text-[9px] text-muted-foreground'>
+        <div className='flex min-w-0 items-center gap-1.5 font-mono text-3xs text-muted-foreground'>
           <span
             className={cn(
               "size-1.5 shrink-0 rounded-full",
@@ -53,8 +53,8 @@ export function MetricMeasureNode({ data }: NodeProps) {
         </div>
 
         {/* Row 3: role mark */}
-        <div className='mt-0.5 flex items-center gap-1 font-mono text-[10px]'>
-          <span className={cn("shrink-0 text-[11px] leading-none", mark.className)}>
+        <div className='mt-0.5 flex items-center gap-1 font-mono text-3xs'>
+          <span className={cn("shrink-0 text-2xs leading-none", mark.className)}>
             {mark.symbol}
           </span>
           <span className='text-muted-foreground uppercase tracking-wider'>{mark.label}</span>

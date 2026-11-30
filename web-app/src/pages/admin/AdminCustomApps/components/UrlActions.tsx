@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/libs/shadcn/utils";
@@ -54,7 +54,7 @@ export const CopyButton = ({
         }
       }}
     >
-      {copied ? <Check className='size-3.5 text-primary' /> : <Copy className='size-3.5' />}
+      {copied ? <CheckIcon className='size-3.5 text-primary' /> : <CopyIcon className='size-3.5' />}
     </button>
   );
 };

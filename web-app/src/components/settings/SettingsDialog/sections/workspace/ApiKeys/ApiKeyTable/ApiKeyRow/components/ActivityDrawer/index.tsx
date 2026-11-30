@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -50,7 +50,7 @@ const UnavailableState: React.FC<{ noun: TokenNoun }> = ({ noun }) => (
     className='flex gap-2 rounded-md border bg-muted/40 p-3 text-xs'
     data-testid='api-key-activity-unavailable'
   >
-    <Info className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' aria-hidden />
+    <InfoIcon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' aria-hidden />
     <div className='flex flex-col gap-1'>
       <p className='font-medium'>Activity isn't available for this {noun}</p>
       <p className='text-muted-foreground'>
@@ -140,7 +140,7 @@ const ActivityDrawer: React.FC<Props> = ({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className='w-full gap-0 sm:max-w-md' data-testid='api-key-activity-drawer'>
         <SheetHeader className='border-b'>
-          <SheetTitle className='truncate pr-6 text-sm'>{token.name}</SheetTitle>
+          <SheetTitle className='truncate pr-6 text-md'>{token.name}</SheetTitle>
           <SheetDescription className='text-xs'>
             Activity
             {token.masked_key && <span className='ml-2 font-mono'>{token.masked_key}</span>}

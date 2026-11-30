@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, GitBranch } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon, GitBranchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
@@ -62,17 +62,17 @@ const TreeNodeRow: React.FC<{ node: TreeNode }> = ({ node }) => {
           )}
         >
           {expanded ? (
-            <ChevronDown className='h-3.5 w-3.5 text-muted-foreground' />
+            <CaretDownIcon className='h-3.5 w-3.5 text-muted-foreground' />
           ) : (
-            <ChevronRight className='h-3.5 w-3.5 text-muted-foreground' />
+            <CaretRightIcon className='h-3.5 w-3.5 text-muted-foreground' />
           )}
         </button>
-        {node.depth > 0 && <GitBranch className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />}
+        {node.depth > 0 && <GitBranchIcon className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />}
         <div className='w-24 shrink-0'>
           <StatusBadge status={node.status} />
         </div>
         <div className='min-w-0 flex-1'>
-          <p className='truncate text-sm'>{node.question}</p>
+          <p className='truncate text-md'>{node.question}</p>
           <div className='mt-0.5 flex items-center gap-2'>
             {(node.agent_id || node.source_type) && (
               <span className='text-muted-foreground text-xs'>
@@ -124,7 +124,7 @@ export const TaskTree: React.FC<{ nodes: TaskTreeNode[]; rootId: string }> = ({
 }) => {
   const tree = useMemo(() => buildTree(nodes, rootId), [nodes, rootId]);
   if (!tree) {
-    return <p className='px-3 py-6 text-muted-foreground text-sm'>No task tree available.</p>;
+    return <p className='px-3 py-6 text-muted-foreground text-md'>No task tree available.</p>;
   }
   return <TreeNodeRow node={tree} />;
 };

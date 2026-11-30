@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { SidebarSimpleIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 
 /**
@@ -28,9 +28,9 @@ export const CollapseToggle = ({
     aria-expanded={!collapsed}
   >
     {collapsed ? (
-      <PanelLeftOpen className='size-3' aria-hidden />
+      <SidebarSimpleIcon className='size-3' aria-hidden />
     ) : (
-      <PanelLeftClose className='size-3' aria-hidden />
+      <SidebarSimpleIcon className='size-3' aria-hidden />
     )}
     {collapsed ? "Show orgs" : "Hide orgs"}
   </Button>

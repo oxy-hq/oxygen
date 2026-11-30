@@ -1,4 +1,4 @@
-import { ArrowLeft, Settings } from "lucide-react";
+import { ArrowLeftIcon, GearIcon } from "@phosphor-icons/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SETTINGS_PARAM } from "@/components/settings/settingsRoute";
 import ROUTES from "@/libs/utils/routes";
@@ -29,16 +29,16 @@ export function PageHeader() {
         data-testid='notifications-page-back'
         className={ICON_BUTTON}
       >
-        <ArrowLeft className='size-4' />
+        <ArrowLeftIcon className='size-4' />
       </button>
-      <h1 className='min-w-0 flex-1 truncate font-medium text-sm'>Notifications</h1>
+      <h1 className='min-w-0 flex-1 truncate font-medium text-md'>Notifications</h1>
       <Link
         to={SETTINGS_LINK}
         aria-label='Notification settings'
         data-testid='notifications-page-settings'
         className={ICON_BUTTON}
       >
-        <Settings className='size-4' />
+        <GearIcon className='size-4' />
       </Link>
     </header>
   );

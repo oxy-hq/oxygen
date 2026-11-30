@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useCopyTimeout } from "@/components/automation/output/useCopyTimeout";
 import { Button } from "@/components/ui/shadcn/button";
@@ -33,20 +33,20 @@ export default function ContextItemDisplay({ item, metricName }: ContextItemDisp
     return (
       <div className='space-y-2'>
         <div className='flex items-center justify-between'>
-          <p className={cn("flex items-center gap-1 font-medium text-xs", config.color)}>
-            {config.icon} {config.label}
+          <p className='flex items-center gap-1 font-medium text-foreground text-xs'>
+            <span className={cn("inline-flex", config.color)}>{config.icon}</span> {config.label}
           </p>
           <Button variant='ghost' size='sm' className='h-6 px-2' onClick={copyToClipboard}>
-            {copied ? <Check className='h-3 w-3' /> : <Copy className='h-3 w-3' />}
+            {copied ? <CheckIcon className='h-3 w-3' /> : <CopyIcon className='h-3 w-3' />}
           </Button>
         </div>
-        <div className='space-y-2 border border-vis-orange/20 bg-gradient-to-br from-vis-orange/5 to-warning/5 p-3'>
+        <div className='space-y-2 border border-chart-cat-4/20 bg-chart-cat-4/5 p-3'>
           {semanticContent.map((semantic, idx) => (
             <div key={idx} className='space-y-1'>
               {semantic.topic && (
                 <div className='flex items-center gap-2'>
                   <span className='text-muted-foreground text-xs'>Topic:</span>
-                  <span className='font-mono text-vis-orange text-xs'>{semantic.topic}</span>
+                  <span className='font-mono text-foreground text-xs'>{semantic.topic}</span>
                 </div>
               )}
               {semantic.measures && semantic.measures.length > 0 && (
@@ -59,7 +59,7 @@ export default function ContextItemDisplay({ item, metricName }: ContextItemDisp
                         "px-1.5 py-0.5 font-mono text-xs",
                         m.includes(metricName)
                           ? "border border-highlight/30 bg-highlight/20 text-highlight"
-                          : "bg-info/10 text-info"
+                          : "bg-chart-cat-1/10 text-foreground"
                       )}
                     >
                       {m}
@@ -77,7 +77,7 @@ export default function ContextItemDisplay({ item, metricName }: ContextItemDisp
                         "px-1.5 py-0.5 font-mono text-xs",
                         d === metricName
                           ? "border border-highlight/30 bg-highlight/20 text-highlight"
-                          : "bg-success/10 text-success"
+                          : "bg-chart-cat-3/10 text-foreground"
                       )}
                     >
                       {d}
@@ -95,11 +95,11 @@ export default function ContextItemDisplay({ item, metricName }: ContextItemDisp
   return (
     <div className='space-y-1'>
       <div className='flex items-center justify-between'>
-        <p className={cn("flex items-center gap-1 font-medium text-xs", config.color)}>
-          {config.icon} {config.label}
+        <p className='flex items-center gap-1 font-medium text-foreground text-xs'>
+          <span className={cn("inline-flex", config.color)}>{config.icon}</span> {config.label}
         </p>
         <Button variant='ghost' size='sm' className='h-6 px-2' onClick={copyToClipboard}>
-          {copied ? <Check className='h-3 w-3' /> : <Copy className='h-3 w-3' />}
+          {copied ? <CheckIcon className='h-3 w-3' /> : <CopyIcon className='h-3 w-3' />}
         </Button>
       </div>
       {isSQL ? (

@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -110,7 +109,7 @@ export default function GrantPartnershipDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-md`}>
+      <DialogContent className='max-w-md'>
         <DialogHeader>
           <DialogTitle>Grant partnership</DialogTitle>
           <DialogDescription>
@@ -142,7 +141,7 @@ export default function GrantPartnershipDialog({
                 <SelectTrigger>
                   <SelectValue placeholder='Choose a partner…' />
                 </SelectTrigger>
-                <SelectContent className={DESIGN_REFERENCE}>
+                <SelectContent>
                   {(partners ?? []).map((p) => (
                     <SelectItem key={p.org_id} value={p.org_id}>
                       {p.name}

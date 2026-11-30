@@ -1,4 +1,4 @@
-import { ChevronRight, ShieldAlert } from "lucide-react";
+import { CaretRightIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
@@ -77,7 +77,7 @@ export function AuditRow({ event: e, onFilterToken }: Props) {
               }
               data-testid='admin-audit-toggle'
             >
-              <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+              <CaretRightIcon className={cn("size-3 transition-transform", open && "rotate-90")} />
             </Button>
           )}
         </TableCell>
@@ -90,11 +90,11 @@ export function AuditRow({ event: e, onFilterToken }: Props) {
         <TableCell className='py-1'>
           <span className='truncate'>{e.actor_email}</span>
           {e.actor_type !== "user" && (
-            <span className='ml-1 text-[10px] text-muted-foreground'>({e.actor_type})</span>
+            <span className='ml-1 text-3xs text-muted-foreground'>({e.actor_type})</span>
           )}
           {credential?.role === "acted" && (
             <div
-              className='text-[10px] text-muted-foreground leading-tight'
+              className='text-3xs text-muted-foreground leading-tight'
               title={credential.prefix ?? undefined}
               data-testid='admin-audit-token'
             >
@@ -112,13 +112,13 @@ export function AuditRow({ event: e, onFilterToken }: Props) {
             {e.via_global_override && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-0.5 px-1 font-medium text-[10px]",
+                  "inline-flex items-center gap-0.5 px-1 font-medium text-3xs",
                   ADMIN_TONE.warn.bg,
                   ADMIN_TONE.warn.text
                 )}
                 title='Taken through the assume-role / global override'
               >
-                <ShieldAlert className='size-3' />
+                <ShieldWarningIcon className='size-3' />
                 override
               </span>
             )}

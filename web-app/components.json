@@ -17,5 +17,5 @@
     "lib": "@/libs/shadcn",
     "hooks": "@/hooks"
   },
-  "iconLibrary": "lucide"
+  "iconLibrary": "phosphor"
 }

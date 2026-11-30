@@ -1,4 +1,5 @@
-import { Building2, Check, Lock } from "lucide-react";
+import { BuildingsIcon, CheckIcon, LockSimpleIcon } from "@phosphor-icons/react";
+import { eyebrow, iconControl, note, textMd, tile } from "@/components/ui/reference/tokens";
 import { cn } from "@/libs/shadcn/utils";
 import type { AppVisibility } from "@/types/appAccess";
 
@@ -6,19 +7,19 @@ const OPTIONS: {
   value: AppVisibility;
   label: string;
   detail: string;
-  icon: typeof Building2;
+  icon: typeof BuildingsIcon;
 }[] = [
   {
     value: "org",
     label: "Everyone in the organization",
     detail: "Anyone who can sign in to this organization sees the app on their home page.",
-    icon: Building2
+    icon: BuildingsIcon
   },
   {
     value: "members",
     label: "Only people you choose",
     detail: "The app is hidden from everyone else — they won't see it listed at all.",
-    icon: Lock
+    icon: LockSimpleIcon
   }
 ];
 
@@ -29,28 +30,20 @@ const OPTIONS: {
  * phrasing of that lost something ("Restricted" doesn't say restricted to whom).
  * Two cards let each option state its own consequence, which is the thing an admin
  * is actually deciding between.
+ *
+ * Drawn as reference-app `src/views/parts/HomeAccess.tsx` draws its copy of this
+ * dialog: tiles, the chosen one on the selected fill with a stronger edge and a check.
  */
 export function VisibilityChoice({
   value,
-  onChange,
-  reference = false
+  onChange
 }: {
   value: AppVisibility;
   onChange: (v: AppVisibility) => void;
-  /** The label as the reference design's capitalised section label (the home's dialog). */
-  reference?: boolean;
 }) {
   return (
     <fieldset className='flex flex-col gap-3'>
-      <legend
-        className={
-          reference
-            ? "mb-3 font-semibold text-ref-xs text-subtle-foreground uppercase tracking-eyebrow"
-            : "mb-3 font-medium text-sm"
-        }
-      >
-        Visibility
-      </legend>
+      <legend className={cn("mb-3", eyebrow)}>Visibility</legend>
       <div className='grid gap-2 sm:grid-cols-2'>
         {OPTIONS.map((option) => {
           const selected = value === option.value;
@@ -59,11 +52,11 @@ export function VisibilityChoice({
             <label
               key={option.value}
               className={cn(
-                "relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-3 transition-colors",
-                "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1",
-                selected
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-muted-foreground/40 hover:bg-muted/40"
+                tile,
+                "relative flex cursor-pointer flex-col gap-1.5 p-3 transition-colors",
+                // The ring follows the radio's keyboard focus only.
+                "has-[:focus-visible]:ring-[1.5px] has-[:focus-visible]:ring-muted-foreground",
+                selected ? "border-border-strong bg-row-selected" : "hover:bg-row-hover"
               )}
             >
               <input
@@ -78,15 +71,17 @@ export function VisibilityChoice({
               <div className='flex items-center gap-2'>
                 <Icon
                   className={cn(
-                    "size-4 shrink-0",
-                    selected ? "text-primary" : "text-muted-foreground"
+                    iconControl,
+                    selected ? "text-foreground" : "text-muted-foreground"
                   )}
                   aria-hidden
                 />
-                <span className='font-medium text-sm'>{option.label}</span>
-                {selected && <Check className='ml-auto size-4 shrink-0 text-primary' aria-hidden />}
+                <span className={cn("font-medium text-foreground", textMd)}>{option.label}</span>
+                {selected && (
+                  <CheckIcon className={cn(iconControl, "ml-auto text-foreground")} aria-hidden />
+                )}
               </div>
-              <p className='text-muted-foreground text-xs leading-relaxed'>{option.detail}</p>
+              <p className={note}>{option.detail}</p>
             </label>
           );
         })}

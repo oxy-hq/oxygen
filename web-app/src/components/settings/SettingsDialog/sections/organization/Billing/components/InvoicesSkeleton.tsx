@@ -3,7 +3,7 @@ import { InvoicesTableHeader } from "./InvoicesTableHeader";
 
 export function InvoicesSkeleton() {
   return (
-    <table className='w-full text-sm'>
+    <table className='w-full text-md'>
       <InvoicesTableHeader />
       <tbody>
         {Array.from({ length: 3 }).map((_, i) => (

@@ -1,4 +1,4 @@
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRightIcon, PlusIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { CanWorkspaceAdmin } from "@/components/auth/Can";
@@ -70,7 +70,7 @@ const SecretsBody: React.FC = () => {
     <div className='flex flex-col gap-5'>
       <SectionActions>
         <Button size='sm' variant='outline' onClick={() => openCreate()}>
-          <Plus aria-hidden='true' />
+          <PlusIcon aria-hidden='true' />
           Create
         </Button>
       </SectionActions>
@@ -79,7 +79,7 @@ const SecretsBody: React.FC = () => {
           the mix-up that actually costs people time. Local mode has no sign-in, so no API
           tokens section to point at. */}
       {!isLocalMode && (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           For a token that lets something call Oxygen itself, see{" "}
           <button
             type='button'
@@ -88,7 +88,7 @@ const SecretsBody: React.FC = () => {
             data-testid='secrets-api-tokens-link'
           >
             API tokens
-            <ArrowRight className='size-3' aria-hidden='true' />
+            <ArrowRightIcon className='size-3' aria-hidden='true' />
           </button>
           .
         </p>
@@ -117,7 +117,7 @@ const SecretsBody: React.FC = () => {
 
         {(["workspace", "app"] as const).map((scope) => (
           <TabsContent key={scope} value={scope} className='flex flex-col gap-3'>
-            <p className='text-muted-foreground text-sm'>{BLURB[scope]}</p>
+            <p className='text-muted-foreground text-md'>{BLURB[scope]}</p>
             <UnifiedSecretsTable scope={scope} onCreateFor={openCreate} />
           </TabsContent>
         ))}

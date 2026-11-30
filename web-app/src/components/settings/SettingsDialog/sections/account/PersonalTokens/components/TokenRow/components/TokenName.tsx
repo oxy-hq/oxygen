@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from "lucide-react";
+import { CheckIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
@@ -78,7 +78,7 @@ const NameEditor: React.FC<EditorProps> = ({ token, onDone }) => {
           aria-label={`Save the new name for ${token.name}`}
           data-testid='account-token-rename-save'
         >
-          {rename.isPending ? <Spinner className='size-3' /> : <Check className='size-3.5' />}
+          {rename.isPending ? <Spinner className='size-3' /> : <CheckIcon className='size-3.5' />}
         </Button>
         <Button
           variant='ghost'
@@ -90,7 +90,7 @@ const NameEditor: React.FC<EditorProps> = ({ token, onDone }) => {
           aria-label={`Keep the name ${token.name}`}
           data-testid='account-token-rename-cancel'
         >
-          <X className='size-3.5' />
+          <XIcon className='size-3.5' />
         </Button>
       </div>
       {error && (
@@ -132,7 +132,7 @@ const TokenName: React.FC<Props> = ({ token, editable }) => {
           aria-label={`Rename ${token.name}`}
           data-testid='account-token-rename-button'
         >
-          <Pencil className='size-3' />
+          <PencilSimpleIcon className='size-3' />
         </Button>
       )}
     </span>

@@ -1,7 +1,8 @@
-import { Handshake, House, Shield } from "@phosphor-icons/react";
+import { HandshakeIcon, HouseIcon, ShieldIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { type NavigateFunction, useLocation, useNavigate } from "react-router-dom";
+import { monogram } from "@/components/apps/AppMark";
 import { OxygenFactoryMark } from "@/components/OxygenFactoryMark";
 import { iconControl } from "@/components/ui/reference/tokens";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
@@ -75,7 +76,8 @@ export function appRailItems(apps: readonly CustomAppSummary[]): RailItem[] {
       key: app.id,
       label: app.name,
       testId: `rail-app-${app.slug}`,
-      letter: app.name.slice(0, 1).toUpperCase(),
+      // AppMark's monogram ("Catering Orders" -> "CO"), so the tile and the app's card agree.
+      letter: monogram(app.name, 2),
       imageUrl: app.icon_url,
       href: app.url
     }));
@@ -90,7 +92,7 @@ export function useRailGroups(apps: readonly CustomAppSummary[]): RailItem[][] {
     {
       key: "hq",
       label: "Home",
-      icon: <House className={iconControl} />,
+      icon: <HouseIcon className={iconControl} />,
       to: org.HOME,
       active: homeLit
     },
@@ -183,7 +185,7 @@ export function useFooterItems(factory: { staff: boolean; item: RailItem }): Rai
         {
           key: "partner",
           label: "Partners",
-          icon: <Handshake className={iconControl} />,
+          icon: <HandshakeIcon className={iconControl} />,
           to: "/partners",
           active: path.startsWith("/partners")
         },
@@ -199,7 +201,7 @@ export function useFooterItems(factory: { staff: boolean; item: RailItem }): Rai
         {
           key: "admin",
           label: "Admin",
-          icon: <Shield className={iconControl} />,
+          icon: <ShieldIcon className={iconControl} />,
           to: "/admin/apps",
           active: path.startsWith("/admin")
         },

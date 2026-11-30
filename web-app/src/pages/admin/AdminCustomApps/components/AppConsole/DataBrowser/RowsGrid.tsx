@@ -1,4 +1,10 @@
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CircleNotchIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useAppDataRows } from "@/hooks/api/customApps/useAppData";
@@ -98,7 +104,7 @@ const Pager = ({
       <span className='flex min-w-0 items-center gap-1.5 text-muted-foreground'>
         <span className='truncate font-mono text-foreground'>{page.table}</span>
         <span data-testid='admin-app-data-range'>{pageRange(page.offset, page.rows.length)}</span>
-        {loading ? <Loader2 className='size-3 animate-spin' /> : null}
+        {loading ? <CircleNotchIcon className='size-3 animate-spin' /> : null}
       </span>
       <span className='flex items-center gap-1'>
         {narrowed ? (
@@ -115,7 +121,7 @@ const Pager = ({
           aria-label='Previous page'
           data-testid='admin-app-data-prev'
         >
-          <ChevronLeft className='size-3' />
+          <CaretLeftIcon className='size-3' />
         </Button>
         <Button
           variant='ghost'
@@ -126,7 +132,7 @@ const Pager = ({
           aria-label='Next page'
           data-testid='admin-app-data-next'
         >
-          <ChevronRight className='size-3' />
+          <CaretRightIcon className='size-3' />
         </Button>
       </span>
     </div>
@@ -208,7 +214,7 @@ const HeaderCell = ({
   const label = (
     <>
       <span className='font-mono'>{column.name}</span>
-      <span className='font-normal text-[10px] text-muted-foreground'>{column.type}</span>
+      <span className='font-normal text-3xs text-muted-foreground'>{column.type}</span>
     </>
   );
   return (
@@ -226,8 +232,8 @@ const HeaderCell = ({
           data-testid={`admin-app-data-col-${column.name}`}
         >
           {label}
-          {dir === "asc" ? <ArrowUp className='size-3 self-center' /> : null}
-          {dir === "desc" ? <ArrowDown className='size-3 self-center' /> : null}
+          {dir === "asc" ? <ArrowUpIcon className='size-3 self-center' /> : null}
+          {dir === "desc" ? <ArrowDownIcon className='size-3 self-center' /> : null}
         </button>
       ) : (
         // No button: Postgres has no ordering for this type, so a sort could only fail.

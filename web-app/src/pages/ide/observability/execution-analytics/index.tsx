@@ -1,4 +1,4 @@
-import { Activity } from "lucide-react";
+import { PulseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { Button } from "@/components/ui/shadcn/button";
@@ -81,7 +81,7 @@ export default function ExecutionAnalytics() {
 
   return (
     <div className='flex h-full flex-col overflow-auto'>
-      <PageHeader icon={Activity} title='Execution Analytics' actions={timeRangeActions} />
+      <PageHeader icon={PulseIcon} title='Execution Analytics' actions={timeRangeActions} />
 
       <div className='min-h-0 flex-1 overflow-auto p-6'>
         {error ? (

@@ -7,7 +7,7 @@ import { WorkspaceRow } from "./WorkspaceRow";
 type Selection = ReturnType<typeof useRowSelection>;
 
 const HEAD_CLS =
-  "h-8 bg-muted/40 font-medium text-[10px] text-muted-foreground uppercase tracking-wider";
+  "h-8 bg-muted/40 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow";
 
 /**
  * Aggregated "By workspace" grid — the default view. Sticky header,

@@ -1,8 +1,13 @@
-import { AlertTriangle, Camera as CameraIcon, Film, Info, Radio } from "lucide-react";
+import {
+  BroadcastIcon,
+  CameraIcon,
+  FilmStripIcon,
+  InfoIcon,
+  WarningIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Label } from "@/components/ui/shadcn/label";
 import {
@@ -344,7 +349,7 @@ const PlaybackPage: React.FC = () => {
           <SelectTrigger id='playback-range' className='w-44'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {RANGE_OPTIONS.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
@@ -354,12 +359,12 @@ const PlaybackPage: React.FC = () => {
         </Select>
       </div>
 
-      {/* Sidebar (left) + player (right). min-h-0 on both so the
-          flex children don't blow out of the page height — without
-          it the long sidebar would push the player off the bottom
+      {/* Sidebar (left) + player (right), stacked below md (side by side they left a phone
+          no room for the video). min-h-0 on both so the flex children don't blow out of the
+          page height — without it the long sidebar would push the player off the bottom
           on small viewports. */}
-      <div className='flex min-h-0 min-w-0 flex-1 gap-3'>
-        <aside className='w-72 shrink-0 overflow-hidden border border-border bg-card'>
+      <div className='flex min-h-0 min-w-0 flex-1 flex-col gap-3 md:flex-row'>
+        <aside className='h-48 w-full shrink-0 overflow-hidden border border-border bg-card md:h-auto md:w-72'>
           <CameraSidebar
             workspaceId={workspaceId}
             cameras={sidebarCameras}
@@ -401,7 +406,7 @@ const PlaybackPage: React.FC = () => {
 };
 
 const PlayerEmpty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className='flex h-full items-center justify-center p-8 text-center text-muted-foreground text-sm'>
+  <div className='flex h-full items-center justify-center p-8 text-center text-muted-foreground text-md'>
     {children}
   </div>
 );
@@ -458,25 +463,25 @@ const SingleCameraPlayer: React.FC<SingleCameraPlayerProps> = ({
   playheadMs
 }) => {
   return (
-    <div className='flex h-full min-h-0 flex-row gap-3 p-3'>
+    <div className='flex h-full min-h-0 flex-col gap-3 p-3 md:flex-row'>
       {/* Player card occupies the bulk of the right pane. Header is
           `shrink-0` so the video area's `flex-1 min-h-0` can't squeeze
           it out (the old layout's `aspect-video` on ClipPlayer could
           push the header off the top of an overflow-hidden parent). */}
       <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-border bg-card'>
-        <div className='flex shrink-0 items-center justify-between gap-2 border-border border-b px-3 py-2'>
+        <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-border border-b px-3 py-2'>
           <div className='flex min-w-0 items-center gap-2'>
             <CameraIcon className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
-            <span className='truncate font-medium text-sm'>{cameraName ?? "—"}</span>
+            <span className='truncate font-medium text-md'>{cameraName ?? "—"}</span>
             {playerMode === "playback" && playback && (
               <span className='shrink-0 text-muted-foreground text-xs'>
                 · {formatReceivedAt(playback.start)}
               </span>
             )}
           </div>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             {detectionsEnvelope && (
-              <Badge variant='outline' className='gap-1 font-mono text-[10px]'>
+              <Badge variant='outline' className='gap-1 font-mono text-3xs'>
                 YOLO debug
               </Badge>
             )}
@@ -497,17 +502,17 @@ const SingleCameraPlayer: React.FC<SingleCameraPlayerProps> = ({
               className={cn(
                 "inline-flex items-center gap-1 border px-2 py-0.5 text-xs",
                 playerMode === "live"
-                  ? "border-destructive/40 bg-destructive/5 text-destructive"
+                  ? "border-status-info-line bg-status-info-bg text-status-info"
                   : "border-border bg-muted/30 text-muted-foreground"
               )}
             >
               {playerMode === "live" ? (
                 <>
-                  <Radio className='h-3 w-3' /> Live
+                  <BroadcastIcon className='h-3 w-3' /> Live
                 </>
               ) : (
                 <>
-                  <Film className='h-3 w-3' /> Playback
+                  <FilmStripIcon className='h-3 w-3' /> Playback
                 </>
               )}
             </span>
@@ -527,8 +532,8 @@ const SingleCameraPlayer: React.FC<SingleCameraPlayerProps> = ({
               detections={detectionsEnvelope}
             />
           ) : (
-            <div className='flex flex-col items-center gap-2 p-8 text-center text-muted-foreground text-sm'>
-              <Film className='h-8 w-8' />
+            <div className='flex flex-col items-center gap-2 p-8 text-center text-muted-foreground text-md'>
+              <FilmStripIcon className='h-8 w-8' />
               Click a detection marker below or anywhere on the timeline to play recorded footage.
             </div>
           )}
@@ -540,7 +545,7 @@ const SingleCameraPlayer: React.FC<SingleCameraPlayerProps> = ({
             <button
               type='button'
               onClick={onGoLive}
-              className='absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-destructive/90 px-3 py-1 font-semibold text-[11px] text-destructive-foreground shadow-md backdrop-blur transition-colors hover:bg-destructive'
+              className='absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 font-semibold text-2xs text-inverse-foreground shadow-md backdrop-blur transition-colors hover:bg-brand-hover'
               data-testid='player-go-live'
               aria-label='Go to live feed'
             >
@@ -595,7 +600,7 @@ const SingleCameraPlayer: React.FC<SingleCameraPlayerProps> = ({
 // Click-to-seek hits a target wall-clock; markers stop-propagation
 // to fire the marker-select handler instead.
 const TICKER_WIDTH_PX = 44;
-const RAIL_WIDTH_CLASS = "w-32";
+const RAIL_WIDTH_CLASS = "h-40 w-full md:h-auto md:w-32";
 
 const VerticalDetectionScrubber: React.FC<{
   since: string | undefined;
@@ -704,10 +709,10 @@ const VerticalDetectionScrubber: React.FC<{
       {/* NOW pill pinned at the top — mirrors the position of the
           first ticker so the operator's eyes always know which end
           is "live." */}
-      <div className='flex shrink-0 items-center justify-center gap-1.5 border-border border-b px-2 py-1.5 font-semibold text-[10px] text-destructive tabular-nums'>
+      <div className='flex shrink-0 items-center justify-center gap-1.5 border-border border-b px-2 py-1.5 font-semibold text-3xs text-status-info tabular-nums'>
         <span className='relative inline-flex h-1.5 w-1.5'>
-          <span className='absolute inset-0 animate-ping rounded-full bg-destructive/70' />
-          <span className='relative h-1.5 w-1.5 rounded-full bg-destructive' />
+          <span className='absolute inset-0 animate-ping rounded-full bg-dot-info/70' />
+          <span className='relative h-1.5 w-1.5 rounded-full bg-dot-info' />
         </span>
         NOW
       </div>
@@ -724,8 +729,8 @@ const VerticalDetectionScrubber: React.FC<{
         aria-valuemax={upperMs}
         aria-valuenow={playheadMs ?? upperMs}
       >
-        {/* Time tickers on the left column. Lines reach across so the
-            operator can read across to the markers at the same depth. */}
+        {/* Time tickers on the left column; lines reach across to the markers at the same
+            depth. Labels need the desk's tall rail: below md only the rules show. */}
         {ticks.map((t) => (
           <div
             key={t.key}
@@ -734,7 +739,7 @@ const VerticalDetectionScrubber: React.FC<{
             aria-hidden
           >
             <span
-              className='inline-block shrink-0 pl-2 text-[10px] text-muted-foreground tabular-nums'
+              className='hidden shrink-0 pl-2 text-3xs text-muted-foreground tabular-nums md:inline-block'
               style={{ width: `${TICKER_WIDTH_PX}px` }}
             >
               {t.label}
@@ -754,7 +759,7 @@ const VerticalDetectionScrubber: React.FC<{
             {bands.map((b) => (
               <div
                 key={b.key}
-                className='pointer-events-none absolute left-1/2 w-3 -translate-x-1/2 bg-primary/15'
+                className='pointer-events-none absolute left-1/2 w-3 -translate-x-1/2 bg-chart-cat-1/15'
                 style={{ top: `${b.topPct}%`, height: `${b.heightPct}%` }}
                 aria-hidden
               />
@@ -782,7 +787,7 @@ const VerticalDetectionScrubber: React.FC<{
                     "absolute left-1/2 h-1 -translate-x-1/2 -translate-y-1/2 transition-all",
                     widthClass,
                     severityDotClass(e.severity),
-                    isActive && "h-1.5 w-6 ring-2 ring-primary"
+                    isActive && "h-1.5 w-6 ring-2 ring-border-strong"
                   )}
                   aria-label={`Detection ${e.id}`}
                   title={`${new Date(e.ts).toLocaleString()} · ${e.severity}`}
@@ -791,7 +796,7 @@ const VerticalDetectionScrubber: React.FC<{
             })}
             {playheadPctTop !== undefined && (
               <div
-                className='pointer-events-none absolute left-1/2 h-0.5 w-8 -translate-x-1/2 -translate-y-1/2 bg-primary shadow-[0_0_4px_var(--primary)]'
+                className='pointer-events-none absolute left-1/2 h-0.5 w-8 -translate-x-1/2 -translate-y-1/2 bg-brand shadow-[0_0_4px_var(--brand)]'
                 style={{ top: `${playheadPctTop}%` }}
                 aria-hidden
               />
@@ -801,7 +806,7 @@ const VerticalDetectionScrubber: React.FC<{
       </div>
 
       {/* Lower-bound label pinned at the bottom — symmetric with NOW. */}
-      <div className='shrink-0 border-border border-t px-2 py-1 text-center text-[10px] text-muted-foreground tabular-nums'>
+      <div className='shrink-0 border-border border-t px-2 py-1 text-center text-3xs text-muted-foreground tabular-nums'>
         {new Date(lowerMs).toLocaleString(undefined, {
           month: "short",
           day: "numeric",
@@ -830,8 +835,8 @@ const ViolationIndicator: React.FC<{
 }> = ({ report, severity }) => {
   if (!report) {
     return (
-      <Badge variant='outline' className='gap-1 text-[10px] text-muted-foreground'>
-        <Info className='h-3 w-3' />
+      <Badge variant='outline' className='gap-1 text-3xs text-muted-foreground'>
+        <InfoIcon className='h-3 w-3' />
         no event
       </Badge>
     );
@@ -840,7 +845,7 @@ const ViolationIndicator: React.FC<{
   const failure = isComplianceFailure(verdict);
   const items = verdict.missing_items?.filter((s) => s.trim().length > 0) ?? [];
   const variant = failure ? "destructive" : severity === "warning" ? "secondary" : "outline";
-  const Icon = failure ? AlertTriangle : Info;
+  const Icon = failure ? WarningIcon : InfoIcon;
   const label = failure ? "violation" : severity === "warning" ? "warning" : "ok";
 
   return (
@@ -849,19 +854,15 @@ const ViolationIndicator: React.FC<{
         <TooltipTrigger asChild>
           <Badge
             variant={variant}
-            className='cursor-help gap-1 text-[10px]'
+            className='cursor-help gap-1 text-3xs'
             data-testid='violation-indicator'
           >
             <Icon className='h-3 w-3' />
             {label}
           </Badge>
         </TooltipTrigger>
-        <TooltipContent
-          className={`${DESIGN_REFERENCE} max-w-sm space-y-1.5 p-3 text-left`}
-          side='bottom'
-          align='end'
-        >
-          <div className='flex items-center justify-between gap-2 text-[11px]'>
+        <TooltipContent className='max-w-sm space-y-1.5 p-3 text-left' side='bottom' align='end'>
+          <div className='flex items-center justify-between gap-2 text-2xs'>
             <span className='font-semibold uppercase tracking-wide'>VLM verdict</span>
             {typeof verdict.confidence === "number" && (
               <span className='text-muted-foreground'>

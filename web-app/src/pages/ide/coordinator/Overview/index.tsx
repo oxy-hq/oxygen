@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
@@ -39,7 +39,7 @@ const OverviewPage: React.FC = () => {
           className='ml-auto h-8 w-8'
           tooltip={{ content: "Refresh" }}
         >
-          <RefreshCw className='h-4 w-4' />
+          <ArrowsClockwiseIcon className='h-4 w-4' />
         </Button>
       </div>
 

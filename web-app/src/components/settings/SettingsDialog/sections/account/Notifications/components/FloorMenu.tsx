@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { DotsThreeIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -47,7 +47,7 @@ export function FloorMenu({ row, name, testId, onFloor }: FloorMenuProps) {
           aria-label={`${name}: level`}
           data-testid={`${testId}-menu`}
         >
-          <MoreHorizontal />
+          <DotsThreeIcon />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' data-testid={`${testId}-floor`}>

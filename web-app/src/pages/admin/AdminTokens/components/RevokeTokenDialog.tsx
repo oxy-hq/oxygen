@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +26,7 @@ export function RevokeTokenDialog({
 }: RevokeTokenDialogProps) {
   return (
     <AlertDialog open={token !== null} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={DESIGN_REFERENCE}>
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Revoke this token?</AlertDialogTitle>
           <AlertDialogDescription>

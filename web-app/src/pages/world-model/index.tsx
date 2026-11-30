@@ -32,10 +32,10 @@ export default function CustomerWorldModelPage() {
     <div className='flex h-full min-h-0 flex-col overflow-auto' data-testid='customer-world-model'>
       <header className={cn(PAGE_CONTAINER, "flex flex-col gap-4 pt-10 pb-6")}>
         <div className='flex flex-col gap-1'>
-          <h1 className='font-medium text-2xl tracking-tight sm:text-3xl'>
+          <h1 className='font-medium text-xl tracking-tight sm:text-2xl'>
             {worldModelTitle(org?.name)}
           </h1>
-          <p className='max-w-prose text-muted-foreground text-sm'>
+          <p className='max-w-prose text-muted-foreground text-md'>
             The things {org?.name ?? "your company"} keeps track of, what is measured about each,
             and how they connect. Select one to see its details.
           </p>
@@ -63,7 +63,7 @@ export default function CustomerWorldModelPage() {
 
 function PageNote({ children }: { children: string }) {
   return (
-    <div className='flex flex-1 items-center justify-center px-6 text-center text-muted-foreground text-sm'>
+    <div className='flex flex-1 items-center justify-center px-6 text-center text-muted-foreground text-md'>
       {children}
     </div>
   );

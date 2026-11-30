@@ -1,4 +1,4 @@
-import { KeyRound, Plus } from "lucide-react";
+import { KeyIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import TableWrapper from "@/components/settings/components/TableWrapper";
 import { Button } from "@/components/ui/shadcn/button";
@@ -43,7 +43,7 @@ export function TokensPane({ org, account }: TokensPaneProps) {
       title={disabled ? "Enable the account to create a token" : undefined}
       data-testid='api-access-token-create'
     >
-      <Plus className='size-4' aria-hidden />
+      <PlusIcon className='size-4' aria-hidden />
       Create token
     </Button>
   );
@@ -66,7 +66,7 @@ export function TokensPane({ org, account }: TokensPaneProps) {
         testId='api-access-tokens'
         empty={
           <EmptyState
-            icon={KeyRound}
+            icon={KeyIcon}
             title='No tokens'
             action={createButton}
             testId='api-access-tokens-empty'

@@ -1,6 +1,5 @@
-import { Loader2, ShieldCheck } from "lucide-react";
+import { CircleNotchIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import {
@@ -90,12 +89,9 @@ export function GrantDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !create.isPending && onClose()}>
-      <DialogContent
-        className={`${DESIGN_REFERENCE} max-w-lg`}
-        data-testid='admin-user-platform-grant-dialog'
-      >
+      <DialogContent className='max-w-lg' data-testid='admin-user-platform-grant-dialog'>
         <DialogHeader>
-          <DialogTitle className='text-sm'>
+          <DialogTitle className='text-md'>
             {existing ? "Change staff access" : "Grant staff access"}
           </DialogTitle>
           <DialogDescription className='text-xs'>
@@ -117,7 +113,7 @@ export function GrantDialog({
               >
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE}>
+              <SelectContent>
                 {bound.issuableRoles.map((r) => (
                   <SelectItem key={r} value={r}>
                     {ROLE_LABELS[r]}
@@ -205,7 +201,7 @@ export function GrantDialog({
                         }
                       />
                       <span className='truncate text-xs'>{org.name}</span>
-                      <span className='truncate font-mono text-[10px] text-muted-foreground'>
+                      <span className='truncate font-mono text-3xs text-muted-foreground'>
                         {org.slug}
                       </span>
                     </Label>
@@ -235,12 +231,12 @@ export function GrantDialog({
           >
             {create.isPending ? (
               <>
-                <Loader2 className='size-3.5 animate-spin' />
+                <CircleNotchIcon className='size-3.5 animate-spin' />
                 Saving…
               </>
             ) : (
               <>
-                <ShieldCheck className='size-3.5' />
+                <ShieldCheckIcon className='size-3.5' />
                 {existing ? "Replace grant" : "Grant access"}
               </>
             )}

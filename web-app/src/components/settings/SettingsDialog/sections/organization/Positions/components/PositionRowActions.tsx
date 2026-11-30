@@ -1,4 +1,4 @@
-import { Loader2, MoreHorizontal } from "lucide-react";
+import { CircleNotchIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -77,9 +77,9 @@ export function PositionRowActions({
             data-testid={`settings-positions-menu-${role.id}`}
           >
             {deleteRole.isPending ? (
-              <Loader2 className='h-4 w-4 animate-spin' />
+              <CircleNotchIcon className='h-4 w-4 animate-spin' />
             ) : (
-              <MoreHorizontal className='h-4 w-4' />
+              <DotsThreeIcon className='h-4 w-4' />
             )}
             <span className='sr-only'>Open menu</span>
           </Button>
@@ -130,7 +130,7 @@ export function PositionRowActions({
               disabled={deleteRole.isPending}
               data-testid='settings-positions-delete-confirm'
             >
-              {deleteRole.isPending && <Loader2 className='h-4 w-4 animate-spin' />}
+              {deleteRole.isPending && <CircleNotchIcon className='h-4 w-4 animate-spin' />}
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

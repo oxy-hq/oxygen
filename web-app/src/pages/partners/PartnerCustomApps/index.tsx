@@ -47,7 +47,7 @@ export default function PartnerCustomApps() {
             <PublishingSection partnerId={active.partner_id} />
           </>
         ) : (
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-md'>
             Your partnership isn't granted app management (the <code>manage_apps</code> ceiling), so
             there's nothing here for your clients yet.
           </p>
@@ -66,7 +66,7 @@ function AppsSection({ partnerId }: { partnerId: string }) {
 
   if (apps.length === 0)
     return (
-      <div className='border border-dashed p-8 text-center text-muted-foreground text-sm'>
+      <div className='border border-dashed p-8 text-center text-muted-foreground text-md'>
         No custom apps across your clients yet.
       </div>
     );
@@ -93,14 +93,14 @@ function AppsSection({ partnerId }: { partnerId: string }) {
                 <div className='flex items-center gap-2'>
                   <AppMark name={a.name} size='sm' />
                   <div className='min-w-0'>
-                    <div className='max-w-[26ch] truncate font-medium text-sm'>{a.name}</div>
-                    <div className='truncate font-mono text-[11px] text-muted-foreground'>
+                    <div className='max-w-[26ch] truncate font-medium text-md'>{a.name}</div>
+                    <div className='truncate font-mono text-2xs text-muted-foreground'>
                       {a.slug}
                     </div>
                   </div>
                 </div>
               </TableCell>
-              <TableCell className='max-w-[160px] truncate text-muted-foreground text-sm'>
+              <TableCell className='max-w-[160px] truncate text-muted-foreground text-md'>
                 {a.orgName}
               </TableCell>
               <TableCell>
@@ -149,7 +149,7 @@ function FleetStat({
   return (
     <span className='flex items-center gap-1.5'>
       {led ? <StatusDot isLive={led === "live"} /> : null}
-      <span className='font-semibold text-foreground text-sm tabular-nums'>{value}</span>
+      <span className='font-semibold text-foreground text-md tabular-nums'>{value}</span>
       <span className='text-muted-foreground'>{label}</span>
     </span>
   );
@@ -161,7 +161,7 @@ function StatusDot({ isLive }: { isLive: boolean }) {
       aria-hidden
       className={cn(
         "size-2 shrink-0 rounded-full",
-        isLive ? "bg-primary ring-2 ring-primary/25" : "border border-muted-foreground/50"
+        isLive ? "bg-dot-success" : "border border-muted-foreground/50"
       )}
     />
   );
@@ -172,7 +172,7 @@ function PublishingSection({ partnerId }: { partnerId: string }) {
   return (
     <section className='space-y-3'>
       <div>
-        <h2 className='font-semibold text-sm'>Publishing from CI</h2>
+        <h2 className='font-semibold text-md'>Publishing from CI</h2>
         <p className='text-muted-foreground text-xs'>
           Ship updates with trusted publishing — GitHub Actions mints a short-lived, app-scoped
           credential per run, so there's no stored secret.

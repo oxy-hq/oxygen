@@ -1,18 +1,18 @@
 import {
-  Building2,
-  CalendarDays,
-  CircleAlert,
-  FolderOpen,
-  GitBranch,
-  Loader2,
-  Pencil,
-  Trash2,
-  User,
-  Users
-} from "lucide-react";
+  ArrowRightIcon,
+  BuildingsIcon,
+  CalendarDotsIcon,
+  CircleNotchIcon,
+  FolderOpenIcon,
+  GitBranchIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+  UserIcon,
+  UsersIcon,
+  WarningCircleIcon
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -137,7 +137,7 @@ export default function AdminWorkspaceDetail({
       className={embedded ? "space-y-6 p-4" : "mx-auto max-w-7xl space-y-6 p-6 lg:px-10 lg:py-10"}
     >
       <AdminDetailHeader
-        icon={FolderOpen}
+        icon={FolderOpenIcon}
         title={detail.name}
         subtitle={
           <span className='flex flex-wrap items-center gap-1.5'>
@@ -146,7 +146,7 @@ export default function AdminWorkspaceDetail({
                 to={ROUTES.ADMIN.ORG_DETAIL(detail.org_id)}
                 className='inline-flex items-center gap-1.5 text-foreground/80 hover:text-foreground'
               >
-                <Building2 className='size-3.5' />
+                <BuildingsIcon className='size-3.5' />
                 <span>{detail.org_name}</span>
                 {detail.org_slug ? (
                   <span className='font-mono text-muted-foreground text-xs'>
@@ -173,7 +173,7 @@ export default function AdminWorkspaceDetail({
         actions={
           <>
             <Button variant='outline' size='sm' onClick={() => setEditing(true)}>
-              <Pencil className='size-3.5' />
+              <PencilSimpleIcon className='size-3.5' />
               Rename
             </Button>
             <Button
@@ -182,7 +182,7 @@ export default function AdminWorkspaceDetail({
               className='text-destructive hover:bg-destructive/10 hover:text-destructive'
               onClick={() => setConfirmDelete(true)}
             >
-              <Trash2 className='size-3.5' />
+              <TrashIcon className='size-3.5' />
               Delete
             </Button>
           </>
@@ -195,7 +195,7 @@ export default function AdminWorkspaceDetail({
             label: "Members",
             value: detail.member_count.toLocaleString(),
             sub: detail.member_count > 0 ? "direct membership" : "via org role only",
-            icon: Users
+            icon: UsersIcon
           },
           {
             label: "Last opened",
@@ -203,7 +203,7 @@ export default function AdminWorkspaceDetail({
             sub: detail.last_opened_at
               ? new Date(detail.last_opened_at).toLocaleDateString()
               : "Never opened",
-            icon: CalendarDays
+            icon: CalendarDotsIcon
           },
           {
             label: "Age",
@@ -212,14 +212,14 @@ export default function AdminWorkspaceDetail({
               year: "numeric",
               month: "short"
             })}`,
-            icon: CalendarDays
+            icon: CalendarDotsIcon
           }
         ]}
       />
 
       {detail.error ? (
         <div className='flex items-start gap-3 border border-destructive/40 bg-destructive/5 p-4 text-destructive text-xs'>
-          <CircleAlert className='mt-0.5 size-4 shrink-0' />
+          <WarningCircleIcon className='mt-0.5 size-4 shrink-0' />
           <div className='space-y-0.5'>
             <div className='font-semibold'>Workspace error</div>
             <div className='text-destructive/80 text-xs'>{detail.error}</div>
@@ -248,7 +248,7 @@ export default function AdminWorkspaceDetail({
                 <AdminLinkedList>
                   <AdminLinkedRow
                     to={ROUTES.ADMIN.ORG_DETAIL(detail.org_id)}
-                    icon={Building2}
+                    icon={BuildingsIcon}
                     primary={detail.org_name}
                     secondary={detail.org_slug ? `/${detail.org_slug}` : undefined}
                     meta={<AdminStatusPill tone='info' label='Parent' />}
@@ -257,7 +257,7 @@ export default function AdminWorkspaceDetail({
               ) : (
                 <AdminEmptyState
                   size='inline'
-                  icon={Building2}
+                  icon={BuildingsIcon}
                   title='No parent organization'
                   description='This workspace is not attached to any organization.'
                 />
@@ -265,16 +265,16 @@ export default function AdminWorkspaceDetail({
 
               <AdminSectionLabel className='mt-6'>Source</AdminSectionLabel>
               <div className='space-y-2.5 border border-border/60 bg-card p-4 text-xs'>
-                <Field label='Path' icon={FolderOpen} value={detail.path ?? "—"} mono />
+                <Field label='Path' icon={FolderOpenIcon} value={detail.path ?? "—"} mono />
                 <Field
                   label='Git remote'
-                  icon={GitBranch}
+                  icon={GitBranchIcon}
                   value={detail.git_remote_url ?? "—"}
                   mono
                 />
                 <Field
                   label='Last opened'
-                  icon={CalendarDays}
+                  icon={CalendarDotsIcon}
                   value={
                     detail.last_opened_at
                       ? new Date(detail.last_opened_at).toLocaleString()
@@ -291,9 +291,9 @@ export default function AdminWorkspaceDetail({
                     <button
                       type='button'
                       onClick={() => setTab("members")}
-                      className='font-medium text-[10px] uppercase tracking-[0.14em] hover:text-foreground'
+                      className='font-semibold text-xs uppercase tracking-eyebrow hover:text-foreground'
                     >
-                      View all →
+                      View all <ArrowRightIcon className='inline size-3' aria-hidden />
                     </button>
                   ) : null
                 }
@@ -303,7 +303,7 @@ export default function AdminWorkspaceDetail({
               {detail.members.length === 0 ? (
                 <AdminEmptyState
                   size='inline'
-                  icon={Users}
+                  icon={UsersIcon}
                   title='No direct members'
                   description='Members of the parent organization may still have access via their org role.'
                 />
@@ -313,7 +313,7 @@ export default function AdminWorkspaceDetail({
                     <AdminLinkedRow
                       key={m.user_id}
                       to={ROUTES.ADMIN.USER_DETAIL(m.user_id)}
-                      icon={User}
+                      icon={UserIcon}
                       primary={m.name || m.email}
                       secondary={m.email}
                       meta={<AdminStatusPill tone={roleTone(m.role)} label={m.role} />}
@@ -338,14 +338,14 @@ export default function AdminWorkspaceDetail({
             Members
           </AdminSectionLabel>
           {detail.members.length === 0 ? (
-            <AdminEmptyState size='inline' icon={Users} title='No direct members' />
+            <AdminEmptyState size='inline' icon={UsersIcon} title='No direct members' />
           ) : (
             <AdminLinkedList>
               {detail.members.map((m) => (
                 <AdminLinkedRow
                   key={m.user_id}
                   to={ROUTES.ADMIN.USER_DETAIL(m.user_id)}
-                  icon={User}
+                  icon={UserIcon}
                   primary={m.name || m.email}
                   secondary={`${m.email} · joined ${new Date(m.joined_at).toLocaleDateString()}`}
                   meta={<AdminStatusPill tone={roleTone(m.role)} label={m.role} />}
@@ -366,7 +366,7 @@ export default function AdminWorkspaceDetail({
         <AdminDetailTabPanel>
           <section className='space-y-4 border border-border/60 bg-card p-6'>
             <div className='space-y-1'>
-              <h3 className='font-semibold text-sm'>Identity</h3>
+              <h3 className='font-semibold text-md'>Identity</h3>
               <p className='text-muted-foreground text-xs'>
                 Rename the workspace. The underlying git repository is untouched.
               </p>
@@ -389,7 +389,7 @@ export default function AdminWorkspaceDetail({
                 onClick={handleSave}
                 disabled={rename.isPending || name === detail.name}
               >
-                {rename.isPending ? <Loader2 className='size-3 animate-spin' /> : null}
+                {rename.isPending ? <CircleNotchIcon className='size-3 animate-spin' /> : null}
                 Save changes
               </Button>
             </div>
@@ -397,7 +397,7 @@ export default function AdminWorkspaceDetail({
 
           <section className='space-y-4 border border-destructive/40 bg-destructive/5 p-6'>
             <div className='space-y-1'>
-              <h3 className='font-semibold text-destructive text-sm'>Danger zone</h3>
+              <h3 className='font-semibold text-destructive text-md'>Danger zone</h3>
               <p className='text-destructive/80 text-xs'>
                 Removing this workspace deletes its files, members, and history. The underlying git
                 repository is left alone.
@@ -409,7 +409,7 @@ export default function AdminWorkspaceDetail({
               className='border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
               onClick={() => setConfirmDelete(true)}
             >
-              <Trash2 className='size-3.5' />
+              <TrashIcon className='size-3.5' />
               Delete workspace
             </Button>
           </section>
@@ -420,7 +420,7 @@ export default function AdminWorkspaceDetail({
         open={editing}
         onOpenChange={(o) => !o && !rename.isPending && setEditing(false)}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Rename workspace</AlertDialogTitle>
             <AlertDialogDescription>Update the workspace's display name.</AlertDialogDescription>
@@ -448,7 +448,7 @@ export default function AdminWorkspaceDetail({
         open={confirmDelete}
         onOpenChange={(o) => !o && !remove.isPending && setConfirmDelete(false)}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete workspace?</AlertDialogTitle>
             <AlertDialogDescription>

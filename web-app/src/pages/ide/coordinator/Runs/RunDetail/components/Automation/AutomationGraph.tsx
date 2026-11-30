@@ -1,13 +1,13 @@
 import {
-  Bot,
-  ChevronDown,
-  ChevronRight,
-  Database,
-  Flame,
-  GitBranch,
-  Repeat,
-  Wrench
-} from "lucide-react";
+  CaretDownIcon,
+  CaretRightIcon,
+  DatabaseIcon,
+  FlameIcon,
+  GitBranchIcon,
+  RepeatIcon,
+  RobotIcon,
+  WrenchIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
@@ -20,58 +20,58 @@ import type { AutomationModel, AutomationNode, AutomationNodeKind } from "./mode
 // icon AND the bar by kind on top of that was rainbow-encoding the
 // same fact, and the per-kind hues (emerald SQL / fuchsia
 // automation / cyan loop) collided with the status palette
-// (emerald = success). One primary tint for every bar; status comes
+// (emerald = success). One ramp step for every bar; status comes
 // from the border + dot; structure comes from the icon.
 const KIND_META: Record<
   AutomationNodeKind,
   { icon: React.ElementType; label: string; tone: string; barTone: string }
 > = {
   sql: {
-    icon: Database,
+    icon: DatabaseIcon,
     label: "SQL",
     tone: "text-muted-foreground",
-    barTone: "bg-primary/70"
+    barTone: "bg-chart-seq-2"
   },
   agent: {
-    icon: Bot,
+    icon: RobotIcon,
     label: "Agent",
     tone: "text-muted-foreground",
-    barTone: "bg-primary/70"
+    barTone: "bg-chart-seq-2"
   },
   automation: {
-    icon: GitBranch,
+    icon: GitBranchIcon,
     label: "Sub-automation",
     tone: "text-muted-foreground",
-    barTone: "bg-primary/70"
+    barTone: "bg-chart-seq-2"
   },
   loop: {
-    icon: Repeat,
+    icon: RepeatIcon,
     label: "Loop",
     tone: "text-muted-foreground",
-    barTone: "bg-primary/70"
+    barTone: "bg-chart-seq-2"
   },
   generic: {
-    icon: Wrench,
+    icon: WrenchIcon,
     label: "Step",
     tone: "text-muted-foreground",
-    barTone: "bg-primary/70"
+    barTone: "bg-chart-seq-2"
   }
 };
 
 const STATUS_BORDER: Record<string, string> = {
   succeeded: "border-dot-success",
   cached: "border-dot-info",
-  failed: "border-destructive",
-  running: "border-primary",
+  failed: "border-dot-error",
+  running: "border-dot-info",
   pending: "border-border border-dashed"
 };
 
 const STATUS_BG: Record<string, string> = {
   succeeded: "bg-dot-success",
   cached: "bg-dot-info",
-  failed: "bg-destructive",
-  running: "bg-primary animate-pulse",
-  pending: "bg-muted-foreground/30"
+  failed: "bg-dot-error",
+  running: "bg-dot-info animate-pulse",
+  pending: "bg-status-neutral-series"
 };
 
 /**
@@ -93,7 +93,7 @@ export const AutomationGraph: React.FC<{
 }> = ({ model, selectedName, onSelect }) => {
   if (model.nodes.length === 0) {
     return (
-      <div className='px-4 py-10 text-center text-muted-foreground text-sm'>
+      <div className='px-4 py-10 text-center text-muted-foreground text-md'>
         No steps captured for this automation run yet.
       </div>
     );
@@ -240,9 +240,9 @@ const StepCard: React.FC<{
             aria-label={expanded ? "Collapse children" : "Expand children"}
           >
             {expanded ? (
-              <ChevronDown className='h-3.5 w-3.5' />
+              <CaretDownIcon className='h-3.5 w-3.5' />
             ) : (
-              <ChevronRight className='h-3.5 w-3.5' />
+              <CaretRightIcon className='h-3.5 w-3.5' />
             )}
           </button>
         ) : (
@@ -250,10 +250,10 @@ const StepCard: React.FC<{
         )}
         <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", statusDot)} />
         <KindIcon className={cn("h-4 w-4 shrink-0", meta.tone)} />
-        <span className='min-w-0 flex-1 truncate font-medium text-sm'>{node.name}</span>
+        <span className='min-w-0 flex-1 truncate font-medium text-md'>{node.name}</span>
         {isCritical && (
           <span className='flex items-center gap-1 text-status-warning text-xs'>
-            <Flame className='h-3 w-3' /> critical
+            <FlameIcon className='h-3 w-3' /> critical
           </span>
         )}
         {node.cached && (
@@ -278,7 +278,7 @@ const StepCard: React.FC<{
             <div
               className={cn(
                 "h-full ",
-                failed ? "bg-destructive/70" : meta.barTone,
+                failed ? "bg-status-error-series" : meta.barTone,
                 running && "animate-pulse",
                 isCritical && "ring-1 ring-dot-warning"
               )}

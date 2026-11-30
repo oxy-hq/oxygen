@@ -8,7 +8,7 @@
  * the automation editor in the IDE to author new automations.
  */
 
-import { Code, Download, X } from "lucide-react";
+import { CodeIcon, DownloadSimpleIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import CodeBlock from "@/components/Markdown/components/CodeBlock";
@@ -43,27 +43,27 @@ export const QueryReference = ({ reference }: QueryReferenceProps) => {
       <DialogTrigger className='h-21'>
         <ReferenceItemContainer isOpen={isOpen}>
           <div className='flex w-50 flex-col items-center justify-center gap-2 overflow-hidden px-4 py-2 text-muted-foreground'>
-            <div className='flex w-full items-center justify-start gap-2 text-sm'>
-              <Code size={16} />
+            <div className='flex w-full items-center justify-start gap-2 text-md'>
+              <CodeIcon size={16} />
               <span className='truncate'>QUERY</span>
             </div>
-            <span className='line-clamp-2 w-full text-start font-mono text-sm leading-[20px]'>
+            <span className='line-clamp-2 w-full text-start font-mono text-md leading-[20px]'>
               {metadata.sql_query}
             </span>
           </div>
         </ReferenceItemContainer>
       </DialogTrigger>
       <DialogContent showOverlay={false} className='max-w-[50vw]! break-all p-0 [&>button]:hidden'>
-        <div className='max-w-[50vw] text-sm'>
+        <div className='max-w-[50vw] text-md'>
           <div className='flex items-center justify-between py-2 pr-2 pl-4'>
             <div className='flex w-full items-center justify-start gap-1'>
               <div className='flex items-center justify-center p-2'>
-                <Code size={16} />
+                <CodeIcon size={16} />
               </div>
               <span className='truncate'>Query</span>
             </div>
             <Button variant='ghost' onClick={() => setIsOpen(false)}>
-              <X />
+              <XIcon />
             </Button>
           </div>
           <div className='flex flex-col gap-4 p-4 pt-0'>
@@ -76,7 +76,7 @@ export const QueryReference = ({ reference }: QueryReferenceProps) => {
                 size='icon'
                 onClick={handleDownloadSql}
               >
-                <Download className='h-4 w-4' />
+                <DownloadSimpleIcon className='h-4 w-4' />
               </Button>
             </div>
             <QueryResultTable

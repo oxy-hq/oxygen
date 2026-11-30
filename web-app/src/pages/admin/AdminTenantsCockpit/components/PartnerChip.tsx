@@ -1,4 +1,4 @@
-import { Handshake } from "lucide-react";
+import { HandshakeIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 
 /**
@@ -17,13 +17,13 @@ export default function PartnerChip({
 }) {
   const cls = cn(
     "inline-flex max-w-full items-center gap-1 border border-primary/20 bg-primary/5 font-medium text-primary",
-    size === "xs" ? "px-1 py-0 text-[10px]" : "px-1.5 py-0.5 text-xs",
+    size === "xs" ? "px-1 py-0 text-3xs" : "px-1.5 py-0.5 text-xs",
     onClick && "cursor-pointer transition-colors hover:bg-primary/15"
   );
 
   const inner = (
     <>
-      <Handshake className={size === "xs" ? "size-2.5 shrink-0" : "size-3 shrink-0"} />
+      <HandshakeIcon className={size === "xs" ? "size-2.5 shrink-0" : "size-3 shrink-0"} />
       <span className='truncate'>{name}</span>
     </>
   );

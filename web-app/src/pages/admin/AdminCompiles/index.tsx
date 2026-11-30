@@ -1,5 +1,5 @@
+import { CircleNotchIcon, FileTextIcon, HammerIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileCheck, Hammer, Loader2 } from "lucide-react";
 import { useMemo } from "react";
 import { toast } from "sonner";
 
@@ -124,9 +124,9 @@ export default function AdminCompilesPage() {
             className='h-8 gap-1.5'
           >
             {backfill.isPending ? (
-              <Loader2 className='size-3.5 animate-spin' />
+              <CircleNotchIcon className='size-3.5 animate-spin' />
             ) : (
-              <Hammer className='size-3.5' />
+              <HammerIcon className='size-3.5' />
             )}
             Compile all uncompiled
           </Button>
@@ -163,7 +163,7 @@ export default function AdminCompilesPage() {
             isEmpty={(d) => d.rows.length === 0}
             empty={
               <AdminEmptyState
-                icon={FileCheck}
+                icon={FileTextIcon}
                 title='No workspaces have compiled yet.'
                 description='Run a compile or backfill to populate this view.'
               />
@@ -192,7 +192,7 @@ export default function AdminCompilesPage() {
             isEmpty={(d) => d.rows.length === 0}
             empty={
               <AdminEmptyState
-                icon={FileCheck}
+                icon={FileTextIcon}
                 title='No revisions yet.'
                 description='The first compile will appear here once it runs.'
               />

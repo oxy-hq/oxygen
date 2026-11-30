@@ -1,6 +1,11 @@
+import {
+  BuildingsIcon,
+  CircleNotchIcon,
+  EnvelopeIcon,
+  ShieldCheckIcon
+} from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { Building2, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -48,10 +53,10 @@ export default function PendingInvitesCard({ invites }: { invites: MyInvitation[
   return (
     <Card className='w-full'>
       <CardHeader className='text-center'>
-        <div className='mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-primary/10'>
-          <Mail className='size-5 text-primary' />
+        <div className='mx-auto mb-2 flex size-10 items-center justify-center rounded-full bg-muted'>
+          <EnvelopeIcon className='size-5 text-muted-foreground' />
         </div>
-        <CardTitle className='text-xl'>You've got {plural}</CardTitle>
+        <CardTitle className='text-lg'>You've got {plural}</CardTitle>
         <CardDescription>
           {invites.length === 1
             ? "An organization is waiting for you. Accept to jump in."
@@ -64,12 +69,12 @@ export default function PendingInvitesCard({ invites }: { invites: MyInvitation[
             <li key={invite.id}>
               <div className='flex items-center gap-3 rounded-lg border border-border p-3'>
                 <div className='flex size-9 shrink-0 items-center justify-center rounded-md bg-muted'>
-                  <Building2 className='size-4 text-muted-foreground' />
+                  <BuildingsIcon className='size-4 text-muted-foreground' />
                 </div>
                 <div className='flex min-w-0 flex-1 flex-col'>
-                  <span className='truncate font-medium text-sm'>{invite.org_name}</span>
+                  <span className='truncate font-medium text-md'>{invite.org_name}</span>
                   <span className='flex items-center gap-2 text-muted-foreground text-xs'>
-                    <ShieldCheck className='size-3' />
+                    <ShieldCheckIcon className='size-3' />
                     <span className='capitalize'>{invite.role}</span>
                     {invite.invited_by_name && (
                       <>
@@ -86,7 +91,7 @@ export default function PendingInvitesCard({ invites }: { invites: MyInvitation[
                   data-testid={`onboarding-accept-invite-${invite.org_slug}`}
                 >
                   {acceptingToken === invite.token ? (
-                    <Loader2 className='size-3.5 animate-spin' />
+                    <CircleNotchIcon className='size-3.5 animate-spin' />
                   ) : (
                     "Accept"
                   )}

@@ -1,4 +1,4 @@
-import { Bot, ChevronDown } from "lucide-react";
+import { CaretDownIcon, RobotIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -62,12 +62,12 @@ const AgentsDropdown = ({
             <Spinner />
           ) : (
             <>
-              <Bot className='size-4 shrink-0' />
+              <RobotIcon className='size-4 shrink-0' />
               <span className='truncate'>{agentSelected?.name ?? "Select agent"}</span>
               {thinkingMode === "extended_thinking" && (
                 <span className='hidden text-muted-foreground text-xs md:inline'>Extended</span>
               )}
-              <ChevronDown className='shrink-0 opacity-50' />
+              <CaretDownIcon className='shrink-0 opacity-50' />
             </>
           )}
         </Button>
@@ -80,7 +80,7 @@ const AgentsDropdown = ({
             onClick={() => onSelect(item)}
             data-highlighted={agentSelected?.id === item.id}
           >
-            <Bot className='size-4' />
+            <RobotIcon className='size-4' />
             {item.name}
           </DropdownMenuItem>
         ))}

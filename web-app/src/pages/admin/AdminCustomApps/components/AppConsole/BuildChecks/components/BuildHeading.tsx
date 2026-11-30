@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { timeAgo } from "@/libs/utils/date";
 import type {
@@ -28,11 +28,11 @@ const RunnerName = ({ runner }: { runner: BuildChecksRunner }) => {
           href={href}
           target='_blank'
           rel='noreferrer'
-          className='inline-flex items-baseline gap-1 font-medium text-primary underline-offset-4 hover:underline'
+          className='inline-flex items-baseline gap-1 font-medium text-link underline-offset-4 hover:underline'
           data-testid='build-checks-runner-link'
         >
           {runner.label}
-          <ExternalLink className='size-3 shrink-0 self-center' aria-hidden />
+          <ArrowSquareOutIcon className='size-3 shrink-0 self-center' aria-hidden />
         </a>
       ) : (
         runner.label

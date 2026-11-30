@@ -1,4 +1,4 @@
-import { AlertCircle } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
@@ -71,7 +71,7 @@ const PreviewStep: React.FC<Props> = ({ apiKey, data, onBack, onImported }) => {
 
   return (
     <div className='flex min-w-0 flex-col gap-4'>
-      <div className='text-muted-foreground text-sm'>
+      <div className='text-muted-foreground text-md'>
         Found <span className='font-medium text-foreground'>{data.total_sites}</span> sites with{" "}
         <span className='font-medium text-foreground'>{data.total_cameras}</span> cameras across
         your UniFi account.
@@ -135,7 +135,7 @@ const PreviewStep: React.FC<Props> = ({ apiKey, data, onBack, onImported }) => {
 
       {importMut.isError && (
         <Alert variant='destructive'>
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>Import failed</AlertTitle>
           <AlertDescription>{(importMut.error as Error).message}</AlertDescription>
         </Alert>

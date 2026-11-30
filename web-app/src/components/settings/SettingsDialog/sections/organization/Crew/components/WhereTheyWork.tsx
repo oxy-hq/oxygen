@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Label } from "@/components/ui/shadcn/label";
 import { useLocations, useOrgRoles, usePeople } from "@/hooks/api/organizations";
@@ -93,7 +93,7 @@ export function WhereTheyWork({
               aria-label='Remove this row'
               data-testid={`settings-crew-enrol-work-remove-${index}`}
             >
-              <X className='h-4 w-4' />
+              <XIcon className='h-4 w-4' />
             </Button>
           </div>
         ))}
@@ -110,7 +110,7 @@ export function WhereTheyWork({
           }
           data-testid='settings-crew-enrol-work-add'
         >
-          <Plus className='h-3.5 w-3.5' />
+          <PlusIcon className='h-3.5 w-3.5' />
           Add a place
         </Button>
       </div>

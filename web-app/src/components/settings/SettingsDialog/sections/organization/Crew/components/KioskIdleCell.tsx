@@ -1,4 +1,4 @@
-import { Check, Loader2, X } from "lucide-react";
+import { CheckIcon, CircleNotchIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -49,7 +49,7 @@ export function KioskIdleCell({
       <Button
         variant='link'
         size='sm'
-        className='h-auto p-0 font-normal text-foreground text-sm'
+        className='h-auto p-0 font-normal text-foreground text-md'
         onClick={() => setEditing(true)}
         aria-label={`Change when ${device.name} signs out`}
         data-testid={`settings-crew-kiosk-idle-edit-${device.id}`}
@@ -57,7 +57,7 @@ export function KioskIdleCell({
         {label}
       </Button>
     ) : (
-      <span className='text-sm'>{label}</span>
+      <span className='text-md'>{label}</span>
     );
   }
 
@@ -138,9 +138,9 @@ function IdleEditor({
           data-testid={`settings-crew-kiosk-idle-save-${device.id}`}
         >
           {updateDevice.isPending ? (
-            <Loader2 className='h-4 w-4 animate-spin' />
+            <CircleNotchIcon className='h-4 w-4 animate-spin' />
           ) : (
-            <Check className='h-4 w-4' />
+            <CheckIcon className='h-4 w-4' />
           )}
         </Button>
         <Button
@@ -153,7 +153,7 @@ function IdleEditor({
           aria-label='Cancel'
           data-testid={`settings-crew-kiosk-idle-cancel-${device.id}`}
         >
-          <X className='h-4 w-4' />
+          <XIcon className='h-4 w-4' />
         </Button>
       </div>
       <p

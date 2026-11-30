@@ -1,4 +1,4 @@
-import { Cpu } from "lucide-react";
+import { CpuIcon } from "@phosphor-icons/react";
 import type { InvocationCalls } from "@/types/apps";
 import { CallWaterfallRow, IsolateStartRow } from "./CallWaterfallRow";
 import { formatMs, timelineTotalMs } from "./model";
@@ -21,7 +21,7 @@ export const CallWaterfall = ({
       className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-3'
       data-testid='admin-app-invocation-calls-waterfall'
     >
-      <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+      <div className='font-semibold col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1 text-xs text-muted-foreground uppercase tracking-eyebrow'>
         <span className='flex justify-between'>
           <span>0</span>
           <span className='normal-case tracking-normal'>{formatMs(totalMs)}</span>
@@ -29,7 +29,7 @@ export const CallWaterfall = ({
         <span className='text-right'>Took</span>
       </div>
       {trace.init_ms != null && (
-        <IsolateStartRow initMs={trace.init_ms} totalMs={totalMs} icon={Cpu} />
+        <IsolateStartRow initMs={trace.init_ms} totalMs={totalMs} icon={CpuIcon} />
       )}
       {trace.calls.map((call) => (
         <CallWaterfallRow key={call.seq} call={call} totalMs={totalMs} />

@@ -1,3 +1,4 @@
+import { eyebrow } from "@/components/ui/reference/tokens";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { parseToolJson } from "../analyticsArtifactHelpers";
 
@@ -31,29 +32,27 @@ export const ValidateProjectView = ({ item }: { item: ArtifactItem }) => {
       <div className='flex min-h-0 flex-1 flex-col gap-4'>
         <div className='grid grid-cols-2 gap-2'>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Scope</p>
+            <p className={eyebrow}>Scope</p>
             <p className='font-medium font-mono text-xs'>{scope}</p>
           </div>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Status</p>
+            <p className={eyebrow}>Status</p>
             <p className='font-medium font-mono text-xs'>{isValid ? "Valid" : "Errors found"}</p>
           </div>
           {validatedFile && (
             <div className='col-span-2 rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>File</p>
+              <p className={eyebrow}>File</p>
               <p className='break-all font-medium font-mono text-xs'>{validatedFile}</p>
             </div>
           )}
           {validCount !== undefined && (
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Valid Files
-              </p>
+              <p className={eyebrow}>Valid Files</p>
               <p className='font-medium font-mono text-xs'>{validCount.toLocaleString()}</p>
             </div>
           )}
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Error Count</p>
+            <p className={eyebrow}>Error Count</p>
             <p className='font-medium font-mono text-xs'>{errorCount.toLocaleString()}</p>
           </div>
         </div>
@@ -70,7 +69,7 @@ export const ValidateProjectView = ({ item }: { item: ArtifactItem }) => {
                   {entry.file && (
                     <p className='mb-1 break-all font-medium font-mono text-xs'>{entry.file}</p>
                   )}
-                  <p className='whitespace-pre-wrap text-[11px] text-muted-foreground'>
+                  <p className='whitespace-pre-wrap text-2xs text-muted-foreground'>
                     {entry.error ?? "Unknown validation error"}
                   </p>
                 </div>

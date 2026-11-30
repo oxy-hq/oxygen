@@ -1,3 +1,4 @@
+import { eyebrow } from "@/components/ui/reference/tokens";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { parseToolJson } from "../analyticsArtifactHelpers";
 
@@ -12,14 +13,14 @@ export const ExecuteSqlView = ({ item }: { item: ArtifactItem }) => {
       <div className='space-y-4'>
         <div className='grid grid-cols-2 gap-2'>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Database</p>
+            <p className={eyebrow}>Database</p>
             <p className='font-medium font-mono text-xs'>
               {output?.database ?? input?.database ?? "default"}
             </p>
           </div>
           {output?.row_count !== undefined && (
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Rows</p>
+              <p className={eyebrow}>Rows</p>
               <p className='font-medium font-mono text-xs'>{output.row_count.toLocaleString()}</p>
             </div>
           )}

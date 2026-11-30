@@ -1,4 +1,4 @@
-import { Beaker } from "lucide-react";
+import { FlaskIcon } from "@phosphor-icons/react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -115,7 +115,7 @@ export default function PreviewSampleRunForm({
           disabled={start.isPending}
           data-testid='preview-sample-submit'
         >
-          <Beaker />
+          <FlaskIcon />
           {start.isPending ? "Starting…" : "Sample"}
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { FlaskConical } from "lucide-react";
+import { FlaskIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -94,7 +94,7 @@ export const Environments = ({ appId }: { appId: string }) => {
               disabled={!name.trim() || create.isPending}
               data-testid='admin-app-env-create'
             >
-              <FlaskConical className='size-3.5' />
+              <FlaskIcon className='size-3.5' />
               {create.isPending ? "Creating…" : "New sandbox"}
             </Button>
           </form>

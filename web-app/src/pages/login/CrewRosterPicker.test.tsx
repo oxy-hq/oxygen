@@ -224,7 +224,7 @@ describe("CrewRosterPicker", () => {
       expect(recentTiles()).toEqual([]);
     });
 
-    it("shows a picked name dark with light text in the recent row as well as the list", () => {
+    it("shows a picked name selected (fill, edge, full ink) in the recent row as well as the list", () => {
       // The recent row is tinted to set it apart. The tint must never win over
       // the picked state, or the worker cannot see who they just tapped.
       const [first] = store().map((m) => m.identifier);
@@ -234,8 +234,9 @@ describe("CrewRosterPicker", () => {
         screen.getByTestId(`login-crew-staff-${first}`)
       ]) {
         expect(tile).toHaveAttribute("data-state", "on");
-        expect(tile.className).toContain("data-[state=on]:bg-primary");
-        expect(tile.className).toContain("data-[state=on]:text-primary-foreground");
+        expect(tile.className).toContain("data-[state=on]:bg-row-selected");
+        expect(tile.className).toContain("data-[state=on]:border-border-strong");
+        expect(tile.className).toContain("data-[state=on]:text-foreground");
       }
     });
   });

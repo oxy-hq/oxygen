@@ -37,7 +37,7 @@ export const CheckRow = ({ app, row }: { app: CustomApp; row: CheckRowModel }) =
       </div>
       {opened?.latest && (
         <div className='col-span-full border-border/40 border-b bg-muted/20 px-2 py-1'>
-          <span className='text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+          <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             {row.name} · latest in {environmentLabel(opened.environment).toLowerCase()}
           </span>
           <ul>
@@ -107,7 +107,7 @@ const Cell = ({
       </span>
       {iv.build_id && (
         <span
-          className='max-w-[8rem] truncate font-mono text-[10px] text-muted-foreground'
+          className='max-w-[8rem] truncate font-mono text-3xs text-muted-foreground'
           title={`build ${iv.build_id}`}
         >
           {iv.build_id}

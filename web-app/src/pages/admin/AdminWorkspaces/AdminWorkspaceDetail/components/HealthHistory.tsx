@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import {
   HEALTH_HISTORY_DAYS,
   useWorkspaceHealthHistory
@@ -73,7 +73,7 @@ function HistoryBody({
         // One grid; the heading and every stretch are subgrids of it, so the
         // times and durations are columns that can be read down.
         <div className='grid grid-cols-[auto_auto_auto_minmax(0,1fr)] gap-x-6'>
-          <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+          <div className='font-semibold col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
             <span>Status</span>
             <span>From</span>
             <span className='text-right'>For</span>
@@ -94,7 +94,7 @@ function HistoryBody({
           className='flex items-start gap-1.5 text-muted-foreground'
           data-testid='admin-workspace-health-history-truncated'
         >
-          <Info className='mt-0.5 size-3 shrink-0' aria-hidden />
+          <InfoIcon className='mt-0.5 size-3 shrink-0' aria-hidden />
           Only the {history.transitions.length} most recent changes are listed.
         </p>
       )}
@@ -123,7 +123,7 @@ function IntervalRow({
         {interval.beganBeforeWindow ? "before " : ""}
         {when.format(interval.start)}
       </span>
-      <span className='text-right text-sm tabular-nums'>
+      <span className='text-right text-md tabular-nums'>
         {formatSpan(lengthOf(interval, now))}
         {interval.end === null && <span className='text-muted-foreground text-xs'> so far</span>}
       </span>

@@ -1,4 +1,10 @@
-import { ArrowRight, Check, Minus, ShieldCheck, TriangleAlert } from "lucide-react";
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  MinusIcon,
+  ShieldCheckIcon,
+  WarningIcon
+} from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { useAdminOrgsList } from "@/hooks/api/adminTenants/useAdminOrgs";
 import { useAdminUsersList } from "@/hooks/api/adminTenants/useAdminUsers";
@@ -68,7 +74,7 @@ export default function AdminHome() {
   const canTenants = canOrgs || canUsers || canWorkspaces;
 
   // Fetching is gated on the same standing that decides whether the section renders, not
-  // just the result: `/admin` is now the rail logo's target and every stale bookmark's
+  // just the result: `/admin` is the top bar's "Admin" breadcrumb target and every stale bookmark's
   // destination, so an App Operator holding only `manage_apps` used to land here and fire
   // four requests the server answers 403.
   //
@@ -149,11 +155,16 @@ export default function AdminHome() {
                   <span className='min-w-0 flex-1'>
                     <span className={cn("font-medium text-xs", tone.text)}>{f.title}</span>
                     <span className='ml-2 text-muted-foreground text-xs'>{f.detail}</span>
+                    {/* On a phone the page's name goes under the finding: beside it, its
+                        column squeezed the finding to three words a line. */}
+                    <span className='font-semibold mt-1 block text-xs text-muted-foreground uppercase tracking-eyebrow sm:hidden'>
+                      {f.source.label}
+                    </span>
                   </span>
-                  <span className='shrink-0 text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+                  <span className='font-semibold hidden shrink-0 text-xs text-muted-foreground uppercase tracking-eyebrow sm:inline'>
                     {f.source.label}
                   </span>
-                  <ArrowRight className='size-3 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5' />
+                  <ArrowRightIcon className='size-3 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5' />
                 </Link>
               </li>
             );
@@ -165,7 +176,7 @@ export default function AdminHome() {
         // A staff grant that reaches none of the four operational surfaces. Rare, but the
         // alternative is a blank page that looks broken rather than correctly narrow.
         <AdminEmptyState
-          icon={ShieldCheck}
+          icon={ShieldCheckIcon}
           title='Nothing to monitor with this grant.'
           description='Your platform grant does not reach workspace health, internal jobs, compiles, custom apps or the tenant directories. The rail shows everything you can open.'
         />
@@ -174,7 +185,7 @@ export default function AdminHome() {
       {clear.length > 0 ? (
         <section data-testid='admin-home-clear' className='space-y-1'>
           {findings.length > 0 ? (
-            <p className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+            <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
               Otherwise clear
             </p>
           ) : null}
@@ -187,14 +198,17 @@ export default function AdminHome() {
                   className='flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-muted/40'
                 >
                   {r.okTone === "unknown" ? (
-                    <TriangleAlert
+                    <WarningIcon
                       className={cn("size-3 shrink-0", ADMIN_TONE.warn.text)}
                       aria-hidden
                     />
                   ) : r.okTone === "muted" ? (
-                    <Minus className={cn("size-3 shrink-0", ADMIN_TONE.muted.text)} aria-hidden />
+                    <MinusIcon
+                      className={cn("size-3 shrink-0", ADMIN_TONE.muted.text)}
+                      aria-hidden
+                    />
                   ) : (
-                    <Check className={cn("size-3 shrink-0", ADMIN_TONE.ok.text)} aria-hidden />
+                    <CheckIcon className={cn("size-3 shrink-0", ADMIN_TONE.ok.text)} aria-hidden />
                   )}
                   <span className='w-40 shrink-0 font-medium text-xs'>{r.label}</span>
                   <span className='min-w-0 flex-1 truncate text-muted-foreground text-xs'>

@@ -1,8 +1,14 @@
-import { ArrowDown, ArrowUp, Check, Loader2, Minus, Plus } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  CircleNotchIcon,
+  MinusIcon,
+  PlusIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -100,7 +106,7 @@ const StarterUpdateDialog: React.FC<Props> = ({ update, open, onOpenChange }) =>
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-h-[90vh] max-w-5xl overflow-y-auto`}>
+      <DialogContent className='max-h-[90vh] max-w-5xl overflow-y-auto'>
         <DialogHeader>
           <DialogTitle>
             Update {update.pack_key} · {update.current_version} → {update.available_version}
@@ -114,11 +120,11 @@ const StarterUpdateDialog: React.FC<Props> = ({ update, open, onOpenChange }) =>
         <div className='flex items-center gap-2 border-y py-2'>
           <span className='text-muted-foreground text-xs'>Bulk:</span>
           <Button size='sm' variant='outline' onClick={bulkTakeUpstream}>
-            <ArrowDown />
+            <ArrowDownIcon />
             Take Oxy's for all
           </Button>
           <Button size='sm' variant='outline' onClick={bulkKeepMine}>
-            <ArrowUp />
+            <ArrowUpIcon />
             Keep mine for all
           </Button>
           <span className='ml-auto text-muted-foreground text-xs'>
@@ -157,7 +163,7 @@ const StarterUpdateDialog: React.FC<Props> = ({ update, open, onOpenChange }) =>
           <Button onClick={onSubmit} disabled={mutation.isPending}>
             {mutation.isPending ? (
               <>
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <CircleNotchIcon className='mr-2 h-4 w-4 animate-spin' />
                 Applying…
               </>
             ) : (
@@ -184,7 +190,7 @@ const RoleDiffRow: React.FC<{
     <div className='flex flex-col gap-2 border border-border p-3'>
       <div className='flex items-center justify-between gap-2'>
         <div className='flex items-center gap-2'>
-          <span className='font-medium text-sm'>{diff.role_key}</span>
+          <span className='font-medium text-md'>{diff.role_key}</span>
           <StatusBadge status={diff.status} />
         </div>
         {interactive && (
@@ -194,7 +200,7 @@ const RoleDiffRow: React.FC<{
               variant={action === "take_upstream" ? "default" : "outline"}
               onClick={() => onChoose("take_upstream")}
             >
-              {action === "take_upstream" && <Check className='h-3 w-3' />}
+              {action === "take_upstream" && <CheckIcon className='h-3 w-3' />}
               Take Oxy's
             </Button>
             <Button
@@ -202,7 +208,7 @@ const RoleDiffRow: React.FC<{
               variant={action === "keep_mine" ? "default" : "outline"}
               onClick={() => onChoose("keep_mine")}
             >
-              {action === "keep_mine" && <Check className='h-3 w-3' />}
+              {action === "keep_mine" && <CheckIcon className='h-3 w-3' />}
               Keep mine
             </Button>
           </div>
@@ -227,7 +233,7 @@ const VariablesDiffRow: React.FC<{
   <div className='flex flex-col gap-2 border border-border p-3'>
     <div className='flex items-center justify-between gap-2'>
       <div className='flex items-center gap-2'>
-        <span className='font-medium text-sm'>Pack variables</span>
+        <span className='font-medium text-md'>Pack variables</span>
         <Badge variant='secondary'>Differs</Badge>
       </div>
       <div className='flex items-center gap-1'>
@@ -236,7 +242,7 @@ const VariablesDiffRow: React.FC<{
           variant={action === "take_upstream" ? "default" : "outline"}
           onClick={() => onChoose("take_upstream")}
         >
-          {action === "take_upstream" && <Check className='h-3 w-3' />}
+          {action === "take_upstream" && <CheckIcon className='h-3 w-3' />}
           Take Oxy's
         </Button>
         <Button
@@ -244,7 +250,7 @@ const VariablesDiffRow: React.FC<{
           variant={action === "keep_mine" ? "default" : "outline"}
           onClick={() => onChoose("keep_mine")}
         >
-          {action === "keep_mine" && <Check className='h-3 w-3' />}
+          {action === "keep_mine" && <CheckIcon className='h-3 w-3' />}
           Keep mine
         </Button>
       </div>
@@ -258,7 +264,9 @@ const VariablesDiffRow: React.FC<{
 
 const SideBySidePane: React.FC<{ label: string; content: string }> = ({ label, content }) => (
   <div className='flex flex-col gap-1'>
-    <span className='text-muted-foreground text-xs uppercase tracking-wide'>{label}</span>
+    <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+      {label}
+    </span>
     <pre className='max-h-64 overflow-auto whitespace-pre-wrap break-words border border-border bg-muted/30 p-2 font-mono text-xs'>
       {content}
     </pre>
@@ -270,7 +278,7 @@ const StatusBadge: React.FC<{ status: RoleDiffStatus }> = ({ status }) => {
     case "unchanged":
       return (
         <Badge variant='outline' className='gap-1'>
-          <Check className='h-3 w-3' />
+          <CheckIcon className='h-3 w-3' />
           Unchanged
         </Badge>
       );
@@ -279,14 +287,14 @@ const StatusBadge: React.FC<{ status: RoleDiffStatus }> = ({ status }) => {
     case "only_in_upstream":
       return (
         <Badge variant='outline' className='gap-1'>
-          <Plus className='h-3 w-3' />
+          <PlusIcon className='h-3 w-3' />
           Added by Oxy
         </Badge>
       );
     case "only_in_current":
       return (
         <Badge variant='outline' className='gap-1'>
-          <Minus className='h-3 w-3' />
+          <MinusIcon className='h-3 w-3' />
           Removed upstream
         </Badge>
       );

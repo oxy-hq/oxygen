@@ -67,7 +67,7 @@ export function ReactQueryPanel({
   return (
     <Panel>
       <PanelHeader
-        title={<h3 className='font-semibold text-sm'>{label}</h3>}
+        title={<h3 className='font-semibold text-md'>{label}</h3>}
         subtitle={subtitle}
         onClose={onClose}
       />

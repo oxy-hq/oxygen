@@ -40,8 +40,8 @@ const LogInfo = ({ log, open, onOpenChange }: Props) => {
         </DialogHeader>
         <div className='flex-1 space-y-4 overflow-y-auto p-4'>
           <div>
-            <Label className='font-medium text-sm'>Prompts</Label>
-            <p className='text-muted-foreground text-sm'>{log.prompts || "No prompt provided"}</p>
+            <Label className='font-medium text-md'>Prompts</Label>
+            <p className='text-muted-foreground text-md'>{log.prompts || "No prompt provided"}</p>
           </div>
 
           {queries.map((queryItem, index: number) => (

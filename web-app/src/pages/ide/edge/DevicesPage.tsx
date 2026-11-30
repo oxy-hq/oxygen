@@ -1,4 +1,4 @@
-import { Camera, Cpu, MapPin } from "lucide-react";
+import { CameraIcon, CpuIcon, MapPinIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -37,13 +37,13 @@ const DevicesPage: React.FC = () => {
       <Tabs value={active} onValueChange={(v) => setActive(v as Inner)} className='flex flex-col'>
         <TabsList>
           <TabsTrigger value='sites'>
-            <MapPin className='h-3.5 w-3.5' /> Sites
+            <MapPinIcon className='h-3.5 w-3.5' /> Sites
           </TabsTrigger>
           <TabsTrigger value='edge-boxes'>
-            <Cpu className='h-3.5 w-3.5' /> Edge boxes
+            <CpuIcon className='h-3.5 w-3.5' /> Edge boxes
           </TabsTrigger>
           <TabsTrigger value='cameras'>
-            <Camera className='h-3.5 w-3.5' /> Cameras
+            <CameraIcon className='h-3.5 w-3.5' /> Cameras
           </TabsTrigger>
         </TabsList>
         <TabsContent value='sites' className='mt-4'>

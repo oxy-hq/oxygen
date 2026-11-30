@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRightIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
 import type { ComponentType, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { card } from "@/components/ui/reference/tokens";
@@ -46,14 +46,14 @@ export const AdminStatCard = ({
       )}
     >
       <div className='flex items-start justify-between'>
-        <div className='flex items-center gap-2 font-semibold text-[10px] text-subtle-foreground uppercase tracking-eyebrow'>
+        <div className='flex items-center gap-2 font-semibold text-3xs text-subtle-foreground uppercase tracking-eyebrow'>
           {Icon ? <Icon className='size-3.5' /> : null}
           {label}
         </div>
         {trailing}
       </div>
       <div className='flex items-baseline gap-3'>
-        <span className='font-semibold text-4xl tabular-nums tracking-tight'>{value}</span>
+        <span className='font-semibold text-2xl tabular-nums tracking-tight'>{value}</span>
         {delta !== undefined ? <Delta {...delta} /> : null}
       </div>
     </div>
@@ -78,7 +78,7 @@ const Delta = ({ value, suffix }: { value: number; suffix?: string }) => {
     );
   }
   const positive = value > 0;
-  const Icon = positive ? ArrowUpRight : ArrowDownRight;
+  const Icon = positive ? ArrowUpRightIcon : ArrowDownRightIcon;
   return (
     <span
       className={cn(

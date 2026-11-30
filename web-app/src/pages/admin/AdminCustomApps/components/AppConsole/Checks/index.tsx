@@ -1,4 +1,4 @@
-import { Loader2, Play } from "lucide-react";
+import { CircleNotchIcon, PlayIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useAppFunctions } from "@/hooks/api/customApps/useAppFunctions";
@@ -93,9 +93,9 @@ export const ChecksPanel = ({
           data-testid='admin-app-checks-run'
         >
           {run.isPending ? (
-            <Loader2 className='size-3 animate-spin' />
+            <CircleNotchIcon className='size-3 animate-spin' />
           ) : (
-            <Play className='size-3' />
+            <PlayIcon className='size-3' />
           )}
           Run checks
         </Button>
@@ -122,7 +122,7 @@ export const ChecksPanel = ({
               }}
               data-testid='admin-app-checks'
             >
-              <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+              <div className='font-semibold col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1 text-xs text-muted-foreground uppercase tracking-eyebrow'>
                 <span>Check</span>
                 {environments.map((env) => (
                   <span key={env}>Latest · {environmentLabel(env)}</span>

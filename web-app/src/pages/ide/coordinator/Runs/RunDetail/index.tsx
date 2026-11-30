@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -71,7 +71,7 @@ const RunDetailPage: React.FC = () => {
           <LlmUsageCard usage={root.llm_usage} events={isAgent ? root.event_log : undefined} />
         )}
         <div className='flex items-start gap-2 border-border border-b bg-muted/30 px-4 py-2 text-muted-foreground text-xs'>
-          <Info className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+          <InfoIcon className='mt-0.5 h-3.5 w-3.5 shrink-0' />
           <span>
             <span className='font-medium text-foreground'>{JOB_TYPE[jobType].label}</span> —
             debugging unit is the {JOB_TYPE[jobType].unit}. {TYPE_FOLLOWUP[jobType]}

@@ -1,4 +1,4 @@
-import { TrendingUp } from "lucide-react";
+import { TrendUpIcon } from "@phosphor-icons/react";
 import {
   Card,
   CardContent,
@@ -19,10 +19,10 @@ export default function TrendChart({ detailData, daysFilter }: TrendChartProps) 
 
   if (!trends || trends.length === 0) {
     return (
-      <Card className='bg-transparent shadow-none lg:col-span-2'>
+      <Card className='shadow-none lg:col-span-2'>
         <CardHeader>
           <div className='flex items-center gap-2'>
-            <TrendingUp className='h-5 w-5 text-primary' />
+            <TrendUpIcon className='h-5 w-5 text-foreground' />
             <CardTitle>Usage Trend</CardTitle>
           </div>
           <CardDescription>Query frequency over the last {daysFilter} days</CardDescription>
@@ -40,10 +40,10 @@ export default function TrendChart({ detailData, daysFilter }: TrendChartProps) 
   const avgUsage = Math.round(trends.reduce((sum, t) => sum + t.count, 0) / trends.length);
 
   return (
-    <Card className='bg-transparent shadow-none lg:col-span-2'>
+    <Card className='shadow-none lg:col-span-2'>
       <CardHeader>
         <div className='flex items-center gap-2'>
-          <TrendingUp className='h-5 w-5 text-primary' />
+          <TrendUpIcon className='h-5 w-5 text-foreground' />
           <CardTitle>Usage Trend</CardTitle>
         </div>
         <CardDescription>Query frequency over the last {daysFilter} days</CardDescription>
@@ -51,14 +51,14 @@ export default function TrendChart({ detailData, daysFilter }: TrendChartProps) 
       <CardContent>
         <div className='space-y-4'>
           {/* Stats row */}
-          <div className='flex items-center gap-6 text-sm'>
+          <div className='flex items-center gap-6 text-md'>
             <div className='flex items-center gap-2'>
-              <div className='h-3 w-3 rounded-full bg-primary' />
+              <div className='h-3 w-3 rounded-full bg-chart-seq-3' />
               <span className='text-muted-foreground'>Peak:</span>
               <span className='font-medium'>{maxUsage}</span>
             </div>
             <div className='flex items-center gap-2'>
-              <div className='h-3 w-3 rounded-full bg-primary/50' />
+              <div className='h-3 w-3 rounded-full bg-chart-seq-1' />
               <span className='text-muted-foreground'>Avg:</span>
               <span className='font-medium'>{avgUsage}</span>
             </div>
@@ -110,7 +110,7 @@ export default function TrendChart({ detailData, daysFilter }: TrendChartProps) 
                       </div>
                     </div>
                     {showLabel && (
-                      <div className='mt-2 whitespace-nowrap text-[10px] text-muted-foreground'>
+                      <div className='mt-2 whitespace-nowrap text-3xs text-muted-foreground'>
                         {new Date(point.date).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric"

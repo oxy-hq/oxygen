@@ -1,4 +1,4 @@
-import { Loader2, Play } from "lucide-react";
+import { CircleNotchIcon, PlayIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -84,7 +84,7 @@ export const FunctionDetail = ({
       <FunctionSchemas fn={fn} />
 
       <div className='flex flex-col gap-1.5'>
-        <span className='font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+        <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
           Input (JSON, optional)
         </span>
         <textarea
@@ -99,7 +99,7 @@ export const FunctionDetail = ({
           className='w-full resize-y border border-border bg-muted/20 px-2 py-1.5 font-mono text-xs outline-none focus:border-ring'
         />
         {!inputText && (
-          <span className='text-[10px] text-muted-foreground'>
+          <span className='text-3xs text-muted-foreground'>
             The box is empty — the function runs with no params. Declare <code>inputExample</code>{" "}
             on the function in <code>oxy-app.json</code> to prefill a real, editable value here.
           </span>
@@ -115,9 +115,9 @@ export const FunctionDetail = ({
         <div className='flex flex-wrap items-center gap-2'>
           <Button size='sm' variant='outline' disabled={run.isPending} onClick={onRun}>
             {run.isPending ? (
-              <Loader2 className='size-3.5 animate-spin' />
+              <CircleNotchIcon className='size-3.5 animate-spin' />
             ) : (
-              <Play className='size-3.5' />
+              <PlayIcon className='size-3.5' />
             )}
             Run now
           </Button>
@@ -138,7 +138,7 @@ export const FunctionDetail = ({
       {runId && <RunPanel key={runId} appId={appId} runId={runId} />}
 
       <div className='flex flex-col gap-1'>
-        <h4 className='font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+        <h4 className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
           Recent invocations
           {invocations.data && invocations.data.length > 0 ? ` (${invocations.data.length})` : ""}
         </h4>

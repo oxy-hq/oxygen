@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
@@ -25,7 +25,7 @@ import { RevisionRow } from "./RevisionRow";
 type RevisionToggle = (id: string, shiftKey: boolean) => void;
 
 const SUB_HEAD =
-  "h-7 bg-muted/30 font-medium text-[10px] text-muted-foreground uppercase tracking-wider";
+  "h-7 bg-muted/30 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow";
 
 /**
  * Dense one-line summary of a workspace's compile state. The chevron
@@ -75,7 +75,7 @@ export const WorkspaceRow = ({
             aria-expanded={expanded}
             className='inline-flex size-5 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
           >
-            <ChevronRight
+            <CaretRightIcon
               className={cn("size-3.5 transition-transform", expanded && "rotate-90")}
             />
           </button>
@@ -114,7 +114,7 @@ export const WorkspaceRow = ({
               {STATE_LABEL[state]}
             </span>
             {state === "failing" ? (
-              <span className='text-[10px] text-muted-foreground'>
+              <span className='text-3xs text-muted-foreground'>
                 {row.last_ready_at
                   ? `serving a revision from ${formatRelative(row.last_ready_at)}`
                   : "no good revision yet"}
@@ -128,7 +128,7 @@ export const WorkspaceRow = ({
                 </Link>
               </span>
             ) : state === "behind" ? (
-              <span className='text-[10px] text-muted-foreground'>
+              <span className='text-3xs text-muted-foreground'>
                 newer good revision not promoted
               </span>
             ) : null}

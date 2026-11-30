@@ -1,4 +1,9 @@
-import { AppWindow, Building2, Handshake, ShieldCheck } from "lucide-react";
+import {
+  AppWindowIcon,
+  BuildingsIcon,
+  HandshakeIcon,
+  ShieldCheckIcon
+} from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { cn } from "@/libs/shadcn/utils";
@@ -26,12 +31,12 @@ const ROLE: Record<
 > = {
   global_owner: {
     label: "Global Owner",
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     cls: "border-status-warning/30 text-status-warning"
   },
   global_admin: {
     label: "Global Admin",
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     cls: "border-status-warning/30 text-status-warning"
   },
   // Staff, but NOT the warning "reaches everything" shield — an App Operator ships
@@ -39,18 +44,22 @@ const ROLE: Record<
   // is what a bare `is_app_admin` boolean produced) overstates it on every row.
   app_operator: {
     label: "App Operator",
-    icon: AppWindow,
+    icon: AppWindowIcon,
     cls: "border-status-info/30 text-status-info"
   },
-  org_owner: { label: "Org Owner", icon: Building2, cls: "border-border-subtle text-foreground" },
+  org_owner: {
+    label: "Org Owner",
+    icon: BuildingsIcon,
+    cls: "border-border-subtle text-foreground"
+  },
   org_admin: {
     label: "Org Admin",
-    icon: Building2,
+    icon: BuildingsIcon,
     cls: "border-border-subtle text-muted-foreground"
   },
   org_member: {
     label: "Member",
-    icon: Building2,
+    icon: BuildingsIcon,
     cls: "border-border-subtle text-muted-foreground"
   },
   // Partner authority: the handshake + brand colour marks it as delegated via a
@@ -62,7 +71,7 @@ const ROLE: Record<
   // the brand-tinted fill is what keeps the two apart, alongside icon and label.
   partner_operator: {
     label: "Partner access",
-    icon: Handshake,
+    icon: HandshakeIcon,
     cls: "border-brand/30 bg-brand/10 text-link"
   }
 };
@@ -97,7 +106,7 @@ export function RoleBadge({ kind, className }: { kind: RoleKind; className?: str
   return (
     <Badge
       variant='outline'
-      className={cn("gap-1 px-1.5 py-0 font-medium text-[10px]", cls, className)}
+      className={cn("gap-1 px-1.5 py-0 font-medium text-3xs", cls, className)}
     >
       <Icon className='size-3' />
       {label}

@@ -72,8 +72,8 @@ const DetectionOverlay: React.FC<Props> = ({ envelope, alwaysShow }) => {
           >
             <span
               className={cn(
-                "absolute top-0 left-0 -translate-y-full whitespace-nowrap px-1 py-px font-medium font-mono text-[10px] text-white",
-                lowConfidence ? "bg-dot-warning/90" : "bg-dot-success/90"
+                "absolute top-0 left-0 -translate-y-full whitespace-nowrap px-1 py-px font-medium font-mono text-3xs text-inverse-foreground",
+                lowConfidence ? "bg-status-warning/90" : "bg-status-success/90"
               )}
             >
               {d.class} {Math.round(d.confidence * 100)}%
@@ -85,7 +85,7 @@ const DetectionOverlay: React.FC<Props> = ({ envelope, alwaysShow }) => {
           from one frame, not continuous tracking. Hidden when
           alwaysShow is set (debug mode usually doesn't need it). */}
       {!alwaysShow && (
-        <span className='absolute top-2 right-2 bg-black/60 px-1.5 py-0.5 font-mono text-[10px] text-white'>
+        <span className='absolute top-2 right-2 bg-black/60 px-1.5 py-0.5 font-mono text-3xs text-white'>
           YOLO @ {(envelope.frame_offset_ms / 1000).toFixed(1)}s · {envelope.model}
         </span>
       )}

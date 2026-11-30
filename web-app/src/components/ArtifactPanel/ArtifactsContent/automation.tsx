@@ -9,7 +9,7 @@
  * the artifact itself.
  */
 
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import OutputLogs from "@/components/automation/output/Logs";
 import EmptyState from "@/components/ui/EmptyState";
@@ -35,11 +35,11 @@ export const AutomationArtifactHeader = ({
 }) => (
   <div className='flex items-center justify-between gap-2 border-border border-b px-4 py-2'>
     <div className='flex min-w-0 items-center gap-2'>
-      <span className='truncate font-mono text-muted-foreground text-sm'>{displayPath}</span>
+      <span className='truncate font-mono text-muted-foreground text-md'>{displayPath}</span>
     </div>
     <Button asChild size='sm' variant='outline'>
       <Link to={href}>
-        Open <ExternalLink className='size-3.5' />
+        Open <ArrowSquareOutIcon className='size-3.5' />
       </Link>
     </Button>
   </div>

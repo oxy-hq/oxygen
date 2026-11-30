@@ -1,4 +1,4 @@
-import { BellOff, TriangleAlert } from "lucide-react";
+import { BellSlashIcon, WarningIcon } from "@phosphor-icons/react";
 import { useAppNotificationKinds } from "@/hooks/api/customApps/useAppNotificationTest";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
@@ -37,7 +37,7 @@ export const TestNotifications = ({ app }: { app: CustomApp }) => {
           isEmpty={(data) => data.kinds.length === 0}
           empty={
             <AdminEmptyState
-              icon={BellOff}
+              icon={BellSlashIcon}
               title='No notification kinds declared.'
               description='Declared in oxy-app.json under notifications.kinds, or a function’s notify.kinds.'
             />
@@ -65,7 +65,7 @@ const NotReachable = () => (
     className='flex items-start gap-1.5 border border-border/60 px-2.5 py-2 text-xs'
     data-testid='admin-app-notification-test-unreachable'
   >
-    <TriangleAlert className={`mt-px size-3 shrink-0 ${ADMIN_TONE.warn.text}`} />
+    <WarningIcon className={`mt-px size-3 shrink-0 ${ADMIN_TONE.warn.text}`} />
     <span className='text-muted-foreground'>
       Join the org to test: it only notifies its members.
     </span>

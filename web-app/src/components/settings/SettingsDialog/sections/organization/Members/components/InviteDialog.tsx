@@ -80,7 +80,7 @@ export function InviteDialog({
               className={emailError ? "border-destructive focus-visible:ring-destructive" : ""}
             />
             {emailError && (
-              <p id='invite-email-error' className='text-destructive text-sm'>
+              <p id='invite-email-error' className='text-destructive text-md'>
                 {emailError}
               </p>
             )}

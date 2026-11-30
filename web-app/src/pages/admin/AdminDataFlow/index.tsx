@@ -1,4 +1,4 @@
-import { Workflow } from "lucide-react";
+import { FlowArrowIcon } from "@phosphor-icons/react";
 import { useDataFlow } from "@/hooks/api/customApps/useDataFlow";
 import { cn } from "@/libs/shadcn/utils";
 import type { DataFlow } from "@/types/dataFlow";
@@ -82,7 +82,7 @@ export default function AdminDataFlow() {
       />
       {!params.org ? (
         <AdminEmptyState
-          icon={Workflow}
+          icon={FlowArrowIcon}
           title='Choose an organization to see its data flow.'
           data-testid='admin-data-flow-no-org'
         />
@@ -94,7 +94,7 @@ export default function AdminDataFlow() {
           isEmpty={(d) => d.nodes.length === 0}
           empty={
             <AdminEmptyState
-              icon={Workflow}
+              icon={FlowArrowIcon}
               title='Nothing declared yet.'
               description='No compiled pipeline and no app with a live build in this organization.'
               data-testid='admin-data-flow-empty'

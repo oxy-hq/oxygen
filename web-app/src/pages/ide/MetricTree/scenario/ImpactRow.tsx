@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import type { FittedDriver, MetricTree } from "@/types/metricTree";
 import { formatNumber } from "@/utils/measureFormat";
@@ -43,7 +43,7 @@ export function ImpactRow({ data, expanded, onToggle, tree, fitted, leverIds }: 
           data-testid={`scenario-impact-row-${data.node.id}`}
         >
           <span className='flex min-w-0 items-center gap-1'>
-            <ChevronRight
+            <CaretRightIcon
               size={11}
               className={cn(
                 "shrink-0 text-muted-foreground transition-transform",

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import {
   AlertDialog,
@@ -67,7 +67,7 @@ export function ConfirmDialog({
             disabled={isPending}
             data-testid={`${testId}-confirm`}
           >
-            {isPending && <Loader2 className='size-4 animate-spin' aria-hidden />}
+            {isPending && <CircleNotchIcon className='size-4 animate-spin' aria-hidden />}
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

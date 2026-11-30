@@ -11,7 +11,7 @@ export default function WorkspaceRepositoryNotice({ className }: { className?: s
   const hasRemote = !!workspace?.git_remote_url;
   return (
     <p
-      className={className ?? "text-muted-foreground text-sm"}
+      className={className ?? "text-muted-foreground text-md"}
       data-testid='workspace-repository-notice'
     >
       {hasRemote

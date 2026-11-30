@@ -3,7 +3,7 @@
  * that run into the live view (the controller's `setRunId`).
  */
 
-import { Check, Loader2, X } from "lucide-react";
+import { CheckIcon, CircleNotchIcon, XIcon } from "@phosphor-icons/react";
 import type React from "react";
 
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -12,9 +12,9 @@ import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
 
 const STATUS_ICON: Record<string, React.ReactNode> = {
-  done: <Check className='h-3.5 w-3.5' />,
-  failed: <X className='h-3.5 w-3.5' />,
-  cancelled: <X className='h-3.5 w-3.5' />
+  done: <CheckIcon className='h-3.5 w-3.5' />,
+  failed: <XIcon className='h-3.5 w-3.5' />,
+  cancelled: <XIcon className='h-3.5 w-3.5' />
 };
 
 /** ISO datetime → `YYYY-MM-DD`. */
@@ -54,7 +54,7 @@ const RunHistory: React.FC<Props> = ({ pipelineRef, activeRunId, onSelect }) => 
               onClick={() => onSelect(r.run_id)}
               aria-current={r.run_id === activeRunId ? "true" : undefined}
               className={cn(
-                "flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-muted/50",
+                "flex w-full items-center gap-3 px-4 py-2 text-left text-md hover:bg-muted/50",
                 r.run_id === activeRunId && "bg-muted"
               )}
             >
@@ -62,7 +62,7 @@ const RunHistory: React.FC<Props> = ({ pipelineRef, activeRunId, onSelect }) => 
                 {terminal ? (
                   (STATUS_ICON[r.status] ?? null)
                 ) : (
-                  <Loader2 className='h-3.5 w-3.5 animate-spin' />
+                  <CircleNotchIcon className='h-3.5 w-3.5 animate-spin' />
                 )}
               </span>
               <span className='font-mono text-xs'>{r.run_id.slice(0, 8)}</span>

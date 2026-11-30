@@ -18,17 +18,17 @@ import type { AirwayRunSummary } from "@/services/api/airway";
 function cellClass(status: string): string {
   switch (status) {
     case "done":
-      return "bg-primary";
+      return "bg-status-success-series";
     case "failed":
-      return "bg-destructive";
+      return "bg-status-error-series";
     case "completed_with_errors":
-      return "bg-primary/40";
+      return "bg-status-warning-series";
     case "cancelled":
-      return "bg-muted-foreground/40";
+      return "bg-status-neutral-series";
     case "running":
-      return "bg-primary/60 animate-pulse";
+      return "bg-status-info-series animate-pulse";
     default:
-      return "bg-muted-foreground/30";
+      return "bg-status-neutral-series/50";
   }
 }
 
@@ -78,7 +78,7 @@ const PipelineOverview: React.FC<{
     <div className='flex flex-col gap-6 p-4'>
       <div className='flex items-start justify-between gap-4'>
         <div>
-          <h2 className='font-medium text-sm'>{pipelineRef}</h2>
+          <h2 className='font-medium text-md'>{pipelineRef}</h2>
           <p className='mt-0.5 text-muted-foreground text-xs'>
             ELT pipeline · {runs?.length ?? 0} run{runs?.length === 1 ? "" : "s"}
           </p>
@@ -95,7 +95,7 @@ const PipelineOverview: React.FC<{
       </div>
 
       <section>
-        <h3 className='mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+        <h3 className='mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
           Recent runs
         </h3>
         {isLoading ? (
@@ -112,13 +112,13 @@ const PipelineOverview: React.FC<{
       </section>
 
       <section className='min-h-0 flex-1'>
-        <h3 className='mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+        <h3 className='mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
           Lineage{latestRunId ? " (latest run)" : ""}
         </h3>
         {latestRunId ? (
           <LineageGraph view={view} />
         ) : (
-          <div className='rounded-md border border-border border-dashed px-4 py-10 text-center text-muted-foreground text-sm'>
+          <div className='rounded-md border border-border border-dashed px-4 py-10 text-center text-muted-foreground text-md'>
             Run the pipeline to see how data moves from sources to the destination.
           </div>
         )}

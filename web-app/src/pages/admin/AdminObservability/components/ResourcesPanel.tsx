@@ -1,4 +1,4 @@
-import { CircleHelp, Divide, Target } from "lucide-react";
+import { DivideIcon, QuestionIcon, TargetIcon } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import type { Attribution, Meter, OrgResources } from "@/services/api/adminObservability";
@@ -29,17 +29,17 @@ export const ResourcesPanel = ({ resources }: { resources: OrgResources }) => (
     <div className=' border border-border/60 bg-card'>
       <div className='flex flex-wrap items-end justify-between gap-4 border-border/60 border-b p-4'>
         <div>
-          <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+          <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             {resources.partial ? "Measured infrastructure" : "Infrastructure"}
           </span>
           <div
-            className='font-semibold text-2xl tabular-nums tracking-tight'
+            className='font-semibold text-xl tabular-nums tracking-tight'
             data-testid='admin-observability-resources-total'
           >
             {usd(resources.infra_cost_usd)}
           </div>
         </div>
-        <p className='max-w-md text-[11px] text-muted-foreground'>
+        <p className='max-w-md text-2xs text-muted-foreground'>
           {/* Said once, here, rather than implied by an asterisk: the LLM
               figure above is not included, and the total below is a floor. */}
           Excludes LLM, which is the panel above.
@@ -66,9 +66,9 @@ const ATTRIBUTION: Record<
 > = {
   // Not a status colour: this is *confidence*, a different axis, so direct
   // takes the plain foreground and only the weakest class is tinted.
-  direct: { label: "Measured", icon: Target, tone: "muted" },
-  apportioned: { label: "Apportioned", icon: Divide, tone: "info" },
-  unmeasured: { label: "Not measured", icon: CircleHelp, tone: "muted" }
+  direct: { label: "Measured", icon: TargetIcon, tone: "muted" },
+  apportioned: { label: "Apportioned", icon: DivideIcon, tone: "info" },
+  unmeasured: { label: "Not measured", icon: QuestionIcon, tone: "muted" }
 };
 
 const MeterRow = ({ meter }: { meter: Meter }) => {
@@ -84,7 +84,7 @@ const MeterRow = ({ meter }: { meter: Meter }) => {
         </span>
         <span
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px]",
+            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs",
             ADMIN_TONE[a.tone].text,
             a.tone !== "muted" && ADMIN_TONE[a.tone].bg
           )}
@@ -100,9 +100,7 @@ const MeterRow = ({ meter }: { meter: Meter }) => {
           {usd(meter.cost_usd)}
         </span>
       </div>
-      {meter.note ? (
-        <p className='max-w-3xl text-[11px] text-muted-foreground'>{meter.note}</p>
-      ) : null}
+      {meter.note ? <p className='max-w-3xl text-2xs text-muted-foreground'>{meter.note}</p> : null}
     </div>
   );
 };
@@ -118,7 +116,7 @@ const BasisFooter = ({ resources }: { resources: OrgResources }) => {
   const b = resources.basis;
   return (
     <div
-      className='flex flex-wrap gap-x-5 gap-y-1 border-border/60 border-t bg-muted/20 px-4 py-2.5 text-[10px] text-muted-foreground'
+      className='flex flex-wrap gap-x-5 gap-y-1 border-border/60 border-t bg-muted/20 px-4 py-2.5 text-3xs text-muted-foreground'
       data-testid='admin-observability-resources-basis'
     >
       <span>Storage ${b.storage_usd_per_gb_month}/GiB-month (S3 list)</span>

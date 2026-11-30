@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { ThreadRow } from "@/components/ThreadRow";
 import { Input } from "@/components/ui/shadcn/input";
@@ -69,20 +69,20 @@ export function ThreadHistory({
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       {showLabel && (
-        <p className='font-medium text-muted-foreground/70 text-xs uppercase tracking-wide'>
+        <p className='font-semibold text-muted-foreground/70 text-xs uppercase tracking-eyebrow'>
           Recent threads
         </p>
       )}
 
       <div className='relative'>
-        <Search className='absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground' />
+        <MagnifyingGlassIcon className='absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground' />
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder='Search threads…'
           aria-label='Search threads'
           data-testid='thread-history-search'
-          className='h-9 pr-8 pl-8 text-base md:text-sm'
+          className='h-9 pr-8 pl-8 text-base md:text-md'
         />
         {query && (
           <button
@@ -91,7 +91,7 @@ export function ThreadHistory({
             aria-label='Clear search'
             className='absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground'
           >
-            <X className='size-3.5' />
+            <XIcon className='size-3.5' />
           </button>
         )}
       </div>
@@ -123,7 +123,7 @@ export function ThreadHistory({
           type='button'
           onClick={() => setLimit((l) => Math.min(l + STEP, MAX))}
           data-testid='thread-history-show-more'
-          className='mt-0.5 w-full rounded px-1 py-1.5 text-center font-medium text-muted-foreground/70 text-xs uppercase tracking-wide hover:text-foreground'
+          className='mt-0.5 w-full rounded px-1 py-1.5 text-center font-semibold text-muted-foreground/70 text-xs uppercase tracking-eyebrow hover:text-foreground'
         >
           Show more
         </button>

@@ -7,7 +7,7 @@ export default function GuardrailList({ def }: { def: SafeDefinition }) {
   const sub = def.substitution_check;
   const guardrails = def.guardrails ?? [];
   const d = def.design ?? {};
-  const muted = "text-muted-foreground text-sm";
+  const muted = "text-muted-foreground text-md";
   return (
     <>
       <Block id='quality' title='Quality floors'>
@@ -29,7 +29,7 @@ export default function GuardrailList({ def }: { def: SafeDefinition }) {
       </Block>
       <Block id='substitution_check' title='Substitution check'>
         {sub?.sibling ? (
-          <p className='text-sm'>
+          <p className='text-md'>
             Watches {measureLabel(sub.sibling)} <Chip>{sub.sibling}</Chip>
             {sub.filter?.length ? `, ${filterText(sub.filter)},` : ""} for cannibalisation of the
             outcome.
@@ -42,7 +42,7 @@ export default function GuardrailList({ def }: { def: SafeDefinition }) {
         {guardrails.length === 0 ? (
           <p className={muted}>No guardrails registered.</p>
         ) : (
-          <ul className='space-y-1 text-sm'>
+          <ul className='space-y-1 text-md'>
             {guardrails.map((g) => (
               <li key={JSON.stringify(g.criteria)}>
                 {guardrailText(g, def.outcome ?? undefined)}{" "}

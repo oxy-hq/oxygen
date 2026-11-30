@@ -42,7 +42,7 @@ const LogRow: React.FC<Props> = ({ log }) => {
         </TableCell>
         <TableCell
           data-label='Query'
-          className='max-w-[300px] truncate font-mono text-sm max-md:max-w-none max-md:whitespace-pre-wrap max-md:break-words'
+          className='max-w-[300px] truncate font-mono text-md max-md:max-w-none max-md:whitespace-pre-wrap max-md:break-words'
         >
           {getFirstQuery()}
         </TableCell>

@@ -20,7 +20,7 @@ const TableWrapper: React.FC<React.PropsWithChildren<{ plain?: boolean }>> = ({
       className={cn(
         "settings-table-wrapper w-full md:overflow-x-auto",
         // `plain` leaves the card off, for a table ruled by its own hairlines.
-        !plain && "rounded-lg border"
+        !plain && "rounded-lg border bg-card"
       )}
     >
       {children}

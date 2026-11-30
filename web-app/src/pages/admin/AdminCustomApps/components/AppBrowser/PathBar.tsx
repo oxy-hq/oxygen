@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 
 export interface PathSegment {
@@ -26,7 +26,7 @@ export const PathBar = ({ segments }: { segments: readonly PathSegment[] }) => (
   >
     {segments.map((segment, i) => (
       <span key={segment.label} className='flex shrink-0 items-center gap-1'>
-        {i > 0 && <ChevronRight className='size-3 shrink-0 opacity-50' aria-hidden />}
+        {i > 0 && <CaretRightIcon className='size-3 shrink-0 opacity-50' aria-hidden />}
         {segment.to ? (
           <Link to={segment.to} className='hover:text-foreground hover:underline'>
             {segment.label}

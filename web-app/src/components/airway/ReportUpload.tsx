@@ -24,7 +24,14 @@
  * importer uses.
  */
 
-import { AlertTriangle, CheckCircle2, FileUp, Loader2, UploadCloud, X } from "lucide-react";
+import {
+  CheckCircleIcon,
+  CircleNotchIcon,
+  CloudArrowUpIcon,
+  FileArrowUpIcon,
+  WarningIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -318,7 +325,7 @@ const ReportUpload: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) => {
       <div
         className={cn(
           "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center",
-          dragging ? "border-primary bg-accent/40" : "border-border"
+          dragging ? "border-border-strong bg-row-hover" : "border-border"
         )}
         onDragOver={(e) => {
           e.preventDefault();
@@ -331,14 +338,14 @@ const ReportUpload: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) => {
           add(e.dataTransfer.files);
         }}
       >
-        <UploadCloud className='h-8 w-8 text-muted-foreground' />
-        <p className='text-sm'>Drop payment-details reports here</p>
+        <CloudArrowUpIcon className='h-8 w-8 text-muted-foreground' />
+        <p className='text-md'>Drop payment-details reports here</p>
         <p className='text-muted-foreground text-xs'>
           CSV only. Each report is validated before it lands — a renamed column is refused here
           rather than failing a run later.
         </p>
         <Button variant='outline' size='sm' onClick={() => inputRef.current?.click()}>
-          <FileUp className='mr-2 h-4 w-4' />
+          <FileArrowUpIcon className='mr-2 h-4 w-4' />
           Choose files
         </Button>
         <input
@@ -396,7 +403,7 @@ const ReportUpload: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) => {
             checked={runAfter}
             onCheckedChange={(v) => setRunAfter(v === true)}
           />
-          <Label htmlFor='run-after' className='font-normal text-sm'>
+          <Label htmlFor='run-after' className='font-normal text-md'>
             Run the pipeline after uploading
           </Label>
         </div>
@@ -406,7 +413,7 @@ const ReportUpload: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) => {
           disabled={busy || periodInvalid || pending.length === 0}
           onClick={upload}
         >
-          {busy && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+          {busy && <CircleNotchIcon className='mr-2 h-4 w-4 animate-spin' />}
           Upload {pending.length > 0 ? `${pending.length} file(s)` : ""}
         </Button>
       </div>
@@ -414,12 +421,16 @@ const ReportUpload: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) => {
       {items.length > 0 && (
         <ul className='flex flex-col gap-2'>
           {items.map((item) => (
-            <li key={item.id} className='flex items-start gap-3 rounded-md border p-3 text-sm'>
+            <li key={item.id} className='flex items-start gap-3 rounded-md border p-3 text-md'>
               <span className='mt-0.5'>
-                {item.status === "uploading" && <Loader2 className='h-4 w-4 animate-spin' />}
-                {item.status === "done" && <CheckCircle2 className='h-4 w-4 text-success' />}
-                {item.status === "failed" && <AlertTriangle className='h-4 w-4 text-destructive' />}
-                {item.status === "pending" && <FileUp className='h-4 w-4 text-muted-foreground' />}
+                {item.status === "uploading" && (
+                  <CircleNotchIcon className='h-4 w-4 animate-spin' />
+                )}
+                {item.status === "done" && <CheckCircleIcon className='h-4 w-4 text-success' />}
+                {item.status === "failed" && <WarningIcon className='h-4 w-4 text-destructive' />}
+                {item.status === "pending" && (
+                  <FileArrowUpIcon className='h-4 w-4 text-muted-foreground' />
+                )}
               </span>
               <div className='min-w-0 flex-1'>
                 <p className='truncate font-medium'>{item.file.name}</p>
@@ -442,7 +453,7 @@ const ReportUpload: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) => {
                   className='h-6 w-6'
                   onClick={() => setItems((prev) => prev.filter((it) => it.id !== item.id))}
                 >
-                  <X className='h-3 w-3' />
+                  <XIcon className='h-3 w-3' />
                 </Button>
               )}
             </li>

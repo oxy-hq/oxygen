@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Copy } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { OpportunityInstance, SegmentOpportunity } from "@/types/metricTree";
@@ -84,7 +84,7 @@ export function SizedSegmentRow({
             data-testid={`wm-opp-drill-toggle-${seg.segment}`}
             className='shrink-0 text-muted-foreground transition-colors hover:text-foreground'
           >
-            {drillOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+            {drillOpen ? <CaretDownIcon size={11} /> : <CaretRightIcon size={11} />}
           </button>
         )}
         <span className='min-w-0 flex-1 truncate text-foreground'>
@@ -93,7 +93,7 @@ export function SizedSegmentRow({
         {drill.drillEnabled && isTopPick && <MetaBadge tooltip={TOP_PICK_HELP}>top pick</MetaBadge>}
         <span className='flex shrink-0 items-center gap-1.5'>
           <span className='text-info'>{formatDelta(seg.upside)}</span>
-          {pct && <span className='text-[9.5px] text-muted-foreground'>{pct}</span>}
+          {pct && <span className='text-3xs text-muted-foreground'>{pct}</span>}
           <button
             type='button'
             title='Copy a question to investigate this segment'
@@ -115,7 +115,7 @@ export function SizedSegmentRow({
             }
             className='shrink-0 text-muted-foreground transition-colors hover:text-foreground'
           >
-            <Copy size={11} />
+            <CopyIcon size={11} />
           </button>
         </span>
       </div>
@@ -124,7 +124,7 @@ export function SizedSegmentRow({
           volume is a count of them, and their product is the upside above. Left
           as "rate 533.9 vs 801.6 · 189 rows" it was three unlabelled numbers
           that happened to multiply out to a figure nobody could reconstruct. */}
-      <div className='flex justify-between pl-2 font-mono text-[9.5px] text-muted-foreground'>
+      <div className='flex justify-between pl-2 font-mono text-3xs text-muted-foreground'>
         <span>
           {formatCompact(seg.current_value)} → {formatCompact(seg.benchmark)} per {unit.one}
         </span>

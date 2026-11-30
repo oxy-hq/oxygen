@@ -1,4 +1,9 @@
-import { Loader2, RotateCcw, Trash2, X } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon,
+  CircleNotchIcon,
+  TrashIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 
 /**
@@ -31,7 +36,7 @@ export const BulkActionBar = ({
         onClick={onClear}
         className='h-7 gap-1 px-2 text-muted-foreground'
       >
-        <X className='size-3.5' />
+        <XIcon className='size-3.5' />
         Clear
       </Button>
       <Button
@@ -42,9 +47,9 @@ export const BulkActionBar = ({
         className='h-7 gap-1.5'
       >
         {isReenqueueing ? (
-          <Loader2 className='size-3.5 animate-spin' />
+          <CircleNotchIcon className='size-3.5 animate-spin' />
         ) : (
-          <RotateCcw className='size-3.5' />
+          <ArrowCounterClockwiseIcon className='size-3.5' />
         )}
         Re-enqueue
       </Button>
@@ -56,9 +61,9 @@ export const BulkActionBar = ({
         className='h-7 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive'
       >
         {isDeleting ? (
-          <Loader2 className='size-3.5 animate-spin' />
+          <CircleNotchIcon className='size-3.5 animate-spin' />
         ) : (
-          <Trash2 className='size-3.5' />
+          <TrashIcon className='size-3.5' />
         )}
         Delete
       </Button>

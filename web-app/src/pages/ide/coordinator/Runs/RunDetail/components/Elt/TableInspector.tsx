@@ -1,4 +1,4 @@
-import { AlertTriangle, GitCommit, Table as TableIcon } from "lucide-react";
+import { GitCommitIcon, TableIcon, WarningIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import type { EltTableNode, PhaseSpan, SchemaChange } from "./model";
@@ -40,16 +40,16 @@ export const EltTableInspector: React.FC<{
   return (
     <div className='space-y-3 p-4'>
       <div className='flex items-center gap-2'>
-        <TableIcon className='h-4 w-4 text-primary' />
-        <span className='truncate font-mono font-semibold text-sm'>{table.name}</span>
-        <span className='ml-auto text-muted-foreground text-xs uppercase tracking-wide'>
+        <TableIcon className='h-4 w-4 text-foreground' />
+        <span className='truncate font-mono font-semibold text-md'>{table.name}</span>
+        <span className='font-semibold ml-auto text-muted-foreground text-xs uppercase tracking-eyebrow'>
           {table.status}
         </span>
       </div>
 
       {table.error && (
         <div className='flex items-start gap-2 border border-destructive/40 bg-destructive/5 p-2 text-destructive text-xs'>
-          <AlertTriangle className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+          <WarningIcon className='mt-0.5 h-3.5 w-3.5 shrink-0' />
           <span className='break-words'>{table.error}</span>
         </div>
       )}
@@ -60,7 +60,7 @@ export const EltTableInspector: React.FC<{
 
       {table.childTables.length > 0 && (
         <div>
-          <p className='mb-1 text-muted-foreground text-xs uppercase tracking-wide'>
+          <p className='font-semibold mb-1 text-muted-foreground text-xs uppercase tracking-eyebrow'>
             child tables (normalize)
           </p>
           <ul className='space-y-0.5 border border-border bg-muted/20 p-2 text-xs'>
@@ -75,8 +75,8 @@ export const EltTableInspector: React.FC<{
 
       {myChanges.length > 0 && (
         <div>
-          <p className='mb-1 flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wide'>
-            <GitCommit className='h-3 w-3' />
+          <p className='font-semibold mb-1 flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-eyebrow'>
+            <GitCommitIcon className='h-3 w-3' />
             schema diff
           </p>
           <pre className='max-h-48 overflow-y-auto whitespace-pre-wrap break-words border border-border bg-muted/40 p-2 font-mono text-xs'>
@@ -124,16 +124,22 @@ const RowsFlow: React.FC<{ table: EltTableNode }> = ({ table }) => (
   </div>
 );
 
+/** A phase's wall-clock duration; "—" when the run carries no stamps for it. */
+const phaseTime = (phase: PhaseSpan): string => {
+  if (phase.completedAtMs === null) return "running…";
+  return phase.durationMs === null ? "—" : formatDur(phase.durationMs);
+};
+
 /** Per-phase duration list — explicit "extract: 1.2s · normalize: 0.4s ·
  *  load: 0.9s" so the slowest phase is one glance away. */
 const PhaseList: React.FC<{ table: EltTableNode }> = ({ table }) => {
   const rows: Array<{ label: string; phase: PhaseSpan | null; tone: string }> = [
     { label: "extract", phase: table.extract, tone: "text-status-info" },
-    { label: "normalize", phase: table.normalize, tone: "text-chart-2" },
+    { label: "normalize", phase: table.normalize, tone: "text-chart-cat-2" },
     {
       label: "load",
       phase: table.load,
-      tone: table.status === "failed" ? "text-destructive" : "text-status-success"
+      tone: table.status === "failed" ? "text-status-error" : "text-status-success"
     }
   ].filter((r) => r.phase);
 
@@ -141,21 +147,19 @@ const PhaseList: React.FC<{ table: EltTableNode }> = ({ table }) => {
 
   return (
     <div>
-      <p className='mb-1 text-muted-foreground text-xs uppercase tracking-wide'>phases</p>
+      <p className='font-semibold mb-1 text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        phases
+      </p>
       <ul className='space-y-1'>
         {rows.map((row) => {
           const phase = row.phase as PhaseSpan;
-          const durationMs =
-            phase.completedAtMs !== null ? phase.completedAtMs - phase.startedAtMs : null;
           return (
             <li
               key={row.label}
               className='flex items-center justify-between gap-2 text-xs tabular-nums'
             >
               <span className={cn("font-medium capitalize", row.tone)}>{row.label}</span>
-              <span className='text-muted-foreground'>
-                {durationMs !== null ? formatDur(durationMs) : "running…"}
-              </span>
+              <span className='text-muted-foreground'>{phaseTime(phase)}</span>
             </li>
           );
         })}

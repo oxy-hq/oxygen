@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Sheet,
   SheetContent,
@@ -29,13 +28,13 @@ export const EnvironmentDrawer = ({
   <Sheet open={!!env} onOpenChange={(open) => !open && onClose()}>
     <SheetContent
       side='right'
-      className={`${DESIGN_REFERENCE} flex w-full flex-col gap-0 p-0 sm:max-w-lg`}
+      className='flex w-full flex-col gap-0 p-0 sm:max-w-lg'
       data-testid='admin-app-env-drawer'
     >
       {env && (
         <>
           <SheetHeader className='border-b px-4 py-3'>
-            <SheetTitle className='font-mono text-sm'>{env.name}</SheetTitle>
+            <SheetTitle className='font-mono text-md'>{env.name}</SheetTitle>
             <SheetDescription className='text-xs'>
               {env.kind}
               {env.parent ? ` · from ${env.parent}` : ""}

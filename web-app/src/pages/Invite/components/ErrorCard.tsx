@@ -1,4 +1,4 @@
-import { XCircle } from "lucide-react";
+import { XCircleIcon } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -25,9 +25,9 @@ export function ErrorCard({ title, description, primaryAction }: ErrorCardProps)
       <Card className='w-full max-w-md'>
         <CardHeader className='text-center'>
           <div className='mb-4 flex justify-center'>
-            <XCircle className='h-12 w-12 text-destructive' />
+            <XCircleIcon className='h-12 w-12 text-destructive' />
           </div>
-          <CardTitle className='text-2xl'>{title}</CardTitle>
+          <CardTitle className='text-xl'>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className='flex flex-col gap-2'>

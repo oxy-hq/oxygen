@@ -646,6 +646,25 @@ describe("PricingPanel at a glance", () => {
     expect(testid("experiment-pricing-latest")).toHaveTextContent("17.50/unit-day");
   });
 
+  it.each([
+    ["pending", "Pricing…", "neutral"],
+    ["failed", "Failed", "danger"]
+  ] as const)(
+    "tones a %s latest pricing as a state, not an error, unless it failed",
+    (status, words, tone) => {
+      const latest = { id: "p", request_id: "r", created_at: "2026-09-30T01:00:00Z" };
+      const settled = { mde: null, mde_unit_day: null, refusal: null };
+      render(
+        <PricingPanel
+          summary={{ ...summary, latest_proposal: { ...latest, ...settled, status } }}
+        />
+      );
+
+      expect(testid("experiment-pricing-latest")).toHaveTextContent(words);
+      expect(testid("experiment-pricing-latest")).toHaveAttribute("data-tone", tone);
+    }
+  );
+
   it("keeps the explanation folded but on the page", () => {
     render(<PricingPanel summary={summary} />);
 

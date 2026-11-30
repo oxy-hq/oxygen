@@ -1,4 +1,4 @@
-import { AlertCircle } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { formatDuration } from "../../utils/index";
@@ -57,30 +57,34 @@ export function TraceSummaryStrip({
   return (
     // One ruled strip, not eight cards: the gap between cells is a hairline
     // of the border colour showing through, so the rules stay whole however
-    // the grid wraps.
-    <div className='grid grid-cols-2 gap-px overflow-hidden border bg-border sm:grid-cols-4 xl:grid-cols-8'>
-      <StatTile label='Spans' value={summary.spanCount} />
-      <StatTile
-        label='Errors'
-        value={summary.errorCount}
-        tone={hasErrors ? "error" : "default"}
-        icon={hasErrors ? <AlertCircle className='h-4 w-4' /> : undefined}
-      />
-      <StatTile label='LLM calls' value={summary.llmCallCount} />
-      <StatTile label='Tool calls' value={summary.toolCallCount} />
-      <StatTile label='Tokens' value={formatCompact(summary.totalTokens)} />
-      <StatTile
-        label='Est. cost'
-        value='—'
-        title='No model price map on the client — see the Cost & tokens table in Execution Analytics'
-      />
-      <StatTile label='Wall time' value={wall} />
-      <StatTile
-        label='Self / crit'
-        value={criticalPercent !== undefined ? criticalPercent : "—"}
-        unit={criticalPercent !== undefined ? "%" : undefined}
-        title='Share of wall time spent on the critical path'
-      />
+    // the grid wraps. Columns follow the strip's own width (a container query), not
+    // the window's: in the compare dialog two strips sit side by side, and eight
+    // window-wide columns cut every label to two letters.
+    <div className='@container'>
+      <div className='grid grid-cols-2 gap-px overflow-hidden border bg-border @md:grid-cols-4 @4xl:grid-cols-8'>
+        <StatTile label='Spans' value={summary.spanCount} />
+        <StatTile
+          label='Errors'
+          value={summary.errorCount}
+          tone={hasErrors ? "error" : "default"}
+          icon={hasErrors ? <WarningCircleIcon className='h-4 w-4' /> : undefined}
+        />
+        <StatTile label='LLM calls' value={summary.llmCallCount} />
+        <StatTile label='Tool calls' value={summary.toolCallCount} />
+        <StatTile label='Tokens' value={formatCompact(summary.totalTokens)} />
+        <StatTile
+          label='Est. cost'
+          value='—'
+          title='No model price map on the client — see the Cost & tokens table in Execution Analytics'
+        />
+        <StatTile label='Wall time' value={wall} />
+        <StatTile
+          label='Self / crit'
+          value={criticalPercent !== undefined ? criticalPercent : "—"}
+          unit={criticalPercent !== undefined ? "%" : undefined}
+          title='Share of wall time spent on the critical path'
+        />
+      </div>
     </div>
   );
 }

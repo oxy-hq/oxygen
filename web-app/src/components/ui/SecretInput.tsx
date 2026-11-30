@@ -1,4 +1,4 @@
-import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { CheckIcon, CopyIcon, EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { forwardRef, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
@@ -50,7 +50,11 @@ const SecretInput = forwardRef<HTMLInputElement, SecretInputProps>(
               onClick={handleCopy}
               title={copied ? "Copied!" : "Copy to clipboard"}
             >
-              {copied ? <Check className='h-3 w-3 text-success' /> : <Copy className='h-3 w-3' />}
+              {copied ? (
+                <CheckIcon className='h-3 w-3 text-success' />
+              ) : (
+                <CopyIcon className='h-3 w-3' />
+              )}
             </Button>
           )}
           <Button
@@ -61,7 +65,7 @@ const SecretInput = forwardRef<HTMLInputElement, SecretInputProps>(
             onClick={handleToggleVisibility}
             title={showSecret ? "Hide secret" : "Show secret"}
           >
-            {showSecret ? <EyeOff className='h-3 w-3' /> : <Eye className='h-3 w-3' />}
+            {showSecret ? <EyeSlashIcon className='h-3 w-3' /> : <EyeIcon className='h-3 w-3' />}
           </Button>
         </div>
       </div>

@@ -328,7 +328,7 @@ function LocationForm({
         />
         {externalIdError ? (
           <p
-            className='text-destructive text-sm'
+            className='text-destructive text-md'
             data-testid='settings-locations-external-id-error'
           >
             {externalIdError.message}
@@ -339,8 +339,8 @@ function LocationForm({
           </p>
         )}
       </div>
-      {note && <p className='text-muted-foreground text-sm'>{note}</p>}
-      {formError && <p className='text-destructive text-sm'>{formError}</p>}
+      {note && <p className='text-muted-foreground text-md'>{note}</p>}
+      {formError && <p className='text-destructive text-md'>{formError}</p>}
       <div className='flex justify-end gap-2'>
         <Button type='button' variant='outline' size='sm' onClick={onDone}>
           Cancel

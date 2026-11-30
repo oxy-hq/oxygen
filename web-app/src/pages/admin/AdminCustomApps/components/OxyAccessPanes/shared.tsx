@@ -1,6 +1,10 @@
-import { Check, type LucideIcon, ShieldCheck, Terminal } from "lucide-react";
+import {
+  CheckIcon,
+  type Icon as PhosphorIcon,
+  ShieldCheckIcon,
+  TerminalIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import {
@@ -37,8 +41,8 @@ export const AccessStrip = ({
     <AccessStat value={orgs} label={orgs === 1 ? "org" : "orgs"} />
     <AccessStat value={withAccess} label='locked out' />
     <AccessStat value={workspaces} label='workspaces' />
-    <span className='ml-auto flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground'>
-      <ShieldCheck className='size-3.5' /> Oxy access is the default
+    <span className='ml-auto flex items-center gap-1.5 font-mono text-2xs text-muted-foreground'>
+      <ShieldCheckIcon className='size-3.5' /> Oxy access is the default
     </span>
   </div>
 );
@@ -58,7 +62,7 @@ export const RowAction = ({
   onClick,
   disabled
 }: {
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   label: string;
   onClick: () => void;
   /** Disabled actions stay VISIBLE (with an explanatory tooltip) so an operator
@@ -78,9 +82,7 @@ export const RowAction = ({
         <Icon className='size-3.5' />
       </Button>
     </TooltipTrigger>
-    <TooltipContent className={DESIGN_REFERENCE} side='bottom'>
-      {label}
-    </TooltipContent>
+    <TooltipContent side='bottom'>{label}</TooltipContent>
   </Tooltip>
 );
 
@@ -108,10 +110,14 @@ export const CopyPublishAction = ({ workspaceId }: { workspaceId: string }) => {
           onClick={copy}
           aria-label='Copy publish command'
         >
-          {copied ? <Check className='size-3.5 text-primary' /> : <Terminal className='size-3.5' />}
+          {copied ? (
+            <CheckIcon className='size-3.5 text-primary' />
+          ) : (
+            <TerminalIcon className='size-3.5' />
+          )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side='bottom' className={`${DESIGN_REFERENCE} font-mono text-xs`}>
+      <TooltipContent side='bottom' className='font-mono text-xs'>
         {cmd}
       </TooltipContent>
     </Tooltip>
@@ -179,20 +185,15 @@ export const ListRow = ({
     onClick={onClick}
     aria-current={active}
     className={cn(
-      "group relative flex w-full items-center gap-2 border-border/50 border-b py-1.5 pr-2 pl-3 text-left transition-colors",
-      active ? "bg-primary/10" : "hover:bg-muted/50"
+      // Selected is the selected fill and full ink, as every list in the system: no
+      // leading bar.
+      "group relative flex w-full items-center gap-2 border-border-subtle border-b py-1.5 pr-2 pl-3 text-left transition-colors",
+      active ? "bg-row-selected text-foreground" : "hover:bg-row-hover"
     )}
   >
-    <span
-      aria-hidden
-      className={cn(
-        "absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary transition-opacity",
-        active ? "opacity-100" : "opacity-0"
-      )}
-    />
     <span className={cn("min-w-0 flex-1", muted && "opacity-55")}>
       <span className='block truncate font-medium text-xs'>{title}</span>
-      <span className='block truncate font-mono text-[11px] text-muted-foreground'>{subtitle}</span>
+      <span className='block truncate font-mono text-2xs text-muted-foreground'>{subtitle}</span>
     </span>
     {trailing}
   </button>
@@ -207,7 +208,7 @@ export const GrantsLoading = () => (
 export const EmptyHint = ({ title, body }: { title: string; body: string }) => (
   <div className='flex h-full flex-col items-center justify-center gap-3 bg-muted/20 px-6 text-center'>
     <div className='flex size-12 items-center justify-center rounded-full border bg-background'>
-      <ShieldCheck className='size-5 text-muted-foreground' />
+      <ShieldCheckIcon className='size-5 text-muted-foreground' />
     </div>
     <div>
       <p className='font-medium text-foreground text-xs'>{title}</p>

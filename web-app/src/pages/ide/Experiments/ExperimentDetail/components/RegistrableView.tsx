@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import ErrorAlert from "@/components/ui/ErrorAlert";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -107,7 +106,7 @@ export default function RegistrableView({ summary }: { summary: ExperimentListIt
         </div>
       </section>
       <Dialog open={open} onOpenChange={close}>
-        <DialogContent data-testid='experiment-register-dialog' className={DESIGN_REFERENCE}>
+        <DialogContent data-testid='experiment-register-dialog'>
           <DialogHeader>
             <DialogTitle>Register {summary.name}?</DialogTitle>
             <DialogDescription>

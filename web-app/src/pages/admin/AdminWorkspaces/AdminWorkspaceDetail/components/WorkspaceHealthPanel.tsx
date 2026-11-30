@@ -1,4 +1,10 @@
-import { AlertTriangle, CheckCircle2, CircleAlert, HeartPulse, RefreshCw } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  CheckCircleIcon,
+  HeartbeatIcon,
+  WarningCircleIcon,
+  WarningIcon
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useTriggerWorkspaceHealthEval } from "@/hooks/api/workspaceHealth/useTriggerWorkspaceHealthEval";
 import { useWorkspaceHealthEntry } from "@/hooks/api/workspaceHealth/useWorkspaceHealthEntry";
@@ -51,11 +57,11 @@ const HealthIcon = ({ status }: { status: WorkspaceHealthStatus }) => {
   const tone = ADMIN_TONE[workspaceHealthTone(status)].text;
   switch (status) {
     case "healthy":
-      return <CheckCircle2 className={`size-4 ${tone}`} />;
+      return <CheckCircleIcon className={`size-4 ${tone}`} />;
     case "degraded":
-      return <AlertTriangle className={`size-4 ${tone}`} />;
+      return <WarningIcon className={`size-4 ${tone}`} />;
     case "unhealthy":
-      return <CircleAlert className={`size-4 ${tone}`} />;
+      return <WarningCircleIcon className={`size-4 ${tone}`} />;
   }
 };
 
@@ -80,7 +86,9 @@ export default function WorkspaceHealthPanel({ workspaceId }: { workspaceId: str
             onClick={() => triggerEval.mutate({ workspaceId })}
             disabled={triggerEval.isPending}
           >
-            <RefreshCw className={triggerEval.isPending ? "size-3.5 animate-spin" : "size-3.5"} />
+            <ArrowsClockwiseIcon
+              className={triggerEval.isPending ? "size-3.5 animate-spin" : "size-3.5"}
+            />
             Run health check
           </Button>
         }
@@ -100,7 +108,7 @@ export default function WorkspaceHealthPanel({ workspaceId }: { workspaceId: str
         empty={
           <AdminEmptyState
             size='inline'
-            icon={HeartPulse}
+            icon={HeartbeatIcon}
             title='No health data'
             description='This workspace does not appear in the current health rollup.'
           />
@@ -178,7 +186,7 @@ export default function WorkspaceHealthPanel({ workspaceId }: { workspaceId: str
                     <dd>{health.signals ? airwayLabel(health.signals) : "—"}</dd>
                   </div>
                 </dl>
-                <p className='text-[11px] text-muted-foreground'>
+                <p className='text-2xs text-muted-foreground'>
                   Anomaly counts are informational — they do not affect the health status. Severity
                   measures how far a value sits past its seasonal band, so a campaign or a holiday
                   scores high while nothing is broken. Data-correctness failures surface under

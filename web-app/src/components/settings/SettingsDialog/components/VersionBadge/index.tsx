@@ -1,3 +1,4 @@
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/popover";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
@@ -69,7 +70,7 @@ function VersionBadgeBody({ showBuildDetails }: { showBuildDetails: boolean }) {
       </PopoverTrigger>
       <PopoverContent className='w-80' align='start'>
         <div className='space-y-2'>
-          <div className='font-semibold text-sm'>Build information</div>
+          <div className='font-semibold text-md'>Build information</div>
           <div className='space-y-1 text-xs'>
             <div className='flex justify-between'>
               <span className='text-muted-foreground'>Image:</span>
@@ -84,7 +85,7 @@ function VersionBadgeBody({ showBuildDetails }: { showBuildDetails: boolean }) {
                   href={versionInfo.build_info.commit_url}
                   target='_blank'
                   rel='noopener noreferrer'
-                  className='font-mono text-primary hover:underline'
+                  className='font-mono text-link hover:underline'
                 >
                   {versionInfo.build_info.git_commit_short}
                 </a>
@@ -106,9 +107,9 @@ function VersionBadgeBody({ showBuildDetails }: { showBuildDetails: boolean }) {
                   href={versionInfo.build_info.workflow_url}
                   target='_blank'
                   rel='noopener noreferrer'
-                  className='text-primary text-xs hover:underline'
+                  className='text-link text-xs hover:underline'
                 >
-                  View build workflow →
+                  View build workflow <ArrowRightIcon className='inline size-3' aria-hidden />
                 </a>
               </div>
             )}

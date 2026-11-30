@@ -1,4 +1,4 @@
-import { Eye, TriangleAlert } from "lucide-react";
+import { EyeIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { usePreviewPin } from "@/contexts/PreviewPinContext";
@@ -15,8 +15,8 @@ export function PreviewPending() {
 
   return (
     <div className='flex h-full w-full flex-col' data-testid='preview-pending'>
-      <div className='flex min-h-9 w-full items-center gap-3 bg-info px-3 py-1 text-info-foreground text-sm'>
-        <Eye className='size-4 shrink-0' aria-hidden />
+      <div className='flex min-h-9 w-full items-center gap-3 bg-info px-3 py-1 text-info-foreground text-md'>
+        <EyeIcon className='size-4 shrink-0' aria-hidden />
         <p className='min-w-0 flex-1 truncate'>
           <span className='font-semibold'>Preview · real data, read-only</span>
           {revisionId && <span className='ml-2 font-mono opacity-80'>{revisionId}</span>}
@@ -30,9 +30,9 @@ export function PreviewPending() {
       <div className='flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center'>
         {unavailable ? (
           <>
-            <TriangleAlert className='size-6 text-muted-foreground' aria-hidden />
-            <p className='font-medium text-sm'>This preview isn't available</p>
-            <p className='max-w-md text-muted-foreground text-sm'>
+            <WarningIcon className='size-6 text-muted-foreground' aria-hidden />
+            <p className='font-medium text-md'>This preview isn't available</p>
+            <p className='max-w-md text-muted-foreground text-md'>
               No preview in this workspace serves that revision. It may have been refreshed or
               deleted — open the branch again from Settings → Previews.
             </p>
@@ -40,7 +40,7 @@ export function PreviewPending() {
         ) : (
           <>
             <Spinner />
-            <p className='text-muted-foreground text-sm'>Opening preview…</p>
+            <p className='text-muted-foreground text-md'>Opening preview…</p>
           </>
         )}
       </div>

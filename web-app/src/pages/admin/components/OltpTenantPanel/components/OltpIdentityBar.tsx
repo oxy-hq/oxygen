@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { AdminStatusPill } from "@/pages/admin/components/AdminStatusPill";
 import type { OltpConnectionInfo } from "@/services/api/oltp";
 
@@ -44,7 +44,7 @@ export const OltpIdentityBar = ({ data }: { data: OltpConnectionInfo }) => {
           >
             {data.provider}
             {data.region ? `/${data.region}` : ""}
-            <ExternalLink className='h-3 w-3 shrink-0' aria-hidden />
+            <ArrowSquareOutIcon className='h-3 w-3 shrink-0' aria-hidden />
           </a>
         ) : (
           <span className='text-muted-foreground' title={data.project_name || undefined}>

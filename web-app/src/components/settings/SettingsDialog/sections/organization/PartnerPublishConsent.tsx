@@ -1,4 +1,4 @@
-import { Handshake } from "lucide-react";
+import { HandshakeIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { Switch } from "@/components/ui/shadcn/switch";
 import {
@@ -23,11 +23,11 @@ export default function PartnerPublishConsent({ orgId }: { orgId: string }) {
   const canManage = data?.can_manage ?? false;
 
   return (
-    <div className='flex items-start justify-between gap-4 rounded-lg border p-4'>
+    <div className='flex items-start justify-between gap-4 rounded-lg border bg-card p-4'>
       <div className='flex gap-3'>
-        <Handshake className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
+        <HandshakeIcon className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
         <div className='space-y-1'>
-          <p className='font-medium text-sm'>Partner app publishing</p>
+          <p className='font-medium text-md'>Partner app publishing</p>
           <p className='text-muted-foreground text-xs'>
             Allow a partner to publish apps into this organization. Off by default. Turning it off
             stops their next publish right away.

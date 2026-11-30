@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { CaretUpDownIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { OrgLogo } from "@/components/org/OrgLogo";
 import { Button } from "@/components/ui/shadcn/button";
@@ -48,7 +48,7 @@ export default function OrgSwitcher() {
         >
           <OrgLogo org={active} className='size-5' />
           <span className='flex-1 truncate text-left'>{active.name}</span>
-          <ChevronsUpDown className='size-3.5 shrink-0 text-muted-foreground' />
+          <CaretUpDownIcon className='size-3.5 shrink-0 text-muted-foreground' />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='min-w-52'>
@@ -69,7 +69,7 @@ export default function OrgSwitcher() {
           >
             <OrgLogo org={org} />
             <span className='flex-1 truncate'>{org.name}</span>
-            {org.id === active.id && <Check className='size-4 text-primary' />}
+            {org.id === active.id && <CheckIcon className='size-4 text-foreground' />}
           </DropdownMenuItem>
         ))}
         {canCreateOrgs && (
@@ -82,7 +82,7 @@ export default function OrgSwitcher() {
                 navigate(`${ROUTES.ADMIN.TENANTS}?type=orgs`);
               }}
             >
-              <Plus className='size-4' />
+              <PlusIcon className='size-4' />
               New organization
             </DropdownMenuItem>
           </>

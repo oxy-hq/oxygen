@@ -43,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The rail inside an app shows two letters for an app with no icon, as Oxygen's does.**
+  `OxyShell` drew the first letter of the app's name ("C" for Catering Orders) where Oxygen's
+  own rail and app cards draw the first letters of its first two words ("CO"). The rail and the
+  nav sheet now take `railMonogram` (`shell/railMonogram.ts`), the same rule as Oxygen's
+  `AppMark`. An app with an icon looks as before.
 - **`OxyAnswer` counts a SQL artifact's hidden rows from `rowCount`.** `artifacts[].results.rows`
   is a preview: a react run sends the first 10 rows of a result, with `rowCount` the full
   count. The "+N more rows" note counted the preview, so a 30-row result sent as 10 rows showed

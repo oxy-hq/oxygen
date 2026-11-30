@@ -1,14 +1,8 @@
-import { ArrowSquareOut, Clock, WarningCircle } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, ClockIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { AppMark } from "@/components/apps/AppMark";
 import { OxyMark } from "@/components/OxyMark";
-import {
-  DESIGN_REFERENCE,
-  focusRing,
-  iconInline,
-  textMd,
-  textSm
-} from "@/components/ui/reference/tokens";
+import { focusRing, iconInline, textMd, textSm } from "@/components/ui/reference/tokens";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { cn } from "@/libs/shadcn/utils";
 import type { InboxItem } from "@/types/notifications";
@@ -34,7 +28,7 @@ function SenderMark({ item, iconUrl }: { item: InboxItem; iconUrl?: string }) {
 function LevelMark({ item }: { item: InboxItem }) {
   const accent = item.level ? LEVEL_ACCENT[item.level] : undefined;
   if (!accent) return null;
-  const Icon = item.level === "critical" ? WarningCircle : Clock;
+  const Icon = item.level === "critical" ? WarningCircleIcon : ClockIcon;
   const tone = item.level === "critical" ? "text-status-error" : "text-status-warning";
   return (
     <>
@@ -187,10 +181,10 @@ export function NoticeRow({
                 focusRing
               )}
             >
-              <ArrowSquareOut aria-hidden className={iconInline} />
+              <ArrowSquareOutIcon aria-hidden className={iconInline} />
             </FollowLink>
           </TooltipTrigger>
-          <TooltipContent side='left' sideOffset={4} className={DESIGN_REFERENCE}>
+          <TooltipContent side='left' sideOffset={4}>
             Open in {name}
           </TooltipContent>
         </Tooltip>

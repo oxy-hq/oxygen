@@ -57,7 +57,7 @@ const Apps: React.FC<{ review: MintReview }> = ({ review }) => {
  * token will carry, each app and the lifetime. A value that can't be granted is marked in place.
  */
 const MintRequestSummary: React.FC<Props> = ({ ask, review }) => (
-  <dl className='mt-6 text-sm leading-5.5' data-testid='cli-auth-mint'>
+  <dl className='mt-6 text-md leading-5.5' data-testid='cli-auth-mint'>
     <Row label='Name'>
       <NameValue name={review.name} problem={review.problems.name} />
     </Row>

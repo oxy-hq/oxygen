@@ -1,4 +1,9 @@
-import { BarChart3, ChevronsRight, LucideActivity, Zap } from "lucide-react";
+import {
+  CaretDoubleRightIcon,
+  ChartBarIcon,
+  LightningIcon,
+  PulseIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
@@ -15,6 +20,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem
 } from "@/components/ui/shadcn/sidebar";
+import useSidebar from "@/components/ui/shadcn/sidebar-context";
 import ROUTES from "@/libs/utils/routes";
 import { SidebarHeader } from "@/pages/ide/components/SidebarHeader";
 import useCurrentOrg from "@/stores/useCurrentOrg";
@@ -39,7 +45,7 @@ const ObservabilitySidebar: React.FC<{
                 }
               >
                 <Link to={ROUTES.ORG(orgSlug).WORKSPACE().IDE.OBSERVABILITY.TRACES}>
-                  <Zap className='h-4 w-4' />
+                  <LightningIcon className='h-4 w-4' />
                   <span>Traces</span>
                 </Link>
               </SidebarMenuButton>
@@ -52,7 +58,7 @@ const ObservabilitySidebar: React.FC<{
                 }
               >
                 <Link to={ROUTES.ORG(orgSlug).WORKSPACE().IDE.OBSERVABILITY.METRICS}>
-                  <BarChart3 className='h-4 w-4' />
+                  <ChartBarIcon className='h-4 w-4' />
                   <span>Metrics</span>
                 </Link>
               </SidebarMenuButton>
@@ -66,7 +72,7 @@ const ObservabilitySidebar: React.FC<{
                 }
               >
                 <Link to={ROUTES.ORG(orgSlug).WORKSPACE().IDE.OBSERVABILITY.EXECUTION_ANALYTICS}>
-                  <LucideActivity className='h-4 w-4' />
+                  <PulseIcon className='h-4 w-4' />
                   <span>Execution Analytics</span>
                 </Link>
               </SidebarMenuButton>
@@ -79,7 +85,9 @@ const ObservabilitySidebar: React.FC<{
 };
 
 const ObservabilityLayout: React.FC = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // On a phone the section list starts folded: open, its 200px floor overlaps the page.
+  const { isMobile } = useSidebar();
+  const [sidebarOpen, setSidebarOpen] = useState(!isMobile);
 
   return (
     <ResizablePanelGroup direction='horizontal' className='flex-1'>
@@ -99,7 +107,7 @@ const ObservabilityLayout: React.FC = () => {
             tooltip={{ content: "Expand Sidebar", side: "right" }}
             className='h-8 w-8'
           >
-            <ChevronsRight className='h-4 w-4' />
+            <CaretDoubleRightIcon className='h-4 w-4' />
           </Button>
         </div>
       )}

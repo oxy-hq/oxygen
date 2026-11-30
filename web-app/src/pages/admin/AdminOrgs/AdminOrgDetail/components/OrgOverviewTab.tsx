@@ -1,4 +1,11 @@
-import { AlertTriangle, FileCheck, FolderOpen, Play, Users } from "lucide-react";
+import {
+  ArrowRightIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  PlayIcon,
+  UsersIcon,
+  WarningIcon
+} from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { useExplorerRuns } from "@/hooks/api/adminExplorer";
 import { useCompiles } from "@/hooks/api/compiles";
@@ -18,7 +25,16 @@ import { OrgCostCard } from "./OrgCostCard";
 import { RoleBadge, WorkspaceStatusPill } from "./StatusBadges";
 
 const RECENT_LIMIT = 6;
-const VIEW_ALL_CLASS = "font-medium text-[10px] uppercase tracking-[0.14em] hover:text-foreground";
+const VIEW_ALL_CLASS = "font-semibold text-xs uppercase tracking-eyebrow hover:text-foreground";
+
+/** A section's hop to its tab: the words, then the arrow icon (not a "→" glyph). */
+function ViewAll({ onClick }: { onClick: () => void }) {
+  return (
+    <button type='button' onClick={onClick} className={VIEW_ALL_CLASS}>
+      View all <ArrowRightIcon className='inline size-3' aria-hidden />
+    </button>
+  );
+}
 
 /**
  * The org-360 landing tab — the triage screen. Pulls together the small set of
@@ -53,28 +69,28 @@ export const OrgOverviewTab = ({
   const alerts: OrgAlert[] = [];
   if (failedWorkspaces > 0)
     alerts.push({
-      icon: FolderOpen,
+      icon: FolderOpenIcon,
       text: `${failedWorkspaces} workspace${failedWorkspaces === 1 ? "" : "s"} failed to clone or compile`,
       severity: "danger",
       onSelect: () => onSelectTab("workspaces")
     });
   if (failedCompiles > 0)
     alerts.push({
-      icon: FileCheck,
+      icon: FileTextIcon,
       text: `${failedCompiles} workspace${failedCompiles === 1 ? "" : "s"} have a failing current compile`,
       severity: "danger",
       onSelect: () => onSelectTab("compiles")
     });
   if (erroredRuns > 0)
     alerts.push({
-      icon: AlertTriangle,
+      icon: WarningIcon,
       text: `${erroredRuns} recent run${erroredRuns === 1 ? "" : "s"} errored`,
       severity: "danger",
       onSelect: () => onSelectTab("activity")
     });
   if (detail.member_count === 0)
     alerts.push({
-      icon: Users,
+      icon: UsersIcon,
       text: "Organization has no members",
       severity: "warn",
       onSelect: () => onSelectTab("members")
@@ -86,17 +102,7 @@ export const OrgOverviewTab = ({
 
       <div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
         <section className='space-y-3'>
-          <AdminSectionLabel
-            trailing={
-              <button
-                type='button'
-                onClick={() => onSelectTab("activity")}
-                className={VIEW_ALL_CLASS}
-              >
-                View all →
-              </button>
-            }
-          >
+          <AdminSectionLabel trailing={<ViewAll onClick={() => onSelectTab("activity")} />}>
             Recent activity
           </AdminSectionLabel>
           {/* The failed state used to fall through to "No runs yet" — a triage screen
@@ -109,7 +115,7 @@ export const OrgOverviewTab = ({
             empty={
               <AdminEmptyState
                 size='inline'
-                icon={Play}
+                icon={PlayIcon}
                 title='No runs yet'
                 description='Agent runs for this organization appear here.'
               />
@@ -129,13 +135,7 @@ export const OrgOverviewTab = ({
           <AdminSectionLabel
             trailing={
               detail.workspaces.length > 4 ? (
-                <button
-                  type='button'
-                  onClick={() => onSelectTab("workspaces")}
-                  className={VIEW_ALL_CLASS}
-                >
-                  View all →
-                </button>
+                <ViewAll onClick={() => onSelectTab("workspaces")} />
               ) : null
             }
           >
@@ -144,7 +144,7 @@ export const OrgOverviewTab = ({
           {detail.workspaces.length === 0 ? (
             <AdminEmptyState
               size='inline'
-              icon={FolderOpen}
+              icon={FolderOpenIcon}
               title='No workspaces yet'
               description='Workspaces appear here when members import a repository.'
             />
@@ -154,7 +154,7 @@ export const OrgOverviewTab = ({
                 <AdminLinkedRow
                   key={w.id}
                   to={ROUTES.ADMIN.WORKSPACE_DETAIL(w.id)}
-                  icon={FolderOpen}
+                  icon={FolderOpenIcon}
                   primary={w.name}
                   secondary={`Created ${new Date(w.created_at).toLocaleDateString()}`}
                   meta={<WorkspaceStatusPill status={w.status} />}
@@ -169,15 +169,7 @@ export const OrgOverviewTab = ({
         <section className='space-y-3'>
           <AdminSectionLabel
             trailing={
-              detail.owners.length > 4 ? (
-                <button
-                  type='button'
-                  onClick={() => onSelectTab("members")}
-                  className={VIEW_ALL_CLASS}
-                >
-                  View all →
-                </button>
-              ) : null
+              detail.owners.length > 4 ? <ViewAll onClick={() => onSelectTab("members")} /> : null
             }
           >
             Top members
@@ -185,7 +177,7 @@ export const OrgOverviewTab = ({
           {detail.owners.length === 0 ? (
             <AdminEmptyState
               size='inline'
-              icon={Users}
+              icon={UsersIcon}
               title='No members yet'
               description='Add members via the organization settings page.'
             />
@@ -195,7 +187,7 @@ export const OrgOverviewTab = ({
                 <AdminLinkedRow
                   key={m.user_id}
                   to={ROUTES.ADMIN.USER_DETAIL(m.user_id)}
-                  icon={Users}
+                  icon={UsersIcon}
                   primary={m.name || m.email}
                   secondary={m.email}
                   meta={<RoleBadge role={m.role} />}

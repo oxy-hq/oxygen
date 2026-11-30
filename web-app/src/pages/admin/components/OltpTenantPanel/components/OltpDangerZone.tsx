@@ -1,4 +1,4 @@
-import { ChevronRight, Loader2, Trash2 } from "lucide-react";
+import { CaretRightIcon, CircleNotchIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -39,7 +39,7 @@ export const OltpDangerZone = ({
   return (
     <Collapsible open={open} onOpenChange={setOpen} data-testid='admin-org-oltp-danger-zone'>
       <CollapsibleTrigger className='flex items-center gap-1 text-muted-foreground text-xs transition-colors hover:text-destructive'>
-        <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+        <CaretRightIcon className={cn("size-3 transition-transform", open && "rotate-90")} />
         Deprovision this database
       </CollapsibleTrigger>
       <CollapsibleContent className='pt-2'>
@@ -70,9 +70,9 @@ export const OltpDangerZone = ({
               data-testid='admin-org-oltp-deprovision'
             >
               {deprovision.isPending ? (
-                <Loader2 className='size-3 animate-spin' />
+                <CircleNotchIcon className='size-3 animate-spin' />
               ) : (
-                <Trash2 className='size-3' />
+                <TrashIcon className='size-3' />
               )}
               Deprovision
             </Button>

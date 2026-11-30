@@ -1,11 +1,16 @@
-import { ArrowUpCircle, Edit3, FileText, Trash2, X } from "lucide-react";
+import {
+  ArrowCircleUpIcon,
+  FileTextIcon,
+  PencilSimpleLineIcon,
+  TrashIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import TableContentWrapper from "@/components/settings/components/TableContentWrapper";
 import TableWrapper from "@/components/settings/components/TableWrapper";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -322,7 +327,7 @@ const EdgeBoxesTable: React.FC = () => {
         <div className='ml-auto flex items-center gap-2'>
           <Label
             htmlFor='cost-range'
-            className='text-muted-foreground text-xs uppercase tracking-wide'
+            className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'
           >
             Cost
           </Label>
@@ -330,7 +335,7 @@ const EdgeBoxesTable: React.FC = () => {
             <SelectTrigger id='cost-range' className='h-8 w-24 text-xs'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               <SelectItem value='24h'>24h</SelectItem>
               <SelectItem value='7d'>7d</SelectItem>
               <SelectItem value='30d'>30d</SelectItem>
@@ -346,10 +351,10 @@ const EdgeBoxesTable: React.FC = () => {
           the action discoverable without cluttering each row with
           duplicate buttons. */}
       {selectedBoxes.length > 0 && (
-        <div className='flex items-center justify-between gap-3 border border-primary/40 bg-primary/5 p-2'>
+        <div className='flex items-center justify-between gap-3 border border-border-strong bg-row-selected p-2'>
           <div className='flex items-center gap-2'>
             <Checkbox checked aria-label='Selection indicator' />
-            <span className='text-sm'>
+            <span className='text-md'>
               {selectedBoxes.length} {selectedBoxes.length === 1 ? "box" : "boxes"} selected
               {selectedSiteName && (
                 <span className='text-muted-foreground'> in {selectedSiteName}</span>
@@ -358,7 +363,7 @@ const EdgeBoxesTable: React.FC = () => {
           </div>
           <div className='flex items-center gap-2'>
             <Button size='sm' onClick={openBulkDialog}>
-              <ArrowUpCircle className='mr-1.5 h-4 w-4' />
+              <ArrowCircleUpIcon className='mr-1.5 h-4 w-4' />
               Set target on {selectedBoxes.length}
             </Button>
             <Button
@@ -367,7 +372,7 @@ const EdgeBoxesTable: React.FC = () => {
               onClick={() => setBulkRetireOpen(true)}
               disabled={removeMember.isPending}
             >
-              <Trash2 className='mr-1.5 h-4 w-4' />
+              <TrashIcon className='mr-1.5 h-4 w-4' />
               Retire {selectedBoxes.length}
             </Button>
             <Button
@@ -376,7 +381,7 @@ const EdgeBoxesTable: React.FC = () => {
               aria-label='Clear selection'
               onClick={() => setSelectedIds(new Set())}
             >
-              <X className='h-4 w-4' />
+              <XIcon className='h-4 w-4' />
             </Button>
           </div>
         </div>
@@ -430,7 +435,7 @@ const EdgeBoxesTable: React.FC = () => {
                   <TableRow
                     key={eb.id}
                     data-state={checked ? "selected" : undefined}
-                    className={isNew ? "bg-primary/5 hover:bg-primary/10" : undefined}
+                    className={isNew ? "bg-status-info-bg/50 hover:bg-status-info-bg" : undefined}
                   >
                     <TableCell>
                       <Checkbox
@@ -450,8 +455,8 @@ const EdgeBoxesTable: React.FC = () => {
                           </Link>
                           {isNew && (
                             <Badge
-                              variant='outline'
-                              className='border-primary/40 bg-primary/10 text-[10px] text-primary'
+                              variant='info'
+                              className='text-3xs'
                               title={`Registered ${new Date(eb.registered_at).toLocaleString()}`}
                             >
                               new
@@ -461,7 +466,7 @@ const EdgeBoxesTable: React.FC = () => {
                         <span className='text-muted-foreground text-xs'>{eb.image_tag}</span>
                         {eb.edge_compatibility_json?.edge_version && (
                           <span
-                            className='font-mono text-[10px] text-muted-foreground'
+                            className='font-mono text-3xs text-muted-foreground'
                             title={
                               eb.edge_compatibility_json.built_at
                                 ? `built ${eb.edge_compatibility_json.built_at}`
@@ -476,7 +481,7 @@ const EdgeBoxesTable: React.FC = () => {
                           if (!claim || claim.claim_status === "legacy") return null;
                           return (
                             <span
-                              className='font-mono text-[10px] text-muted-foreground'
+                              className='font-mono text-3xs text-muted-foreground'
                               title={`Device ${claim.device_id ?? ""}`}
                             >
                               {claim.claim_status === "claimed"
@@ -494,7 +499,7 @@ const EdgeBoxesTable: React.FC = () => {
                         {eb.incompatible_reason && (
                           <Badge
                             variant='outline'
-                            className='gap-1 border-dot-warning/40 bg-dot-warning/10 text-[10px] text-status-warning'
+                            className='gap-1 border-dot-warning/40 bg-dot-warning/10 text-3xs text-status-warning'
                             title={eb.incompatible_reason}
                           >
                             needs upgrade
@@ -540,7 +545,7 @@ const EdgeBoxesTable: React.FC = () => {
                           </code>
                           {updatePending && (
                             <Badge variant='outline' className='mt-0.5 gap-1 self-start'>
-                              <ArrowUpCircle className='h-3 w-3' />→ {eb.target_image_tag}
+                              <ArrowCircleUpIcon className='size-3' /> to {eb.target_image_tag}
                             </Badge>
                           )}
                           {eb.last_update_result && (
@@ -551,7 +556,7 @@ const EdgeBoxesTable: React.FC = () => {
                         </div>
                         <Button asChild size='icon' variant='ghost' aria-label='View logs'>
                           <Link to={boxHref(eb.id)}>
-                            <FileText className='h-4 w-4' />
+                            <FileTextIcon className='h-4 w-4' />
                           </Link>
                         </Button>
                         <Button
@@ -560,7 +565,7 @@ const EdgeBoxesTable: React.FC = () => {
                           aria-label='Set target image'
                           onClick={() => openSingleDialog(eb)}
                         >
-                          <Edit3 className='h-4 w-4' />
+                          <PencilSimpleLineIcon className='h-4 w-4' />
                         </Button>
                         <Button
                           size='icon'
@@ -576,7 +581,7 @@ const EdgeBoxesTable: React.FC = () => {
                             });
                           }}
                         >
-                          <Trash2 className='h-4 w-4' />
+                          <TrashIcon className='h-4 w-4' />
                         </Button>
                       </div>
                     </TableCell>
@@ -610,7 +615,7 @@ const EdgeBoxesTable: React.FC = () => {
           if (!open) setBulkRetireOpen(false);
         }}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               Retire {selectedBoxes.length} {selectedBoxes.length === 1 ? "edge box" : "edge boxes"}
@@ -655,7 +660,7 @@ const EdgeBoxesTable: React.FC = () => {
           if (!open) setRemoveTarget(null);
         }}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {removeTarget?.label ?? "device"}?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -712,8 +717,8 @@ const PendingDevicesCard: React.FC<{
   members: FleetMemberRow[];
   onRemove: (member: FleetMemberRow) => void;
 }> = ({ members, onRemove }) => (
-  <div className='flex flex-col gap-2 border border-primary/40 bg-primary/5 p-3'>
-    <span className='font-medium text-primary text-sm'>
+  <div className='flex flex-col gap-2 border border-status-info-line bg-status-info-bg p-3'>
+    <span className='font-medium text-md text-status-info'>
       {members.length} {members.length === 1 ? "device" : "devices"} waiting to bootstrap
     </span>
     <span className='text-muted-foreground text-xs'>
@@ -741,7 +746,7 @@ const PendingDevicesCard: React.FC<{
             className='ml-auto h-6 w-6'
             onClick={() => onRemove(m)}
           >
-            <Trash2 className='h-3.5 w-3.5' />
+            <TrashIcon className='h-3.5 w-3.5' />
           </Button>
         </div>
       ))}

@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { Input } from "@/components/ui/shadcn/input";
 import { FormField } from "../../../shared/FormField";
 import {
@@ -51,7 +51,7 @@ export function EnvironmentField({
           role='status'
           data-testid='api-access-policy-environment-warning'
         >
-          <TriangleAlert className='mt-0.5 size-3.5 shrink-0 text-warning' aria-hidden />
+          <WarningIcon className='mt-0.5 size-3.5 shrink-0 text-warning' aria-hidden />
           <p className='leading-relaxed'>{ENVIRONMENT_UNPROTECTED_WARNING}</p>
         </div>
       )}

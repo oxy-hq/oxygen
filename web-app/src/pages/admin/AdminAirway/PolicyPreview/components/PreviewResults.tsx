@@ -1,4 +1,4 @@
-import { AlertTriangle, HelpCircle, Info } from "lucide-react";
+import { InfoIcon, QuestionIcon, WarningIcon } from "@phosphor-icons/react";
 import type { AirwayPolicyPreviewResponse } from "@/services/api/airwayConfig";
 import { splitPipelineRef } from "../../utils";
 import { VerdictGroup } from "./VerdictGroup";
@@ -82,7 +82,7 @@ export function PreviewResults({
           className='flex gap-2 border border-status-warning-text/40 bg-status-warning-bg px-3 py-2 text-status-warning-text text-xs'
           data-testid={`admin-airway-not-fixable-banner-${sourceKind}`}
         >
-          <AlertTriangle className='mt-0.5 size-3.5 shrink-0' />
+          <WarningIcon className='mt-0.5 size-3.5 shrink-0' />
           <p>
             These name a contract the <span className='font-medium'>{sourceKind}</span> connector
             declares for a resource it does not expose — a typo in connector source, which no
@@ -134,7 +134,7 @@ export function PreviewResults({
           className='flex gap-2 border border-border/60 px-2.5 py-1.5 text-muted-foreground text-xs'
           data-testid={`admin-airway-out-of-scope-${sourceKind}`}
         >
-          <Info className='mt-0.5 size-3.5 shrink-0' />
+          <InfoIcon className='mt-0.5 size-3.5 shrink-0' />
           <span>{outOfScopeNote}</span>
         </p>
       )}
@@ -171,8 +171,8 @@ export function PreviewResults({
           believing coverage was complete. */}
       {data.unevaluated.length > 0 && (
         <div data-testid={`admin-airway-unevaluated-${sourceKind}`}>
-          <div className='mb-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
-            <HelpCircle className='size-3' /> Unevaluated ({data.unevaluated.length})
+          <div className='font-semibold mb-1.5 flex items-center gap-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
+            <QuestionIcon className='size-3' /> Unevaluated ({data.unevaluated.length})
           </div>
           <p className='mb-1.5 text-muted-foreground text-xs'>
             Connector could not be built for these pipelines — not scored either way.
@@ -185,7 +185,7 @@ export function PreviewResults({
                   <div className='font-mono'>{path}</div>
                   <div className='mt-0.5 flex items-center justify-between gap-2 text-muted-foreground'>
                     <span className='truncate'>{u.error}</span>
-                    <span className='shrink-0 font-mono text-[10px]'>{workspaceId}</span>
+                    <span className='shrink-0 font-mono text-3xs'>{workspaceId}</span>
                   </div>
                 </li>
               );

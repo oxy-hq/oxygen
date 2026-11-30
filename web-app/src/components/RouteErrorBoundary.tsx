@@ -1,5 +1,5 @@
+import { ArrowsClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
 import * as Sentry from "@sentry/react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -91,7 +91,7 @@ export function RouteErrorBoundary() {
     return (
       <div className='flex min-h-screen w-full flex-col items-center justify-center gap-3 bg-background p-6 text-center'>
         <Spinner className='size-6' />
-        <p className='text-muted-foreground text-sm'>Checking for updates…</p>
+        <p className='text-muted-foreground text-md'>Checking for updates…</p>
       </div>
     );
   }
@@ -99,10 +99,10 @@ export function RouteErrorBoundary() {
   if (verdict === "outdated") {
     return (
       <div className='flex min-h-screen w-full flex-col items-center justify-center gap-4 bg-background p-6 text-center'>
-        <RefreshCw className='h-10 w-10 text-primary' />
+        <ArrowsClockwiseIcon className='h-10 w-10 text-status-info' />
         <div className='space-y-1'>
           <h1 className='font-semibold text-lg'>A new version is available</h1>
-          <p className='max-w-md text-muted-foreground text-sm'>
+          <p className='max-w-md text-muted-foreground text-md'>
             Oxygen has been updated since this page was loaded. Reload to get the latest version.
           </p>
         </div>
@@ -125,10 +125,10 @@ export function RouteErrorBoundary() {
 
   return (
     <div className='flex min-h-screen w-full flex-col items-center justify-center gap-4 bg-background p-6 text-center'>
-      <AlertTriangle className='h-10 w-10 text-destructive' />
+      <WarningIcon className='h-10 w-10 text-destructive' />
       <div className='space-y-1'>
         <h1 className='font-semibold text-lg'>Something went wrong</h1>
-        <p className='max-w-md text-muted-foreground text-sm'>
+        <p className='max-w-md text-muted-foreground text-md'>
           This page hit an unexpected error. Your work is safe — reloading usually fixes it.
         </p>
       </div>

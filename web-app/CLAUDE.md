@@ -22,7 +22,7 @@ pnpm install             # install all dependencies
 - **Forms:** React Hook Form v7 + Zod v4
 - **Global State:** Zustand v5 (`web-app/src/stores`)
 - **Charts:** Echarts
-- **Icons:** Lucide React
+- **Icons:** Phosphor (`@phosphor-icons/react`, the `*Icon` names, regular weight; see "Design language")
 - **Toasts:** Sonner
 
 ## Common Commands
@@ -203,43 +203,49 @@ If you only need the project (outside the IDE), use `useCurrentProject()` from `
 ## Design language
 
 One visual language, the **reference design** (the SDK theme the reference app and every
-custom app are drawn in). It is applied as a *scope*, not globally:
-`styles/reference/theme.css` writes it on a `design-reference` class rather than `:root`,
-so inside such a subtree the shadcn tokens a component already reads (`--background`,
-`--card`, `--border`, `--muted-foreground`, `--radius`, …) resolve to the reference's
-values and every corner goes square — `bg-card`, `border` and `text-muted-foreground` take
-the new look with no rewrite. `components/ui/reference/tokens.ts` holds the class recipes
-(`card`, `tile`, `eyebrow`, `note`, `btnCompact*`, `segment*`, `sectionLink*`, `focusRing`),
-named after the SDK's so a screen can be checked against the reference screen it copies.
+custom app are drawn in; the `oxy-design-system` skill in oxy-hq/customer-tooling is its
+written rule). `styles/reference/theme.css` writes it on a `design-reference` class, and
+the whole app is inside that class: `<body>` carries it (`index.html`), so every portalled
+dialog, popover, dropdown, sheet, select and tooltip does too, and so does `#app-root`
+(`main.tsx`), which also carries `.dark` and so needs the scope beside it to outrank
+dark.css's `.dark` tokens. `main.test.tsx` fails if either loses it. **No component adds
+the class again** — there is nothing outside it to escape.
 
-**Who carries the class:** the shell (rail, top bar, notifications panel), the home, Oxygen
-Nexus (`pages/ide`), the admin console (`pages/admin`) and the partner console
-(`pages/partners`), each on one root. Two surfaces are routed outside their layout and carry
-it themselves: `AdminCustomApps/AppDossierWindow` and anything else mounted off `AdminLayout`.
+Inside the scope the shadcn tokens a component already reads (`--background`, `--card`,
+`--border`, `--muted-foreground`, `--radius`, …) resolve to the reference's values and every
+corner goes square, and the shared shadcn pieces (`components/ui/shadcn`) follow the SDK's
+`ui` recipes. `components/ui/reference/tokens.ts` holds the class recipes (`card`, `tile`,
+`eyebrow`, `note`, `btnCompact*`, `segment*`, `sectionLink*`, `focusRing`), named after the
+SDK's so a screen can be checked against the reference screen it copies.
 
-Three rules follow from the scoping, and the first is the one that bites:
+Colour goes through roles, never a palette literal:
 
-- **The reference's own roles have no value outside the subtree.** `field`, `row-hover`,
-  `row-selected`, `segment-*`, `btn-surface`, `dim-foreground`, `subtle-foreground`,
-  `disabled-foreground`, `inverse-foreground`, `border-subtle`, `field-border`,
-  `control-border`, `status-info` and every `dot-*` are declared only under
-  `.design-reference` (`status-success|warning|error|neutral` and `brand` are the exceptions,
-  which `light.css`/`dark.css` also define). A **shared** component that uses one renders it
-  uncoloured wherever it mounts outside a scope. So a shared component is either scoped
-  everywhere it mounts, or it stays on shadcn's tokens. This is why the partner console is
-  scoped at all: it is built from the admin kit.
-- **Portalled overlays carry the class themselves.** A dialog, popover, dropdown, sheet,
-  select, tooltip or command palette renders outside its subtree, so its *content* component
-  needs `className={cn(DESIGN_REFERENCE, …)}`. An overlay shared with an unscoped surface
-  takes a `reference` prop instead (`appAccess/AppAccessDialog`) — `AssumeRoleDialog` and
-  `OpenFactoryDialog` are shared this way and are deliberately left unscoped.
-- **Nexus and the two consoles take the palette, geometry, surfaces and controls — not the
-  type scale.** They are dense surfaces read all day, and `pages/admin/CLAUDE.md` fixes the
-  console's sizes. Use `text-ref-*` there only for page-level chrome.
+- **`primary` is ink, not a brand colour.** In the scope `--primary` is the SDK's near-black
+  (#18181b; #ededed in dark). There is no black chip and no black fill behind text: a
+  selected thing is `bg-row-selected` (a selected card adds `border-border-strong`), a
+  segmented toggle's selected segment `bg-segment-selected`; the one primary action is the
+  brand (`<Button>`'s default, `bg-brand`).
+- **A status is one family everywhere**, always with a word: `text-status-{tone}` (ink),
+  `bg-status-{tone}-bg` (tint), `border-status-{tone}-line` (edge), `bg-dot-{tone}` (a
+  dot), `bg-status-{tone}-series` (a chart mark, bar or meter), `<Badge variant='{tone}'>`
+  (a tag) — tones `success`, `warning`, `error`, `info`, `neutral`.
+- **Chart series that are not statuses** take `chart-cat-1…8` (no order) or `chart-seq-1…5`
+  (ordered), as Tailwind colours or `var(--chart-cat-N)`.
 
-Colour still means something: see `pages/admin/CLAUDE.md` for the console's rule that a
-status colour goes through `ADMIN_TONE` and that a label which merely informs stays in the
-foreground ink rather than borrowing a signal blue.
+**One type scale, the SDK's**, under Tailwind's names (`theme.css`): `text-3xs` 10px,
+`text-2xs` 11, `text-xs` 12, `text-sm` 13, `text-md` 14, `text-base` 16, `text-lg` 20,
+`text-xl` 24, `text-2xl` 36. A 14px row or control is `text-md`, not `text-sm`. No
+arbitrary sizes (`text-[10px]`); take the closest step. A section's small capitalised
+label is the eyebrow (`eyebrow` in `tokens.ts`), not a hand-tracked uppercase. Nexus and the
+consoles are dense and stay so: `pages/admin/CLAUDE.md` picks their steps from this scale.
+
+Colour still means something in the consoles: see `pages/admin/CLAUDE.md` for the
+console's rule that a status colour goes through `ADMIN_TONE` and that a label which merely
+informs stays in the foreground ink rather than borrowing a signal blue.
+
+Icons are Phosphor at regular (`IconContext` in `main.tsx`); import the `*Icon` names.
+`vite-plugins/phosphorWeights.ts` ships the regular weight only, so a glyph asked for in
+another weight draws nothing — add the weight there first (its test fails otherwise).
 
 ## Motion
 

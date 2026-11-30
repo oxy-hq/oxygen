@@ -1,4 +1,4 @@
-import { Database as DatabaseIcon, Plus, RotateCw } from "lucide-react";
+import { ArrowClockwiseIcon, DatabaseIcon, PlusIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useOpenSettings } from "@/components/settings/useSettingsRoute";
 import { Button } from "@/components/ui/shadcn/button";
@@ -33,7 +33,7 @@ export const DatabaseSidebar: React.FC<DatabaseSidebarProps> = ({
               size='sm'
               onClick={() => openSettings("workspace.databases")}
             >
-              <Plus />
+              <PlusIcon />
             </Button>
             <Button
               tooltip='Refresh'
@@ -42,7 +42,7 @@ export const DatabaseSidebar: React.FC<DatabaseSidebarProps> = ({
               onClick={() => refetch()}
               disabled={isFetching}
             >
-              <RotateCw className={` ${isFetching ? "animate-spin" : ""}`} />
+              <ArrowClockwiseIcon className={` ${isFetching ? "animate-spin" : ""}`} />
             </Button>
           </>
         }
@@ -56,13 +56,13 @@ export const DatabaseSidebar: React.FC<DatabaseSidebarProps> = ({
           )}
 
           {!isLoading && databases.length === 0 && (
-            <div className='flex flex-col items-center justify-center p-4 text-muted-foreground text-sm'>
+            <div className='flex flex-col items-center justify-center p-4 text-muted-foreground text-md'>
               <DatabaseIcon className='mb-2 h-8 w-8 opacity-50' />
               <p>No databases configured</p>
               <button
                 type='button'
                 onClick={() => openSettings("workspace.databases")}
-                className='mt-1 text-primary text-xs hover:underline'
+                className='mt-1 text-link text-xs hover:underline'
               >
                 Add database connection
               </button>

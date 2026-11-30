@@ -1,7 +1,12 @@
-import { ArrowUpDown, Download, Filter, Plus, Variable } from "lucide-react";
+import {
+  ArrowsDownUpIcon,
+  BracketsRoundIcon,
+  DownloadSimpleIcon,
+  FunnelIcon,
+  PlusIcon
+} from "@phosphor-icons/react";
 import Papa from "papaparse";
 import { useEffect, useRef, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -98,7 +103,7 @@ const TabsHeader = ({
                 onClick={handleDownloadCsv}
                 className='h-7 w-7 shrink-0 p-0'
               >
-                <Download className='h-4 w-4' />
+                <DownloadSimpleIcon className='h-4 w-4' />
               </Button>
             </TooltipTrigger>
             <TooltipContent>Download results as CSV</TooltipContent>
@@ -108,22 +113,22 @@ const TabsHeader = ({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size='sm' variant='outline' className='h-7 shrink-0'>
-                <Plus className='mr-1 h-3 w-3' />
+                <PlusIcon className='mr-1 h-3 w-3' />
                 Add
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className={DESIGN_REFERENCE}>
+            <DropdownMenuContent align='end'>
               <DropdownMenuItem onClick={onAddFilter}>
-                <Filter className='h-4 w-4' />
+                <FunnelIcon className='h-4 w-4' />
                 Add Filter
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onAddOrder} disabled={!hasSelectedFields}>
-                <ArrowUpDown className='h-4 w-4' />
+                <ArrowsDownUpIcon className='h-4 w-4' />
                 Add Sort
               </DropdownMenuItem>
               {showAddVariable && (
                 <DropdownMenuItem onClick={onAddVariable}>
-                  <Variable className='h-4 w-4' />
+                  <BracketsRoundIcon className='h-4 w-4' />
                   Add Variable
                 </DropdownMenuItem>
               )}
@@ -132,7 +137,7 @@ const TabsHeader = ({
         ) : (
           <>
             <Button size='sm' variant='outline' onClick={onAddFilter} className='h-7 shrink-0'>
-              <Plus className='mr-1 h-3 w-3' />
+              <PlusIcon className='mr-1 h-3 w-3' />
               Add Filter
             </Button>
             <Button
@@ -142,12 +147,12 @@ const TabsHeader = ({
               className='h-7 shrink-0'
               disabled={!hasSelectedFields}
             >
-              <Plus className='mr-1 h-3 w-3' />
+              <PlusIcon className='mr-1 h-3 w-3' />
               Add Sort
             </Button>
             {showAddVariable && (
               <Button size='sm' variant='outline' onClick={onAddVariable} className='h-7 shrink-0'>
-                <Plus className='mr-1 h-3 w-3' />
+                <PlusIcon className='mr-1 h-3 w-3' />
                 Add Variable
               </Button>
             )}

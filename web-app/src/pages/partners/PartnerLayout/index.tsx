@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
-import { SidebarInset, SidebarProvider } from "@/components/ui/shadcn/sidebar";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { useMyPartners } from "@/hooks/api/partners";
 import ROUTES from "@/libs/utils/routes";
+import {
+  PARTNER_RAIL_EXPANDED_KEY,
+  useConsoleRailOpen,
+  useRailShortcut
+} from "@/pages/admin/AdminLayout/sidebarPreference";
 import { PartnerConsoleContext } from "../context";
 import { PartnerSidebar } from "./components/PartnerSidebar";
 import { PartnerTopbar } from "./components/PartnerTopbar";
@@ -20,8 +23,8 @@ const TITLES: [string, string][] = [
  * The partner console shell — deliberately the same shell as `/admin`.
  *
  * Both are operations surfaces for someone administering organizations they don't
- * personally own, so they get the same sidebar, the same thin topbar, the same
- * table treatment. What differs between them is *reach*, not visual language; a
+ * personally own, so they get the same rail (the product rail, `ToggleRail`), the same
+ * top bar, the same table treatment. What differs between them is *reach*, not visual language; a
  * partner should feel like they're using the same product as Oxy staff, with less
  * of it available.
  */
@@ -36,6 +39,8 @@ export default function PartnerLayout() {
   );
 
   const title = TITLES.find(([path]) => location.pathname.startsWith(path))?.[1] ?? "Clients";
+  const [railOpen, setRailOpen] = useConsoleRailOpen(PARTNER_RAIL_EXPANDED_KEY);
+  useRailShortcut(railOpen, setRailOpen);
 
   if (isLoading) {
     return (
@@ -51,7 +56,7 @@ export default function PartnerLayout() {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-1 p-6 text-center'>
         <h1 className='font-semibold text-lg'>Partner console</h1>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           {error
             ? "Failed to load your partners."
             : "You don't hold a partner role at any organization."}
@@ -64,21 +69,19 @@ export default function PartnerLayout() {
     <PartnerConsoleContext.Provider
       value={{ partners: partners ?? [], active, select: setSelectedId }}
     >
-      {/* `DESIGN_REFERENCE` for the reason the comment above gives: what differs from
-          `/admin` is reach, not visual language. It is also load-bearing, not cosmetic —
-          this console is built from the admin kit (`AdminPage`, `ADMIN_TONE`,
-          `AdminTable`, `RoleBadge`), and those now speak in the reference's roles
-          (`bg-field`, `bg-dot-*`, `text-subtle-foreground`), which only have values
-          inside this subtree. Without the class the kit would render uncoloured here. */}
-      <SidebarProvider className={DESIGN_REFERENCE}>
-        <PartnerSidebar />
-        <SidebarInset>
+      <div className='flex h-full w-full min-w-0 bg-background'>
+        <div className='hidden h-full md:flex'>
+          <PartnerSidebar open={railOpen} onToggle={() => setRailOpen(!railOpen)} />
+        </div>
+        {/* `min-w-0` so wide content scrolls inside the page, not past the viewport. */}
+        <div className='flex h-full min-w-0 flex-1 flex-col'>
           <PartnerTopbar title={title} />
-          <div className='min-h-0 flex-1 overflow-auto'>
+          {/* The page's landmark; pages draw no `<main>` of their own. */}
+          <main className='min-h-0 flex-1 overflow-auto'>
             <Outlet />
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
+          </main>
+        </div>
+      </div>
     </PartnerConsoleContext.Provider>
   );
 }

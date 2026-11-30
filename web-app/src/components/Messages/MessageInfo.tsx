@@ -1,5 +1,5 @@
+import { InfoIcon } from "@phosphor-icons/react";
 import dayjs from "dayjs";
-import { InfoIcon } from "lucide-react";
 import type { FunctionComponent } from "react";
 import {
   Tooltip,
@@ -31,7 +31,7 @@ const MessageInfo: FunctionComponent<MessageInfoProps> = ({ createdAt, tokensUsa
               className='border border-border bg-popover text-popover-foreground'
             >
               <div className='flex flex-col space-y-1'>
-                <div className='font-medium text-sm'>
+                <div className='font-medium text-md'>
                   {tokensUsage.inputTokens + tokensUsage.outputTokens} tokens used
                 </div>
                 <div className='space-y-0.5 border-border border-t pt-1'>

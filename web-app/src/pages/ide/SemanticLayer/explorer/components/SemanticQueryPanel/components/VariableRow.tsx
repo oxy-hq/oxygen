@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import type { Variable } from "..";
@@ -27,7 +27,7 @@ const VariableRow = ({ variable, onUpdate, onRemove }: VariableRowProps) => {
         className='flex-1'
       />
       <Button size='sm' variant='ghost' onClick={onRemove}>
-        <X />
+        <XIcon />
       </Button>
     </div>
   );

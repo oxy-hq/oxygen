@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -73,7 +73,7 @@ const FunctionLine = ({ appId, fn }: { appId: string; fn: BuildCheckFunctionRun 
           onClick={() => setOpen((was) => !was)}
           className='flex w-full items-baseline gap-2 py-1 text-left text-xs hover:bg-muted/40'
         >
-          <ChevronRight
+          <CaretRightIcon
             className={cn(
               "size-3 shrink-0 self-center text-muted-foreground transition-transform",
               open && "rotate-90"

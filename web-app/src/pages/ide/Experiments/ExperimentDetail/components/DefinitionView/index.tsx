@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -59,8 +59,8 @@ export default function DefinitionView({ summary }: { summary: ExperimentListIte
   if (!raw) {
     return (
       <section className='border p-4' data-testid='experiment-definition'>
-        <h3 className='mb-2 font-medium text-sm'>Definition</h3>
-        <p className='text-muted-foreground text-sm'>No definition to show.</p>
+        <h3 className='mb-2 font-medium text-md'>Definition</h3>
+        <p className='text-muted-foreground text-md'>No definition to show.</p>
       </section>
     );
   }
@@ -74,8 +74,8 @@ export default function DefinitionView({ summary }: { summary: ExperimentListIte
     <Collapsible asChild defaultOpen={isEditable(summary.status)}>
       <section className='group/def border p-4' data-testid='experiment-definition'>
         <CollapsibleTrigger className='flex w-full items-center gap-2 text-left'>
-          <ChevronRight className='size-4 shrink-0 transition-transform group-data-[state=open]/def:rotate-90' />
-          <span className='font-medium text-sm'>Definition</span>
+          <CaretRightIcon className='size-4 shrink-0 transition-transform group-data-[state=open]/def:rotate-90' />
+          <span className='font-medium text-md'>Definition</span>
           <span className='min-w-0 truncate text-muted-foreground text-xs group-data-[state=open]/def:hidden'>
             {summaryLine(def)}
           </span>
@@ -83,7 +83,7 @@ export default function DefinitionView({ summary }: { summary: ExperimentListIte
         <CollapsibleContent forceMount className='data-[state=closed]:hidden'>
           <div className='mt-3 space-y-4'>
             <Block id='experiment' title='What it tests'>
-              <p className='font-medium text-sm'>{def.hypothesis ?? "—"}</p>
+              <p className='font-medium text-md'>{def.hypothesis ?? "—"}</p>
               <p className='text-muted-foreground text-xs'>
                 {def.for_each ? `${assignText(def.for_each, def.assign_by ?? null)}. ` : ""}
                 Owned by {def.owner ?? "—"}.

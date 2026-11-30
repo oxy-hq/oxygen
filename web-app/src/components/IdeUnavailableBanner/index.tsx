@@ -1,5 +1,5 @@
+import { ArrowsClockwiseIcon, PlugsIcon, XIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Unplug, X } from "lucide-react";
 import { useState } from "react";
 import useFactoryAccess from "@/hooks/useFactoryAccess";
 import useIdeHealth from "@/hooks/useIdeHealth";
@@ -49,12 +49,12 @@ export default function IdeUnavailableBanner() {
     >
       <div className='flex gap-3 p-3.5'>
         <span className='relative mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-warning/10 text-warning'>
-          <Unplug className='size-4' />
+          <PlugsIcon className='size-4' />
           <span className='absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-warning' />
         </span>
 
         <div className='min-w-0 flex-1'>
-          <p className='font-medium text-foreground text-sm'>
+          <p className='font-medium text-foreground text-md'>
             {plain ? "Some live data is paused" : "Oxygen Nexus is temporarily unavailable"}
           </p>
           <p className='mt-0.5 text-muted-foreground text-xs'>
@@ -84,7 +84,7 @@ export default function IdeUnavailableBanner() {
                 "disabled:opacity-60"
               )}
             >
-              <RefreshCw className={cn("size-3.5", retrying && "animate-spin")} />
+              <ArrowsClockwiseIcon className={cn("size-3.5", retrying && "animate-spin")} />
               {retrying ? "Retrying…" : "Retry"}
             </button>
           </div>
@@ -96,7 +96,7 @@ export default function IdeUnavailableBanner() {
           onClick={dismissIdeUnavailableBanner}
           className='-mt-1 -mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground'
         >
-          <X className='size-3.5' />
+          <XIcon className='size-3.5' />
         </button>
       </div>
     </div>

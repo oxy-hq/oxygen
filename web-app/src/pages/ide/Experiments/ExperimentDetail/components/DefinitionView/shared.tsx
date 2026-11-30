@@ -29,7 +29,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   return (
     <div className='min-w-0'>
       <div className='text-muted-foreground text-xs'>{label}</div>
-      <div className='break-words text-sm'>{children}</div>
+      <div className='break-words text-md'>{children}</div>
     </div>
   );
 }

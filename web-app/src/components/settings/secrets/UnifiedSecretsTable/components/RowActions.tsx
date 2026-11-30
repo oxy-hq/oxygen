@@ -1,4 +1,10 @@
-import { Edit, MoreHorizontal, Share2, Trash2, Users } from "lucide-react";
+import {
+  DotsThreeIcon,
+  NotePencilIcon,
+  ShareNetworkIcon,
+  TrashIcon,
+  UsersIcon
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -42,28 +48,28 @@ export const RowActions = ({
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        <MoreHorizontal className='size-4' />
+        <DotsThreeIcon className='size-4' />
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align='end' onClick={(e) => e.stopPropagation()}>
       {row.app ? (
         <DropdownMenuItem onSelect={() => onLift(row)} data-testid='secret-row-lift'>
-          <Users />
+          <UsersIcon />
           Share with more apps…
         </DropdownMenuItem>
       ) : (
         <DropdownMenuItem onSelect={() => onShare(row)} data-testid='secret-row-share'>
-          <Share2 />
+          <ShareNetworkIcon />
           Choose apps…
         </DropdownMenuItem>
       )}
       <DropdownMenuItem onSelect={() => onEdit(row)}>
-        <Edit />
+        <NotePencilIcon />
         Change value
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem variant='destructive' onSelect={() => onDelete(row)}>
-        <Trash2 />
+        <TrashIcon />
         Delete
       </DropdownMenuItem>
     </DropdownMenuContent>

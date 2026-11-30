@@ -1,6 +1,5 @@
-import { Building2, ChevronsUpDown, Search } from "lucide-react";
+import { BuildingsIcon, CaretUpDownIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/popover";
@@ -80,17 +79,17 @@ export function TenantSwitcher({
           className='h-7 gap-1.5 px-2'
           data-testid='admin-tenant-switcher'
         >
-          <Building2 className='size-3.5 text-muted-foreground' />
+          <BuildingsIcon className='size-3.5 text-muted-foreground' />
           <span className='max-w-40 truncate font-medium text-xs'>
             {selected ? selected.name : "Select tenant"}
           </span>
-          <ChevronsUpDown className='size-3 text-muted-foreground' />
+          <CaretUpDownIcon className='size-3 text-muted-foreground' />
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent align='start' className={`${DESIGN_REFERENCE} w-72 p-0`}>
+      <PopoverContent align='start' className='w-72 p-0'>
         <div className='relative border-b'>
-          <Search className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
+          <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -127,7 +126,7 @@ function Section({ label, children }: { label?: string; children: React.ReactNod
   return (
     <div>
       {label && (
-        <p className='px-3 pt-2 pb-1 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+        <p className='font-semibold px-3 pt-2 pb-1 text-xs text-muted-foreground uppercase tracking-eyebrow'>
           {label}
         </p>
       )}
@@ -155,7 +154,7 @@ function Row({
       )}
     >
       <span className='truncate font-medium'>{org.name}</span>
-      <span className='truncate font-mono text-[10px] text-muted-foreground'>{org.slug}</span>
+      <span className='truncate font-mono text-3xs text-muted-foreground'>{org.slug}</span>
     </button>
   );
 }

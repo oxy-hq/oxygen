@@ -1,4 +1,4 @@
-import { ArrowLeft, FileCog } from "lucide-react";
+import { ArrowLeftIcon, FileCodeIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -16,8 +16,10 @@ import { formatDuration, formatTimestamp } from "../../../components/utils";
 
 const Meta: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className='flex flex-col'>
-    <span className='text-muted-foreground text-xs uppercase tracking-wide'>{label}</span>
-    <span className='text-sm'>{children}</span>
+    <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+      {label}
+    </span>
+    <span className='text-md'>{children}</span>
   </div>
 );
 
@@ -51,7 +53,7 @@ export const RunHeader: React.FC<{
             aria-label='Back to runs'
             data-testid='coordinator-run-detail-back'
           >
-            <ArrowLeft className='h-4 w-4' />
+            <ArrowLeftIcon className='h-4 w-4' />
           </Link>
         </Button>
         {isSystem ? <SystemBadge /> : <JobTypeBadge type={jobType} />}
@@ -63,7 +65,7 @@ export const RunHeader: React.FC<{
               data-testid='coordinator-run-detail-edit-yaml'
               title={`Open ${root.source_ref} in the IDE`}
             >
-              <FileCog className='h-4 w-4' />
+              <FileCodeIcon className='h-4 w-4' />
               Edit YAML
             </Link>
           </Button>

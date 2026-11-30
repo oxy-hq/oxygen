@@ -1,5 +1,6 @@
-import { TriangleAlert } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
+import { cn } from "@/libs/shadcn/utils";
 import { useHqAlerts } from "./useHqAlerts";
 
 const bannerClass =
@@ -12,17 +13,21 @@ const bannerClass =
  *
  *  Not dismissible yet: a dismiss control should only exist once it's backed
  *  by real notification state. TODO(notifications): add state-backed dismiss. */
-export function CriticalAlertBanner() {
+export function CriticalAlertBanner({ phone }: { phone: boolean }) {
   const critical = useHqAlerts().filter((s) => s.severity === "critical");
   if (critical.length === 0) return null;
   return (
-    <div className='mx-auto w-full max-w-6xl px-6 pb-4' data-testid='hq-critical-banner'>
+    // The page body's insets, so the banner lines up with the heading and the cards.
+    <div
+      className={cn("mx-auto w-full max-w-6xl", phone ? "px-4 pt-4" : "px-6 pt-6 md:px-10")}
+      data-testid='hq-critical-banner'
+    >
       <div className='flex flex-col gap-2'>
         {critical.map((signal) => {
           const content = (
             <>
-              <TriangleAlert className='size-4 shrink-0 text-destructive' />
-              <span className='min-w-0 flex-1 truncate text-sm'>
+              <WarningIcon className='size-4 shrink-0 text-destructive' />
+              <span className='min-w-0 flex-1 truncate text-md'>
                 <span className='font-medium text-destructive'>{signal.category}</span>
                 <span className='text-foreground/90'> — {signal.title}</span>
               </span>

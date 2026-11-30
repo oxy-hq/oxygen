@@ -1,4 +1,4 @@
-import { Plus, ShieldCheck } from "lucide-react";
+import { PlusIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import TableWrapper from "@/components/settings/components/TableWrapper";
 import { Button } from "@/components/ui/shadcn/button";
@@ -48,7 +48,7 @@ export function TrustPoliciesPane({ org, account }: TrustPoliciesPaneProps) {
       title={disabled ? "Enable the account to add a policy" : undefined}
       data-testid='api-access-policy-create'
     >
-      <Plus className='size-4' aria-hidden />
+      <PlusIcon className='size-4' aria-hidden />
       Add policy
     </Button>
   );
@@ -71,7 +71,7 @@ export function TrustPoliciesPane({ org, account }: TrustPoliciesPaneProps) {
         testId='api-access-policies'
         empty={
           <EmptyState
-            icon={ShieldCheck}
+            icon={ShieldCheckIcon}
             title='No trusted workflows'
             action={addButton}
             testId='api-access-policies-empty'

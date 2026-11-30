@@ -55,7 +55,7 @@ export const InvocationLogs = ({
           <span className={cn("truncate font-medium", hasError && ADMIN_TONE.danger.text)}>
             {head.function_name}
           </span>
-          <span className='shrink-0 rounded-full border border-border px-1.5 text-[10px] text-muted-foreground leading-4'>
+          <span className='shrink-0 rounded-full border border-border px-1.5 text-3xs text-muted-foreground leading-4'>
             {head.mode}
           </span>
         </span>
@@ -88,7 +88,7 @@ export const InvocationLogs = ({
                 reader who cannot tell the two greys apart never saw. */}
             <span
               className={cn(
-                "shrink-0 text-[10px] uppercase tracking-[0.16em]",
+                "font-semibold shrink-0 text-xs uppercase tracking-eyebrow",
                 LOG_TRACKS.level,
                 levelClass(line.level)
               )}

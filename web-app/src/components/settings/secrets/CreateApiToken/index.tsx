@@ -1,4 +1,4 @@
-import { KeySquare } from "lucide-react";
+import { KeyIcon } from "@phosphor-icons/react";
 import { useId, useMemo, useState } from "react";
 import type { LifetimeCap } from "@/components/settings/SettingsDialog/sections/account/PersonalTokens/accessDraft";
 import ExpiryField from "@/components/settings/SettingsDialog/sections/account/PersonalTokens/components/ExpiryField";
@@ -115,7 +115,7 @@ function MintedNote({ minted, onUndo }: { minted: MintedApiToken; onUndo: () => 
       className='flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-xs'
       data-testid='secret-minted-token'
     >
-      <KeySquare className='mt-0.5 size-4 shrink-0 text-muted-foreground' aria-hidden />
+      <KeyIcon className='mt-0.5 size-4 shrink-0 text-muted-foreground' aria-hidden />
       <div className='min-w-0 flex-1'>
         <p className='font-medium'>
           A new API token for service account{" "}

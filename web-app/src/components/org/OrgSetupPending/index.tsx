@@ -1,4 +1,4 @@
-import { Building2, LogOut, Settings } from "lucide-react";
+import { BuildingsIcon, GearIcon, SignOutIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import OxyLogo from "@/components/OxyLogo";
@@ -69,10 +69,10 @@ export default function OrgSetupPending({ org }: Props) {
       <div className='flex items-center justify-between gap-4 p-6'>
         <div className='flex items-center gap-2 font-medium'>
           <OxyLogo />
-          <span className='truncate text-sm'>Oxygen</span>
+          <span className='truncate text-md'>Oxygen</span>
         </div>
         {user?.email && (
-          <span className='truncate text-muted-foreground text-sm'>{user.email}</span>
+          <span className='truncate text-muted-foreground text-md'>{user.email}</span>
         )}
       </div>
 
@@ -83,15 +83,15 @@ export default function OrgSetupPending({ org }: Props) {
               <OrgLogo
                 org={org}
                 className='mx-auto mb-4 size-10 rounded-full'
-                fallback={<Building2 className='size-5 text-primary' />}
+                fallback={<BuildingsIcon className='size-5 text-muted-foreground' />}
               />
               <h1
-                className='font-serif text-2xl tracking-tight'
+                className='font-serif text-xl tracking-tight'
                 data-testid='org-setup-pending-title'
               >
                 {org.name} is being set up
               </h1>
-              <p className='text-muted-foreground text-sm'>
+              <p className='text-muted-foreground text-md'>
                 Your Oxy team is setting up your apps. They'll open here as soon as they're ready.
               </p>
             </div>
@@ -104,7 +104,7 @@ export default function OrgSetupPending({ org }: Props) {
                   onClick={() => openSettings("organization.general")}
                   data-testid='org-setup-pending-open-settings'
                 >
-                  <Settings className='size-4' />
+                  <GearIcon className='size-4' />
                   Organization settings
                 </Button>
               </div>
@@ -120,7 +120,7 @@ export default function OrgSetupPending({ org }: Props) {
                       type='button'
                       onClick={() => navigate(ROUTES.ORG(other.slug).ROOT)}
                       data-testid={`org-setup-pending-switch-${other.slug}`}
-                      className='flex w-full items-center justify-between rounded-md border bg-background p-3 text-sm transition-colors hover:bg-accent hover:text-accent-foreground'
+                      className='flex w-full items-center justify-between rounded-md border bg-background p-3 text-md transition-colors hover:bg-accent hover:text-accent-foreground'
                     >
                       <span className='font-medium'>{other.name}</span>
                       <span className='text-muted-foreground text-xs capitalize'>{other.role}</span>
@@ -136,7 +136,7 @@ export default function OrgSetupPending({ org }: Props) {
               onClick={logout}
               data-testid='org-setup-pending-log-out'
             >
-              <LogOut className='size-4' />
+              <SignOutIcon className='size-4' />
               Log out
             </Button>
           </div>

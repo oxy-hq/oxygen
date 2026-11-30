@@ -1,6 +1,5 @@
-import { AlertTriangle, RefreshCw, X } from "lucide-react";
+import { ArrowsClockwiseIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -264,13 +263,13 @@ export default function AnomaliesInbox() {
         <TabsList className='w-full justify-start rounded-none border-border border-b bg-transparent px-4 py-0'>
           <TabsTrigger
             value='inbox'
-            className='rounded-none border-transparent border-b-2 data-[state=active]:border-b-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none'
+            className='rounded-none border-transparent border-b-2 data-[state=active]:border-b-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none'
           >
             Inbox
           </TabsTrigger>
           <TabsTrigger
             value='monitors'
-            className='rounded-none border-transparent border-b-2 data-[state=active]:border-b-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none'
+            className='rounded-none border-transparent border-b-2 data-[state=active]:border-b-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none'
           >
             Monitors
             {monitors.length > 0 && (
@@ -297,7 +296,7 @@ export default function AnomaliesInbox() {
                 <SelectTrigger className='w-36'>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className={DESIGN_REFERENCE}>
+                <SelectContent>
                   {STATUS_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
                       {opt.label}
@@ -311,7 +310,7 @@ export default function AnomaliesInbox() {
                   "Page 3", understating by fifty and contradicting the widget
                   next to it. */}
               {countFloor !== undefined && countFloor > 0 && (
-                <span className='text-muted-foreground text-sm'>
+                <span className='text-muted-foreground text-md'>
                   {countFloor}
                   {totalEvents === undefined && isFullPage ? "+" : ""}{" "}
                   {countFloor === 1 ? "anomaly" : "anomalies"}
@@ -325,7 +324,7 @@ export default function AnomaliesInbox() {
                   type='date'
                   value={asOf}
                   onChange={(e) => setAsOf(e.target.value)}
-                  className='h-8 border border-input bg-background px-2 text-foreground text-sm'
+                  className='h-8 border border-input bg-background px-2 text-foreground text-md'
                 />
               </label>
               <Button
@@ -337,7 +336,7 @@ export default function AnomaliesInbox() {
                 {scanMutation.isPending ? (
                   <Spinner className='size-4' />
                 ) : (
-                  <RefreshCw className='size-4' />
+                  <ArrowsClockwiseIcon className='size-4' />
                 )}
                 Scan now
               </Button>
@@ -365,12 +364,12 @@ export default function AnomaliesInbox() {
                 the failure named. */}
             {error && (
               <div className='flex flex-col items-start gap-2'>
-                <span className='text-destructive text-sm'>
+                <span className='text-destructive text-md'>
                   {error instanceof Error ? error.message : "Failed to load anomalies."}
                 </span>
                 <div className='flex items-center gap-2'>
                   <Button size='sm' variant='outline' onClick={() => refetch()}>
-                    <RefreshCw className='size-4' />
+                    <ArrowsClockwiseIcon className='size-4' />
                     Try again
                   </Button>
                   {page > 1 && (
@@ -541,11 +540,11 @@ function ZeroRows({
   }
   return (
     <div className='flex h-32 flex-col items-center justify-center gap-2 text-center'>
-      <p className='text-muted-foreground text-sm'>
+      <p className='text-muted-foreground text-md'>
         These anomalies moved while you were looking at them.
       </p>
       <Button size='sm' variant='outline' onClick={onRefresh}>
-        <RefreshCw className='size-4' />
+        <ArrowsClockwiseIcon className='size-4' />
         Refresh
       </Button>
     </div>
@@ -569,7 +568,7 @@ function UncountedPager({
   if (page === 1 && atEnd) return null;
   return (
     <div className='flex items-center justify-between border-t pt-4'>
-      <span className='text-muted-foreground text-sm'>Page {page}</span>
+      <span className='text-muted-foreground text-md'>Page {page}</span>
       <div className='flex items-center gap-1'>
         <Button
           size='sm'
@@ -590,12 +589,12 @@ function UncountedPager({
 function EmptyState({ onScan, scanning }: { onScan: () => void; scanning: boolean }) {
   return (
     <div className='flex h-48 flex-col items-center justify-center gap-2 text-center'>
-      <p className='text-muted-foreground text-sm'>No anomalies in this view.</p>
+      <p className='text-muted-foreground text-md'>No anomalies in this view.</p>
       <p className='text-muted-foreground text-xs'>
         Drop a <code className='t-code'>.monitor.yml</code> at the workspace root, then run a scan.
       </p>
       <Button size='sm' variant='outline' onClick={onScan} disabled={scanning}>
-        {scanning ? <Spinner className='size-4' /> : <RefreshCw className='size-4' />}
+        {scanning ? <Spinner className='size-4' /> : <ArrowsClockwiseIcon className='size-4' />}
         Scan now
       </Button>
     </div>
@@ -617,8 +616,8 @@ function ScanFailuresBanner({
   return (
     <div className='mx-4 mt-3 border border-status-warning/40 bg-status-warning/5 px-3 py-2'>
       <div className='flex items-start justify-between gap-2'>
-        <div className='flex items-center gap-1.5 font-medium text-status-warning text-sm'>
-          <AlertTriangle className='size-4 shrink-0' />
+        <div className='flex items-center gap-1.5 font-medium text-status-warning text-md'>
+          <WarningIcon className='size-4 shrink-0' />
           {failures.length} monitor{failures.length === 1 ? "" : "s"} failed to scan
         </div>
         <Button
@@ -628,7 +627,7 @@ function ScanFailuresBanner({
           onClick={onDismiss}
           aria-label='Dismiss scan failures'
         >
-          <X className='size-4' />
+          <XIcon className='size-4' />
         </Button>
       </div>
       <ul className='mt-1.5 flex flex-col gap-1'>

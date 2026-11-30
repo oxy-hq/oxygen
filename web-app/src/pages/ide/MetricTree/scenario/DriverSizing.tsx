@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   Collapsible,
@@ -48,10 +48,10 @@ export function DriverSizing({ fits, refusals }: DriverSizingProps) {
   return (
     <Collapsible open={open} onOpenChange={setOpen} data-testid='scenario-driver-sizing'>
       <CollapsibleTrigger
-        className='flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground'
+        className='flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground'
         data-testid='scenario-driver-sizing-toggle'
       >
-        <ChevronDown
+        <CaretDownIcon
           className={cn("h-3 w-3 shrink-0 transition-transform", !open && "-rotate-90")}
         />
         Driver edges · {summary}
@@ -79,7 +79,7 @@ export function DriverSizing({ fits, refusals }: DriverSizingProps) {
 function RefusedFit({ fit }: { fit: FittedDriver }) {
   return (
     <p
-      className='text-[11px] text-muted-foreground leading-relaxed'
+      className='text-2xs text-muted-foreground leading-relaxed'
       data-testid='scenario-fit-refused'
     >
       <span className='font-medium text-foreground'>
@@ -127,7 +127,7 @@ function FittedResponse({ fit }: { fit: FittedDriver }) {
       : "size measured over the baseline window";
 
   return (
-    <p className='text-[11px] text-muted-foreground leading-relaxed'>
+    <p className='text-2xs text-muted-foreground leading-relaxed'>
       <span className='font-medium text-foreground'>
         {from} → {to}
       </span>{" "}

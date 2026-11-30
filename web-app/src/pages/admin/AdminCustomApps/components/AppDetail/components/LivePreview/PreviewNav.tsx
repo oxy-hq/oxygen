@@ -1,5 +1,4 @@
-import { ArrowLeft, ArrowRight, RotateCw } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { ArrowClockwiseIcon, ArrowLeftIcon, ArrowRightIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import type { PreviewHistory } from "./usePreviewHistory";
@@ -45,7 +44,7 @@ export const PreviewNav = ({
         disabled={!history.canBack}
         onClick={history.back}
       >
-        <ArrowLeft className='size-3.5' aria-hidden />
+        <ArrowLeftIcon className='size-3.5' aria-hidden />
       </NavButton>
       <NavButton
         label='Forward in the previewed app'
@@ -53,7 +52,7 @@ export const PreviewNav = ({
         disabled={!history.canForward}
         onClick={history.forward}
       >
-        <ArrowRight className='size-3.5' aria-hidden />
+        <ArrowRightIcon className='size-3.5' aria-hidden />
       </NavButton>
       <NavButton
         label='Reload the previewed app'
@@ -61,7 +60,7 @@ export const PreviewNav = ({
         disabled={!history.url}
         onClick={history.reload}
       >
-        <RotateCw className='size-3.5' aria-hidden />
+        <ArrowClockwiseIcon className='size-3.5' aria-hidden />
       </NavButton>
 
       {/* The app's own location, selectable so it can be copied — the admin
@@ -109,8 +108,6 @@ const NavButton = ({
         </Button>
       </span>
     </TooltipTrigger>
-    <TooltipContent className={DESIGN_REFERENCE} side='bottom'>
-      {label}
-    </TooltipContent>
+    <TooltipContent side='bottom'>{label}</TooltipContent>
   </Tooltip>
 );

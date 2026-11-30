@@ -21,7 +21,7 @@ export default function PreviewPipelineCheckRow({ pipeline }: { pipeline: Previe
       data-testid={`preview-pipeline-check-${pipeline.name}`}
     >
       <div className='flex flex-wrap items-center gap-2'>
-        <span className='font-medium font-mono text-sm'>{pipeline.name}</span>
+        <span className='font-medium font-mono text-md'>{pipeline.name}</span>
         <Badge variant='outline'>{CHANGE_LABEL[pipeline.change]}</Badge>
         <PreviewVerdictBadge verdict={pipeline.verdict} />
         <span className='ml-auto truncate text-muted-foreground text-xs' title={pipeline.file_path}>
@@ -34,7 +34,7 @@ export default function PreviewPipelineCheckRow({ pipeline }: { pipeline: Previe
             // Findings carry no id of their own; `kind` repeats per pipeline
             // at most rarely, so pairing it with position keeps the key stable.
             // biome-ignore lint/suspicious/noArrayIndexKey: findings have no stable id
-            <li key={`${finding.kind}-${i}`} className='flex flex-col gap-1 border-t pt-2 text-sm'>
+            <li key={`${finding.kind}-${i}`} className='flex flex-col gap-1 border-t pt-2 text-md'>
               <div className='flex flex-wrap items-center gap-2'>
                 <PreviewVerdictBadge verdict={finding.verdict} />
                 <span className='text-muted-foreground text-xs'>{finding.kind}</span>

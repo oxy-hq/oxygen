@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { CaretLeftIcon, CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import * as React from "react";
 import { buttonVariants } from "@/components/ui/shadcn/utils/button-variants";
 import { cn } from "@/libs/shadcn/utils";
@@ -59,7 +59,7 @@ const PaginationPrevious = ({
     size={size} // Pass size prop if provided
     {...props}
   >
-    <ChevronLeft className='h-4 w-4 shrink-0' />
+    <CaretLeftIcon className='h-4 w-4 shrink-0' />
     <span className='hidden sm:inline'>Previous</span>
     <span className='sr-only sm:hidden'>Previous</span>
   </PaginationLink>
@@ -79,7 +79,7 @@ const PaginationNext = ({
   >
     <span className='hidden sm:inline'>Next</span>
     <span className='sr-only sm:hidden'>Next</span>
-    <ChevronRight className='h-4 w-4 shrink-0' />
+    <CaretRightIcon className='h-4 w-4 shrink-0' />
   </PaginationLink>
 );
 PaginationNext.displayName = "PaginationNext";
@@ -90,7 +90,7 @@ const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<"span"
     className={cn("flex h-9 w-9 items-center justify-center", className)}
     {...props}
   >
-    <MoreHorizontal className='h-4 w-4' />
+    <DotsThreeIcon className='h-4 w-4' />
     <span className='sr-only'>More pages</span>
   </span>
 );

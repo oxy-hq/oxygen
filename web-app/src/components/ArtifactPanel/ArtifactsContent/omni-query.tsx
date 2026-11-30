@@ -28,7 +28,7 @@ const OmniQueryArtifactPanel = ({ artifact }: Props) => {
     <div className='flex h-full flex-col'>
       {/* Omni Query JSON Section */}
       <div className='border-b p-4'>
-        <h4 className='mb-2 font-medium text-sm'>Omni Query</h4>
+        <h4 className='mb-2 font-medium text-md'>Omni Query</h4>
         <ErrorBoundary
           resetKeys={[artifact.id]}
           fallback={
@@ -47,7 +47,7 @@ const OmniQueryArtifactPanel = ({ artifact }: Props) => {
         </ErrorBoundary>
       </div>
 
-      <h4 className='mb-2 font-medium text-sm'>Generated SQL</h4>
+      <h4 className='mb-2 font-medium text-md'>Generated SQL</h4>
       {/* Generated SQL Section */}
       <div className='flex-1'>
         <ErrorBoundary

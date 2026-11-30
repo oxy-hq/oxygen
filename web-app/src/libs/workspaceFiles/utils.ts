@@ -1,14 +1,14 @@
 import {
-  Workflow as Automation,
-  BookOpen,
-  Bot,
-  Braces,
-  Database,
-  Eye,
-  FileCode,
-  ShieldCheck,
-  Table
-} from "lucide-react";
+  BookOpenIcon,
+  BracketsCurlyIcon,
+  DatabaseIcon,
+  EyeIcon,
+  FileCodeIcon,
+  FlowArrowIcon,
+  RobotIcon,
+  ShieldCheckIcon,
+  TableIcon
+} from "@phosphor-icons/react";
 import type { FileTreeModel } from "@/types/file";
 import { detectFileType, FileType } from "@/utils/fileTypes";
 import { NAME_COLLATOR, OBJECT_FILE_TYPES } from "./constants";
@@ -34,25 +34,25 @@ export const getFileTypeIcon = (fileType: FileType, fileName?: string) => {
   switch (fileType) {
     case FileType.PROCEDURE:
     case FileType.AUTOMATION:
-      return Automation;
+      return FlowArrowIcon;
     case FileType.ANALYTICS_AGENT:
-      return Bot;
+      return RobotIcon;
     case FileType.PIPELINE:
-      return Database;
+      return DatabaseIcon;
     case FileType.VIEW:
-      return Eye;
+      return EyeIcon;
     case FileType.TOPIC:
-      return BookOpen;
+      return BookOpenIcon;
     case FileType.TEST:
-      return ShieldCheck;
+      return ShieldCheckIcon;
     case FileType.SQL:
-      return FileCode;
+      return FileCodeIcon;
     default:
       if (fileName?.toLowerCase().endsWith(".json")) {
-        return Braces;
+        return BracketsCurlyIcon;
       }
       if (fileName?.toLowerCase().endsWith(".csv")) {
-        return Table;
+        return TableIcon;
       }
       return null;
   }

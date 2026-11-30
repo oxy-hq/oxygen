@@ -1,4 +1,13 @@
-import { AlertTriangle, Bot, Database, GitBranch, Repeat, Wrench } from "lucide-react";
+import {
+  CheckIcon,
+  DatabaseIcon,
+  GitBranchIcon,
+  RepeatIcon,
+  RobotIcon,
+  WarningIcon,
+  WrenchIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { toText } from "@/libs/utils/string";
@@ -7,11 +16,11 @@ import { Waterfall } from "../Waterfall";
 import type { AutomationNode } from "./model";
 
 const KIND_ICON: Record<string, React.ElementType> = {
-  sql: Database,
-  agent: Bot,
-  automation: GitBranch,
-  loop: Repeat,
-  generic: Wrench
+  sql: DatabaseIcon,
+  agent: RobotIcon,
+  automation: GitBranchIcon,
+  loop: RepeatIcon,
+  generic: WrenchIcon
 };
 
 /**
@@ -34,14 +43,14 @@ export const StepInspector: React.FC<{ node: AutomationNode | null }> = ({ node 
     );
   }
 
-  const Icon = KIND_ICON[node.kind] ?? Wrench;
+  const Icon = KIND_ICON[node.kind] ?? WrenchIcon;
   const durationLabel = node.durationMs !== null ? formatDurationMs(node.durationMs) : "running…";
 
   return (
     <div className='space-y-3 p-4'>
       <div className='flex items-center gap-2'>
-        <Icon className='h-4 w-4 text-primary' />
-        <span className='truncate font-semibold text-sm'>{node.name}</span>
+        <Icon className='h-4 w-4 text-foreground' />
+        <span className='truncate font-semibold text-md'>{node.name}</span>
         <span className='ml-auto text-muted-foreground text-xs tabular-nums'>{durationLabel}</span>
       </div>
 
@@ -70,7 +79,7 @@ export const StepInspector: React.FC<{ node: AutomationNode | null }> = ({ node 
 
       {node.error && (
         <div className='flex items-start gap-2 border border-destructive/40 bg-destructive/5 p-2 text-destructive text-xs'>
-          <AlertTriangle className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+          <WarningIcon className='mt-0.5 h-3.5 w-3.5 shrink-0' />
           <span className='break-words'>{node.error}</span>
         </div>
       )}
@@ -79,7 +88,9 @@ export const StepInspector: React.FC<{ node: AutomationNode | null }> = ({ node 
 
       {(node.kind === "agent" || node.kind === "automation") && node.events.length > 0 && (
         <div className='space-y-1'>
-          <p className='text-muted-foreground text-xs uppercase tracking-wide'>nested trace</p>
+          <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+            nested trace
+          </p>
           <div className='border border-border bg-muted/20'>
             {/* Reuse the agent-run waterfall against this step's scoped
                 event slice — same phase / LLM / tool / SQL rendering. */}
@@ -120,9 +131,19 @@ const ContainerRollup: React.FC<{ node: AutomationNode }> = ({ node }) => {
           <span className='font-medium text-foreground'>{total}</span> {label}
           {total === 1 ? "" : "s"}
         </span>
-        {succeeded > 0 && <span className='text-status-success'>✓ {succeeded}</span>}
-        {failed > 0 && <span className='text-destructive'>✗ {failed}</span>}
-        {running > 0 && <span className='text-primary'>running {running}</span>}
+        {succeeded > 0 && (
+          <span className='text-status-success'>
+            <CheckIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+            {succeeded}
+          </span>
+        )}
+        {failed > 0 && (
+          <span className='text-status-error'>
+            <XIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+            {failed}
+          </span>
+        )}
+        {running > 0 && <span className='text-status-info'>running {running}</span>}
         {pending > 0 && <span>pending {pending}</span>}
         {sumMs > 0 && <span className='tabular-nums'>· total {formatDurationMs(sumMs)}</span>}
       </div>
@@ -141,17 +162,23 @@ const QueryDetail: React.FC<{
       </span>
       {query.success ? (
         <span className='text-status-success'>
-          ✓ {query.rowCount.toLocaleString()} row{query.rowCount === 1 ? "" : "s"}
+          <CheckIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+          {query.rowCount.toLocaleString()} row{query.rowCount === 1 ? "" : "s"}
           {query.columns.length > 0 ? ` · ${query.columns.length} cols` : ""}
         </span>
       ) : (
-        <span className='text-destructive'>✗ failed</span>
+        <span className='text-destructive'>
+          <XIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+          failed
+        </span>
       )}
     </div>
 
     {query.sql && (
       <div>
-        <p className='mb-0.5 text-muted-foreground text-xs uppercase tracking-wide'>sql</p>
+        <p className='font-semibold mb-0.5 text-muted-foreground text-xs uppercase tracking-eyebrow'>
+          sql
+        </p>
         <pre className='max-h-64 overflow-y-auto whitespace-pre-wrap break-words bg-muted/40 p-2 font-mono text-xs'>
           {query.sql}
         </pre>
@@ -168,7 +195,9 @@ const ResultPreview: React.FC<{ columns: string[]; rows: unknown[][] }> = ({ col
   const display = rows.slice(0, 8);
   return (
     <div>
-      <p className='mb-0.5 text-muted-foreground text-xs uppercase tracking-wide'>result</p>
+      <p className='font-semibold mb-0.5 text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        result
+      </p>
       <div className='overflow-x-auto border border-border bg-card'>
         <table className='w-full text-xs'>
           <thead>

@@ -1,4 +1,11 @@
-import { Beaker, ChevronDown, ChevronRight, Eye, RefreshCw, Trash2 } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  EyeIcon,
+  FlaskIcon,
+  TrashIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
@@ -52,16 +59,19 @@ export default function PreviewRow({ workspaceId, preview, onOpen }: Props) {
   return (
     <>
       <TableRow data-testid={testId} data-status={status}>
-        <TableCell data-label='Branch' className='font-mono'>
+        <TableCell data-label='Branch' className='whitespace-normal font-mono'>
           {branch}
           {preview.sha && (
-            <span className='ml-2 text-muted-foreground text-xs' title={preview.sha}>
+            <span
+              className='ml-2 whitespace-nowrap text-muted-foreground text-xs'
+              title={preview.sha}
+            >
               @ {preview.sha.slice(0, 7)}
             </span>
           )}
         </TableCell>
         <TableCell data-label='Status'>
-          <div className='flex items-center gap-2'>
+          <div className='flex items-center gap-2 whitespace-normal'>
             <PreviewStatusBadge status={status} />
             {stale && (
               // The branch moved on since this compile (or there is no revision
@@ -70,7 +80,7 @@ export default function PreviewRow({ workspaceId, preview, onOpen }: Props) {
               <Button
                 variant='link'
                 size='sm'
-                className='h-6 px-0 text-xs'
+                className='h-auto min-h-6 whitespace-normal px-0 text-left text-xs'
                 onClick={recompile}
                 disabled={refresh.isPending}
                 data-testid={`${testId}-stale-refresh`}
@@ -87,7 +97,7 @@ export default function PreviewRow({ workspaceId, preview, onOpen }: Props) {
                 onClick={() => setErrorOpen((v) => !v)}
                 data-testid={`${testId}-toggle-error`}
               >
-                {errorOpen ? <ChevronDown /> : <ChevronRight />}
+                {errorOpen ? <CaretDownIcon /> : <CaretRightIcon />}
                 {errorOpen ? "Hide error" : "Show error"}
               </Button>
             )}
@@ -116,7 +126,7 @@ export default function PreviewRow({ workspaceId, preview, onOpen }: Props) {
                 onClick={() => onOpen(preview)}
                 data-testid={`${testId}-open`}
               >
-                <Eye />
+                <EyeIcon />
                 Open
               </Button>
             )}
@@ -129,7 +139,7 @@ export default function PreviewRow({ workspaceId, preview, onOpen }: Props) {
               aria-label={`Refresh preview ${branch}`}
               data-testid={`${testId}-refresh`}
             >
-              <RefreshCw />
+              <ArrowsClockwiseIcon />
             </Button>
             <Button
               size='sm'
@@ -140,7 +150,7 @@ export default function PreviewRow({ workspaceId, preview, onOpen }: Props) {
               aria-label={`Runs for preview ${branch}`}
               data-testid={`${testId}-runs-toggle`}
             >
-              <Beaker />
+              <FlaskIcon />
             </Button>
             <Button
               size='sm'
@@ -151,7 +161,7 @@ export default function PreviewRow({ workspaceId, preview, onOpen }: Props) {
               aria-label={`Delete preview ${branch}`}
               data-testid={`${testId}-delete`}
             >
-              <Trash2 className='text-destructive' />
+              <TrashIcon className='text-destructive' />
             </Button>
           </div>
         </TableCell>

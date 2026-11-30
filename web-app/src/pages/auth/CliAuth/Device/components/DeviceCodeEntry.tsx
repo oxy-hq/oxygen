@@ -45,7 +45,7 @@ const DeviceCodeEntry: React.FC<{ invalid?: boolean }> = ({ invalid = false }) =
           data-testid='cli-auth-device-code-input'
         />
         {problem && (
-          <p className='text-destructive text-sm' role='alert'>
+          <p className='text-destructive text-md' role='alert'>
             {problem}
           </p>
         )}

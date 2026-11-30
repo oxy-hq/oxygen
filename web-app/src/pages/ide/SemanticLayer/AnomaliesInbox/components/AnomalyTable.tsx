@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -164,7 +164,7 @@ function AnomalyRow({
           <SegmentBadge anomaly={anomaly} />
         </div>
       </TableCell>
-      <TableCell className='text-sm'>
+      <TableCell className='text-md'>
         <div className='flex flex-col'>
           <span>{formatPeriod(anomaly)}</span>
           {event.buckets.length > 1 ? (
@@ -291,7 +291,7 @@ function toneClass(tone: Tone): string {
 
 function DeltaArrow({ value }: { value: number }) {
   const positive = value >= 0;
-  const Icon = positive ? ChevronUp : ChevronDown;
+  const Icon = positive ? CaretUpIcon : CaretDownIcon;
   // `text-success`, not an emerald ramp: `product-context.md` reserves emerald
   // for workflow-node success, and the token already carries both themes.
   const colorClass = positive ? "text-success" : "text-destructive";

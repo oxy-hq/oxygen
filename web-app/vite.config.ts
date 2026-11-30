@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
+import { phosphorWeights, phosphorWeightsPrebundle } from "./vite-plugins/phosphorWeights";
 import { precompress } from "./vite-plugins/precompress";
 
 // One identifier per build: baked into the bundle as `__APP_VERSION__` and
@@ -110,7 +111,7 @@ const dependencies = {
     "sonner",
     "next-themes",
     "tailwindcss-animate",
-    "lucide-react"
+    "@phosphor-icons/react"
   ],
 
   // Animations and interactions
@@ -212,7 +213,10 @@ export default defineConfig(({ mode }) => {
         // These are optional Node.js-only peer dependencies of memfs that don't exist in browser
         "@jsonjoy.com/fs-node",
         "@jsonjoy.com/fs-node-utils"
-      ]
+      ],
+      // The dev server's pre-bundle drops the same Phosphor weights the build does, so a
+      // weight the build drops is missing in dev too (vite-plugins/phosphorWeights.ts).
+      rolldownOptions: { plugins: [phosphorWeightsPrebundle()] }
     },
     resolve: {
       alias: [
@@ -231,6 +235,8 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       emitVersionJson(),
+      // Phosphor ships six weights per glyph; the app draws two (vite-plugins/phosphorWeights.ts).
+      phosphorWeights(),
       nodePolyfills({
         overrides: {
           // Since `fs` is not supported in browsers, we can use the `memfs` package to polyfill it.

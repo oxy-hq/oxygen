@@ -14,8 +14,8 @@ export default function NotAKiosk({ orgs }: { orgs: Organization[] | undefined }
   return (
     <div className='flex flex-col gap-4' data-testid='kiosk-manage-not-a-kiosk'>
       <div className='flex flex-col gap-1'>
-        <h1 className='font-semibold text-xl'>This browser isn&apos;t a store tablet</h1>
-        <p className='text-muted-foreground text-sm'>
+        <h1 className='font-semibold text-lg'>This browser isn&apos;t a store tablet</h1>
+        <p className='text-muted-foreground text-md'>
           Nothing to manage here. A kiosk is managed from the tablet it runs on, or revoked from
           Settings → Organization → Crew → Kiosks — revoking works from any browser.
         </p>

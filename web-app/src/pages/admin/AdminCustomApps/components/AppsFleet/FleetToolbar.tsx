@@ -1,4 +1,4 @@
-import { ArrowUpCircle, Search } from "lucide-react";
+import { ArrowCircleUpIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { cn } from "@/libs/shadcn/utils";
@@ -38,9 +38,11 @@ export const FleetToolbar = ({
   counts: { shown: number; total: number };
   promote: { count: number; disabled: boolean; onOpen: () => void };
 }) => (
-  <div className='flex items-center gap-2 px-4 py-2'>
-    <div className='relative min-w-0 flex-1 md:max-w-xs'>
-      <Search className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
+  // Wraps on a narrow column: the filter chips and actions go under the search rather
+  // than off the right edge.
+  <div className='flex flex-wrap items-center gap-2 px-4 py-2'>
+    <div className='relative min-w-0 flex-1 basis-56 md:max-w-xs'>
+      <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
       <Input
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
@@ -78,7 +80,7 @@ export const FleetToolbar = ({
       onClick={promote.onOpen}
       data-testid='admin-apps-fleet-promote-latest'
     >
-      <ArrowUpCircle className='size-3.5' />
+      <ArrowCircleUpIcon className='size-3.5' />
       Promote latest
       <span className='text-muted-foreground tabular-nums'>{promote.count}</span>
     </Button>

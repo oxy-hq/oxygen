@@ -1,5 +1,5 @@
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
-import ErrorAlert from "@/components/ui/ErrorAlert";
 import { SidebarMenuSub } from "@/components/ui/shadcn/sidebar";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import type { DatabaseSchema } from "@/types/database";
@@ -36,9 +36,10 @@ export const ConnectionSchemaContent: React.FC<ConnectionSchemaContentProps> = (
   if (isError) {
     return (
       <SidebarMenuSub className='ml-[15px]'>
-        <div className='px-2 py-2 text-xs'>
-          <ErrorAlert message='Failed to load schema' className='mb-1' />
-          <button onClick={onRefresh} className='text-primary hover:underline'>
+        <div role='alert' className='flex items-center gap-2 px-2 py-2 text-xs'>
+          <WarningCircleIcon className='size-3 shrink-0 text-destructive' />
+          <span className='min-w-0 flex-1 truncate text-destructive'>Failed to load schema</span>
+          <button type='button' onClick={onRefresh} className='shrink-0 text-link hover:underline'>
             Retry
           </button>
         </div>

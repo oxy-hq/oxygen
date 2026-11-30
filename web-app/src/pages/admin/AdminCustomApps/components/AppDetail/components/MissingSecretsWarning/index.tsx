@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { useMissingSecretsForBuild } from "@/hooks/api/customApps/useAppSecrets";
 import { cn } from "@/libs/shadcn/utils";
 import { PRODUCTION } from "@/types/appEnvironments";
@@ -55,7 +55,7 @@ export const MissingSecretsWarning = ({
       )}
       data-testid='admin-app-missing-secrets-warning'
     >
-      <TriangleAlert className='mt-px size-3 shrink-0 text-warning' />
+      <WarningIcon className='mt-px size-3 shrink-0 text-warning' />
       <span className='text-muted-foreground'>
         This build declares required secrets that {environmentLabel(environment).toLowerCase()} does
         not have: <span className='font-mono text-foreground'>{missing.join(", ")}</span>. Set them

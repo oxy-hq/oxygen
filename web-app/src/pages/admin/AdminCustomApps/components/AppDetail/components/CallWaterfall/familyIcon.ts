@@ -1,40 +1,40 @@
 import {
-  ArrowLeftRight,
-  Bell,
-  CircleDot,
-  Database,
-  Globe,
-  HardDrive,
-  KeyRound,
-  type LucideIcon,
-  Mail,
-  Rows3,
-  Server,
-  Sigma,
-  Table2,
-  Users,
-  Warehouse,
-  Workflow
-} from "lucide-react";
+  ArrowsLeftRightIcon,
+  BellIcon,
+  DatabaseIcon,
+  EnvelopeIcon,
+  FlowArrowIcon,
+  GlobeIcon,
+  HardDriveIcon,
+  HardDrivesIcon,
+  KeyIcon,
+  type Icon as PhosphorIcon,
+  RadioButtonIcon,
+  RowsIcon,
+  SigmaIcon,
+  TableIcon,
+  UsersIcon,
+  WarehouseIcon
+} from "@phosphor-icons/react";
 
 /** The glyph beside each call's family word. Shape, not colour, tells the
  *  families apart: a bar's colour is its status alone. */
-const FAMILY_ICON: Record<string, LucideIcon> = {
-  query: Database,
-  query_stream: Rows3,
-  fetch: Globe,
-  semantic: Sigma,
-  airway: Workflow,
-  warehouse: Warehouse,
-  airhouse: Warehouse,
-  oltp: Table2,
-  tx: ArrowLeftRight,
-  secrets: KeyRound,
-  email: Mail,
-  notify: Bell,
-  storage: HardDrive,
-  org: Users,
-  platform: Server
+const FAMILY_ICON: Record<string, PhosphorIcon> = {
+  query: DatabaseIcon,
+  query_stream: RowsIcon,
+  fetch: GlobeIcon,
+  semantic: SigmaIcon,
+  airway: FlowArrowIcon,
+  warehouse: WarehouseIcon,
+  airhouse: WarehouseIcon,
+  oltp: TableIcon,
+  tx: ArrowsLeftRightIcon,
+  secrets: KeyIcon,
+  email: EnvelopeIcon,
+  notify: BellIcon,
+  storage: HardDriveIcon,
+  org: UsersIcon,
+  platform: HardDrivesIcon
 };
 
-export const familyIcon = (family: string): LucideIcon => FAMILY_ICON[family] ?? CircleDot;
+export const familyIcon = (family: string): PhosphorIcon => FAMILY_ICON[family] ?? RadioButtonIcon;

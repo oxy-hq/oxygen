@@ -17,8 +17,8 @@ export default function CheckoutCancelledPage() {
     <div className='flex min-h-[60vh] w-full items-center justify-center px-6 py-16'>
       <div className='w-full max-w-md space-y-6 rounded-2xl border bg-card p-8 text-center'>
         <div className='space-y-2'>
-          <h1 className='font-serif text-2xl tracking-tight'>Checkout cancelled</h1>
-          <p className='text-muted-foreground text-sm'>
+          <h1 className='font-serif text-xl tracking-tight'>Checkout cancelled</h1>
+          <p className='text-muted-foreground text-md'>
             No subscription was created. You can retry from the email link, or contact your account
             team for a new checkout link.
           </p>

@@ -45,13 +45,17 @@ export const VerifiedSemanticQueryView = ({ query, database }: Props) => {
           <div className='grid grid-cols-2 gap-2'>
             {database && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-muted-foreground text-xs uppercase tracking-wide'>Database</p>
+                <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+                  Database
+                </p>
                 <p className='font-medium font-mono text-xs'>{database}</p>
               </div>
             )}
             {query.limit != null && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-muted-foreground text-xs uppercase tracking-wide'>Limit</p>
+                <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+                  Limit
+                </p>
                 <p className='font-medium font-mono text-xs'>{query.limit.toLocaleString()}</p>
               </div>
             )}

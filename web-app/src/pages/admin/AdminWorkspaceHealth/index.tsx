@@ -1,5 +1,5 @@
+import { ArrowsClockwiseIcon, HeartbeatIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { HeartPulse, RefreshCw } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import queryKeys from "@/hooks/api/queryKey";
@@ -71,7 +71,7 @@ export default function AdminWorkspaceHealthPage() {
             disabled={health.isFetching}
             className='gap-1.5'
           >
-            <RefreshCw className={health.isFetching ? "animate-spin" : ""} aria-hidden />
+            <ArrowsClockwiseIcon className={health.isFetching ? "animate-spin" : ""} aria-hidden />
             Refresh
           </Button>
         </>
@@ -84,7 +84,7 @@ export default function AdminWorkspaceHealthPage() {
         isEmpty={(d) => d.workspaces.length === 0}
         empty={
           <AdminEmptyState
-            icon={HeartPulse}
+            icon={HeartbeatIcon}
             title='No workspaces are being evaluated.'
             description='Health checks are opt-in: a workspace is evaluated only once its config.yml carries a health_check: block.'
           />
@@ -131,7 +131,7 @@ export default function AdminWorkspaceHealthPage() {
                 <WorkspaceTable workspaces={data.workspaces} />
               ) : causes.length === 0 ? (
                 <AdminEmptyState
-                  icon={HeartPulse}
+                  icon={HeartbeatIcon}
                   title='Every evaluated workspace is healthy.'
                   description='Nothing is failing across the fleet right now.'
                 />

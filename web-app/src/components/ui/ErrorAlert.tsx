@@ -1,4 +1,4 @@
-import { AlertCircle, X } from "lucide-react";
+import { WarningCircleIcon, XIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
@@ -22,7 +22,7 @@ const ErrorAlert = ({
   className,
   onDismiss
 }: ErrorAlertProps) => {
-  const iconElement = icon ?? <AlertCircle className='mt-0.5 h-4 w-4 shrink-0 text-error' />;
+  const iconElement = icon ?? <WarningCircleIcon className='mt-0.5 h-4 w-4 shrink-0 text-error' />;
 
   return (
     <div
@@ -34,10 +34,10 @@ const ErrorAlert = ({
     >
       {iconElement}
       <div className='min-w-0 flex-1'>
-        {title && <p className='text-error text-sm'>{title}</p>}
+        {title && <p className='text-error text-md'>{title}</p>}
         {children ?? (
           <>
-            {message && <div className={cn(title && "mt-0.5", "text-sm")}>{message}</div>}
+            {message && <div className={cn(title && "mt-0.5", "text-md")}>{message}</div>}
             {actions && <div className='mt-2'>{actions}</div>}
           </>
         )}
@@ -50,7 +50,7 @@ const ErrorAlert = ({
           onClick={onDismiss}
           aria-label='Dismiss error'
         >
-          <X className='h-3 w-3' />
+          <XIcon className='h-3 w-3' />
         </Button>
       )}
     </div>

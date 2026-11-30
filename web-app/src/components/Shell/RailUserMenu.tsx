@@ -1,4 +1,4 @@
-import { Check, LogOut, Plus, Settings, Shield } from "lucide-react";
+import { CheckIcon, GearIcon, PlusIcon, ShieldIcon, SignOutIcon } from "@phosphor-icons/react";
 import { type ComponentPropsWithoutRef, forwardRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { OrgLogo } from "@/components/org/OrgLogo";
@@ -54,7 +54,7 @@ function OrgSwitcherGroup() {
           >
             <OrgLogo org={org} />
             <span className='flex-1 truncate'>{org.name}</span>
-            {currentOrg?.id === org.id && <Check className='h-4 w-4 text-primary' />}
+            {currentOrg?.id === org.id && <CheckIcon className='h-4 w-4 text-foreground' />}
           </DropdownMenuItem>
         ))}
         {canCreateOrgs && (
@@ -68,7 +68,7 @@ function OrgSwitcherGroup() {
               navigate(`${ROUTES.ADMIN.TENANTS}?type=orgs`);
             }}
           >
-            <Plus className='h-4 w-4' />
+            <PlusIcon className='h-4 w-4' />
             New organization
           </DropdownMenuItem>
         )}
@@ -83,7 +83,7 @@ type Profile = { name?: string | null; email?: string | null; picture?: string |
 /** The menu's trigger. `open`: the rail shows names, so it is a row like the entries above
  *  it (Oxygen Nexus, Admin): the avatar in the marks' 20px column, then the person's name.
  *  Closed, the avatar alone. Forwards the trigger's props and ref (Radix `asChild`). */
-const AccountTrigger = forwardRef<
+export const AccountTrigger = forwardRef<
   HTMLButtonElement,
   { open: boolean; profile?: Profile } & ComponentPropsWithoutRef<"button">
 >(function AccountTrigger({ open, profile, ...props }, ref) {
@@ -124,9 +124,9 @@ const AccountTrigger = forwardRef<
       {...props}
     >
       <span className='flex size-5 shrink-0 items-center justify-center'>
-        {avatar("size-5 rounded-full text-[10px]")}
+        {avatar("size-5 rounded-full text-2xs")}
       </span>
-      <span className='min-w-0 flex-1 truncate text-sm'>
+      <span className='min-w-0 flex-1 truncate text-md'>
         {profile?.name || profile?.email || "Account"}
       </span>
     </button>
@@ -156,7 +156,7 @@ export function RailUserMenu({ open = false }: { open?: boolean } = {}) {
           // section a plain Member is not allowed to see.
           onSelect={() => openSettings()}
         >
-          <Settings className='h-4 w-4' />
+          <GearIcon className='h-4 w-4' />
           Settings
         </DropdownMenuItem>
         {isAdmin && (
@@ -164,7 +164,7 @@ export function RailUserMenu({ open = false }: { open?: boolean } = {}) {
             className='cursor-pointer'
             onSelect={() => navigate(ROUTES.ADMIN.CUSTOMER_APPS)}
           >
-            <Shield className='h-4 w-4' />
+            <ShieldIcon className='h-4 w-4' />
             Admin
           </DropdownMenuItem>
         )}
@@ -175,7 +175,7 @@ export function RailUserMenu({ open = false }: { open?: boolean } = {}) {
               className='cursor-pointer text-destructive focus:text-destructive'
               onClick={logout}
             >
-              <LogOut className='h-4 w-4' />
+              <SignOutIcon className='h-4 w-4' />
               Log out
             </DropdownMenuItem>
           </>

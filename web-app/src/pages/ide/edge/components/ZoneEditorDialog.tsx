@@ -1,8 +1,7 @@
-import { Plus, Slash, Square, Trash2 } from "lucide-react";
+import { LineSegmentIcon, PlusIcon, SquareIcon, TrashIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -323,7 +322,7 @@ const ZoneEditorDialog: React.FC<Props> = ({ camera, open, onOpenChange }) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-5xl`}>
+      <DialogContent className='max-w-5xl'>
         <DialogHeader>
           <DialogTitle>Triggers · {camera?.name ?? "Camera"}</DialogTitle>
           <DialogDescription>
@@ -333,9 +332,9 @@ const ZoneEditorDialog: React.FC<Props> = ({ camera, open, onOpenChange }) => {
         </DialogHeader>
 
         {hasProposal && camera && (
-          <div className='flex flex-wrap items-center justify-between gap-3 border border-primary/40 bg-primary/5 p-3'>
+          <div className='flex flex-wrap items-center justify-between gap-3 border border-status-warning-line bg-status-warning-bg p-3'>
             <div className='flex flex-col gap-0.5'>
-              <span className='font-medium text-primary text-sm'>
+              <span className='font-medium text-md text-status-warning'>
                 Proposed geometry pending review
               </span>
               <span className='text-muted-foreground text-xs'>
@@ -364,17 +363,17 @@ const ZoneEditorDialog: React.FC<Props> = ({ camera, open, onOpenChange }) => {
 
         <div className='flex flex-wrap items-center gap-2'>
           <Button size='sm' variant='outline' onClick={addZone} disabled={!imgDims}>
-            <Plus />
-            <Square />
+            <PlusIcon />
+            <SquareIcon />
             Add zone
           </Button>
           <Button size='sm' variant='outline' onClick={addLine} disabled={!imgDims}>
-            <Plus />
-            <Slash />
+            <PlusIcon />
+            <LineSegmentIcon />
             Add line
           </Button>
           <Button size='sm' variant='ghost' onClick={removeSelected} disabled={!selectedId}>
-            <Trash2 />
+            <TrashIcon />
             Remove selected
           </Button>
           <span className='ml-auto text-muted-foreground text-xs'>
@@ -453,7 +452,7 @@ const ZoneEditorDialog: React.FC<Props> = ({ camera, open, onOpenChange }) => {
             )}
           </div>
 
-          <aside className='flex flex-col gap-3 text-sm'>
+          <aside className='flex flex-col gap-3 text-md'>
             <ShapeList
               title='Zones'
               shapes={zones.map((z) => ({ id: z.zone_id, label: z.zone_id }))}
@@ -559,8 +558,8 @@ const ZoneShape: React.FC<ZoneShapeProps> = ({
         points={pts}
         className={
           selected
-            ? "cursor-pointer fill-primary/40 stroke-[4] stroke-primary"
-            : "cursor-pointer fill-primary/20 stroke-[3] stroke-primary"
+            ? "cursor-pointer fill-status-info-series/40 stroke-[4] stroke-status-info-series"
+            : "cursor-pointer fill-status-info-series/20 stroke-[3] stroke-status-info-series"
         }
         onClick={(e) => {
           e.stopPropagation();
@@ -575,7 +574,7 @@ const ZoneShape: React.FC<ZoneShapeProps> = ({
             cx={x}
             cy={y}
             r={10}
-            className='cursor-grab touch-none fill-primary stroke-2 stroke-background active:cursor-grabbing'
+            className='cursor-grab touch-none fill-status-info-series stroke-2 stroke-background active:cursor-grabbing'
             onPointerDown={(e) => onVertexDown(i, e)}
           />
         ))}
@@ -586,7 +585,7 @@ const ZoneShape: React.FC<ZoneShapeProps> = ({
             cx={m.cx}
             cy={m.cy}
             r={6}
-            className='cursor-grab touch-none fill-background stroke-2 stroke-primary active:cursor-grabbing'
+            className='cursor-grab touch-none fill-background stroke-2 stroke-status-info-series active:cursor-grabbing'
             onPointerDown={(e) => onMidDown(m.after, e)}
           />
         ))}
@@ -625,8 +624,8 @@ const LineShape: React.FC<LineShapeProps> = ({
         y2={line.p2[1]}
         className={
           selected
-            ? "cursor-move touch-none stroke-[6] stroke-primary"
-            : "cursor-pointer stroke-[4] stroke-primary"
+            ? "cursor-move touch-none stroke-[6] stroke-status-info-series"
+            : "cursor-pointer stroke-[4] stroke-status-info-series"
         }
         onClick={(e) => {
           e.stopPropagation();
@@ -640,21 +639,21 @@ const LineShape: React.FC<LineShapeProps> = ({
             cx={line.p1[0]}
             cy={line.p1[1]}
             r={10}
-            className='cursor-grab touch-none fill-primary stroke-2 stroke-background active:cursor-grabbing'
+            className='cursor-grab touch-none fill-status-info-series stroke-2 stroke-background active:cursor-grabbing'
             onPointerDown={(e) => onEndpointDown("p1", e)}
           />
           <circle
             cx={line.p2[0]}
             cy={line.p2[1]}
             r={10}
-            className='cursor-grab touch-none fill-primary stroke-2 stroke-background active:cursor-grabbing'
+            className='cursor-grab touch-none fill-status-info-series stroke-2 stroke-background active:cursor-grabbing'
             onPointerDown={(e) => onEndpointDown("p2", e)}
           />
           <circle
             cx={midX}
             cy={midY}
             r={6}
-            className='cursor-move touch-none fill-background stroke-2 stroke-primary'
+            className='cursor-move touch-none fill-background stroke-2 stroke-status-info-series'
             onPointerDown={onBodyDown}
           />
         </>
@@ -694,7 +693,7 @@ const ShapeList: React.FC<ShapeListProps> = ({
             key={s.id}
             className={
               s.id === selectedId
-                ? "flex items-center justify-between border border-primary bg-primary/10 px-2 py-1 text-xs"
+                ? "flex items-center justify-between border border-border-strong bg-row-selected px-2 py-1 text-xs"
                 : "flex items-center justify-between border border-border bg-card px-2 py-1 text-xs"
             }
           >
@@ -706,7 +705,7 @@ const ShapeList: React.FC<ShapeListProps> = ({
               {s.label}
             </button>
             <Button size='icon' variant='ghost' className='h-6 w-6' onClick={() => onDelete(s.id)}>
-              <Trash2 className='h-3 w-3' />
+              <TrashIcon className='h-3 w-3' />
             </Button>
           </li>
         ))}

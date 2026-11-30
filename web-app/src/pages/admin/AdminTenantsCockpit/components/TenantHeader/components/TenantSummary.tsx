@@ -1,4 +1,4 @@
-import { FolderOpen, Users } from "lucide-react";
+import { FolderOpenIcon, UsersIcon } from "@phosphor-icons/react";
 import type { AdminOrgMeta } from "@/services/api/adminTenants";
 
 /**
@@ -14,12 +14,12 @@ export function TenantSummary({ org }: { org: AdminOrgMeta }) {
   return (
     <div className='flex items-center gap-3' data-testid='admin-tenant-summary'>
       <Stat
-        icon={Users}
+        icon={UsersIcon}
         value={org.member_count}
         label={org.member_count === 1 ? "member" : "members"}
       />
       <Stat
-        icon={FolderOpen}
+        icon={FolderOpenIcon}
         value={org.workspace_count}
         label={org.workspace_count === 1 ? "workspace" : "workspaces"}
       />

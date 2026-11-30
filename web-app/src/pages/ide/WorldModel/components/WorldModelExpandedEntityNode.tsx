@@ -1,5 +1,5 @@
+import { WarningIcon, XIcon } from "@phosphor-icons/react";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
-import { X } from "lucide-react";
 import { cn } from "@/libs/shadcn/utils";
 import type { WmComputedMeasure, WorldModelEntity } from "@/types/worldModel";
 import {
@@ -62,8 +62,8 @@ export function WorldModelExpandedEntityNode({ data }: NodeProps) {
         {/* Header */}
         <div className='flex items-center justify-between gap-2 border-info/30 border-b bg-info/5 px-3 py-2'>
           <div className='min-w-0 flex-1'>
-            <div className='truncate font-medium text-[13px] text-foreground'>{entity.label}</div>
-            <div className='font-mono text-[9px] text-info uppercase tracking-wider'>
+            <div className='truncate font-medium text-sm text-foreground'>{entity.label}</div>
+            <div className='font-semibold font-mono text-xs text-info uppercase tracking-eyebrow'>
               {entity.id} · depth {entity.depth}
             </div>
           </div>
@@ -73,16 +73,16 @@ export function WorldModelExpandedEntityNode({ data }: NodeProps) {
             className='shrink-0 p-1 text-muted-foreground transition-colors hover:text-foreground'
             title='Collapse'
           >
-            <X className='size-3.5' />
+            <XIcon className='size-3.5' />
           </button>
         </div>
 
         {!breakdownMeasure ? (
-          <div className='px-3 py-3 font-mono text-[10px] text-muted-foreground'>
+          <div className='px-3 py-3 font-mono text-3xs text-muted-foreground'>
             no measure selected
           </div>
         ) : !instanceKey ? (
-          <div className='px-3 py-3 font-mono text-[10px] text-muted-foreground'>
+          <div className='px-3 py-3 font-mono text-3xs text-muted-foreground'>
             pick an instance to value this breakdown
           </div>
         ) : breakdownFailed ? (
@@ -90,7 +90,7 @@ export function WorldModelExpandedEntityNode({ data }: NodeProps) {
             failed to compute breakdown
           </div>
         ) : breakdownMeasures === null || breakdownMeasures === undefined ? (
-          <div className='px-3 py-3 font-mono text-[10px] text-muted-foreground'>
+          <div className='px-3 py-3 font-mono text-3xs text-muted-foreground'>
             computing breakdown…
           </div>
         ) : (
@@ -122,7 +122,7 @@ function FlatMeasureList({
   return (
     <div className='flex flex-col divide-y divide-border/60'>
       {measures.length === 0 ? (
-        <div className='px-3 py-3 font-mono text-[10px] text-muted-foreground'>
+        <div className='px-3 py-3 font-mono text-3xs text-muted-foreground'>
           no computed measures for this instance
         </div>
       ) : (
@@ -146,7 +146,7 @@ function FlatMeasureList({
                 type='target'
                 id={composedHandleId(m.name)}
                 position={Position.Left}
-                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-[color:var(--vis-purple)] opacity-0'
+                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-chart-cat-2 opacity-0'
                 style={{ left: -2 }}
               />
               {/* Right: source + target for same-card composition edges (this row
@@ -156,41 +156,44 @@ function FlatMeasureList({
                 type='source'
                 id={composedSelfSourceHandleId(m.name)}
                 position={Position.Right}
-                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-[color:var(--vis-purple)] opacity-0'
+                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-chart-cat-2 opacity-0'
                 style={{ right: -2 }}
               />
               <Handle
                 type='target'
                 id={composedSelfTargetHandleId(m.name)}
                 position={Position.Right}
-                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-[color:var(--vis-purple)] opacity-0'
+                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-chart-cat-2 opacity-0'
                 style={{ right: -2 }}
               />
               <div className='flex min-w-0 items-center gap-2'>
                 <span
                   className={cn(
-                    "w-4 shrink-0 text-center font-mono text-[12px] leading-none",
+                    "w-4 shrink-0 text-center font-mono text-xs leading-none",
                     measureSymbolColor(m.measure_type)
                   )}
                 >
                   {measureSymbol(m.measure_type)}
                 </span>
-                <span className='min-w-0 flex-1 truncate font-mono text-[11px] text-foreground'>
+                <span className='min-w-0 flex-1 truncate font-mono text-2xs text-foreground'>
                   {m.label ?? m.name}
                 </span>
                 {m.value === null ? (
                   <span className='h-3 w-16 animate-pulse bg-muted' />
                 ) : (
-                  <span className='shrink-0 font-mono text-[13px] text-info tabular-nums'>
+                  <span className='shrink-0 font-mono text-sm text-info tabular-nums'>
                     {formatMeasureValue(m.value)}
                   </span>
                 )}
               </div>
               {(showFiberCount || isNonAdditive) && (
-                <div className='flex items-center gap-2 pl-6 font-mono text-[9px] text-muted-foreground'>
+                <div className='flex items-center gap-2 pl-6 font-mono text-3xs text-muted-foreground'>
                   {showFiberCount && <span>|fiber| = {m.fiber_count}</span>}
                   {isNonAdditive && (
-                    <span className='text-status-warning'>⚠ {nonAddLabel ?? "non-additive"}</span>
+                    <span className='inline-flex items-center gap-0.5 text-status-warning'>
+                      <WarningIcon className='size-2.5' aria-hidden />
+                      {nonAddLabel ?? "non-additive"}
+                    </span>
                   )}
                 </div>
               )}

@@ -1,4 +1,4 @@
-import { Hash, Sparkles } from "lucide-react";
+import { HashIcon, SparkleIcon } from "@phosphor-icons/react";
 import {
   Card,
   CardContent,
@@ -19,12 +19,12 @@ function RelatedMetricChip({ name, onClick }: { name: string; onClick: () => voi
     <button
       onClick={onClick}
       className={cn(
-        "px-3 py-1.5 font-medium text-sm transition-all",
-        "border border-transparent bg-muted/50 hover:border-primary/30 hover:bg-muted",
+        "px-3 py-1.5 font-medium text-md transition-all",
+        "border border-transparent bg-muted/50 hover:border-border-strong hover:bg-muted",
         "group flex min-w-0 items-center gap-1.5"
       )}
     >
-      <Hash className='h-3 w-3 text-muted-foreground transition-colors group-hover:text-primary' />
+      <HashIcon className='h-3 w-3 text-muted-foreground transition-colors group-hover:text-foreground' />
       <span className='truncate'>{name}</span>
     </button>
   );
@@ -33,10 +33,10 @@ function RelatedMetricChip({ name, onClick }: { name: string; onClick: () => voi
 export default function RelatedMetrics({ detailData, onMetricClick }: RelatedMetricsProps) {
   const relatedMetrics = detailData.related_metrics;
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader>
         <div className='flex items-center gap-2'>
-          <Sparkles className='h-5 w-5 text-primary' />
+          <SparkleIcon className='h-5 w-5 text-foreground' />
           <CardTitle>Related Metrics</CardTitle>
         </div>
         <CardDescription>Often queried together</CardDescription>
@@ -53,7 +53,7 @@ export default function RelatedMetrics({ detailData, onMetricClick }: RelatedMet
             ))}
           </div>
         ) : (
-          <p className='text-muted-foreground text-sm'>No related metrics found</p>
+          <p className='text-muted-foreground text-md'>No related metrics found</p>
         )}
       </CardContent>
     </Card>

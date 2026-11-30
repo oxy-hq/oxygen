@@ -1,10 +1,10 @@
 import {
-  AlertCircle,
-  ChevronDown,
-  ChevronRight,
-  Database as DatabaseIcon,
-  RotateCw
-} from "lucide-react";
+  ArrowClockwiseIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  DatabaseIcon,
+  WarningCircleIcon
+} from "@phosphor-icons/react";
 import React from "react";
 import {
   AirhouseLogo,
@@ -17,7 +17,6 @@ import {
   SnowflakeIcon
 } from "@/components/icons";
 import DomoIcon from "@/components/icons/Domoicon";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   SidebarMenuAction,
   SidebarMenuButton,
@@ -78,7 +77,7 @@ export const ConnectionItem: React.FC<ConnectionItemProps> = ({ database }) => {
     refetch();
   };
 
-  const Chevron = isOpen ? ChevronDown : ChevronRight;
+  const Chevron = isOpen ? CaretDownIcon : CaretRightIcon;
 
   return (
     <SidebarMenuItem>
@@ -91,7 +90,7 @@ export const ConnectionItem: React.FC<ConnectionItemProps> = ({ database }) => {
         <span className='flex-1 truncate'>{database.name}</span>
 
         {isError && !isFetching && (
-          <AlertCircle
+          <WarningCircleIcon
             className='h-3.5 w-3.5 shrink-0 text-destructive'
             aria-label='Schema fetch failed'
           />
@@ -107,10 +106,10 @@ export const ConnectionItem: React.FC<ConnectionItemProps> = ({ database }) => {
             aria-label='Refresh Schema'
             className='disabled:opacity-20'
           >
-            <RotateCw className={cn(isFetching && "animate-spin")} />
+            <ArrowClockwiseIcon className={cn(isFetching && "animate-spin")} />
           </SidebarMenuAction>
         </TooltipTrigger>
-        <TooltipContent className={DESIGN_REFERENCE}>Refresh Schema</TooltipContent>
+        <TooltipContent>Refresh Schema</TooltipContent>
       </Tooltip>
 
       {isOpen && (

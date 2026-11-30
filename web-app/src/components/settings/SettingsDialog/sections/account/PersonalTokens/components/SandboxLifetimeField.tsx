@@ -81,7 +81,7 @@ const SandboxLifetimeField: React.FC<Props> = ({ choice, onChange, limits }) => 
               aria-invalid={lifetimeProblem(choice, limits) !== null}
               data-testid={`${TEST_ID}-custom-input`}
             />
-            <span className='text-muted-foreground text-sm'>hours</span>
+            <span className='text-muted-foreground text-md'>hours</span>
           </div>
         )}
         <Outcome choice={choice} limits={limits} />

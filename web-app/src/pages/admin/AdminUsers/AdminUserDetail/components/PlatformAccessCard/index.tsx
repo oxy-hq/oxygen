@@ -1,6 +1,5 @@
-import { ShieldOff } from "lucide-react";
+import { ShieldSlashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,7 +67,7 @@ export function PlatformAccessCard({ userEmail }: { userEmail: string }) {
     >
       <div className='flex items-start justify-between gap-3'>
         <div className='min-w-0 space-y-1'>
-          <h3 className='font-semibold text-sm'>Staff access</h3>
+          <h3 className='font-semibold text-md'>Staff access</h3>
           {/* `grant` is derived from the same query, so it is only ever read inside the
               success branch. */}
           <AdminAsync query={appAdmins} noun='staff access' rows={1}>
@@ -81,9 +80,7 @@ export function PlatformAccessCard({ userEmail }: { userEmail: string }) {
                     ) : (
                       // A role this build cannot name. The server treats it as
                       // undelegatable rather than guessing, and so does this.
-                      <span className='font-mono text-[10px] text-muted-foreground'>
-                        {grant.role}
-                      </span>
+                      <span className='font-mono text-3xs text-muted-foreground'>{grant.role}</span>
                     )}
                     <span className='text-muted-foreground text-xs'>
                       {grant.scope_all
@@ -132,7 +129,7 @@ export function PlatformAccessCard({ userEmail }: { userEmail: string }) {
               onClick={() => setConfirmRevoke(true)}
               data-testid='admin-user-platform-revoke-trigger'
             >
-              <ShieldOff className='size-3.5' />
+              <ShieldSlashIcon className='size-3.5' />
               Revoke
             </Button>
           )}
@@ -154,10 +151,7 @@ export function PlatformAccessCard({ userEmail }: { userEmail: string }) {
           if (!open && !remove.isPending) setConfirmRevoke(false);
         }}
       >
-        <AlertDialogContent
-          className={DESIGN_REFERENCE}
-          data-testid='admin-user-platform-revoke-dialog'
-        >
+        <AlertDialogContent data-testid='admin-user-platform-revoke-dialog'>
           <AlertDialogHeader>
             <AlertDialogTitle>Revoke staff access?</AlertDialogTitle>
             <AlertDialogDescription>

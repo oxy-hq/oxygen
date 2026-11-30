@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import type { AnomalyStatus } from "@/types/metricAnomalies";
@@ -40,7 +40,7 @@ export default function BulkActionBar({
 }) {
   return (
     <div className='mb-3 flex items-center justify-between gap-2 border border-border-subtle bg-field px-3 py-2'>
-      <span className='text-sm'>
+      <span className='text-md'>
         <span className='font-medium'>{eventCount}</span>{" "}
         {eventCount === 1 ? "anomaly" : "anomalies"} selected
       </span>
@@ -77,7 +77,7 @@ export default function BulkActionBar({
           onClick={onClear}
           aria-label='Clear selection'
         >
-          <X className='size-4' />
+          <XIcon className='size-4' />
         </Button>
       </div>
     </div>

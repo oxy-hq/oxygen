@@ -1,4 +1,4 @@
-import { ExternalLink, MessageSquare } from "lucide-react";
+import { ArrowSquareOutIcon, ChatCenteredIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -27,12 +27,14 @@ export const ThreadsTable = ({ rows }: { rows: ExplorerThread[] }) => {
       <Table>
         <TableHeader>
           <TableRow className='hover:bg-transparent'>
-            <TableHead className='text-[10px] uppercase tracking-[0.14em]'>Thread</TableHead>
-            <TableHead className='text-[10px] uppercase tracking-[0.14em]'>
+            <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
+              Thread
+            </TableHead>
+            <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
               Workspace · Org
             </TableHead>
-            <TableHead className='text-[10px] uppercase tracking-[0.14em]'>User</TableHead>
-            <TableHead className='text-right text-[10px] uppercase tracking-[0.14em]'>
+            <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>User</TableHead>
+            <TableHead className='font-semibold text-right text-xs uppercase tracking-eyebrow'>
               Age
             </TableHead>
             <TableHead className='w-10' aria-hidden />
@@ -45,16 +47,16 @@ export const ThreadsTable = ({ rows }: { rows: ExplorerThread[] }) => {
               <TableRow key={t.id} className='text-xs'>
                 <TableCell className='max-w-0'>
                   <div className='flex items-center gap-2'>
-                    <MessageSquare className='size-3.5 shrink-0 text-muted-foreground' />
+                    <ChatCenteredIcon className='size-3.5 shrink-0 text-muted-foreground' />
                     <span className='truncate font-medium'>{t.title || "(untitled)"}</span>
                     {t.is_processing ? (
-                      <span className='shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 font-medium text-[9px] text-primary uppercase'>
+                      <span className='shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 font-medium text-3xs text-primary uppercase'>
                         live
                       </span>
                     ) : null}
                   </div>
                   {t.input_snippet ? (
-                    <p className='truncate pl-5 text-[11px] text-muted-foreground'>
+                    <p className='truncate pl-5 text-2xs text-muted-foreground'>
                       {t.input_snippet}
                     </p>
                   ) : null}
@@ -62,7 +64,7 @@ export const ThreadsTable = ({ rows }: { rows: ExplorerThread[] }) => {
                 <TableCell className='max-w-40 truncate text-muted-foreground'>
                   {tenantLabel(t.workspace_name, t.org_name)}
                 </TableCell>
-                <TableCell className='max-w-40 truncate font-mono text-[11px] text-muted-foreground'>
+                <TableCell className='max-w-40 truncate font-mono text-2xs text-muted-foreground'>
                   {t.user_email ?? "—"}
                 </TableCell>
                 <TableCell className='text-right text-muted-foreground tabular-nums'>
@@ -82,7 +84,7 @@ export const ThreadsTable = ({ rows }: { rows: ExplorerThread[] }) => {
                           .THREAD(t.id)}
                         title='Open thread'
                       >
-                        <ExternalLink className='size-3.5' />
+                        <ArrowSquareOutIcon className='size-3.5' />
                       </Link>
                     </Button>
                   ) : null}
@@ -98,7 +100,7 @@ export const ThreadsTable = ({ rows }: { rows: ExplorerThread[] }) => {
 
 const Empty = () => (
   <div className='flex flex-col items-center justify-center gap-2 border border-border/60 border-dashed bg-muted/20 px-6 py-12 text-center'>
-    <MessageSquare className='size-6 text-muted-foreground' />
+    <ChatCenteredIcon className='size-6 text-muted-foreground' />
     <p className='font-medium text-xs'>No threads match.</p>
     <p className='text-muted-foreground text-xs'>Search by title, content, or thread id.</p>
   </div>

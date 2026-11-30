@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { AppAccessDialog } from "@/components/appAccess/AppAccessDialog";
 import { NoticeList } from "@/components/Notifications/NoticeList";
 import { NOTIFICATIONS_DOCK_QUERY } from "@/components/Shell/NotificationsDock";
-import { DESIGN_REFERENCE, text2xl } from "@/components/ui/reference/tokens";
+import { text2xl } from "@/components/ui/reference/tokens";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import useWorkspaceTimezone from "@/hooks/api/agents/useWorkspaceTimezone";
 import useOrgCustomApps from "@/hooks/api/customApps/useOrgCustomApps";
@@ -73,14 +73,14 @@ export default function CustomerHome() {
     // biome-ignore lint/a11y/noStaticElementInteractions: a delegate, not a control: it sees the clicks of the links inside, which keep their own roles and keys
     // biome-ignore lint/a11y/useKeyWithClickEvents: Enter on a link is a click, so the keyboard launches too
     <div
-      className={cn(DESIGN_REFERENCE, "flex h-full flex-col overflow-y-auto bg-background")}
+      className='flex h-full flex-col overflow-y-auto bg-background'
       data-testid='customer-home'
       // Any link in here that opens an app opens it with its launch screen.
       onClick={launch.onClick}
     >
       {factoryUser && <ProjectSetupToast gaps={readiness.gaps} />}
       {/* Real alerts only: an app that is down. Hidden in the calm default state. */}
-      <CriticalAlertBanner />
+      <CriticalAlertBanner phone={phone} />
       <div
         className={cn(
           "mx-auto flex w-full max-w-6xl flex-col",
@@ -146,7 +146,7 @@ function useManageAccess() {
   return { orgId: org && officer ? org.id : null, managing, setManaging };
 }
 
-/** The access dialog the card's gear opens, in the reference design. */
+/** The access dialog the card's gear opens. */
 function HomeAccessDialog({ access }: { access: ReturnType<typeof useManageAccess> }) {
   if (!access.orgId) return null;
   const { managing, setManaging } = access;
@@ -157,7 +157,6 @@ function HomeAccessDialog({ access }: { access: ReturnType<typeof useManageAcces
       scope={{ kind: "org", orgId: access.orgId }}
       appId={managing?.id ?? null}
       appName={managing?.name ?? ""}
-      reference
     />
   );
 }

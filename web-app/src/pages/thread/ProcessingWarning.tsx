@@ -1,6 +1,6 @@
+import { ArrowsCounterClockwiseIcon } from "@phosphor-icons/react";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
-import { RefreshCcw } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
@@ -29,13 +29,13 @@ const ProcessingWarning = ({ threadId, isLoading, className, onRefresh }: Props)
   return (
     <div className={cn("mb-2 w-full rounded-lg border border-border bg-card px-3 py-2", className)}>
       <div className='flex items-center justify-between'>
-        <span className='font-medium text-info text-sm'>
+        <span className='font-medium text-info text-md'>
           Thread is still processing. The last message may not be complete yet.
         </span>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button size='sm' variant='ghost' onClick={onRefresh}>
-              <RefreshCcw />
+              <ArrowsCounterClockwiseIcon />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Refresh to get the latest updates</TooltipContent>

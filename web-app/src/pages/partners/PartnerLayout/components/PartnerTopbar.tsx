@@ -1,6 +1,5 @@
-import { ArrowUpRight, ChevronDown, House } from "lucide-react";
+import { ArrowUpRightIcon, CaretDownIcon, HouseIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,16 +15,16 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/shadcn/dropdown-menu";
 import { Separator } from "@/components/ui/shadcn/separator";
-import { SidebarTrigger } from "@/components/ui/shadcn/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import ROUTES from "@/libs/utils/routes";
 import { RoleBadge } from "@/pages/admin/components/RoleBadge";
 import { usePartnerConsole } from "../../context";
+import { PartnerNavSheet } from "./PartnerSidebar";
 
 /**
- * The console header: thin (h-9) and dense, matching the admin topbar exactly —
- * this is the same kind of operations surface, so it should not invent its own
- * chrome.
+ * The console header, matching the admin top bar exactly — this is the same kind of
+ * operations surface, so it should not invent its own chrome. 48px on the rail's ground,
+ * so the rail's head sits level with it; below `md` the rail is the drawer it opens.
  *
  * The **"Go to <partner>"** button on the right is the load-bearing affordance
  * here. A partner is a real organization with its own Oxy — its people build their
@@ -43,19 +42,19 @@ export function PartnerTopbar({ title }: { title: string }) {
   const { partners, active, select } = usePartnerConsole();
 
   return (
-    <header className='flex h-9 shrink-0 items-center gap-1 border-b bg-background px-2'>
-      <SidebarTrigger className='-ml-0.5 size-7' />
+    <header className='flex h-12 shrink-0 items-center gap-1 border-border-subtle border-b bg-sidebar px-2'>
+      <div className='flex md:hidden'>
+        <PartnerNavSheet />
+      </div>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button asChild variant='ghost' size='icon' className='size-7 text-muted-foreground'>
             <Link to={ROUTES.ROOT} aria-label='Back to home' data-testid='partner-topbar-home'>
-              <House className='size-4' />
+              <HouseIcon className='size-4' />
             </Link>
           </Button>
         </TooltipTrigger>
-        <TooltipContent className={DESIGN_REFERENCE} side='bottom'>
-          Back to home
-        </TooltipContent>
+        <TooltipContent side='bottom'>Back to home</TooltipContent>
       </Tooltip>
       <Separator orientation='vertical' className='mx-1 h-4' />
 
@@ -69,9 +68,9 @@ export function PartnerTopbar({ title }: { title: string }) {
                   data-testid='partner-topbar-switch'
                 >
                   {active.name}
-                  <ChevronDown className='size-3' />
+                  <CaretDownIcon className='size-3' />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className={DESIGN_REFERENCE} align='start'>
+                <DropdownMenuContent align='start'>
                   {partners.map((p) => (
                     <DropdownMenuItem key={p.partner_id} onSelect={() => select(p.partner_id)}>
                       {p.name}
@@ -97,7 +96,7 @@ export function PartnerTopbar({ title }: { title: string }) {
         <Button asChild variant='outline' size='sm' className='h-7 gap-1 text-xs'>
           <Link to={`/${active.slug}`} data-testid='partner-topbar-go-to-org'>
             Go to {active.name}
-            <ArrowUpRight className='size-3.5' />
+            <ArrowUpRightIcon className='size-3.5' />
           </Link>
         </Button>
       </div>

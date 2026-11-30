@@ -1,4 +1,4 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -32,9 +32,9 @@ export function SuccessCard({ onDone }: { onDone: () => void }) {
       <Card className='w-full max-w-md'>
         <CardHeader className='text-center'>
           <div className='mb-4 flex justify-center'>
-            <CheckCircle2 className='h-12 w-12 text-primary' />
+            <CheckCircleIcon className='h-12 w-12 text-status-success' />
           </div>
-          <CardTitle className='text-2xl'>Invitation accepted</CardTitle>
+          <CardTitle className='text-xl'>Invitation accepted</CardTitle>
           <CardDescription>Redirecting to your new organization in {countdown}…</CardDescription>
         </CardHeader>
         <CardContent>

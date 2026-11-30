@@ -1,4 +1,9 @@
-import { ArrowLeft, ArrowRight, ChevronsDownUp, Crosshair } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowsInLineVerticalIcon,
+  CrosshairIcon
+} from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import ROUTES from "@/libs/utils/routes";
@@ -25,7 +30,7 @@ const EdgeRow = ({
   direction: "in" | "out";
   onSelect: (id: string) => void;
 }) => {
-  const Arrow = direction === "in" ? ArrowLeft : ArrowRight;
+  const Arrow = direction === "in" ? ArrowLeftIcon : ArrowRightIcon;
   const otherId = direction === "in" ? edge.from : edge.to;
   return (
     <li className='flex flex-col gap-0.5 py-1.5' data-testid='admin-data-flow-details-edge'>
@@ -101,10 +106,10 @@ export const NodeDetails = ({
       data-testid='admin-data-flow-details'
     >
       <header className='flex flex-col gap-0.5'>
-        <span className='text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+        <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           {node.type}
         </span>
-        <h3 className='break-words font-semibold text-sm'>{node.label}</h3>
+        <h3 className='break-words font-semibold text-md'>{node.label}</h3>
         <span className='text-muted-foreground'>{captionOf(node)}</span>
       </header>
       {flags.map((flag) => (
@@ -115,7 +120,7 @@ export const NodeDetails = ({
       <div className='flex flex-wrap gap-1.5'>
         {!focused && (
           <Button size='sm' variant='outline' onClick={() => onFocus(node.id)}>
-            <Crosshair className='size-3' /> Focus
+            <CrosshairIcon className='size-3' /> Focus
           </Button>
         )}
         {onCollapse && (
@@ -125,7 +130,7 @@ export const NodeDetails = ({
             onClick={onCollapse}
             data-testid='admin-data-flow-collapse-group'
           >
-            <ChevronsDownUp className='size-3' /> Collapse group
+            <ArrowsInLineVerticalIcon className='size-3' /> Collapse group
           </Button>
         )}
         {node.type === "app" && slug && (
@@ -158,7 +163,7 @@ export const NodeDetails = ({
           ))}
         </ul>
       )}
-      <p className='break-all font-mono text-[10px] text-muted-foreground'>{node.id}</p>
+      <p className='break-all font-mono text-3xs text-muted-foreground'>{node.id}</p>
     </aside>
   );
 };

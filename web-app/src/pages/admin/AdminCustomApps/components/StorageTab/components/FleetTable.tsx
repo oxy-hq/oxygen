@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import type { AppStorageUsageRow } from "@/types/apps";
 import { formatBytes, formatDelta, formatRelative } from "../utils";
@@ -23,6 +23,10 @@ const COLUMNS: { key: SortKey; label: string; hint: string }[] = [
   { key: "untagged", label: "Untagged", hint: "Bytes no retention rule covers" }
 ];
 
+/** A figure keeps to one line ("410.0 MiB", not "410.0 / MiB"): beside an open app the
+ *  pane narrows, and the table scrolls sideways in its own box rather than break one. */
+const NUM = "whitespace-nowrap px-2 py-1 text-right tabular-nums";
+
 /**
  * Apps ranked by whichever number the operator is chasing. Growth is a
  * first-class sort, not an eyeball exercise: a 40 GB app that is flat costs
@@ -43,7 +47,7 @@ export function FleetTable({ rows, sort, onSortChange, selectedAppId, onSelect }
         <tr className='border-b text-left text-muted-foreground text-xs'>
           <th className='px-2 py-1 font-medium'>App</th>
           {COLUMNS.map((c) => (
-            <th key={c.key} className='px-2 py-1 text-right font-medium'>
+            <th key={c.key} className='whitespace-nowrap px-2 py-1 text-right font-medium'>
               <button
                 type='button'
                 title={c.hint}
@@ -57,7 +61,7 @@ export function FleetTable({ rows, sort, onSortChange, selectedAppId, onSelect }
               </button>
             </th>
           ))}
-          <th className='px-2 py-1 text-right font-medium'>Measured</th>
+          <th className='whitespace-nowrap px-2 py-1 text-right font-medium'>Measured</th>
         </tr>
       </thead>
       <tbody>
@@ -75,21 +79,21 @@ export function FleetTable({ rows, sort, onSortChange, selectedAppId, onSelect }
               <div className='font-medium'>{row.appName || row.appSlug}</div>
               <div className='text-muted-foreground text-xs'>{row.orgName ?? row.orgId}</div>
             </td>
-            <td className='px-2 py-1 text-right tabular-nums'>
+            <td className={NUM}>
               {formatBytes(row.bytes)}
               <div className='text-muted-foreground text-xs'>
                 {row.objectCount.toLocaleString()} objects
               </div>
             </td>
-            <td className='px-2 py-1 text-right tabular-nums'>{formatDelta(row.growthBytes7d)}</td>
-            <td className='px-2 py-1 text-right tabular-nums'>
+            <td className={NUM}>{formatDelta(row.growthBytes7d)}</td>
+            <td className={NUM}>
               {row.untaggedBytes > 0 ? (
                 <span className='text-warning'>{formatBytes(row.untaggedBytes)}</span>
               ) : (
                 <span className='text-muted-foreground'>—</span>
               )}
             </td>
-            <td className='px-2 py-1 text-right text-muted-foreground text-xs'>
+            <td className={cn(NUM, "text-muted-foreground text-xs")}>
               {formatRelative(row.measuredAt)}
               {row.measureStatus !== "ok" && (
                 // A partial walk means this row is a FLOOR. Saying nothing would
@@ -98,7 +102,7 @@ export function FleetTable({ rows, sort, onSortChange, selectedAppId, onSelect }
                   className='ml-1 inline-flex items-center gap-1 text-warning'
                   title={row.measureDetail ?? `measurement ${row.measureStatus}`}
                 >
-                  <AlertTriangle className='inline size-3' />
+                  <WarningIcon className='inline size-3' />
                   {row.measureStatus}
                 </span>
               )}

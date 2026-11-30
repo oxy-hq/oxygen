@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpCircle, ServerCog } from "lucide-react";
+import { ArrowCircleUpIcon, ArrowLeftIcon, HardDrivesIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -95,7 +95,7 @@ const EdgeBoxDetailPage: React.FC = () => {
       <div className='flex items-center gap-2'>
         <Button asChild variant='ghost' size='sm'>
           <Link to={back}>
-            <ArrowLeft className='mr-1.5 h-3.5 w-3.5' />
+            <ArrowLeftIcon className='mr-1.5 h-3.5 w-3.5' />
             Boxes
           </Link>
         </Button>
@@ -165,19 +165,19 @@ const Header: React.FC<{ box: EdgeBoxSummary }> = ({ box }) => {
     <div className='flex flex-col gap-3 border border-border bg-card p-4'>
       <div className='flex items-start gap-3'>
         <div className='bg-muted p-2'>
-          <ServerCog className='h-5 w-5 text-muted-foreground' />
+          <HardDrivesIcon className='h-5 w-5 text-muted-foreground' />
         </div>
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <div className='flex flex-wrap items-baseline gap-x-2 gap-y-0.5'>
             <h1 className='truncate font-semibold text-lg'>{box.hardware_model}</h1>
-            <span className='text-muted-foreground text-sm'>· {box.site_name}</span>
+            <span className='text-muted-foreground text-md'>· {box.site_name}</span>
           </div>
           <div className='flex flex-wrap items-center gap-1.5'>
             <Badge variant={statusVariant(box.status)}>{box.status}</Badge>
             {box.incompatible_reason && (
               <Badge
                 variant='outline'
-                className='gap-1 border-dot-warning/40 bg-dot-warning/10 text-[10px] text-status-warning'
+                className='gap-1 border-dot-warning/40 bg-dot-warning/10 text-3xs text-status-warning'
                 title={box.incompatible_reason}
               >
                 needs upgrade
@@ -195,7 +195,7 @@ const Header: React.FC<{ box: EdgeBoxSummary }> = ({ box }) => {
           <code className='text-xs'>{box.current_image_tag ?? "(not reported)"}</code>
           {updatePending && (
             <Badge variant='outline' className='mt-1 gap-1 self-start'>
-              <ArrowUpCircle className='h-3 w-3' />→ {box.target_image_tag}
+              <ArrowCircleUpIcon className='h-3 w-3' aria-hidden /> to {box.target_image_tag}
             </Badge>
           )}
         </Field>
@@ -205,7 +205,7 @@ const Header: React.FC<{ box: EdgeBoxSummary }> = ({ box }) => {
             <>
               <span>{box.last_update_result}</span>
               {box.last_update_at && (
-                <span className='block text-[11px] text-muted-foreground'>
+                <span className='block text-2xs text-muted-foreground'>
                   {new Date(box.last_update_at).toLocaleString()}
                 </span>
               )}
@@ -221,8 +221,10 @@ const Header: React.FC<{ box: EdgeBoxSummary }> = ({ box }) => {
 
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className='flex min-w-0 flex-col gap-0.5'>
-    <dt className='text-[10px] text-muted-foreground uppercase tracking-wide'>{label}</dt>
-    <dd className='break-all text-foreground'>{children}</dd>
+    <dt className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
+      {label}
+    </dt>
+    <dd className='text-foreground [overflow-wrap:anywhere]'>{children}</dd>
   </div>
 );
 
@@ -243,7 +245,7 @@ const Panel: React.FC<{ title: string; subtitle?: string; children: React.ReactN
 const Placeholder: React.FC<{ title: string; description: string }> = ({ title, description }) => (
   <div className='flex flex-col gap-1 border border-border border-dashed bg-card p-4'>
     <h2 className='font-semibold text-base'>{title}</h2>
-    <p className='text-muted-foreground text-sm'>{description}</p>
+    <p className='text-muted-foreground text-md'>{description}</p>
   </div>
 );
 
@@ -255,13 +257,13 @@ const HeaderSkeleton: React.FC = () => (
 );
 
 const ErrorState: React.FC<{ message: string }> = ({ message }) => (
-  <div className='border border-destructive bg-destructive/10 p-3 text-destructive text-sm'>
+  <div className='border border-destructive bg-destructive/10 p-3 text-destructive text-md'>
     Failed to load fleet: {message}
   </div>
 );
 
 const NotFoundState: React.FC<{ boxId: string }> = ({ boxId }) => (
-  <div className='border border-border bg-card p-4 text-muted-foreground text-sm'>
+  <div className='border border-border bg-card p-4 text-muted-foreground text-md'>
     No edge box with id <code className='font-mono'>{boxId}</code> in this workspace. It may have
     been retired or you may have switched workspaces.
   </div>

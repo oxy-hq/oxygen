@@ -1,9 +1,8 @@
-import { FolderOpen, RefreshCw, Search } from "lucide-react";
+import { ArrowsClockwiseIcon, FolderOpenIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { type FactoryTarget, OpenFactoryDialog } from "@/components/admin/OpenFactoryDialog";
 import { OxygenFactoryMark } from "@/components/OxygenFactoryMark";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/shadcn/card";
 import { Input } from "@/components/ui/shadcn/input";
@@ -74,16 +73,18 @@ export default function AdminWorkspaces() {
       data-testid='admin-workspaces'
     >
       <Card>
-        <CardHeader className='flex-row items-center justify-between gap-2 space-y-0 border-b py-4'>
-          <div className='flex flex-1 items-center gap-3'>
+        {/* Wraps on a narrow window: the search takes the row, the filter and actions go
+            below it, instead of the row holding its width and pushing the card off-screen. */}
+        <CardHeader className='flex-row flex-wrap items-center justify-between gap-2 space-y-0 border-b py-4'>
+          <div className='flex min-w-0 flex-1 basis-72 items-center gap-3'>
             <form
-              className='relative w-full max-w-sm'
+              className='relative min-w-0 flex-1 sm:max-w-sm'
               onSubmit={(e) => {
                 e.preventDefault();
                 setSearch(searchInput.trim());
               }}
             >
-              <Search className='absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground' />
+              <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground' />
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
@@ -93,10 +94,10 @@ export default function AdminWorkspaces() {
             </form>
 
             <Select value={status} onValueChange={(v) => setStatus(v as StatusFilter)}>
-              <SelectTrigger className='w-36'>
+              <SelectTrigger className='w-36 shrink-0'>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE}>
+              <SelectContent>
                 <SelectItem value='all'>All statuses</SelectItem>
                 <SelectItem value='ready'>Ready</SelectItem>
                 <SelectItem value='cloning'>Cloning</SelectItem>
@@ -106,7 +107,7 @@ export default function AdminWorkspaces() {
             </Select>
           </div>
 
-          <div className='flex items-center gap-3'>
+          <div className='flex flex-wrap items-center gap-3'>
             {!isLoading && workspaces.data ? (
               <span className='text-muted-foreground text-xs'>
                 {workspaces.data.length} {workspaces.data.length === 1 ? "workspace" : "workspaces"}
@@ -122,7 +123,7 @@ export default function AdminWorkspaces() {
               Open Nexus…
             </Button>
             <Button variant='outline' size='sm' onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
+              <ArrowsClockwiseIcon className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
               Refresh
             </Button>
           </div>
@@ -136,7 +137,7 @@ export default function AdminWorkspaces() {
             isEmpty={(rows) => rows.length === 0}
             empty={
               <AdminEmptyState
-                icon={FolderOpen}
+                icon={FolderOpenIcon}
                 title={search ? `No workspaces match "${search}".` : "No workspaces yet."}
                 description={
                   search
@@ -171,12 +172,12 @@ export default function AdminWorkspaces() {
                       <TableCell>
                         <div className='flex items-center gap-3'>
                           <div className='flex size-8 items-center justify-center bg-muted text-muted-foreground'>
-                            <FolderOpen className='size-4' />
+                            <FolderOpenIcon className='size-4' />
                           </div>
                           <div className='flex flex-col'>
                             <span className='font-medium'>{w.name}</span>
                             <div className='flex items-center gap-1.5'>
-                              <CopyableId value={w.id} className='text-[10px]' />
+                              <CopyableId value={w.id} className='text-3xs' />
                               <span className='text-muted-foreground text-xs'>
                                 Created {new Date(w.created_at).toLocaleDateString()}
                               </span>

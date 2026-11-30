@@ -1,4 +1,4 @@
-import { Layers } from "lucide-react";
+import { StackIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { AppsRollup, OrgRow } from "../../appBrowserModel";
@@ -49,7 +49,7 @@ export const OrgsColumn = ({
         href: "/admin/apps",
         children: (
           <>
-            <Layers className='size-3.5 shrink-0' aria-hidden />
+            <StackIcon className='size-3.5 shrink-0' aria-hidden />
             <span className='min-w-0 flex-1 truncate'>All apps</span>
             <Trailing rollup={all} />
           </>

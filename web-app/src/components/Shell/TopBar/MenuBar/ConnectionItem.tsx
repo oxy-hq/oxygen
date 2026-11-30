@@ -1,4 +1,4 @@
-import { WifiOff } from "lucide-react";
+import { WifiSlashIcon } from "@phosphor-icons/react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import useOnlineStatus from "@/hooks/useOnlineStatus";
 
@@ -20,7 +20,7 @@ export function ConnectionItem() {
           data-testid='menubar-connection'
           className='flex size-7 items-center justify-center text-destructive'
         >
-          <WifiOff className='size-4' />
+          <WifiSlashIcon className='size-4' />
         </span>
       </TooltipTrigger>
       <TooltipContent>Offline: changes won't load until you reconnect</TooltipContent>

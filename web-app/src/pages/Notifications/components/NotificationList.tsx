@@ -6,7 +6,7 @@ import type { InboxItem, InboxResponse } from "@/types/notifications";
 import { collapseThreads, groupByDay } from "../utils";
 import { NotificationRow } from "./NotificationRow";
 
-const NOTE = "px-4 py-10 text-center text-muted-foreground text-sm";
+const NOTE = "px-4 py-10 text-center text-muted-foreground text-md";
 
 interface NotificationListProps {
   feed: UseInfiniteQueryResult<InfiniteData<InboxResponse>>;

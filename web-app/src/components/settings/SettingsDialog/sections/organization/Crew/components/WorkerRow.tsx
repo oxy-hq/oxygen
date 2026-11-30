@@ -7,7 +7,11 @@ import { workerStanding } from "../utils";
 import { WorkerRowActions } from "./WorkerRowActions";
 import { WorkerStatusBadge } from "./WorkerStatusBadge";
 
-const CELL = "px-4 py-3 max-md:px-0 max-md:py-0";
+// Names, apps and places are free text: they wrap rather than widen the table past
+// its container, so "Works at" and the row's menu stay in sight on a desktop.
+const CELL = "whitespace-normal px-4 py-3 max-md:px-0 max-md:py-0";
+/** A tag holding a name: a long one wraps inside the tag instead of running on. */
+const NAME_TAG = "whitespace-normal text-left font-normal text-muted-foreground";
 
 export function WorkerRow({
   worker,
@@ -29,10 +33,10 @@ export function WorkerRow({
     <TableRow data-testid={`settings-crew-worker-${worker.identifier}`}>
       <TableCell data-label='Name' className={CELL}>
         <div className='flex items-center gap-3'>
-          <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-sm'>
+          <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-md'>
             {worker.name[0]?.toUpperCase() ?? "?"}
           </div>
-          <span className='font-medium text-sm leading-none'>{worker.name}</span>
+          <span className='font-medium text-md leading-none'>{worker.name}</span>
         </div>
       </TableCell>
       <TableCell
@@ -48,7 +52,7 @@ export function WorkerRow({
         {appNames.length > 0 ? (
           <div className='flex flex-wrap gap-1'>
             {appNames.map((name) => (
-              <Badge key={name} variant='outline' className='font-normal text-muted-foreground'>
+              <Badge key={name} variant='outline' className={NAME_TAG}>
                 {name}
               </Badge>
             ))}
@@ -67,7 +71,7 @@ export function WorkerRow({
         {worker.assignments.length > 0 ? (
           <div className='flex flex-wrap gap-1'>
             {worker.assignments.map((a) => (
-              <Badge key={a.id} variant='outline' className='font-normal text-muted-foreground'>
+              <Badge key={a.id} variant='outline' className={NAME_TAG}>
                 {assignmentLabel(a)}
               </Badge>
             ))}

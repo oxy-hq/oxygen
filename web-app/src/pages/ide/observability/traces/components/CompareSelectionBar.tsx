@@ -1,4 +1,4 @@
-import { GitCompareArrows, X } from "lucide-react";
+import { GitDiffIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 
 interface CompareSelectionBarProps {
@@ -11,15 +11,15 @@ interface CompareSelectionBarProps {
 export function CompareSelectionBar({ count, onCompare, onClear }: CompareSelectionBarProps) {
   if (count === 0) return null;
   return (
-    <div className='mb-3 flex items-center gap-3 border border-primary/40 bg-primary/5 px-3 py-2'>
-      <GitCompareArrows className='size-4 text-primary' />
-      <span className='font-medium text-sm'>{count} of 2 selected to compare</span>
+    <div className='mb-3 flex items-center gap-3 border border-status-info-line bg-status-info-bg px-3 py-2'>
+      <GitDiffIcon className='size-4 text-status-info' />
+      <span className='font-medium text-md'>{count} of 2 selected to compare</span>
       <div className='ml-auto flex items-center gap-2'>
         <Button size='sm' onClick={onCompare} disabled={count !== 2}>
           Compare
         </Button>
         <Button size='sm' variant='ghost' onClick={onClear} className='gap-1'>
-          <X className='size-3.5' />
+          <XIcon className='size-3.5' />
           Clear
         </Button>
       </div>

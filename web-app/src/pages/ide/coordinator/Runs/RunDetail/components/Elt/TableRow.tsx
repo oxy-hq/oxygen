@@ -1,12 +1,12 @@
-import { ArrowRight, Table as TableIcon } from "lucide-react";
+import { ArrowRightIcon, TableIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import type { EltTableNode, EltTableStatus, PhaseSpan } from "./model";
 
 const STATUS_BORDER: Record<EltTableStatus, string> = {
   loaded: "border-dot-success",
-  failed: "border-destructive",
-  loading: "border-primary",
+  failed: "border-dot-error",
+  loading: "border-dot-info",
   normalizing: "border-dot-info",
   extracting: "border-dot-info",
   extracted: "border-dot-info",
@@ -15,12 +15,12 @@ const STATUS_BORDER: Record<EltTableStatus, string> = {
 
 const STATUS_DOT: Record<EltTableStatus, string> = {
   loaded: "bg-dot-success",
-  failed: "bg-destructive",
-  loading: "bg-primary animate-pulse",
+  failed: "bg-dot-error",
+  loading: "bg-dot-info animate-pulse",
   normalizing: "bg-dot-info animate-pulse",
   extracting: "bg-dot-info animate-pulse",
   extracted: "bg-dot-info",
-  pending: "bg-muted-foreground/30"
+  pending: "bg-status-neutral-series"
 };
 
 /** Compact row count: "1.2k" / "847k" / "12M". */
@@ -33,10 +33,11 @@ const formatRows = (n: number | null): string => {
 
 /**
  * Per-table card with a tri-banded extract → normalize → load bar
- * positioned on the run's shared time axis. The banding is the hero
- * encoding — operators read "what phase ate the time" without
- * leaving the page. Drop% is called out prominently when the load
- * count is lower than the extract count.
+ * positioned on the run's shared event-order axis (`seq`), so the bands
+ * read as phase order across tables, not as time. A phase prints a
+ * duration only where the run carries wall-clock stamps for it. Drop% is
+ * called out prominently when the load count is lower than the extract
+ * count.
  */
 export const EltTableRow: React.FC<{
   table: EltTableNode;
@@ -63,10 +64,10 @@ export const EltTableRow: React.FC<{
       <div className='flex items-center gap-2'>
         <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", dot)} />
         <TableIcon className='h-4 w-4 shrink-0 text-muted-foreground' />
-        <span className='min-w-0 flex-1 truncate font-medium font-mono text-sm'>{table.name}</span>
+        <span className='min-w-0 flex-1 truncate font-medium font-mono text-md'>{table.name}</span>
         {hasSchemaChange && (
           <span
-            className='bg-primary/15 px-1.5 py-0.5 text-primary text-xs'
+            className='bg-status-info-bg px-1.5 py-0.5 text-status-info text-xs'
             title='Schema evolved during this run — click to inspect'
           >
             schema +
@@ -74,7 +75,7 @@ export const EltTableRow: React.FC<{
         )}
         <span className='flex items-center gap-1 text-xs tabular-nums'>
           <span className='text-muted-foreground'>{formatRows(table.rowsExtracted)}</span>
-          <ArrowRight className='h-3 w-3 text-muted-foreground' />
+          <ArrowRightIcon className='h-3 w-3 text-muted-foreground' />
           <span
             className={cn(
               table.dropPct !== null && table.dropPct >= 1 ? "text-warning" : "text-foreground"
@@ -95,7 +96,7 @@ export const EltTableRow: React.FC<{
       {window && (
         <div className='relative mt-1.5 ml-5 h-2 bg-muted/40'>
           <PhaseBand phase={table.extract} window={window} tone='bg-dot-info/70' />
-          <PhaseBand phase={table.normalize} window={window} tone='bg-chart-2/70' />
+          <PhaseBand phase={table.normalize} window={window} tone='bg-chart-cat-2/70' />
           <PhaseBand
             phase={table.load}
             window={window}
@@ -115,13 +116,13 @@ export const EltTableRow: React.FC<{
           <PhaseLabel name='extract' phase={table.extract} tone='text-status-info' />
         )}
         {table.normalize && (
-          <PhaseLabel name='normalize' phase={table.normalize} tone='text-chart-2' />
+          <PhaseLabel name='normalize' phase={table.normalize} tone='text-chart-cat-2' />
         )}
         {table.load && (
           <PhaseLabel
             name='load'
             phase={table.load}
-            tone={table.status === "failed" ? "text-destructive" : "text-status-success"}
+            tone={table.status === "failed" ? "text-status-error" : "text-status-success"}
           />
         )}
         {table.childTables.length > 0 && (
@@ -168,7 +169,7 @@ const PhaseLabel: React.FC<{
   phase: PhaseSpan;
   tone: string;
 }> = ({ name, phase, tone }) => {
-  const durationMs = phase.completedAtMs !== null ? phase.completedAtMs - phase.startedAtMs : null;
+  const { durationMs } = phase;
   return (
     <span className={cn("flex items-center gap-1", tone)}>
       <span className='font-medium'>{name}</span>

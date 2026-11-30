@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { ToneBadge } from "@/pages/ide/Experiments/components/glance/tone";
 import { COLUMN } from "@/pages/ide/Experiments/ExperimentDetail/column";
@@ -42,20 +42,20 @@ export default function PendingView({
     <div className={cn(COLUMN, "flex flex-col gap-3")} data-testid='experiment-report-pending-view'>
       <div
         role='status'
-        className='flex flex-wrap items-center gap-2 text-muted-foreground text-sm'
+        className='flex flex-wrap items-center gap-2 text-muted-foreground text-md'
         data-testid='experiment-report-pending'
       >
         <ToneBadge tone={tone} testId='experiment-report-pending-badge'>
           {label}
         </ToneBadge>
-        <Loader2 className='h-4 w-4 animate-spin' />
+        <CircleNotchIcon className='h-4 w-4 animate-spin' />
         <span>
           The run is {statusLabel(state).toLowerCase()} and its report is being prepared. It will
           appear here as soon as it is written.
         </span>
       </div>
       {state === "aborted" && leversKept !== undefined && (
-        <div className='text-muted-foreground text-sm'>
+        <div className='text-muted-foreground text-md'>
           <AbortLeversNote kept={leversKept} />
         </div>
       )}

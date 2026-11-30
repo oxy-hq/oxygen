@@ -19,12 +19,12 @@ export function PositionRow({
   return (
     <TableRow data-testid={`settings-positions-row-${role.id}`}>
       <TableCell data-label='Name' className={CELL}>
-        <span className='font-medium text-sm'>{role.name}</span>
+        <span className='font-medium text-md'>{role.name}</span>
       </TableCell>
-      <TableCell data-label='Scope' className={`${CELL} text-sm`}>
+      <TableCell data-label='Scope' className={`${CELL} text-md`}>
         {SCOPE_LABELS[role.scope]}
       </TableCell>
-      <TableCell data-label='Held by' className={`${CELL} text-muted-foreground text-sm`}>
+      <TableCell data-label='Held by' className={`${CELL} text-muted-foreground text-md`}>
         {holders === undefined ? "…" : heldByLabel(holders)}
       </TableCell>
       <TableCell className='w-12 px-2 py-3 text-right max-md:w-auto max-md:px-0 max-md:py-0'>

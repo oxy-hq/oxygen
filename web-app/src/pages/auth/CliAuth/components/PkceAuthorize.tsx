@@ -108,7 +108,7 @@ const PkceAuthorize: React.FC<{ request: PkceRequest }> = ({ request }) => {
       <div className='flex flex-col gap-3'>
         {failed && (
           <p
-            className='text-center text-destructive text-sm'
+            className='text-center text-destructive text-md'
             role='alert'
             data-testid='cli-auth-error'
           >

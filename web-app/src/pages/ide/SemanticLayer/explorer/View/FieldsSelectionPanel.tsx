@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/shadcn/hover-card";
 import {
   SidebarContent,
@@ -42,7 +41,7 @@ const RollupDetail = ({
 
       {rollup.dimensions.length > 0 && (
         <div className='space-y-1'>
-          <p className='font-medium text-[10px] text-muted-foreground uppercase tracking-wide'>
+          <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Dimensions
           </p>
           <FieldChips items={rollup.dimensions} />
@@ -51,7 +50,7 @@ const RollupDetail = ({
 
       {rollup.measures.length > 0 && (
         <div className='space-y-1'>
-          <p className='font-medium text-[10px] text-muted-foreground uppercase tracking-wide'>
+          <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Measures
           </p>
           <MeasureChips measures={rollup.measures} />
@@ -60,7 +59,7 @@ const RollupDetail = ({
 
       {rollup.time_dimension && (
         <div className='space-y-1'>
-          <p className='font-medium text-[10px] text-muted-foreground uppercase tracking-wide'>
+          <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Time dimension
           </p>
           <span className='font-mono text-foreground'>
@@ -74,7 +73,7 @@ const RollupDetail = ({
 
       {built && (
         <div className='space-y-0.5'>
-          <p className='font-medium text-[10px] text-muted-foreground uppercase tracking-wide'>
+          <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Built
           </p>
           <p className='text-foreground'>{formatDate(built)}</p>
@@ -136,11 +135,11 @@ const FieldsSelectionPanel = () => {
   return (
     <div className='flex w-72 flex-col overflow-hidden border-r bg-sidebar-background'>
       <SidebarGroupLabel className='flex h-auto min-h-12.5 items-center justify-between rounded-none border-sidebar-border border-b px-2 py-1'>
-        <span className='font-semibold text-sm'>{viewData.name}</span>
+        <span className='font-semibold text-md'>{viewData.name}</span>
       </SidebarGroupLabel>
 
       {/* Metadata */}
-      <div className='space-y-1.5 border-sidebar-border border-b px-3 py-2.5 text-sm'>
+      <div className='space-y-1.5 border-sidebar-border border-b px-3 py-2.5 text-md'>
         <div className='flex items-center justify-between gap-2'>
           <span className='shrink-0 text-muted-foreground'>Data source</span>
           <span className='truncate text-foreground'>{viewData.datasource}</span>
@@ -223,12 +222,8 @@ const FieldsSelectionPanel = () => {
                             <span className='truncate'>{rollup.rollup_name}</span>
                           </SidebarMenuSubButton>
                         </HoverCardTrigger>
-                        <HoverCardContent
-                          side='right'
-                          align='start'
-                          className={`${DESIGN_REFERENCE} w-64 p-3`}
-                        >
-                          <p className='mb-2 font-semibold text-sm'>{rollup.rollup_name}</p>
+                        <HoverCardContent side='right' align='start' className='w-64 p-3'>
+                          <p className='mb-2 font-semibold text-md'>{rollup.rollup_name}</p>
                           <RollupDetail rollup={rollup} blobReads={blobReads} />
                         </HoverCardContent>
                       </HoverCard>

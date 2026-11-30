@@ -23,7 +23,7 @@ export function RailWorkspaceTile({ className }: { className?: string } = {}) {
       // PNG) sits on its own, so the fill would show through as a grey square.
       className={cn(
         "flex h-8 w-8 items-center justify-center overflow-hidden rounded-md",
-        !showLogo && "bg-primary/10",
+        !showLogo && "bg-status-neutral-bg",
         className
       )}
     >
@@ -35,7 +35,7 @@ export function RailWorkspaceTile({ className }: { className?: string } = {}) {
           className='h-full w-full object-contain'
         />
       ) : (
-        <span className='font-bold text-primary text-xs'>{name.slice(0, 1).toUpperCase()}</span>
+        <span className='font-bold text-foreground text-xs'>{name.slice(0, 1).toUpperCase()}</span>
       )}
     </span>
   );

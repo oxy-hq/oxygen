@@ -33,17 +33,15 @@ export function PaneHeader({
   return (
     <div className='flex flex-wrap items-start justify-between gap-2 border-b px-4 py-2.5'>
       <div className='min-w-0'>
-        <div className='font-medium font-mono text-[10px] text-muted-foreground uppercase tracking-wider'>
+        <div className='font-semibold font-mono text-xs text-muted-foreground uppercase tracking-eyebrow'>
           {eyebrow}
         </div>
         <div className='mt-0.5 flex items-center gap-1.5'>
-          <h1 className='truncate font-semibold text-[17px] leading-tight'>{title}</h1>
+          <h1 className='truncate font-semibold text-base leading-tight'>{title}</h1>
           {status}
         </div>
         {subtitle && (
-          <div className='mt-0.5 truncate font-mono text-[11px] text-muted-foreground'>
-            {subtitle}
-          </div>
+          <div className='mt-0.5 truncate font-mono text-2xs text-muted-foreground'>{subtitle}</div>
         )}
       </div>
       {actions && <div className='flex flex-wrap items-center gap-1.5'>{actions}</div>}
@@ -64,7 +62,7 @@ export function PaneSection({
   return (
     <section className='space-y-2'>
       <div className='flex items-center justify-between gap-2'>
-        <h2 className='font-medium text-[10px] text-muted-foreground uppercase tracking-wider'>
+        <h2 className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           {title}
         </h2>
         {action}
@@ -89,16 +87,16 @@ export function RowLine({
 }) {
   const label = (
     <>
-      <div className='truncate font-medium text-[13px] leading-tight'>{primary}</div>
+      <div className='truncate font-medium text-sm leading-tight'>{primary}</div>
       {secondary && (
-        <div className='truncate font-mono text-[11px] text-muted-foreground leading-tight'>
+        <div className='truncate font-mono text-2xs text-muted-foreground leading-tight'>
           {secondary}
         </div>
       )}
     </>
   );
   return (
-    <div className='flex items-center gap-2 border border-border/60 px-2.5 py-1.5 transition-colors hover:bg-muted/40'>
+    <div className='flex items-center gap-2 border border-border/60 bg-card px-2.5 py-1.5 transition-colors hover:bg-muted/40'>
       {onClick ? (
         <button
           type='button'
@@ -117,11 +115,11 @@ export function RowLine({
 
 export function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className=' border border-border/60 px-2.5 py-1.5'>
-      <div className='font-medium text-[10px] text-muted-foreground uppercase tracking-wider'>
+    <div className='border border-border/60 bg-card px-2.5 py-1.5'>
+      <div className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
         {label}
       </div>
-      <div className='mt-0.5 font-semibold text-sm tabular-nums leading-tight'>{value}</div>
+      <div className='mt-0.5 font-semibold text-md tabular-nums leading-tight'>{value}</div>
     </div>
   );
 }

@@ -50,7 +50,7 @@ export const MUTABILITY_LABEL: Record<ContractMutability, string> = {
 /**
  * Badge styling per state — semantic tokens only.
  *
- * `versioned` gets the brand token because it is the state with the most
+ * `versioned` gets the info tone because it is the state with the most
  * machinery behind it (a version guard on the write path), not because it
  * is "good". `undeclared` is dashed rather than coloured: it is a gap in
  * the connector's description, not a failure, and colouring it like one
@@ -58,7 +58,7 @@ export const MUTABILITY_LABEL: Record<ContractMutability, string> = {
  */
 export const MUTABILITY_CLASS: Record<ContractMutability, string> = {
   immutable: "border-border bg-muted text-foreground",
-  versioned: "border-primary/40 bg-primary/10 text-primary",
+  versioned: "border-transparent bg-status-info-bg text-status-info",
   opaque: "border-border bg-transparent text-muted-foreground",
   undeclared: "border-muted-foreground/40 border-dashed bg-transparent text-muted-foreground"
 };

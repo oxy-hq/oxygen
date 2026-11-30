@@ -1,4 +1,4 @@
-import { Loader2, X } from "lucide-react";
+import { CircleNotchIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { assignmentPlace, PERSON_KIND_MARK } from "@/libs/operatingGraph";
 import type { AssignmentRow } from "@/types/operatingGraph";
@@ -35,14 +35,14 @@ export function AssignmentList({
   }
   const show = new Set(columns);
   return (
-    <ul className='max-h-64 divide-y overflow-y-auto rounded-md border'>
+    <ul className='max-h-64 divide-y overflow-y-auto rounded-md border bg-card'>
       {assignments.map((a) => {
         const mark = PERSON_KIND_MARK[a.user_kind];
         const removing = removingId === a.id;
         return (
           <li
             key={a.id}
-            className='flex items-center gap-3 px-3 py-2 text-sm'
+            className='flex items-center gap-3 px-3 py-2 text-md'
             data-testid={`${testIdPrefix}-row-${a.id}`}
           >
             <div className='flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5'>
@@ -76,7 +76,11 @@ export function AssignmentList({
               aria-label={`Remove ${a.user_name} as ${a.role_name}`}
               data-testid={`${testIdPrefix}-remove-${a.id}`}
             >
-              {removing ? <Loader2 className='h-4 w-4 animate-spin' /> : <X className='h-4 w-4' />}
+              {removing ? (
+                <CircleNotchIcon className='h-4 w-4 animate-spin' />
+              ) : (
+                <XIcon className='h-4 w-4' />
+              )}
             </Button>
           </li>
         );

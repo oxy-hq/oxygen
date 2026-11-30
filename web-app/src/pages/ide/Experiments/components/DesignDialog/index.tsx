@@ -1,7 +1,6 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { get, type Path, useForm } from "react-hook-form";
 import ErrorAlert from "@/components/ui/ErrorAlert";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -80,7 +79,7 @@ function DesignForm({
 
   return (
     <DialogContent
-      className={`${DESIGN_REFERENCE} max-h-[85vh] overflow-y-auto sm:max-w-3xl`}
+      className='max-h-[85vh] overflow-y-auto sm:max-w-3xl'
       data-testid='experiment-design-dialog'
     >
       <DialogHeader>
@@ -109,7 +108,7 @@ function DesignForm({
             Cancel
           </Button>
           <Button type='submit' disabled={isSubmitting} data-testid='experiment-design-submit'>
-            {isSubmitting && <Loader2 className='h-4 w-4 animate-spin' />}
+            {isSubmitting && <CircleNotchIcon className='h-4 w-4 animate-spin' />}
             {submitLabel}
           </Button>
         </DialogFooter>

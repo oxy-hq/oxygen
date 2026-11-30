@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import {
@@ -59,7 +59,11 @@ const RetryFailedTablesButton: React.FC<{
         aria-label={label}
         title={RERUN_FAILED_TABLES_HINT}
       >
-        {pending ? <Loader2 className='h-4 w-4 animate-spin' /> : <RefreshCw className='h-4 w-4' />}
+        {pending ? (
+          <CircleNotchIcon className='h-4 w-4 animate-spin' />
+        ) : (
+          <ArrowsClockwiseIcon className='h-4 w-4' />
+        )}
         {label}
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>

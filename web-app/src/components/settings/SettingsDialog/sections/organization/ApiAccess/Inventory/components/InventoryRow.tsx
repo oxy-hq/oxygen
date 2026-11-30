@@ -1,4 +1,10 @@
-import { Ban, Bot, Clock, History, ShieldAlert } from "lucide-react";
+import {
+  ClockCounterClockwiseIcon,
+  ClockIcon,
+  ProhibitIcon,
+  RobotIcon,
+  ShieldWarningIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -94,7 +100,7 @@ export function InventoryRow({ orgId, orgName, token, onOpenAccount }: Inventory
             title='Activity in this organization'
             data-testid='api-access-inventory-activity'
           >
-            <History className='size-3.5' aria-hidden />
+            <ClockCounterClockwiseIcon className='size-3.5' aria-hidden />
           </Button>
           <RevokeAction
             token={token}
@@ -162,7 +168,7 @@ function BlockedCell({ reason }: { reason: string | null }) {
       className='inline-flex max-w-56 items-start gap-1.5 text-foreground'
       data-testid='api-access-inventory-blocked'
     >
-      <ShieldAlert className='mt-0.5 size-3.5 shrink-0 text-warning' aria-hidden />
+      <ShieldWarningIcon className='mt-0.5 size-3.5 shrink-0 text-warning' aria-hidden />
       <span>
         <span className='font-medium'>Blocked.</span> {policyBlockReason(reason)}.
       </span>
@@ -183,7 +189,7 @@ function LongLivedChip() {
           className='mt-1 cursor-default border-warning/40 font-normal text-warning'
           data-testid='api-access-inventory-long-lived'
         >
-          <Clock aria-hidden />
+          <ClockIcon aria-hidden />
           Long-lived
         </Badge>
       </TooltipTrigger>
@@ -218,7 +224,7 @@ function RevokeAction({
           title="Revoke this organization's access"
           data-testid='api-access-inventory-revoke'
         >
-          <Ban className='size-3.5' aria-hidden />
+          <ProhibitIcon className='size-3.5' aria-hidden />
         </Button>
       );
     case "service_account":
@@ -232,7 +238,7 @@ function RevokeAction({
           title='Manage in its service account'
           data-testid='api-access-inventory-open-account'
         >
-          <Bot className='size-3.5' aria-hidden />
+          <RobotIcon className='size-3.5' aria-hidden />
         </Button>
       );
     case "none":

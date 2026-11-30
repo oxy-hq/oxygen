@@ -1,4 +1,4 @@
-import { Bell, Loader2 } from "lucide-react";
+import { BellIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -33,9 +33,9 @@ const TestSlackButton: React.FC<{ workspaceId: string | undefined }> = ({ worksp
   return (
     <Button size='sm' variant='outline' onClick={handleClick} disabled={mut.isPending}>
       {mut.isPending ? (
-        <Loader2 className='h-3.5 w-3.5 animate-spin' />
+        <CircleNotchIcon className='h-3.5 w-3.5 animate-spin' />
       ) : (
-        <Bell className='h-3.5 w-3.5' />
+        <BellIcon className='h-3.5 w-3.5' />
       )}
       Test Slack
     </Button>

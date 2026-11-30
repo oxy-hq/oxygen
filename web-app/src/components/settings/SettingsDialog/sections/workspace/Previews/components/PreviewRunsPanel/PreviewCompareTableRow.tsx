@@ -24,7 +24,7 @@ export default function PreviewCompareTableRow({ table }: { table: PreviewCompar
       data-testid={`preview-compare-table-${table.table}`}
     >
       <div className='flex flex-wrap items-center gap-2'>
-        <span className='font-medium font-mono text-sm'>{table.table}</span>
+        <span className='font-medium font-mono text-md'>{table.table}</span>
         {table.equal && <Badge variant='outline'>Equal</Badge>}
         {table.preexisting && <Badge variant='outline'>Preexisting</Badge>}
         {table.dropped && <Badge variant='destructive'>Dropped</Badge>}

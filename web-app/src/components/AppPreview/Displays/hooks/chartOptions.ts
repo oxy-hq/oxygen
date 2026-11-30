@@ -3,13 +3,9 @@ import { resolveColor, resolveColorWithAlpha } from "@/components/Echarts/resolv
 import type { DisplayFormat } from "@/types/app";
 import { formatValue } from "../utils";
 
-const categoricalPalette = (): string[] => [
-  resolveColor("--chart-1"),
-  resolveColor("--chart-2"),
-  resolveColor("--chart-3"),
-  resolveColor("--chart-4"),
-  resolveColor("--chart-5")
-];
+/** Series with no order: the SDK's categorical set (`--chart-1..5` is its blue ramp). */
+const categoricalPalette = (): string[] =>
+  [1, 2, 3, 4, 5, 6, 7, 8].map((n) => resolveColor(`--chart-cat-${n}`));
 
 const sequentialPalette = (): string[] => [
   resolveColor("--chart-seq-1"),
@@ -36,7 +32,7 @@ export const createBaseChartOptions = (isDarkMode = false): EChartsOption => {
   };
 };
 
-export const createSingleSeriesPalette = (): string[] => [resolveColor("--chart-primary")];
+export const createSingleSeriesPalette = (): string[] => [resolveColor("--chart-cat-1")];
 
 export const createCategoricalPalette = categoricalPalette;
 

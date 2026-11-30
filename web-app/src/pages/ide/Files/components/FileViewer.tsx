@@ -22,7 +22,7 @@ export default function FileViewer({ path }: { path: string }) {
           title={`Could not open ${path}`}
           message={apiErrorMessage(file.error)}
           actions={
-            <button type='button' className='text-sm underline' onClick={() => file.refetch()}>
+            <button type='button' className='text-md underline' onClick={() => file.refetch()}>
               Retry
             </button>
           }
@@ -35,7 +35,7 @@ export default function FileViewer({ path }: { path: string }) {
   return (
     <div className='flex min-h-0 flex-1 flex-col' data-testid='ide-files-viewer'>
       <div className='flex shrink-0 flex-col gap-0.5 border-b px-4 py-2'>
-        <span className='truncate font-mono text-sm'>{path}</span>
+        <span className='truncate font-mono text-md'>{path}</span>
         {language === "yaml" && (
           <span className='text-muted-foreground text-xs'>
             The compiled definition, shown as YAML: comments and key order are not the file's.

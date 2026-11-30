@@ -1,6 +1,5 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -45,7 +44,7 @@ export function NewPublishTokenDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !create.isPending && onOpenChange(next)}>
-      <DialogContent className={`${DESIGN_REFERENCE} sm:max-w-md`}>
+      <DialogContent className='sm:max-w-md'>
         <form onSubmit={onSubmit} className='space-y-4'>
           <DialogHeader>
             <DialogTitle>New publish token</DialogTitle>
@@ -73,7 +72,7 @@ export function NewPublishTokenDialog({
             >
               {create.isPending ? (
                 <>
-                  <Loader2 className='size-4 animate-spin' />
+                  <CircleNotchIcon className='size-4 animate-spin' />
                   Creating…
                 </>
               ) : (

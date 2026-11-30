@@ -1,7 +1,6 @@
-import { Check, Copy, KeyRound, Plus } from "lucide-react";
+import { CheckIcon, CopyIcon, KeyIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardContent } from "@/components/ui/shadcn/card";
 import {
@@ -45,7 +44,7 @@ export default function AppTokenManager({ partnerId }: { partnerId: string }) {
     <Card>
       <CardContent className='space-y-4 p-4'>
         <div>
-          <h2 className='font-semibold text-sm'>App tokens</h2>
+          <h2 className='font-semibold text-md'>App tokens</h2>
           <p className='mt-0.5 text-muted-foreground text-xs'>
             A long-lived CI credential scoped to <b>one</b> client app — it can publish to that app
             only, and only while the client keeps partner publishing on. Prefer trusted publishing
@@ -64,7 +63,7 @@ export default function AppTokenManager({ partnerId }: { partnerId: string }) {
             <SelectTrigger className='w-52' data-testid='partner-tokens-client'>
               <SelectValue placeholder='Select a client…' />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {(clients ?? []).map((c) => (
                 <SelectItem
                   key={c.org_id}
@@ -82,7 +81,7 @@ export default function AppTokenManager({ partnerId }: { partnerId: string }) {
               <SelectTrigger className='w-52' data-testid='partner-tokens-app'>
                 <SelectValue placeholder='Select an app…' />
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE}>
+              <SelectContent>
                 {(apps ?? []).length === 0 ? (
                   <div className='px-2 py-1.5 text-muted-foreground text-xs'>
                     No apps in this client.
@@ -129,7 +128,7 @@ function TokenPanel({ partnerId, appId }: { partnerId: string; appId: string }) 
         onClick={() => create.mutate(undefined, { onSuccess: setCreated })}
         data-testid='partner-tokens-create'
       >
-        <Plus className='size-4' />
+        <PlusIcon className='size-4' />
         Create token
       </Button>
 
@@ -137,7 +136,7 @@ function TokenPanel({ partnerId, appId }: { partnerId: string; appId: string }) 
         <Skeleton className='h-16 w-full' />
       ) : !tokens?.length ? (
         <div className='flex flex-col items-center gap-1 py-6 text-muted-foreground'>
-          <KeyRound className='size-6' />
+          <KeyIcon className='size-6' />
           <p className='text-xs'>No tokens for this app yet.</p>
         </div>
       ) : (
@@ -157,7 +156,7 @@ function TokenPanel({ partnerId, appId }: { partnerId: string; appId: string }) 
                 className='border-border-subtle'
                 data-testid={`partner-tokens-row-${t.id}`}
               >
-                <TableCell className='font-medium text-sm'>{t.name}</TableCell>
+                <TableCell className='font-medium text-md'>{t.name}</TableCell>
                 <TableCell className='font-mono text-muted-foreground text-xs'>
                   {t.token_prefix}…
                 </TableCell>
@@ -210,7 +209,7 @@ function CreatedTokenDialog({
 
   return (
     <Dialog open={!!token} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-lg`}>
+      <DialogContent className='max-w-lg'>
         <DialogHeader>
           <DialogTitle>Token created</DialogTitle>
           <DialogDescription>
@@ -229,7 +228,7 @@ function CreatedTokenDialog({
             aria-label='Copy token'
             data-testid='partner-tokens-copy'
           >
-            {copied ? <Check className='size-4' /> : <Copy className='size-4' />}
+            {copied ? <CheckIcon className='size-4' /> : <CopyIcon className='size-4' />}
           </Button>
         </div>
       </DialogContent>

@@ -1,4 +1,4 @@
-import { Building2 } from "lucide-react";
+import { BuildingsIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { usePartnerOrgs } from "@/hooks/api/partners";
 import { usePartnerConsole } from "../context";
@@ -34,18 +34,19 @@ export default function PartnerClients() {
         />
       </aside>
 
-      <main className='min-h-0 flex-1 overflow-y-auto'>
+      {/* A `<div>`: the console's layout draws the page's one `<main>`. */}
+      <div className='min-h-0 flex-1 overflow-y-auto'>
         {selected ? (
           <ClientPane key={selected.org_id} partnerId={partnerId} org={selected} caps={caps} />
         ) : (
           <div className='flex h-full flex-col items-center justify-center gap-2 text-muted-foreground'>
-            <Building2 className='size-8' />
-            <p className='text-sm'>
+            <BuildingsIcon className='size-8' />
+            <p className='text-md'>
               {isLoading ? "Loading clients…" : "No clients yet — onboard one from the rail."}
             </p>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

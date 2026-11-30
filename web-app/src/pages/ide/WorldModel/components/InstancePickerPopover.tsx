@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useWmInstances } from "@/hooks/api/useWorldModel";
 import { cn } from "@/libs/shadcn/utils";
@@ -48,7 +48,7 @@ export function InstancePickerPopover({
         data-testid='wm-instance-picker'
       >
         {/* Header */}
-        <div className='flex shrink-0 items-baseline justify-between gap-2 border-border border-b px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider'>
+        <div className='font-semibold flex shrink-0 items-baseline justify-between gap-2 border-border border-b px-2.5 py-1.5 font-mono text-xs uppercase tracking-eyebrow'>
           <span className='text-info'>Pick {entityLabel}</span>
           {data && (
             <span className='text-muted-foreground'>
@@ -60,16 +60,16 @@ export function InstancePickerPopover({
 
         {/* Search */}
         <div className='flex shrink-0 items-center gap-1.5 border-border border-b bg-background/60 px-1.5'>
-          <Search className='h-3 w-3 shrink-0 text-muted-foreground' />
+          <MagnifyingGlassIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
           <input
             type='text'
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${entityLabel}s…`}
-            className='h-7 flex-1 bg-transparent text-[11px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none'
+            className='h-7 flex-1 bg-transparent text-2xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none'
           />
           {search && (
-            <span className='shrink-0 font-mono text-[9px] text-muted-foreground'>
+            <span className='shrink-0 font-mono text-3xs text-muted-foreground'>
               {data?.items.length ?? 0}
             </span>
           )}
@@ -80,7 +80,7 @@ export function InstancePickerPopover({
               className='flex h-4 w-4 items-center justify-center text-muted-foreground hover:text-foreground'
               title='Clear'
             >
-              <X className='h-2.5 w-2.5' />
+              <XIcon className='h-2.5 w-2.5' />
             </button>
           )}
         </div>
@@ -88,9 +88,9 @@ export function InstancePickerPopover({
         {/* List */}
         <ul className='flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5'>
           {isLoading ? (
-            <li className='px-1 py-2 font-mono text-[10px] text-muted-foreground'>loading…</li>
+            <li className='px-1 py-2 font-mono text-3xs text-muted-foreground'>loading…</li>
           ) : !data?.items.length ? (
-            <li className='px-1 py-2 font-mono text-[10px] text-muted-foreground'>
+            <li className='px-1 py-2 font-mono text-3xs text-muted-foreground'>
               {search ? `— no matches for "${search}"` : "No instances"}
             </li>
           ) : (
@@ -99,7 +99,7 @@ export function InstancePickerPopover({
                 <button
                   type='button'
                   className={cn(
-                    "flex w-full min-w-0 flex-col items-start gap-0.5 border border-border bg-background/40 px-2 py-1 text-left text-[11px] hover:border-info"
+                    "flex w-full min-w-0 flex-col items-start gap-0.5 border border-border bg-background/40 px-2 py-1 text-left text-2xs hover:border-info"
                   )}
                   onClick={() => {
                     onPick(inst);
@@ -109,7 +109,7 @@ export function InstancePickerPopover({
                 >
                   <span className='w-full truncate text-foreground'>{inst.display}</span>
                   {inst.display !== inst.key && (
-                    <span className='w-full truncate font-mono text-[9px] text-muted-foreground'>
+                    <span className='w-full truncate font-mono text-3xs text-muted-foreground'>
                       {inst.key}
                     </span>
                   )}

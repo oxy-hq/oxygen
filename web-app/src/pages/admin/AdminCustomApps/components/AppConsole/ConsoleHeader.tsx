@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { timeAgo } from "@/libs/utils/date";
 import type { CustomApp } from "@/types/apps";
@@ -39,7 +39,7 @@ export const ConsoleHeader = ({
     <Button asChild variant='outline' size='sm' className='h-7 gap-1.5 text-xs'>
       <a href={servedAt} target='_blank' rel='noreferrer' data-testid='apps-console-open'>
         Open app
-        <ExternalLink className='size-3' />
+        <ArrowSquareOutIcon className='size-3' />
       </a>
     </Button>
   </header>

@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { type Path, useController } from "react-hook-form";
 import { useWmInstances } from "@/hooks/api/useWorldModel";
@@ -80,7 +80,7 @@ export default function UnitsField(
                   className='text-muted-foreground hover:text-foreground'
                   onClick={() => write(chosen.filter((x) => x !== u))}
                 >
-                  <X aria-hidden className='size-3' />
+                  <XIcon aria-hidden className='size-3' />
                 </button>
               </li>
             ))}

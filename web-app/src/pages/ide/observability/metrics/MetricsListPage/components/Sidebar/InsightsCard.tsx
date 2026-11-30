@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { SparkleIcon } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/shadcn/card";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 
@@ -21,14 +21,14 @@ export default function InsightsCard({
     mostPopularCount && totalUsage > 0 ? Math.round((mostPopularCount / totalUsage) * 100) : 0;
 
   return (
-    <Card className='border-primary/20 bg-gradient-to-br bg-transparent from-primary/5 to-primary/10 shadow-none'>
+    <Card className='border-status-info-line bg-status-info-bg shadow-none'>
       <CardHeader className='pb-2'>
         <CardTitle className='flex items-center gap-2 text-base'>
-          <Sparkles className='h-4 w-4 text-primary' />
+          <SparkleIcon className='h-4 w-4 text-status-info' />
           Insights
         </CardTitle>
       </CardHeader>
-      <CardContent className='space-y-2 text-sm'>
+      <CardContent className='space-y-2 text-md'>
         {isLoading ? (
           <div className='flex items-center justify-center py-4'>
             <Spinner className='size-6 text-muted-foreground' />

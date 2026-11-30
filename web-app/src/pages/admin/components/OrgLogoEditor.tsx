@@ -1,4 +1,4 @@
-import { ImageUp, Trash2 } from "lucide-react";
+import { ImageIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRef } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -59,7 +59,7 @@ export const OrgLogoEditor = ({ orgId, name }: { orgId: string; name: string }) 
             onClick={() => fileRef.current?.click()}
             disabled={busy}
           >
-            <ImageUp className='size-3.5' />
+            <ImageIcon className='size-3.5' />
             {dataUrl ? "Replace" : "Upload"}
           </Button>
           {dataUrl ? (
@@ -70,7 +70,7 @@ export const OrgLogoEditor = ({ orgId, name }: { orgId: string; name: string }) 
               disabled={busy}
               className='text-destructive hover:bg-destructive/10 hover:text-destructive'
             >
-              <Trash2 className='size-3.5' />
+              <TrashIcon className='size-3.5' />
               Remove
             </Button>
           ) : null}

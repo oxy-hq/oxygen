@@ -75,7 +75,7 @@ const LABEL = Object.fromEntries(PROMOTION_SWITCHES.map((s) => [s.field, s.label
 >;
 
 const Eyebrow = ({ children }: { children: ReactNode }) => (
-  <span className='pt-1 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+  <span className='font-semibold pt-1 text-xs text-muted-foreground uppercase tracking-eyebrow'>
     {children}
   </span>
 );

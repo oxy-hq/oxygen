@@ -118,21 +118,24 @@ distinct result. Screenshots will not tell you; this one passed a screenshot rev
 
 ## Type scale (HARD — no exceptions)
 
+Steps are the SDK scale in `web-app/CLAUDE.md` → Design language (`text-sm` is 13px,
+`text-md` 14px). This table picks the console's roles from it.
+
 | Role | Class |
 | ---- | ----- |
-| Page title (`h1`) | `text-xl font-semibold tracking-tight` (via `AdminPage`) |
-| Card / section heading (`h3`) | `text-sm font-semibold` |
-| Collapsible section label | `text-[10px] uppercase tracking-[0.16em]` |
-| **Body, table cells, empty states, help text** | `text-xs` |
-| Metric value | `text-sm tabular-nums` (hero metric: `text-2xl`) |
+| Page title (`h1`) | `text-lg font-semibold tracking-tight` (20px, via `AdminPage`) |
+| Card / section heading (`h3`) | `text-md font-semibold` (14px) |
+| Section label, column header | the system's eyebrow (`eyebrow` from `components/ui/reference/tokens.ts`) |
+| **Body, table cells, empty states, help text** | `text-xs` (12px) |
+| Metric value | `text-md tabular-nums` (hero metric: `text-xl`) |
 
 **`text-xs` is the default.** Reach for anything larger only from the table above.
-`text-base` and `text-lg` do not appear in the admin panel at all — if a size
-feels too small, the fix is weight or color (`font-medium`, `text-foreground` vs
+`text-base` does not appear in the admin panel, and `text-lg` only as the page title — if a
+size feels too small, the fix is weight or color (`font-medium`, `text-foreground` vs
 `text-muted-foreground`), not points.
 
 **One exception, and only one:** a monogram glyph sized to its avatar box
-(`OrgLogo`'s `lg: "size-16 text-2xl"`). That is artwork filling a fixed square,
+(`OrgLogo`'s `lg: "size-16 text-xl"`). That is artwork filling a fixed square,
 not type — leave it alone, and don't let a scale sweep "fix" it.
 
 Icons follow the text: `size-3` beside `text-xs`, `size-3.5` in a heading row.

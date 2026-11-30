@@ -1,15 +1,15 @@
-import { Handle, type NodeProps, Position } from "@xyflow/react";
 import {
-  AppWindow,
-  ChevronsUpDown,
-  Database,
-  Layers,
-  type LucideIcon,
-  Plug,
-  SquareFunction,
-  Table2,
-  Waypoints
-} from "lucide-react";
+  AppWindowIcon,
+  CaretUpDownIcon,
+  DatabaseIcon,
+  FunctionIcon,
+  GraphIcon,
+  type Icon as PhosphorIcon,
+  PlugIcon,
+  StackIcon,
+  TableIcon
+} from "@phosphor-icons/react";
+import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { STATUS_CLASSES } from "@/components/airway/LineageGraph";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -19,14 +19,14 @@ import type { NodeFlag } from "../dataFlowModel";
 export const NODE_WIDTH = 208;
 export const NODE_HEIGHT = 52;
 
-const ICON: Record<DataFlowNodeType, LucideIcon> = {
-  source: Plug,
-  pipeline: Waypoints,
-  store: Database,
-  schema: Layers,
-  table: Table2,
-  app: AppWindow,
-  function: SquareFunction
+const ICON: Record<DataFlowNodeType, PhosphorIcon> = {
+  source: PlugIcon,
+  pipeline: GraphIcon,
+  store: DatabaseIcon,
+  schema: StackIcon,
+  table: TableIcon,
+  app: AppWindowIcon,
+  function: FunctionIcon
 };
 
 export type DataFlowNodeData = {
@@ -93,12 +93,12 @@ export const DataFlowNodeCard = ({ data }: NodeProps) => {
       <Icon className='size-3.5 shrink-0 text-muted-foreground' />
       <div className='min-w-0 flex-1'>
         <div className='truncate font-medium text-foreground text-xs'>{d.node.label}</div>
-        <div className='truncate text-[10px] text-muted-foreground'>
+        <div className='truncate text-3xs text-muted-foreground'>
           {flag ? <span className={ADMIN_TONE[flag.tone].text}>{flag.label}</span> : d.caption}
         </div>
       </div>
       {d.count !== undefined && (
-        <ChevronsUpDown className='size-3 shrink-0 text-muted-foreground' />
+        <CaretUpDownIcon className='size-3 shrink-0 text-muted-foreground' />
       )}
     </div>
   );

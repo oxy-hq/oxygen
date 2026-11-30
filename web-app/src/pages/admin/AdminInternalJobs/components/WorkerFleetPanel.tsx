@@ -1,4 +1,4 @@
-import { Activity, Cpu } from "lucide-react";
+import { CpuIcon, PulseIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useWorkers } from "@/hooks/api/internalJobs";
 import { cn } from "@/libs/utils/cn";
@@ -33,11 +33,11 @@ export const WorkerFleetPanel = () => {
   return (
     <section className='space-y-3' data-testid='admin-internal-jobs-worker-fleet'>
       <header className='flex items-baseline justify-between'>
-        <h3 className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+        <h3 className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           Worker fleet
         </h3>
         {workers.data?.workers ? (
-          <span className='font-medium text-[11px] text-muted-foreground tabular-nums'>
+          <span className='font-medium text-2xs text-muted-foreground tabular-nums'>
             {workers.data.workers.length} {workers.data.workers.length === 1 ? "worker" : "workers"}
           </span>
         ) : null}
@@ -50,7 +50,7 @@ export const WorkerFleetPanel = () => {
         isEmpty={(d) => d.supported && d.workers.length === 0}
         empty={
           <AdminEmptyState
-            icon={Cpu}
+            icon={CpuIcon}
             title='No worker activity in the last 24h.'
             description='Either the queue has been idle, or no `oxy worker` process is connected.'
           />
@@ -59,7 +59,7 @@ export const WorkerFleetPanel = () => {
         {(d) =>
           !d.supported ? (
             <AdminEmptyState
-              icon={Cpu}
+              icon={CpuIcon}
               title="Worker fleet info isn't available for this deployment."
               description='The backing column is not present on this schema.'
             />
@@ -94,20 +94,20 @@ const WorkerGrid = ({ workers }: { workers: WorkerDto[] }) => {
             <div className='flex items-center justify-between gap-2'>
               <div className='flex min-w-0 items-center gap-2'>
                 <span className={cn("size-2 shrink-0 rounded-full", v.dot)} aria-hidden />
-                <span className='truncate font-mono text-[11px]'>{w.worker_id}</span>
+                <span className='truncate font-mono text-2xs'>{w.worker_id}</span>
               </div>
-              <span className={cn("font-medium text-[10px] uppercase tracking-wide", v.text)}>
+              <span className={cn("font-semibold text-xs uppercase tracking-eyebrow", v.text)}>
                 {label}
               </span>
             </div>
-            <div className='flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums'>
-              <Activity className='size-3' />
+            <div className='flex items-center gap-2 text-2xs text-muted-foreground tabular-nums'>
+              <PulseIcon className='size-3' />
               Last claim {w.last_claim_at ? relativeTime(w.last_claim_at) : "—"}
             </div>
             <div className='space-y-1'>
-              <div className='flex items-center justify-between text-[10px] text-muted-foreground'>
+              <div className='flex items-center justify-between text-3xs text-muted-foreground'>
                 <span className='inline-flex items-center gap-1 uppercase tracking-wide'>
-                  <Cpu className='size-3' />
+                  <CpuIcon className='size-3' />
                   Inflight
                 </span>
                 <span className='font-medium text-foreground tabular-nums'>{w.inflight_count}</span>

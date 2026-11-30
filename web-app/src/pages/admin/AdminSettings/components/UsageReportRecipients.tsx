@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { UsersIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/shadcn/card";
 import { Table, TableBody, TableHeader, TableRow } from "@/components/ui/shadcn/table";
@@ -58,7 +58,7 @@ export function UsageReportRecipients() {
   return (
     <section className='space-y-3' data-testid='admin-settings-recipients'>
       <div className='space-y-1'>
-        <h3 className='font-semibold text-sm'>Who gets the usage report</h3>
+        <h3 className='font-semibold text-md'>Who gets the usage report</h3>
         <p className='text-muted-foreground text-xs'>
           Global owners and global admins. Turn it off for someone who does not want it.
         </p>
@@ -70,7 +70,7 @@ export function UsageReportRecipients() {
         isEmpty={(data) => data.recipients.length === 0}
         empty={
           <AdminEmptyState
-            icon={Users}
+            icon={UsersIcon}
             title='Nobody is set to get the report.'
             data-testid='admin-settings-recipients-empty'
           />

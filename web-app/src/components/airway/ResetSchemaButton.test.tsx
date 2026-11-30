@@ -63,9 +63,10 @@ describe("ResetSchemaButton — visible, but no longer the obvious one", () => {
     // But muted, not destructive-coloured-and-outlined the way it used to be.
     expect(button.className).toContain("text-muted-foreground");
     // `cva` emits no `variant-*` class, so the check has to be on a class the
-    // `outline` variant really carries. `border-input` is it — and `ghost`
-    // does not emit it. (`text-muted-foreground` alone cannot catch the flip:
-    // it is this button's own `className`, which survives any variant.)
-    expect(button.className).not.toContain("border-input");
+    // `outline` variant really carries. `bg-btn-surface` is it (the design
+    // system's secondary fill) — and `ghost` does not emit it.
+    // (`text-muted-foreground` alone cannot catch the flip: it is this button's
+    // own `className`, which survives any variant.)
+    expect(button.className).not.toContain("bg-btn-surface");
   });
 });

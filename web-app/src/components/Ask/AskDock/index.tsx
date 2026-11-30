@@ -62,7 +62,7 @@ export function AskDock() {
           tabIndex={0}
           data-testid='ask-dock-resize'
           {...handleProps}
-          className='absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize hover:bg-primary/20 focus-visible:bg-primary/30 focus-visible:outline-none'
+          className='absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize hover:bg-border-strong focus-visible:bg-ring focus-visible:outline-none'
         />
       )}
       <DockHeader />

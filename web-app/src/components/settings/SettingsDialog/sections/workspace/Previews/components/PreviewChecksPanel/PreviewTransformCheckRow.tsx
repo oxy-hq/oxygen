@@ -25,7 +25,7 @@ export default function PreviewTransformCheckRow({
   return (
     <div className='flex flex-col gap-2 rounded-md border p-3' data-testid={testId}>
       <div className='flex flex-wrap items-center gap-2'>
-        <span className='font-medium font-mono text-sm'>{transform.name}</span>
+        <span className='font-medium font-mono text-md'>{transform.name}</span>
         <Badge variant='outline'>{CHANGE_LABEL[transform.change]}</Badge>
         <Badge variant={transform.build === "auto" ? "default" : "secondary"}>
           {transform.build === "auto" ? "Auto build" : "Manual"}

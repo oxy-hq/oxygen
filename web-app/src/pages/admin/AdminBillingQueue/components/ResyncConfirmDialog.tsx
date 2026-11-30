@@ -1,7 +1,6 @@
 import { isAxiosError } from "axios";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,7 +52,7 @@ export default function ResyncConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={DESIGN_REFERENCE}>
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Resync billing — {orgName}</AlertDialogTitle>
           <AlertDialogDescription>

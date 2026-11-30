@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import type React from "react";
 
 import { Button } from "@/components/ui/shadcn/button";
@@ -40,9 +40,9 @@ const RefusalPanel: React.FC<{
     className='space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-3'
   >
     <div className='flex items-start gap-2'>
-      <AlertTriangle className='mt-0.5 h-4 w-4 shrink-0 text-destructive' />
+      <WarningIcon className='mt-0.5 h-4 w-4 shrink-0 text-destructive' />
       <div>
-        <p className='font-medium text-destructive text-sm'>The server refused this rewind.</p>
+        <p className='font-medium text-destructive text-md'>The server refused this rewind.</p>
         <p className='mt-0.5 text-muted-foreground text-xs'>
           Nothing was changed. Every reason it gave, in full:
         </p>

@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminSectionLabel } from "@/pages/admin/components/AdminSectionLabel";
 import type { AirhouseFleetRow as Row } from "@/services/api/airhouseAdmin";
@@ -35,13 +35,15 @@ export const UnprovisionedSection = ({
       aria-expanded={open}
       data-testid='admin-airhouse-unprovisioned-toggle'
     >
-      <ChevronRight
+      <CaretRightIcon
         className={cn(
           "size-3 shrink-0 text-muted-foreground transition-transform",
           open && "rotate-90"
         )}
       />
-      <AdminSectionLabel trailing={String(rows.length)}>No warehouse</AdminSectionLabel>
+      <AdminSectionLabel className='flex-1' trailing={String(rows.length)}>
+        No warehouse
+      </AdminSectionLabel>
     </button>
     {open && (
       <div className='grid grid-cols-1 gap-x-6 md:grid-cols-2 xl:grid-cols-3'>

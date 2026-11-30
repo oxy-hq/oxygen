@@ -1,4 +1,4 @@
-import { Workflow as Automation, Pencil } from "lucide-react";
+import { FlowArrowIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "@/components/PageHeader";
@@ -26,8 +26,8 @@ const AutomationPageHeader: React.FC<AutomationPageHeaderProps> = ({ path }) => 
     <PageHeader className='items-center gap-2 border-border border-b-1'>
       <div className='hidden flex-1 md:block' />
       <div className='flex min-w-0 flex-1 items-center justify-center gap-1'>
-        <Automation className='h-4 w-4 shrink-0' />
-        <span className='min-w-0 truncate text-sm'>{relativePath}</span>
+        <FlowArrowIcon className='h-4 w-4 shrink-0' />
+        <span className='min-w-0 truncate text-md'>{relativePath}</span>
       </div>
       <div className='flex shrink-0 items-center gap-2 md:flex-1 md:justify-end'>
         {showEdit && (
@@ -40,7 +40,7 @@ const AutomationPageHeader: React.FC<AutomationPageHeaderProps> = ({ path }) => 
               navigate(fileUri);
             }}
           >
-            <Pencil className='h-4 w-4' />
+            <PencilSimpleIcon className='h-4 w-4' />
             <span className='hidden sm:inline'>Edit</span>
           </Button>
         )}

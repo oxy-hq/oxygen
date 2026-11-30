@@ -1,4 +1,4 @@
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeftIcon, InfoIcon } from "@phosphor-icons/react";
 import { CopyButton } from "@/components/CopyBlock";
 import { Button } from "@/components/ui/shadcn/button";
 import type { ServiceAccount } from "@/types/orgApiAccess";
@@ -44,7 +44,7 @@ export function ServiceAccountDetail({
           onClick={onBack}
           data-testid='api-access-account-back'
         >
-          <ArrowLeft className='size-3.5' aria-hidden />
+          <ArrowLeftIcon className='size-3.5' aria-hidden />
           Service accounts
         </Button>
 
@@ -107,7 +107,7 @@ export function ServiceAccountDetail({
             className='flex gap-2 rounded-md border bg-muted/40 p-3 text-xs'
             data-testid='api-access-account-disabled-notice'
           >
-            <Info className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' aria-hidden />
+            <InfoIcon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' aria-hidden />
             <p className='leading-relaxed'>
               This account is disabled, so its tokens and trusted-access policies don't work. Enable
               it from the menu above to bring them back as they were.

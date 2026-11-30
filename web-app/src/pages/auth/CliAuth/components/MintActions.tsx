@@ -39,7 +39,7 @@ const MintActions: React.FC<Props> = ({
   <>
     {problem && (
       <p
-        className='mt-2 font-medium text-sm leading-5.5'
+        className='mt-2 font-medium text-md leading-5.5'
         role='alert'
         data-testid='cli-auth-mint-problem'
       >
@@ -48,7 +48,7 @@ const MintActions: React.FC<Props> = ({
     )}
     {refusal && (
       <p
-        className='mt-4 text-destructive text-sm leading-5.5'
+        className='mt-4 text-destructive text-md leading-5.5'
         role='alert'
         data-testid='cli-auth-error'
       >

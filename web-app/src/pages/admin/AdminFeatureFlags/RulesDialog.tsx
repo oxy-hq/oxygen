@@ -1,7 +1,6 @@
 import { isAxiosError } from "axios";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -25,7 +24,7 @@ function serverMessage(err: unknown): string {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className='space-y-2.5'>
-      <h3 className='font-semibold text-sm'>{title}</h3>
+      <h3 className='font-semibold text-md'>{title}</h3>
       {children}
     </section>
   );
@@ -57,7 +56,7 @@ export function RulesDialog({ flag, onClose }: { flag: FeatureFlag; onClose: () 
   return (
     <Dialog open onOpenChange={(open) => !open && !update.isPending && onClose()}>
       <DialogContent
-        className={`${DESIGN_REFERENCE} max-h-[85vh] gap-5 overflow-y-auto sm:max-w-lg`}
+        className='max-h-[85vh] gap-5 overflow-y-auto sm:max-w-lg'
         data-testid='feature-flag-rules-dialog'
       >
         <DialogHeader>

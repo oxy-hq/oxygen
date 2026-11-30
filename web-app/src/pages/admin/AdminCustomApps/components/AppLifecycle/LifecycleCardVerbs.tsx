@@ -1,4 +1,8 @@
-import { ArrowUpCircle, History, Loader2 } from "lucide-react";
+import {
+  ArrowCircleUpIcon,
+  CircleNotchIcon,
+  ClockCounterClockwiseIcon
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { AppBuild } from "@/types/apps";
 import { shortBuildId } from "./lifecycleCopy";
@@ -33,9 +37,9 @@ export const PromoteButton = ({
     data-waiting={waits ? true : undefined}
   >
     {waits ? (
-      <Loader2 className='size-3.5 animate-spin motion-reduce:animate-none' />
+      <CircleNotchIcon className='size-3.5 animate-spin motion-reduce:animate-none' />
     ) : (
-      <ArrowUpCircle className='size-3.5' />
+      <ArrowCircleUpIcon className='size-3.5' />
     )}
     {waits ? "Promote · waiting on checks" : "Promote to production"}
   </Button>
@@ -59,7 +63,7 @@ export const RollbackBeforeButton = ({
     onClick={() => onPick(build)}
     data-testid='app-lifecycle-rollback-before'
   >
-    <History className='size-3.5' />
+    <ClockCounterClockwiseIcon className='size-3.5' />
     Roll back to {shortBuildId(build.build_id)}
   </Button>
 );

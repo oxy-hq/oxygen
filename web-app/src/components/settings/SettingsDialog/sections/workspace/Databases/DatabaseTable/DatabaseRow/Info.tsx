@@ -1,11 +1,11 @@
 import {
-  Cloud,
-  Cylinder,
-  HardDrive,
-  Database as LucideDatabase,
-  Snowflake,
-  Zap
-} from "lucide-react";
+  CloudIcon,
+  CylinderIcon,
+  DatabaseIcon,
+  HardDriveIcon,
+  LightningIcon,
+  SnowflakeIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import type { DatabaseInfo as Database } from "@/types/database";
 
@@ -14,18 +14,18 @@ const getDatabaseIcon = (dialect: string) => {
 
   switch (dialect.toLowerCase()) {
     case "bigquery":
-      return <Cloud className={iconProps} />;
+      return <CloudIcon className={iconProps} />;
     case "postgres":
     case "postgresql":
-      return <Cylinder className={iconProps} />;
+      return <CylinderIcon className={iconProps} />;
     case "mysql":
-      return <HardDrive className={iconProps} />;
+      return <HardDriveIcon className={iconProps} />;
     case "snowflake":
-      return <Snowflake className={iconProps} />;
+      return <SnowflakeIcon className={iconProps} />;
     case "clickhouse":
-      return <Zap className={iconProps} />;
+      return <LightningIcon className={iconProps} />;
     default:
-      return <LucideDatabase className={iconProps} />;
+      return <DatabaseIcon className={iconProps} />;
   }
 };
 

@@ -1,4 +1,9 @@
-import { ChevronDown, ChevronsUpDown, ChevronUp, Download } from "lucide-react";
+import {
+  CaretDownIcon,
+  CaretUpDownIcon,
+  CaretUpIcon,
+  DownloadSimpleIcon
+} from "@phosphor-icons/react";
 import Papa from "papaparse";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -38,7 +43,7 @@ const DataCell = memo(
   ({ cell, isSelected, onClick }: DataCellProps) => (
     <div
       className={`flex h-7 cursor-pointer items-center overflow-hidden border-r px-3 py-1 last:border-r-0 ${
-        isSelected ? "bg-primary/20 ring-2 ring-primary ring-inset" : "hover:bg-muted/50"
+        isSelected ? "bg-row-selected" : "hover:bg-row-hover"
       }`}
       title={cell}
       onClick={onClick}
@@ -382,11 +387,11 @@ export const VirtualizedTable = ({
                 let sortIcon: React.ReactNode;
 
                 if (isSorted && sortConfig.direction === "asc") {
-                  sortIcon = <ChevronUp className='h-4 w-4' />;
+                  sortIcon = <CaretUpIcon className='h-4 w-4' />;
                 } else if (isSorted && sortConfig.direction === "desc") {
-                  sortIcon = <ChevronDown className='h-4 w-4' />;
+                  sortIcon = <CaretDownIcon className='h-4 w-4' />;
                 } else {
-                  sortIcon = <ChevronsUpDown className='h-4 w-4 opacity-30' />;
+                  sortIcon = <CaretUpDownIcon className='h-4 w-4 opacity-30' />;
                 }
 
                 return (
@@ -394,8 +399,8 @@ export const VirtualizedTable = ({
                     key={col}
                     className={`relative flex h-8 cursor-pointer items-center overflow-hidden border-r px-3 font-semibold uppercase last:border-r-0 ${
                       selectedCell?.row === 0 && selectedCell?.col === idx
-                        ? "bg-primary/20 ring-2 ring-primary ring-inset"
-                        : "hover:bg-muted-foreground/10"
+                        ? "bg-row-selected"
+                        : "hover:bg-row-hover"
                     }`}
                     onClick={() => {
                       setSelectedCell({ row: 0, col: idx });
@@ -408,7 +413,7 @@ export const VirtualizedTable = ({
                       {sortIcon}
                     </span>
                     <div
-                      className='absolute top-0 right-0 bottom-0 w-1 cursor-col-resize hover:bg-primary/50 active:bg-primary'
+                      className='absolute top-0 right-0 bottom-0 w-1 cursor-col-resize hover:bg-border-strong active:bg-muted-foreground'
                       onMouseDown={(e) => handleResizeStart(idx, e)}
                     />
                   </div>
@@ -444,7 +449,7 @@ export const VirtualizedTable = ({
 
       {/* Pagination */}
       <div className='flex shrink-0 items-center justify-between border-t p-4'>
-        <div className='text-muted-foreground text-sm'>
+        <div className='text-muted-foreground text-md'>
           Page {currentPage + 1} of {totalPages}
           {" · "}
           Showing {currentPage * pageSize + 1} - {Math.min((currentPage + 1) * pageSize, totalRows)}{" "}
@@ -457,7 +462,7 @@ export const VirtualizedTable = ({
             onClick={handleDownloadCsv}
             disabled={isLoading || !tableName}
           >
-            <Download />
+            <DownloadSimpleIcon />
             CSV
           </Button>
           <Button

@@ -1,3 +1,4 @@
+import { CheckCircleIcon, XIcon } from "@phosphor-icons/react";
 import {
   Background,
   BackgroundVariant,
@@ -11,7 +12,6 @@ import {
   useNodesState
 } from "@xyflow/react";
 import ELK from "elkjs";
-import { CheckCircle2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { keepMeasured } from "@/components/flow/keepMeasured";
 import type { BuilderFileChange } from "@/hooks/useBuilderActivity";
@@ -34,23 +34,27 @@ const AppItemBadge = ({ diff }: { diff: AppItemDiff }) => {
       className={cn(
         "rounded border px-2.5 py-1.5",
         isAdded
-          ? "border-emerald-500/30 bg-emerald-500/5"
+          ? "border-status-success-line bg-status-success-bg"
           : isModified
-            ? "border-amber-500/30 bg-amber-500/5"
-            : "border-destructive/30 bg-destructive/5"
+            ? "border-status-warning-line bg-status-warning-bg"
+            : "border-status-error-line bg-status-error-bg"
       )}
     >
       <div className='mb-0.5 flex items-center gap-1'>
         <span
           className={cn(
             "h-1.5 w-1.5 rounded-full",
-            isAdded ? "bg-emerald-500" : isModified ? "bg-amber-500" : "bg-destructive"
+            isAdded ? "bg-dot-success" : isModified ? "bg-dot-warning" : "bg-dot-error"
           )}
         />
         <span
           className={cn(
-            "font-mono text-[9px] uppercase tracking-wider",
-            isAdded ? "text-emerald-500" : isModified ? "text-amber-500" : "text-destructive"
+            "font-semibold font-mono text-xs uppercase tracking-eyebrow",
+            isAdded
+              ? "text-status-success"
+              : isModified
+                ? "text-status-warning"
+                : "text-status-error"
           )}
         >
           {prefix}
@@ -59,7 +63,7 @@ const AppItemBadge = ({ diff }: { diff: AppItemDiff }) => {
       </div>
       <p className='font-bold text-foreground text-xs'>{diff.title}</p>
       {diff.subtitle && (
-        <p className='mt-0.5 font-mono text-[9px] text-muted-foreground'>{diff.subtitle}</p>
+        <p className='mt-0.5 font-mono text-2xs text-muted-foreground'>{diff.subtitle}</p>
       )}
     </div>
   );
@@ -79,20 +83,22 @@ const RfRootNode = ({ data }: NodeProps) => {
   return (
     <>
       <Handle type='source' position={Position.Bottom} id='bottom' style={HANDLE_STYLE} />
-      <div className='rounded-lg border-2 border-primary/50 bg-card px-4 py-3 shadow-sm'>
-        <p className='font-mono text-[10px] text-primary/60 uppercase tracking-wider'>
+      <div className='rounded-lg border-2 border-border-strong bg-card px-4 py-3 shadow-sm'>
+        <p className='font-semibold font-mono text-xs text-subtle-foreground uppercase tracking-eyebrow'>
           {d.rootLabel}
         </p>
-        <p className='font-bold text-foreground text-sm'>{d.rootTitle}</p>
+        <p className='font-bold text-foreground text-md'>{d.rootTitle}</p>
         {d.rootSubtitle && (
-          <p className='mt-0.5 text-[11px] text-muted-foreground'>
+          <p className='mt-0.5 text-2xs text-muted-foreground'>
             {d.rootSubtitle}
-            {d.addedCount > 0 && <span className='ml-1 text-emerald-500'>· +{d.addedCount}</span>}
+            {d.addedCount > 0 && (
+              <span className='ml-1 text-status-success'>· +{d.addedCount}</span>
+            )}
             {d.modifiedCount > 0 && (
-              <span className='ml-1 text-amber-500'>· ~{d.modifiedCount}</span>
+              <span className='ml-1 text-status-warning'>· ~{d.modifiedCount}</span>
             )}
             {d.removedCount > 0 && (
-              <span className='ml-1 text-destructive'>· -{d.removedCount}</span>
+              <span className='ml-1 text-status-error'>· -{d.removedCount}</span>
             )}
           </p>
         )}
@@ -113,37 +119,41 @@ const RfAppItemNode = ({ data }: NodeProps) => {
         className={cn(
           "rounded-lg border-2 bg-card px-4 py-3 shadow-sm",
           isAdded
-            ? "border-emerald-500/40"
+            ? "border-status-success-line"
             : isModified
-              ? "border-amber-500/40"
-              : "border-destructive/40"
+              ? "border-status-warning-line"
+              : "border-status-error-line"
         )}
       >
         <div className='mb-1 flex items-center gap-1.5'>
           <span
             className={cn(
               "h-2 w-2 rounded-full",
-              isAdded ? "bg-emerald-500" : isModified ? "bg-amber-500" : "bg-destructive"
+              isAdded ? "bg-dot-success" : isModified ? "bg-dot-warning" : "bg-dot-error"
             )}
           />
           <span
             className={cn(
-              "font-mono text-[10px] uppercase tracking-wider",
-              isAdded ? "text-emerald-500" : isModified ? "text-amber-500" : "text-destructive"
+              "font-semibold font-mono text-xs uppercase tracking-eyebrow",
+              isAdded
+                ? "text-status-success"
+                : isModified
+                  ? "text-status-warning"
+                  : "text-status-error"
             )}
           >
             {prefix}
             {diff.label}
           </span>
         </div>
-        <p className='font-bold text-foreground text-sm'>{diff.title}</p>
+        <p className='font-bold text-foreground text-md'>{diff.title}</p>
         {diff.subtitle && (
-          <p className='mt-0.5 font-mono text-[10px] text-muted-foreground'>{diff.subtitle}</p>
+          <p className='mt-0.5 font-mono text-2xs text-muted-foreground'>{diff.subtitle}</p>
         )}
         {diff.changes && (
           <div className='mt-1.5 space-y-0.5'>
             {diff.changes.map((c) => (
-              <p key={c} className='font-mono text-[10px] text-amber-500'>
+              <p key={c} className='font-mono text-2xs text-status-warning'>
                 {c}
               </p>
             ))}
@@ -339,21 +349,21 @@ export const GenericGraph = ({
     <div className='flex h-full flex-col gap-3'>
       <div className='shrink-0 space-y-1'>
         <div className='flex items-center gap-2'>
-          <span className='font-mono text-[10px] text-muted-foreground/60 uppercase tracking-widest'>
+          <span className='font-semibold font-mono text-xs text-muted-foreground/60 uppercase tracking-eyebrow'>
             {graphLabel}
           </span>
           {change.status === "accepted" && (
-            <span className='flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 font-bold text-[10px] text-emerald-600 uppercase tracking-wide dark:text-emerald-400'>
-              <CheckCircle2 className='h-2.5 w-2.5' /> Accepted
+            <span className='flex items-center gap-0.5 rounded bg-status-success-bg px-1.5 py-0.5 font-semibold text-xs text-status-success uppercase tracking-eyebrow'>
+              <CheckCircleIcon className='h-2.5 w-2.5' /> Accepted
             </span>
           )}
           {change.status === "rejected" && (
-            <span className='flex items-center gap-0.5 rounded bg-destructive/15 px-1.5 py-0.5 font-bold text-[10px] text-destructive uppercase tracking-wide'>
-              <X className='h-2.5 w-2.5' /> Skipped
+            <span className='flex items-center gap-0.5 rounded bg-status-neutral-bg px-1.5 py-0.5 font-semibold text-xs text-status-neutral uppercase tracking-eyebrow'>
+              <XIcon className='h-2.5 w-2.5' /> Skipped
             </span>
           )}
           {change.status === "pending" && allItems.length > 0 && (
-            <span className='rounded bg-emerald-500/15 px-1.5 py-0.5 font-bold text-[10px] text-emerald-600 dark:text-emerald-400'>
+            <span className='rounded bg-status-info-bg px-1.5 py-0.5 font-bold text-2xs text-status-info'>
               +{allItems.length} pending
             </span>
           )}
@@ -385,13 +395,13 @@ export const GenericGraph = ({
           proOptions={{ hideAttribution: true }}
         >
           <Background
-            color={theme === "dark" ? "#a9a9b2" : "#ddd"}
-            bgColor={theme === "dark" ? "oklch(14.5% 0 0)" : "oklch(1 0 0)"}
+            color='var(--border)'
+            bgColor='var(--background)'
             variant={BackgroundVariant.Dots}
           />
         </ReactFlow>
         {layoutFailed && (
-          <div className='pointer-events-none absolute inset-0 flex items-center justify-center text-destructive text-sm'>
+          <div className='pointer-events-none absolute inset-0 flex items-center justify-center text-destructive text-md'>
             Failed to lay out this graph
           </div>
         )}

@@ -1,4 +1,4 @@
-import { ArrowUp, CircleX } from "lucide-react";
+import { ArrowUpIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { ReactNode, RefObject } from "react";
 import { HighlightTextarea } from "@/components/ui/HighlightTextarea";
 import { Button } from "@/components/ui/shadcn/button";
@@ -59,7 +59,7 @@ const MessageInputShell = ({
                 clipRule='evenodd'
               />
             </svg>
-            <span className='font-medium text-foreground text-sm'>
+            <span className='font-medium text-foreground text-md'>
               You've asked a lot of questions. You may want to start a new thread for optimal
               performance.
             </span>
@@ -77,8 +77,8 @@ const MessageInputShell = ({
             onClick={onClick}
             onKeyDown={onKeyDown}
             placeholder={placeholder}
-            className='h-14 max-h-20 resize-none overflow-y-auto rounded-none border-0 bg-transparent text-base shadow-none placeholder:text-base focus-visible:ring-0 md:text-sm md:placeholder:text-sm'
-            overlayClassName='px-3 py-2 text-base md:text-sm'
+            className='h-14 max-h-20 resize-none overflow-y-auto rounded-none border-0 bg-transparent text-base shadow-none placeholder:text-base focus-visible:ring-0 md:text-md md:placeholder:text-md'
+            overlayClassName='px-3 py-2 text-base md:text-md'
             disabled={disabled}
             highlight={highlight}
           />
@@ -92,7 +92,7 @@ const MessageInputShell = ({
                 data-testid='message-input-stop-button'
                 aria-label='Stop run'
               >
-                <CircleX className='size-4' />
+                <XCircleIcon className='size-4' />
               </Button>
             ) : (
               <Button
@@ -103,7 +103,7 @@ const MessageInputShell = ({
                 data-testid='message-input-send-button'
                 aria-label='Send message'
               >
-                <ArrowUp className='size-4' />
+                <ArrowUpIcon className='size-4' />
               </Button>
             )}
           </div>

@@ -127,7 +127,7 @@ export const CostUsageMap = ({
           width={width}
           height={HEIGHT}
           aria-label='Cost to serve against agent runs, one dot per organization'
-          className='overflow-visible text-[10px]'
+          className='overflow-visible text-3xs'
         >
           <defs>
             <clipPath id='admin-observability-map-plot'>

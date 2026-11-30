@@ -1,4 +1,4 @@
-import { ChevronRight, ClipboardCopy } from "lucide-react";
+import { CaretRightIcon, ClipboardTextIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -79,7 +79,7 @@ export const InvocationRow = ({
         className='flex w-full items-center gap-2 py-1 text-left text-xs hover:bg-muted/40'
         data-testid='admin-app-invocation-toggle'
       >
-        <ChevronRight
+        <CaretRightIcon
           className={cn(
             "size-3 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-90"
@@ -153,7 +153,7 @@ export const InvocationRow = ({
                 onClick={copyBrief}
                 data-testid='admin-app-invocation-copy'
               >
-                <ClipboardCopy className='size-3' />
+                <ClipboardTextIcon className='size-3' />
                 Copy for an agent
               </Button>
             </div>

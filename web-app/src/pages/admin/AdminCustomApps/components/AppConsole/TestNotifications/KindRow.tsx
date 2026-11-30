@@ -1,4 +1,4 @@
-import { Loader2, Send } from "lucide-react";
+import { CircleNotchIcon, PaperPlaneRightIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
 import { useSendTestNotification } from "@/hooks/api/customApps/useAppNotificationTest";
@@ -55,7 +55,11 @@ export const KindRow = ({
         onClick={onSend}
         data-testid={`admin-app-notification-test-send-${kind.kind}`}
       >
-        {send.isPending ? <Loader2 className='size-3 animate-spin' /> : <Send className='size-3' />}
+        {send.isPending ? (
+          <CircleNotchIcon className='size-3 animate-spin' />
+        ) : (
+          <PaperPlaneRightIcon className='size-3' />
+        )}
         Send to me
       </Button>
     </li>

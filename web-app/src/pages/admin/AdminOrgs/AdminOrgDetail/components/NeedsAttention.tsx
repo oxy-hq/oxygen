@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminSectionLabel } from "../../../components/AdminSectionLabel";
@@ -41,7 +41,7 @@ export const NeedsAttention = ({ alerts }: { alerts: OrgAlert[] }) => {
                 )}
               />
               <span className='text-xs'>{a.text}</span>
-              <ArrowRight className='ml-auto size-3.5 text-muted-foreground/60 transition-colors group-hover:text-foreground' />
+              <ArrowRightIcon className='ml-auto size-3.5 text-muted-foreground/60 transition-colors group-hover:text-foreground' />
             </button>
           </li>
         ))}

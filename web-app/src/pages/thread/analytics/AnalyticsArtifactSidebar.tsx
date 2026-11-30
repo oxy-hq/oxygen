@@ -1,4 +1,4 @@
-import { BadgeCheck, Zap } from "lucide-react";
+import { LightningIcon, SealCheckIcon } from "@phosphor-icons/react";
 import SqlArtifactPanel from "@/components/ArtifactPanel/ArtifactsContent/sql";
 import CodeView from "@/components/Code/CodeView";
 import SqlResultsTable from "@/components/sql/SqlResultsTable";
@@ -122,11 +122,11 @@ const AnalyticsArtifactSidebar = ({
     const verifiedTooltip = isVerifiedSqlFile ? VERIFIED_SQL_FILE_TOOLTIP : VERIFIED_TOOLTIP;
     const title = (
       <div className='flex min-w-0 items-center gap-1.5'>
-        <h3 className='truncate font-semibold text-sm'>{label}</h3>
+        <h3 className='truncate font-semibold text-md'>{label}</h3>
         {verified && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <BadgeCheck className='h-4 w-4 shrink-0 text-oxy-blue-600 dark:text-oxy-blue-500' />
+              <SealCheckIcon className='h-4 w-4 shrink-0 text-status-info' />
             </TooltipTrigger>
             <TooltipContent side='bottom'>{verifiedTooltip}</TooltipContent>
           </Tooltip>
@@ -134,7 +134,7 @@ const AnalyticsArtifactSidebar = ({
         {item.is_preagg && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Zap className='h-4 w-4 shrink-0 text-primary' />
+              <LightningIcon className='h-4 w-4 shrink-0 text-status-info' />
             </TooltipTrigger>
             <TooltipContent side='bottom'>Served from pre-aggregation cache</TooltipContent>
           </Tooltip>
@@ -153,7 +153,7 @@ const AnalyticsArtifactSidebar = ({
           <PanelContent scrollable={true} padding={false} className='flex min-h-0 flex-col'>
             <VerifiedSemanticQueryView query={item.semanticQuery} database={item.database} />
             <div className='border-t'>
-              <div className='px-4 pt-3 pb-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+              <div className='px-4 pt-3 pb-1.5 font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
                 Compiled SQL
               </div>
               <div style={{ height: sqlHeight }}>
@@ -165,7 +165,7 @@ const AnalyticsArtifactSidebar = ({
             )}
             {!item.error && item.result && (
               <div className='border-t'>
-                <div className='px-4 pt-3 pb-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+                <div className='px-4 pt-3 pb-1.5 font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
                   Results
                 </div>
                 <SqlResultsTable result={item.result} />

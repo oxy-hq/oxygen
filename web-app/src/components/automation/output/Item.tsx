@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Copy } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useCallback } from "react";
 import Markdown from "@/components/Markdown";
 import { Button } from "@/components/ui/shadcn/button";
@@ -59,9 +59,9 @@ const OutputItem = ({
           className='flex w-full cursor-pointer items-center justify-center gap-2 rounded py-2 hover:bg-accent/50'
           onClick={onToggleExpanded}
         >
-          {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          {isExpanded ? <CaretDownIcon size={16} /> : <CaretRightIcon size={16} />}
 
-          <div className='flex flex-1 items-center justify-between text-sm'>
+          <div className='flex flex-1 items-center justify-between text-md'>
             <span>{log.content}</span>
             <div className='flex items-center gap-2'>
               <Button
@@ -74,7 +74,7 @@ const OutputItem = ({
                 onClick={handleCopy}
                 title='Copy all results from this step'
               >
-                {copied ? <Check size={14} className='text-success' /> : <Copy size={14} />}
+                {copied ? <CheckIcon size={14} className='text-success' /> : <CopyIcon size={14} />}
               </Button>
               <span className='flex justify-end text-muted-foreground text-xs'>
                 {log.timestamp}
@@ -103,7 +103,7 @@ const OutputItem = ({
         onClick={handleCopy}
         title='Copy output'
       >
-        {copied ? <Check size={14} className='text-success' /> : <Copy size={14} />}
+        {copied ? <CheckIcon size={14} className='text-success' /> : <CopyIcon size={14} />}
       </Button>
     </div>
   );

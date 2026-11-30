@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
@@ -33,7 +33,7 @@ const PersonalTokens: React.FC = () => {
           onClick={() => setCreateOpen(true)}
           data-testid='account-token-create-button'
         >
-          <Plus />
+          <PlusIcon />
           Create token
         </Button>
       </div>

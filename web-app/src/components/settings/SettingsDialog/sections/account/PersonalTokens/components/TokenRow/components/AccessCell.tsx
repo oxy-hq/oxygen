@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import React from "react";
 import AppSlug from "@/components/ui/AppSlug";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -31,7 +31,7 @@ const BlockedChip: React.FC<{ blocked: BlockedOrg[] }> = ({ blocked }) => (
         className='shrink-0 cursor-default border-destructive/40 text-destructive'
         data-testid='account-token-blocked-chip'
       >
-        <TriangleAlert aria-hidden />
+        <WarningIcon aria-hidden />
         Blocked in {blocked.length} org{blocked.length === 1 ? "" : "s"}
       </Badge>
     </TooltipTrigger>

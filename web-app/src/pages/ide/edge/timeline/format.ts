@@ -170,11 +170,11 @@ export function eventSeverity(
 export function severityDotClass(s: Severity): string {
   switch (s) {
     case "critical":
-      return "bg-destructive";
+      return "bg-dot-error";
     case "warning":
-      return "bg-amber-500";
+      return "bg-dot-warning";
     case "info":
-      return "bg-emerald-500";
+      return "bg-dot-info";
   }
 }
 

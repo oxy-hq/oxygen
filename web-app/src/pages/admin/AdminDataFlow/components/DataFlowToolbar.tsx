@@ -1,5 +1,4 @@
-import { Crosshair, X } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { CrosshairIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Select,
@@ -47,7 +46,7 @@ export const DataFlowToolbar = ({
         <SelectTrigger size='sm' className='w-48 text-xs' data-testid='admin-data-flow-workspace'>
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className={DESIGN_REFERENCE}>
+        <SelectContent>
           <SelectItem value={ALL_WORKSPACES}>All workspaces</SelectItem>
           {workspaces.map((w) => (
             <SelectItem key={w.id} value={w.id}>
@@ -79,7 +78,7 @@ export const DataFlowToolbar = ({
         className='flex items-center gap-1.5 border border-border px-2 py-1 text-xs'
         data-testid='admin-data-flow-focus'
       >
-        <Crosshair className='size-3 text-muted-foreground' />
+        <CrosshairIcon className='size-3 text-muted-foreground' />
         <span className='max-w-56 truncate font-medium' title={params.focus}>
           {focusLabel ?? params.focus}
         </span>
@@ -91,7 +90,7 @@ export const DataFlowToolbar = ({
           >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {DEPTHS.map((d) => (
               <SelectItem key={d} value={String(d)}>
                 {d} {d === 1 ? "hop" : "hops"}
@@ -106,7 +105,7 @@ export const DataFlowToolbar = ({
           aria-label='Clear focus'
           onClick={() => onChange({ focus: null })}
         >
-          <X className='size-3' />
+          <XIcon className='size-3' />
         </Button>
       </div>
     )}

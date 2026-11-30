@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import type { SettingsSection } from "@/components/settings/settingsRoute";
 import { useSettingsRoute } from "@/components/settings/useSettingsRoute";
 import type { ApiTokensTab } from "../../../../tabs";
@@ -99,7 +99,7 @@ export function TokenGuide({ visibleTabs }: TokenGuideProps) {
 
   return (
     <section
-      className='rounded-md border'
+      className='rounded-md border bg-card'
       aria-labelledby='api-tokens-guide-title'
       data-testid='api-tokens-guide'
     >
@@ -124,7 +124,7 @@ export function TokenGuide({ visibleTabs }: TokenGuideProps) {
                     className='inline-flex items-center gap-1 text-left font-medium underline-offset-2 hover:underline'
                   >
                     {row.answer}
-                    <ArrowRight className='size-3 shrink-0' aria-hidden />
+                    <ArrowRightIcon className='size-3 shrink-0' aria-hidden />
                   </button>
                 ) : (
                   <span>{row.unreachable}</span>

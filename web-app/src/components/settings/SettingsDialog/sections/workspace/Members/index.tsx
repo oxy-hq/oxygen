@@ -1,5 +1,11 @@
+import {
+  ArrowCounterClockwiseIcon,
+  CircleNotchIcon,
+  MagnifyingGlassIcon,
+  ShieldCheckIcon,
+  UsersIcon
+} from "@phosphor-icons/react";
 import { isAxiosError } from "axios";
-import { Loader2, RotateCcw, Search, ShieldCheck, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -35,19 +41,16 @@ import TableWrapper from "../../../../components/TableWrapper";
 function OrgRoleBadge({ role }: { role: OrgRole }) {
   if (role === "owner") {
     return (
-      <Badge
-        variant='outline'
-        className='gap-1 border-amber-400/40 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
-      >
-        <ShieldCheck className='h-3 w-3' />
+      <Badge variant='neutral'>
+        <ShieldCheckIcon className='h-3 w-3' />
         Owner
       </Badge>
     );
   }
   if (role === "admin") {
     return (
-      <Badge variant='outline' className='gap-1 border-primary/30 bg-primary/5 text-primary'>
-        <ShieldCheck className='h-3 w-3' />
+      <Badge variant='neutral'>
+        <ShieldCheckIcon className='h-3 w-3' />
         Admin
       </Badge>
     );
@@ -63,21 +66,10 @@ function WorkspaceRoleBadge({ role }: { role: WorkspaceRole }) {
   const label = role.charAt(0).toUpperCase() + role.slice(1);
 
   if (role === "owner") {
-    return (
-      <Badge
-        variant='outline'
-        className='gap-1 border-amber-400/40 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
-      >
-        {label}
-      </Badge>
-    );
+    return <Badge variant='neutral'>{label}</Badge>;
   }
   if (role === "admin") {
-    return (
-      <Badge variant='outline' className='gap-1 border-primary/30 bg-primary/5 text-primary'>
-        {label}
-      </Badge>
-    );
+    return <Badge variant='neutral'>{label}</Badge>;
   }
   if (role === "viewer") {
     return (
@@ -171,9 +163,9 @@ function RoleSelector({
           tooltip={{ content: "Reset to org role", side: "right" }}
         >
           {isPending ? (
-            <Loader2 className='h-3.5 w-3.5 animate-spin' />
+            <CircleNotchIcon className='h-3.5 w-3.5 animate-spin' />
           ) : (
-            <RotateCcw className='h-3.5 w-3.5 text-muted-foreground' />
+            <ArrowCounterClockwiseIcon className='h-3.5 w-3.5 text-muted-foreground' />
           )}
         </Button>
       )}
@@ -206,7 +198,7 @@ export default function WorkspaceMembers() {
     return (
       <div className='flex flex-col gap-5'>
         <div className='flex items-center justify-center py-12'>
-          <Loader2 className='h-4 w-4 animate-spin text-muted-foreground' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin text-muted-foreground' />
         </div>
       </div>
     );
@@ -216,7 +208,7 @@ export default function WorkspaceMembers() {
     return (
       <div className='flex flex-col gap-5'>
         <div className='flex items-center justify-center py-12'>
-          <p className='text-destructive text-sm'>Failed to load members.</p>
+          <p className='text-destructive text-md'>Failed to load members.</p>
         </div>
       </div>
     );
@@ -232,11 +224,11 @@ export default function WorkspaceMembers() {
 
   return (
     <div className='flex flex-col gap-5'>
-      <p className='text-muted-foreground text-sm'>{counts}</p>
+      <p className='text-muted-foreground text-md'>{counts}</p>
 
       <div className='flex flex-col gap-4'>
         <div className='relative max-w-sm'>
-          <Search className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+          <MagnifyingGlassIcon className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
           <Input
             placeholder='Search members...'
             value={search}
@@ -248,8 +240,8 @@ export default function WorkspaceMembers() {
         {/* Table */}
         {filtered.length === 0 ? (
           <div className='flex flex-col items-center gap-3 rounded-md border py-20 text-center'>
-            <Users className='h-8 w-8 text-muted-foreground/30' />
-            <p className='text-muted-foreground text-sm'>
+            <UsersIcon className='h-8 w-8 text-muted-foreground/30' />
+            <p className='text-muted-foreground text-md'>
               {search ? `No members match "${search}"` : "No members yet"}
             </p>
           </div>
@@ -271,11 +263,11 @@ export default function WorkspaceMembers() {
                     <TableRow key={member.user_id}>
                       <TableCell data-label='Member' className='px-4 py-3 max-md:px-0 max-md:py-0'>
                         <div className='flex items-center gap-3'>
-                          <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-sm'>
+                          <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-md'>
                             {member.name?.[0]?.toUpperCase() ?? "?"}
                           </div>
                           <div className='flex flex-col gap-0.5'>
-                            <span className='font-medium text-sm leading-none'>{displayName}</span>
+                            <span className='font-medium text-md leading-none'>{displayName}</span>
                             <span className='font-mono text-muted-foreground text-xs'>
                               {member.email}
                             </span>

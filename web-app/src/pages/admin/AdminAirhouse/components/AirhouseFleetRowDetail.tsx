@@ -16,7 +16,7 @@ const Missing = () => <span className='text-muted-foreground'>—</span>;
  */
 const Fact = ({ id, label, children }: { id: string; label: string; children: ReactNode }) => (
   <div className='flex min-w-0 flex-col gap-0.5' data-testid={`admin-airhouse-fact-${id}`}>
-    <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-wider'>
+    <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {label}
     </span>
     <span className='truncate text-xs'>{children}</span>

@@ -8,7 +8,7 @@
  * merge), so overlapping backfills are distinct, inspectable rows.
  */
 
-import { CheckCircle2, Loader2, PauseCircle } from "lucide-react";
+import { CheckCircleIcon, CircleNotchIcon, PauseCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 
@@ -18,18 +18,18 @@ import { cn } from "@/libs/shadcn/utils";
 
 /** Rollup status → bar color. Unknown falls back to muted. */
 const STATUS_BAR: Record<string, string> = {
-  running: "bg-blue-500 animate-pulse",
+  running: "bg-status-info-series animate-pulse",
   // Work remains but nothing is driving it — a chunk deferred because another
   // run held the pipeline's lease. Deliberately NOT the pulsing blue of
   // `running`: the whole point of splitting `pending` out of that rollup was to
   // stop a stalled range presenting as live.
-  pending: "bg-amber-500/50",
-  done: "bg-green-500",
-  degraded: "bg-amber-500",
-  failed: "bg-red-500",
-  cancelled: "bg-muted-foreground/40"
+  pending: "bg-status-warning-series/50",
+  done: "bg-status-success-series",
+  degraded: "bg-status-warning-series",
+  failed: "bg-status-error-series",
+  cancelled: "bg-status-neutral-series"
 };
-const barClass = (status: string) => STATUS_BAR[status] ?? "bg-muted-foreground/40";
+const barClass = (status: string) => STATUS_BAR[status] ?? "bg-status-neutral-series";
 
 /** ISO datetime → `YYYY-MM-DD`. */
 const day = (iso: string) => iso.slice(0, 10);
@@ -49,14 +49,14 @@ const BackfillRangesPanel: React.FC<{ pipelineRef: string }> = ({ pipelineRef })
   }, [ranges, selected]);
 
   if (isLoading) {
-    return <div className='p-6 text-muted-foreground text-sm'>Loading backfill ranges…</div>;
+    return <div className='p-6 text-muted-foreground text-md'>Loading backfill ranges…</div>;
   }
   if (error) {
-    return <div className='p-6 text-destructive text-sm'>Failed to load backfill ranges.</div>;
+    return <div className='p-6 text-destructive text-md'>Failed to load backfill ranges.</div>;
   }
   if (!ranges || ranges.length === 0) {
     return (
-      <div className='p-6 text-muted-foreground text-sm'>
+      <div className='p-6 text-muted-foreground text-md'>
         No chunked backfill has run for this pipeline yet. Start one from{" "}
         <span className='font-medium text-foreground'>Backfill → Chunked (resumable)</span>.
       </div>
@@ -105,12 +105,12 @@ const BackfillRangesPanel: React.FC<{ pipelineRef: string }> = ({ pipelineRef })
               </span>
               <span className='flex w-24 shrink-0 items-center justify-end gap-1 text-xs'>
                 {r.status === "done" ? (
-                  <CheckCircle2 className='h-3.5 w-3.5 text-green-600' />
+                  <CheckCircleIcon className='h-3.5 w-3.5 text-status-success' />
                 ) : r.status === "running" ? (
-                  <Loader2 className='h-3.5 w-3.5 animate-spin text-blue-500' />
+                  <CircleNotchIcon className='h-3.5 w-3.5 animate-spin text-status-info' />
                 ) : r.status === "pending" ? (
                   // Static, not spinning: nothing is driving this range.
-                  <PauseCircle className='h-3.5 w-3.5 text-amber-600' />
+                  <PauseCircleIcon className='h-3.5 w-3.5 text-status-warning' />
                 ) : null}
                 <span className='text-muted-foreground'>
                   {r.done}/{r.total}

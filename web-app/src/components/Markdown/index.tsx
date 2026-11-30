@@ -48,12 +48,12 @@ type Props = {
 };
 
 const getExtendedComponents = (data?: MarkdownData): ExtendedComponents => ({
-  h1: ({ children }) => <h1 className='mt-6 mb-4 font-bold text-3xl'>{children}</h1>,
-  h2: ({ children }) => <h2 className='mt-5 mb-3 font-semibold text-2xl'>{children}</h2>,
-  h3: ({ children }) => <h3 className='mt-4 mb-2 font-medium text-xl'>{children}</h3>,
-  h4: ({ children }) => <h4 className='mt-4 mb-2 font-medium text-lg'>{children}</h4>,
+  h1: ({ children }) => <h1 className='mt-6 mb-4 font-bold text-2xl'>{children}</h1>,
+  h2: ({ children }) => <h2 className='mt-5 mb-3 font-semibold text-xl'>{children}</h2>,
+  h3: ({ children }) => <h3 className='mt-4 mb-2 font-medium text-lg'>{children}</h3>,
+  h4: ({ children }) => <h4 className='mt-4 mb-2 font-medium text-base'>{children}</h4>,
   h5: ({ children }) => <h5 className='mt-4 mb-2 font-medium text-md'>{children}</h5>,
-  p: ({ children }) => <p className='mt-1 text-sm leading-7'>{children}</p>,
+  p: ({ children }) => <p className='mt-1 text-md leading-7'>{children}</p>,
   ul: ({ children }) => <ul className='mb-2 list-disc pl-6 [&>li]:mb-1'>{children}</ul>,
   ol: ({ children, start, ...props }) => (
     <ol className='mb-2 list-decimal pl-6 [&>li]:mb-1' start={start} {...props}>
@@ -63,7 +63,7 @@ const getExtendedComponents = (data?: MarkdownData): ExtendedComponents => ({
   li: ({ children }) => <li>{children}</li>,
   pre: ({ children }) => (
     <div className='mt-2'>
-      <pre className='overflow-auto text-sm'>{children}</pre>
+      <pre className='overflow-auto text-md'>{children}</pre>
     </div>
   ),
   blockquote: ({ children }) => (
@@ -73,7 +73,7 @@ const getExtendedComponents = (data?: MarkdownData): ExtendedComponents => ({
   ),
   table: ({ children, ...props }) => (
     <div className='scrollbar-gutter-auto mt-2 max-h-96 overflow-auto rounded-lg border border-border'>
-      <table className='w-full border-collapse text-sm' {...props}>
+      <table className='w-full border-collapse text-md' {...props}>
         {children}
       </table>
     </div>
@@ -107,12 +107,7 @@ const getExtendedComponents = (data?: MarkdownData): ExtendedComponents => ({
   ),
   table_virtualized: (props) => <TableVirtualized {...props} tables={data?.tables ?? []} />,
   a: ({ children, ...props }) => (
-    <a
-      className='text-primary hover:underline'
-      {...props}
-      target='_blank'
-      rel='noopener noreferrer'
-    >
+    <a className='text-link hover:underline' {...props} target='_blank' rel='noopener noreferrer'>
       {children}
     </a>
   )

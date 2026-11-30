@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { DotsThreeIcon } from "@phosphor-icons/react";
 import React, { useState } from "react";
 import ExtendApiKeyPopover from "@/components/settings/SettingsDialog/sections/workspace/ApiKeys/ApiKeyTable/ApiKeyRow/components/ExtendApiKeyPopover";
 import { Button } from "@/components/ui/shadcn/button";
@@ -126,7 +126,7 @@ const TokenRowActions: React.FC<Props> = ({ token, summary, onActivity, onRegene
                 aria-label={`More actions for ${token.name}`}
                 data-testid='account-token-menu-button'
               >
-                <MoreHorizontal />
+                <DotsThreeIcon />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-44'>

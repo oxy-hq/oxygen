@@ -1,16 +1,16 @@
-import { formatDistanceToNow } from "date-fns";
 import {
-  Check,
-  Code2,
-  Copy,
-  Edit,
-  Eye,
-  EyeOff,
-  Share2,
-  Trash2,
-  UserRound,
-  Users
-} from "lucide-react";
+  CheckIcon,
+  CodeSimpleIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  NotePencilIcon,
+  ShareNetworkIcon,
+  TrashIcon,
+  UserIcon,
+  UsersIcon
+} from "@phosphor-icons/react";
+import { formatDistanceToNow } from "date-fns";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -43,10 +43,10 @@ interface SecretDetailDialogProps {
 
 const DetailField: React.FC<React.PropsWithChildren<{ label: string }>> = ({ label, children }) => (
   <div className='flex items-start gap-3 border-border/60 border-b py-3 last:border-0'>
-    <span className='w-20 shrink-0 pt-0.5 text-muted-foreground text-xs uppercase tracking-wide'>
+    <span className='font-semibold w-20 shrink-0 pt-0.5 text-muted-foreground text-xs uppercase tracking-eyebrow'>
       {label}
     </span>
-    <div className='min-w-0 flex-1 text-sm'>{children}</div>
+    <div className='min-w-0 flex-1 text-md'>{children}</div>
   </div>
 );
 
@@ -129,7 +129,7 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2 pr-6'>
-            <Code2 className='size-4 shrink-0 text-muted-foreground/60' />
+            <CodeSimpleIcon className='size-4 shrink-0 text-muted-foreground/60' />
             <span className='min-w-0 break-all font-mono text-base'>{row.name}</span>
           </DialogTitle>
         </DialogHeader>
@@ -139,7 +139,7 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
             <div className='flex items-center gap-2'>
               <span
                 className={cn(
-                  "min-w-0 flex-1 break-all font-mono text-sm",
+                  "min-w-0 flex-1 break-all font-mono text-md",
                   isRevealed ? "text-foreground" : "text-muted-foreground/70 tracking-widest"
                 )}
               >
@@ -154,7 +154,11 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
                   disabled={revealLoading}
                   title={isRevealed ? "Hide value" : "Reveal value"}
                 >
-                  {isRevealed ? <EyeOff className='size-3.5' /> : <Eye className='size-3.5' />}
+                  {isRevealed ? (
+                    <EyeSlashIcon className='size-3.5' />
+                  ) : (
+                    <EyeIcon className='size-3.5' />
+                  )}
                 </Button>
                 <Button
                   variant='ghost'
@@ -164,9 +168,9 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
                   title='Copy value'
                 >
                   {copied ? (
-                    <Check className='size-3.5 text-success' />
+                    <CheckIcon className='size-3.5 text-success' />
                   ) : (
-                    <Copy className='size-3.5' />
+                    <CopyIcon className='size-3.5' />
                   )}
                 </Button>
               </div>
@@ -197,7 +201,7 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
                   onClick={() => onLift(row)}
                   data-testid='secret-detail-lift'
                 >
-                  <Users className='size-3.5' />
+                  <UsersIcon className='size-3.5' />
                   Share with more apps
                 </Button>
               ) : (
@@ -208,7 +212,7 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
                   onClick={() => onShare(row)}
                   data-testid='secret-detail-share'
                 >
-                  <Share2 className='size-3.5' />
+                  <ShareNetworkIcon className='size-3.5' />
                   {row.sharedWith.length > 0 ? "Change apps" : "Choose apps"}
                 </Button>
               )}
@@ -227,7 +231,7 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
                 <span>{formatDistanceToNow(new Date(date), { addSuffix: true })}</span>
                 {updatedBy && (
                   <span className='flex items-center gap-1 text-muted-foreground/70 text-xs'>
-                    <UserRound className='size-3 shrink-0' />
+                    <UserIcon className='size-3 shrink-0' />
                     <span className='break-all'>{updatedBy}</span>
                   </span>
                 )}
@@ -243,11 +247,11 @@ export const SecretDetailDialog: React.FC<SecretDetailDialogProps> = ({
             className='text-destructive hover:bg-destructive/10 hover:text-destructive'
             onClick={() => onDelete(row)}
           >
-            <Trash2 className='size-4' />
+            <TrashIcon className='size-4' />
             Delete
           </Button>
           <Button size='sm' onClick={() => onEdit(row.secretInfo)}>
-            <Edit className='size-4' />
+            <NotePencilIcon className='size-4' />
             Edit
           </Button>
         </DialogFooter>

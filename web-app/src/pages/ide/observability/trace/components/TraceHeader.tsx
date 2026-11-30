@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, Layers } from "lucide-react";
+import { ArrowLeftIcon, ClockIcon, StackIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import ROUTES from "@/libs/utils/routes";
@@ -19,7 +19,7 @@ export function TraceHeader({ traceId, totalDurationMs, spansCount, startTime }:
       <div className='flex items-center gap-3'>
         <Button variant='ghost' size='icon' className='h-8 w-8' asChild>
           <Link to={ROUTES.ORG(orgSlug).WORKSPACE().IDE.OBSERVABILITY.TRACES}>
-            <ArrowLeft className='h-4 w-4' />
+            <ArrowLeftIcon className='h-4 w-4' />
           </Link>
         </Button>
         <div className='flex items-center gap-3'>
@@ -31,11 +31,11 @@ export function TraceHeader({ traceId, totalDurationMs, spansCount, startTime }:
       </div>
       <div className='flex items-center gap-4 text-muted-foreground text-xs'>
         <span className='flex items-center gap-1.5'>
-          <Clock className='h-3.5 w-3.5' />
+          <ClockIcon className='h-3.5 w-3.5' />
           {formatDuration(totalDurationMs)}
         </span>
         <span className='flex items-center gap-1.5'>
-          <Layers className='h-3.5 w-3.5' />
+          <StackIcon className='h-3.5 w-3.5' />
           {spansCount} spans
         </span>
         <span>{formatTimeAgo(startTime)}</span>

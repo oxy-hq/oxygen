@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { lifetimeLabel, sandboxExpiry } from "@/libs/sandboxAgentToken";
 import { TokenExpiry } from "@/services/api/tokenExpiry";
@@ -21,7 +21,7 @@ export const Row: React.FC<React.PropsWithChildren<{ label: string }>> = ({ labe
 export const Refused: React.FC<React.PropsWithChildren<{ why: string }>> = ({ why, children }) => (
   <>
     <div className='relative font-medium text-destructive'>
-      <CircleAlert aria-hidden='true' className='absolute top-1 -left-5.5 size-3.5' />
+      <WarningCircleIcon aria-hidden='true' className='absolute top-1 -left-5.5 size-3.5' />
       <span className='sr-only'>Can't be granted: </span>
       {children}
     </div>

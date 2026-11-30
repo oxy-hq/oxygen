@@ -1,5 +1,5 @@
+import { XIcon } from "@phosphor-icons/react";
 import { useQueries } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useCallback } from "react";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { Spinner } from "@/components/ui/shadcn/spinner";
@@ -77,7 +77,7 @@ const ArtifactPanel = ({
       <Panel>
         <div className='flex w-full justify-end px-4 py-2'>
           <Button variant='outline' size='icon' onClick={onClose}>
-            <X />
+            <XIcon />
           </Button>
         </div>
 
@@ -93,7 +93,7 @@ const ArtifactPanel = ({
       <Panel>
         <div className='flex w-full justify-end px-4 py-2'>
           <Button variant='outline' size='icon' onClick={onClose}>
-            <X />
+            <XIcon />
           </Button>
         </div>
 

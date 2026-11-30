@@ -1,7 +1,6 @@
-import { KeyRound, ScrollText, X } from "lucide-react";
+import { KeyIcon, ScrollIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -116,7 +115,7 @@ export default function AdminAudit() {
           <SelectTrigger className='w-36'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value='all'>All outcomes</SelectItem>
             <SelectItem value='success'>Success</SelectItem>
             <SelectItem value='failure'>Failure</SelectItem>
@@ -129,7 +128,7 @@ export default function AdminAudit() {
             title={tokenId}
             data-testid='admin-audit-token-filter'
           >
-            <KeyRound className='size-3 text-muted-foreground' aria-hidden />
+            <KeyIcon className='size-3 text-muted-foreground' aria-hidden />
             <span className='text-muted-foreground'>Token</span>
             <span className={tokenName ? "font-medium" : "font-mono"}>
               {tokenName ?? tokenId.slice(0, 8)}
@@ -142,7 +141,7 @@ export default function AdminAudit() {
               aria-label='Show every token again'
               data-testid='admin-audit-token-filter-clear'
             >
-              <X className='size-3' />
+              <XIcon className='size-3' />
             </Button>
           </Badge>
         )}
@@ -159,7 +158,7 @@ export default function AdminAudit() {
         // One block, matching the table it replaces.
         skeleton={<Skeleton className='h-64 w-full' />}
         isEmpty={(rows) => rows.length === 0}
-        empty={<AdminEmptyState icon={ScrollText} title='No events match these filters.' />}
+        empty={<AdminEmptyState icon={ScrollIcon} title='No events match these filters.' />}
       >
         {(rows) => (
           <AuditTable events={rows} limit={LIMIT} tokenId={tokenId} onFilterToken={setTokenId} />

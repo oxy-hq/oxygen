@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import useOltpConnection from "@/hooks/api/oltp/useOltpConnection";
@@ -10,7 +10,7 @@ import SchemaDiagram from "./components/SchemaDiagram";
 const Field: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className='flex flex-col gap-1'>
     <span className='text-muted-foreground text-xs'>{label}</span>
-    <span className='break-all font-mono text-sm'>{value}</span>
+    <span className='break-all font-mono text-md'>{value}</span>
   </div>
 );
 
@@ -27,13 +27,13 @@ const ProjectField: React.FC<{ name: string; url: string | null }> = ({ name, ur
         href={url}
         target='_blank'
         rel='noopener noreferrer'
-        className='inline-flex items-center gap-1 break-all font-mono text-primary text-sm hover:underline'
+        className='inline-flex items-center gap-1 break-all font-mono text-link text-md hover:underline'
       >
         {name}
-        <ExternalLink className='h-3 w-3 shrink-0' aria-hidden />
+        <ArrowSquareOutIcon className='h-3 w-3 shrink-0' aria-hidden />
       </a>
     ) : (
-      <span className='break-all font-mono text-sm'>{name}</span>
+      <span className='break-all font-mono text-md'>{name}</span>
     )}
   </div>
 );
@@ -45,11 +45,11 @@ const Oltp: React.FC = () => {
 
   const renderContent = () => {
     if (isLoading) {
-      return <p className='text-muted-foreground text-sm'>Loading…</p>;
+      return <p className='text-muted-foreground text-md'>Loading…</p>;
     }
     if (error) {
       return (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Couldn't load the OLTP database status:{" "}
           {error instanceof Error ? error.message : "unknown error"}
         </p>
@@ -63,7 +63,7 @@ const Oltp: React.FC = () => {
       // Provision button.)
       return (
         <div className='flex flex-col gap-3'>
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-md'>
             This organization doesn't have an OLTP database yet. It gives custom apps and Airway
             pipelines a place to write transactional data — orders, bookings, records — that the
             warehouse isn't built for.
@@ -93,7 +93,7 @@ const Oltp: React.FC = () => {
 
         <div className='flex flex-col gap-2'>
           <span className='text-muted-foreground text-xs'>Query access</span>
-          <p className='text-sm'>
+          <p className='text-md'>
             Queries from the IDE and agents connect as{" "}
             <code className='font-mono text-xs'>{connection.analyst_role}</code>, which is
             read-only. Writes come only from published app functions and Airway pipelines.
@@ -108,7 +108,7 @@ const Oltp: React.FC = () => {
             </div>
           )}
           {!connection.analyst_ready && (
-            <p className='text-destructive text-sm'>
+            <p className='text-destructive text-md'>
               The read-only credential hasn't been created yet, so{" "}
               <code className='font-mono text-xs'>postgres_managed</code> can't connect. Re-run
               provisioning to create it.
@@ -119,7 +119,7 @@ const Oltp: React.FC = () => {
         <div className='flex flex-col gap-2'>
           <span className='text-muted-foreground text-xs'>Schemas</span>
           {connection.schemas.length === 0 ? (
-            <p className='text-muted-foreground text-sm'>
+            <p className='text-muted-foreground text-md'>
               No apps or pipelines have written here yet. Each one gets its own schema the first
               time it runs.
             </p>
@@ -128,7 +128,7 @@ const Oltp: React.FC = () => {
               {connection.schemas.map((s) => (
                 <div key={s.schema} className='flex items-center justify-between gap-3 p-3'>
                   <div className='flex flex-col gap-0.5'>
-                    <span className='font-mono text-sm'>{s.schema}</span>
+                    <span className='font-mono text-md'>{s.schema}</span>
                     <span className='text-muted-foreground text-xs'>
                       {s.kind === "app" ? "Custom app" : "Airway pipeline"} · {s.writer_name}
                     </span>
@@ -152,7 +152,7 @@ const Oltp: React.FC = () => {
         </div>
 
         {behindOnPlatform && (
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-md'>
             This database is on platform schema v{connection.platform_schema_version}; the current
             version is v{connection.expected_platform_schema_version}. It updates the next time
             anything connects.

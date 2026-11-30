@@ -1,5 +1,10 @@
+import {
+  AppWindowIcon,
+  ArrowSquareOutIcon,
+  CircleNotchIcon,
+  ShieldCheckIcon
+} from "@phosphor-icons/react";
 import { isAxiosError } from "axios";
-import { AppWindow, ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { AppAccessBadge, AppAccessDialog } from "@/components/appAccess";
 import { Button } from "@/components/ui/shadcn/button";
@@ -42,18 +47,18 @@ export default function OwnAppsPanel({
   return (
     <section className='border'>
       <header className='flex items-center gap-2 border-b px-3 py-2'>
-        <AppWindow className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
+        <AppWindowIcon className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
         <h3 className='font-medium text-xs'>Your own apps</h3>
-        <span className='text-[11px] text-muted-foreground'>{orgSlug}</span>
+        <span className='text-2xs text-muted-foreground'>{orgSlug}</span>
       </header>
 
       {error ? (
-        <p className='px-3 py-3 text-[11px] text-destructive'>
+        <p className='px-3 py-3 text-2xs text-destructive'>
           Couldn't load your apps. Reload to try again.
         </p>
       ) : isLoading ? (
-        <div className='flex items-center gap-2 px-3 py-3 text-[11px] text-muted-foreground'>
-          <Loader2 className='size-3 animate-spin' aria-hidden />
+        <div className='flex items-center gap-2 px-3 py-3 text-2xs text-muted-foreground'>
+          <CircleNotchIcon className='size-3 animate-spin' aria-hidden />
           Loading
         </div>
       ) : (
@@ -66,35 +71,35 @@ export default function OwnAppsPanel({
             >
               <div className='min-w-0 flex-1'>
                 <p className='truncate font-medium text-xs'>{app.name}</p>
-                <p className='truncate text-[11px] text-muted-foreground'>{app.slug}</p>
+                <p className='truncate text-2xs text-muted-foreground'>{app.slug}</p>
               </div>
               {/* The same verdict word every other app list uses. Read-only here: the
                   own-apps routes carry no publish verb, so no card. */}
               <LifecycleVerdictPill
                 verdict={lifecycleVerdict({ published: app.published })}
                 compact
-                className='text-[11px]'
+                className='text-2xs'
                 data-testid={`partner-own-app-verdict-${app.slug}`}
               />
               <AppAccessBadge visibility={app.visibility} grantCount={app.grant_count} />
               <Button
                 variant='ghost'
                 size='sm'
-                className='h-6 gap-1 px-1.5 text-[11px]'
+                className='h-6 gap-1 px-1.5 text-2xs'
                 onClick={() => setManaging(app)}
                 data-testid={`partner-own-app-access-${app.slug}`}
               >
-                <ShieldCheck className='size-3' aria-hidden />
+                <ShieldCheckIcon className='size-3' aria-hidden />
                 Access
               </Button>
-              <Button asChild variant='ghost' size='sm' className='h-6 gap-1 px-1.5 text-[11px]'>
+              <Button asChild variant='ghost' size='sm' className='h-6 gap-1 px-1.5 text-2xs'>
                 <a
                   href={`/customer-apps/${orgSlug}/${app.slug}/`}
                   target='_blank'
                   rel='noreferrer'
                   data-testid={`partner-own-app-open-${app.slug}`}
                 >
-                  <ExternalLink className='size-3' aria-hidden />
+                  <ArrowSquareOutIcon className='size-3' aria-hidden />
                   Open
                 </a>
               </Button>

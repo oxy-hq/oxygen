@@ -1,8 +1,7 @@
-import { Pencil, ShieldAlert } from "lucide-react";
+import { PencilSimpleIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AssumeRoleDialog } from "@/components/admin/AssumeRoleDialog";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -67,7 +66,7 @@ export default function ClientPane({
                 onClick={() => setRenameOpen(true)}
                 data-testid='partner-client-rename'
               >
-                <Pencil className='mr-1.5 size-3.5' />
+                <PencilSimpleIcon className='mr-1.5 size-3.5' />
                 Rename
               </Button>
             )}
@@ -79,7 +78,7 @@ export default function ClientPane({
                 onClick={() => setAssumeOpen(true)}
                 data-testid='partner-client-act-as'
               >
-                <ShieldAlert className='mr-1.5 size-4' />
+                <ShieldWarningIcon className='mr-1.5 size-4' />
                 Act as
               </Button>
             )}
@@ -104,7 +103,7 @@ export default function ClientPane({
 
         {caps.manage_apps && (
           <PaneSection title='Apps'>
-            <div className='overflow-hidden border border-border-subtle'>
+            <div className='overflow-hidden border border-border-subtle bg-card'>
               <OrgAppsPanel partnerId={partnerId} orgId={org.org_id} />
             </div>
           </PaneSection>
@@ -138,7 +137,7 @@ function MembersTable({ partnerId, orgId }: { partnerId: string; orgId: string }
 
   if (isLoading) return <Skeleton className='h-32 w-full' />;
   if (!members?.length)
-    return <p className='text-muted-foreground text-sm'>This organization has no members.</p>;
+    return <p className='text-muted-foreground text-md'>This organization has no members.</p>;
 
   return (
     <Table>
@@ -171,7 +170,7 @@ function WorkspacesList({ partnerId, orgId }: { partnerId: string; orgId: string
 
   if (isLoading) return <Skeleton className='h-24 w-full' />;
   if (!workspaces?.length)
-    return <p className='text-muted-foreground text-sm'>No workspaces in this organization.</p>;
+    return <p className='text-muted-foreground text-md'>No workspaces in this organization.</p>;
 
   return (
     <Table>
@@ -196,7 +195,7 @@ function WorkspacesList({ partnerId, orgId }: { partnerId: string; orgId: string
               <Badge
                 variant='outline'
                 className={cn(
-                  "px-1.5 py-0 text-[10px] capitalize",
+                  "px-1.5 py-0 text-3xs capitalize",
                   w.status === "error"
                     ? "border-destructive/40 text-destructive"
                     : w.status === "ready"
@@ -229,7 +228,7 @@ function WorkspaceHealth({ row }: { row?: PartnerHealthRow }) {
     <Badge
       variant='outline'
       className={cn(
-        "px-1.5 py-0 text-[10px] capitalize",
+        "px-1.5 py-0 text-3xs capitalize",
         row.status === "unhealthy"
           ? "border-destructive/40 text-destructive"
           : row.status === "degraded"
@@ -247,7 +246,7 @@ function WorkspaceHealth({ row }: { row?: PartnerHealthRow }) {
       <TooltipTrigger asChild>
         <span>{badge}</span>
       </TooltipTrigger>
-      <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs`}>
+      <TooltipContent className='max-w-xs'>
         <ul className='space-y-0.5 text-xs'>
           {row.reasons.map((r) => (
             <li key={r}>{r}</li>
@@ -287,7 +286,7 @@ function RenameDialog({
         onOpenChange(o);
       }}
     >
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-sm`}>
+      <DialogContent className='max-w-sm'>
         <DialogHeader>
           <DialogTitle>Rename client</DialogTitle>
         </DialogHeader>

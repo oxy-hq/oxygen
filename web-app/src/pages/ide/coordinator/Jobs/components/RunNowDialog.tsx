@@ -1,6 +1,5 @@
-import { Play } from "lucide-react";
+import { PlayIcon } from "@phosphor-icons/react";
 import type React from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,7 +35,7 @@ const RunNowDialog: React.FC<Props> = ({ open, onOpenChange, schedule }) => {
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={`${DESIGN_REFERENCE} bg-popover sm:max-w-md`}>
+      <AlertDialogContent className='bg-popover sm:max-w-md'>
         <AlertDialogHeader>
           <AlertDialogTitle>Run "{schedule?.name}" now?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -52,7 +51,7 @@ const RunNowDialog: React.FC<Props> = ({ open, onOpenChange, schedule }) => {
             disabled={runNow.isPending}
             className={buttonVariants({ variant: "default" })}
           >
-            <Play className='h-4 w-4' />
+            <PlayIcon className='h-4 w-4' />
             Run now
           </AlertDialogAction>
         </AlertDialogFooter>

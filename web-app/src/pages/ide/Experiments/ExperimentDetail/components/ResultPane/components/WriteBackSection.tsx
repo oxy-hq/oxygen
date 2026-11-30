@@ -17,7 +17,7 @@ export default function WriteBackSection({ result }: { result: ResultResponse })
     const ratio = report.ratio;
     return (
       <Section title='Proposed slope for the semantic model' testId='experiment-report-patch'>
-        <dl className='grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm'>
+        <dl className='grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-md'>
           <dt className='text-muted-foreground'>Driver edge</dt>
           <dd>
             {edit.driver_measure} → {edit.target_measure}

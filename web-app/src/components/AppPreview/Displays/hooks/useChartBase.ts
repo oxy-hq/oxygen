@@ -125,7 +125,7 @@ const createErrorOptions = (title?: string): EChartsOption => ({
       style: {
         text: "Error loading chart",
         fontSize: 14,
-        fill: resolveColor("--destructive")
+        fill: resolveColor("--status-error")
       }
     }
   ],

@@ -7,7 +7,7 @@ const Query = ({ queryItem }: { queryItem: QueryItem }) => {
 
   return (
     <div className='flex flex-col overflow-x-auto rounded-md border p-2'>
-      <CodeBlock className='language-sql !m-0 !mb-2 !border-[transparent] !p-2 !text-sm'>
+      <CodeBlock className='language-sql !m-0 !mb-2 !border-[transparent] !p-2 !text-md'>
         {query}
       </CodeBlock>
       <Metadata queryItem={queryItem} />

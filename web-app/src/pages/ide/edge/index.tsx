@@ -1,7 +1,6 @@
-import { Boxes, ChevronDown, Settings } from "lucide-react";
+import { CaretDownIcon, CubeIcon, GearIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { NavLink, Outlet, useLocation, useSearchParams } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,16 +67,17 @@ const EdgeLayout: React.FC = () => {
       className='flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background'
       data-testid='edge-layout'
     >
-      <header className='flex shrink-0 items-center gap-3 border-border border-b px-4 py-2.5'>
+      <header className='flex shrink-0 flex-wrap items-center gap-3 border-border border-b px-4 py-2.5'>
         <div className='flex items-center gap-2'>
-          <Boxes className='h-4 w-4 text-primary' />
-          <span className='font-semibold text-sm'>Edge</span>
+          <CubeIcon className='h-4 w-4 text-foreground' />
+          <span className='font-semibold text-md'>Edge</span>
         </div>
         {/* Site picker — global scope filter, persists in URL via
             ?site=. Lives between the section label and tab nav so
             it reads as "context for everything to the right." */}
         <SitePicker />
-        <nav className='flex items-center gap-1'>
+        {/* Scrolls sideways on a narrow window rather than pushing tabs off the edge. */}
+        <nav className='-mx-1 flex min-w-0 max-w-full items-center gap-1 overflow-x-auto px-1'>
           {tabs.map((t) => (
             <NavLink
               key={t.to}
@@ -85,7 +85,7 @@ const EdgeLayout: React.FC = () => {
               end={t.end}
               className={({ isActive }) =>
                 cn(
-                  "px-2.5 py-1 font-medium text-sm transition-colors",
+                  "px-2.5 py-1 font-medium text-md transition-colors",
                   isActive
                     ? "bg-sidebar-accent text-sidebar-accent-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -99,18 +99,18 @@ const EdgeLayout: React.FC = () => {
           <DropdownMenu>
             <DropdownMenuTrigger
               className={cn(
-                "flex items-center gap-1 px-2.5 py-1 font-medium text-sm outline-none transition-colors",
+                "flex items-center gap-1 px-2.5 py-1 font-medium text-md outline-none transition-colors",
                 settingsActive
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
               data-testid='edge-settings-trigger'
             >
-              <Settings className='h-3.5 w-3.5' />
+              <GearIcon className='h-3.5 w-3.5' />
               Settings
-              <ChevronDown className='h-3 w-3' />
+              <CaretDownIcon className='h-3 w-3' />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='start' className={`${DESIGN_REFERENCE} min-w-40`}>
+            <DropdownMenuContent align='start' className='min-w-40'>
               {settingsItems.map((s) => (
                 <DropdownMenuItem key={s.to} asChild>
                   <NavLink

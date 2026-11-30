@@ -1,11 +1,19 @@
-import { CircleCheck, Clock, FolderMinus, FolderOpen, FolderPlus, X } from "lucide-react";
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  FolderMinusIcon,
+  FolderOpenIcon,
+  FolderPlusIcon,
+  XIcon
+} from "@phosphor-icons/react";
+import { eyebrow } from "@/components/ui/reference/tokens";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { parseToolJson } from "../analyticsArtifactHelpers";
 
 function OperationIcon({ operation }: { operation: string }) {
-  if (operation === "create") return <FolderPlus className='h-4 w-4 text-muted-foreground' />;
-  if (operation === "delete") return <FolderMinus className='h-4 w-4 text-muted-foreground' />;
-  return <FolderOpen className='h-4 w-4 text-muted-foreground' />;
+  if (operation === "create") return <FolderPlusIcon className='h-4 w-4 text-muted-foreground' />;
+  if (operation === "delete") return <FolderMinusIcon className='h-4 w-4 text-muted-foreground' />;
+  return <FolderOpenIcon className='h-4 w-4 text-muted-foreground' />;
 }
 
 export const ManageDirectoryView = ({ item }: { item: ArtifactItem }) => {
@@ -30,26 +38,26 @@ export const ManageDirectoryView = ({ item }: { item: ArtifactItem }) => {
   return (
     <div className='flex h-full flex-col gap-4 overflow-auto p-4'>
       <div className='rounded border bg-muted/30 px-2.5 py-2'>
-        <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Status</p>
+        <p className={eyebrow}>Status</p>
         <div className='mt-0.5 flex items-center gap-1.5'>
           {isPending ? (
             <>
-              <Clock className='h-3.5 w-3.5 text-amber-500' />
+              <ClockIcon className='h-3.5 w-3.5 text-status-warning' />
               <p className='font-medium text-xs'>Awaiting confirmation</p>
             </>
           ) : accepted ? (
             <>
-              <CircleCheck className='h-3.5 w-3.5 text-emerald-500' />
+              <CheckCircleIcon className='h-3.5 w-3.5 text-status-success' />
               <p className='font-medium text-xs'>Accepted</p>
             </>
           ) : rejected ? (
             <>
-              <X className='h-3.5 w-3.5 text-destructive' />
+              <XIcon className='h-3.5 w-3.5 text-status-error' />
               <p className='font-medium text-xs'>Rejected</p>
             </>
           ) : (
             <>
-              <CircleCheck className='h-3.5 w-3.5 text-emerald-500' />
+              <CheckCircleIcon className='h-3.5 w-3.5 text-status-success' />
               <p className='font-medium text-xs'>Completed</p>
             </>
           )}
@@ -58,7 +66,7 @@ export const ManageDirectoryView = ({ item }: { item: ArtifactItem }) => {
 
       <div className='grid grid-cols-1 gap-2'>
         <div className='rounded border bg-muted/30 px-2.5 py-2'>
-          <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Operation</p>
+          <p className={eyebrow}>Operation</p>
           <div className='mt-0.5 flex items-center gap-1.5'>
             <OperationIcon operation={operation} />
             <p className='font-medium font-mono text-xs capitalize'>{operation}</p>
@@ -66,13 +74,13 @@ export const ManageDirectoryView = ({ item }: { item: ArtifactItem }) => {
         </div>
 
         <div className='rounded border bg-muted/30 px-2.5 py-2'>
-          <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Path</p>
+          <p className={eyebrow}>Path</p>
           <p className='mt-0.5 break-all font-medium font-mono text-xs'>{path}</p>
         </div>
 
         {newPath && (
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>New Path</p>
+            <p className={eyebrow}>New Path</p>
             <p className='mt-0.5 break-all font-medium font-mono text-xs'>{newPath}</p>
           </div>
         )}

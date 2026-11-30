@@ -1,8 +1,8 @@
-import { Bell } from "@phosphor-icons/react";
+import { BellIcon } from "@phosphor-icons/react";
 import { useCallback, useState } from "react";
 import { NoticeList } from "@/components/Notifications/NoticeList";
 import { NOTIFICATIONS_DOCK_QUERY } from "@/components/Shell/NotificationsDock";
-import { DESIGN_REFERENCE, focusRing, iconControl } from "@/components/ui/reference/tokens";
+import { focusRing, iconControl } from "@/components/ui/reference/tokens";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/shadcn/sheet";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnreadNotificationCount } from "@/hooks/api/notifications";
@@ -46,7 +46,7 @@ function Bell4() {
           focusRing
         )}
       >
-        <Bell className={iconControl} aria-hidden />
+        <BellIcon className={iconControl} aria-hidden />
         {unread > 0 && (
           <span
             aria-hidden
@@ -65,10 +65,7 @@ function Bell4() {
               event.preventDefault();
               (event.currentTarget as HTMLElement | null)?.focus();
             }}
-            className={cn(
-              DESIGN_REFERENCE,
-              "inset-0 h-dvh gap-0 overflow-y-auto border-0 bg-background p-0 outline-none"
-            )}
+            className='inset-0 h-dvh gap-0 overflow-y-auto border-0 bg-background p-0 outline-none'
             data-testid='notifications-sheet'
           >
             <div className='flex h-12 shrink-0 items-center border-border-subtle border-b bg-sidebar pr-12 pl-4'>

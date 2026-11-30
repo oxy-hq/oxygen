@@ -5,19 +5,14 @@
  * screen here can be checked against the reference screen it copies, name for
  * name.
  *
- * They look right only inside a `design-reference` subtree
- * (`styles/reference/theme.css`), which supplies the palette and the square
- * corners. The shell, the home, Oxygen Nexus (`pages/ide`) and the staff admin
- * console (`pages/admin`) carry that class.
+ * They read the `design-reference` scope (`styles/reference/theme.css`), which
+ * supplies the palette and the square corners. The whole app is inside it:
+ * `<body>` carries the class (index.html), so portals do too, and so does
+ * `#app-root` (main.tsx), which also carries `.dark`. Nothing below adds it again.
  *
- * Nexus and the console take the palette, the geometry, the surfaces and the
- * controls, not the type scale: both are dense surfaces read all day, and
- * `pages/admin/CLAUDE.md` fixes the console's sizes. Use `text-ref-*` there only
- * for page-level chrome — a display title, a section's eyebrow.
+ * The type scale is the SDK's under Tailwind's names (`text-3xs` … `text-2xl`, theme.css);
+ * the `text-ref-*` recipes below are the same steps under the reference's names.
  */
-
-/** Put this on the root of a subtree drawn in the reference design language. */
-export const DESIGN_REFERENCE = "design-reference";
 
 // ─── Type ───────────────────────────────────────────────────────────────
 /** 36px semibold: a page's display line, the home's greeting. */
@@ -46,10 +41,12 @@ export const tile = "border border-border-subtle bg-field";
 /**
  * The one focus ring: 1.5px of the muted ink, from the keyboard only. The
  * outline is made transparent rather than removed, so Windows High Contrast
- * still draws one.
+ * still draws one. `focusRingBare` is the ring without an offset, for a control
+ * whose variants set their own (the primary button's band of page).
  */
-export const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-[1.5px] focus-visible:ring-(--focus-ring-color) focus-visible:ring-offset-0";
+export const focusRingBare =
+  "focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-[1.5px] focus-visible:ring-(--focus-ring-color)";
+export const focusRing = `${focusRingBare} focus-visible:ring-offset-0`;
 /** The ring drawn inside the control, for segments that butt together. */
 export const focusRingInset = `${focusRing} focus-visible:ring-inset`;
 

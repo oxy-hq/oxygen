@@ -1,4 +1,4 @@
-import { CheckCircle2, Smartphone, XCircle } from "lucide-react";
+import { CheckCircleIcon, DeviceMobileIcon, XCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/shadcn/card";
 import { Spinner } from "@/components/ui/shadcn/spinner";
@@ -22,16 +22,16 @@ const Counterpart: React.FC<{ status: MobileAuthStatus; initial?: string }> = ({
   switch (status) {
     case "confirm":
       return (
-        <span className='t-button flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground'>
+        <span className='t-button flex size-10 items-center justify-center rounded-full bg-status-neutral-bg text-foreground'>
           {initial ?? "?"}
         </span>
       );
     case "working":
       return <Spinner className='size-6' />;
     case "done":
-      return <CheckCircle2 className='size-7 text-primary' />;
+      return <CheckCircleIcon className='size-7 text-status-success' />;
     case "error":
-      return <XCircle className='size-7 text-destructive' />;
+      return <XCircleIcon className='size-7 text-status-error' />;
   }
 };
 
@@ -45,7 +45,7 @@ const MobileAuthCard: React.FC<Props> = ({ status, title, description, initial, 
       <CardHeader className='space-y-3'>
         <div className='flex items-center gap-2' aria-hidden='true'>
           <span className='flex size-10 items-center justify-center rounded-xl bg-muted text-foreground'>
-            <Smartphone className='size-5' />
+            <DeviceMobileIcon className='size-5' />
           </span>
           <span className='w-6 border-muted-foreground/40 border-t border-dashed' />
           <Counterpart status={status} initial={initial} />

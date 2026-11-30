@@ -1,4 +1,4 @@
-import { Brain, Coins, DollarSign, Hash } from "lucide-react";
+import { BrainIcon, CoinsIcon, CurrencyDollarIcon, HashIcon } from "@phosphor-icons/react";
 import type React from "react";
 import type { LlmUsage, RunEventEntry } from "@/services/api/coordinator";
 import { formatTokens, formatUsd } from "../../../components/utils";
@@ -28,8 +28,8 @@ export const LlmUsageCard: React.FC<{
     return (
       <div className='border-border border-b bg-card'>
         <div className='flex items-center gap-2 px-4 py-2'>
-          <Brain className='h-4 w-4 text-muted-foreground' />
-          <h3 className='font-semibold text-sm'>LLM usage</h3>
+          <BrainIcon className='h-4 w-4 text-muted-foreground' />
+          <h3 className='font-semibold text-md'>LLM usage</h3>
           <span className='text-muted-foreground text-xs'>no llm_end events recorded</span>
         </div>
         <div className='space-y-1 px-4 pb-3 text-muted-foreground text-xs'>
@@ -76,15 +76,15 @@ export const LlmUsageCard: React.FC<{
   return (
     <div className='border-border border-b bg-card'>
       <div className='flex items-center gap-2 px-4 py-2'>
-        <Brain className='h-4 w-4 text-primary' />
-        <h3 className='font-semibold text-sm'>LLM usage</h3>
+        <BrainIcon className='h-4 w-4 text-foreground' />
+        <h3 className='font-semibold text-md'>LLM usage</h3>
         <span className='text-muted-foreground text-xs'>
           {usage.call_count} call{usage.call_count === 1 ? "" : "s"} · {modelsLabel}
         </span>
       </div>
       <div className='grid grid-cols-2 gap-3 px-4 pb-3 md:grid-cols-4'>
         <Metric
-          icon={Hash}
+          icon={HashIcon}
           label='Input'
           value={formatTokens(usage.input_tokens)}
           hint={
@@ -93,15 +93,15 @@ export const LlmUsageCard: React.FC<{
               : undefined
           }
         />
-        <Metric icon={Hash} label='Output' value={formatTokens(usage.output_tokens)} />
+        <Metric icon={HashIcon} label='Output' value={formatTokens(usage.output_tokens)} />
         <Metric
-          icon={Coins}
+          icon={CoinsIcon}
           label='Cache reads'
           value={formatTokens(usage.cache_read_input_tokens)}
           hint={cacheHitPct !== null ? `${cacheHitPct}% of inputs` : undefined}
         />
         <Metric
-          icon={DollarSign}
+          icon={CurrencyDollarIcon}
           label='Cost (est.)'
           value={hasCost ? `~${formatUsd(usage.cost_usd as number)}` : "—"}
           hint={costHint}
@@ -120,8 +120,10 @@ const Metric: React.FC<{
   <div className='flex items-start gap-2'>
     <Icon className='mt-0.5 h-4 w-4 shrink-0 text-muted-foreground' />
     <div className='min-w-0'>
-      <p className='text-muted-foreground text-xs uppercase tracking-wide'>{label}</p>
-      <p className='font-semibold text-sm tabular-nums'>{value}</p>
+      <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        {label}
+      </p>
+      <p className='font-semibold text-md tabular-nums'>{value}</p>
       {hint && <p className='text-muted-foreground text-xs'>{hint}</p>}
     </div>
   </div>

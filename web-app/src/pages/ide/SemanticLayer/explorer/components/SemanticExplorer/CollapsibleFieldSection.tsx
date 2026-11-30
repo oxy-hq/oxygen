@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 import { SidebarMenuButton, SidebarMenuItem, SidebarMenuSub } from "@/components/ui/shadcn/sidebar";
 
@@ -23,7 +23,7 @@ const CollapsibleFieldSection = ({
         onClick={() => setIsOpen(!isOpen)}
         className='text-sidebar-foreground hover:bg-sidebar-accent'
       >
-        {isOpen ? <ChevronDown /> : <ChevronRight />}
+        {isOpen ? <CaretDownIcon /> : <CaretRightIcon />}
         <span>
           {title} ({count})
         </span>

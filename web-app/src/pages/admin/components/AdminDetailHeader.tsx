@@ -41,7 +41,7 @@ export const AdminDetailHeader = ({
         </div>
         <div className='flex min-w-0 flex-col gap-1'>
           <div className='flex flex-wrap items-center gap-2'>
-            <h1 className='truncate font-semibold text-xl tracking-tight'>{title}</h1>
+            <h1 className='truncate font-semibold text-lg tracking-tight'>{title}</h1>
             {status}
           </div>
           {subtitle ? (

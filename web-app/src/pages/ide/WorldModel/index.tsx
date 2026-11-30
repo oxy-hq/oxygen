@@ -155,14 +155,14 @@ export default function WorldModelView() {
     return (
       <div className='flex h-full w-full flex-col items-center justify-center gap-3 text-muted-foreground'>
         <Spinner className='size-6' />
-        <p className='text-sm'>Loading world model…</p>
+        <p className='text-md'>Loading world model…</p>
       </div>
     );
   }
 
   if (error || !model) {
     return (
-      <div className='flex h-full w-full items-center justify-center text-destructive text-sm'>
+      <div className='flex h-full w-full items-center justify-center text-destructive text-md'>
         {error instanceof Error ? error.message : "Failed to load world model"}
       </div>
     );

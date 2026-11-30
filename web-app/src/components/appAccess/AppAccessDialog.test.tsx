@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppAccessDialog } from "./AppAccessDialog";
 
 /**
- * The dialog takes the reference design only where it is asked to (the home's
- * gear); the settings, admin and partner consoles keep it as it was.
+ * One look in every console that opens it (the home's gear, settings, admin and the
+ * partner console): the reference design, as reference-app `HomeAccess.tsx` draws it.
  */
 
 vi.mock("@/hooks/api/appAccess", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/hooks/api/appAccess", () => ({
   useSetAppAccess: () => ({ mutateAsync: vi.fn(), isPending: false })
 }));
 
-const renderDialog = (reference?: boolean) =>
+const renderDialog = () =>
   render(
     <AppAccessDialog
       open
@@ -28,28 +28,28 @@ const renderDialog = (reference?: boolean) =>
       scope={{ kind: "org", orgId: "org-1" }}
       appId='a1'
       appName='Store Ops'
-      reference={reference}
     />
   );
 
 afterEach(cleanup);
 
 describe("AppAccessDialog", () => {
-  it("keeps its own look by default", () => {
+  it("draws the reference design: capitalised labels, a brand Save, the title alone", () => {
     renderDialog();
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.className).not.toContain("design-reference");
-    expect(dialog.dataset.reference).toBeUndefined();
-    expect(screen.getByText("Visibility").className).toContain("font-medium");
-  });
-
-  it("draws the reference design when asked, scope and labels included", () => {
-    renderDialog(true);
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("design-reference");
-    expect(dialog.dataset.reference).toBe("true");
     expect(screen.getByText("Visibility").className).toContain("uppercase");
     expect(screen.getByTestId("app-access-save").className).toContain("bg-brand");
-    expect(screen.getByRole("heading", { name: "Who can open Store Ops" })).toBeTruthy();
+    expect(screen.getByTestId("app-access-cancel").className).toContain("bg-btn-surface");
+    expect(
+      screen.getByRole("heading", { name: "Who can open Store Ops" }).querySelector("svg")
+    ).toBeNull();
+  });
+
+  it("puts the chosen visibility on the selected fill, the other on the tile", () => {
+    renderDialog();
+    const chosen = screen.getByTestId("app-access-visibility-org").closest("label");
+    const other = screen.getByTestId("app-access-visibility-members").closest("label");
+    expect(chosen?.className).toContain("bg-row-selected");
+    expect(other?.className).not.toContain("bg-row-selected");
+    expect(other?.className).toContain("bg-field");
   });
 });

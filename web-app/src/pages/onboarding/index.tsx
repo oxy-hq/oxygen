@@ -1,5 +1,5 @@
+import { EnvelopeIcon, SignOutIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut, MailPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import JoinOrgDialog from "@/components/org/JoinOrgDialog";
@@ -76,11 +76,11 @@ export default function OnboardingPage() {
           <PendingInvitesCard invites={invites} />
         ) : (
           <div className='flex flex-col items-center gap-2 text-center'>
-            <h1 className='font-semibold text-2xl tracking-tight'>
+            <h1 className='font-semibold text-xl tracking-tight'>
               {hasOrgs ? "Join an organization" : "You're not part of an organization yet"}
             </h1>
             {/* An Oxy team sets each company up and invites its people. */}
-            <p className='max-w-md text-muted-foreground text-sm'>
+            <p className='max-w-md text-muted-foreground text-md'>
               Your Oxy team sets up your company's apps and will invite you to them. The invitation
               goes to{" "}
               {user?.email ? (
@@ -99,7 +99,7 @@ export default function OnboardingPage() {
             onClick={() => setJoinOpen(true)}
             data-testid='onboarding-join-org-button'
           >
-            <MailPlus className='size-4' />
+            <EnvelopeIcon className='size-4' />
             Join with an invitation link
           </Button>
           <Button
@@ -108,7 +108,7 @@ export default function OnboardingPage() {
             onClick={logout}
             data-testid='onboarding-log-out-button'
           >
-            <LogOut className='size-4' />
+            <SignOutIcon className='size-4' />
             Log out
           </Button>
         </div>

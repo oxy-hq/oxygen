@@ -1,4 +1,10 @@
-import { AlertTriangle, CheckCircle2, CircleMinus, Info, OctagonAlert } from "lucide-react";
+import {
+  CheckCircleIcon,
+  InfoIcon,
+  MinusCircleIcon,
+  WarningIcon,
+  WarningOctagonIcon
+} from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { cn } from "@/libs/shadcn/utils";
 
@@ -23,11 +29,11 @@ const TONE_ICON_CLASS: Record<Tone, string> = {
 };
 
 const TONE_ICON = {
-  success: CheckCircle2,
-  warning: AlertTriangle,
-  danger: OctagonAlert,
-  info: Info,
-  neutral: CircleMinus
+  success: CheckCircleIcon,
+  warning: WarningIcon,
+  danger: WarningOctagonIcon,
+  info: InfoIcon,
+  neutral: MinusCircleIcon
 } satisfies Record<Tone, unknown>;
 
 export function ToneIcon({ tone, className }: { tone: Tone; className?: string }) {

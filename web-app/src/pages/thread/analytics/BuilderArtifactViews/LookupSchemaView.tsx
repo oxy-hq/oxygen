@@ -1,4 +1,5 @@
 import CodeView from "@/components/Code/CodeView";
+import { eyebrow } from "@/components/ui/reference/tokens";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { parseToolJson } from "../analyticsArtifactHelpers";
 
@@ -12,7 +13,7 @@ export const LookupSchemaView = ({ item }: { item: ArtifactItem }) => {
     <div className='flex h-full min-h-0 flex-col p-4'>
       <div className='flex min-h-0 flex-1 flex-col gap-4'>
         <div className='rounded border bg-muted/30 px-2.5 py-2'>
-          <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Object</p>
+          <p className={eyebrow}>Object</p>
           <p className='break-all font-medium font-mono text-xs'>{objectName}</p>
         </div>
 

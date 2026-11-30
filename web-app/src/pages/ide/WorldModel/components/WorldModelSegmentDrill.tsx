@@ -70,7 +70,7 @@ export function WorldModelSegmentDrill({
 
   if (drill.error) {
     return (
-      <p className='font-mono text-[10px] text-destructive leading-relaxed'>
+      <p className='font-mono text-3xs text-destructive leading-relaxed'>
         {drill.error instanceof Error ? drill.error.message : "Failed to decompose the gap."}
       </p>
     );
@@ -82,7 +82,7 @@ export function WorldModelSegmentDrill({
     // decomposition", and neither is an empty chain — an empty chain would
     // read as "nothing wrong here" rather than "we could not decompose this".
     return (
-      <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+      <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
         Nothing to decompose here — either no split of this measure's gap could be told apart from
         sampling noise over this period, or this row is no longer in the current scan.
       </p>

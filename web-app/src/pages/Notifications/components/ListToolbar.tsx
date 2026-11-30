@@ -1,4 +1,4 @@
-import { CheckCheck, X } from "lucide-react";
+import { ChecksIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
 
@@ -49,7 +49,7 @@ export function ListToolbar({
         data-testid='notifications-page-mark-all-read'
         className='text-muted-foreground text-xs'
       >
-        <CheckCheck className='size-4' />
+        <ChecksIcon className='size-4' />
         {!compact && "Mark all read"}
       </Button>
     </div>
@@ -66,7 +66,7 @@ export function ThreadChip({ onClear }: { onClear: () => void }) {
       className='flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs'
     >
       One thread
-      <X className='size-3' aria-hidden />
+      <XIcon className='size-3' aria-hidden />
       <span className='sr-only'>, show all</span>
     </button>
   );

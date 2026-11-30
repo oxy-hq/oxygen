@@ -26,7 +26,7 @@
  * See `event_registry.rs` for the SSE allowlist.
  */
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { AutomationEvent } from "@/services/api/automations";
 
@@ -37,7 +37,7 @@ type Props = {
 export const Trace = ({ events }: Props) => {
   if (events.length === 0) {
     return (
-      <div className='p-4 text-muted-foreground text-sm'>
+      <div className='p-4 text-muted-foreground text-md'>
         No events yet — the worker hasn't claimed this run.
       </div>
     );
@@ -54,7 +54,7 @@ export const Trace = ({ events }: Props) => {
 const TraceRow = ({ index, event }: { index: number; event: AutomationEvent }) => {
   const [expanded, setExpanded] = useState(false);
   const isFailure = isFailureEvent(event);
-  const Icon = expanded ? ChevronDown : ChevronRight;
+  const Icon = expanded ? CaretDownIcon : CaretRightIcon;
 
   return (
     <li>
@@ -73,7 +73,7 @@ const TraceRow = ({ index, event }: { index: number; event: AutomationEvent }) =
         <span className='truncate text-muted-foreground'>{summarize(event)}</span>
       </button>
       {expanded && (
-        <pre className='mt-1 mb-2 ml-12 overflow-x-auto whitespace-pre-wrap break-all rounded bg-muted px-2 py-1 text-[11px]'>
+        <pre className='mt-1 mb-2 ml-12 overflow-x-auto whitespace-pre-wrap break-all rounded bg-muted px-2 py-1 text-2xs'>
           {JSON.stringify(event.payload, null, 2)}
         </pre>
       )}

@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import SqlResultsTable from "@/components/sql/SqlResultsTable";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { Spinner } from "@/components/ui/shadcn/spinner";
@@ -12,7 +12,7 @@ import useDatabaseClient, { type SqlExecutionError } from "@/stores/useDatabaseC
  */
 function StructuredSqlError({ error }: { error: SqlExecutionError }) {
   return (
-    <div className='space-y-2 text-left text-sm'>
+    <div className='space-y-2 text-left text-md'>
       <div className='flex flex-wrap items-baseline gap-x-2'>
         {error.code && (
           <span className='rounded bg-error/20 px-1.5 py-0.5 font-mono text-error text-xs'>
@@ -67,7 +67,7 @@ export default function QueryResults() {
   if (!activeTab) {
     return (
       <div className='flex h-full items-center justify-center text-muted-foreground'>
-        <p className='text-sm'>Select a query to see results</p>
+        <p className='text-md'>Select a query to see results</p>
       </div>
     );
   }
@@ -98,7 +98,7 @@ export default function QueryResults() {
   if (!activeTab.results) {
     return (
       <div className='flex h-full items-center justify-center text-muted-foreground'>
-        <p className='text-sm'>No results to display</p>
+        <p className='text-md'>No results to display</p>
       </div>
     );
   }
@@ -113,7 +113,7 @@ export default function QueryResults() {
       <div className='flex flex-1 flex-col overflow-hidden'>
         {truncated && (
           <div className='flex shrink-0 items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-muted-foreground text-xs'>
-            <Info className='h-3.5 w-3.5 shrink-0' />
+            <InfoIcon className='h-3.5 w-3.5 shrink-0' />
             <span>
               Showing the first 10,000 rows. Add a{" "}
               <code className='rounded bg-muted px-1 font-mono'>LIMIT</code> or filters to see the

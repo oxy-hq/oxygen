@@ -1,4 +1,4 @@
-import { Loader2, RotateCcw } from "lucide-react";
+import { ArrowCounterClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -51,9 +51,9 @@ const ResetSchemaButton: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) =
         className='text-muted-foreground hover:text-destructive'
       >
         {reset.isPending ? (
-          <Loader2 className='h-4 w-4 animate-spin' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin' />
         ) : (
-          <RotateCcw className='h-4 w-4' />
+          <ArrowCounterClockwiseIcon className='h-4 w-4' />
         )}
         Reset schema
       </Button>

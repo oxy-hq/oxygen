@@ -1,4 +1,4 @@
-import { ArrowUp, MessageCircleQuestion, Play } from "lucide-react";
+import { ArrowUpIcon, ChatCircleDotsIcon, PlayIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { HighlightTextarea } from "@/components/ui/HighlightTextarea";
@@ -142,7 +142,7 @@ const ChatPanel = ({
     }
   };
 
-  const submitIcon = mode === "workflow" ? <Play /> : <ArrowUp />;
+  const submitIcon = mode === "workflow" ? <PlayIcon /> : <ArrowUpIcon />;
   const disabled = () => {
     if (isPending) return true;
     switch (mode) {
@@ -177,8 +177,8 @@ const ChatPanel = ({
         value={message}
         onChange={handleTextareaChange}
         placeholder={placeholder}
-        overlayClassName='px-0 py-2 text-base md:text-sm'
-        className='customScrollbar max-h-[200px] resize-none border-none bg-transparent px-0 text-base shadow-none outline-none placeholder:text-base hover:border-none focus-visible:border-none focus-visible:shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm md:placeholder:text-sm'
+        overlayClassName='px-0 py-2 text-base md:text-md'
+        className='customScrollbar max-h-[200px] resize-none border-none bg-transparent px-0 text-base shadow-none outline-none placeholder:text-base hover:border-none focus-visible:border-none focus-visible:shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-md md:placeholder:text-md'
       />
 
       <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -198,7 +198,7 @@ const ChatPanel = ({
                       "Interact in natural language to get instant insights. No SQL or technical knowledge required."
                   }}
                 >
-                  <MessageCircleQuestion className='size-4' />
+                  <ChatCircleDotsIcon className='size-4' />
                   Ask
                 </SelectItemWithDetail>
                 <SelectItemWithDetail
@@ -210,7 +210,7 @@ const ChatPanel = ({
                       "Automate multi-step processes with intelligent agents that execute complex automations autonomously."
                   }}
                 >
-                  <Play className='size-4' />
+                  <PlayIcon className='size-4' />
                   Automation
                 </SelectItemWithDetail>
               </SelectContent>

@@ -1,31 +1,29 @@
 import {
-  Activity,
-  AppWindow,
-  Bell,
-  BriefcaseBusiness,
-  CreditCard,
-  Database,
-  Eye,
-  HardHat,
-  KeyRound,
-  KeySquare,
-  type LucideIcon,
-  MapPin,
-  Plug,
-  Settings as SettingsIcon,
-  Share2,
-  ShieldCheck,
-  SlidersHorizontal,
-  SunMoon,
-  Table2,
-  Users,
-  UsersRound
-} from "lucide-react";
+  AppWindowIcon,
+  BellIcon,
+  BriefcaseIcon,
+  CircleHalfIcon,
+  CreditCardIcon,
+  DatabaseIcon,
+  EyeIcon,
+  GearIcon,
+  HardHatIcon,
+  KeyIcon,
+  MapPinIcon,
+  type Icon as PhosphorIcon,
+  PlugIcon,
+  PulseIcon,
+  ShareNetworkIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  TableIcon,
+  UsersIcon
+} from "@phosphor-icons/react";
 import { AirhouseLogo } from "@/components/icons";
 import type { SettingsSection } from "@/components/settings/settingsRoute";
 import { API_TOKENS_TABS, SECRETS_TABS } from "./tabs";
 
-type NavIcon = LucideIcon | React.ComponentType<{ className?: string }>;
+type NavIcon = PhosphorIcon | React.ComponentType<{ className?: string }>;
 
 /**
  * Which authority a nav item needs. The two are independent, and conflating
@@ -132,21 +130,21 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "account.notifications",
         label: "Notifications",
-        icon: Bell,
+        icon: BellIcon,
         description: "How and when Oxygen tells you about things, on every device you use.",
         keywords: ["quiet hours", "email", "push", "slack", "mute", "pause", "devices", "digest"]
       },
       {
         value: "preferences.appearance",
         label: "Appearance",
-        icon: SunMoon,
+        icon: CircleHalfIcon,
         description: "Light or dark, carried across Oxygen and every app you open.",
         keywords: ["theme", "dark mode", "light mode", "colour", "color", "system"]
       },
       {
         value: "workspace.activity_logs",
         label: "My activity",
-        icon: Activity,
+        icon: PulseIcon,
         description: "Everything you have run here, newest first.",
         keywords: ["history", "audit", "logs", "queries", "runs"],
         needsWorkspace: true
@@ -159,7 +157,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.general",
         label: "General",
-        icon: SettingsIcon,
+        icon: GearIcon,
         description: "Your organization's name, logo and web address.",
         keywords: ["name", "logo", "slug", "url", "rename", "delete", "danger zone"],
         requires: "orgAdmin",
@@ -168,7 +166,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.billing",
         label: "Billing",
-        icon: CreditCard,
+        icon: CreditCardIcon,
         description: "Your plan, payment method and past invoices.",
         keywords: ["plan", "invoice", "card", "payment", "subscription", "seats", "upgrade"],
         requires: "orgAdmin",
@@ -181,7 +179,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // the "Workspace" group with a comment apologising for it.
         value: "workspace.oxy_access",
         label: "Oxy staff access",
-        icon: ShieldCheck,
+        icon: ShieldCheckIcon,
         description: "Whether Oxy staff may enter your organization to help, and when.",
         keywords: ["support", "assume", "impersonate", "oxy", "staff", "kill switch"],
         requires: "orgAdmin",
@@ -197,7 +195,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.members",
         label: "Members",
-        icon: Users,
+        icon: UsersIcon,
         description: "Who belongs to this organization, and the role each one holds.",
         keywords: ["invite", "role", "owner", "admin", "remove", "people", "users", "seats"],
         needsOrg: true
@@ -208,7 +206,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // without changing the person's standing in the org.
         value: "workspace.members",
         label: "Role overrides",
-        icon: SlidersHorizontal,
+        icon: SlidersHorizontalIcon,
         description: "Give someone more or less data access than their organization role.",
         keywords: ["override", "workspace role", "elevate", "restrict", "access", "members"],
         needsWorkspace: true
@@ -216,7 +214,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.teams",
         label: "Teams",
-        icon: UsersRound,
+        icon: UsersIcon,
         description: "Groups of people you can grant apps to in one go.",
         keywords: ["group", "squad", "department"],
         requires: "orgAdmin",
@@ -225,7 +223,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.app_access",
         label: "App access",
-        icon: ShieldCheck,
+        icon: ShieldCheckIcon,
         description: "Which people and teams can open each of your apps.",
         keywords: ["grant", "permission", "share", "apps", "restrict", "custom app"],
         requires: "orgAdmin",
@@ -242,7 +240,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.crew",
         label: "Crew",
-        icon: HardHat,
+        icon: HardHatIcon,
         description: "Frontline workers who sign in with a PIN, and the kiosks they use.",
         keywords: ["worker", "pin", "kiosk", "tablet", "enroll", "shift", "staff"],
         requires: "orgAdmin",
@@ -251,7 +249,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.locations",
         label: "Locations",
-        icon: MapPin,
+        icon: MapPinIcon,
         description: "The places your organization operates, and who can reach each one.",
         keywords: ["site", "store", "branch", "venue", "timezone", "address", "reach"],
         requires: "orgAdmin",
@@ -260,7 +258,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.positions",
         label: "Positions",
-        icon: BriefcaseBusiness,
+        icon: BriefcaseIcon,
         description: "The jobs people hold at your locations.",
         keywords: ["role", "job", "title", "assignment"],
         requires: "orgAdmin",
@@ -297,7 +295,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // which resolves the read-only analyst server-side.
         value: "workspace.oltp",
         label: "App database",
-        icon: Database,
+        icon: DatabaseIcon,
         description: "Where your apps keep the records people edit.",
         keywords: ["oltp", "postgres", "transactional", "schema", "tables", "records"],
         needsWorkspace: true
@@ -306,7 +304,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // A connection declared in the workspace repository, read-only here.
         value: "workspace.databases",
         label: "Warehouse connections",
-        icon: Table2,
+        icon: TableIcon,
         description: "The outside warehouses this organization reads from.",
         keywords: ["snowflake", "bigquery", "duckdb", "clickhouse", "postgres", "source", "query"],
         requires: "workspaceAdmin",
@@ -333,7 +331,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // that does not depend on an org.
         value: "organization.api_tokens",
         label: "API tokens",
-        icon: KeySquare,
+        icon: KeyIcon,
         description: "Tokens that let a script, a CI job or an agent call Oxygen as you.",
         keywords: [
           "pat",
@@ -356,7 +354,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // `orgAdmin` — name the axis the server enforces (see `NavGate`).
         value: "organization.secrets",
         label: "Secrets",
-        icon: KeyRound,
+        icon: KeyIcon,
         description: "Values your apps and agents read at run time, stored encrypted.",
         keywords: ["env", "environment variable", "api key", "credential", "password", "token"],
         requires: "workspaceAdmin",
@@ -367,7 +365,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "organization.integration",
         label: "GitHub and Slack",
-        icon: Share2,
+        icon: ShareNetworkIcon,
         description: "The repository Oxygen builds from, and where it posts.",
         keywords: ["github", "slack", "repository", "repo", "git", "notify", "channel", "connect"],
         requires: "orgAdmin",
@@ -379,7 +377,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // flip for the reader. This one is third-party APIs an app's functions call.
         value: "workspace.connections",
         label: "API credentials",
-        icon: Plug,
+        icon: PlugIcon,
         description: "Third-party APIs your app functions are allowed to call.",
         keywords: ["oauth", "connect", "quickbooks", "provider", "authorize", "connections"],
         requires: "workspaceAdmin",
@@ -392,7 +390,7 @@ export const CLOUD_NAV: NavGroup[] = [
         // services that feed data in.
         value: "workspace.apps",
         label: "Data sources",
-        icon: AppWindow,
+        icon: AppWindowIcon,
         description: "Outside services that feed data into your dashboards.",
         keywords: ["toast", "unifi", "weather", "besttime", "feed", "ingest", "apps", "source"],
         requires: "workspaceAdmin",
@@ -410,7 +408,7 @@ export const CLOUD_NAV: NavGroup[] = [
       {
         value: "workspace.previews",
         label: "Previews",
-        icon: Eye,
+        icon: EyeIcon,
         description: "Pinned workspace previews, for checking a change before it lands.",
         keywords: ["preview", "pin", "revision", "branch", "staff"],
         requires: "staff",
@@ -427,14 +425,14 @@ export const LOCAL_NAV: NavGroup[] = [
       {
         value: "preferences.appearance",
         label: "Appearance",
-        icon: SunMoon,
+        icon: CircleHalfIcon,
         description: "Light or dark, for this browser.",
         keywords: ["theme", "dark mode", "light mode", "colour", "color", "system"]
       },
       {
         value: "workspace.activity_logs",
         label: "My activity",
-        icon: Activity,
+        icon: PulseIcon,
         description: "Everything you have run here, newest first.",
         keywords: ["history", "audit", "logs", "queries", "runs"]
       }
@@ -453,14 +451,14 @@ export const LOCAL_NAV: NavGroup[] = [
       {
         value: "workspace.oltp",
         label: "App database",
-        icon: Database,
+        icon: DatabaseIcon,
         description: "Where your apps keep the records people edit.",
         keywords: ["oltp", "postgres", "transactional", "schema", "tables", "records"]
       },
       {
         value: "workspace.databases",
         label: "Warehouse connections",
-        icon: Table2,
+        icon: TableIcon,
         description: "The outside warehouses this workspace reads from.",
         keywords: ["snowflake", "bigquery", "duckdb", "clickhouse", "postgres", "source", "query"]
       }
@@ -474,7 +472,7 @@ export const LOCAL_NAV: NavGroup[] = [
       {
         value: "organization.secrets",
         label: "Secrets",
-        icon: KeyRound,
+        icon: KeyIcon,
         description: "Values your apps and agents read at run time, stored encrypted.",
         keywords: ["env", "environment variable", "api key", "credential", "password", "token"],
         tabs: SECRETS_TABS
@@ -482,14 +480,14 @@ export const LOCAL_NAV: NavGroup[] = [
       {
         value: "workspace.connections",
         label: "API credentials",
-        icon: Plug,
+        icon: PlugIcon,
         description: "Third-party APIs your app functions are allowed to call.",
         keywords: ["oauth", "connect", "quickbooks", "provider", "authorize", "connections"]
       },
       {
         value: "workspace.apps",
         label: "Data sources",
-        icon: AppWindow,
+        icon: AppWindowIcon,
         description: "Outside services that feed data into your dashboards.",
         keywords: ["toast", "unifi", "weather", "besttime", "feed", "ingest", "apps", "source"]
       }

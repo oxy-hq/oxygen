@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { Fragment, useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
@@ -66,7 +66,7 @@ export const EventTypesTable = ({ orgSlug, rows }: { orgSlug: string; rows: Even
                       }}
                       className='mt-px text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
                     >
-                      <ChevronRight
+                      <CaretRightIcon
                         className={cn("size-3.5 transition-transform", expanded && "rotate-90")}
                       />
                     </button>

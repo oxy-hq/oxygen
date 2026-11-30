@@ -10,7 +10,7 @@ interface HighlightTextareaProps extends ComponentProps<typeof Textarea> {
 
 export function HighlightTextarea({
   highlight,
-  overlayClassName = "px-3 py-2 text-base md:text-sm",
+  overlayClassName = "px-3 py-2 text-base md:text-md",
   className,
   onScroll,
   ...props

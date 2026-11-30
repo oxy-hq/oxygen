@@ -1,4 +1,9 @@
-import { Ban, CalendarPlus, History, RefreshCw } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  CalendarPlusIcon,
+  ClockCounterClockwiseIcon,
+  ProhibitIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { toTokenSummary } from "@/components/settings/SettingsDialog/sections/account/PersonalTokens/accessSummary";
@@ -96,7 +101,7 @@ export function TokenRow({ orgId, saId, token, allowNoExpiry, onRegenerated }: T
             title='Activity'
             data-testid='api-access-token-activity'
           >
-            <History className='size-3.5' aria-hidden />
+            <ClockCounterClockwiseIcon className='size-3.5' aria-hidden />
           </Button>
           {isExtendable(token) && (
             <ExtendApiKeyPopover
@@ -112,7 +117,7 @@ export function TokenRow({ orgId, saId, token, allowNoExpiry, onRegenerated }: T
                 title='Extend'
                 data-testid='api-access-token-extend'
               >
-                <CalendarPlus className='size-3.5' aria-hidden />
+                <CalendarPlusIcon className='size-3.5' aria-hidden />
               </Button>
             </ExtendApiKeyPopover>
           )}
@@ -126,7 +131,7 @@ export function TokenRow({ orgId, saId, token, allowNoExpiry, onRegenerated }: T
               title='Regenerate'
               data-testid='api-access-token-regenerate'
             >
-              <RefreshCw className='size-3.5' aria-hidden />
+              <ArrowsClockwiseIcon className='size-3.5' aria-hidden />
             </Button>
           )}
           {isRevocable(token) && (
@@ -139,7 +144,7 @@ export function TokenRow({ orgId, saId, token, allowNoExpiry, onRegenerated }: T
               title='Revoke'
               data-testid='api-access-token-revoke'
             >
-              <Ban className='size-3.5' aria-hidden />
+              <ProhibitIcon className='size-3.5' aria-hidden />
             </Button>
           )}
         </div>

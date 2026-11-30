@@ -1,5 +1,4 @@
-import { FolderTree, List } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { ListBulletsIcon, TreeStructureIcon } from "@phosphor-icons/react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { cn } from "@/libs/shadcn/utils";
 import { SWITCHER_TYPES, type TenantType, type TenantView } from "../../useTenantSelection";
@@ -123,12 +122,14 @@ export default function TenantHeader({
                 view === "map" && "bg-muted text-foreground"
               )}
             >
-              {view === "map" ? <List className='size-4' /> : <FolderTree className='size-4' />}
+              {view === "map" ? (
+                <ListBulletsIcon className='size-4' />
+              ) : (
+                <TreeStructureIcon className='size-4' />
+              )}
             </button>
           </TooltipTrigger>
-          <TooltipContent className={DESIGN_REFERENCE}>
-            {view === "map" ? "Back to list" : "Relationship map"}
-          </TooltipContent>
+          <TooltipContent>{view === "map" ? "Back to list" : "Relationship map"}</TooltipContent>
         </Tooltip>
       </div>
     </header>

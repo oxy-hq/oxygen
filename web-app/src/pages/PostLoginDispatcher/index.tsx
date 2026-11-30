@@ -98,7 +98,7 @@ export default function PostLoginDispatcher() {
   if (orgsError) {
     return (
       <div className='flex h-full w-full items-center justify-center'>
-        <p className='text-destructive text-sm'>Failed to load organizations.</p>
+        <p className='text-destructive text-md'>Failed to load organizations.</p>
       </div>
     );
   }

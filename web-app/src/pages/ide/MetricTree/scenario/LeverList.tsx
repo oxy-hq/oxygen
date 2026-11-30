@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import { Slider } from "@/components/ui/shadcn/slider";
@@ -161,24 +161,24 @@ export function LeverList({
           className='border border-destructive/40 bg-destructive/5 p-2'
           data-testid='scenario-conflict'
         >
-          <p className='font-mono text-[10px] text-destructive'>Conflicting levers</p>
+          <p className='font-mono text-3xs text-destructive'>Conflicting levers</p>
           {conflicts.map((c) => (
             <div key={`${c.upstream}->${c.downstream}`} className='mt-1 flex flex-col gap-1'>
-              <p className='font-mono text-[9.5px] text-muted-foreground'>
+              <p className='font-mono text-3xs text-muted-foreground'>
                 {shortMeasureName(c.downstream)} is downstream of {shortMeasureName(c.upstream)}, so
                 the model can't tell whether it holds at your value or moves to the implied one.
               </p>
               <div className='flex gap-2'>
                 <button
                   type='button'
-                  className='font-mono text-[9.5px] text-destructive underline'
+                  className='font-mono text-3xs text-destructive underline'
                   onClick={() => unpin(c.upstream)}
                 >
                   unpin {shortMeasureName(c.upstream)}
                 </button>
                 <button
                   type='button'
-                  className='font-mono text-[9.5px] text-destructive underline'
+                  className='font-mono text-3xs text-destructive underline'
                   onClick={() => unpin(c.downstream)}
                 >
                   unpin {shortMeasureName(c.downstream)}
@@ -191,7 +191,7 @@ export function LeverList({
 
       {requestError && (
         <p
-          className='text-[11px] text-destructive leading-relaxed'
+          className='text-2xs text-destructive leading-relaxed'
           data-testid='scenario-request-error'
         >
           Couldn't run the simulation: {requestError.message}
@@ -201,7 +201,7 @@ export function LeverList({
       {baselineNote && !requestError && (
         <p
           className={cn(
-            "text-[11px] leading-relaxed",
+            "text-2xs leading-relaxed",
             // A rejected query is a failure, and it rendered muted while the
             // HTTP failure two lines up rendered destructive — the same class
             // of problem in two colours. Only the "no rows / wrong dimension"
@@ -241,7 +241,7 @@ export function LeverList({
         const label = node ? measureTitle(node) : l.nodeId;
         const hasEdges = tree.edges.some((e) => e.from === l.nodeId);
         return (
-          <p key={l.nodeId} className='text-[11px] text-muted-foreground leading-relaxed'>
+          <p key={l.nodeId} className='text-2xs text-muted-foreground leading-relaxed'>
             <span className='font-medium text-foreground'>{label}</span>{" "}
             {hasEdges ? (
               <>
@@ -260,7 +260,7 @@ export function LeverList({
       })}
 
       {vanishedIds.map((id) => (
-        <p key={id} className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p key={id} className='text-2xs text-muted-foreground leading-relaxed'>
           <span className='font-mono'>{id}</span> is no longer in the metric tree and was unpinned.
         </p>
       ))}
@@ -277,7 +277,7 @@ export function LeverList({
         .map((w) => (
           <p
             key={w}
-            className='text-[11px] text-muted-foreground leading-relaxed'
+            className='text-2xs text-muted-foreground leading-relaxed'
             data-testid='scenario-tree-warning'
           >
             {w}
@@ -311,7 +311,7 @@ export function LeverList({
             >
               <div className='flex items-start justify-between gap-2'>
                 <div className='flex min-w-0 flex-col gap-0.5'>
-                  <span className='truncate font-medium text-[12px]'>
+                  <span className='truncate font-medium text-xs'>
                     {node ? measureTitle(node) : lever.nodeId}
                   </span>
                   {/* Baseline → the value this lever sets, and by how much.
@@ -333,7 +333,7 @@ export function LeverList({
                   className='shrink-0 text-muted-foreground hover:text-foreground'
                   aria-label={`Unpin ${node ? measureTitle(node) : lever.nodeId}`}
                 >
-                  <X size={12} />
+                  <XIcon size={12} />
                 </button>
               </div>
               <LeverSlider
@@ -349,7 +349,7 @@ export function LeverList({
                 className='h-7 font-mono text-xs'
               />
               {errorText && (
-                <p className='text-[10px] text-destructive'>
+                <p className='text-3xs text-destructive'>
                   <Backticked text={errorText} />
                 </p>
               )}
@@ -362,7 +362,7 @@ export function LeverList({
           scenario is usually more than one lever, so the instruction has to
           outlive the empty state. */}
       {state.levers.length > 0 && (
-        <p className='text-[10px] text-muted-foreground'>
+        <p className='text-3xs text-muted-foreground'>
           Click another measure in the graph to pin it as a lever too.
         </p>
       )}
@@ -436,14 +436,14 @@ function LeverSlider({
         }}
       />
       <div className='flex items-baseline justify-between'>
-        <span className='font-mono text-[10px] text-muted-foreground'>−{SLIDER_RANGE}%</span>
+        <span className='font-mono text-3xs text-muted-foreground'>−{SLIDER_RANGE}%</span>
         <span className='font-mono text-foreground text-xs tabular-nums'>
           {committed === null && dragging === null ? "—" : rawFromPercent(percent)}
         </span>
-        <span className='font-mono text-[10px] text-muted-foreground'>+{SLIDER_RANGE}%</span>
+        <span className='font-mono text-3xs text-muted-foreground'>+{SLIDER_RANGE}%</span>
       </div>
       {!scalable ? (
-        <p className='text-[10px] text-muted-foreground' data-testid='scenario-slider-unscalable'>
+        <p className='text-3xs text-muted-foreground' data-testid='scenario-slider-unscalable'>
           {baseline === 0
             ? "This measure is 0 over the window, so a % can't move it — type a signed delta like +3."
             : "No current value to scale a % against, so the slider is off — type a signed delta like +3."}
@@ -451,7 +451,7 @@ function LeverSlider({
       ) : (
         committed === null &&
         raw.trim() !== "" && (
-          <p className='text-[10px] text-muted-foreground'>
+          <p className='text-3xs text-muted-foreground'>
             <span className='font-mono'>{raw}</span> isn't a percentage, so the slider can't show it
             — drag to replace it, or keep typing.
           </p>

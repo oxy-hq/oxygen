@@ -1,3 +1,4 @@
+import { eyebrow } from "@/components/ui/reference/tokens";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { parseToolJson } from "../analyticsArtifactHelpers";
 
@@ -48,25 +49,25 @@ export const SearchTextView = ({ item }: { item: ArtifactItem }) => {
       <div className='flex min-h-0 flex-1 flex-col gap-4'>
         <div className='grid grid-cols-2 gap-2'>
           <div className='col-span-2 rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Pattern</p>
+            <p className={eyebrow}>Pattern</p>
             <p className='break-all font-medium font-mono text-xs'>{pattern}</p>
           </div>
           {glob && (
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Glob</p>
+              <p className={eyebrow}>Glob</p>
               <p className='break-all font-medium font-mono text-xs'>{glob}</p>
             </div>
           )}
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Mode</p>
+            <p className={eyebrow}>Mode</p>
             <p className='font-medium font-mono text-xs'>{outputMode}</p>
           </div>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Matches</p>
+            <p className={eyebrow}>Matches</p>
             <p className='font-medium font-mono text-xs'>
               {count.toLocaleString()}
               {truncated && (
-                <span className='ml-1 text-[10px] text-muted-foreground'>(truncated)</span>
+                <span className='ml-1 text-2xs text-muted-foreground'>(truncated)</span>
               )}
             </p>
           </div>
@@ -80,7 +81,7 @@ export const SearchTextView = ({ item }: { item: ArtifactItem }) => {
                 {contentLines.map((m, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: stable ordered list
                   <div key={i} className='rounded border bg-background px-3 py-2'>
-                    <p className='mb-0.5 font-mono text-[10px] text-muted-foreground'>
+                    <p className='mb-0.5 font-mono text-2xs text-muted-foreground'>
                       {m.file}
                       {m.line ? `:${m.line}` : ""}
                     </p>

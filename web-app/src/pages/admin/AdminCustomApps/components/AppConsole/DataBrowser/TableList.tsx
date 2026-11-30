@@ -16,7 +16,7 @@ export const TableList = ({
 }) => (
   <div className='flex min-w-0 flex-col gap-1' data-testid='admin-app-data-tables'>
     <span
-      className='truncate font-mono text-[10px] text-muted-foreground'
+      className='truncate font-mono text-3xs text-muted-foreground'
       title={`Schema ${schema}`}
       data-testid='admin-app-data-schema'
     >

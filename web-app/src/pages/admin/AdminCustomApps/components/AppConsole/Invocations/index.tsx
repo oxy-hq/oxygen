@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
 import { useAppFunctions } from "@/hooks/api/customApps/useAppFunctions";
@@ -100,7 +100,7 @@ export const InvocationsPanel = ({
             <ToggleGroupItem
               key={key}
               value={key}
-              className='h-5 px-1.5 text-[11px] data-[state=on]:bg-muted'
+              className='h-5 px-1.5 text-2xs data-[state=on]:bg-muted'
             >
               {key}
             </ToggleGroupItem>
@@ -171,7 +171,10 @@ export const InvocationsPanel = ({
                     className='flex items-start gap-1.5 bg-muted/40 px-3 py-2 text-xs'
                     data-testid='admin-app-invocations-capped'
                   >
-                    <Info className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
+                    <InfoIcon
+                      className='mt-0.5 size-3 shrink-0 text-muted-foreground'
+                      aria-hidden
+                    />
                     <span>
                       Listing the newest{" "}
                       <span className='font-medium tabular-nums'>{data.invocations.length}</span>

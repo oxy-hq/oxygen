@@ -1,4 +1,4 @@
-import { Flame } from "lucide-react";
+import { CheckIcon, FlameIcon, XIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
@@ -88,13 +88,23 @@ export const AutomationBody: React.FC<{
         </TabsList>
         <div className='flex items-center gap-3 text-muted-foreground text-xs'>
           <span className='tabular-nums'>{allNodes.length} steps</span>
-          {succeeded > 0 && <span className='text-status-success'>✓ {succeeded}</span>}
+          {succeeded > 0 && (
+            <span className='text-status-success'>
+              <CheckIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+              {succeeded}
+            </span>
+          )}
           {cached > 0 && <span className='text-status-info'>cached {cached}</span>}
-          {failed > 0 && <span className='text-destructive'>✗ {failed}</span>}
+          {failed > 0 && (
+            <span className='text-destructive'>
+              <XIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+              {failed}
+            </span>
+          )}
           {pending > 0 && <span>pending {pending}</span>}
           {critical && (
             <span className='flex items-center gap-1 text-status-warning'>
-              <Flame className='h-3 w-3' />
+              <FlameIcon className='h-3 w-3' />
               critical {critical.name} · {formatDurationMs(critical.durationMs ?? 0)}
             </span>
           )}

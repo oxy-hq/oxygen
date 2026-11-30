@@ -1,4 +1,4 @@
-import { Building2 } from "lucide-react";
+import { BuildingsIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
@@ -64,7 +64,7 @@ const Lead: React.FC<{ hostname: string; email?: string }> = ({ hostname, email 
  */
 const OrgOwnedNotice: React.FC = () => (
   <Alert className='mt-6 border-foreground' data-testid='cli-auth-service-account-notice'>
-    <Building2 aria-hidden='true' />
+    <BuildingsIcon aria-hidden='true' />
     <AlertTitle className='line-clamp-none'>This token belongs to the organization</AlertTitle>
     <AlertDescription>
       <p>
@@ -79,7 +79,7 @@ const OrgOwnedNotice: React.FC = () => (
 const Summary: React.FC<{ preview: ServiceAccountMintPreview }> = ({ preview }) => {
   const { org, account, token, grant } = preview;
   return (
-    <dl className='mt-6 text-sm leading-5.5' data-testid='cli-auth-service-account'>
+    <dl className='mt-6 text-md leading-5.5' data-testid='cli-auth-service-account'>
       <Row label='Organization'>
         <div className='break-words' data-testid='cli-auth-sa-org'>
           <span className='font-medium'>{org.name}</span>{" "}
@@ -128,7 +128,7 @@ const Summary: React.FC<{ preview: ServiceAccountMintPreview }> = ({ preview }) 
  * are turning down even though the server laid nothing out.
  */
 const Asked: React.FC<{ ask: ServiceAccountAsk }> = ({ ask }) => (
-  <dl className='mt-6 text-sm leading-5.5' data-testid='cli-auth-sa-asked'>
+  <dl className='mt-6 text-md leading-5.5' data-testid='cli-auth-sa-asked'>
     <Row label='Organization'>
       <div className='break-words font-medium'>{ask.org}</div>
     </Row>

@@ -60,7 +60,7 @@ export function ImpactDetail({ data, tree, fitted, leverIds }: ImpactDetailProps
 
       {hops.length > 0 ? (
         <div className='flex flex-col gap-1.5'>
-          <span className='text-[9.5px] text-muted-foreground uppercase tracking-wider'>
+          <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             {pathCount > 1 ? `Route (1 of ${pathCountLabel})` : "Route"}
           </span>
           {hops.map((hop) => (
@@ -70,7 +70,7 @@ export function ImpactDetail({ data, tree, fitted, leverIds }: ImpactDetailProps
       ) : (
         // No route means a predict result that predates this tree, or a
         // baseline-only state. Saying nothing here would read as "one hop".
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>
           The route this change took isn't available — the metric tree has changed since this
           simulation ran. Re-pin the lever to trace it again.
         </p>
@@ -79,7 +79,7 @@ export function ImpactDetail({ data, tree, fitted, leverIds }: ImpactDetailProps
       {/* Lag is cumulative over the whole path, so it belongs to the impact
           rather than to any one hop. */}
       {data.lag ? (
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>
           Modelled to land about {data.lag} day{data.lag === 1 ? "" : "s"} after the change, summed
           over the route.
         </p>
@@ -87,7 +87,7 @@ export function ImpactDetail({ data, tree, fitted, leverIds }: ImpactDetailProps
 
       {pathCount > 1 && (
         <p
-          className='text-[11px] text-muted-foreground leading-relaxed'
+          className='text-2xs text-muted-foreground leading-relaxed'
           data-testid={`scenario-impact-multipath-${data.node.id}`}
         >
           {pathCountLabel} routes reach this measure and carry a magnitude. The figure above sums
@@ -96,7 +96,7 @@ export function ImpactDetail({ data, tree, fitted, leverIds }: ImpactDetailProps
       )}
 
       {data.confidence && (
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>
           {confidenceHelp(data.confidence)}
         </p>
       )}
@@ -106,7 +106,7 @@ export function ImpactDetail({ data, tree, fitted, leverIds }: ImpactDetailProps
           `predict` didn't return, and pointing at a hop here would be a guess. */}
       {data.state === "unquantifiable" &&
         (unsized ? (
-          <p className='text-[11px] text-muted-foreground leading-relaxed'>
+          <p className='text-2xs text-muted-foreground leading-relaxed'>
             <span className='font-medium text-foreground'>
               {shortMeasureName(unsized.from)} → {shortMeasureName(unsized.to)}
             </span>{" "}
@@ -115,7 +115,7 @@ export function ImpactDetail({ data, tree, fitted, leverIds }: ImpactDetailProps
             <span className='font-mono'>coefficient:</span> on it to size this impact.
           </p>
         ) : hops.length > 0 ? (
-          <p className='text-[11px] text-muted-foreground leading-relaxed'>
+          <p className='text-2xs text-muted-foreground leading-relaxed'>
             Every hop on the route shown is sized, so the unsizable edge is on another route into
             this measure.
           </p>
@@ -129,7 +129,7 @@ function Hop({ hop }: { hop: TraceHop }) {
   return (
     <div className='flex flex-col gap-0.5'>
       <div className='flex flex-wrap items-center gap-1.5'>
-        <span className='font-mono text-[11px] text-foreground'>
+        <span className='font-mono text-2xs text-foreground'>
           {shortMeasureName(hop.from)} → {shortMeasureName(hop.to)}
         </span>
         {hop.kind && (
@@ -158,9 +158,7 @@ function Hop({ hop }: { hop: TraceHop }) {
       </div>
       <CoefficientLine hop={hop} />
       {hop.description && (
-        <span className='text-[10.5px] text-muted-foreground leading-relaxed'>
-          {hop.description}
-        </span>
+        <span className='text-2xs text-muted-foreground leading-relaxed'>{hop.description}</span>
       )}
     </div>
   );
@@ -234,7 +232,7 @@ export function inferredHelp(hop: TraceHop): string {
 function CoefficientLine({ hop }: { hop: TraceHop }) {
   if (hop.coefficientSource === "declared") {
     return (
-      <span className='font-mono text-[10.5px] text-muted-foreground'>
+      <span className='font-mono text-2xs text-muted-foreground'>
         coefficient {formatNumber(hop.coefficient ?? 0)} · declared
       </span>
     );
@@ -264,7 +262,7 @@ function CoefficientLine({ hop }: { hop: TraceHop }) {
       t == null || !Number.isFinite(t) ? undefined : `t=${formatNumber(t)}`
     ].filter((part): part is string => part !== undefined);
     return (
-      <span className='font-mono text-[10.5px] text-muted-foreground'>
+      <span className='font-mono text-2xs text-muted-foreground'>
         coefficient {formatNumber(hop.coefficient ?? 0)} · fitted from history
         {stats.length > 0 ? ` (${stats.join(", ")})` : ""}
         {domain && domain.length === 2
@@ -276,7 +274,7 @@ function CoefficientLine({ hop }: { hop: TraceHop }) {
 
   if (hop.coefficientSource === "refused") {
     return (
-      <span className='text-[10.5px] text-muted-foreground leading-relaxed'>
+      <span className='text-2xs text-muted-foreground leading-relaxed'>
         Not sized from history{hop.fit?.refusal ? `: ${hop.fit.refusal}` : ""}
       </span>
     );
@@ -287,7 +285,7 @@ function CoefficientLine({ hop }: { hop: TraceHop }) {
   // reads as "sized, magnitude omitted", which is the opposite.
   if (hop.kind === "driver") {
     return (
-      <span className='text-[10.5px] text-muted-foreground leading-relaxed'>
+      <span className='text-2xs text-muted-foreground leading-relaxed'>
         No magnitude modelled — a direction only.
       </span>
     );

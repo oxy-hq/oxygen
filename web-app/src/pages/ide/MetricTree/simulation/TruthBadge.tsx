@@ -21,15 +21,15 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
  *  costs a customer money, so it is the only one that reads as an alarm.
  *  Emerald is reserved for workflow-node success and is deliberately not used. */
 const OUTCOME_CLASS: Record<Outcome, string> = {
-  refused: "bg-muted text-muted-foreground",
-  converged: "bg-primary/10 text-primary",
-  confidently_wrong: "bg-destructive/10 text-destructive"
+  refused: "bg-status-neutral-bg text-status-neutral",
+  converged: "bg-status-info-bg text-status-info",
+  confidently_wrong: "bg-status-error-bg text-status-error"
 };
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className='flex min-w-0 flex-col'>
-      <dt className='text-[9.5px] text-muted-foreground'>{label}</dt>
+      <dt className='text-3xs text-muted-foreground'>{label}</dt>
       <dd className='truncate font-mono text-foreground text-xs tabular-nums'>{value}</dd>
     </div>
   );
@@ -50,7 +50,7 @@ export function TruthBadge({ fit }: { fit: SimulationFit }) {
             edge beside it is what gives up width. */}
         <span
           className={cn(
-            "shrink-0 whitespace-nowrap px-1.5 py-0.5 text-[9.5px] uppercase tracking-wider",
+            "font-semibold shrink-0 whitespace-nowrap px-1.5 py-0.5 text-xs uppercase tracking-eyebrow",
             OUTCOME_CLASS[fit.outcome]
           )}
         >
@@ -61,7 +61,7 @@ export function TruthBadge({ fit }: { fit: SimulationFit }) {
       {fit.coefficient === null ? (
         // A refusal is not a zero, and it is not an error either — the model
         // declined, which costs an opportunity rather than money. Show why.
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>
           {fit.refusal ?? "no coefficient"}
         </p>
       ) : (
@@ -72,7 +72,7 @@ export function TruthBadge({ fit }: { fit: SimulationFit }) {
         </dl>
       )}
 
-      <p className='text-[9.5px] text-muted-foreground'>
+      <p className='text-3xs text-muted-foreground'>
         {fit.form} basis · {fit.n.toLocaleString()} pairs · {fit.n_panels} panels
       </p>
     </div>

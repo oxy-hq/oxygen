@@ -1,6 +1,7 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import type { MetricAnalytics } from "@/services/api/metrics";
+import { breakableName } from "../../../breakableName";
 import { getRankColor } from "../../constants";
 
 interface MetricCardProps {
@@ -12,16 +13,11 @@ interface MetricCardProps {
 
 export default function MetricCard({ metric, rank, maxCount, onClick }: MetricCardProps) {
   const percentage = (metric.count / maxCount) * 100;
-  const isTop3 = rank <= 3;
 
   return (
     <div
       onClick={onClick}
-      className={cn(
-        "group relative cursor-pointer border p-4 transition-all duration-200",
-        "hover:border-primary/50",
-        isTop3 && "ring-1 ring-primary/20"
-      )}
+      className='group relative cursor-pointer border border-border-subtle bg-card p-4 transition-all duration-200 hover:border-border-strong'
     >
       {/* Rank badge */}
       <div
@@ -39,10 +35,10 @@ export default function MetricCard({ metric, rank, maxCount, onClick }: MetricCa
       {/* Content */}
       <div className='space-y-3'>
         <div className='flex items-start justify-between gap-2'>
-          <h3 className='line-clamp-2 font-semibold text-sm leading-tight transition-colors group-hover:text-primary'>
-            {metric.name}
+          <h3 className='line-clamp-2 font-semibold text-md leading-tight transition-colors [overflow-wrap:anywhere] group-hover:text-link'>
+            {breakableName(metric.name)}
           </h3>
-          <ArrowUpRight className='h-4 w-4 flex-shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100' />
+          <ArrowUpRightIcon className='h-4 w-4 flex-shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100' />
         </div>
 
         {/* Usage bar */}

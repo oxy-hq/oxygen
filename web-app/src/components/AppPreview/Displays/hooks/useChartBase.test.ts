@@ -10,8 +10,10 @@ vi.mock("@/hooks/useCurrentProjectBranch", () => ({
   default: () => ({ project: { id: "proj-1" }, branchName: "main" })
 }));
 
+// `resolveColor` reads the mode from the store itself (`useTheme.getState()`), so the
+// stand-in is a store as well as a hook.
 vi.mock("@/stores/useTheme", () => ({
-  default: () => ({ theme: "light" })
+  default: Object.assign(() => ({ theme: "light" }), { getState: () => ({ theme: "light" }) })
 }));
 
 const mockClose = vi.fn().mockResolvedValue(undefined);

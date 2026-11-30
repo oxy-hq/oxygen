@@ -1,22 +1,22 @@
-import type { EChartsOption } from "echarts";
 import {
-  AlertTriangle,
-  Bell,
-  Camera,
-  CheckCircle2,
-  Clock,
-  Cpu,
-  Film,
-  Loader2,
-  type LucideIcon,
-  ShieldAlert,
-  XCircle
-} from "lucide-react";
+  ArrowRightIcon,
+  BellIcon,
+  CameraIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  ClockIcon,
+  CpuIcon,
+  FilmStripIcon,
+  type Icon as PhosphorIcon,
+  ShieldWarningIcon,
+  WarningIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
+import type { EChartsOption } from "echarts";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Echarts } from "@/components/Echarts";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import {
   Select,
@@ -181,7 +181,7 @@ const DashboardPage: React.FC = () => {
           <SelectTrigger className='h-8 w-36 text-xs'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {RANGE_OPTIONS.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
@@ -191,7 +191,7 @@ const DashboardPage: React.FC = () => {
         </Select>
         {rollupLoading && (
           <span className='flex items-center gap-1 text-muted-foreground text-xs'>
-            <Loader2 className='h-3 w-3 animate-spin' /> Loading rollup…
+            <CircleNotchIcon className='h-3 w-3 animate-spin' /> Loading rollup…
           </span>
         )}
       </div>
@@ -210,7 +210,7 @@ const DashboardPage: React.FC = () => {
           label='Detections'
           value={(totals?.detections ?? 0).toLocaleString()}
           sublabel={`${totals?.cameras_with_activity ?? 0} of ${cameraIdsInScope.size} cameras active`}
-          icon={Film}
+          icon={FilmStripIcon}
           tone='default'
           href={detections}
         />
@@ -222,7 +222,7 @@ const DashboardPage: React.FC = () => {
               ? `${((totals.violations / totals.detections) * 100).toFixed(0)}% of detections`
               : "—"
           }
-          icon={ShieldAlert}
+          icon={ShieldWarningIcon}
           tone={totals && totals.violations > 0 ? "destructive" : "default"}
           href={`${detections}?severity=critical`}
         />
@@ -234,14 +234,14 @@ const DashboardPage: React.FC = () => {
               ? `${healthBuckets.degraded + healthBuckets.stale} need attention`
               : "All healthy"
           }
-          icon={Camera}
+          icon={CameraIcon}
           tone={healthBuckets.degraded + healthBuckets.stale > 0 ? "warning" : "success"}
         />
         <KpiTile
           label='Edge boxes online'
           value={`${boxesActive} / ${boxesInScope.length}`}
           sublabel={boxesActive < boxesInScope.length ? "Some boxes offline" : "All boxes active"}
-          icon={Cpu}
+          icon={CpuIcon}
           tone={boxesActive < boxesInScope.length ? "warning" : "success"}
         />
         {/* Conditional Setup tile — only renders when there are
@@ -253,7 +253,7 @@ const DashboardPage: React.FC = () => {
             label='Setup needed'
             value={pendingReviewCount.toLocaleString()}
             sublabel={`${pendingReviewCount === 1 ? "Camera" : "Cameras"} awaiting analytics review`}
-            icon={Bell}
+            icon={BellIcon}
             tone='warning'
             href={`${devices}?review=1`}
           />
@@ -261,7 +261,7 @@ const DashboardPage: React.FC = () => {
       </div>
 
       {/* Time-series chart — answers "when is activity happening?" */}
-      <Card title='Activity over time' icon={Film}>
+      <Card title='Activity over time' icon={FilmStripIcon}>
         {(rollup?.hourly?.length ?? 0) === 0 ? (
           <EmptyHint>
             {rollupLoading ? "Loading…" : "No detections in the selected range."}
@@ -272,7 +272,7 @@ const DashboardPage: React.FC = () => {
       </Card>
 
       <div className='grid shrink-0 grid-cols-1 gap-3 md:grid-cols-2'>
-        <Card title='Top cameras by detections' icon={Film} href={detections}>
+        <Card title='Top cameras by detections' icon={FilmStripIcon} href={detections}>
           {(rollup?.top_by_detections.length ?? 0) === 0 ? (
             <EmptyHint>No detections in the selected range.</EmptyHint>
           ) : (
@@ -287,7 +287,7 @@ const DashboardPage: React.FC = () => {
               <TableBody>
                 {rollup?.top_by_detections.map((s) => (
                   <TableRow key={s.camera_id} className='cursor-pointer hover:bg-muted/40'>
-                    <TableCell className='font-medium text-sm'>
+                    <TableCell className='font-medium text-md'>
                       <Link
                         to={`${playback}?camera=${encodeURIComponent(s.camera_id)}`}
                         className='hover:underline'
@@ -312,7 +312,11 @@ const DashboardPage: React.FC = () => {
           )}
         </Card>
 
-        <Card title='Top violations' icon={ShieldAlert} href={`${detections}?severity=critical`}>
+        <Card
+          title='Top violations'
+          icon={ShieldWarningIcon}
+          href={`${detections}?severity=critical`}
+        >
           {(rollup?.top_by_violations.length ?? 0) === 0 ? (
             <EmptyHint>No violations in the selected range.</EmptyHint>
           ) : (
@@ -327,7 +331,7 @@ const DashboardPage: React.FC = () => {
               <TableBody>
                 {rollup?.top_by_violations.map((s) => (
                   <TableRow key={s.camera_id} className='cursor-pointer hover:bg-muted/40'>
-                    <TableCell className='font-medium text-sm'>
+                    <TableCell className='font-medium text-md'>
                       <Link
                         to={`${playback}?camera=${encodeURIComponent(s.camera_id)}`}
                         className='hover:underline'
@@ -351,7 +355,7 @@ const DashboardPage: React.FC = () => {
         </Card>
       </div>
 
-      <Card title='Recent alerts' icon={Bell}>
+      <Card title='Recent alerts' icon={BellIcon}>
         {recentAlerts.length === 0 ? (
           <EmptyHint>
             {alertsLoading ? "Loading…" : "No camera transitions in recent history."}
@@ -374,7 +378,7 @@ const DashboardPage: React.FC = () => {
                   <TableCell className='text-muted-foreground text-xs'>
                     {new Date(row.created_at).toLocaleString()}
                   </TableCell>
-                  <TableCell className='font-medium text-sm'>
+                  <TableCell className='font-medium text-md'>
                     {row.camera_id ? (
                       <Link
                         to={`${playback}?camera=${encodeURIComponent(row.camera_id)}`}
@@ -396,7 +400,10 @@ const DashboardPage: React.FC = () => {
                         count={undefined}
                         tone={statusTone(row.from)}
                       />
-                      <span className='text-muted-foreground'>→</span>
+                      <ArrowRightIcon
+                        className='size-3 shrink-0 text-muted-foreground'
+                        aria-label='to'
+                      />
                       <HealthChip
                         label={row.to || "?"}
                         count={undefined}
@@ -417,7 +424,7 @@ const DashboardPage: React.FC = () => {
         )}
       </Card>
 
-      <Card title='Health' icon={CheckCircle2}>
+      <Card title='Health' icon={CheckCircleIcon}>
         <div className='mb-2 flex flex-wrap gap-1.5'>
           <HealthChip label='ok' count={healthBuckets.ok} tone='success' />
           <HealthChip label='degraded' count={healthBuckets.degraded} tone='warning' />
@@ -439,7 +446,7 @@ const DashboardPage: React.FC = () => {
             <TableBody>
               {attentionCameras.map((row) => (
                 <TableRow key={row.camera_id} className='cursor-pointer hover:bg-muted/40'>
-                  <TableCell className='font-medium text-sm'>
+                  <TableCell className='font-medium text-md'>
                     <Link
                       to={`${playback}?camera=${encodeURIComponent(row.camera_id)}`}
                       className='hover:underline'
@@ -534,7 +541,7 @@ const KpiTile: React.FC<{
   label: string;
   value: string;
   sublabel: string;
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   tone: "default" | "success" | "warning" | "destructive";
   href?: string;
 }> = ({ label, value, sublabel, icon: Icon, tone, href }) => {
@@ -546,11 +553,11 @@ const KpiTile: React.FC<{
         href && "hover:shadow-sm"
       )}
     >
-      <div className='flex items-center gap-1.5 text-muted-foreground text-xs uppercase tracking-wide'>
+      <div className='font-semibold flex items-center gap-1.5 text-muted-foreground text-xs uppercase tracking-eyebrow'>
         <Icon className='h-3 w-3' />
         {label}
       </div>
-      <div className='font-semibold text-2xl tabular-nums'>{value}</div>
+      <div className='font-semibold text-xl tabular-nums'>{value}</div>
       <div className='text-muted-foreground text-xs'>{sublabel}</div>
     </div>
   );
@@ -559,19 +566,19 @@ const KpiTile: React.FC<{
 
 const Card: React.FC<{
   title: string;
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   href?: string;
   children: React.ReactNode;
 }> = ({ title, icon: Icon, href, children }) => (
   <div className='flex shrink-0 flex-col overflow-hidden border border-border bg-card'>
     <div className='flex items-center justify-between border-border border-b px-3 py-2'>
-      <h3 className='flex items-center gap-1.5 font-semibold text-sm'>
+      <h3 className='flex items-center gap-1.5 font-semibold text-md'>
         <Icon className='h-3.5 w-3.5 text-muted-foreground' />
         {title}
       </h3>
       {href && (
         <Link to={href} className='text-muted-foreground text-xs hover:text-foreground'>
-          See all →
+          See all <ArrowRightIcon className='ml-0.5 inline size-3 align-[-2px]' aria-hidden />
         </Link>
       )}
     </div>
@@ -580,7 +587,7 @@ const Card: React.FC<{
 );
 
 const EmptyHint: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className='flex items-center justify-center py-6 text-muted-foreground text-sm'>
+  <div className='flex items-center justify-center py-6 text-muted-foreground text-md'>
     {children}
   </div>
 );
@@ -605,12 +612,12 @@ const HealthChip: React.FC<{
 }> = ({ label, count, tone }) => {
   const Icon =
     tone === "success"
-      ? CheckCircle2
+      ? CheckCircleIcon
       : tone === "warning"
-        ? AlertTriangle
+        ? WarningIcon
         : tone === "destructive"
-          ? XCircle
-          : Clock;
+          ? XCircleIcon
+          : ClockIcon;
   return (
     <span
       className={cn(

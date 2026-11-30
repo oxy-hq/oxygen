@@ -1,4 +1,4 @@
-import { Activity, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { CaretDownIcon, CaretUpIcon, PulseIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
@@ -40,7 +40,7 @@ export const DebugPanel = ({
   if (!available) {
     return (
       <div className='flex items-center gap-2 border-sidebar-border/50 border-t bg-card px-3 py-1.5 text-muted-foreground text-xs'>
-        <Activity className='h-3.5 w-3.5' />
+        <PulseIcon className='h-3.5 w-3.5' />
         Request inspector unavailable — the preview is cross-origin.
       </div>
     );
@@ -54,10 +54,10 @@ export const DebugPanel = ({
         data-testid='admin-app-debug-expand'
         className='flex items-center gap-2 border-border border-t bg-card px-3 py-1.5 text-left text-muted-foreground text-xs transition-colors hover:text-foreground'
       >
-        <Activity className='h-3.5 w-3.5' />
+        <PulseIcon className='h-3.5 w-3.5' />
         <span className='font-medium'>Network</span>
-        <span className='bg-muted px-1.5 font-mono text-[11px]'>{entries.length}</span>
-        <ChevronUp className='ml-auto h-3.5 w-3.5' />
+        <span className='bg-muted px-1.5 font-mono text-2xs'>{entries.length}</span>
+        <CaretUpIcon className='ml-auto h-3.5 w-3.5' />
       </button>
     );
   }
@@ -68,9 +68,9 @@ export const DebugPanel = ({
       data-testid='admin-app-debug'
     >
       <div className='flex items-center gap-2 border-border/60 border-b px-3 py-1.5'>
-        <Activity className='h-3.5 w-3.5 text-muted-foreground' />
+        <PulseIcon className='h-3.5 w-3.5 text-muted-foreground' />
         <span className='font-medium text-xs'>Network</span>
-        <span className='bg-muted px-1.5 font-mono text-[11px] text-muted-foreground'>
+        <span className='bg-muted px-1.5 font-mono text-2xs text-muted-foreground'>
           {entries.length}
         </span>
         <div className='ml-auto flex items-center gap-1'>
@@ -82,7 +82,7 @@ export const DebugPanel = ({
             onClick={handleClear}
             data-testid='admin-app-debug-clear'
           >
-            <Trash2 className='h-3.5 w-3.5' />
+            <TrashIcon className='h-3.5 w-3.5' />
             Clear
           </Button>
           <Button
@@ -93,7 +93,7 @@ export const DebugPanel = ({
             aria-label='Collapse network panel'
             data-testid='admin-app-debug-collapse'
           >
-            <ChevronDown className='h-3.5 w-3.5' />
+            <CaretDownIcon className='h-3.5 w-3.5' />
           </Button>
         </div>
       </div>

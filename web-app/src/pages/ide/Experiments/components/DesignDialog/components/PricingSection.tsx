@@ -30,7 +30,7 @@ export default function PricingSection(p: SectionProps) {
       className='border p-4'
       data-testid='experiment-design-section-pricing'
     >
-      <summary className='cursor-pointer font-medium text-sm'>
+      <summary className='cursor-pointer font-medium text-md'>
         {observed ? "Assignment: what changed, and when" : "Set by pricing"}
       </summary>
       <div className='mt-3 flex flex-col gap-4'>

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -111,11 +111,11 @@ function WorkerAssignments({ orgId, worker }: { orgId: string; worker: Frontline
     <div className='flex flex-col gap-4 pt-1'>
       {assignments.isPending ? (
         <div className='flex min-h-16 items-center justify-center'>
-          <Loader2 className='h-4 w-4 animate-spin text-muted-foreground' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin text-muted-foreground' />
           <span className='sr-only'>Loading assignments</span>
         </div>
       ) : assignments.isError ? (
-        <p className='text-destructive text-sm'>Failed to load their assignments.</p>
+        <p className='text-destructive text-md'>Failed to load their assignments.</p>
       ) : (
         <AssignmentList
           assignments={assignments.data}
@@ -128,7 +128,7 @@ function WorkerAssignments({ orgId, worker }: { orgId: string; worker: Frontline
       )}
 
       <form onSubmit={handleAdd} className='flex flex-col gap-3 rounded-md border p-3'>
-        <p className='font-medium text-sm'>Add assignment</p>
+        <p className='font-medium text-md'>Add assignment</p>
         <div className='grid gap-3 sm:grid-cols-2'>
           <div className='space-y-1.5'>
             <Label htmlFor='worker-assignment-position'>Position</Label>
@@ -165,7 +165,7 @@ function WorkerAssignments({ orgId, worker }: { orgId: string; worker: Frontline
             testId='settings-crew-assignment-supervisor'
           />
         </div>
-        {error && <p className='text-destructive text-sm'>{error}</p>}
+        {error && <p className='text-destructive text-md'>{error}</p>}
         <div className='flex justify-end'>
           <Button
             type='submit'

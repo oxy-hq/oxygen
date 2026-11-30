@@ -1,4 +1,10 @@
-import { Cctv, CloudSun, type LucideIcon, Pizza, Users } from "lucide-react";
+import {
+  CloudSunIcon,
+  type Icon as PhosphorIcon,
+  PizzaIcon,
+  SecurityCameraIcon,
+  UsersIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import type { AppIntegration, AppIntegrationKind } from "@/services/api/appIntegrations";
@@ -13,7 +19,7 @@ interface AppCardProps {
 interface KindMeta {
   label: string;
   description: string;
-  icon: LucideIcon;
+  icon: PhosphorIcon;
 }
 
 const META: Record<AppIntegrationKind, KindMeta> = {
@@ -21,25 +27,25 @@ const META: Record<AppIntegrationKind, KindMeta> = {
     label: "Toast POS",
     description:
       "Receives Toast `order_updated` webhooks and exposes them as a server-sent event stream for downstream consumers.",
-    icon: Pizza
+    icon: PizzaIcon
   },
   openweathermap: {
     label: "OpenWeatherMap",
     description:
       "Powers the weather layer overlay and per-store current-conditions chips. Free-tier key works.",
-    icon: CloudSun
+    icon: CloudSunIcon
   },
   besttime: {
     label: "BestTime",
     description:
       "Foot-traffic busyness percentages per store, plus the radar heatmap. Free-tier key works.",
-    icon: Users
+    icon: UsersIcon
   },
   unifi: {
     label: "UniFi Cameras",
     description:
       "Pulls the UniFi Site Manager device roster (name, model, status) for the camera layer. Uses a Site Manager API key.",
-    icon: Cctv
+    icon: SecurityCameraIcon
   }
 };
 
@@ -56,11 +62,13 @@ export function AppCard({ kind, integration, footer }: AppCardProps) {
         </div>
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <div className='flex items-center gap-2'>
-            <h4 className='font-medium text-sm'>{meta.label}</h4>
+            <h4 className='font-medium text-md'>{meta.label}</h4>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-xs",
-                connected ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
+                connected
+                  ? "bg-status-success-bg text-status-success"
+                  : "bg-status-neutral-bg text-status-neutral"
               )}
             >
               {connected ? "Connected" : "Not connected"}

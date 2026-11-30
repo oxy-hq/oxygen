@@ -28,11 +28,11 @@ export function AppArt({
     return (
       <div
         className={cn(
-          "flex h-40 w-full items-center justify-center rounded-md border bg-primary/10",
+          "flex h-40 w-full items-center justify-center rounded-md border bg-status-neutral-bg",
           className
         )}
       >
-        <span className='font-semibold text-4xl text-primary'>
+        <span className='font-semibold text-2xl text-foreground'>
           {name.slice(0, 1).toUpperCase()}
         </span>
       </div>

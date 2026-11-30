@@ -1,4 +1,5 @@
-import { Lock, User, Users, X } from "lucide-react";
+import { LockSimpleIcon, UserIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
+import { card, iconControl, note, textMd, tile } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Select,
@@ -7,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/shadcn/select";
+import { cn } from "@/libs/shadcn/utils";
 import type { GrantRole } from "@/types/appAccess";
 
 export interface GrantRow {
@@ -43,12 +45,17 @@ export function GrantList({
     // normal, healthy state — "Nobody can open this app yet" would be flatly untrue
     // when everyone can.
     return (
-      <div className='flex flex-col items-center gap-1.5 rounded-lg border border-dashed px-6 py-8 text-center'>
-        <Lock className='size-5 text-muted-foreground' aria-hidden />
-        <p className='font-medium text-sm'>
+      <div
+        className={cn(
+          tile,
+          "flex flex-col items-center gap-1.5 border-dashed px-6 py-8 text-center"
+        )}
+      >
+        <LockSimpleIcon className={cn(iconControl, "text-muted-foreground")} aria-hidden />
+        <p className={cn("font-medium text-foreground", textMd)}>
           {restricted ? "Nobody can open this app yet" : "No extra roles"}
         </p>
-        <p className='max-w-sm text-muted-foreground text-xs leading-relaxed'>
+        <p className={cn("max-w-sm", note)}>
           {restricted
             ? "Add a team or a person above. Organization owners and admins can always open it, so you can't lock yourself out."
             : "Everyone in the organization can open this app. Add someone here only to give them its admin surface without making them an organization admin."}
@@ -58,19 +65,19 @@ export function GrantList({
   }
 
   return (
-    <ul className='divide-y rounded-lg border'>
+    <ul className={cn(card, "divide-y divide-border-subtle")}>
       {rows.map((row) => {
-        const Icon = row.kind === "team" ? Users : User;
+        const Icon = row.kind === "team" ? UsersThreeIcon : UserIcon;
         return (
           <li
             key={`${row.kind}:${row.id}`}
             className='flex items-center gap-3 px-3 py-2.5'
             data-testid={`app-access-grant-${row.kind}-${row.id}`}
           >
-            <Icon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+            <Icon className={cn(iconControl, "text-muted-foreground")} aria-hidden />
             <div className='min-w-0 flex-1'>
-              <p className='truncate font-medium text-sm'>{row.name}</p>
-              {row.detail && <p className='truncate text-muted-foreground text-xs'>{row.detail}</p>}
+              <p className={cn("truncate font-medium text-foreground", textMd)}>{row.name}</p>
+              {row.detail && <p className={cn("truncate", note)}>{row.detail}</p>}
             </div>
 
             <Select
@@ -102,7 +109,7 @@ export function GrantList({
               aria-label={`Remove ${row.name}`}
               data-testid={`app-access-remove-${row.kind}-${row.id}`}
             >
-              <X className='size-4' aria-hidden />
+              <XIcon className={iconControl} aria-hidden />
             </Button>
           </li>
         );

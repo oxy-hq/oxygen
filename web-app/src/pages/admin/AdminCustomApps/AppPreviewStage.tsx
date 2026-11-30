@@ -1,4 +1,4 @@
-import { AppWindow, ArrowLeft } from "lucide-react";
+import { AppWindowIcon, ArrowLeftIcon } from "@phosphor-icons/react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
@@ -43,7 +43,7 @@ export default function AppPreviewStage() {
       <header className='flex h-10 shrink-0 items-center gap-2 border-b px-3'>
         <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
           <Link to={backToConsole} data-testid='apps-preview-stage-back'>
-            <ArrowLeft className='size-3.5' />
+            <ArrowLeftIcon className='size-3.5' />
             Back to console
           </Link>
         </Button>
@@ -95,7 +95,7 @@ export default function AppPreviewStage() {
                 // than bouncing somewhere that looks like it worked.
                 <AdminEmptyState
                   className='m-6'
-                  icon={AppWindow}
+                  icon={AppWindowIcon}
                   title={`No app at ${params.orgSlug}/${params.appSlug}.`}
                   description='It may have been deleted, or the slug may have changed.'
                   action={

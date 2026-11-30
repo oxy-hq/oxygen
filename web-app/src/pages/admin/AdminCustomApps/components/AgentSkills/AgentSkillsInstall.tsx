@@ -9,7 +9,7 @@ import { INSTALL_METHODS, SKILLS_REPO_URL } from "./installMethods";
 export const AgentSkillsInstall = () => (
   <div data-testid='admin-agent-skills-install' className='flex flex-col gap-2 p-3 text-xs'>
     <div className='flex flex-col gap-1'>
-      <h3 className='font-semibold text-sm'>Oxy skills for coding agents</h3>
+      <h3 className='font-semibold text-md'>Oxy skills for coding agents</h3>
       <p className='text-muted-foreground leading-relaxed'>
         Teach an agent how Oxy works — custom apps and Oxy Functions, semantic models, agents,
         automations and the oxyc CLI — so it builds to the contract instead of guessing.

@@ -34,7 +34,7 @@ function TreeNode({ label, unread, depth, selected, onSelect, testId, strong, le
       aria-current={selected ? "true" : undefined}
       data-testid={testId}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left text-sm hover:bg-muted/50",
+        "flex w-full items-center gap-2 rounded-md py-1.5 pr-2 text-left text-md hover:bg-muted/50",
         INDENT[Math.min(depth, INDENT.length - 1)],
         strong && "font-medium",
         selected

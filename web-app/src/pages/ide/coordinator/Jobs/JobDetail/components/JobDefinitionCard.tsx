@@ -8,8 +8,10 @@ import { cronNextRuns, describeCron, formatTimestamp, shortId } from "../../../c
 
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className='flex flex-col gap-0.5'>
-    <span className='text-muted-foreground text-xs uppercase tracking-wide'>{label}</span>
-    <div className='text-sm'>{children}</div>
+    <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+      {label}
+    </span>
+    <div className='text-md'>{children}</div>
   </div>
 );
 
@@ -24,7 +26,7 @@ export const JobDefinitionCard: React.FC<{ schedule: Schedule }> = ({ schedule }
   return (
     <div className='border border-border bg-card'>
       <div className='border-border border-b px-3 py-2'>
-        <h3 className='font-semibold text-sm'>Definition</h3>
+        <h3 className='font-semibold text-md'>Definition</h3>
       </div>
       <div className='grid grid-cols-2 gap-4 p-3'>
         <Field label='Target'>
@@ -37,7 +39,7 @@ export const JobDefinitionCard: React.FC<{ schedule: Schedule }> = ({ schedule }
         {schedule.target_kind === "agent" && schedule.question && (
           <div className='col-span-2'>
             <Field label='Question'>
-              <p className='whitespace-pre-wrap text-sm'>{schedule.question}</p>
+              <p className='whitespace-pre-wrap text-md'>{schedule.question}</p>
             </Field>
           </div>
         )}
@@ -51,7 +53,7 @@ export const JobDefinitionCard: React.FC<{ schedule: Schedule }> = ({ schedule }
           {schedule.last_run_id ? (
             <Link
               to={routes.RUN_DETAIL(schedule.last_run_id)}
-              className='font-mono text-primary text-xs hover:underline'
+              className='font-mono text-link text-xs hover:underline'
             >
               {shortId(schedule.last_run_id)}
             </Link>

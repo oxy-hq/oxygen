@@ -1,14 +1,14 @@
 import { expandAllFeature, hotkeysCoreFeature, syncDataLoaderFeature } from "@headless-tree/core";
 import { useTree } from "@headless-tree/react";
 import {
-  ChevronDown,
-  ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  FileCode,
-  Folder,
-  Search
-} from "lucide-react";
+  ArrowsInLineVerticalIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  CaretUpDownIcon,
+  FileCodeIcon,
+  FolderIcon,
+  MagnifyingGlassIcon
+} from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -120,7 +120,7 @@ export default function FileTree({ entries, selectedPath, onSelect }: FileTreePr
     <div className='flex h-full flex-col'>
       <div className='flex shrink-0 items-center gap-1 border-b p-1.5'>
         <div className='relative min-w-0 flex-1'>
-          <Search
+          <MagnifyingGlassIcon
             className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground'
             aria-hidden
           />
@@ -141,7 +141,7 @@ export default function FileTree({ entries, selectedPath, onSelect }: FileTreePr
           aria-label='Expand all'
           onClick={() => void tree.expandAll()}
         >
-          <ChevronsUpDown className='size-3.5' />
+          <CaretUpDownIcon className='size-3.5' />
         </Button>
         <Button
           variant='ghost'
@@ -151,7 +151,7 @@ export default function FileTree({ entries, selectedPath, onSelect }: FileTreePr
           aria-label='Collapse all'
           onClick={() => tree.collapseAll()}
         >
-          <ChevronsDownUp className='size-3.5' />
+          <ArrowsInLineVerticalIcon className='size-3.5' />
         </Button>
       </div>
       {shown.length === 0 ? (
@@ -159,12 +159,12 @@ export default function FileTree({ entries, selectedPath, onSelect }: FileTreePr
       ) : (
         <div
           {...tree.getContainerProps("Files")}
-          className='min-h-0 flex-1 overflow-auto py-1 text-sm outline-none'
+          className='min-h-0 flex-1 overflow-auto py-1 text-md outline-none'
           data-testid='ide-files-tree'
         >
           {tree.getItems().map((item) => {
             const data = item.getItemData();
-            const Chevron = item.isExpanded() ? ChevronDown : ChevronRight;
+            const Chevron = item.isExpanded() ? CaretDownIcon : CaretRightIcon;
             const open = item.getId() === current;
             return (
               <button
@@ -183,10 +183,13 @@ export default function FileTree({ entries, selectedPath, onSelect }: FileTreePr
                 {data.folder ? (
                   <>
                     <Chevron className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
-                    <Folder className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
+                    <FolderIcon className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
                   </>
                 ) : (
-                  <FileCode className='ml-5 size-3.5 shrink-0 text-muted-foreground' aria-hidden />
+                  <FileCodeIcon
+                    className='ml-5 size-3.5 shrink-0 text-muted-foreground'
+                    aria-hidden
+                  />
                 )}
                 <span className='truncate'>{item.getItemName()}</span>
               </button>

@@ -1,5 +1,5 @@
+import { CheckCircleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import AddGitNamespaceFlow from "@/components/GitNamespaceSelection/AddGitNamespaceFlow";
@@ -101,29 +101,29 @@ function GitHubConnections({ org }: IntegrationSectionProps) {
       <div className='flex items-start justify-between gap-4'>
         <div className='space-y-1'>
           <h3 className='font-medium'>GitHub connections</h3>
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-md'>
             GitHub App installations connected to this organization.
           </p>
         </div>
         {canManage && namespaces && namespaces.length > 0 && (
           <Button size='sm' className='gap-1.5' onClick={() => setAddOpen(true)}>
-            <Plus className='h-4 w-4' />
+            <PlusIcon className='h-4 w-4' />
             Add connection
           </Button>
         )}
       </div>
 
       {isLoading ? (
-        <div className='py-8 text-center text-muted-foreground text-sm'>Loading…</div>
+        <div className='py-8 text-center text-muted-foreground text-md'>Loading…</div>
       ) : namespaces && namespaces.length > 0 ? (
-        <div className='divide-y divide-border rounded-lg border border-border'>
+        <div className='divide-y divide-border rounded-lg border border-border bg-card'>
           {namespaces.map((ns) => (
             <div key={ns.id} className='flex items-center gap-3 px-4 py-3'>
               <div className='flex h-8 w-8 items-center justify-center rounded-full bg-foreground'>
                 <GithubIcon className='h-4 w-4 text-background' />
               </div>
               <div className='min-w-0 flex-1'>
-                <div className='truncate font-medium text-sm'>{ns.name}</div>
+                <div className='truncate font-medium text-md'>{ns.name}</div>
                 <div className='truncate text-muted-foreground text-xs capitalize'>
                   {ns.owner_type} &middot; {ns.slug}
                 </div>
@@ -137,7 +137,7 @@ function GitHubConnections({ org }: IntegrationSectionProps) {
                       disabled={deleteNamespace.isPending}
                       aria-label={`Disconnect ${ns.name}`}
                     >
-                      <Trash2 className='h-4 w-4 text-muted-foreground' />
+                      <TrashIcon className='h-4 w-4 text-muted-foreground' />
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
@@ -169,10 +169,10 @@ function GitHubConnections({ org }: IntegrationSectionProps) {
           <div className='flex h-10 w-10 items-center justify-center rounded-full bg-foreground'>
             <GithubIcon className='h-5 w-5 text-background' />
           </div>
-          <p className='text-muted-foreground text-sm'>No GitHub connections yet.</p>
+          <p className='text-muted-foreground text-md'>No GitHub connections yet.</p>
           {canManage && (
             <Button size='sm' className='gap-1.5' onClick={() => setAddOpen(true)}>
-              <Plus className='h-4 w-4' />
+              <PlusIcon className='h-4 w-4' />
               Connect GitHub
             </Button>
           )}
@@ -248,12 +248,12 @@ function SlackConnection({ org }: IntegrationSectionProps) {
     <div className='space-y-3'>
       <div className='space-y-1'>
         <h3 className='font-medium'>Slack</h3>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Query Oxygen from Slack with @mentions, DMs, and App Home.
         </p>
       </div>
 
-      <div className='rounded-lg border border-border p-4'>
+      <div className='rounded-lg border border-border bg-card p-4'>
         <div className='flex items-center justify-between gap-4'>
           <div className='flex items-center gap-3'>
             <div className='flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background shadow-sm ring-1 ring-border'>
@@ -268,8 +268,8 @@ function SlackConnection({ org }: IntegrationSectionProps) {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div className='flex cursor-default items-center gap-2'>
-                      <CheckCircle2 className='h-3.5 w-3.5 shrink-0 text-primary' />
-                      <p className='font-medium text-sm decoration-muted-foreground/30 decoration-dotted underline-offset-4 hover:underline'>
+                      <CheckCircleIcon className='h-3.5 w-3.5 shrink-0 text-status-success' />
+                      <p className='font-medium text-md decoration-muted-foreground/30 decoration-dotted underline-offset-4 hover:underline'>
                         Connected
                       </p>
                     </div>
@@ -278,7 +278,7 @@ function SlackConnection({ org }: IntegrationSectionProps) {
                 </Tooltip>
               ) : (
                 <>
-                  <p className='font-medium text-sm'>Not connected</p>
+                  <p className='font-medium text-md'>Not connected</p>
                   <p className='mt-0.5 text-muted-foreground text-xs'>
                     Install the Oxygen Slack app to start querying from Slack.
                   </p>

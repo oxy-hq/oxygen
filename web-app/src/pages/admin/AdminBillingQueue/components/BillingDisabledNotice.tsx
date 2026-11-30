@@ -1,4 +1,4 @@
-import { Flag } from "lucide-react";
+import { FlagIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardContent } from "@/components/ui/shadcn/card";
@@ -7,7 +7,7 @@ export function BillingDisabledNotice() {
   return (
     <Card>
       <CardContent className='flex flex-col items-center gap-3 py-12 text-center'>
-        <Flag className='size-8 text-muted-foreground' />
+        <FlagIcon className='size-8 text-muted-foreground' />
         <div className='space-y-1'>
           <p className='font-medium'>Billing is disabled</p>
           <p className='max-w-md text-muted-foreground text-xs'>

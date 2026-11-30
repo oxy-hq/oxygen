@@ -68,7 +68,7 @@ function Shell({ children }: { children: ReactNode }) {
     <div className='flex min-h-screen w-full flex-col bg-background' data-testid='kiosk-manage'>
       <div className='flex items-center gap-2 p-6 font-medium'>
         <OxyLogo />
-        <span className='truncate text-sm'>Oxygen</span>
+        <span className='truncate text-md'>Oxygen</span>
       </div>
       <div className='flex flex-1 items-start justify-center px-6 pt-10 pb-16 md:pt-20'>
         <div className='w-full max-w-md'>{children}</div>

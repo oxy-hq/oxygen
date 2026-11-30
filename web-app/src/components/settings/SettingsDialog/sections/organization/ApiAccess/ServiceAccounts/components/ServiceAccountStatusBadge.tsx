@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/shadcn/badge";
 import type { ServiceAccount } from "@/types/orgApiAccess";
 
-/** Enabled carries the tint, since it is the state an admin wants; disabled is deliberately flat. */
+/** Enabled carries the success tone, since it is the state an admin wants; disabled is deliberately flat. */
 export function ServiceAccountStatusBadge({
   account
 }: {
@@ -12,9 +12,7 @@ export function ServiceAccountStatusBadge({
       Disabled
     </Badge>
   ) : (
-    <Badge variant='outline' className='border-primary/30 bg-primary/5 text-primary'>
-      Enabled
-    </Badge>
+    <Badge variant='success'>Enabled</Badge>
   );
 }
 

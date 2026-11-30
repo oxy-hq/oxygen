@@ -1,4 +1,10 @@
-import { Hammer, Loader2, Maximize2, Sparkles, X } from "lucide-react";
+import {
+  ArrowsOutIcon,
+  CircleNotchIcon,
+  HammerIcon,
+  SparkleIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import { useCallback, useMemo, useState } from "react";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { Dialog, DialogContent } from "@/components/ui/shadcn/dialog";
@@ -66,13 +72,13 @@ export default function BuilderDelegationPanel({
       <div className='flex shrink-0 items-center justify-between border-b px-4 py-3'>
         <div className='flex min-w-0 items-center gap-2'>
           {isStreaming ? (
-            <Loader2 className='h-4 w-4 shrink-0 animate-spin text-primary' />
+            <CircleNotchIcon className='h-4 w-4 shrink-0 animate-spin text-status-info' />
           ) : (
-            <Hammer className='h-4 w-4 shrink-0 text-primary' />
+            <HammerIcon className='h-4 w-4 shrink-0 text-foreground' />
           )}
           <div className='min-w-0'>
-            <h3 className='font-semibold text-sm'>Builder Agent</h3>
-            <p className='mt-0.5 text-[11px] text-muted-foreground'>{subtitle}</p>
+            <h3 className='font-semibold text-md'>Builder Agent</h3>
+            <p className='mt-0.5 text-2xs text-muted-foreground'>{subtitle}</p>
           </div>
         </div>
         <div className='ml-2 flex items-center gap-1'>
@@ -82,7 +88,7 @@ export default function BuilderDelegationPanel({
             className='rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
             aria-label='Close panel'
           >
-            <X className='h-4 w-4' />
+            <XIcon className='h-4 w-4' />
           </button>
         </div>
       </div>
@@ -118,7 +124,7 @@ export default function BuilderDelegationPanel({
                     </span>
                     <div className='flex shrink-0 items-center gap-1'>
                       {isReverted(change) && (
-                        <span className='rounded bg-muted px-2 py-0.5 text-[11px] text-muted-foreground'>
+                        <span className='rounded bg-muted px-2 py-0.5 text-2xs text-muted-foreground'>
                           Reverted
                         </span>
                       )}
@@ -128,7 +134,7 @@ export default function BuilderDelegationPanel({
                         className='rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
                         aria-label='Fullscreen'
                       >
-                        <Maximize2 className='h-3.5 w-3.5' />
+                        <ArrowsOutIcon className='h-3.5 w-3.5' />
                       </button>
                     </div>
                   </div>
@@ -144,9 +150,9 @@ export default function BuilderDelegationPanel({
           !streamError && (
             <div className='flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center'>
               <div className='rounded-full bg-muted p-3'>
-                <Sparkles className='h-5 w-5 text-muted-foreground' />
+                <SparkleIcon className='h-5 w-5 text-muted-foreground' />
               </div>
-              <p className='text-muted-foreground text-sm'>No changes proposed.</p>
+              <p className='text-muted-foreground text-md'>No changes proposed.</p>
             </div>
           )
         )}
@@ -165,7 +171,7 @@ export default function BuilderDelegationPanel({
                 className='absolute top-2 right-2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
                 aria-label='Close fullscreen'
               >
-                <X className='h-4 w-4' />
+                <XIcon className='h-4 w-4' />
               </button>
             </div>
           </DialogContent>

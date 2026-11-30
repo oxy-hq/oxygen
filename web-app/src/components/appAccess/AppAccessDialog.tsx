@@ -1,16 +1,8 @@
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { isAxiosError } from "axios";
-import { Loader2, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  btnCompact,
-  btnCompactPrimary,
-  btnCompactSecondary,
-  DESIGN_REFERENCE,
-  eyebrow,
-  note,
-  textBase
-} from "@/components/ui/reference/tokens";
+import { eyebrow, iconControl, note, textBase } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -47,13 +39,6 @@ interface AppAccessDialogProps {
   scope: AccessScope;
   appId: string | null;
   appName: string;
-  /**
-   * Draw it in the reference design (the home's, reference-app `HomeAccess.tsx`):
-   * square, on hairlines, no icon in the title, capitalised section labels, and
-   * Save in the brand fill beside a secondary Cancel. The settings, admin and
-   * partner consoles leave it off and keep the dialog as it was.
-   */
-  reference?: boolean;
 }
 
 /** What a failed Save says. 400 is the server rejecting a grantee who isn't an org
@@ -138,20 +123,14 @@ function useAccessForm(open: boolean, scope: AccessScope, appId: string | null) 
 
 type AccessForm = ReturnType<typeof useAccessForm>;
 
-/** The title and the one line under it; the reference design drops the shield. */
-function AccessHeader({ appName, reference }: { appName: string; reference: boolean }) {
+/** The title and the one line under it. */
+function AccessHeader({ appName }: { appName: string }) {
   return (
-    <DialogHeader className={cn("space-y-1 border-b px-6 py-4", reference && "px-5 pt-4 pb-3.5")}>
-      <DialogTitle
-        className={cn(
-          "flex items-center gap-2 text-base",
-          reference && cn("font-semibold text-foreground", textBase)
-        )}
-      >
-        {!reference && <ShieldCheck className='size-4 text-muted-foreground' aria-hidden />}
+    <DialogHeader className='space-y-1 border-border-subtle border-b px-5 pt-4 pb-3.5'>
+      <DialogTitle className={cn("font-semibold text-foreground", textBase)}>
         Who can open {appName}
       </DialogTitle>
-      <DialogDescription className={cn(reference && note)}>
+      <DialogDescription className={note}>
         Changes apply immediately after you save. People who lose access stop seeing the app on
         their home page.
       </DialogDescription>
@@ -170,7 +149,7 @@ function AccessHeader({ appName, reference }: { appName: string; reference: bool
  * anywhere showing it and no way to remove it without first flipping back to
  * restricted.
  */
-function GrantSection({ form, reference }: { form: AccessForm; reference: boolean }) {
+function GrantSection({ form }: { form: AccessForm }) {
   const { grants, setGrants, teams, people, peopleFailed } = form;
   const restricted = form.visibility === "members";
   /** Grant rows joined back to their display data, in the order the server sorts. */
@@ -184,18 +163,16 @@ function GrantSection({ form, reference }: { form: AccessForm; reference: boolea
   return (
     <section className='flex flex-col gap-3'>
       <div className='flex items-baseline justify-between gap-3'>
-        <h3 className={reference ? eyebrow : "font-medium text-sm"}>
-          {restricted ? "Access list" : "Roles"}
-        </h3>
+        <h3 className={eyebrow}>{restricted ? "Access list" : "Roles"}</h3>
         {showReach && (
-          <p className='text-muted-foreground text-xs'>
+          <p className={note}>
             Reaches about {reachCount} {reachCount === 1 ? "person" : "people"}
           </p>
         )}
       </div>
 
       {!restricted && (
-        <p className='text-muted-foreground text-xs leading-relaxed'>
+        <p className={note}>
           Everyone in the organization can open this app, so these don't control who gets in.{" "}
           <strong>Can administer</strong> still grants the app's admin surface — remove anyone who
           shouldn't have it. <strong>Can open</strong> applies again only if you restrict the app.
@@ -214,7 +191,7 @@ function GrantSection({ form, reference }: { form: AccessForm; reference: boolea
           individual grants render as "Unknown person" — which would then be saved
           back under that label. */}
       {peopleFailed && (
-        <p className='text-muted-foreground text-xs'>
+        <p className={note}>
           Individual people couldn't be loaded, so only teams can be added right now. Any people
           already on the list are shown below and will be kept as they are.
         </p>
@@ -239,10 +216,10 @@ function GrantSection({ form, reference }: { form: AccessForm; reference: boolea
  * `isPending` and `isFetching` and says what's meant. `isError` is checked first: on
  * error `access` never arrives, and spinning forever would be worse than the message.
  */
-function AccessBody({ form, reference }: { form: AccessForm; reference: boolean }) {
+function AccessBody({ form }: { form: AccessForm }) {
   if (form.isError) {
     return (
-      <p className='py-12 text-center text-muted-foreground text-sm'>
+      <p className={cn("py-12 text-center", note)}>
         Couldn't load access settings. Close this and try again.
       </p>
     );
@@ -250,7 +227,10 @@ function AccessBody({ form, reference }: { form: AccessForm; reference: boolean 
   if (!form.seeded) {
     return (
       <div className='flex items-center justify-center py-16'>
-        <Loader2 className='size-5 animate-spin text-muted-foreground' aria-hidden />
+        <CircleNotchIcon
+          className={cn(iconControl, "animate-spin text-muted-foreground")}
+          aria-hidden
+        />
         <span className='sr-only'>Loading access settings</span>
       </div>
     );
@@ -267,19 +247,15 @@ function AccessBody({ form, reference }: { form: AccessForm; reference: boolean 
   const showGrants = form.visibility === "members" || hasSavedGrants || form.grants.length > 0;
   return (
     <div className='flex flex-col gap-6'>
-      <VisibilityChoice
-        reference={reference}
-        value={form.visibility}
-        onChange={form.setVisibility}
-      />
+      <VisibilityChoice value={form.visibility} onChange={form.setVisibility} />
       {showGrants && (
         <>
-          <Separator />
-          <GrantSection form={form} reference={reference} />
+          <Separator className='bg-border-subtle' />
+          <GrantSection form={form} />
         </>
       )}
       {form.error && (
-        <p role='alert' className='text-destructive text-sm'>
+        <p role='alert' className='text-destructive text-md'>
           {form.error}
         </p>
       )}
@@ -289,40 +265,23 @@ function AccessBody({ form, reference }: { form: AccessForm; reference: boolean 
 
 /** Secondary then primary: Save is what the dialog exists for. */
 function AccessFooter({
-  reference,
   saveDisabled,
   saving,
   onCancel,
   onSave
 }: {
-  reference: boolean;
   saveDisabled: boolean;
   saving: boolean;
   onCancel: () => void;
   onSave: () => void;
 }) {
   return (
-    <div
-      className={cn(
-        "flex items-center justify-end gap-2 border-t px-6 py-4",
-        reference && "px-5 py-3"
-      )}
-    >
-      <Button
-        variant='ghost'
-        onClick={onCancel}
-        data-testid='app-access-cancel'
-        className={cn(reference && [btnCompact, btnCompactSecondary])}
-      >
+    <div className='flex items-center justify-end gap-2 border-border-subtle border-t px-5 py-3'>
+      <Button variant='secondary' onClick={onCancel} data-testid='app-access-cancel'>
         Cancel
       </Button>
-      <Button
-        onClick={onSave}
-        disabled={saveDisabled}
-        data-testid='app-access-save'
-        className={cn(reference && [btnCompact, btnCompactPrimary])}
-      >
-        {saving && <Loader2 className='size-4 animate-spin' aria-hidden />}
+      <Button onClick={onSave} disabled={saveDisabled} data-testid='app-access-save'>
+        {saving && <CircleNotchIcon className={cn(iconControl, "animate-spin")} aria-hidden />}
         Save access
       </Button>
     </div>
@@ -344,8 +303,7 @@ export function AppAccessDialog({
   onOpenChange,
   scope,
   appId,
-  appName,
-  reference = false
+  appName
 }: AppAccessDialogProps) {
   const form = useAccessForm(open, scope, appId);
   const setAccess = useSetAppAccess(scope);
@@ -371,20 +329,12 @@ export function AppAccessDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        // Portalled out of the page that opened it, so it carries the reference scope itself.
-        className={cn(
-          "flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl",
-          reference && [DESIGN_REFERENCE, "border-border-subtle bg-card shadow-xl"]
-        )}
-        data-reference={reference || undefined}
-      >
-        <AccessHeader appName={appName} reference={reference} />
-        <div className='flex-1 overflow-y-auto px-6 py-5'>
-          <AccessBody form={form} reference={reference} />
+      <DialogContent className='flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 shadow-xl sm:max-w-2xl'>
+        <AccessHeader appName={appName} />
+        <div className='flex-1 overflow-y-auto px-5 py-5'>
+          <AccessBody form={form} />
         </div>
         <AccessFooter
-          reference={reference}
           saveDisabled={!form.seeded || form.isError || setAccess.isPending}
           saving={setAccess.isPending}
           onCancel={() => onOpenChange(false)}

@@ -14,7 +14,7 @@ export default function HeadlineText({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const long = text.length > LONG;
   return (
-    <div className='mt-1 text-muted-foreground text-sm'>
+    <div className='mt-1 text-muted-foreground text-md'>
       <p
         className={cn("break-words", long && !open && "line-clamp-3")}
         data-testid='experiment-report-headline'

@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -37,18 +37,18 @@ export default function ClientRail({
     <div className='flex min-h-0 flex-col'>
       <div className='space-y-2 border-b p-3'>
         <div className='flex items-center justify-between gap-2'>
-          <p className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+          <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Clients
           </p>
           {canCreate && <CreateClientDialog partnerId={partnerId} />}
         </div>
         <div className='relative'>
-          <Search className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
+          <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder='Search clients…'
-            className='h-8 pl-7 text-sm'
+            className='h-8 pl-7 text-md'
             data-testid='partner-clients-search'
           />
         </div>
@@ -77,7 +77,7 @@ export default function ClientRail({
                 o.org_id === selectedId ? "bg-muted" : "hover:bg-muted/50"
               )}
             >
-              <div className='truncate font-medium text-sm'>{o.name}</div>
+              <div className='truncate font-medium text-md'>{o.name}</div>
               <div className='flex items-center gap-2 text-muted-foreground text-xs'>
                 <span className='truncate'>{o.slug}</span>
                 <span className='shrink-0 tabular-nums'>

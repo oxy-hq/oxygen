@@ -127,8 +127,8 @@ function Card({ title, description, spinner, cta }: CardProps) {
           </div>
         ) : null}
         <div className='space-y-2'>
-          <h1 className='font-serif text-2xl tracking-tight'>{title}</h1>
-          <p className='text-muted-foreground text-sm'>{description}</p>
+          <h1 className='font-serif text-xl tracking-tight'>{title}</h1>
+          <p className='text-muted-foreground text-md'>{description}</p>
         </div>
         {cta ? <div className='space-y-2'>{cta}</div> : null}
       </div>

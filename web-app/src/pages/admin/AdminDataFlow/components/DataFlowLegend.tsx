@@ -15,7 +15,7 @@ const LINES: { label: string; stroke: string; dash?: string }[] = [
 /** The columns, left to right, and what each kind of line means. */
 export const DataFlowLegend = () => (
   <div
-    className='flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-muted-foreground'
+    className='flex flex-wrap items-center gap-x-4 gap-y-1 text-3xs text-muted-foreground'
     data-testid='admin-data-flow-legend'
   >
     <span>{COLUMN_LABELS.join(" → ")}</span>

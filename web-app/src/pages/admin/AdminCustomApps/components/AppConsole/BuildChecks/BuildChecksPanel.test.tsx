@@ -242,7 +242,8 @@ const precedes = (a: HTMLElement, b: HTMLElement) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 const rerunButton = () => screen.getByTestId("build-checks-rerun");
-const isPrimary = (button: HTMLElement) => button.className.split(/\s+/).includes("bg-primary");
+// The primary button is the brand fill (`buttonVariants` default), the design system\'s.
+const isPrimary = (button: HTMLElement) => button.className.split(/\s+/).includes("bg-brand");
 
 describe("BuildChecksPanel", () => {
   it("lists every check of staging's build, in the server's order", () => {
@@ -378,12 +379,12 @@ describe("BuildChecksPanel", () => {
       precedes(screen.getByTestId("build-checks-progress"), screen.getByTestId("build-checks"))
     ).toBe(true);
     // The glyphs are the rows' own: a check when done, an x when failed.
-    const glyph = (key: string) =>
-      screen.getByTestId(`build-checks-step-${key}`).querySelector("svg")?.getAttribute("class");
-    expect(glyph("runner")).toContain("lucide-circle-check");
-    expect(glyph("runner")).toContain(ADMIN_TONE.ok.text);
-    expect(glyph("done")).toContain("lucide-circle-x");
-    expect(glyph("done")).toContain(ADMIN_TONE.danger.text);
+    const svg = (key: string) =>
+      screen.getByTestId(`build-checks-step-${key}`).querySelector("svg");
+    expect(svg("runner")?.getAttribute("data-glyph")).toBe("check-circle");
+    expect(svg("runner")?.getAttribute("class")).toContain(ADMIN_TONE.ok.text);
+    expect(svg("done")?.getAttribute("data-glyph")).toBe("x-circle");
+    expect(svg("done")?.getAttribute("class")).toContain(ADMIN_TONE.danger.text);
   });
 
   it("shows a run nobody has answered yet as starting, with no runner to name", () => {

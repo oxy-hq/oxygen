@@ -4,7 +4,7 @@
  * When multiple files are changed in one LLM turn, shows tabs so the user
  * can review each diff before accepting or rejecting all of them.
  */
-import { Sparkles, X } from "lucide-react";
+import { SparkleIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import type { BuilderActivityItem, BuilderFileChange } from "@/hooks/useBuilderActivity";
 import { cn } from "@/libs/shadcn/utils";
@@ -63,8 +63,8 @@ const BuilderActivityPanel = ({
       {/* Header */}
       <div className='flex shrink-0 items-center justify-between border-b px-4 py-3'>
         <div className='min-w-0 flex-1'>
-          <h3 className='font-semibold text-sm'>File Change</h3>
-          <p className='mt-0.5 text-[11px] text-muted-foreground'>{subtitle}</p>
+          <h3 className='font-semibold text-md'>File Change</h3>
+          <p className='mt-0.5 text-2xs text-muted-foreground'>{subtitle}</p>
         </div>
         <button
           type='button'
@@ -72,7 +72,7 @@ const BuilderActivityPanel = ({
           className='ml-2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
           aria-label='Close panel'
         >
-          <X className='h-4 w-4' />
+          <XIcon className='h-4 w-4' />
         </button>
       </div>
 
@@ -107,9 +107,9 @@ const BuilderActivityPanel = ({
       ) : (
         <div className='flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center'>
           <div className='rounded-full bg-muted p-3'>
-            <Sparkles className='h-5 w-5 text-muted-foreground' />
+            <SparkleIcon className='h-5 w-5 text-muted-foreground' />
           </div>
-          <p className='text-muted-foreground text-sm'>No change proposed yet.</p>
+          <p className='text-muted-foreground text-md'>No change proposed yet.</p>
         </div>
       )}
     </div>

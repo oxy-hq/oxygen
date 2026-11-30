@@ -53,11 +53,11 @@ export function MeasureChange({
         <span className='text-muted-foreground'>→</span>
         <span className={cn("font-mono text-xs tabular-nums", moved)}>{format(simulated)}</span>
         {showDelta && delta !== undefined && (
-          <span className='font-mono text-[10px] text-muted-foreground tabular-nums'>
+          <span className='font-mono text-3xs text-muted-foreground tabular-nums'>
             {signed(delta)}
           </span>
         )}
-        <span className={cn("font-medium text-[10px] tabular-nums", moved)}>
+        <span className={cn("font-medium text-3xs tabular-nums", moved)}>
           {formatPercent(simulated, baseline)}
         </span>
         {mark}
@@ -72,7 +72,7 @@ export function MeasureChange({
   if (delta !== undefined) {
     return (
       <span className='flex flex-wrap items-baseline gap-1.5'>
-        <span className='font-mono text-[9px] text-muted-foreground'>Δ</span>
+        <span className='font-mono text-3xs text-muted-foreground'>Δ</span>
         <span
           className={cn(
             "font-mono text-xs tabular-nums",

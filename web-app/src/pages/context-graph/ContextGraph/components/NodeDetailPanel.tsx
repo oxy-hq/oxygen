@@ -30,19 +30,19 @@ export function NodeDetailPanel({ node, onClose }: NodeDetailPanelProps) {
           {node.data.description && (
             <div>
               <p className='mb-1 font-medium text-muted-foreground text-xs'>Description</p>
-              <p className='text-sm'>{node.data.description}</p>
+              <p className='text-md'>{node.data.description}</p>
             </div>
           )}
           {node.data.database && (
             <div>
               <p className='mb-1 font-medium text-muted-foreground text-xs'>Database</p>
-              <p className='font-mono text-sm'>{node.data.database}</p>
+              <p className='font-mono text-md'>{node.data.database}</p>
             </div>
           )}
           {node.data.datasource && (
             <div>
               <p className='mb-1 font-medium text-muted-foreground text-xs'>Datasource</p>
-              <p className='font-mono text-sm'>{node.data.datasource}</p>
+              <p className='font-mono text-md'>{node.data.datasource}</p>
             </div>
           )}
         </div>

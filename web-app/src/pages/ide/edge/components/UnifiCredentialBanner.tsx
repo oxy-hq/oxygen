@@ -1,8 +1,13 @@
-import { CheckCircle2, KeyRound, Loader2, Search, Trash2 } from "lucide-react";
+import {
+  CheckCircleIcon,
+  CircleNotchIcon,
+  KeyIcon,
+  MagnifyingGlassIcon,
+  TrashIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -81,7 +86,7 @@ const UnifiCredentialBanner: React.FC = () => {
   if (isLoading) {
     return (
       <div className='flex items-center gap-2 border border-border bg-muted/30 px-3 py-2 text-muted-foreground text-xs'>
-        <Loader2 className='h-3 w-3 animate-spin' />
+        <CircleNotchIcon className='h-3 w-3 animate-spin' />
         Checking UniFi credential…
       </div>
     );
@@ -92,14 +97,14 @@ const UnifiCredentialBanner: React.FC = () => {
     <div
       className={
         configured
-          ? "flex items-center justify-between gap-3 border border-dot-success/40 bg-dot-success/5 px-3 py-2"
-          : "flex items-center justify-between gap-3 border border-dot-warning/40 bg-dot-warning/5 px-3 py-2"
+          ? "flex flex-wrap items-center justify-between gap-3 border border-status-success-line bg-status-success-bg px-3 py-2"
+          : "flex flex-wrap items-center justify-between gap-3 border border-status-warning-line bg-status-warning-bg px-3 py-2"
       }
     >
       <div className='flex items-center gap-2 text-xs'>
         {configured ? (
           <>
-            <CheckCircle2 className='h-3.5 w-3.5 text-status-success' />
+            <CheckCircleIcon className='h-3.5 w-3.5 text-status-success' />
             <span className='font-medium'>UniFi credential configured</span>
             {status?.updated_at && (
               <span className='text-muted-foreground'>
@@ -109,7 +114,7 @@ const UnifiCredentialBanner: React.FC = () => {
           </>
         ) : (
           <>
-            <KeyRound className='h-3.5 w-3.5 text-status-warning' />
+            <KeyIcon className='h-3.5 w-3.5 text-status-warning' />
             <span className='font-medium'>No UniFi credential saved</span>
             <span className='text-muted-foreground'>
               · save once to skip the inline key prompt on import + resync
@@ -126,7 +131,7 @@ const UnifiCredentialBanner: React.FC = () => {
             className='h-7 text-xs'
             title='Re-check the UniFi account for new sites and cameras using the stored credential.'
           >
-            <Search className='mr-1 h-3 w-3' />
+            <MagnifyingGlassIcon className='mr-1 h-3 w-3' />
             Scan sites
           </Button>
         )}
@@ -148,9 +153,9 @@ const UnifiCredentialBanner: React.FC = () => {
             title='Clear the stored credential — the inline key prompt returns on the next import or resync.'
           >
             {deleteMutation.isPending ? (
-              <Loader2 className='h-3 w-3 animate-spin' />
+              <CircleNotchIcon className='h-3 w-3 animate-spin' />
             ) : (
-              <Trash2 className='h-3 w-3' />
+              <TrashIcon className='h-3 w-3' />
             )}
           </Button>
         )}
@@ -159,7 +164,7 @@ const UnifiCredentialBanner: React.FC = () => {
       <UnifiSetupDialog open={scanDialogOpen} onOpenChange={setScanDialogOpen} mode='scan-stored' />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className={`${DESIGN_REFERENCE} max-w-md`}>
+        <DialogContent className='max-w-md'>
           <DialogHeader>
             <DialogTitle>UniFi credential</DialogTitle>
             <DialogDescription>
@@ -199,7 +204,7 @@ const UnifiCredentialBanner: React.FC = () => {
             <Button onClick={onSave} disabled={setMutation.isPending || apiKey.trim() === ""}>
               {setMutation.isPending ? (
                 <>
-                  <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
+                  <CircleNotchIcon className='mr-1.5 h-3.5 w-3.5 animate-spin' />
                   Saving…
                 </>
               ) : (

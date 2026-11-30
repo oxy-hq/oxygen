@@ -23,7 +23,7 @@ export function Breadcrumb() {
   const workspaceName = orgName || workspace?.name || "Workspace";
 
   return (
-    <div className='flex min-w-0 items-center gap-2 text-sm'>
+    <div className='flex min-w-0 items-center gap-2 text-md'>
       <Link
         to={home}
         data-testid='topbar-workspace-link'

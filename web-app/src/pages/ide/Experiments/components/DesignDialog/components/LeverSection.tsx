@@ -47,7 +47,7 @@ function ObservedFields(p: SectionProps) {
   const synthetic = p.form.watch("comparison") === "synthetic_control";
   return (
     <>
-      <p className='text-muted-foreground text-sm' data-testid='experiment-design-observed-note'>
+      <p className='text-muted-foreground text-md' data-testid='experiment-design-observed-note'>
         Nothing is switched. Add the waves under Assignment below, with the units that changed and
         the date they changed; the units you leave out are the comparison. The result is labelled
         observational.
@@ -142,7 +142,7 @@ function LeverFields(p: SectionProps) {
         />
         {waves && <OneDateTestField {...p} />}
       </Grid>
-      <p className='text-sm'>A switch counts as confirmed when the data shows it:</p>
+      <p className='text-md'>A switch counts as confirmed when the data shows it:</p>
       <Grid>
         <ConditionField
           {...p}

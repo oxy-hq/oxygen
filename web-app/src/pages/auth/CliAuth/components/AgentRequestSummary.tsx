@@ -87,7 +87,7 @@ interface Props extends StandingProps {
  * this says the whole of the approver's reach, since that is what the token gets.
  */
 const AgentRequestSummary: React.FC<Props> = ({ ask, review, ...standing }) => (
-  <dl className='mt-6 text-sm leading-5.5' data-testid='cli-auth-agent'>
+  <dl className='mt-6 text-md leading-5.5' data-testid='cli-auth-agent'>
     <Row label='Name'>
       <NameValue name={review.name} problem={review.problems.name} />
     </Row>

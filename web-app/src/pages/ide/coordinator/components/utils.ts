@@ -131,7 +131,7 @@ const tzOffsetMinutes = (date: Date, tz: string): number => {
  * Parse the `@interval:<secs>` sentinel schedule format (e.g. `@interval:600`)
  * into its cadence in seconds. Returns `null` for any non-interval expression.
  */
-const parseIntervalSeconds = (expr: string): number | null => {
+export const parseIntervalSeconds = (expr: string): number | null => {
   const m = expr.trim().match(/^@interval:(\d+)$/);
   if (!m) return null;
   const secs = Number(m[1]);

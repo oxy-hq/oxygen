@@ -1,4 +1,10 @@
-import { Activity, ExternalLink, GitBranch, Monitor, Smartphone } from "lucide-react";
+import {
+  ArrowSquareOutIcon,
+  DeviceMobileIcon,
+  GitBranchIcon,
+  MonitorIcon,
+  PulseIcon
+} from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import type { CustomApp } from "@/types/apps";
@@ -41,7 +47,7 @@ export const PreviewCard = ({ app, servedAt }: { app: CustomApp; servedAt: strin
             to={`/admin/apps/${app.org_slug}/${app.slug}/preview`}
             data-testid='apps-console-preview-inspect'
           >
-            <Monitor className='size-3' />
+            <MonitorIcon className='size-3' />
             Inspect
           </Link>
         </Button>
@@ -53,7 +59,7 @@ export const PreviewCard = ({ app, servedAt }: { app: CustomApp; servedAt: strin
             data-testid='apps-console-preview-open'
           >
             Open
-            <ExternalLink className='size-3' />
+            <ArrowSquareOutIcon className='size-3' />
           </a>
         </Button>
       </>
@@ -69,19 +75,19 @@ export const PreviewCard = ({ app, servedAt }: { app: CustomApp; servedAt: strin
           of this block shrinking until its sentence is one word per line. */}
       <div className='flex min-w-0 flex-1 basis-64 items-center gap-3'>
         <div className='flex size-9 shrink-0 items-center justify-center border border-border/60 bg-muted/40 text-muted-foreground'>
-          <Monitor className='size-4' />
+          <MonitorIcon className='size-4' />
         </div>
         <div className='min-w-0'>
-          <p className='truncate font-mono text-[11px]' title={servedAt}>
+          <p className='truncate font-mono text-2xs' title={servedAt}>
             {servedAt}
           </p>
         </div>
       </div>
       <ul className='flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs'>
         {[
-          ["Device sizes", Smartphone],
-          ["Staging view", GitBranch],
-          ["Request log", Activity]
+          ["Device sizes", DeviceMobileIcon],
+          ["Staging view", GitBranchIcon],
+          ["Request log", PulseIcon]
         ].map(([label, Icon]) => (
           <li key={label as string} className='flex items-center gap-1.5'>
             <Icon className='size-3 shrink-0' />

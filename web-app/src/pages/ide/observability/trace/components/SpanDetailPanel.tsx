@@ -29,7 +29,7 @@ export function SpanDetailPanel({ span, selfMs, onClose }: SpanDetailPanelProps)
           <div className='flex items-center gap-2'>
             <span className={cn("h-2.5 w-2.5 shrink-0 ", dotClass)} />
             <SpanIcon spanName={span.spanName} className='h-4 w-4 shrink-0 text-muted-foreground' />
-            <h2 className='truncate font-semibold text-sm' title={span.spanName}>
+            <h2 className='truncate font-semibold text-md' title={span.spanName}>
               {formatSpanLabel(span.spanName)}
             </h2>
           </div>

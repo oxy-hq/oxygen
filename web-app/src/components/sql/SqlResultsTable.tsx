@@ -23,7 +23,7 @@ const DataCell = memo(
   ({ cell, isSelected, onClick }: DataCellProps) => (
     <div
       className={`flex h-7 cursor-pointer items-center overflow-hidden border-r px-3 py-1 last:border-r-0 ${
-        isSelected ? "bg-primary/20 ring-2 ring-primary ring-inset" : "hover:bg-muted/50"
+        isSelected ? "bg-row-selected" : "hover:bg-row-hover"
       }`}
       title={cell}
       onClick={onClick}
@@ -183,15 +183,15 @@ const ArrayBasedTable = ({ result }: { result: string[][] }) => {
                 key={idx}
                 className={`relative flex h-8 cursor-pointer items-center overflow-hidden border-r px-3 font-semibold uppercase last:border-r-0 ${
                   selectedCell?.row === 0 && selectedCell?.col === idx
-                    ? "bg-primary/20 ring-2 ring-primary ring-inset"
-                    : "hover:bg-muted-foreground/10"
+                    ? "bg-row-selected"
+                    : "hover:bg-row-hover"
                 }`}
                 onClick={() => setSelectedCell({ row: 0, col: idx })}
                 title={cell}
               >
                 <span className='truncate'>{cell}</span>
                 <div
-                  className='absolute top-0 right-0 bottom-0 w-1 cursor-col-resize hover:bg-primary/50 active:bg-primary'
+                  className='absolute top-0 right-0 bottom-0 w-1 cursor-col-resize hover:bg-border-strong active:bg-muted-foreground'
                   onMouseDown={(e) => handleResizeStart(idx, e)}
                 />
               </div>

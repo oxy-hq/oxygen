@@ -1,4 +1,4 @@
-import { Activity, TriangleAlert } from "lucide-react";
+import { PulseIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import TablePagination from "@/components/ui/TablePagination";
@@ -18,12 +18,12 @@ function ObservabilityNotConfiguredBanner() {
   return (
     <div className='mb-4 flex gap-3 border border-warning/30 bg-warning/5 p-4'>
       <div className='flex size-8 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning'>
-        <TriangleAlert className='size-4' />
+        <WarningIcon className='size-4' />
       </div>
       <div className='flex min-w-0 flex-1 flex-col gap-2'>
         <div>
-          <div className='font-medium text-sm'>Observability is not configured</div>
-          <p className='mt-0.5 text-muted-foreground text-sm'>
+          <div className='font-medium text-md'>Observability is not configured</div>
+          <p className='mt-0.5 text-muted-foreground text-md'>
             No traces will be recorded. Enable the ClickHouse backend and restart the server.
           </p>
         </div>
@@ -61,7 +61,7 @@ export default function TracesPage() {
   return (
     <div className='flex h-full flex-col'>
       <div className='flex min-h-0 flex-1 flex-col'>
-        <PageHeader icon={Activity} title='Traces' actions={timeRangeAction} />
+        <PageHeader icon={PulseIcon} title='Traces' actions={timeRangeAction} />
 
         <div className='scrollbar-gutter-auto min-h-0 flex-1 overflow-auto p-4'>
           {observabilityConfigured ? (

@@ -1,4 +1,4 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -41,7 +41,7 @@ export function FailureGroups() {
 
   return (
     <section className='space-y-2' data-testid='admin-internal-jobs-failing'>
-      <h3 className='font-semibold text-sm'>Failing now</h3>
+      <h3 className='font-semibold text-md'>Failing now</h3>
       <AdminAsync
         query={groups}
         noun='failure groups'
@@ -57,7 +57,7 @@ export function FailureGroups() {
             </p>
             {data.groups.length === 0 ? (
               <p className='flex items-center gap-2 text-muted-foreground text-xs'>
-                <CheckCircle2 className={cn("size-3.5", ADMIN_TONE.ok.text)} aria-hidden />
+                <CheckCircleIcon className={cn("size-3.5", ADMIN_TONE.ok.text)} aria-hidden />
                 No job has failed or died this week.
               </p>
             ) : (
@@ -90,7 +90,7 @@ function GroupRow({ g, onShowJobs }: { g: FailureGroup; onShowJobs: () => void }
       data-testid='admin-internal-jobs-group'
       data-group-type={g.task_type}
     >
-      <span className='flex items-center gap-2 font-mono text-[11px]'>
+      <span className='flex items-center gap-2 font-mono text-2xs'>
         <span className={cn("size-2 shrink-0 rounded-full", tone.dot)} aria-hidden />
         {g.task_type}
       </span>
@@ -108,7 +108,7 @@ function GroupRow({ g, onShowJobs }: { g: FailureGroup; onShowJobs: () => void }
         aria-expanded={open}
         title={open ? undefined : "Show the whole error"}
         className={cn(
-          "min-w-0 break-words text-left font-mono text-[11px] text-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "min-w-0 break-words text-left font-mono text-2xs text-foreground/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
           open ? "whitespace-pre-wrap" : "line-clamp-2 hover:text-foreground"
         )}
         data-testid='admin-internal-jobs-group-error'
@@ -120,7 +120,7 @@ function GroupRow({ g, onShowJobs }: { g: FailureGroup; onShowJobs: () => void }
           {g.occurrences.toLocaleString("en-US")}×
         </span>
         {g.dead > 0 ? (
-          <span className={cn("block text-[10px]", ADMIN_TONE.danger.text)}>{g.dead} dead</span>
+          <span className={cn("block text-3xs", ADMIN_TONE.danger.text)}>{g.dead} dead</span>
         ) : null}
       </span>
       <span className='space-y-1 text-right'>

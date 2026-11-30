@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -32,7 +32,7 @@ export const RetainedBuilds = ({
       <FailedPublishes attempts={attempts.data?.attempts} />
       <Collapsible data-testid='admin-app-retained-builds'>
         <CollapsibleTrigger className='group flex items-center gap-1.5 text-left text-muted-foreground text-xs hover:text-foreground'>
-          <ChevronRight className='size-3 shrink-0 transition-transform group-data-[state=open]:rotate-90' />
+          <CaretRightIcon className='size-3 shrink-0 transition-transform group-data-[state=open]:rotate-90' />
           All retained builds
         </CollapsibleTrigger>
         <CollapsibleContent className='pt-2'>

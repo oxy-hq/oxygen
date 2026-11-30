@@ -1,4 +1,4 @@
-import { ListChecks, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, ListChecksIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -145,7 +145,7 @@ const RunsPage: React.FC = () => {
           className='h-8 w-8'
           tooltip={{ content: "Refresh" }}
         >
-          <RefreshCw className='h-4 w-4' />
+          <ArrowsClockwiseIcon className='h-4 w-4' />
         </Button>
       </div>
 
@@ -195,8 +195,8 @@ const RunsPage: React.FC = () => {
                 <TableRow>
                   <TableCell colSpan={7}>
                     <div className='flex flex-col items-center gap-1.5 py-12 text-center text-muted-foreground'>
-                      <ListChecks className='h-8 w-8 opacity-40' />
-                      <p className='font-medium text-foreground text-sm'>
+                      <ListChecksIcon className='h-8 w-8 opacity-40' />
+                      <p className='font-medium text-foreground text-md'>
                         No runs match these filters
                       </p>
                       <p className='text-xs'>Widen the time range or clear the filters.</p>

@@ -1,4 +1,10 @@
-import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight, MessageSquare } from "lucide-react";
+import {
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  ChatCenteredIcon
+} from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HighlightTextarea } from "@/components/ui/HighlightTextarea";
 import { Button } from "@/components/ui/shadcn/button";
@@ -263,8 +269,8 @@ const SuspensionPrompt = ({ questions, onAnswer, isAnswering }: SuspensionPrompt
     <div className='rounded-lg border border-border bg-muted/30'>
       {/* Card navigation header */}
       <div className='flex items-center gap-2 border-border border-b px-3 py-1.5'>
-        <MessageSquare className='h-3 w-3 shrink-0 text-muted-foreground' />
-        <span className='flex-1 text-muted-foreground text-sm'>
+        <ChatCenteredIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
+        <span className='flex-1 text-muted-foreground text-md'>
           {questions.length === 1 ? "Question" : `${questions.length} questions`}
         </span>
 
@@ -277,7 +283,7 @@ const SuspensionPrompt = ({ questions, onAnswer, isAnswering }: SuspensionPrompt
               className='rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30'
               aria-label='Previous question'
             >
-              <ChevronLeft className='h-3.5 w-3.5' />
+              <CaretLeftIcon className='h-3.5 w-3.5' />
             </button>
             <span className='min-w-[3rem] text-center font-mono text-muted-foreground text-xs'>
               {safeIndex + 1} / {questions.length}
@@ -289,7 +295,7 @@ const SuspensionPrompt = ({ questions, onAnswer, isAnswering }: SuspensionPrompt
               className='rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30'
               aria-label='Next question'
             >
-              <ChevronRight className='h-3.5 w-3.5' />
+              <CaretRightIcon className='h-3.5 w-3.5' />
             </button>
           </div>
         )}
@@ -297,7 +303,7 @@ const SuspensionPrompt = ({ questions, onAnswer, isAnswering }: SuspensionPrompt
 
       {/* Active question content */}
       <div className='space-y-3 p-3'>
-        <p className='font-medium text-sm'>{parsePromptText(activeQuestion.prompt)}</p>
+        <p className='font-medium text-md'>{parsePromptText(activeQuestion.prompt)}</p>
 
         {activeQuestion.suggestions.length > 0 && (
           <div className='flex flex-wrap gap-2'>
@@ -333,7 +339,7 @@ const SuspensionPrompt = ({ questions, onAnswer, isAnswering }: SuspensionPrompt
                       key={file.path}
                       type='button'
                       className={cn(
-                        "flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden",
+                        "flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-md outline-hidden",
                         index === selectedMentionIndex
                           ? "bg-accent text-accent-foreground"
                           : "text-popover-foreground"
@@ -390,9 +396,9 @@ const SuspensionPrompt = ({ questions, onAnswer, isAnswering }: SuspensionPrompt
                   }
                 >
                   {questions.length > 1 && !allFilled ? (
-                    <ArrowRight className='size-4' />
+                    <ArrowRightIcon className='size-4' />
                   ) : (
-                    <ArrowUp className='size-4' />
+                    <ArrowUpIcon className='size-4' />
                   )}
                 </Button>
               </div>
@@ -414,9 +420,9 @@ const SuspensionPrompt = ({ questions, onAnswer, isAnswering }: SuspensionPrompt
               className={cn(
                 "h-1.5 rounded-full transition-all",
                 i === safeIndex
-                  ? "w-4 bg-primary"
+                  ? "w-4 bg-foreground"
                   : answers[i].trim()
-                    ? "w-1.5 bg-primary/40 hover:bg-primary/60"
+                    ? "w-1.5 bg-dot-success hover:opacity-70"
                     : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60"
               )}
             />

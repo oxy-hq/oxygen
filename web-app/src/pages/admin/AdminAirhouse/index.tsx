@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -149,7 +149,7 @@ const AdminAirhouse = () => {
             </span>
           ) : null}
           <div className='relative w-64'>
-            <Search className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
+            <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
             <Input
               className='h-7 pl-7 text-xs'
               placeholder='Workspace, org, tenant or bucket…'
@@ -158,7 +158,7 @@ const AdminAirhouse = () => {
               data-testid='admin-airhouse-filter'
             />
             {!query && (
-              <kbd className='pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 border border-border/60 px-1 font-mono text-[10px] text-muted-foreground'>
+              <kbd className='pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 border border-border/60 px-1 font-mono text-3xs text-muted-foreground'>
                 /
               </kbd>
             )}

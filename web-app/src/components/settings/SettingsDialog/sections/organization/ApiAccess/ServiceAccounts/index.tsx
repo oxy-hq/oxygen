@@ -1,4 +1,4 @@
-import { Bot, Plus } from "lucide-react";
+import { PlusIcon, RobotIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useServiceAccounts } from "@/hooks/api/orgApiAccess";
@@ -44,7 +44,7 @@ export function ServiceAccounts({ org, selectedId, onSelect }: ServiceAccountsPr
 
   const createButton = (
     <Button size='sm' onClick={() => setCreating(true)} data-testid='api-access-account-create'>
-      <Plus className='size-4' aria-hidden />
+      <PlusIcon className='size-4' aria-hidden />
       New service account
     </Button>
   );
@@ -70,7 +70,7 @@ export function ServiceAccounts({ org, selectedId, onSelect }: ServiceAccountsPr
         testId='api-access-accounts'
         empty={
           <EmptyState
-            icon={Bot}
+            icon={RobotIcon}
             title='No service accounts yet'
             action={createButton}
             testId='api-access-accounts-empty'

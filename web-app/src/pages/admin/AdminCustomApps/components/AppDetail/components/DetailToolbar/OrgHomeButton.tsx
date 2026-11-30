@@ -1,5 +1,4 @@
-import { Home } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { HouseIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { useAdminOrgSubdomain } from "@/hooks/api/adminTenants";
@@ -39,16 +38,16 @@ export function OrgHomeButton({ app }: { app: CustomApp }) {
           asChild
           variant='outline'
           size='sm'
-          className='h-6 gap-1 px-1.5 text-[11px]'
+          className='h-6 gap-1 px-1.5 text-2xs'
           data-testid='admin-app-org-home'
         >
           <a href={subdomain.url} target='_blank' rel='noreferrer'>
-            <Home className='size-3' />
+            <HouseIcon className='size-3' />
             Org home
           </a>
         </Button>
       </TooltipTrigger>
-      <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs space-y-1.5`}>
+      <TooltipContent className='max-w-xs space-y-1.5'>
         <p className='font-medium'>Open {app.org_slug}'s home page</p>
         <p>
           The org's launcher at <code>{subdomain.url}</code>, in a new tab — where its apps actually

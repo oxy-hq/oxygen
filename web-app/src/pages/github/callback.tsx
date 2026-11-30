@@ -76,8 +76,8 @@ export default function GitHubCallback() {
   return (
     <div className='flex min-h-screen min-w-screen items-center justify-center'>
       <div className='flex flex-col items-center gap-4 text-center'>
-        <Spinner className='size-8 text-primary' />
-        <h2 className='font-medium text-xl'>Connecting GitHub…</h2>
+        <Spinner className='size-8 text-muted-foreground' />
+        <h2 className='font-medium text-lg'>Connecting GitHub…</h2>
         <p className='text-muted-foreground'>This window will close automatically.</p>
       </div>
     </div>

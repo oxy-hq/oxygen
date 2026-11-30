@@ -1,12 +1,12 @@
 import {
-  AppWindow,
-  Boxes,
-  Factory,
-  Home,
-  Lock,
-  ShieldCheck,
-  SlidersHorizontal
-} from "lucide-react";
+  AppWindowIcon,
+  CubeIcon,
+  FactoryIcon,
+  HouseIcon,
+  LockIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon
+} from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -36,20 +36,20 @@ export const OrgAccessDetail = ({
     <header className='sticky top-0 z-10 flex items-center gap-2.5 border-b bg-background px-4 py-2.5'>
       <div className='flex size-7 shrink-0 items-center justify-center border bg-muted/40'>
         {org.hasLockdown ? (
-          <Lock className='size-3.5 text-destructive' />
+          <LockIcon className='size-3.5 text-destructive' />
         ) : (
-          <ShieldCheck className='size-3.5 text-muted-foreground' />
+          <ShieldCheckIcon className='size-3.5 text-muted-foreground' />
         )}
       </div>
       <div className='min-w-0'>
         <h2 className='truncate font-semibold text-xs leading-tight'>{org.orgName}</h2>
-        <p className='flex items-center gap-1 font-mono text-[11px] text-muted-foreground'>
+        <p className='flex items-center gap-1 font-mono text-2xs text-muted-foreground'>
           <span className='truncate'>{org.orgSlug}</span>
           <span aria-hidden>·</span>
           <CopyableId value={org.orgId} />
         </p>
       </div>
-      <span className='ml-auto shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums'>
+      <span className='ml-auto shrink-0 font-mono text-2xs text-muted-foreground tabular-nums'>
         {org.lockedCount > 0
           ? `${org.lockedCount} locked · ${org.accessibleCount} open`
           : `${org.accessibleCount} open`}
@@ -60,7 +60,7 @@ export const OrgAccessDetail = ({
 
     <SectionLabel>
       Workspaces
-      <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
+      <span className='font-mono text-2xs text-muted-foreground tabular-nums'>
         {org.workspaces.length}
       </span>
     </SectionLabel>
@@ -81,7 +81,7 @@ export const OrgAccessDetail = ({
 );
 
 const SectionLabel = ({ children }: { children: ReactNode }) => (
-  <div className='flex items-center justify-between border-b bg-muted/20 px-4 py-1.5 font-medium text-[11px] text-muted-foreground uppercase tracking-wider'>
+  <div className='flex items-center justify-between border-b bg-muted/20 px-4 py-1.5 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
     {children}
   </div>
 );
@@ -93,9 +93,7 @@ const AppsSection = ({ apps }: { apps: CustomApp[] }) => {
     <>
       <SectionLabel>
         Apps
-        <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
-          {apps.length}
-        </span>
+        <span className='font-mono text-2xs text-muted-foreground tabular-nums'>{apps.length}</span>
       </SectionLabel>
       {apps.length === 0 ? (
         <p className='border-b px-4 py-2.5 text-muted-foreground text-xs'>
@@ -110,14 +108,14 @@ const AppsSection = ({ apps }: { apps: CustomApp[] }) => {
                 onClick={() => navigate(`/admin/apps/${a.org_slug}/${a.slug}`)}
                 className='flex w-full items-center gap-2.5 px-4 py-2 text-left transition-colors hover:bg-muted/40'
               >
-                <AppWindow className='size-3.5 shrink-0 text-muted-foreground/60' />
+                <AppWindowIcon className='size-3.5 shrink-0 text-muted-foreground/60' />
                 <span className='min-w-0 flex-1 truncate font-medium text-xs'>{a.name}</span>
-                <span className='shrink-0 truncate font-mono text-[11px] text-muted-foreground'>
+                <span className='shrink-0 truncate font-mono text-2xs text-muted-foreground'>
                   {a.slug}
                 </span>
                 <Badge
                   variant={a.published_at ? "secondary" : "outline"}
-                  className='shrink-0 px-1.5 py-0 text-[10px]'
+                  className='shrink-0 px-1.5 py-0 text-3xs'
                 >
                   {a.published_at ? "Published" : "Unpublished"}
                 </Badge>
@@ -133,7 +131,7 @@ const AppsSection = ({ apps }: { apps: CustomApp[] }) => {
 const EmptyBody = ({ workspaceCount }: { workspaceCount: number }) => (
   <div className='flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center'>
     <div className='flex size-10 items-center justify-center rounded-full border bg-muted/30'>
-      <Boxes className='size-3.5 text-muted-foreground' />
+      <CubeIcon className='size-3.5 text-muted-foreground' />
     </div>
     <p className='font-medium text-xs'>No workspaces</p>
     <p className='max-w-xs text-muted-foreground text-xs'>
@@ -148,16 +146,16 @@ const WorkspaceAccessRow = ({ row, dim }: { row: OxyAccessRow; dim?: boolean }) 
   return (
     <li className={cn("flex items-center gap-2.5 px-4 py-2", dim && "opacity-40")}>
       {row.locked ? (
-        <Lock className='size-3.5 shrink-0 text-destructive' />
+        <LockIcon className='size-3.5 shrink-0 text-destructive' />
       ) : (
-        <Boxes className='size-3.5 shrink-0 text-muted-foreground/60' />
+        <CubeIcon className='size-3.5 shrink-0 text-muted-foreground/60' />
       )}
       <div className='min-w-0 flex-1'>
         <div className='flex items-center gap-2'>
           <span className='truncate font-medium text-xs'>{row.workspace_name}</span>
           <CopyableId value={row.workspace_id} className='shrink-0' />
           {row.locked && (
-            <Badge variant='destructive' className='shrink-0 px-1.5 py-0 text-[10px]'>
+            <Badge variant='destructive' className='shrink-0 px-1.5 py-0 text-3xs'>
               Locked out
             </Badge>
           )}
@@ -165,7 +163,7 @@ const WorkspaceAccessRow = ({ row, dim }: { row: OxyAccessRow; dim?: boolean }) 
         {/* Only the locked case says anything — "open" is the default for every
             other workspace, so a per-row "open to Oxy staff" was just noise. */}
         {row.locked && (
-          <p className='truncate font-mono text-[11px] text-muted-foreground'>
+          <p className='truncate font-mono text-2xs text-muted-foreground'>
             {`locked ${row.locked_at ? formatGrantedAt(row.locked_at) : ""}${
               row.locked_by_email ? ` · ${row.locked_by_email}` : ""
             }`}
@@ -177,7 +175,7 @@ const WorkspaceAccessRow = ({ row, dim }: { row: OxyAccessRow; dim?: boolean }) 
         {/* A locked workspace stays inspectable in admin, but its apps won't open
             for staff — so the app-facing actions are disabled, not hidden. */}
         <RowAction
-          icon={Factory}
+          icon={FactoryIcon}
           label={row.locked ? "Locked out by the org" : "Open in Oxygen Nexus (IDE)"}
           disabled={row.locked}
           onClick={() =>
@@ -189,12 +187,12 @@ const WorkspaceAccessRow = ({ row, dim }: { row: OxyAccessRow; dim?: boolean }) 
           }
         />
         <RowAction
-          icon={SlidersHorizontal}
+          icon={SlidersHorizontalIcon}
           label='Manage workspace'
           onClick={() => navigate(ROUTES.ADMIN.WORKSPACE_DETAIL(row.workspace_id))}
         />
         <RowAction
-          icon={Home}
+          icon={HouseIcon}
           label={row.locked ? "Locked out by the org" : "Open /home (new tab)"}
           disabled={row.locked}
           onClick={() => openWorkspaceHome(row)}

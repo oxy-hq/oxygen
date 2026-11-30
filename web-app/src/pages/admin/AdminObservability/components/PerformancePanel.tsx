@@ -1,4 +1,4 @@
-import { Activity, AppWindow, Snowflake, Users } from "lucide-react";
+import { AppWindowIcon, PulseIcon, SnowflakeIcon, UsersIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
@@ -60,22 +60,22 @@ export const PerformancePanel = ({
         <div className='space-y-4 border border-border/60 bg-card p-4 lg:col-span-2'>
           <div className='flex flex-wrap items-end justify-between gap-4'>
             <div>
-              <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+              <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
                 Requests served
               </span>
               <div
-                className='font-semibold text-2xl tabular-nums tracking-tight'
+                className='font-semibold text-xl tabular-nums tracking-tight'
                 data-testid='admin-observability-apps-requests'
               >
                 {compact(t.requests)}
               </div>
             </div>
             <div className='flex flex-wrap gap-5 text-right'>
-              <Figure icon={AppWindow} label='Apps' value={compact(t.apps)} />
-              <Figure icon={Users} label='People' value={compact(t.people)} />
-              <Figure icon={Activity} label='Sessions' value={compact(t.sessions)} />
+              <Figure icon={AppWindowIcon} label='Apps' value={compact(t.apps)} />
+              <Figure icon={UsersIcon} label='People' value={compact(t.people)} />
+              <Figure icon={PulseIcon} label='Sessions' value={compact(t.sessions)} />
               <Figure
-                icon={Snowflake}
+                icon={SnowflakeIcon}
                 label='Cold start p95'
                 value={ms(t.cold_start_p95_ms)}
                 hint='95th percentile of start-up time, over requests that paid one'
@@ -131,7 +131,7 @@ export const PerformancePanel = ({
                         {/* A real space, not only a margin: the two read as one
                             word to a screen reader otherwise
                             ("Server erroroltp_connect"). */}{" "}
-                        <span className='truncate font-mono text-[10px] text-muted-foreground'>
+                        <span className='truncate font-mono text-3xs text-muted-foreground'>
                           {f.error_kind}
                         </span>
                       </>
@@ -189,7 +189,7 @@ const AppsTable = ({ apps, orgSlug }: { apps: OrgApps; orgSlug: string }) => (
               <Cell>
                 <span className='block truncate font-medium'>{a.name}</span>
                 {a.slug ? (
-                  <span className='block truncate font-mono text-[10px] text-muted-foreground'>
+                  <span className='block truncate font-mono text-3xs text-muted-foreground'>
                     {a.slug}
                   </span>
                 ) : null}
@@ -239,7 +239,7 @@ const RoutesTable = ({ apps }: { apps: OrgApps }) => (
               className='col-span-full grid grid-cols-subgrid border-border/50 border-b last:border-b-0'
             >
               <Cell>
-                <span className='block truncate font-mono text-[11px]'>{r.route}</span>
+                <span className='block truncate font-mono text-2xs'>{r.route}</span>
               </Cell>
               <Cell>
                 <span className='block truncate'>{r.app_name}</span>
@@ -305,7 +305,7 @@ const Head = ({ cells }: { cells: HeadCell[] }) => (
         <div
           key={label}
           className={cn(
-            "px-3 py-2 font-medium text-[10px] text-muted-foreground uppercase tracking-wider",
+            "px-3 py-2 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow",
             typeof c === "string" && "text-right"
           )}
         >
@@ -342,11 +342,11 @@ const Figure = ({
   hint?: string;
 }) => (
   <div title={hint}>
-    <span className='flex items-center justify-end gap-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.12em]'>
+    <span className='flex items-center justify-end gap-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       <Icon className='size-3' />
       {label}
     </span>
-    <span className='font-medium text-sm tabular-nums'>{value}</span>
+    <span className='font-medium text-md tabular-nums'>{value}</span>
   </div>
 );
 

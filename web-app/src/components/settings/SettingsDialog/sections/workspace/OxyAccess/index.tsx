@@ -1,4 +1,4 @@
-import { Globe, Loader2, ShieldOff } from "lucide-react";
+import { CircleNotchIcon, GlobeIcon, ShieldSlashIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { Switch } from "@/components/ui/shadcn/switch";
 import { useOrgSubdomain } from "@/hooks/api/access/useOrgSubdomain";
@@ -39,15 +39,15 @@ export default function OxyAccess() {
         <div
           className={
             locked
-              ? "flex size-10 shrink-0 items-center justify-center rounded-md border bg-destructive/10 text-destructive"
-              : "flex size-10 shrink-0 items-center justify-center rounded-md border bg-primary/10 text-primary"
+              ? "flex size-10 shrink-0 items-center justify-center rounded-md border bg-status-error-bg text-status-error"
+              : "flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground"
           }
         >
-          <ShieldOff className='size-5' />
+          <ShieldSlashIcon className='size-5' />
         </div>
 
         <div className='flex flex-1 flex-col gap-1'>
-          <p className='font-medium text-sm leading-tight'>Lock Oxy staff out of this workspace</p>
+          <p className='font-medium text-md leading-tight'>Lock Oxy staff out of this workspace</p>
           {isPending ? (
             <Skeleton className='mt-1 h-3.5 w-48' />
           ) : locked ? (
@@ -64,7 +64,7 @@ export default function OxyAccess() {
 
         <div className='flex items-center gap-3'>
           {setLockdown.isPending && (
-            <Loader2 className='size-3.5 animate-spin text-muted-foreground' />
+            <CircleNotchIcon className='size-3.5 animate-spin text-muted-foreground' />
           )}
           <Switch
             checked={locked}
@@ -80,11 +80,11 @@ export default function OxyAccess() {
           toggle. Shown only when live. */}
       {subdomain?.enabled && subdomain.url && (
         <div className='flex items-start gap-4 rounded-lg border bg-card p-5'>
-          <div className='flex size-10 shrink-0 items-center justify-center rounded-md border bg-primary/10 text-primary'>
-            <Globe className='size-5' />
+          <div className='flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground'>
+            <GlobeIcon className='size-5' />
           </div>
           <div className='flex flex-1 flex-col gap-1'>
-            <p className='font-medium text-sm leading-tight'>Served on its own subdomain</p>
+            <p className='font-medium text-md leading-tight'>Served on its own subdomain</p>
             <p className='text-muted-foreground text-xs'>
               Live at <span className='font-mono'>{subdomain.url}</span>
               {subdomain.is_default_workspace ? " — this workspace is the default project" : ""}

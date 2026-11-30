@@ -13,7 +13,15 @@
  * (master-detail via local state — callbacks instead of navigation).
  */
 
-import { AlertTriangle, ChevronRight, Database, Loader2, PlayIcon, StopCircle } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  CaretRightIcon,
+  CircleNotchIcon,
+  DatabaseIcon,
+  PlayIcon,
+  StopCircleIcon,
+  WarningIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -79,8 +87,8 @@ const Chrome: React.FC<{
     <PageHeader className='items-center gap-2 border-border border-b-1'>
       <div className='hidden flex-1 md:block' />
       <div className='flex min-w-0 flex-1 items-center justify-center gap-1'>
-        <Database className='h-4 w-4 shrink-0' />
-        <span className='min-w-0 truncate text-sm'>{pipelineRef}</span>
+        <DatabaseIcon className='h-4 w-4 shrink-0' />
+        <span className='min-w-0 truncate text-md'>{pipelineRef}</span>
         {badge && <span className='ml-2'>{badge}</span>}
       </div>
       <div className='flex flex-1 justify-end'>{children}</div>
@@ -143,7 +151,7 @@ export const AirwayPipelinePage: React.FC<{
         />
         <Button size='sm' onClick={run} disabled={ctrl.starting} aria-label='Run this pipeline'>
           {ctrl.starting ? (
-            <Loader2 className='h-4 w-4 animate-spin' />
+            <CircleNotchIcon className='h-4 w-4 animate-spin' />
           ) : (
             <PlayIcon className='h-4 w-4' />
           )}
@@ -218,7 +226,11 @@ export const AirwayRunDetailPage: React.FC<{
       disabled={stopping}
       aria-label='Cancel the running pipeline'
     >
-      {stopping ? <Loader2 className='h-4 w-4 animate-spin' /> : <StopCircle className='h-4 w-4' />}
+      {stopping ? (
+        <CircleNotchIcon className='h-4 w-4 animate-spin' />
+      ) : (
+        <StopCircleIcon className='h-4 w-4' />
+      )}
       Cancel
     </Button>
   ) : (
@@ -236,7 +248,11 @@ export const AirwayRunDetailPage: React.FC<{
       disabled={starting}
       aria-label='Run this pipeline again'
     >
-      {starting ? <Loader2 className='h-4 w-4 animate-spin' /> : <PlayIcon className='h-4 w-4' />}
+      {starting ? (
+        <CircleNotchIcon className='h-4 w-4 animate-spin' />
+      ) : (
+        <PlayIcon className='h-4 w-4' />
+      )}
       Run again
     </Button>
   );
@@ -249,7 +265,8 @@ export const AirwayRunDetailPage: React.FC<{
     <div className='flex h-full flex-col'>
       <Chrome hideHeader={hideHeader} pipelineRef={pipelineRef} badge={badge}>
         <Button size='sm' variant='ghost' onClick={back} aria-label='Back to pipeline'>
-          ← Pipeline
+          <ArrowLeftIcon aria-hidden />
+          Pipeline
         </Button>
         {controls}
       </Chrome>
@@ -259,8 +276,8 @@ export const AirwayRunDetailPage: React.FC<{
 
         {view.schemaChanges != null && (
           <Collapsible className='mx-4 mb-2 rounded-md border border-border bg-muted/40'>
-            <CollapsibleTrigger className='group flex w-full items-center gap-2 px-3 py-2 text-sm'>
-              <ChevronRight className='h-3 w-3 transition-transform group-data-[state=open]:rotate-90' />
+            <CollapsibleTrigger className='group flex w-full items-center gap-2 px-3 py-2 text-md'>
+              <CaretRightIcon className='h-3 w-3 transition-transform group-data-[state=open]:rotate-90' />
               <span className='font-medium'>Schema evolved</span>
               <span className='text-muted-foreground'>— new tables/columns appeared this run</span>
             </CollapsibleTrigger>
@@ -275,10 +292,10 @@ export const AirwayRunDetailPage: React.FC<{
         {view.status === "failed" && view.error && (
           <div
             role='alert'
-            className='mx-4 mb-2 flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive text-sm'
+            className='mx-4 mb-2 flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive text-md'
           >
             <div className='flex items-start gap-2'>
-              <AlertTriangle className='mt-0.5 h-4 w-4 shrink-0' />
+              <WarningIcon className='mt-0.5 h-4 w-4 shrink-0' />
               <span className='break-words'>{view.error}</span>
             </div>
             {/* For a quickbooks pipeline, offer one-click re-auth — the
@@ -290,9 +307,9 @@ export const AirwayRunDetailPage: React.FC<{
         )}
 
         {view.failedResources.length > 0 && (
-          <div className='mx-4 mb-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm'>
+          <div className='mx-4 mb-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-md'>
             <div className='flex items-center gap-2 font-medium'>
-              <AlertTriangle className='h-4 w-4 shrink-0' />
+              <WarningIcon className='h-4 w-4 shrink-0' />
               Completed with {view.failedResources.length} skipped resource
               {view.failedResources.length === 1 ? "" : "s"}
               <div className='ml-auto'>
@@ -344,7 +361,7 @@ export const AirwayRunDetailPage: React.FC<{
         <div className='mt-auto'>
           <Collapsible className='border-border border-t'>
             <CollapsibleTrigger className='group flex w-full items-center gap-2 px-4 py-2 text-muted-foreground text-xs hover:bg-muted/50'>
-              <ChevronRight className='h-3 w-3 transition-transform group-data-[state=open]:rotate-90' />
+              <CaretRightIcon className='h-3 w-3 transition-transform group-data-[state=open]:rotate-90' />
               Raw event trace ({events.length})
             </CollapsibleTrigger>
             <CollapsibleContent>

@@ -1,4 +1,4 @@
-import { ChevronRight, Info, TriangleAlert } from "lucide-react";
+import { CaretRightIcon, InfoIcon, WarningIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useAppClientErrors } from "@/hooks/api/customApps/useCustomApps";
@@ -34,7 +34,7 @@ export const ClientErrors = ({
         className={cn("flex items-center gap-1.5 text-xs", ADMIN_TONE.danger.text)}
         data-testid='admin-app-errors-error'
       >
-        <TriangleAlert className='size-3 shrink-0' aria-hidden />
+        <WarningIcon className='size-3 shrink-0' aria-hidden />
         Could not read client errors.
       </p>
     );
@@ -55,7 +55,7 @@ export const ClientErrors = ({
         className='grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4'
         data-testid='admin-app-errors-list'
       >
-        <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b px-3 py-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+        <div className='font-semibold col-span-full grid grid-cols-subgrid border-border/60 border-b px-3 py-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
           <span className='pl-4.5'>Error</span>
           <span className='text-right'>
             <span className='@lg:inline hidden'>Occurrences</span>
@@ -91,7 +91,7 @@ const ErrorGroup = ({ error }: { error: ClientError }) => {
             onClick={() => setOpen((was) => !was)}
             className='flex max-w-full items-center gap-1.5 text-left font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring'
           >
-            <ChevronRight
+            <CaretRightIcon
               className={cn(
                 "size-3 shrink-0 text-muted-foreground transition-transform",
                 open && "rotate-90"
@@ -106,10 +106,10 @@ const ErrorGroup = ({ error }: { error: ClientError }) => {
             {error.message}
           </p>
         </div>
-        <span className='text-right text-sm tabular-nums'>
+        <span className='text-right text-md tabular-nums'>
           {error.occurrences.toLocaleString()}
         </span>
-        <span className='text-right text-sm tabular-nums'>{error.sessions.toLocaleString()}</span>
+        <span className='text-right text-md tabular-nums'>{error.sessions.toLocaleString()}</span>
       </div>
       {open && <ErrorDetail id={detailId} error={error} />}
     </div>
@@ -145,7 +145,7 @@ const ErrorDetail = ({ id, error }: { id: string; error: ClientError }) => (
             className='flex items-start gap-1.5 border-border/60 border-b px-3 py-1.5'
             data-testid='admin-app-errors-unresolved'
           >
-            <Info className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
+            <InfoIcon className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
             Frames are unresolved — no source map was published for this build.
           </p>
         )}

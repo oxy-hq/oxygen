@@ -23,7 +23,7 @@ function CategoryLegend() {
         </span>
       ))}
       <span className='flex items-center gap-1.5'>
-        <span className='h-2 w-3 outline outline-dashed outline-1 outline-primary/70' />
+        <span className='h-2 w-3 outline outline-dashed outline-1 outline-status-info-series' />
         critical path
       </span>
     </div>

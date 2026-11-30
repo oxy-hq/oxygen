@@ -1,13 +1,12 @@
-import { PanelBottom, PanelRight, SquareArrowOutUpRight } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { ArrowSquareOutIcon, SidebarSimpleIcon, SquareHalfBottomIcon } from "@phosphor-icons/react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import type { DockMode } from "../../dock";
 
-const OPTIONS: { value: DockMode; icon: typeof PanelRight; label: string }[] = [
-  { value: "right", icon: PanelRight, label: "Dock to right" },
-  { value: "bottom", icon: PanelBottom, label: "Dock to bottom" },
-  { value: "window", icon: SquareArrowOutUpRight, label: "Open in a separate window" }
+const OPTIONS: { value: DockMode; icon: typeof SidebarSimpleIcon; label: string }[] = [
+  { value: "right", icon: SidebarSimpleIcon, label: "Dock to right" },
+  { value: "bottom", icon: SquareHalfBottomIcon, label: "Dock to bottom" },
+  { value: "window", icon: ArrowSquareOutIcon, label: "Open in a separate window" }
 ];
 
 /**
@@ -37,7 +36,7 @@ export const DockControls = ({
             <Icon className='size-3.5' />
           </ToggleGroupItem>
         </TooltipTrigger>
-        <TooltipContent className={DESIGN_REFERENCE}>{label}</TooltipContent>
+        <TooltipContent>{label}</TooltipContent>
       </Tooltip>
     ))}
   </ToggleGroup>

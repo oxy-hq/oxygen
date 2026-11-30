@@ -28,7 +28,7 @@ export function BillingBanner() {
     : "Payment failed — update your card to keep access.";
 
   return (
-    <div className='sticky top-0 z-40 flex items-center justify-between gap-4 border-b bg-warning/10 px-4 py-2 text-sm text-warning-foreground'>
+    <div className='sticky top-0 z-40 flex items-center justify-between gap-4 border-b bg-warning/10 px-4 py-2 text-md text-warning-foreground'>
       <span>{message}</span>
       {billing.payment_action_url ? (
         <Button asChild size='sm'>

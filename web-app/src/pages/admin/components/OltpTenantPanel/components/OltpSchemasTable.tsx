@@ -1,4 +1,4 @@
-import { Loader2, Plus } from "lucide-react";
+import { CircleNotchIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -86,9 +86,9 @@ export const OltpSchemasTable = ({
           data-testid='admin-org-oltp-add-writer-submit'
         >
           {provision.isPending ? (
-            <Loader2 className='size-3 animate-spin' />
+            <CircleNotchIcon className='size-3 animate-spin' />
           ) : (
-            <Plus className='size-3' />
+            <PlusIcon className='size-3' />
           )}
           Add
         </Button>

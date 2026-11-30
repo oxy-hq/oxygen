@@ -23,8 +23,10 @@ export const ReleaseMetrics = ({
 
 const Stat = ({ label, value, delta }: { label: string; value: string; delta?: string | null }) => (
   <div className='flex min-w-0 flex-col'>
-    <span className='text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>{label}</span>
-    <span className='text-sm tabular-nums'>{value}</span>
+    <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
+      {label}
+    </span>
+    <span className='text-md tabular-nums'>{value}</span>
     {delta && <span className='text-muted-foreground text-xs tabular-nums'>{delta}</span>}
   </div>
 );
@@ -90,7 +92,7 @@ const ScreenTable = ({
       className='grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] gap-x-3 text-xs'
       data-testid={`admin-app-release-${release.index}-vitals`}
     >
-      <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+      <div className='font-semibold col-span-full grid grid-cols-subgrid border-border/60 border-b pb-1 text-xs text-muted-foreground uppercase tracking-eyebrow'>
         <span>Screen</span>
         <span className='text-right'>Loads</span>
         <span className='text-right'>LCP p75</span>
@@ -102,7 +104,7 @@ const ScreenTable = ({
       {release.vitals.map((v) => (
         <ScreenRow key={v.path} v={v} was={before(v.path)} />
       ))}
-      <p className='col-span-full pt-1 text-[10px] text-muted-foreground'>
+      <p className='col-span-full pt-1 text-3xs text-muted-foreground'>
         * INP and CLS cover a page's first 10 s.
         {release.more_screens ? " More screens not shown." : ""}
       </p>
@@ -114,7 +116,7 @@ const ScreenRow = ({ v, was }: { v: ReleaseScreenVitals; was: ReleaseScreenVital
   const cell = (value: string, delta: string | null) => (
     <span className='text-right tabular-nums' title={delta ? `${delta} vs before` : undefined}>
       {value}
-      {delta && <span className='block text-[10px] text-muted-foreground'>{delta}</span>}
+      {delta && <span className='block text-3xs text-muted-foreground'>{delta}</span>}
     </span>
   );
   return (

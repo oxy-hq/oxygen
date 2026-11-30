@@ -4,16 +4,16 @@ import { cn } from "@/libs/shadcn/utils";
 const VARIANTS = {
   outline: {
     base: "h-7 rounded-md border px-2.5 text-xs",
-    on: "border-primary bg-primary/5 text-foreground",
+    on: "border-border-strong bg-row-selected text-foreground",
     off: "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
   },
   solid: {
-    base: "h-8 rounded-md border px-3 text-[13px]",
-    on: "border-primary bg-primary text-primary-foreground",
+    base: "h-8 rounded-md border px-3 text-sm",
+    on: "border-border-strong bg-row-selected text-foreground",
     off: "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
   },
   segment: {
-    base: "h-full min-w-0 justify-center rounded-md border border-transparent px-2 text-sm",
+    base: "h-full min-w-0 justify-center rounded-md border border-transparent px-2 text-md",
     on: "bg-background text-foreground shadow-sm",
     off: "text-muted-foreground hover:text-foreground"
   }

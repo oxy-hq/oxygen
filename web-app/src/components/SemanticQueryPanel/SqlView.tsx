@@ -38,13 +38,13 @@ const SqlView = ({ generatedSql, sqlError, loading, loadingIndicator }: SqlViewP
           return (
             <div className='flex h-full items-center justify-center'>
               {loadingIndicator ?? (
-                <span className='text-muted-foreground text-sm'>Building SQL...</span>
+                <span className='text-muted-foreground text-md'>Building SQL...</span>
               )}
             </div>
           );
         }
         return (
-          <div className='flex h-full items-center justify-center text-muted-foreground text-sm'>
+          <div className='flex h-full items-center justify-center text-muted-foreground text-md'>
             Run a query to see the generated SQL
           </div>
         );

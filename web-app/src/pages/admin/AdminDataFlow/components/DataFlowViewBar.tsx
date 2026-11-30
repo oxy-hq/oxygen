@@ -1,4 +1,8 @@
-import { ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
+import {
+  ArrowsInLineVerticalIcon,
+  CaretUpDownIcon,
+  MagnifyingGlassIcon
+} from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -22,7 +26,7 @@ const FlowSearch = ({ value, onChange }: { value: string; onChange: (q: string) 
   }, [draft, value]);
   return (
     <div className='relative'>
-      <Search className='-translate-y-1/2 absolute top-1/2 left-2 size-3 text-muted-foreground' />
+      <MagnifyingGlassIcon className='-translate-y-1/2 absolute top-1/2 left-2 size-3 text-muted-foreground' />
       <Input
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -86,7 +90,7 @@ export const DataFlowViewBar = ({
             disabled={params.open === "all"}
             data-testid='admin-data-flow-expand-all'
           >
-            <ChevronsUpDown className='size-3' /> Expand all
+            <CaretUpDownIcon className='size-3' /> Expand all
           </Button>
           <Button
             size='sm'
@@ -96,7 +100,7 @@ export const DataFlowViewBar = ({
             disabled={params.open !== "all" && params.open.length === 0}
             data-testid='admin-data-flow-collapse-all'
           >
-            <ChevronsDownUp className='size-3' /> Collapse all
+            <ArrowsInLineVerticalIcon className='size-3' /> Collapse all
           </Button>
         </div>
       )}

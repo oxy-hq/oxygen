@@ -1,4 +1,4 @@
-import { Ban, RotateCcw, X } from "lucide-react";
+import { ArrowCounterClockwiseIcon, ProhibitIcon, XIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Button } from "@/components/ui/shadcn/button";
 
@@ -18,7 +18,7 @@ export const RunsBulkBar: React.FC<{
   onClear: () => void;
 }> = ({ count, busy, retryableCount, cancellableCount, onRetry, onCancel, onClear }) => (
   <div className='flex items-center gap-3 border-border border-b bg-muted/40 px-4 py-2'>
-    <span className='font-medium text-sm'>{count} selected</span>
+    <span className='font-medium text-md'>{count} selected</span>
     <div className='ml-auto flex items-center gap-2'>
       <Button
         size='sm'
@@ -31,7 +31,7 @@ export const RunsBulkBar: React.FC<{
             : undefined
         }
       >
-        <RotateCcw className='h-3.5 w-3.5' />
+        <ArrowCounterClockwiseIcon className='h-3.5 w-3.5' />
         Retry {retryableCount > 0 ? `(${retryableCount})` : ""}
       </Button>
       <Button
@@ -43,11 +43,11 @@ export const RunsBulkBar: React.FC<{
           cancellableCount === 0 ? { content: "Only in-flight runs can be cancelled" } : undefined
         }
       >
-        <Ban className='h-3.5 w-3.5' />
+        <ProhibitIcon className='h-3.5 w-3.5' />
         Cancel {cancellableCount > 0 ? `(${cancellableCount})` : ""}
       </Button>
       <Button size='sm' variant='ghost' onClick={onClear}>
-        <X className='h-3.5 w-3.5' />
+        <XIcon className='h-3.5 w-3.5' />
         Clear
       </Button>
     </div>

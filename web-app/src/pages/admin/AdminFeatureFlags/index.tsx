@@ -1,7 +1,6 @@
-import { Flag } from "lucide-react";
+import { FlagIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -69,7 +68,7 @@ export default function AdminFeatureFlags() {
         isEmpty={(rows) => rows.length === 0}
         empty={
           <AdminEmptyState
-            icon={Flag}
+            icon={FlagIcon}
             title='No feature flags defined.'
             description='Flags are declared in the backend; none are registered on this build.'
           />
@@ -116,7 +115,7 @@ export default function AdminFeatureFlags() {
           if (!open && !updateFlag.isPending) setPending(null);
         }}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               Turn {pending?.nextValue ? "on" : "off"} {pending?.key}?

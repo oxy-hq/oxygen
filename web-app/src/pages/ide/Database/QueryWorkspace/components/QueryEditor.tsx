@@ -1,5 +1,5 @@
+import { CodeIcon, PlayIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { get } from "lodash";
-import { Code, Play, Plus, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { toast } from "sonner";
@@ -7,7 +7,6 @@ import { format as formatSQL } from "sql-formatter";
 import CodeEditor from "@/components/Code/CodeEditor";
 import DatabaseSelector from "@/components/sql/DatabaseSelector";
 import ErrorAlert from "@/components/ui/ErrorAlert";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -216,7 +215,7 @@ export default function QueryEditor() {
             disabled={!activeTab || activeTab.isExecuting || !activeTab?.selectedDatabase}
             className='h-7 px-2'
           >
-            {activeTab?.isExecuting ? <Spinner /> : <Play className='h-4 w-4' />}
+            {activeTab?.isExecuting ? <Spinner /> : <PlayIcon className='h-4 w-4' />}
             <span>Run</span>
           </Button>
           <Button
@@ -226,7 +225,7 @@ export default function QueryEditor() {
             disabled={!activeTab}
             className='h-7 px-2'
           >
-            <Code className='h-4 w-4' />
+            <CodeIcon className='h-4 w-4' />
             <span>Format</span>
           </Button>
         </div>
@@ -245,9 +244,11 @@ export default function QueryEditor() {
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              "flex h-full shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-r px-3 py-1.5 text-sm",
+              "flex h-full shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-r px-3 py-1.5 text-md",
               "transition-colors hover:bg-muted/50",
-              activeTabId === tab.id ? "border-b-2 border-b-primary bg-background" : "bg-muted/30"
+              activeTabId === tab.id
+                ? "border-b-2 border-b-foreground bg-background"
+                : "bg-muted/30"
             )}
           >
             <span className={cn(tab.isDirty && "italic")}>
@@ -260,12 +261,12 @@ export default function QueryEditor() {
               className='h-4 w-4 hover:bg-muted/50'
               onClick={(e) => handleCloseTab(e, tab.id)}
             >
-              <X className='h-3 w-3' />
+              <XIcon className='h-3 w-3' />
             </Button>
           </div>
         ))}
         <Button variant='ghost' size='icon' className='mx-1 my-1 h-7 w-7' onClick={handleNewTab}>
-          <Plus className='h-4 w-4' />
+          <PlusIcon className='h-4 w-4' />
         </Button>
       </div>
 
@@ -291,8 +292,8 @@ export default function QueryEditor() {
           </ErrorBoundary>
         ) : (
           <div className='flex h-full flex-col items-center justify-center text-muted-foreground'>
-            <Code className='mb-4 h-12 w-12 opacity-30' />
-            <p className='text-sm'>No query open</p>
+            <CodeIcon className='mb-4 h-12 w-12 opacity-30' />
+            <p className='text-md'>No query open</p>
             <Button variant='link' size='sm' onClick={handleNewTab}>
               Create new query
             </Button>
@@ -301,7 +302,7 @@ export default function QueryEditor() {
       </div>
 
       <AlertDialog open={!!tabToClose} onOpenChange={(open) => !open && setTabToClose(null)}>
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
             <AlertDialogDescription>

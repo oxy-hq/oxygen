@@ -1,4 +1,4 @@
-import { Plus, TriangleAlert } from "lucide-react";
+import { PlusIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
 import { cannotCompileMessage, isPreviewNotFound } from "@/libs/utils/preview";
@@ -33,8 +33,8 @@ export default function PreviewRowNotice({ testId, notice, onCreate, isCreating 
   return (
     <TableRow data-testid={`${testId}-notice`}>
       <TableCell colSpan={6}>
-        <div role='alert' className='flex flex-wrap items-center gap-2 text-sm'>
-          <TriangleAlert className='size-4 shrink-0 text-destructive' aria-hidden />
+        <div role='alert' className='flex flex-wrap items-center gap-2 text-md'>
+          <WarningIcon className='size-4 shrink-0 text-destructive' aria-hidden />
           {notice.kind === "cannot_compile" ? (
             <span className='text-destructive'>{notice.message}</span>
           ) : (
@@ -48,7 +48,7 @@ export default function PreviewRowNotice({ testId, notice, onCreate, isCreating 
                 disabled={isCreating}
                 data-testid={`${testId}-create`}
               >
-                <Plus />
+                <PlusIcon />
                 {isCreating ? "Creating…" : "Create preview"}
               </Button>
             </>

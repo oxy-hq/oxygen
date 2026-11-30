@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import {
   AlertDialog,
@@ -42,7 +42,7 @@ export function ConfirmDeleteDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className='gap-6 sm:max-w-md'>
         <div className='flex flex-col items-center gap-3 text-center'>
-          <CircleAlert className='size-10 text-destructive' />
+          <WarningCircleIcon className='size-10 text-destructive' />
           <AlertDialogTitle className='text-center'>{title}</AlertDialogTitle>
           <AlertDialogDescription className='text-center'>{description}</AlertDialogDescription>
         </div>
@@ -68,7 +68,7 @@ export function ConfirmDeleteDialog({
             type='button'
             onClick={() => onOpenChange(false)}
             disabled={isPending}
-            className='text-muted-foreground text-sm hover:text-foreground disabled:opacity-50'
+            className='text-muted-foreground text-md hover:text-foreground disabled:opacity-50'
           >
             Cancel
           </button>

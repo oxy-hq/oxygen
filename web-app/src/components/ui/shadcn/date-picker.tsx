@@ -1,7 +1,7 @@
 "use client";
 
+import { CalendarIcon } from "@phosphor-icons/react";
 import { format } from "date-fns";
-import { Calendar as CalendarIcon } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { Button } from "./button";

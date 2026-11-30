@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -48,7 +48,11 @@ export function CopyButton({
       aria-label={label}
       data-testid={testId}
     >
-      {copied ? <Check className='size-3' aria-hidden /> : <Copy className='size-3' aria-hidden />}
+      {copied ? (
+        <CheckIcon className='size-3' aria-hidden />
+      ) : (
+        <CopyIcon className='size-3' aria-hidden />
+      )}
       {copied ? "Copied" : "Copy"}
     </Button>
   );

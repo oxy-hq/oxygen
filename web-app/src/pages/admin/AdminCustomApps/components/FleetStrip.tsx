@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminInfo } from "@/pages/admin/components/AdminInfo";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -37,13 +37,16 @@ export const FleetStrip = ({
     <div
       data-testid='apps-fleet-strip'
       className={cn(
-        "flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-1.5 text-xs",
+        "flex items-start gap-x-2 border-b px-4 py-1.5 text-xs sm:items-center",
         ADMIN_TONE.warn.bg,
         className
       )}
     >
-      <Info className={cn("size-3 shrink-0", ADMIN_TONE.warn.text)} aria-hidden />
-      <span className={cn("font-medium", ADMIN_TONE.warn.text)}>
+      <InfoIcon
+        className={cn("mt-0.5 size-3 shrink-0 sm:mt-0", ADMIN_TONE.warn.text)}
+        aria-hidden
+      />
+      <span className={cn("min-w-0 font-medium", ADMIN_TONE.warn.text)}>
         Observability capture is off — no app on this deployment is measured.
       </span>
       <AdminInfo side='bottom'>

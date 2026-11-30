@@ -56,7 +56,7 @@ const DeviceLoginApproval: React.FC<Props> = ({
         <DeviceCodeCheck code={userCode} onMatchedChange={setCodeMatches} disabled={pending} />
         {failed && (
           <p
-            className='text-center text-destructive text-sm'
+            className='text-center text-destructive text-md'
             role='alert'
             data-testid='cli-auth-error'
           >

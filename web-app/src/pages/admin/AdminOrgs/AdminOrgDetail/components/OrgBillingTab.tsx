@@ -1,4 +1,4 @@
-import { ExternalLink, Receipt } from "lucide-react";
+import { ArrowSquareOutIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -51,14 +51,14 @@ export const OrgBillingTab = ({ orgId }: { orgId: string }) => {
       <div className='space-y-4'>
         <AdminEmptyState
           size='inline'
-          icon={Receipt}
+          icon={ReceiptIcon}
           title='No subscription on file'
           description='This organization has no Stripe subscription, or billing details are unavailable.'
         />
         <Button asChild variant='outline' size='sm'>
           <Link to={ROUTES.ADMIN.BILLING_QUEUE}>
             Open Billing queue
-            <ExternalLink className='size-3.5' />
+            <ArrowSquareOutIcon className='size-3.5' />
           </Link>
         </Button>
       </div>
@@ -73,14 +73,14 @@ export const OrgBillingTab = ({ orgId }: { orgId: string }) => {
       <section className='space-y-4 border border-border/60 bg-card p-6'>
         <div className='flex items-center justify-between'>
           <div className='flex items-center gap-3'>
-            <h3 className='font-semibold text-sm'>Subscription</h3>
+            <h3 className='font-semibold text-md'>Subscription</h3>
             <AdminStatusPill tone={tone} label={sub.status.replace(/_/g, " ")} />
             {sub.livemode ? null : <AdminStatusPill tone='warn' label='test mode' />}
           </div>
           <Button asChild variant='outline' size='sm'>
             <Link to={ROUTES.ADMIN.BILLING_QUEUE}>
               Manage
-              <ExternalLink className='size-3.5' />
+              <ArrowSquareOutIcon className='size-3.5' />
             </Link>
           </Button>
         </div>
@@ -144,7 +144,7 @@ export const OrgBillingTab = ({ orgId }: { orgId: string }) => {
               <Button asChild variant='ghost' size='sm' className='h-7'>
                 <a href={sub.latest_invoice.hosted_invoice_url} target='_blank' rel='noreferrer'>
                   View
-                  <ExternalLink className='size-3.5' />
+                  <ArrowSquareOutIcon className='size-3.5' />
                 </a>
               </Button>
             ) : null}

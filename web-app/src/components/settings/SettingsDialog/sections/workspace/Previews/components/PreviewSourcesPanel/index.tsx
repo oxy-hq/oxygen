@@ -20,7 +20,7 @@ export default function PreviewSourcesPanel({ workspaceId }: { workspaceId: stri
   return (
     <div className='flex flex-col gap-2' data-testid='preview-sources-panel'>
       <div className='flex items-center justify-between'>
-        <h3 className='font-medium text-sm'>Sandbox sources</h3>
+        <h3 className='font-medium text-md'>Sandbox sources</h3>
         {!adding && (
           <Button
             variant='outline'

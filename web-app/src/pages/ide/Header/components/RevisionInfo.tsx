@@ -1,5 +1,5 @@
+import { GitBranchIcon, GitCommitIcon } from "@phosphor-icons/react";
 import { formatDistanceToNowStrict } from "date-fns";
-import { GitBranch, GitCommitHorizontal } from "lucide-react";
 import useServedRevision, { isNothingCompiled } from "@/hooks/api/revisionFiles/useServedRevision";
 import type { ServedRevision } from "@/services/api/revisionFiles";
 import { githubCommitUrl } from "../githubRepoUrl";
@@ -63,12 +63,12 @@ function RevisionFacts({
     >
       {revision.branch && (
         <span className='flex min-w-0 items-center gap-1'>
-          <GitBranch className='size-3 shrink-0' aria-hidden />
+          <GitBranchIcon className='size-3 shrink-0' aria-hidden />
           <span className='truncate font-mono text-foreground'>{revision.branch}</span>
         </span>
       )}
       <span className='flex items-center gap-1'>
-        <GitCommitHorizontal className='size-3 shrink-0' aria-hidden />
+        <GitCommitIcon className='size-3 shrink-0' aria-hidden />
         {!isCommitSha(revision.git_sha) ? (
           <span>local files, no commit</span>
         ) : commitUrl ? (

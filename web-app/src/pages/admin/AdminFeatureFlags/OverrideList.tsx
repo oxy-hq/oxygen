@@ -1,6 +1,5 @@
-import { Trash2 } from "lucide-react";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/shadcn/select";
@@ -26,7 +25,7 @@ function VariantSelect({
       <SelectTrigger size='sm' className='w-32 text-xs' data-testid={testId}>
         <span className='truncate font-mono'>{value}</span>
       </SelectTrigger>
-      <SelectContent className={DESIGN_REFERENCE}>
+      <SelectContent>
         {options.map((v) => (
           <SelectItem key={v} value={v} className='font-mono text-xs'>
             {v}
@@ -95,7 +94,7 @@ export function OverrideList({
             data-testid={`feature-flag-${kind}-remove-${id}`}
             onClick={() => remove(id)}
           >
-            <Trash2 className='size-3.5' />
+            <TrashIcon className='size-3.5' />
           </Button>
         </div>
       ))}

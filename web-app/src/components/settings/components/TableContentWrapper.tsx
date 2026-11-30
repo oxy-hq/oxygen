@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import type React from "react";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { Button } from "@/components/ui/shadcn/button";
@@ -58,7 +58,7 @@ const TableContentWrapper: React.FC<React.PropsWithChildren<Props>> = ({
           actions={
             onRetry && (
               <Button onClick={onRetry} variant='outline' size='sm'>
-                <RefreshCw />
+                <ArrowsClockwiseIcon />
                 Try Again
               </Button>
             )
@@ -73,7 +73,7 @@ const TableContentWrapper: React.FC<React.PropsWithChildren<Props>> = ({
       <TableRowWrapper colSpan={colSpan}>
         <h3 className='font-medium text-foreground text-lg'>{noFoundTitle}</h3>
         {noFoundDescription && (
-          <p className='max-w-md text-muted-foreground text-sm'>{noFoundDescription}</p>
+          <p className='max-w-md text-muted-foreground text-md'>{noFoundDescription}</p>
         )}
       </TableRowWrapper>
     );

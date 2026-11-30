@@ -1,7 +1,6 @@
-import { HeartPulse, Inbox, Radar, Settings2 } from "lucide-react";
+import { HeartbeatIcon, SlidersHorizontalIcon, TargetIcon, TrayIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,9 +36,9 @@ const CoordinatorTab: React.FC<{ tab: TabDef; active: boolean }> = ({ tab, activ
     to={tab.to}
     data-testid={tab.testId}
     className={cn(
-      "relative -mb-px border-b-2 px-1 py-2.5 font-medium text-sm transition-colors",
+      "relative -mb-px border-b-2 px-1 py-2.5 font-medium text-md transition-colors",
       active
-        ? "border-primary text-foreground"
+        ? "border-foreground text-foreground"
         : "border-transparent text-muted-foreground hover:text-foreground"
     )}
   >
@@ -77,8 +76,8 @@ const CoordinatorLayout: React.FC = () => {
     <div className='flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background'>
       <header className='flex shrink-0 items-center gap-6 border-border border-b px-4'>
         <div className='flex items-center gap-2 py-2.5'>
-          <Radar className='h-4 w-4 text-primary' />
-          <span className='font-semibold text-sm'>Orchestrator</span>
+          <TargetIcon className='h-4 w-4 text-foreground' />
+          <span className='font-semibold text-md'>Orchestrator</span>
         </div>
         <nav className='flex items-center gap-5'>
           {tabs.map((tab) => (
@@ -94,21 +93,21 @@ const CoordinatorLayout: React.FC = () => {
                 "hover:bg-muted hover:text-foreground"
               )}
             >
-              <Settings2 className='h-3.5 w-3.5' />
+              <SlidersHorizontalIcon className='h-3.5 w-3.5' />
               System
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className={DESIGN_REFERENCE}>
+            <DropdownMenuContent align='end'>
               <DropdownMenuLabel>Operator internals</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link to={coord.RECOVERY}>
-                  <HeartPulse className='h-4 w-4' />
+                  <HeartbeatIcon className='h-4 w-4' />
                   Recovery &amp; reliability
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to={coord.QUEUE}>
-                  <Inbox className='h-4 w-4' />
+                  <TrayIcon className='h-4 w-4' />
                   Queue health
                 </Link>
               </DropdownMenuItem>

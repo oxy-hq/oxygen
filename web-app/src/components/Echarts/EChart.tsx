@@ -1,11 +1,12 @@
-import type { ECElementEvent, EChartsOption } from "echarts";
+import type { ECElementEvent, ECharts, EChartsOption } from "echarts";
 import { getInstanceByDom, init } from "echarts";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { useResizeDetector } from "react-resize-detector";
-import theme from "@/components/Echarts/theme.json";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { cn } from "@/libs/shadcn/utils";
+import useTheme from "@/stores/useTheme";
+import { systemEchartsTheme } from "./systemTheme";
 
 /**
  * Map of ECharts event name → handler. Pass a memoized object (useMemo /
@@ -35,6 +36,8 @@ interface EChartProps {
  */
 function EChartInner({ option, height = 220, className, onEvents, loading }: EChartProps) {
   const chartRef = useRef<HTMLDivElement>(null);
+  // The instance, in state so every effect below runs again on a new one.
+  const [chart, setChart] = useState<ECharts | null>(null);
 
   const onResize = useCallback(() => {
     if (chartRef.current) {
@@ -44,28 +47,28 @@ function EChartInner({ option, height = 220, className, onEvents, loading }: ECh
 
   useResizeDetector({ targetRef: chartRef, onResize });
 
-  // Init once; dispose on unmount.
+  // Made in the page's current mode and made again when it changes (a canvas cannot follow
+  // `var()`, so `systemEchartsTheme` reads the tokens once per mode); disposed on unmount.
+  const mode = useTheme((s) => s.theme);
   useEffect(() => {
     if (!chartRef.current) return;
-    const chart = init(chartRef.current, theme);
+    const made = init(chartRef.current, systemEchartsTheme(mode));
+    setChart(made);
     return () => {
-      chart.dispose();
+      made.dispose();
+      setChart(null);
     };
-  }, []);
+  }, [mode]);
 
-  // Push option whenever it changes.
+  // Push option whenever it, or the instance, changes.
   useEffect(() => {
-    if (!chartRef.current) return;
-    const chart = getInstanceByDom(chartRef.current);
     chart?.setOption(option, true);
     chart?.resize();
-  }, [option]);
+  }, [chart, option]);
 
   // (Re)bind event handlers.
   useEffect(() => {
-    if (!chartRef.current || !onEvents) return;
-    const chart = getInstanceByDom(chartRef.current);
-    if (!chart) return;
+    if (!chart || !onEvents) return;
     const entries = Object.entries(onEvents);
     // ECharts' `on`/`off` type the handler as `(...args: unknown[]) => …`; our
     // handlers take the concrete event param, so bridge the two here.
@@ -78,15 +81,13 @@ function EChartInner({ option, height = 220, className, onEvents, loading }: ECh
         chart.off(name, handler as RawHandler);
       }
     };
-  }, [onEvents]);
+  }, [chart, onEvents]);
 
   // Loading spinner.
   useEffect(() => {
-    if (!chartRef.current) return;
-    const chart = getInstanceByDom(chartRef.current);
     if (loading) chart?.showLoading();
     else chart?.hideLoading();
-  }, [loading]);
+  }, [chart, loading]);
 
   return <div ref={chartRef} className={cn("w-full", className)} style={{ height }} />;
 }

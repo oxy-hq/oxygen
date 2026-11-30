@@ -1,4 +1,4 @@
-import { Calendar as CalendarIcon, Clock2Icon } from "lucide-react";
+import { CalendarIcon, ClockIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Calendar } from "@/components/ui/shadcn/calendar";
@@ -149,7 +149,7 @@ const DateValueInput = ({
                   className='appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none'
                 />
                 <InputGroupAddon>
-                  <Clock2Icon className='text-muted-foreground' />
+                  <ClockIcon className='text-muted-foreground' />
                 </InputGroupAddon>
               </InputGroup>
             </div>

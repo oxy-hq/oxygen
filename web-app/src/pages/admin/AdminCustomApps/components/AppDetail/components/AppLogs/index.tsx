@@ -26,7 +26,7 @@ export const AppLogs = ({ orgSlug, appSlug }: { orgSlug: string; appSlug: string
   return (
     <div className='space-y-4 p-4 pt-0' data-testid='admin-app-logs'>
       <div className='flex items-center gap-2'>
-        <span className='text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+        <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           Window
         </span>
         <ToggleGroup
@@ -54,11 +54,11 @@ export const AppLogs = ({ orgSlug, appSlug }: { orgSlug: string; appSlug: string
       {/* Function output first: it is what a page about a failing function
           sends an operator here to read. */}
       <section className='space-y-2'>
-        <h3 className='font-semibold text-sm'>Function output</h3>
+        <h3 className='font-semibold text-md'>Function output</h3>
         <FunctionLogs orgSlug={orgSlug} appSlug={appSlug} hours={hours} />
       </section>
       <section className='space-y-2'>
-        <h3 className='font-semibold text-sm'>Client errors</h3>
+        <h3 className='font-semibold text-md'>Client errors</h3>
         <ClientErrors orgSlug={orgSlug} appSlug={appSlug} hours={hours} />
       </section>
     </div>

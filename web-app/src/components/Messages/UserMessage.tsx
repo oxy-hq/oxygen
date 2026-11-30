@@ -7,7 +7,7 @@ interface UserMessageProps {
 
 function MentionChip({ label }: { label: string }) {
   return (
-    <span className='inline-flex items-center rounded-md bg-vis-orange/15 px-1.5 py-0.5 font-medium text-vis-orange text-xs'>
+    <span className='inline-flex items-center rounded-md bg-status-neutral-bg px-1.5 py-0.5 font-medium text-foreground text-xs'>
       @{label}
     </span>
   );
@@ -27,7 +27,7 @@ function renderWithMentions(content: string) {
 const UserMessage: React.FC<UserMessageProps> = ({ content }) => {
   return (
     <div
-      className='inline-block max-w-[80%] rounded-2xl bg-muted px-4 py-2.5 text-foreground text-sm'
+      className='inline-block max-w-[80%] rounded-2xl bg-muted px-4 py-2.5 text-foreground text-md'
       data-testid='user-message-text'
     >
       {renderWithMentions(content)}

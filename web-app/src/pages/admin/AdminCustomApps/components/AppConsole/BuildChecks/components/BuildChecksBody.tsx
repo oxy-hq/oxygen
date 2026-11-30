@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import type { useBuildChecks } from "@/hooks/api/customApps/useBuildChecks";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
@@ -59,7 +59,7 @@ export const BuildChecksBody = ({
               className={cn("flex items-center gap-1.5 text-xs", ADMIN_TONE.danger.text)}
               data-testid='build-checks-stalled'
             >
-              <TriangleAlert className='size-3.5 shrink-0' aria-hidden />
+              <WarningIcon className='size-3.5 shrink-0' aria-hidden />
               {stalled}
             </p>
           )}

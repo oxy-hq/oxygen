@@ -1,4 +1,4 @@
-import { Loader2, Radio } from "lucide-react";
+import { BroadcastIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { CameraService } from "@/services/api";
@@ -65,7 +65,7 @@ const ClipPlayer: React.FC<{
     // Surface that as a calm "no footage here" rather than an error
     // banner, and give the operator a one-click exit.
     return (
-      <div className='flex aspect-video w-full flex-col items-center justify-center gap-3 bg-black p-4 text-center text-muted-foreground text-sm'>
+      <div className='flex aspect-video w-full flex-col items-center justify-center gap-3 bg-black p-4 text-center text-muted-foreground text-md'>
         <p className='max-w-md'>{error}</p>
         {onGoLive && (
           <button
@@ -73,7 +73,7 @@ const ClipPlayer: React.FC<{
             onClick={onGoLive}
             className='inline-flex items-center gap-1 border border-border bg-card px-3 py-1 text-foreground text-xs hover:bg-muted'
           >
-            <Radio className='h-3 w-3' /> Back to Live
+            <BroadcastIcon className='h-3 w-3' /> Back to Live
           </button>
         )}
       </div>
@@ -83,7 +83,7 @@ const ClipPlayer: React.FC<{
   if (!blobUrl) {
     return (
       <div className='flex aspect-video w-full items-center justify-center bg-black text-muted-foreground'>
-        <Loader2 className='h-6 w-6 animate-spin' />
+        <CircleNotchIcon className='h-6 w-6 animate-spin' />
       </div>
     );
   }

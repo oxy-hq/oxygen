@@ -105,7 +105,7 @@ function NewPositionForm({ orgId, onDone }: { orgId: string; onDone: () => void 
             : "Held across the whole organization, like an area manager."}
         </p>
       </div>
-      {error && <p className='text-destructive text-sm'>{error}</p>}
+      {error && <p className='text-destructive text-md'>{error}</p>}
       <div className='flex justify-end gap-2'>
         <Button type='button' variant='outline' size='sm' onClick={onDone}>
           Cancel

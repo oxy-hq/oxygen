@@ -1,4 +1,4 @@
-import { DatabaseZap, Table2 } from "lucide-react";
+import { DatabaseIcon, TableIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useAppDataTables } from "@/hooks/api/customApps/useAppData";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
@@ -40,7 +40,7 @@ const Loaded = ({
     const copy = absentCopy(data.store, environmentScope(environment).label);
     return (
       <AdminEmptyState
-        icon={DatabaseZap}
+        icon={DatabaseIcon}
         title={copy.title}
         description={copy.description}
         className='py-8'
@@ -52,7 +52,7 @@ const Loaded = ({
   if (data.tables.length === 0) {
     return (
       <AdminEmptyState
-        icon={Table2}
+        icon={TableIcon}
         title={`The schema ${data.store.schema} has no tables yet.`}
         description='The app has a store here but its migrations have created nothing in it.'
         className='py-8'

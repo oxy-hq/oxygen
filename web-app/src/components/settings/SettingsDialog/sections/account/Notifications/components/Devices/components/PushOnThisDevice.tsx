@@ -48,7 +48,7 @@ export function PushOnThisDevice() {
   return (
     <div className='flex items-center justify-between gap-4 px-4 py-3'>
       <div className='flex min-w-0 flex-col gap-0.5'>
-        <span className='font-medium text-sm'>Push on this device</span>
+        <span className='font-medium text-md'>Push on this device</span>
         {hint}
       </div>
       {action}

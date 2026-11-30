@@ -1,37 +1,36 @@
 import {
-  AlignLeft,
-  BadgeCheck,
-  BarChart2,
-  BookOpen,
-  Brain,
-  Bug,
-  Check,
-  ChevronRight,
-  Database,
-  FilePen,
-  FileText,
-  FlaskConical,
-  FolderPlus,
-  FolderSearch,
-  GitBranch,
-  GitMerge,
-  Hammer,
-  Info,
-  Layers,
-  Loader2,
-  MessageSquare,
-  Network,
-  ScanSearch,
-  Search,
-  ShieldCheck,
-  Sprout,
-  Table2,
-  TextSearch,
-  Trash2,
-  Wrench,
-  X,
-  Zap
-} from "lucide-react";
+  BookOpenIcon,
+  BrainIcon,
+  BugIcon,
+  CaretRightIcon,
+  ChartBarIcon,
+  ChatCenteredIcon,
+  CheckIcon,
+  CircleNotchIcon,
+  DatabaseIcon,
+  FileSearchIcon,
+  FileTextIcon,
+  FlaskIcon,
+  FolderPlusIcon,
+  GitBranchIcon,
+  GitMergeIcon,
+  HammerIcon,
+  InfoIcon,
+  LightningIcon,
+  MagnifyingGlassIcon,
+  NetworkIcon,
+  NotePencilIcon,
+  PlantIcon,
+  ScanIcon,
+  SealCheckIcon,
+  ShieldCheckIcon,
+  StackIcon,
+  TableIcon,
+  TextAlignLeftIcon,
+  TrashIcon,
+  WrenchIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import type {
@@ -51,6 +50,11 @@ import { VERIFIED_SQL_FILE_TOOLTIP, VERIFIED_TOOLTIP } from "../constants";
 import AutomationDelegationCard from "./AutomationDelegationCard";
 import BuilderDelegationCard from "./BuilderDelegationCard";
 
+/** A step still running: the info ink's spinner beside its label. */
+const StreamingMark = () => (
+  <CircleNotchIcon className='size-3 shrink-0 animate-spin text-status-info' aria-hidden />
+);
+
 // ── LLM Usage Tooltip ────────────────────────────────────────────────────────
 
 function formatTokens(n: number): string {
@@ -64,7 +68,7 @@ function formatMs(ms: number): string {
 function LlmUsageTooltip({ usage }: { usage: StepLlmUsage }) {
   const llmInferenceMs = Math.max(0, usage.durationMs - usage.toolDurationMs);
   return (
-    <div className='flex flex-col gap-1 font-mono text-[10px] leading-relaxed'>
+    <div className='flex flex-col gap-1 font-mono text-2xs leading-relaxed'>
       {usage.model && (
         <div className='flex justify-between gap-4'>
           <span className='text-muted-foreground'>Model</span>
@@ -137,10 +141,10 @@ function stepColors(label: string): Colors {
 // ── Artifact pill ────────────────────────────────────────────────────────────
 
 const PILL_CLASS =
-  "flex shrink-0 items-center gap-1 rounded bg-muted-foreground/10 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted-foreground/20 hover:text-foreground max-w-[120px]";
+  "flex shrink-0 items-center gap-1 rounded bg-muted-foreground/10 px-1.5 py-0.5 font-mono text-2xs text-muted-foreground transition-colors hover:bg-muted-foreground/20 hover:text-foreground max-w-[120px]";
 
 const VERIFIED_PILL_CLASS =
-  "flex shrink-0 items-center gap-1 rounded bg-muted-foreground/10 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted-foreground/20 hover:text-foreground max-w-[140px]";
+  "flex shrink-0 items-center gap-1 rounded bg-muted-foreground/10 px-1.5 py-0.5 font-mono text-2xs text-muted-foreground transition-colors hover:bg-muted-foreground/20 hover:text-foreground max-w-[140px]";
 
 interface ArtifactPillProps {
   icon: React.ElementType;
@@ -175,16 +179,14 @@ const ArtifactPill = ({
       onClick={onClick}
       className={cn(
         verified ? VERIFIED_PILL_CLASS : PILL_CLASS,
-        variant === "builder" && "text-oxy-blue-600 hover:text-oxy-blue-700",
-        pressed && "bg-primary/10 text-primary hover:text-primary"
+        variant === "builder" && "text-link hover:text-foreground",
+        pressed && "bg-row-selected font-medium text-foreground hover:text-foreground"
       )}
     >
       <Icon className='h-3 w-3 shrink-0' />
       <span className='truncate'>{label}</span>
-      {verified && (
-        <BadgeCheck className='h-3.5 w-3.5 shrink-0 text-oxy-blue-600 dark:text-oxy-blue-500' />
-      )}
-      {isPreagg && <Zap className='h-3 w-3 shrink-0 text-primary' />}
+      {verified && <SealCheckIcon className='h-3.5 w-3.5 shrink-0 text-status-info' />}
+      {isPreagg && <LightningIcon className='h-3 w-3 shrink-0 text-status-info' />}
     </button>
   );
   if (!verified && !isPreagg) return pill;
@@ -219,11 +221,11 @@ const ThinkingChild = ({ item, border }: { item: ThinkingItem; border: string })
         onClick={() => setExpanded((v) => !v)}
         className='flex w-full items-center gap-1.5 py-0.5 text-left'
       >
-        <Brain className='h-3 w-3 shrink-0 text-muted-foreground' />
+        <BrainIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
         <span className='flex-1 truncate text-muted-foreground text-xs'>{preview}</span>
-        {item.isStreaming && <Loader2 className='h-3 w-3 shrink-0 animate-spin text-primary' />}
-        {!item.isStreaming && <Check className='h-3 w-3 shrink-0 text-primary/60' />}
-        <ChevronRight
+        {item.isStreaming && <StreamingMark />}
+        {!item.isStreaming && <CheckIcon className='h-3 w-3 shrink-0 text-status-success' />}
+        <CaretRightIcon
           className={cn(
             "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
             expanded && "rotate-90"
@@ -297,14 +299,14 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
     // ── React runs ────────────────────────────────────────────────────────────
     case "search": {
       const pattern = typeof input?.pattern === "string" ? input.pattern : "…";
-      return { Icon: Search, label: "Search", preview: trunc(pattern) };
+      return { Icon: MagnifyingGlassIcon, label: "Search", preview: trunc(pattern) };
     }
     case "read": {
       const path = typeof input?.path === "string" ? input.path : "…";
-      return { Icon: FileText, label: "Read", preview: trunc(path) };
+      return { Icon: FileTextIcon, label: "Read", preview: trunc(path) };
     }
     case "query":
-      return { Icon: Database, label: "Query", preview: trunc(queryPreview(input)) };
+      return { Icon: DatabaseIcon, label: "Query", preview: trunc(queryPreview(input)) };
 
     // ── Ask user ──────────────────────────────────────────────────────────────
     case "ask_user": {
@@ -314,31 +316,31 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const answer = typeof output?.answer === "string" ? output.answer : null;
       const preview = answer ? `${trunc(prompt, 30)} → ${trunc(answer, 30)}` : trunc(prompt);
-      return { Icon: MessageSquare, label: "Ask User", preview };
+      return { Icon: ChatCenteredIcon, label: "Ask User", preview };
     }
 
     // ── Clarifying ────────────────────────────────────────────────────────────
     case "search_catalog": {
       const queries = Array.isArray(input?.queries) ? (input.queries as string[]) : [];
       const preview = queries.length ? queries.join(", ") : "Search catalog";
-      return { Icon: Search, label: "Search Catalog", preview: trunc(preview) };
+      return { Icon: MagnifyingGlassIcon, label: "Search Catalog", preview: trunc(preview) };
     }
     case "get_metric_definition": {
       const metric = typeof input?.metric === "string" ? input.metric : "—";
-      return { Icon: Layers, label: "Metric Definition", preview: metric };
+      return { Icon: StackIcon, label: "Metric Definition", preview: metric };
     }
     // Match the legacy tool name too so runs persisted before the rename render.
     case "search_automations":
     case "search_procedures": {
       const query = typeof input?.query === "string" ? input.query : "Search automations";
-      return { Icon: Search, label: "Search Automations", preview: trunc(query) };
+      return { Icon: MagnifyingGlassIcon, label: "Search Automations", preview: trunc(query) };
     }
 
     // ── Specifying ────────────────────────────────────────────────────────────
     case "get_join_path": {
       const from = typeof input?.from_entity === "string" ? input.from_entity : "?";
       const to = typeof input?.to_entity === "string" ? input.to_entity : "?";
-      return { Icon: GitMerge, label: "Join Path", preview: `${from} → ${to}` };
+      return { Icon: GitMergeIcon, label: "Join Path", preview: `${from} → ${to}` };
     }
     case "sample_columns": {
       const cols = Array.isArray(input?.columns) ? input.columns : [];
@@ -349,7 +351,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
           return `${t}.${col}`;
         })
         .join(", ");
-      return { Icon: Table2, label: "Sample Columns", preview: trunc(preview || "?") };
+      return { Icon: TableIcon, label: "Sample Columns", preview: trunc(preview || "?") };
     }
 
     // ── Clarifying (semantic shortcut) ───────────────────────────────────────
@@ -357,7 +359,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const measures = Array.isArray(input?.measures) ? (input.measures as string[]) : [];
       const dims = Array.isArray(input?.dimensions) ? (input.dimensions as string[]) : [];
       const preview = [...measures, ...dims].slice(0, 3).join(", ") || "Semantic query";
-      return { Icon: GitMerge, label: "Semantic Query", preview: trunc(preview) };
+      return { Icon: GitMergeIcon, label: "Semantic Query", preview: trunc(preview) };
     }
 
     // ── Specifying (semantic compile) ─────────────────────────────────────────
@@ -369,13 +371,13 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
         : typeof output?.error === "string"
           ? output.error
           : "Compile failed";
-      return { Icon: GitBranch, label: "Compile Semantic Query", preview: trunc(preview) };
+      return { Icon: GitBranchIcon, label: "Compile Semantic Query", preview: trunc(preview) };
     }
 
     // ── Solving ───────────────────────────────────────────────────────────────
     case "execute_preview": {
       const sql = typeof input?.sql === "string" ? (input.sql.trim().split("\n")[0] ?? "") : "";
-      return { Icon: Database, label: "Preview Query", preview: trunc(sql) };
+      return { Icon: DatabaseIcon, label: "Preview Query", preview: trunc(sql) };
     }
 
     // ── Interpreting ──────────────────────────────────────────────────────────
@@ -383,7 +385,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const chartType = typeof input?.chart_type === "string" ? input.chart_type : "chart";
       const title = typeof input?.title === "string" ? input.title : null;
       const preview = title ? `${title} · ${chartType}` : chartType;
-      return { Icon: BarChart2, label: "Render Chart", preview: trunc(preview) };
+      return { Icon: ChartBarIcon, label: "Render Chart", preview: trunc(preview) };
     }
 
     // ── Builder tools ──────────────────────────────────────────────────────────
@@ -400,7 +402,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const preview = status
         ? `${action} ${trunc(filePath, 30)} · ${status}`
         : `${action} ${trunc(filePath, 40)}`;
-      return { Icon: FilePen, label: "Propose Change", preview };
+      return { Icon: NotePencilIcon, label: "Propose Change", preview };
     }
 
     case "write_file": {
@@ -410,7 +412,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
           : typeof input?.path === "string"
             ? input.path
             : "?";
-      return { Icon: FilePen, label: "Write File", preview: trunc(filePath) };
+      return { Icon: NotePencilIcon, label: "Write File", preview: trunc(filePath) };
     }
 
     case "edit_file": {
@@ -420,7 +422,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
           : typeof input?.path === "string"
             ? input.path
             : "?";
-      return { Icon: FilePen, label: "Edit File", preview: trunc(filePath) };
+      return { Icon: NotePencilIcon, label: "Edit File", preview: trunc(filePath) };
     }
 
     case "delete_file": {
@@ -430,7 +432,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
           : typeof input?.path === "string"
             ? input.path
             : "?";
-      return { Icon: Trash2, label: "Delete File", preview: trunc(filePath) };
+      return { Icon: TrashIcon, label: "Delete File", preview: trunc(filePath) };
     }
 
     case "read_file": {
@@ -444,7 +446,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const totalLines = typeof output?.total_lines === "number" ? output.total_lines : null;
       const preview =
         totalLines !== null ? `${trunc(filePath, 35)} · ${totalLines} lines` : trunc(filePath);
-      return { Icon: FileText, label: "Read File", preview };
+      return { Icon: FileTextIcon, label: "Read File", preview };
     }
 
     case "search_files": {
@@ -457,12 +459,12 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
             ? output.files.length
             : null;
       const preview = count !== null ? `${trunc(pattern, 35)} · ${count} files` : trunc(pattern);
-      return { Icon: FolderSearch, label: "Search Files", preview };
+      return { Icon: FileSearchIcon, label: "Search Files", preview };
     }
 
     case "lookup_schema": {
       const objectName = typeof input?.object_name === "string" ? input.object_name : "?";
-      return { Icon: BookOpen, label: "Lookup Schema", preview: trunc(objectName) };
+      return { Icon: BookOpenIcon, label: "Lookup Schema", preview: trunc(objectName) };
     }
 
     case "run_tests": {
@@ -471,7 +473,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const testsRun = typeof output?.tests_run === "number" ? output.tests_run : null;
       const preview = testsRun !== null ? `${scope} · ${testsRun} run` : scope;
-      return { Icon: FlaskConical, label: "Run Tests", preview };
+      return { Icon: FlaskIcon, label: "Run Tests", preview };
     }
 
     case "validate_project": {
@@ -494,7 +496,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
               : "Errors found"
           : null;
       const preview = status ? `${scope} · ${status}` : scope;
-      return { Icon: ShieldCheck, label: "Validate Project", preview };
+      return { Icon: ShieldCheckIcon, label: "Validate Project", preview };
     }
 
     case "search_text": {
@@ -508,7 +510,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
         count !== null
           ? `${trunc(pattern, 30)}${scope} · ${count}${truncated ? "+" : ""} matches`
           : `${trunc(pattern, 40)}${scope}`;
-      return { Icon: TextSearch, label: "Search Text", preview };
+      return { Icon: MagnifyingGlassIcon, label: "Search Text", preview };
     }
 
     case "execute_sql": {
@@ -516,7 +518,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const rowCount = typeof output?.row_count === "number" ? output.row_count : null;
       const parts = [db ?? "SQL", rowCount !== null ? `${rowCount} rows` : null].filter(Boolean);
-      return { Icon: Database, label: "Execute SQL", preview: trunc(parts.join(" · ")) };
+      return { Icon: DatabaseIcon, label: "Execute SQL", preview: trunc(parts.join(" · ")) };
     }
 
     // ── Airform / dbt tools ───────────────────────────────────────────────────
@@ -529,7 +531,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
         passed !== null || failed !== null
           ? `${project} · ${passed ?? 0} pass · ${failed ?? 0} fail`
           : project;
-      return { Icon: FlaskConical, label: "Test dbt Models", preview: trunc(preview) };
+      return { Icon: FlaskIcon, label: "Test dbt Models", preview: trunc(preview) };
     }
 
     case "list_dbt_nodes": {
@@ -537,7 +539,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const count = typeof output?.count === "number" ? output.count : null;
       const preview = count !== null ? `${project} · ${count} nodes` : project;
-      return { Icon: Layers, label: "List dbt Nodes", preview: trunc(preview) };
+      return { Icon: StackIcon, label: "List dbt Nodes", preview: trunc(preview) };
     }
 
     case "get_dbt_lineage": {
@@ -545,7 +547,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const nodeCount = Array.isArray(output?.nodes) ? output.nodes.length : null;
       const preview = nodeCount !== null ? `${project} · ${nodeCount} nodes` : project;
-      return { Icon: GitBranch, label: "dbt Lineage", preview: trunc(preview) };
+      return { Icon: GitBranchIcon, label: "dbt Lineage", preview: trunc(preview) };
     }
 
     case "compile_dbt_model": {
@@ -558,7 +560,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
         : compiled !== null
           ? `${project} · ${compiled} models`
           : project;
-      return { Icon: GitBranch, label: "Compile dbt Model", preview: trunc(preview) };
+      return { Icon: GitBranchIcon, label: "Compile dbt Model", preview: trunc(preview) };
     }
 
     case "run_dbt_models": {
@@ -578,7 +580,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
           : selector
             ? `${project} · ${selector}`
             : project;
-      return { Icon: Database, label: "Run dbt Models", preview: trunc(preview) };
+      return { Icon: DatabaseIcon, label: "Run dbt Models", preview: trunc(preview) };
     }
 
     case "analyze_dbt_project": {
@@ -587,7 +589,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const modelsAnalyzed =
         typeof output?.models_analyzed === "number" ? output.models_analyzed : null;
       const preview = modelsAnalyzed !== null ? `${project} · ${modelsAnalyzed} models` : project;
-      return { Icon: ScanSearch, label: "Analyze dbt Project", preview: trunc(preview) };
+      return { Icon: ScanIcon, label: "Analyze dbt Project", preview: trunc(preview) };
     }
 
     case "get_dbt_column_lineage": {
@@ -595,7 +597,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const edgeCount = Array.isArray(output?.edges) ? output.edges.length : null;
       const preview = edgeCount !== null ? `${project} · ${edgeCount} edges` : project;
-      return { Icon: Network, label: "Column Lineage", preview: trunc(preview) };
+      return { Icon: NetworkIcon, label: "Column Lineage", preview: trunc(preview) };
     }
 
     case "parse_dbt_project": {
@@ -603,7 +605,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const modelCount = typeof output?.models === "number" ? output.models : null;
       const preview = modelCount !== null ? `${project} · ${modelCount} models` : project;
-      return { Icon: GitBranch, label: "Parse dbt Project", preview: trunc(preview) };
+      return { Icon: GitBranchIcon, label: "Parse dbt Project", preview: trunc(preview) };
     }
 
     case "seed_dbt_project": {
@@ -611,7 +613,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const seedsLoaded = typeof output?.seeds_loaded === "number" ? output.seeds_loaded : null;
       const preview = seedsLoaded !== null ? `${project} · ${seedsLoaded} seeds` : project;
-      return { Icon: Sprout, label: "Seed dbt Project", preview: trunc(preview) };
+      return { Icon: PlantIcon, label: "Seed dbt Project", preview: trunc(preview) };
     }
 
     case "debug_dbt_project": {
@@ -628,7 +630,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
               : "Issues found"
           : null;
       const preview = status ? `${project} · ${status}` : project;
-      return { Icon: Bug, label: "Debug dbt Project", preview: trunc(preview) };
+      return { Icon: BugIcon, label: "Debug dbt Project", preview: trunc(preview) };
     }
 
     case "clean_dbt_project": {
@@ -636,7 +638,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const cleaned = Array.isArray(output?.cleaned) ? output.cleaned.length : null;
       const preview = cleaned !== null ? `${project} · ${cleaned} removed` : project;
-      return { Icon: Trash2, label: "Clean dbt Project", preview: trunc(preview) };
+      return { Icon: TrashIcon, label: "Clean dbt Project", preview: trunc(preview) };
     }
 
     case "docs_generate_dbt": {
@@ -644,7 +646,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const nodes = typeof output?.nodes === "number" ? output.nodes : null;
       const preview = nodes !== null ? `${project} · ${nodes} nodes` : project;
-      return { Icon: BookOpen, label: "Generate dbt Docs", preview: trunc(preview) };
+      return { Icon: BookOpenIcon, label: "Generate dbt Docs", preview: trunc(preview) };
     }
 
     case "format_dbt_sql": {
@@ -654,7 +656,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const changed = typeof output?.files_changed === "number" ? output.files_changed : null;
       const mode = isCheck ? "check" : "format";
       const preview = changed !== null ? `${project} · ${changed} changed` : `${project} · ${mode}`;
-      return { Icon: AlignLeft, label: "Format dbt SQL", preview: trunc(preview) };
+      return { Icon: TextAlignLeftIcon, label: "Format dbt SQL", preview: trunc(preview) };
     }
 
     case "manage_directory": {
@@ -673,7 +675,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       } else {
         preview = `${operation} · ${path}`;
       }
-      return { Icon: FolderPlus, label: "Manage Directory", preview: trunc(preview) };
+      return { Icon: FolderPlusIcon, label: "Manage Directory", preview: trunc(preview) };
     }
 
     case "init_dbt_project": {
@@ -689,7 +691,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
         preview = name;
       }
       const isError = output !== null && !isPending && output.ok !== true;
-      return { Icon: FolderPlus, label: "Init dbt Project", preview: trunc(preview), isError };
+      return { Icon: FolderPlusIcon, label: "Init dbt Project", preview: trunc(preview), isError };
     }
 
     // ── Metric-tree tools ────────────────────────────────────────────────────
@@ -700,7 +702,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
         typeof input?.previous_period_end === "string" ? input.previous_period_end : null;
       const period = cur && prev ? `${prev} → ${cur}` : null;
       const preview = period ? `${target} · ${period}` : target;
-      return { Icon: GitBranch, label: "Explain Metric", preview: trunc(preview) };
+      return { Icon: GitBranchIcon, label: "Explain Metric", preview: trunc(preview) };
     }
 
     case "find_opportunities": {
@@ -708,7 +710,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const dimCount = Array.isArray(output?.dimensions) ? output.dimensions.length : null;
       const preview = dimCount !== null ? `${target} · ${dimCount} dimension(s)` : target;
-      return { Icon: ScanSearch, label: "Find Opportunities", preview: trunc(preview) };
+      return { Icon: ScanIcon, label: "Find Opportunities", preview: trunc(preview) };
     }
 
     case "metric_sensitivity": {
@@ -716,7 +718,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const driverCount = Array.isArray(output?.drivers) ? output.drivers.length : null;
       const preview = driverCount !== null ? `${target} · ${driverCount} driver(s)` : target;
-      return { Icon: Network, label: "Metric Sensitivity", preview: trunc(preview) };
+      return { Icon: NetworkIcon, label: "Metric Sensitivity", preview: trunc(preview) };
     }
 
     case "predict_impact": {
@@ -727,13 +729,13 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       const output = tryParseJson(item.toolOutput ?? "");
       const impactCount = Array.isArray(output?.impacts) ? output.impacts.length : null;
       const preview = impactCount !== null ? `${label} · ${impactCount} impact(s)` : label;
-      return { Icon: Zap, label: "Predict Impact", preview: trunc(preview) };
+      return { Icon: LightningIcon, label: "Predict Impact", preview: trunc(preview) };
     }
 
     // ── Domain event ──────────────────────────────────────────────────────────
     case "resolve_schema": {
       const tables = item.toolOutput ?? "Resolving schema…";
-      return { Icon: Layers, label: "Schema", preview: trunc(tables) };
+      return { Icon: StackIcon, label: "Schema", preview: trunc(tables) };
     }
 
     // ── Fallback ──────────────────────────────────────────────────────────────
@@ -745,7 +747,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
       } catch {
         preview = item.toolInput.slice(0, 50);
       }
-      return { Icon: Wrench, label: item.toolName, preview };
+      return { Icon: WrenchIcon, label: item.toolName, preview };
     }
   }
 }
@@ -780,16 +782,16 @@ const ArtifactChild = ({ item, onSelect, pressed }: ChildRowProps<ArtifactItem>)
       >
         {preview}
       </span>
-      {item.isStreaming && <Loader2 className='h-3 w-3 shrink-0 animate-spin text-primary' />}
+      {item.isStreaming && <StreamingMark />}
       {!item.isStreaming && item.durationMs !== undefined && (
-        <span className='shrink-0 font-mono text-[10px] text-muted-foreground/60'>
+        <span className='shrink-0 font-mono text-2xs text-muted-foreground/60'>
           {formatMs(item.durationMs)}
         </span>
       )}
       {isError ? (
-        <X className='h-3 w-3 shrink-0 text-destructive/70' />
+        <XIcon className='h-3 w-3 shrink-0 text-destructive/70' />
       ) : (
-        <ChevronRight className='h-3 w-3 shrink-0 text-muted-foreground' />
+        <CaretRightIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
       )}
     </button>
   );
@@ -809,13 +811,13 @@ const SqlChild = ({ item, onSelect, pressed }: ChildRowProps<SqlItem>) => {
       onClick={() => onSelect(item)}
       className='flex w-full items-center gap-1.5 py-0.5 text-left transition-opacity hover:opacity-70'
     >
-      <Database
-        className={cn("h-3 w-3 shrink-0", verified ? "text-primary" : "text-muted-foreground")}
+      <DatabaseIcon
+        className={cn("h-3 w-3 shrink-0", verified ? "text-foreground" : "text-muted-foreground")}
       />
       <span
         className={cn(
           "flex-1 truncate font-medium text-xs",
-          verified ? "text-primary" : "text-muted-foreground"
+          verified ? "text-foreground" : "text-muted-foreground"
         )}
       >
         {label}
@@ -823,7 +825,7 @@ const SqlChild = ({ item, onSelect, pressed }: ChildRowProps<SqlItem>) => {
       {verified && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <BadgeCheck className='h-3.5 w-3.5 shrink-0 text-oxy-blue-600 dark:text-oxy-blue-500' />
+            <SealCheckIcon className='h-3.5 w-3.5 shrink-0 text-status-info' />
           </TooltipTrigger>
           <TooltipContent side='top'>{verifiedTooltip}</TooltipContent>
         </Tooltip>
@@ -831,12 +833,12 @@ const SqlChild = ({ item, onSelect, pressed }: ChildRowProps<SqlItem>) => {
       {item.is_preagg && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Zap className='h-3.5 w-3.5 shrink-0 text-primary' />
+            <LightningIcon className='h-3.5 w-3.5 shrink-0 text-status-info' />
           </TooltipTrigger>
           <TooltipContent side='top'>Served from pre-aggregation cache</TooltipContent>
         </Tooltip>
       )}
-      {item.isStreaming && <Loader2 className='h-3 w-3 shrink-0 animate-spin text-primary' />}
+      {item.isStreaming && <StreamingMark />}
       {!item.isStreaming && item.error && (
         <span className='shrink-0 text-destructive text-xs'>Failed: {item.error}</span>
       )}
@@ -845,7 +847,7 @@ const SqlChild = ({ item, onSelect, pressed }: ChildRowProps<SqlItem>) => {
           {item.rowCount} rows
         </span>
       )}
-      <ChevronRight className='h-3 w-3 shrink-0 text-muted-foreground' />
+      <CaretRightIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
     </button>
   );
 };
@@ -857,14 +859,14 @@ const AutomationChild = ({ item, onSelect, pressed }: ChildRowProps<AutomationIt
     onClick={() => onSelect(item)}
     className='flex w-full items-center gap-1.5 py-0.5 text-left transition-opacity hover:opacity-70'
   >
-    <GitBranch className='h-3 w-3 shrink-0 text-muted-foreground' />
+    <GitBranchIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
     <span className='shrink-0 font-medium text-muted-foreground text-xs'>
       {item.automationName}
     </span>
     <span className='flex-1 font-mono text-muted-foreground/60 text-xs'>
       {item.stepsDone}/{item.steps.length}
     </span>
-    <ChevronRight className='h-3 w-3 shrink-0 text-muted-foreground' />
+    <CaretRightIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
   </button>
 );
 
@@ -936,7 +938,7 @@ function collectPills(items: TraceItem[]): PillInfo[] {
       const verifiedTooltip = isVerifiedSqlFile ? VERIFIED_SQL_FILE_TOOLTIP : VERIFIED_TOOLTIP;
       pills.push({
         id: item.id,
-        icon: Database,
+        icon: DatabaseIcon,
         label,
         verified,
         verifiedTooltip,
@@ -944,10 +946,10 @@ function collectPills(items: TraceItem[]): PillInfo[] {
         item
       });
     } else if (item.kind === "automation") {
-      pills.push({ id: item.id, icon: GitBranch, label: item.automationName, item });
+      pills.push({ id: item.id, icon: GitBranchIcon, label: item.automationName, item });
     } else if (item.kind === "builder_delegation") {
       const label = item.status === "running" ? "Building…" : "Builder";
-      pills.push({ id: item.id, icon: Hammer, label, item, variant: "builder" });
+      pills.push({ id: item.id, icon: HammerIcon, label, item, variant: "builder" });
     }
   }
   return pills;
@@ -1013,27 +1015,27 @@ const AnalyticsStepRow = ({
           <div className='flex min-w-0 flex-1 flex-col'>
             <span
               className={cn(
-                "break-words text-sm transition-colors duration-200",
+                "break-words text-md transition-colors duration-200",
                 isRunning ? "text-foreground" : "text-muted-foreground"
               )}
             >
               {step.summary || step.label}
             </span>
           </div>
-          {isRunning && <Loader2 className='h-3 w-3 shrink-0 animate-spin text-info' />}
-          {isDone && <Check className='h-3 w-3 shrink-0 text-status-success-text' />}
+          {isRunning && <CircleNotchIcon className='h-3 w-3 shrink-0 animate-spin text-info' />}
+          {isDone && <CheckIcon className='h-3 w-3 shrink-0 text-status-success-text' />}
           {hasError && <span className='shrink-0 font-medium text-destructive text-xs'>Error</span>}
           {isDone && step.llmUsage && (
             <Tooltip>
               <TooltipTrigger asChild onClick={(e) => e.stopPropagation()}>
-                <Info className='h-3 w-3 shrink-0 cursor-pointer text-muted-foreground/50 hover:text-muted-foreground' />
+                <InfoIcon className='h-3 w-3 shrink-0 cursor-pointer text-muted-foreground/50 hover:text-muted-foreground' />
               </TooltipTrigger>
               <TooltipContent side='left' className='max-w-xs'>
                 <LlmUsageTooltip usage={step.llmUsage} />
               </TooltipContent>
             </Tooltip>
           )}
-          <ChevronRight
+          <CaretRightIcon
             className={cn(
               "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
               expanded && "rotate-90"

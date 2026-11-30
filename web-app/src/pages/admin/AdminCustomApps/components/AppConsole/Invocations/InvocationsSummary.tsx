@@ -32,7 +32,7 @@ export const InvocationsSummary = ({
       <dt className='text-muted-foreground'>Invocations</dt>
       <dd>
         <span
-          className='font-medium text-sm tabular-nums'
+          className='font-medium text-md tabular-nums'
           data-testid='admin-app-invocations-total'
         >
           {count(current.total, current.atLeast)}
@@ -49,7 +49,7 @@ export const InvocationsSummary = ({
       <dd>
         <span
           className={cn(
-            "font-medium text-sm tabular-nums",
+            "font-medium text-md tabular-nums",
             current.failed > 0 && ADMIN_TONE.danger.text
           )}
           data-testid='admin-app-invocations-failed'

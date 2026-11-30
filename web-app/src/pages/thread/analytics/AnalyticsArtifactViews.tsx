@@ -1,5 +1,8 @@
+import { CheckIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import ErrorAlert from "@/components/ui/ErrorAlert";
+import { OkMark } from "@/components/ui/OkMark";
+import { eyebrow } from "@/components/ui/reference/tokens";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
@@ -25,7 +28,7 @@ export const TimingBar = ({ item }: { item: ArtifactItem }) => {
   const llmMs = item.llmDurationMs;
   if (execMs === undefined && llmMs === undefined) return null;
   return (
-    <div className='flex items-center gap-3 border-t px-4 py-2 font-mono text-[10px] text-muted-foreground/70'>
+    <div className='flex items-center gap-3 border-t px-4 py-2 font-mono text-2xs text-muted-foreground/70'>
       {llmMs !== undefined && (
         <span>
           <span className='text-muted-foreground/50'>llm </span>
@@ -74,14 +77,14 @@ export const RawArtifactView = ({ item }: { item: ArtifactItem }) => (
       <div className='space-y-3'>
         <div>
           <p className='mb-1 font-medium text-muted-foreground text-xs'>Input</p>
-          <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-[11px]'>
+          <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-2xs'>
             {item.toolInput}
           </pre>
         </div>
         {item.toolOutput && (
           <div>
             <p className='mb-1 font-medium text-muted-foreground text-xs'>Output</p>
-            <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-[11px]'>
+            <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-2xs'>
               {item.toolOutput}
             </pre>
           </div>
@@ -108,7 +111,7 @@ export const AskUserView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div>
             <p className='mb-1.5 font-medium text-muted-foreground text-xs'>Question</p>
-            <p className='text-sm'>{prompt}</p>
+            <p className='text-md'>{prompt}</p>
           </div>
 
           {suggestions.length > 0 && (
@@ -130,8 +133,8 @@ export const AskUserView = ({ item }: { item: ArtifactItem }) => {
           {answer && (
             <div>
               <p className='mb-1.5 font-medium text-muted-foreground text-xs'>User Response</p>
-              <div className='rounded border border-primary/20 bg-primary/5 px-3 py-2'>
-                <p className='whitespace-pre-wrap text-sm'>{answer}</p>
+              <div className='rounded border border-border-subtle bg-field px-3 py-2'>
+                <p className='whitespace-pre-wrap text-md'>{answer}</p>
               </div>
             </div>
           )}
@@ -191,7 +194,7 @@ export const SearchCatalogView = ({ item }: { item: ArtifactItem }) => {
                   <div key={i} className='rounded border bg-muted/30 px-2.5 py-1.5'>
                     <p className='font-medium text-xs'>{m.name}</p>
                     {m.description && (
-                      <p className='text-[11px] text-muted-foreground'>{m.description}</p>
+                      <p className='text-2xs text-muted-foreground'>{m.description}</p>
                     )}
                   </div>
                 ))}
@@ -213,11 +216,11 @@ export const SearchCatalogView = ({ item }: { item: ArtifactItem }) => {
                     <div className='min-w-0 flex-1'>
                       <p className='font-medium text-xs'>{d.name}</p>
                       {d.description && (
-                        <p className='text-[11px] text-muted-foreground'>{d.description}</p>
+                        <p className='text-2xs text-muted-foreground'>{d.description}</p>
                       )}
                     </div>
                     {d.type && (
-                      <span className='shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground'>
+                      <span className='shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground'>
                         {d.type}
                       </span>
                     )}
@@ -273,9 +276,9 @@ export const SearchAutomationsView = ({ item }: { item: ArtifactItem }) => {
                 // biome-ignore lint/suspicious/noArrayIndexKey: static list
                 <div key={i} className='space-y-0.5 rounded border bg-muted/30 px-2.5 py-2'>
                   <p className='font-medium text-xs'>{p.name}</p>
-                  <p className='break-all font-mono text-[10px] text-muted-foreground'>{p.path}</p>
+                  <p className='break-all font-mono text-2xs text-muted-foreground'>{p.path}</p>
                   {p.description && (
-                    <p className='text-[11px] text-muted-foreground'>{p.description}</p>
+                    <p className='text-2xs text-muted-foreground'>{p.description}</p>
                   )}
                 </div>
               ))}
@@ -348,7 +351,7 @@ const SingleColumnCard = ({ col }: { col: ColumnResult }) => {
       <div className='grid grid-cols-2 gap-2'>
         {meta.map((m) => (
           <div key={m.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>{m.label}</p>
+            <p className={eyebrow}>{m.label}</p>
             <p className='font-medium font-mono text-xs'>{m.value}</p>
           </div>
         ))}
@@ -464,9 +467,7 @@ export const GetMetricDefinitionView = ({ item }: { item: ArtifactItem }) => {
           <div className='grid grid-cols-2 gap-2'>
             {fields.map((f) => (
               <div key={f.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  {f.label}
-                </p>
+                <p className={eyebrow}>{f.label}</p>
                 <p className='font-medium font-mono text-xs'>{f.value}</p>
               </div>
             ))}
@@ -480,7 +481,7 @@ export const GetMetricDefinitionView = ({ item }: { item: ArtifactItem }) => {
           {output?.formula && (
             <div>
               <p className='mb-1 font-medium text-muted-foreground text-xs'>Formula</p>
-              <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-2.5 font-mono text-[11px]'>
+              <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-2.5 font-mono text-2xs'>
                 {output.formula}
               </pre>
             </div>
@@ -516,7 +517,7 @@ export const GetJoinPathView = ({ item }: { item: ArtifactItem }) => {
             <span className='text-muted-foreground'>→</span>
             <span className='font-medium'>{to}</span>
             {output?.join_type && (
-              <span className='ml-auto shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground'>
+              <span className='ml-auto shrink-0 rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground'>
                 {output.join_type}
               </span>
             )}
@@ -524,7 +525,7 @@ export const GetJoinPathView = ({ item }: { item: ArtifactItem }) => {
           {output?.path && (
             <div>
               <p className='mb-1 font-medium text-muted-foreground text-xs'>Join Expression</p>
-              <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-2.5 font-mono text-[11px]'>
+              <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-2.5 font-mono text-2xs'>
                 {output.path}
               </pre>
             </div>
@@ -586,13 +587,7 @@ export const RenderChartView = ({ item }: { item: ArtifactItem }) => {
                   : "border-destructive/30 bg-destructive/5 text-destructive"
             }`}
           >
-            {item.isStreaming ? (
-              <Spinner className='size-3' />
-            ) : ok ? (
-              <span>✓</span>
-            ) : (
-              <span>✕</span>
-            )}
+            {item.isStreaming ? <Spinner className='size-3' /> : <OkMark ok={ok} />}
             <span className='font-medium'>
               {item.isStreaming ? "Rendering…" : ok ? "Chart rendered" : "Render failed"}
             </span>
@@ -600,9 +595,7 @@ export const RenderChartView = ({ item }: { item: ArtifactItem }) => {
           <div className='grid grid-cols-2 gap-2'>
             {chartFields.map((f) => (
               <div key={f.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  {f.label}
-                </p>
+                <p className={eyebrow}>{f.label}</p>
                 <p className='font-medium font-mono text-xs'>{f.value}</p>
               </div>
             ))}
@@ -614,7 +607,7 @@ export const RenderChartView = ({ item }: { item: ArtifactItem }) => {
                 {errors.map((e) => (
                   <p
                     key={e}
-                    className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-[11px] text-destructive'
+                    className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-2xs text-destructive'
                   >
                     {e}
                   </p>
@@ -684,23 +677,23 @@ export const AutomationStepView = ({ item }: { item: ArtifactItem }) => {
         {isRunning && (
           <>
             <Spinner className='text-muted-foreground' />
-            <span className='text-muted-foreground text-sm'>Running…</span>
+            <span className='text-muted-foreground text-md'>Running…</span>
           </>
         )}
         {isSuccess && (
           <>
             <span className='flex h-5 w-5 items-center justify-center rounded-full bg-success/15 text-success'>
-              ✓
+              <CheckIcon className='size-3.5' aria-hidden />
             </span>
-            <span className='text-sm text-success'>Completed successfully</span>
+            <span className='text-md text-success'>Completed successfully</span>
           </>
         )}
         {error !== undefined && (
           <>
             <span className='flex h-5 w-5 items-center justify-center rounded-full bg-destructive/15 text-destructive'>
-              ✕
+              <XIcon className='size-3.5' aria-hidden />
             </span>
-            <span className='text-destructive text-sm'>Failed</span>
+            <span className='text-destructive text-md'>Failed</span>
           </>
         )}
       </div>
@@ -732,11 +725,11 @@ export const ColumnValuesView = ({ item }: { item: ArtifactItem }) => {
       <div className='space-y-4'>
         <div className='grid grid-cols-2 gap-2'>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Table</p>
+            <p className={eyebrow}>Table</p>
             <p className='font-medium font-mono text-xs'>{table}</p>
           </div>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Column</p>
+            <p className={eyebrow}>Column</p>
             <p className='font-medium font-mono text-xs'>{column}</p>
           </div>
         </div>
@@ -802,7 +795,7 @@ export const ColumnRangeView = ({ item }: { item: ArtifactItem }) => {
         <div className='grid grid-cols-2 gap-2'>
           {stats.map((s) => (
             <div key={s.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>{s.label}</p>
+              <p className={eyebrow}>{s.label}</p>
               <p className='font-medium font-mono text-xs'>{s.value}</p>
             </div>
           ))}
@@ -838,7 +831,7 @@ export const CompileSemanticQueryView = ({ item }: { item: ArtifactItem }) => {
                 {(input?.measures ?? []).map((m) => (
                   <span
                     key={m}
-                    className='rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px]'
+                    className='rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-2xs'
                   >
                     {m}
                   </span>
@@ -853,7 +846,7 @@ export const CompileSemanticQueryView = ({ item }: { item: ArtifactItem }) => {
                 {(input?.dimensions ?? []).map((d) => (
                   <span
                     key={d}
-                    className='rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px]'
+                    className='rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-2xs'
                   >
                     {d}
                   </span>
@@ -871,7 +864,7 @@ export const CompileSemanticQueryView = ({ item }: { item: ArtifactItem }) => {
                   return (
                     <span
                       key={`${dimension}-${granularity ?? "none"}`}
-                      className='inline-flex items-center gap-1 rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px]'
+                      className='inline-flex items-center gap-1 rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-2xs'
                     >
                       <span className='font-medium'>{dimension.split(".").pop()}</span>
                       {granularity && (
@@ -898,7 +891,7 @@ export const CompileSemanticQueryView = ({ item }: { item: ArtifactItem }) => {
                   return (
                     <span
                       key={`${field}-${op}-${i}`}
-                      className='inline-flex items-center gap-1 rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px]'
+                      className='inline-flex items-center gap-1 rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-2xs'
                     >
                       <span className='font-medium'>{field.split(".").pop()}</span>
                       <span className='text-muted-foreground'>{op}</span>
@@ -912,13 +905,13 @@ export const CompileSemanticQueryView = ({ item }: { item: ArtifactItem }) => {
           {success && output?.sql && (
             <div>
               <p className='mb-1.5 font-medium text-muted-foreground text-xs'>Compiled SQL</p>
-              <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-[11px]'>
+              <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-2xs'>
                 {output.sql}
               </pre>
             </div>
           )}
           {!success && output?.error && (
-            <p className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-[11px] text-destructive'>
+            <p className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-2xs text-destructive'>
               {output.error}
             </p>
           )}
@@ -959,34 +952,30 @@ export const TestDbtModelsView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             {input?.selector && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  Selector
-                </p>
+                <p className={eyebrow}>Selector</p>
                 <p className='font-medium font-mono text-xs'>{input.selector}</p>
               </div>
             )}
             {output?.tests_run !== undefined && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  Tests Run
-                </p>
+                <p className={eyebrow}>Tests Run</p>
                 <p className='font-medium font-mono text-xs'>{output.tests_run}</p>
               </div>
             )}
             {output?.passed !== undefined && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Passed</p>
+                <p className={eyebrow}>Passed</p>
                 <p className='font-medium font-mono text-success text-xs'>{output.passed}</p>
               </div>
             )}
             {output?.failed !== undefined && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Failed</p>
+                <p className={eyebrow}>Failed</p>
                 <p
                   className={`font-medium font-mono text-xs ${output.failed > 0 ? "text-destructive" : ""}`}
                 >
@@ -1014,33 +1003,33 @@ export const TestDbtModelsView = ({ item }: { item: ArtifactItem }) => {
                         <div className='min-w-0 flex-1'>
                           <p className='font-medium font-mono text-xs'>{r.test_name}</p>
                           {(r.model_name || r.column_name) && (
-                            <p className='mt-0.5 font-mono text-[10px] text-muted-foreground'>
+                            <p className='mt-0.5 font-mono text-2xs text-muted-foreground'>
                               {[r.model_name, r.column_name].filter(Boolean).join(".")}
                             </p>
                           )}
                         </div>
                         {r.status && (
                           <span
-                            className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                            className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-2xs ${
                               isPass
-                                ? "bg-success/10 text-success"
+                                ? "bg-status-success-bg text-status-success"
                                 : isFail
-                                  ? "bg-destructive/10 text-destructive"
-                                  : "bg-muted text-muted-foreground"
+                                  ? "bg-status-error-bg text-status-error"
+                                  : "bg-status-neutral-bg text-status-neutral"
                             }`}
                           >
                             {r.status}
                           </span>
                         )}
                       </div>
-                      <div className='mt-0.5 flex gap-3 text-[11px] text-muted-foreground'>
+                      <div className='mt-0.5 flex gap-3 text-2xs text-muted-foreground'>
                         {r.failures !== undefined && r.failures > 0 && (
                           <span className='text-destructive'>{r.failures} failures</span>
                         )}
                         {r.duration_ms !== undefined && <span>{r.duration_ms}ms</span>}
                       </div>
                       {r.message && isFail && (
-                        <p className='mt-1 text-[11px] text-destructive'>{r.message}</p>
+                        <p className='mt-1 text-2xs text-destructive'>{r.message}</p>
                       )}
                     </div>
                   );
@@ -1091,11 +1080,11 @@ export const ListDbtNodesView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Total</p>
+              <p className={eyebrow}>Total</p>
               <p className='font-medium font-mono text-xs'>{output?.count ?? nodes.length}</p>
             </div>
           </div>
@@ -1108,7 +1097,7 @@ export const ListDbtNodesView = ({ item }: { item: ArtifactItem }) => {
                 {types.map((t) => (
                   <TabsTrigger key={t} value={t} className='text-xs'>
                     {t}
-                    <span className='ml-1 rounded bg-muted px-1 py-0.5 text-[10px]'>
+                    <span className='ml-1 rounded bg-muted px-1 py-0.5 text-2xs'>
                       {byType[t].length}
                     </span>
                   </TabsTrigger>
@@ -1125,20 +1114,18 @@ export const ListDbtNodesView = ({ item }: { item: ArtifactItem }) => {
                         <div className='flex items-center gap-2'>
                           <span className='font-medium font-mono text-xs'>{n.name}</span>
                           {n.materialization && (
-                            <span className='ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground'>
+                            <span className='ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground'>
                               {n.materialization}
                             </span>
                           )}
                         </div>
                         {n.path && (
-                          <p className='mt-0.5 break-all font-mono text-[10px] text-muted-foreground'>
+                          <p className='mt-0.5 break-all font-mono text-2xs text-muted-foreground'>
                             {n.path}
                           </p>
                         )}
                         {n.description && (
-                          <p className='mt-0.5 text-[11px] text-muted-foreground'>
-                            {n.description}
-                          </p>
+                          <p className='mt-0.5 text-2xs text-muted-foreground'>{n.description}</p>
                         )}
                       </div>
                     ))}
@@ -1186,15 +1173,15 @@ export const GetDbtLineageView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Nodes</p>
+              <p className={eyebrow}>Nodes</p>
               <p className='font-medium font-mono text-xs'>{nodes.length}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Edges</p>
+              <p className={eyebrow}>Edges</p>
               <p className='font-medium font-mono text-xs'>{edges.length}</p>
             </div>
           </div>
@@ -1214,7 +1201,7 @@ export const GetDbtLineageView = ({ item }: { item: ArtifactItem }) => {
                   >
                     <span className='font-medium font-mono text-xs'>{n.name}</span>
                     {n.resource_type && (
-                      <span className='ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground'>
+                      <span className='ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground'>
                         {n.resource_type}
                       </span>
                     )}
@@ -1300,20 +1287,18 @@ export const CompileDbtModelView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             {isSingle ? (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Model</p>
+                <p className={eyebrow}>Model</p>
                 <p className='font-medium font-mono text-xs'>{input?.model}</p>
               </div>
             ) : (
               output?.models_compiled !== undefined && (
                 <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                  <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                    Compiled
-                  </p>
+                  <p className={eyebrow}>Compiled</p>
                   <p className='font-medium font-mono text-xs'>{output.models_compiled}</p>
                 </div>
               )
@@ -1335,9 +1320,9 @@ export const CompileDbtModelView = ({ item }: { item: ArtifactItem }) => {
                     className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5'
                   >
                     {e.node_id && (
-                      <p className='mb-0.5 font-medium font-mono text-[11px]'>{e.node_id}</p>
+                      <p className='mb-0.5 font-medium font-mono text-2xs'>{e.node_id}</p>
                     )}
-                    <p className='text-[11px] text-destructive'>{e.message}</p>
+                    <p className='text-2xs text-destructive'>{e.message}</p>
                   </div>
                 ))}
               </div>
@@ -1348,7 +1333,7 @@ export const CompileDbtModelView = ({ item }: { item: ArtifactItem }) => {
           {isSingle && output?.compiled_sql && (
             <div>
               <p className='mb-1.5 font-medium text-muted-foreground text-xs'>Compiled SQL</p>
-              <pre className='overflow-auto whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-[11px]'>
+              <pre className='overflow-auto whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-2xs'>
                 {output.compiled_sql}
               </pre>
             </div>
@@ -1378,7 +1363,7 @@ export const CompileDbtModelView = ({ item }: { item: ArtifactItem }) => {
                   return (
                     <TabsContent key={key} value={key} className='pt-2'>
                       {n.compiled_sql ? (
-                        <pre className='overflow-auto whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-[11px]'>
+                        <pre className='overflow-auto whitespace-pre-wrap rounded border bg-muted/50 p-3 font-mono text-2xs'>
                           {n.compiled_sql}
                         </pre>
                       ) : (
@@ -1429,28 +1414,24 @@ export const RunDbtModelsView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             {input?.selector && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  Selector
-                </p>
+                <p className={eyebrow}>Selector</p>
                 <p className='font-medium font-mono text-xs'>{input.selector}</p>
               </div>
             )}
             {output?.duration_ms !== undefined && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  Duration
-                </p>
+                <p className={eyebrow}>Duration</p>
                 <p className='font-medium font-mono text-xs'>{output.duration_ms}ms</p>
               </div>
             )}
             {results.length > 0 && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Models</p>
+                <p className={eyebrow}>Models</p>
                 <p className='font-medium font-mono text-xs'>
                   {successCount > 0 && <span className='text-success'>{successCount} ok</span>}
                   {errorCount > 0 && (
@@ -1487,26 +1468,26 @@ export const RunDbtModelsView = ({ item }: { item: ArtifactItem }) => {
                         </span>
                         {r.status && (
                           <span
-                            className={`ml-auto rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                            className={`ml-auto rounded px-1.5 py-0.5 font-mono text-2xs ${
                               isOk
-                                ? "bg-success/10 text-success"
+                                ? "bg-status-success-bg text-status-success"
                                 : isSkip
-                                  ? "bg-muted text-muted-foreground"
-                                  : "bg-destructive/10 text-destructive"
+                                  ? "bg-status-neutral-bg text-status-neutral"
+                                  : "bg-status-error-bg text-status-error"
                             }`}
                           >
                             {r.status}
                           </span>
                         )}
                       </div>
-                      <div className='mt-0.5 flex gap-3 text-[11px] text-muted-foreground'>
+                      <div className='mt-0.5 flex gap-3 text-2xs text-muted-foreground'>
                         {r.rows_affected != null && (
                           <span>{r.rows_affected.toLocaleString()} rows</span>
                         )}
                         {r.duration_ms !== undefined && <span>{r.duration_ms}ms</span>}
                       </div>
                       {r.message && !isOk && !isSkip && (
-                        <p className='mt-1 text-[11px] text-destructive'>{r.message}</p>
+                        <p className='mt-1 text-2xs text-destructive'>{r.message}</p>
                       )}
                     </div>
                   );
@@ -1578,7 +1559,7 @@ export const AnalyzeDbtProjectView = ({ item }: { item: ArtifactItem }) => {
         <div className='grid grid-cols-2 gap-2'>
           {stats.map((s) => (
             <div key={s.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>{s.label}</p>
+              <p className={eyebrow}>{s.label}</p>
               <p className='font-medium font-mono text-xs'>{s.value}</p>
             </div>
           ))}
@@ -1596,7 +1577,7 @@ export const AnalyzeDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                 // biome-ignore lint/suspicious/noArrayIndexKey: stable ordered list
                 <div key={i} className='rounded border bg-muted/30 px-2.5 py-1.5'>
                   {d.kind && (
-                    <span className='mr-1.5 rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-muted-foreground'>
+                    <span className='mr-1.5 rounded bg-muted px-1 py-0.5 font-mono text-2xs text-muted-foreground'>
                       {d.kind}
                     </span>
                   )}
@@ -1619,8 +1600,8 @@ export const AnalyzeDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                   key={i}
                   className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5'
                 >
-                  {v.model && <p className='mb-0.5 font-medium font-mono text-[11px]'>{v.model}</p>}
-                  <p className='text-[11px] text-destructive'>{v.message}</p>
+                  {v.model && <p className='mb-0.5 font-medium font-mono text-2xs'>{v.model}</p>}
+                  <p className='text-2xs text-destructive'>{v.message}</p>
                 </div>
               ))}
             </div>
@@ -1645,7 +1626,7 @@ export const AnalyzeDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                     key={key}
                     type='button'
                     onClick={() => setSchemaTab(key)}
-                    className={`shrink-0 px-3 py-1.5 text-xs transition-colors ${active ? "border-primary border-b-2 font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`shrink-0 px-3 py-1.5 text-xs transition-colors ${active ? "border-foreground border-b-2 font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     {s.name ?? `schema-${i}`}
                   </button>
@@ -1715,11 +1696,11 @@ export const GetDbtColumnLineageView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Edges</p>
+              <p className={eyebrow}>Edges</p>
               <p className='font-medium font-mono text-xs'>{edges.length}</p>
             </div>
           </div>
@@ -1812,9 +1793,7 @@ export const ParseDbtProjectView = ({ item }: { item: ArtifactItem }) => {
           <div className='grid grid-cols-2 gap-2'>
             {stats.map((s) => (
               <div key={s.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  {s.label}
-                </p>
+                <p className={eyebrow}>{s.label}</p>
                 <p className='font-medium font-mono text-xs'>{s.value}</p>
               </div>
             ))}
@@ -1854,14 +1833,12 @@ export const SeedDbtProjectView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             {output?.seeds_loaded !== undefined && (
               <div className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  Seeds Loaded
-                </p>
+                <p className={eyebrow}>Seeds Loaded</p>
                 <p className='font-medium font-mono text-xs'>{output.seeds_loaded}</p>
               </div>
             )}
@@ -1893,24 +1870,24 @@ export const SeedDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                         </span>
                         {r.status && (
                           <span
-                            className={`ml-auto rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                            className={`ml-auto rounded px-1.5 py-0.5 font-mono text-2xs ${
                               isOk
-                                ? "bg-success/10 text-success"
-                                : "bg-destructive/10 text-destructive"
+                                ? "bg-status-success-bg text-status-success"
+                                : "bg-status-error-bg text-status-error"
                             }`}
                           >
                             {r.status}
                           </span>
                         )}
                       </div>
-                      <div className='mt-0.5 flex gap-3 text-[11px] text-muted-foreground'>
+                      <div className='mt-0.5 flex gap-3 text-2xs text-muted-foreground'>
                         {r.rows_affected != null && (
                           <span>{r.rows_affected.toLocaleString()} rows</span>
                         )}
                         {r.duration_ms !== undefined && <span>{r.duration_ms}ms</span>}
                       </div>
                       {r.message && !isOk && (
-                        <p className='mt-1 text-[11px] text-destructive'>{r.message}</p>
+                        <p className='mt-1 text-2xs text-destructive'>{r.message}</p>
                       )}
                     </div>
                   );
@@ -1974,7 +1951,7 @@ export const DebugDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                   : "border-destructive/30 bg-destructive/5 text-destructive"
               }`}
             >
-              <span>{output.all_ok ? "✓" : "✕"}</span>
+              <OkMark ok={output.all_ok} />
               <span className='font-medium'>
                 {output.all_ok ? "All checks passed" : "Issues found"}
               </span>
@@ -1984,9 +1961,7 @@ export const DebugDbtProjectView = ({ item }: { item: ArtifactItem }) => {
           <div className='grid grid-cols-2 gap-2'>
             {stats.map((s) => (
               <div key={s.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  {s.label}
-                </p>
+                <p className={eyebrow}>{s.label}</p>
                 <p className='font-medium font-mono text-xs'>{s.value}</p>
               </div>
             ))}
@@ -2015,7 +1990,7 @@ export const DebugDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                   // biome-ignore lint/suspicious/noArrayIndexKey: stable ordered list
                   <p
                     key={i}
-                    className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-[11px] text-destructive'
+                    className='rounded border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-2xs text-destructive'
                   >
                     {issue}
                   </p>
@@ -2047,11 +2022,11 @@ export const CleanDbtProjectView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Project</p>
+              <p className={eyebrow}>Project</p>
               <p className='font-medium font-mono text-xs'>{input?.project ?? "—"}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Removed</p>
+              <p className={eyebrow}>Removed</p>
               <p className='font-medium font-mono text-xs'>{cleaned.length}</p>
             </div>
           </div>
@@ -2104,9 +2079,7 @@ export const DocsGenerateDbtView = ({ item }: { item: ArtifactItem }) => {
           <div className='grid grid-cols-2 gap-2'>
             {stats.map((s) => (
               <div key={s.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  {s.label}
-                </p>
+                <p className={eyebrow}>{s.label}</p>
                 <p className='font-medium font-mono text-xs'>{s.value}</p>
               </div>
             ))}
@@ -2159,9 +2132,7 @@ export const FormatDbtSqlView = ({ item }: { item: ArtifactItem }) => {
           <div className='grid grid-cols-2 gap-2'>
             {stats.map((s) => (
               <div key={s.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  {s.label}
-                </p>
+                <p className={eyebrow}>{s.label}</p>
                 <p className='font-medium font-mono text-xs'>{s.value}</p>
               </div>
             ))}
@@ -2233,7 +2204,7 @@ export const InitDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                     : "border-destructive/30 bg-destructive/5 text-destructive"
               }`}
             >
-              <span>{output.ok ? "✓" : "✕"}</span>
+              <OkMark ok={output.ok} />
               <span className='font-medium'>
                 {output.ok
                   ? "dbt project created"
@@ -2248,9 +2219,7 @@ export const InitDbtProjectView = ({ item }: { item: ArtifactItem }) => {
             <div className='grid grid-cols-1 gap-2'>
               {stats.map((s) => (
                 <div key={s.label} className='rounded border bg-muted/30 px-2.5 py-2'>
-                  <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                    {s.label}
-                  </p>
+                  <p className={eyebrow}>{s.label}</p>
                   <p className='break-all font-medium font-mono text-xs'>{s.value}</p>
                 </div>
               ))}
@@ -2269,7 +2238,7 @@ export const InitDbtProjectView = ({ item }: { item: ArtifactItem }) => {
                     className='flex items-center justify-between rounded bg-muted/30 px-2.5 py-1.5'
                   >
                     <span className='font-mono text-xs'>{file}</span>
-                    <span className='text-[10px] text-muted-foreground'>{description}</span>
+                    <span className='text-2xs text-muted-foreground'>{description}</span>
                   </div>
                 ))}
               </div>
@@ -2299,12 +2268,12 @@ export const CountRowsView = ({ item }: { item: ArtifactItem }) => {
       <div className='space-y-4'>
         <div className='grid grid-cols-2 gap-2'>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Table</p>
+            <p className={eyebrow}>Table</p>
             <p className='font-medium font-mono text-xs'>{table}</p>
           </div>
           {count !== undefined && (
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Count</p>
+              <p className={eyebrow}>Count</p>
               <p className='font-medium font-mono text-xs'>
                 {Number.isNaN(Number(count)) ? count : Number(count).toLocaleString()}
               </p>
@@ -2314,7 +2283,7 @@ export const CountRowsView = ({ item }: { item: ArtifactItem }) => {
         {filter && (
           <div>
             <p className='mb-1 font-medium text-muted-foreground text-xs'>Filter</p>
-            <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-2.5 font-mono text-[11px]'>
+            <pre className='whitespace-pre-wrap rounded border bg-muted/50 p-2.5 font-mono text-2xs'>
               {filter}
             </pre>
           </div>
@@ -2368,27 +2337,21 @@ export const ExplainMetricView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-3'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Target</p>
+              <p className={eyebrow}>Target</p>
               <p className='font-medium font-mono text-xs'>{input?.target ?? "—"}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Time dimension
-              </p>
+              <p className={eyebrow}>Time dimension</p>
               <p className='font-medium font-mono text-xs'>{input?.time_dimension ?? "—"}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Current period
-              </p>
+              <p className={eyebrow}>Current period</p>
               <p className='font-medium font-mono text-xs'>
                 {input?.current_period_start ?? "—"} → {input?.current_period_end ?? "—"}
               </p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Previous period
-              </p>
+              <p className={eyebrow}>Previous period</p>
               <p className='font-medium font-mono text-xs'>
                 {input?.previous_period_start ?? "—"} → {input?.previous_period_end ?? "—"}
               </p>
@@ -2426,11 +2389,11 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           <div className='grid grid-cols-2 gap-2'>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Target</p>
+              <p className={eyebrow}>Target</p>
               <p className='font-medium font-mono text-xs'>{input?.target ?? "—"}</p>
             </div>
             <div className='rounded border bg-muted/30 px-2.5 py-2'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Period</p>
+              <p className={eyebrow}>Period</p>
               <p className='font-medium font-mono text-xs'>
                 {input?.period_start ?? "—"} → {input?.period_end ?? "—"}
               </p>
@@ -2440,12 +2403,10 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
           <ToolErrorOrLoading item={item} />
           {result && (
             <>
-              <div className='rounded border border-primary/20 bg-primary/5 px-3 py-2'>
-                <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                  Overall value
-                </p>
-                <p className='font-medium font-mono text-sm'>{fmtNumber(result.overall_value)}</p>
-                <p className='mt-0.5 text-[10px] text-muted-foreground'>
+              <div className='rounded border border-border-subtle bg-field px-3 py-2'>
+                <p className={eyebrow}>Overall value</p>
+                <p className='font-medium font-mono text-md'>{fmtNumber(result.overall_value)}</p>
+                <p className='mt-0.5 text-2xs text-muted-foreground'>
                   Weight basis: {result.weight_basis}
                 </p>
               </div>
@@ -2456,14 +2417,12 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
                 </p>
               ) : (
                 <div className='space-y-3'>
-                  <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                    Opportunities by dimension
-                  </p>
+                  <p className={eyebrow}>Opportunities by dimension</p>
                   {(result.dimensions ?? []).map((dim) => (
                     <div key={dim.dimension} className='space-y-1.5'>
                       <div className='flex items-center justify-between gap-2'>
                         <p className='font-medium font-mono text-xs'>{dim.dimension}</p>
-                        <div className='flex shrink-0 items-center gap-1.5 text-[10px]'>
+                        <div className='flex shrink-0 items-center gap-1.5 text-2xs'>
                           <span className='rounded bg-muted px-1.5 py-0.5 text-muted-foreground'>
                             {dim.benchmark_basis}
                           </span>
@@ -2484,7 +2443,7 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
                                 +{fmtNumber(seg.upside)} upside
                               </span>
                             </div>
-                            <p className='mt-0.5 font-mono text-[10px] text-muted-foreground tabular-nums'>
+                            <p className='mt-0.5 font-mono text-2xs text-muted-foreground tabular-nums'>
                               {fmtNumber(seg.current_value)} → {fmtNumber(seg.benchmark)} (gap{" "}
                               {fmtNumber(seg.gap)})
                             </p>
@@ -2492,7 +2451,7 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
                         ))}
                       </ul>
                       {dim.other_segments_skipped > 0 && (
-                        <p className='text-[10px] text-muted-foreground italic'>
+                        <p className='text-2xs text-muted-foreground italic'>
                           + {dim.other_segments_skipped} more segment(s) trimmed
                         </p>
                       )}
@@ -2503,9 +2462,7 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
 
               {(result.downstream ?? []).length > 0 && (
                 <div className='space-y-1.5'>
-                  <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                    Downstream impact
-                  </p>
+                  <p className={eyebrow}>Downstream impact</p>
                   <ul className='space-y-1'>
                     {(result.downstream ?? []).map((d) => (
                       <li
@@ -2518,7 +2475,7 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
                             {d.estimated_delta >= 0 ? "+" : ""}
                             {fmtNumber(d.estimated_delta)}
                           </span>
-                          <span className='rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground'>
+                          <span className='rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground'>
                             {d.confidence}
                           </span>
                         </span>
@@ -2530,14 +2487,14 @@ export const FindOpportunitiesView = ({ item }: { item: ArtifactItem }) => {
 
               {(result.skipped_dimensions ?? []).length > 0 && (
                 <div className='space-y-1.5'>
-                  <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
+                  <p className={eyebrow}>
                     Skipped dimensions ({(result.skipped_dimensions ?? []).length})
                   </p>
                   <ul className='space-y-1'>
                     {(result.skipped_dimensions ?? []).map((s) => (
                       <li
                         key={s.dimension}
-                        className='rounded border border-dashed bg-muted/20 px-2.5 py-1.5 text-[11px]'
+                        className='rounded border border-dashed bg-muted/20 px-2.5 py-1.5 text-2xs'
                       >
                         <span className='font-mono'>{s.dimension}</span>
                         <span className='ml-1.5 text-muted-foreground'>— {s.reason}</span>
@@ -2568,7 +2525,7 @@ export const MetricSensitivityView = ({ item }: { item: ArtifactItem }) => {
       <div className='flex-1 overflow-auto p-4'>
         <div className='space-y-4'>
           <div className='rounded border bg-muted/30 px-2.5 py-2'>
-            <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>Target</p>
+            <p className={eyebrow}>Target</p>
             <p className='font-medium font-mono text-xs'>
               {input?.target ?? result?.target ?? "—"}
             </p>
@@ -2577,9 +2534,7 @@ export const MetricSensitivityView = ({ item }: { item: ArtifactItem }) => {
           <ToolErrorOrLoading item={item} />
           {result && (
             <div className='space-y-1.5'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Drivers ({result.drivers.length})
-              </p>
+              <p className={eyebrow}>Drivers ({result.drivers.length})</p>
               {result.drivers.length === 0 ? (
                 <p className='text-muted-foreground text-xs'>
                   No declared drivers found for this measure.
@@ -2593,17 +2548,17 @@ export const MetricSensitivityView = ({ item }: { item: ArtifactItem }) => {
                     >
                       <div className='flex items-center justify-between gap-2'>
                         <span className='font-medium font-mono'>{d.measure}</span>
-                        <div className='flex shrink-0 items-center gap-1.5 text-[10px]'>
+                        <div className='flex shrink-0 items-center gap-1.5 text-2xs'>
                           <span className='rounded bg-muted px-1.5 py-0.5 text-muted-foreground'>
                             {d.edge_kind}
                           </span>
                           <span
                             className={
                               d.direction === "positive"
-                                ? "rounded bg-primary/10 px-1.5 py-0.5 text-primary"
+                                ? "rounded bg-status-success-bg px-1.5 py-0.5 text-status-success"
                                 : d.direction === "negative"
-                                  ? "rounded bg-destructive/10 px-1.5 py-0.5 text-destructive"
-                                  : "rounded bg-muted px-1.5 py-0.5 text-muted-foreground"
+                                  ? "rounded bg-status-error-bg px-1.5 py-0.5 text-status-error"
+                                  : "rounded bg-status-neutral-bg px-1.5 py-0.5 text-status-neutral"
                             }
                           >
                             {d.direction}
@@ -2613,14 +2568,14 @@ export const MetricSensitivityView = ({ item }: { item: ArtifactItem }) => {
                           </span>
                         </div>
                       </div>
-                      <p className='mt-0.5 truncate font-mono text-[10px] text-muted-foreground'>
+                      <p className='mt-0.5 truncate font-mono text-2xs text-muted-foreground'>
                         {d.path.join(" → ")}
                       </p>
                       {((d.effective_coefficient !== undefined &&
                         d.effective_coefficient !== null) ||
                         d.form ||
                         d.lag != null) && (
-                        <p className='mt-0.5 text-[10px] text-muted-foreground tabular-nums'>
+                        <p className='mt-0.5 text-2xs text-muted-foreground tabular-nums'>
                           {d.effective_coefficient !== undefined &&
                             d.effective_coefficient !== null &&
                             `coef ${fmtNumber(d.effective_coefficient)}`}
@@ -2629,7 +2584,7 @@ export const MetricSensitivityView = ({ item }: { item: ArtifactItem }) => {
                         </p>
                       )}
                       {d.description && (
-                        <p className='mt-0.5 text-[10px] text-muted-foreground italic'>
+                        <p className='mt-0.5 text-2xs text-muted-foreground italic'>
                           {d.description}
                         </p>
                       )}
@@ -2663,9 +2618,7 @@ export const PredictImpactView = ({ item }: { item: ArtifactItem }) => {
         <div className='space-y-4'>
           {input?.changes && input.changes.length > 0 && (
             <div className='space-y-1.5'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Hypothetical changes
-              </p>
+              <p className={eyebrow}>Hypothetical changes</p>
               <ul className='space-y-1'>
                 {input.changes.map((c, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: stable order
@@ -2687,9 +2640,7 @@ export const PredictImpactView = ({ item }: { item: ArtifactItem }) => {
           <ToolErrorOrLoading item={item} />
           {result && (
             <div className='space-y-1.5'>
-              <p className='text-[10px] text-muted-foreground uppercase tracking-wide'>
-                Predicted impacts ({result.impacts.length})
-              </p>
+              <p className={eyebrow}>Predicted impacts ({result.impacts.length})</p>
               {result.impacts.length === 0 ? (
                 <p className='text-muted-foreground text-xs'>
                   No downstream impacts propagated through the metric tree.
@@ -2706,16 +2657,16 @@ export const PredictImpactView = ({ item }: { item: ArtifactItem }) => {
                             {d.estimated_delta >= 0 ? "+" : ""}
                             {fmtNumber(d.estimated_delta)}
                           </span>
-                          <span className='rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground'>
+                          <span className='rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground'>
                             {d.confidence}
                           </span>
                         </span>
                       </div>
-                      <p className='mt-0.5 truncate font-mono text-[10px] text-muted-foreground'>
+                      <p className='mt-0.5 truncate font-mono text-2xs text-muted-foreground'>
                         {d.path.join(" → ")}
                       </p>
                       {(d.form || d.lag != null) && (
-                        <p className='mt-0.5 text-[10px] text-muted-foreground'>
+                        <p className='mt-0.5 text-2xs text-muted-foreground'>
                           {d.form}
                           {d.lag != null && ` · lag ${d.lag}d`}
                         </p>

@@ -1,6 +1,5 @@
-import { Hammer, Loader2, Rocket, X } from "lucide-react";
+import { CircleNotchIcon, HammerIcon, RocketIcon, XIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -81,16 +80,16 @@ export const BulkActionBar = ({
         <AlertDialogTrigger asChild>
           <Button size='sm' className='h-7 gap-1.5' disabled={isPending}>
             {isPending ? (
-              <Loader2 className='size-3.5 animate-spin' />
+              <CircleNotchIcon className='size-3.5 animate-spin' />
             ) : mode === "workspace" ? (
-              <Hammer className='size-3.5' />
+              <HammerIcon className='size-3.5' />
             ) : (
-              <Rocket className='size-3.5' />
+              <RocketIcon className='size-3.5' />
             )}
             {mode === "workspace" ? "Recompile selected" : "Promote selected"}
           </Button>
         </AlertDialogTrigger>
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {mode === "workspace"
@@ -112,7 +111,7 @@ export const BulkActionBar = ({
         </AlertDialogContent>
       </AlertDialog>
       <Button size='sm' variant='ghost' onClick={onClear} className='h-7 gap-1 px-2 text-xs'>
-        <X className='size-3.5' />
+        <XIcon className='size-3.5' />
         Clear
       </Button>
     </div>

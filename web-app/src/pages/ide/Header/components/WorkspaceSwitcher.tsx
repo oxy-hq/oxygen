@@ -1,8 +1,8 @@
-import { Building2, Check, ChevronsUpDown } from "lucide-react";
+import { BuildingsIcon, CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { OpenFactoryDialog } from "@/components/admin/OpenFactoryDialog";
-import { DESIGN_REFERENCE, focusRing } from "@/components/ui/reference/tokens";
+import { focusRing } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Command,
@@ -48,7 +48,7 @@ export function WorkspaceSwitcher() {
   const name = workspace?.name ?? "…";
   if (!staff && workspaces.length < 2) {
     return (
-      <span className='max-w-48 truncate font-medium text-sm' data-testid='ide-workspace-name'>
+      <span className='max-w-48 truncate font-medium text-md' data-testid='ide-workspace-name'>
         {name}
       </span>
     );
@@ -88,10 +88,10 @@ export function WorkspaceSwitcher() {
             <span className='max-w-48 truncate' data-testid='ide-workspace-name'>
               {name}
             </span>
-            <ChevronsUpDown className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
+            <CaretUpDownIcon className='size-3.5 shrink-0 text-muted-foreground' aria-hidden />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align='start' sideOffset={4} className={`${DESIGN_REFERENCE} w-72 p-0`}>
+        <PopoverContent align='start' sideOffset={4} className='w-72 p-0'>
           <Command>
             {workspaces.length >= SEARCH_FROM && <CommandInput placeholder='Find a workspace…' />}
             <CommandList className='max-h-80'>
@@ -105,7 +105,7 @@ export function WorkspaceSwitcher() {
                     data-testid={`ide-workspace-option-${w.id}`}
                   >
                     <span className='flex-1 truncate'>{w.name}</span>
-                    {w.id === workspace?.id && <Check className='size-3.5 text-primary' />}
+                    {w.id === workspace?.id && <CheckIcon className='size-3.5 text-foreground' />}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -118,7 +118,7 @@ export function WorkspaceSwitcher() {
                       onSelect={openOtherOrg}
                       data-testid='ide-open-other-org'
                     >
-                      <Building2 className='text-muted-foreground' />
+                      <BuildingsIcon className='text-muted-foreground' />
                       <span>Another organization…</span>
                     </CommandItem>
                   </CommandGroup>

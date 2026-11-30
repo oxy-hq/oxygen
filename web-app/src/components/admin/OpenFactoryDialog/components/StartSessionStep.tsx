@@ -1,4 +1,4 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldWarningIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -39,14 +39,14 @@ export function StartSessionStep({
   return (
     <form onSubmit={submit} className='space-y-4 px-6 pt-2 pb-6' data-testid='open-factory-start'>
       {actingAs ? (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           You're acting as {actingAs.org_name ?? actingAs.org_slug ?? "another organization"}. Stop
           that session first, then open this one.
         </p>
       ) : (
         <>
-          <p className='flex gap-2 text-muted-foreground text-sm'>
-            <ShieldAlert className='mt-0.5 size-4 shrink-0 text-warning' aria-hidden />
+          <p className='flex gap-2 text-muted-foreground text-md'>
+            <ShieldWarningIcon className='mt-0.5 size-4 shrink-0 text-warning' aria-hidden />
             <span>
               Opening it starts a 60-minute session as an owner of {target.orgName}. It can't be
               extended, and its start and end are written to the audit log under your identity.

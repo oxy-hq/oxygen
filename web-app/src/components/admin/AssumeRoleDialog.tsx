@@ -1,4 +1,4 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldWarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -56,7 +56,7 @@ export function AssumeRoleDialog({
       <DialogContent className='max-w-md'>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2'>
-            <ShieldAlert className='size-4 text-amber-600 dark:text-amber-400' />
+            <ShieldWarningIcon className='size-4 text-status-warning' />
             Act as {org.name}
           </DialogTitle>
           <DialogDescription>

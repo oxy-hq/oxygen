@@ -10,7 +10,7 @@ import type { RunEventEntry } from "@/services/api/coordinator";
 export const AgentEventLog: React.FC<{ events: RunEventEntry[] }> = ({ events }) => {
   if (events.length === 0) {
     return (
-      <div className='px-4 py-10 text-center text-muted-foreground text-sm'>
+      <div className='px-4 py-10 text-center text-muted-foreground text-md'>
         No structural events captured for this run.
       </div>
     );

@@ -9,10 +9,10 @@ export default function AssumptionsBlock({ assumptions }: { assumptions: string[
   if (assumptions.length === 0) return null;
   return (
     <Section title='Assumptions this design adds' testId='experiment-report-assumptions'>
-      <p className='mb-2 text-muted-foreground text-sm'>
+      <p className='mb-2 text-muted-foreground text-md'>
         Neither is identifiable inside the design, so they are stated in every report of it.
       </p>
-      <ul className='list-disc pl-4 text-sm'>
+      <ul className='list-disc pl-4 text-md'>
         {assumptions.map((a) => (
           <li key={a} className='whitespace-pre-wrap'>
             {a}

@@ -1,4 +1,4 @@
-import { History, Loader2 } from "lucide-react";
+import { CircleNotchIcon, ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -153,7 +153,7 @@ const ResetCursorsButton: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) 
         aria-label='Rewind cursors'
         data-testid='airway-rewind-cursors-button'
       >
-        <History className='h-4 w-4' />
+        <ClockCounterClockwiseIcon className='h-4 w-4' />
         Rewind cursors
       </Button>
 
@@ -237,7 +237,7 @@ const ResetCursorsButton: React.FC<{ pipelineRef: string }> = ({ pipelineRef }) 
               disabled={selected.length === 0 || reset.isPending || refusal !== null}
               data-testid='airway-rewind-cursors-confirm'
             >
-              {reset.isPending && <Loader2 className='h-4 w-4 animate-spin' />}
+              {reset.isPending && <CircleNotchIcon className='h-4 w-4 animate-spin' />}
               Rewind {selected.length > 0 ? scopeLabel : "selected"}
             </Button>
           </DialogFooter>

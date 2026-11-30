@@ -1,9 +1,15 @@
-import { CheckCircle2, Loader2, Plus, RefreshCcw, Rocket, XCircle } from "lucide-react";
+import {
+  ArrowsCounterClockwiseIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  PlusIcon,
+  RocketIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -50,31 +56,31 @@ const statusBadge = (status: string) => {
     case "complete":
       return (
         <Badge className='gap-1' variant='default'>
-          <CheckCircle2 className='h-3 w-3' /> Complete
+          <CheckCircleIcon className='h-3 w-3' /> Complete
         </Badge>
       );
     case "aborted":
       return (
         <Badge className='gap-1' variant='destructive'>
-          <XCircle className='h-3 w-3' /> Aborted
+          <XCircleIcon className='h-3 w-3' /> Aborted
         </Badge>
       );
     case "canary":
       return (
         <Badge className='gap-1 border-dot-warning/40 bg-dot-warning/10 text-status-warning'>
-          <Loader2 className='h-3 w-3 animate-spin' /> Canary
+          <CircleNotchIcon className='h-3 w-3 animate-spin' /> Canary
         </Badge>
       );
     case "promoting":
       return (
         <Badge className='gap-1' variant='secondary'>
-          <Loader2 className='h-3 w-3 animate-spin' /> Promoting
+          <CircleNotchIcon className='h-3 w-3 animate-spin' /> Promoting
         </Badge>
       );
     default:
       return (
         <Badge className='gap-1' variant='outline'>
-          <RefreshCcw className='h-3 w-3' /> {status}
+          <ArrowsCounterClockwiseIcon className='h-3 w-3' /> {status}
         </Badge>
       );
   }
@@ -111,11 +117,11 @@ const RolloutsPage: React.FC = () => {
           </p>
         </div>
         <Button size='sm' onClick={() => setNewOpen(true)}>
-          <Plus className='h-3.5 w-3.5' /> New rollout
+          <PlusIcon className='h-3.5 w-3.5' /> New rollout
         </Button>
       </div>
 
-      <div className='overflow-hidden border'>
+      <div className='overflow-hidden border bg-card'>
         <Table>
           <TableHeader>
             <TableRow>
@@ -139,7 +145,7 @@ const RolloutsPage: React.FC = () => {
             ) : error ? (
               <TableRow>
                 <TableCell colSpan={6} className='py-8 text-center'>
-                  <p className='text-destructive text-sm'>
+                  <p className='text-destructive text-md'>
                     {error instanceof Error ? error.message : "Failed to load rollouts."}
                   </p>
                   <Button size='sm' variant='outline' className='mt-2' onClick={() => refetch()}>
@@ -149,7 +155,7 @@ const RolloutsPage: React.FC = () => {
               </TableRow>
             ) : plans.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className='py-8 text-center text-muted-foreground text-sm'>
+                <TableCell colSpan={6} className='py-8 text-center text-muted-foreground text-md'>
                   No rollouts yet. Click <em>New rollout</em> to ship an image tag to a cohort.
                 </TableCell>
               </TableRow>
@@ -170,7 +176,7 @@ const RolloutsPage: React.FC = () => {
                   tabIndex={0}
                 >
                   <TableCell className='font-mono text-xs'>{p.target_image_tag}</TableCell>
-                  <TableCell className='text-sm'>{p.canary_cohort}</TableCell>
+                  <TableCell className='text-md'>{p.canary_cohort}</TableCell>
                   <TableCell>{statusBadge(p.status)}</TableCell>
                   <TableCell className='text-muted-foreground text-xs'>
                     {formatWhen(p.canary_started_at)}
@@ -265,10 +271,10 @@ const NewRolloutDialog: React.FC<{
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={DESIGN_REFERENCE}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2'>
-            <Rocket className='h-4 w-4 text-primary' /> New rollout
+            <RocketIcon className='h-4 w-4 text-foreground' /> New rollout
           </DialogTitle>
           <DialogDescription>
             The supervisor applies the target image to your canary cohort first, watches for
@@ -292,7 +298,7 @@ const NewRolloutDialog: React.FC<{
               <SelectTrigger id='rollout-cohort'>
                 <SelectValue placeholder='Pick a cohort' />
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE}>
+              <SelectContent>
                 {cohorts.length === 0 ? (
                   <SelectItem value='__none' disabled>
                     No cohorts found — set <code>cohort</code> on at least one edge box first.
@@ -342,7 +348,7 @@ const NewRolloutDialog: React.FC<{
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={create.isPending}>
-            {create.isPending && <Loader2 className='h-3.5 w-3.5 animate-spin' />}
+            {create.isPending && <CircleNotchIcon className='h-3.5 w-3.5 animate-spin' />}
             Create rollout
           </Button>
         </DialogFooter>

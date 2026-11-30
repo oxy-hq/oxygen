@@ -1,5 +1,11 @@
+import {
+  CircleIcon,
+  CloudIcon,
+  CloudSlashIcon,
+  LightningIcon,
+  LightningSlashIcon
+} from "@phosphor-icons/react";
 import dayjs from "dayjs";
-import { Circle, Cloud, CloudOff, Zap, ZapOff } from "lucide-react";
 import { formatDate, timeAgo } from "@/libs/utils/date";
 import type { PreaggRollupStatus } from "@/services/api/semantic";
 
@@ -25,18 +31,22 @@ const state = (rollup: CacheFacts, blobReads: boolean) => {
     // distinction a rebuild that correctly found zero rows reads as a rebuild
     // that never happened.
     return rollup.empty_since
-      ? ({ label: "Empty", tone: "text-muted-foreground", Icon: Circle } as const)
-      : ({ label: "Not built", tone: "text-muted-foreground", Icon: ZapOff } as const);
+      ? ({ label: "Empty", tone: "text-muted-foreground", Icon: CircleIcon } as const)
+      : ({ label: "Not built", tone: "text-muted-foreground", Icon: LightningSlashIcon } as const);
   }
   if (rollup.has_parquet) {
-    return { label: "Cached", tone: "font-medium text-primary", Icon: Zap } as const;
+    return {
+      label: "Cached",
+      tone: "font-medium text-status-success",
+      Icon: LightningIcon
+    } as const;
   }
   // Built, but not here. Whether that still skips the warehouse depends on
   // whether this deployment has shared storage at all, so the label follows
   // the capability rather than asserting one.
   return blobReads
-    ? ({ label: "Built elsewhere", tone: "text-foreground", Icon: Cloud } as const)
-    : ({ label: "Not cached here", tone: "text-muted-foreground", Icon: CloudOff } as const);
+    ? ({ label: "Built elsewhere", tone: "text-foreground", Icon: CloudIcon } as const)
+    : ({ label: "Not cached here", tone: "text-muted-foreground", Icon: CloudSlashIcon } as const);
 };
 
 export const CacheState = ({
@@ -158,8 +168,8 @@ export const CacheIcon = ({
   blobReads: boolean;
 }) => {
   const { Icon, tone } = state(rollup, blobReads);
-  // The title goes on a wrapper, not the icon: lucide components don't forward
-  // `title`, so passing it there is a type error and, worse, silently no help.
+  // The title goes on a wrapper, not the icon: an `<svg>` has no `title` attribute (SVG
+  // names itself with a `<title>` child), so on the glyph it would be silently no help.
   return (
     <span className='inline-flex' title={hint(rollup, blobReads)}>
       <Icon className={`h-3 w-3 shrink-0 ${tone}`} />

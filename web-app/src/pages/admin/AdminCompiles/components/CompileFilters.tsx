@@ -1,4 +1,4 @@
-import { Layers, List } from "lucide-react";
+import { ListBulletsIcon, StackIcon } from "@phosphor-icons/react";
 
 import { Input } from "@/components/ui/shadcn/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
@@ -44,7 +44,7 @@ export const CompileFilters = ({
           aria-label='By workspace'
           className='h-7 gap-1.5 px-2.5 text-xs data-[state=on]:bg-muted'
         >
-          <Layers className='size-3.5' />
+          <StackIcon className='size-3.5' />
           By workspace
         </ToggleGroupItem>
         <ToggleGroupItem
@@ -52,7 +52,7 @@ export const CompileFilters = ({
           aria-label='All revisions'
           className='h-7 gap-1.5 px-2.5 text-xs data-[state=on]:bg-muted'
         >
-          <List className='size-3.5' />
+          <ListBulletsIcon className='size-3.5' />
           All revisions
         </ToggleGroupItem>
       </ToggleGroup>
@@ -79,6 +79,6 @@ export const CompileFilters = ({
       </select>
     </div>
 
-    <span className='font-medium text-[11px] text-muted-foreground tabular-nums'>{totalLabel}</span>
+    <span className='font-medium text-2xs text-muted-foreground tabular-nums'>{totalLabel}</span>
   </div>
 );

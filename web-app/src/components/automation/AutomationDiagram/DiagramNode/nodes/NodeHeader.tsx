@@ -1,19 +1,19 @@
 import {
-  BarChart3,
-  Bot,
-  CircleAlert,
-  CircleHelp,
-  Code,
-  Database,
-  FileText,
-  GitBranch,
-  Globe,
-  LocateFixed,
-  Maximize,
-  Minimize,
-  RefreshCcw,
-  Split
-} from "lucide-react";
+  ArrowsCounterClockwiseIcon,
+  ArrowsSplitIcon,
+  ChartBarIcon,
+  CodeIcon,
+  CornersInIcon,
+  CornersOutIcon,
+  DatabaseIcon,
+  FileTextIcon,
+  GitBranchIcon,
+  GlobeIcon,
+  GpsFixIcon,
+  QuestionIcon,
+  RobotIcon,
+  WarningCircleIcon
+} from "@phosphor-icons/react";
 import type { ReactElement } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import TruncatedText from "@/components/TruncatedText";
@@ -47,18 +47,18 @@ const nodeNameMap: Record<NodeType, string> = {
 };
 
 const nodeIconMap: Record<NodeType, ReactElement> = {
-  agent: <Bot size={14} />,
-  execute_sql: <Code size={14} />,
-  loop_sequential: <RefreshCcw size={14} />,
-  formatter: <FileText size={14} />,
-  workflow: <GitBranch size={14} />,
-  conditional: <Split size={14} />,
-  "conditional-else": <CircleAlert size={14} />,
-  "conditional-if": <CircleHelp size={14} />,
-  semantic_query: <Globe size={14} />,
-  looker_query: <BarChart3 size={14} />,
+  agent: <RobotIcon size={14} />,
+  execute_sql: <CodeIcon size={14} />,
+  loop_sequential: <ArrowsCounterClockwiseIcon size={14} />,
+  formatter: <FileTextIcon size={14} />,
+  workflow: <GitBranchIcon size={14} />,
+  conditional: <ArrowsSplitIcon size={14} />,
+  "conditional-else": <WarningCircleIcon size={14} />,
+  "conditional-if": <QuestionIcon size={14} />,
+  semantic_query: <GlobeIcon size={14} />,
+  looker_query: <ChartBarIcon size={14} />,
   omni_query: <OmniIcon className='h-3.5 w-3.5' />,
-  airway: <Database size={14} />
+  airway: <DatabaseIcon size={14} />
 };
 
 type Props = {
@@ -81,23 +81,23 @@ export const NodeHeader = ({ type, name, task, expandable, expanded, onExpandCli
       }}
     >
       <div className='flex min-w-0 items-center'>
-        <div className='flex items-center justify-center rounded-md bg-oxy-blue-500/20 p-2 text-oxy-blue-500 dark:text-oxy-blue-200'>
+        <div className='flex items-center justify-center bg-muted p-2 text-muted-foreground'>
           {taskIcon}
         </div>
       </div>
       <div className='flex min-w-0 flex-1 items-center'>
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <div className='flex items-center'>
-            <span className='truncate text-muted-foreground text-sm'>{taskName}</span>
+            <span className='truncate text-muted-foreground text-md'>{taskName}</span>
           </div>
           <div className='flex min-w-0 items-center'>
-            <TruncatedText className='min-w-0 text-sm'>{name}</TruncatedText>
+            <TruncatedText className='min-w-0 text-md'>{name}</TruncatedText>
           </div>
         </div>
         <div className='flex h-full items-center justify-start'>
           {expandable && (
             <Button className='p-1 ps-1 pe-1' variant='ghost' onClick={onExpandClick}>
-              {expanded ? <Minimize size={14} /> : <Maximize size={14} />}
+              {expanded ? <CornersInIcon size={14} /> : <CornersOutIcon size={14} />}
             </Button>
           )}
           {type === TaskType.WORKFLOW && (
@@ -141,7 +141,7 @@ const SubAutomationNavigateButton = ({ task }: SubAutomationNavigateButtonProps)
       title='Navigate to definition'
       onClick={handleClick}
     >
-      <LocateFixed size={14} />
+      <GpsFixIcon size={14} />
     </Button>
   );
 };

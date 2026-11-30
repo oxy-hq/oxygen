@@ -1,4 +1,13 @@
-import { Ban, FileCode2, KeyRound, MoreHorizontal, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import {
+  DotsThreeIcon,
+  FileCodeIcon,
+  KeyIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  PlusIcon,
+  ProhibitIcon,
+  TrashIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import TableWrapper from "@/components/settings/components/TableWrapper";
@@ -74,7 +83,7 @@ export function OidcIssuers({ org }: { org: Organization }) {
       onClick={() => setRegistering(true)}
       data-testid='api-access-issuer-create'
     >
-      <Plus className='size-4' aria-hidden />
+      <PlusIcon className='size-4' aria-hidden />
       Register issuer
     </Button>
   );
@@ -96,7 +105,7 @@ export function OidcIssuers({ org }: { org: Organization }) {
         testId='api-access-issuers'
         empty={
           <EmptyState
-            icon={KeyRound}
+            icon={KeyIcon}
             title='No issuers registered'
             action={registerButton}
             testId='api-access-issuers-empty'
@@ -207,7 +216,7 @@ function IssuerBlock({
             onClick={onAddPolicy}
             data-testid='api-access-trust-policy-create'
           >
-            <Plus className='size-4' aria-hidden />
+            <PlusIcon className='size-4' aria-hidden />
             Add trust policy
           </Button>
           <Button
@@ -218,7 +227,7 @@ function IssuerBlock({
             onClick={() => setConfirming(true)}
             data-testid='api-access-issuer-delete'
           >
-            <Trash2 className='size-4' aria-hidden />
+            <TrashIcon className='size-4' aria-hidden />
           </Button>
         </div>
       </div>
@@ -346,18 +355,18 @@ function TrustPolicyRow({
               aria-label={`Actions for the policy acting as ${policy.service_account.name}`}
               data-testid='api-access-trust-policy-actions'
             >
-              <MoreHorizontal className='size-4' aria-hidden />
+              <DotsThreeIcon className='size-4' aria-hidden />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end'>
             {role && (
               <DropdownMenuItem className='text-xs' onSelect={() => onShowSetup(policy)}>
-                <FileCode2 aria-hidden />
+                <FileCodeIcon aria-hidden />
                 Show workload setup
               </DropdownMenuItem>
             )}
             <DropdownMenuItem className='text-xs' onSelect={() => onEdit(policy)}>
-              <Pencil aria-hidden />
+              <PencilSimpleIcon aria-hidden />
               Edit access
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -367,7 +376,7 @@ function TrustPolicyRow({
                 disabled ? "api-access-trust-policy-enable" : "api-access-trust-policy-disable"
               }
             >
-              {disabled ? <Play aria-hidden /> : <Ban aria-hidden />}
+              {disabled ? <PlayIcon aria-hidden /> : <ProhibitIcon aria-hidden />}
               {disabled ? "Enable" : "Disable"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -377,7 +386,7 @@ function TrustPolicyRow({
               onSelect={() => setConfirmingDelete(true)}
               data-testid='api-access-trust-policy-delete'
             >
-              <Trash2 aria-hidden />
+              <TrashIcon aria-hidden />
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -46,7 +46,7 @@ export function UsageChart({ days, onDaysChange, appId, title, height = 160, id 
   return (
     <section className=' border bg-card p-2' data-testid={`admin-storage-usage-chart-${id}`}>
       <header className='mb-1 flex items-center justify-between'>
-        <h3 className='font-semibold text-sm'>{title}</h3>
+        <h3 className='font-semibold text-md'>{title}</h3>
         {/* fieldset/legend rather than role="group": the semantic element
             carries the grouping for assistive tech without an ARIA override. */}
         <fieldset className='flex gap-1 border-0 p-0'>

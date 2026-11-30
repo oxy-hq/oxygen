@@ -99,8 +99,8 @@ const MagicLinkSection = ({
     return (
       <div className='flex flex-col gap-3' data-testid='login-sent'>
         <div className='flex flex-col gap-1'>
-          <h2 className='font-medium text-sm'>Check your inbox</h2>
-          <p className='text-muted-foreground text-sm'>
+          <h2 className='font-medium text-md'>Check your inbox</h2>
+          <p className='text-muted-foreground text-md'>
             Link sent to <span className='font-medium text-foreground'>{submittedEmail}</span>.
             Expires in 15 minutes.
           </p>
@@ -164,7 +164,7 @@ const MagicLinkSection = ({
 };
 
 const Divider = ({ label }: { label: string }) => (
-  <div className='relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-border after:border-t'>
+  <div className='relative text-center text-md after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-border after:border-t'>
     <span className='relative z-10 bg-background px-2 text-muted-foreground'>{label}</span>
   </div>
 );

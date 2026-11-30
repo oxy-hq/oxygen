@@ -65,7 +65,7 @@ export default function CodeEditor({
         tabSize={2}
         insertSpaces
         textareaClassName='outline-none'
-        className='min-h-full font-mono text-sm'
+        className='min-h-full font-mono text-md'
         data-testid='code-editor'
       />
     </div>

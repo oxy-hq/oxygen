@@ -1,9 +1,11 @@
-import type { EChartsOption } from "echarts";
+import type { ECharts, EChartsOption } from "echarts";
 import { getInstanceByDom, init } from "echarts";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useResizeDetector } from "react-resize-detector";
 import { useSearchParams } from "react-router-dom";
-import theme from "./theme.json";
+import useTheme from "@/stores/useTheme";
+import { resolveColor } from "./resolveColor";
+import { systemEchartsTheme } from "./systemTheme";
 
 export interface EchartsProps {
   options: EChartsOption;
@@ -46,59 +48,59 @@ export default function EchartsChart({
     onResize: onResize
   });
 
+  // The chart is made in the page's current mode, and made again when the mode changes:
+  // its colours are read from the tokens once (`systemEchartsTheme`), as a canvas cannot
+  // follow `var()`. The instance is state, so the effects below run again on a new one.
+  const mode = useTheme((s) => s.theme);
+  const [chart, setChart] = useState<ECharts | null>(null);
   useEffect(() => {
     if (!chartRef.current) return;
-    const chart = init(chartRef.current, theme);
-
+    const made = init(chartRef.current, systemEchartsTheme(mode));
+    setChart(made);
     return () => {
-      chart.dispose();
+      made.dispose();
+      setChart(null);
     };
-  }, []);
+  }, [mode]);
 
   const isExportMode = searchParams.get("export") === "true";
 
   useEffect(() => {
-    if (chartRef.current) {
-      const chart = getInstanceByDom(chartRef.current);
+    // Hide toolbox in export mode to avoid buttons in exported image
+    const toolboxConfig = isExportMode
+      ? { show: false }
+      : options.toolbox || {
+          feature: {
+            dataZoom: {
+              yAxisIndex: "none"
+            },
+            saveAsImage: {}
+          }
+        };
 
-      // Hide toolbox in export mode to avoid buttons in exported image
-      const toolboxConfig = isExportMode
-        ? { show: false }
-        : options.toolbox || {
-            feature: {
-              dataZoom: {
-                yAxisIndex: "none"
-              },
-              saveAsImage: {}
-            }
-          };
-
-      chart?.setOption(
-        {
-          ...options,
-          toolbox: toolboxConfig
-        },
-        true
-      );
-      chart?.resize();
-    }
-  }, [options, isExportMode]);
+    chart?.setOption(
+      {
+        ...options,
+        toolbox: toolboxConfig
+      },
+      true
+    );
+    chart?.resize();
+  }, [chart, options, isExportMode]);
 
   useEffect(() => {
-    if (chartRef.current) {
-      const chart = getInstanceByDom(chartRef.current);
-      if (isLoading) {
-        chart?.showLoading("default", {
-          text: "Loading",
-          color: "var(--primary)",
-          textColor: "var(--muted-foreground)",
-          maskColor: "var(--background)"
-        });
-      } else {
-        chart?.hideLoading();
-      }
+    if (isLoading) {
+      // Resolved: the canvas cannot read `var()`.
+      chart?.showLoading("default", {
+        text: "Loading",
+        color: resolveColor("--status-info-series"),
+        textColor: resolveColor("--muted-foreground"),
+        maskColor: resolveColor("--background")
+      });
+    } else {
+      chart?.hideLoading();
     }
-  }, [isLoading]);
+  }, [chart, isLoading]);
 
   const handleExportChart = useCallback(() => {
     if (!chartRef.current) return;
@@ -175,7 +177,7 @@ export default function EchartsChart({
 
   return (
     <div data-testid={testId} className='chart-wrapper' data-chart-index={chartIndex ?? 0}>
-      {title && <h2 className='font-bold text-foreground text-xl'>{title}</h2>}
+      {title && <h2 className='font-bold text-foreground text-lg'>{title}</h2>}
       <div ref={chartRef} style={{ width: "100%", height }} />
       {isExportMode && !isLoading && (
         <button

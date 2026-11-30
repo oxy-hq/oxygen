@@ -3,23 +3,23 @@ import { InvoicesTableHeader } from "./InvoicesTableHeader";
 
 export function InvoicesTable({ invoices }: { invoices: Invoice[] }) {
   return (
-    <table className='w-full text-sm'>
+    <table className='w-full text-md'>
       <InvoicesTableHeader />
       <tbody>
         {invoices.map((inv) => (
           <tr key={inv.id} className='border-b last:border-0'>
-            <td className='px-3 py-3 text-sm'>{formatDate(inv.period_start)}</td>
-            <td className='px-3 py-3 text-muted-foreground text-sm'>
+            <td className='px-3 py-3 text-md'>{formatDate(inv.period_start)}</td>
+            <td className='px-3 py-3 text-muted-foreground text-md'>
               {formatDate(inv.period_end)}
             </td>
-            <td className='px-3 py-3 text-right text-sm'>
+            <td className='px-3 py-3 text-right text-md'>
               {formatAmount(inv.amount_paid || inv.amount_due, inv.currency)}
             </td>
-            <td className='px-3 py-3 text-sm capitalize'>{inv.status}</td>
+            <td className='px-3 py-3 text-md capitalize'>{inv.status}</td>
             <td className='px-3 py-3 text-right'>
               {inv.hosted_invoice_url ? (
                 <a
-                  className='text-primary text-sm hover:underline'
+                  className='text-link text-md hover:underline'
                   href={inv.hosted_invoice_url}
                   target='_blank'
                   rel='noreferrer'
@@ -27,7 +27,7 @@ export function InvoicesTable({ invoices }: { invoices: Invoice[] }) {
                   View
                 </a>
               ) : (
-                <span className='text-muted-foreground text-sm'>—</span>
+                <span className='text-muted-foreground text-md'>—</span>
               )}
             </td>
           </tr>

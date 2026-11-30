@@ -1,4 +1,4 @@
-import { AppWindow } from "lucide-react";
+import { AppWindowIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -154,7 +154,7 @@ export default function AdminCustomApps() {
           isEmpty={(list) => list.length === 0}
           empty={
             <AdminEmptyState
-              icon={AppWindow}
+              icon={AppWindowIcon}
               title='No custom apps on this deployment yet.'
               description='An app appears here once it is registered; builds arrive with oxyc publish.'
               action={

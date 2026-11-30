@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Select,
   SelectContent,
@@ -53,7 +52,7 @@ export function ScanControls({
           <SelectTrigger size='sm' className='h-7 flex-1 font-mono text-xs'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {PERIOD_PRESETS.map((p) => (
               <SelectItem key={p.days} value={String(p.days)} className='font-mono text-xs'>
                 {p.label}
@@ -70,7 +69,7 @@ export function ScanControls({
             >
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {candidates.map((c) => (
                 <SelectItem key={c} value={c} className='font-mono text-xs'>
                   {c}
@@ -84,13 +83,13 @@ export function ScanControls({
       {/* With a single time dimension there is no selector, so name the one
           being compared over rather than leave it implicit. */}
       {candidates.length === 1 && (
-        <p className='font-mono text-[9.5px] text-muted-foreground'>
+        <p className='font-mono text-3xs text-muted-foreground'>
           over <span className='text-foreground'>{shortTimeDim(timeDim)}</span> · scans dimensions
           on <span className='text-foreground'>{view}</span> and one join hop · top 5 shown
         </p>
       )}
       {candidates.length > 1 && (
-        <p className='font-mono text-[9.5px] text-muted-foreground'>
+        <p className='font-mono text-3xs text-muted-foreground'>
           scans dimensions on <span className='text-foreground'>{view}</span> and one join hop · top
           5 shown
         </p>

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { cn } from "@/libs/shadcn/utils";
 import { Breadcrumb } from "./Breadcrumb";
 import { AppHealthItem } from "./MenuBar/AppHealthItem";
@@ -23,10 +22,7 @@ export function TopBar({ leading, bellOnPage }: { leading?: ReactNode; bellOnPag
     <header
       data-testid='workspace-topbar'
       data-menubar
-      className={cn(
-        DESIGN_REFERENCE,
-        "flex h-12 shrink-0 items-center gap-3 border-border-subtle border-b bg-sidebar px-3"
-      )}
+      className='flex h-12 shrink-0 items-center gap-3 border-border-subtle border-b bg-sidebar px-3'
     >
       {leading}
       <Breadcrumb />

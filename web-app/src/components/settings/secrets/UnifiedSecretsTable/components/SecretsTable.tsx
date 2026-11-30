@@ -1,5 +1,5 @@
+import { AppWindowIcon, KeyIcon } from "@phosphor-icons/react";
 import { formatDistanceToNow } from "date-fns";
-import { AppWindow, KeyRound } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -101,9 +101,9 @@ export const SecretsTable = ({
             >
               <TableCell data-label='Name'>
                 <div className='flex min-w-0 items-start gap-2'>
-                  <KeyRound className='mt-0.5 size-3.5 shrink-0 text-muted-foreground/50' />
+                  <KeyIcon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground/50' />
                   <div className='flex min-w-0 flex-col'>
-                    <span className='font-medium font-mono text-sm max-md:whitespace-normal max-md:break-all'>
+                    <span className='font-medium font-mono text-md max-md:whitespace-normal max-md:break-all'>
                       {row.name}
                     </span>
                     {row.secretInfo.description && (
@@ -116,8 +116,8 @@ export const SecretsTable = ({
               </TableCell>
               <TableCell data-label={scope === "app" ? "App" : "Read by"}>
                 {row.app ? (
-                  <span className='flex items-center gap-1.5 text-sm'>
-                    <AppWindow className='size-3.5 text-muted-foreground' />
+                  <span className='flex items-center gap-1.5 text-md'>
+                    <AppWindowIcon className='size-3.5 text-muted-foreground' />
                     {row.app.name}
                   </span>
                 ) : (

@@ -12,9 +12,9 @@ export type NodeRole = "composite" | "component" | "driver" | "leaf";
  * see `GraphNodeCard`.
  */
 export const ROLE_MARKS: Record<NodeRole, { symbol: string; label: string; className: string }> = {
-  composite: { symbol: "Σ", label: "composite", className: "text-[color:var(--vis-purple)]" },
-  component: { symbol: "+", label: "component", className: "text-success" },
-  driver: { symbol: "→", label: "driver", className: "text-info" },
+  composite: { symbol: "Σ", label: "composite", className: "text-chart-cat-2" },
+  component: { symbol: "+", label: "component", className: "text-chart-cat-5" },
+  driver: { symbol: "→", label: "driver", className: "text-chart-cat-1" },
   leaf: { symbol: "·", label: "leaf", className: "text-muted-foreground" }
 };
 

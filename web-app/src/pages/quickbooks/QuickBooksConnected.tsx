@@ -33,7 +33,7 @@ export default function QuickBooksConnected() {
   }, [params, navigate]);
 
   return (
-    <div className='flex h-screen items-center justify-center text-muted-foreground text-sm'>
+    <div className='flex h-screen items-center justify-center text-muted-foreground text-md'>
       QuickBooks connected — you can close this window.
     </div>
   );

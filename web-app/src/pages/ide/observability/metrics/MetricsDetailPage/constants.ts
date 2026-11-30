@@ -1,13 +1,13 @@
 import {
-  BarChart3,
-  Code,
-  Database,
-  HelpCircle,
-  LucideWorkflow as LucideAutomation,
-  LucideBot,
-  MessageCircle,
-  Zap
-} from "lucide-react";
+  ChartBarIcon,
+  ChatCircleIcon,
+  CodeIcon,
+  DatabaseIcon,
+  FlowArrowIcon,
+  LightningIcon,
+  QuestionIcon,
+  RobotIcon
+} from "@phosphor-icons/react";
 import { createElement } from "react";
 
 export const DAYS_OPTIONS = [
@@ -28,39 +28,39 @@ export const SOURCE_TYPE_CONFIG: Record<
 > = {
   agent: {
     label: "Agent",
-    color: "text-info",
-    bgColor: "bg-info/10 border-info/20",
-    icon: createElement(LucideBot, { className: "h-3.5 w-3.5" })
+    color: "text-chart-cat-1",
+    bgColor: "bg-chart-cat-1/10 border-chart-cat-1/20",
+    icon: createElement(RobotIcon, { className: "h-3.5 w-3.5" })
   },
   Agent: {
     label: "Agent",
-    color: "text-info",
-    bgColor: "bg-info/10 border-info/20",
-    icon: createElement(LucideBot, { className: "h-3.5 w-3.5" })
+    color: "text-chart-cat-1",
+    bgColor: "bg-chart-cat-1/10 border-chart-cat-1/20",
+    icon: createElement(RobotIcon, { className: "h-3.5 w-3.5" })
   },
   workflow: {
     label: "Automation",
-    color: "text-vis-purple",
-    bgColor: "bg-vis-purple/10 border-vis-purple/20",
-    icon: createElement(LucideAutomation, { className: "h-3.5 w-3.5" })
+    color: "text-chart-cat-2",
+    bgColor: "bg-chart-cat-2/10 border-chart-cat-2/20",
+    icon: createElement(FlowArrowIcon, { className: "h-3.5 w-3.5" })
   },
   Automation: {
     label: "Automation",
-    color: "text-vis-purple",
-    bgColor: "bg-vis-purple/10 border-vis-purple/20",
-    icon: createElement(LucideAutomation, { className: "h-3.5 w-3.5" })
+    color: "text-chart-cat-2",
+    bgColor: "bg-chart-cat-2/10 border-chart-cat-2/20",
+    icon: createElement(FlowArrowIcon, { className: "h-3.5 w-3.5" })
   },
   task: {
     label: "Task",
-    color: "text-success",
-    bgColor: "bg-success/10 border-success/20",
-    icon: createElement(Zap, { className: "h-3.5 w-3.5" })
+    color: "text-chart-cat-5",
+    bgColor: "bg-chart-cat-5/10 border-chart-cat-5/20",
+    icon: createElement(LightningIcon, { className: "h-3.5 w-3.5" })
   },
   analytics: {
     label: "Analytics",
-    color: "text-vis-violet",
-    bgColor: "bg-vis-violet/10 border-vis-violet/20",
-    icon: createElement(BarChart3, { className: "h-3.5 w-3.5" })
+    color: "text-chart-cat-3",
+    bgColor: "bg-chart-cat-3/10 border-chart-cat-3/20",
+    icon: createElement(ChartBarIcon, { className: "h-3.5 w-3.5" })
   }
 };
 
@@ -70,50 +70,50 @@ export const CONTEXT_TYPE_CONFIG: Record<
 > = {
   SQL: {
     label: "SQL",
-    color: "text-vis-cyan",
-    bgColor: "bg-vis-cyan/10",
-    icon: createElement(Code, { className: "h-3 w-3" })
+    color: "text-chart-cat-6",
+    bgColor: "bg-chart-cat-6/10",
+    icon: createElement(CodeIcon, { className: "h-3 w-3" })
   },
   sql: {
     label: "SQL",
-    color: "text-vis-cyan",
-    bgColor: "bg-vis-cyan/10",
-    icon: createElement(Code, { className: "h-3 w-3" })
+    color: "text-chart-cat-6",
+    bgColor: "bg-chart-cat-6/10",
+    icon: createElement(CodeIcon, { className: "h-3 w-3" })
   },
   Question: {
     label: "Question",
-    color: "text-warning",
-    bgColor: "bg-warning/10",
-    icon: createElement(HelpCircle, { className: "h-3 w-3" })
+    color: "text-chart-cat-1",
+    bgColor: "bg-chart-cat-1/10",
+    icon: createElement(QuestionIcon, { className: "h-3 w-3" })
   },
   question: {
     label: "Question",
-    color: "text-warning",
-    bgColor: "bg-warning/10",
-    icon: createElement(HelpCircle, { className: "h-3 w-3" })
+    color: "text-chart-cat-1",
+    bgColor: "bg-chart-cat-1/10",
+    icon: createElement(QuestionIcon, { className: "h-3 w-3" })
   },
   Response: {
     label: "Response",
-    color: "text-success",
-    bgColor: "bg-success/10",
-    icon: createElement(MessageCircle, { className: "h-3 w-3" })
+    color: "text-chart-cat-5",
+    bgColor: "bg-chart-cat-5/10",
+    icon: createElement(ChatCircleIcon, { className: "h-3 w-3" })
   },
   response: {
     label: "Response",
-    color: "text-success",
-    bgColor: "bg-success/10",
-    icon: createElement(MessageCircle, { className: "h-3 w-3" })
+    color: "text-chart-cat-5",
+    bgColor: "bg-chart-cat-5/10",
+    icon: createElement(ChatCircleIcon, { className: "h-3 w-3" })
   },
   SemanticQuery: {
     label: "Semantic",
-    color: "text-vis-orange",
-    bgColor: "bg-vis-orange/10",
-    icon: createElement(Database, { className: "h-3 w-3" })
+    color: "text-chart-cat-4",
+    bgColor: "bg-chart-cat-4/10",
+    icon: createElement(DatabaseIcon, { className: "h-3 w-3" })
   },
   semantic: {
     label: "Semantic",
-    color: "text-vis-orange",
-    bgColor: "bg-vis-orange/10",
-    icon: createElement(Database, { className: "h-3 w-3" })
+    color: "text-chart-cat-4",
+    bgColor: "bg-chart-cat-4/10",
+    icon: createElement(DatabaseIcon, { className: "h-3 w-3" })
   }
 };

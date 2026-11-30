@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -36,7 +36,7 @@ export default function PreviewRunStepRow({ step }: { step: PreviewRunStep }) {
   return (
     <div className='flex flex-col gap-1.5 rounded-md border p-2.5' data-testid={testId}>
       <div className='flex flex-wrap items-center gap-2'>
-        <span className='font-mono text-sm'>{step.name}</span>
+        <span className='font-mono text-md'>{step.name}</span>
         <span className='text-muted-foreground text-xs'>{step.kind}</span>
         <Badge variant={STATUS_VARIANT[step.status]} className='ml-auto'>
           {STATUS_LABEL[step.status]}
@@ -60,7 +60,11 @@ export default function PreviewRunStepRow({ step }: { step: PreviewRunStep }) {
                 onClick={() => setSqlOpen((v) => !v)}
                 data-testid={`${testId}-toggle-sql`}
               >
-                {sqlOpen ? <ChevronDown className='size-3' /> : <ChevronRight className='size-3' />}
+                {sqlOpen ? (
+                  <CaretDownIcon className='size-3' />
+                ) : (
+                  <CaretRightIcon className='size-3' />
+                )}
                 {sqlOpen ? "Hide SQL" : "Show SQL"}
               </Button>
               {sqlOpen && (

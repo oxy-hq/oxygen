@@ -1,4 +1,4 @@
-import { KeyRound } from "lucide-react";
+import { KeyIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 
@@ -12,7 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/aler
  */
 const AgentScopeNotice: React.FC = () => (
   <Alert className='mt-6 border-foreground' data-testid='cli-auth-agent-notice'>
-    <KeyRound aria-hidden='true' />
+    <KeyIcon aria-hidden='true' />
     <AlertTitle className='line-clamp-none'>
       This token acts as you, everywhere you can go
     </AlertTitle>

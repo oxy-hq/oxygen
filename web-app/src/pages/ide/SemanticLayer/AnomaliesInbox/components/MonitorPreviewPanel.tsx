@@ -1,4 +1,4 @@
-import { CircleAlert, X } from "lucide-react";
+import { WarningCircleIcon, XIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -30,7 +30,7 @@ function periodLabel(timestamp: string, granularity: Granularity): string {
 
 function Flags({ flags, granularity }: { flags: PreviewFlag[]; granularity: Granularity }) {
   return (
-    <div className='grid grid-cols-[max-content_repeat(3,minmax(0,6rem))_max-content] items-baseline gap-x-6 gap-y-1 text-sm'>
+    <div className='grid grid-cols-[max-content_repeat(3,minmax(0,6rem))_max-content] items-baseline gap-x-6 gap-y-1 text-md'>
       <span className='t-label text-muted-foreground'>Period</span>
       <span className='t-label text-right text-muted-foreground'>Observed</span>
       <span className='t-label text-right text-muted-foreground'>Expected</span>
@@ -116,14 +116,14 @@ export function MonitorPreviewPanel({
   const headline = preview ? previewHeadline(preview, granularity) : null;
   const named = (preview?.segments_total ?? 1) > 1;
   return (
-    <div className='space-y-3 bg-muted/40 px-4 py-3 text-sm' data-testid='monitor-preview'>
+    <div className='space-y-3 bg-muted/40 px-4 py-3 text-md' data-testid='monitor-preview'>
       <div className='flex items-baseline gap-4'>
         <span className='t-label w-16 shrink-0 text-muted-foreground'>Preview</span>
         <div className='min-w-0 flex-1'>
           {isPending && <Skeleton className='h-4 w-72' />}
           {error && (
             <p className='flex items-start gap-2 text-destructive'>
-              <CircleAlert className='mt-0.5 size-4 shrink-0' aria-hidden />
+              <WarningCircleIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
               {error.message}
             </p>
           )}
@@ -147,7 +147,7 @@ export function MonitorPreviewPanel({
           onClick={onClose}
           aria-label='Close preview'
         >
-          <X className='size-3.5' />
+          <XIcon className='size-3.5' />
         </Button>
       </div>
       {preview && (

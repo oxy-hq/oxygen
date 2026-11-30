@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import {
 import { useRole } from "@/hooks/useRole";
 import { cn } from "@/libs/shadcn/utils";
 import { StatGrid, StatTile } from "@/pages/ide/Experiments/components/glance/StatTile";
-import { ToneBadge } from "@/pages/ide/Experiments/components/glance/tone";
+import { type Tone, ToneBadge } from "@/pages/ide/Experiments/components/glance/tone";
 import { earliestTodayOnEarth } from "@/pages/ide/Experiments/dates";
 import { COLUMN } from "@/pages/ide/Experiments/ExperimentDetail/column";
 import { formatUnitDay } from "@/pages/ide/Experiments/format";
@@ -28,6 +28,15 @@ import { draftShape, newCandidate, type PriceFormValues, validatePriceForm } fro
 import { type Awaiting, assignmentsProposed, PRICING_TIMEOUT_MS, pricingView } from "./proposals";
 import { makePriceResolver } from "./resolver";
 import { useNow } from "./useNow";
+
+/** The latest pricing's tone. One still pricing is a state, not a verdict: neutral, the
+ *  design system's tone for a "Pending" word. */
+const LATEST_TONE: Record<NonNullable<ExperimentListItem["latest_proposal"]>["status"], Tone> = {
+  done: "success",
+  pending: "neutral",
+  refused: "danger",
+  failed: "danger"
+};
 
 /**
  * A draft: price it. The form is the price request's *input* — one row per
@@ -126,7 +135,7 @@ export default function PricingPanel({ summary }: { summary: ExperimentListItem 
               Draft
             </ToneBadge>
           </div>
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-md'>
             Price several candidates side by side; each reports the smallest effect it could read,
             or refuses.
           </p>
@@ -143,7 +152,7 @@ export default function PricingPanel({ summary }: { summary: ExperimentListItem 
               label='Latest MDE'
               value={latestValue}
               sub={latest?.status === "done" ? `per unit-${grain}` : undefined}
-              tone={latest?.status === "done" ? "success" : latest ? "danger" : undefined}
+              tone={latest ? LATEST_TONE[latest.status] : undefined}
               hint={`The smallest effect the most recent pricing could read, per unit-${grain}.`}
             />
             <StatTile
@@ -197,10 +206,10 @@ export default function PricingPanel({ summary }: { summary: ExperimentListItem 
       {view.status === "waiting" && (
         <div
           role='status'
-          className='flex items-center gap-2 text-muted-foreground text-sm'
+          className='flex items-center gap-2 text-muted-foreground text-md'
           data-testid='experiment-price-waiting'
         >
-          <Loader2 className='h-4 w-4 animate-spin' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin' />
           <span data-testid='experiment-price-progress'>
             Pricing… {view.settled} of {view.total} candidates done.
           </span>

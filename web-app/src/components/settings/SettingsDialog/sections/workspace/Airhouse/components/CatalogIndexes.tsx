@@ -1,4 +1,4 @@
-import { Database, Loader2 } from "lucide-react";
+import { CircleNotchIcon, DatabaseIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { Switch } from "@/components/ui/shadcn/switch";
 import { useCatalogIndexes, useSetCatalogIndexes } from "@/hooks/api/airhouse/useCatalogIndexes";
@@ -33,12 +33,12 @@ export function CatalogIndexes({ workspaceId }: Props) {
 
   return (
     <div className='flex items-start gap-4 rounded-lg border bg-card p-5'>
-      <div className='flex size-10 shrink-0 items-center justify-center rounded-md border bg-primary/10 text-primary'>
-        <Database className='size-5' />
+      <div className='flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground'>
+        <DatabaseIcon className='size-5' />
       </div>
 
       <div className='flex flex-1 flex-col gap-1'>
-        <p className='font-medium text-sm leading-tight'>Catalog indexes</p>
+        <p className='font-medium text-md leading-tight'>Catalog indexes</p>
         {isPending ? (
           <Skeleton className='mt-1 h-3.5 w-64' />
         ) : (
@@ -57,7 +57,7 @@ export function CatalogIndexes({ workspaceId }: Props) {
 
       <div className='flex items-center gap-3'>
         {(inFlight || isPending) && (
-          <Loader2 className='size-3.5 animate-spin text-muted-foreground' />
+          <CircleNotchIcon className='size-3.5 animate-spin text-muted-foreground' />
         )}
         <Switch
           checked={enabled}

@@ -5,10 +5,10 @@ type Tone = "default" | "success" | "warning" | "destructive" | "primary";
 
 const toneText: Record<Tone, string> = {
   default: "text-foreground",
-  success: "text-success",
-  warning: "text-warning",
-  destructive: "text-destructive",
-  primary: "text-primary"
+  success: "text-status-success",
+  warning: "text-status-warning",
+  destructive: "text-status-error",
+  primary: "text-status-info"
 };
 
 /**
@@ -28,12 +28,12 @@ export const MetricCard: React.FC<{
   <div className='flex flex-col gap-1 border border-border bg-card px-4 py-3'>
     <div className='flex items-center gap-1.5 text-muted-foreground'>
       {Icon && <Icon className='h-3.5 w-3.5' />}
-      <span className='font-medium text-xs uppercase tracking-wide'>{label}</span>
+      <span className='font-semibold text-xs uppercase tracking-eyebrow'>{label}</span>
     </div>
     <div className='flex items-baseline gap-2'>
       <span
         className={cn(
-          "font-semibold text-2xl tabular-nums leading-none",
+          "font-semibold text-xl tabular-nums leading-none",
           toneText[tone],
           live && "animate-pulse"
         )}

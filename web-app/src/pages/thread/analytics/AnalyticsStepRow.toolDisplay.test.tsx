@@ -7,33 +7,32 @@
  * `TraceItemRow`, which renders exactly those four things.
  */
 
-import { cleanup, render } from "@testing-library/react";
 import {
-  AlignLeft,
-  BarChart2,
-  BookOpen,
-  Bug,
-  Database,
-  FilePen,
-  FileText,
-  FlaskConical,
-  FolderPlus,
-  FolderSearch,
-  GitBranch,
-  GitMerge,
-  Layers,
-  MessageSquare,
-  Network,
-  ScanSearch,
-  Search,
-  ShieldCheck,
-  Sprout,
-  Table2,
-  TextSearch,
-  Trash2,
-  Wrench,
-  Zap
-} from "lucide-react";
+  BookOpenIcon,
+  BugIcon,
+  ChartBarIcon,
+  ChatCenteredIcon,
+  DatabaseIcon,
+  FileSearchIcon,
+  FileTextIcon,
+  FlaskIcon,
+  FolderPlusIcon,
+  GitBranchIcon,
+  GitMergeIcon,
+  LightningIcon,
+  MagnifyingGlassIcon,
+  NetworkIcon,
+  NotePencilIcon,
+  PlantIcon,
+  ScanIcon,
+  ShieldCheckIcon,
+  StackIcon,
+  TableIcon,
+  TextAlignLeftIcon,
+  TrashIcon,
+  WrenchIcon
+} from "@phosphor-icons/react";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArtifactItem } from "@/hooks/analyticsSteps";
 import { TraceItemRow } from "./AnalyticsStepRow";
@@ -59,7 +58,7 @@ function artifact(
   };
 }
 
-/** The paths an icon draws, which tell one lucide icon from another. */
+/** The paths an icon draws, which tell one icon from another. */
 function iconShape(Icon: React.ElementType): string {
   const { container, unmount } = render(<Icon />);
   const shape = container.querySelector("svg")?.innerHTML ?? "";
@@ -104,7 +103,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // React runs
   [
     "search",
-    Search,
+    MagnifyingGlassIcon,
     "Search",
     [
       [{ pattern: "rev" }, undefined, "rev"],
@@ -117,7 +116,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "read",
-    FileText,
+    FileTextIcon,
     "Read",
     [
       [{ path: "a/b.yml" }, undefined, "a/b.yml"],
@@ -126,7 +125,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "query",
-    Database,
+    DatabaseIcon,
     "Query",
     [
       [{ sql: "  SELECT 1\nFROM t" }, undefined, "SELECT 1"],
@@ -144,7 +143,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Ask user
   [
     "ask_user",
-    MessageSquare,
+    ChatCenteredIcon,
     "Ask User",
     [
       [
@@ -161,7 +160,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Clarifying
   [
     "search_catalog",
-    Search,
+    MagnifyingGlassIcon,
     "Search Catalog",
     [
       [{ queries: ["a", "b"] }, undefined, "a, b"],
@@ -170,20 +169,30 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "get_metric_definition",
-    Layers,
+    StackIcon,
     "Metric Definition",
     [
       [{ metric: LONG }, undefined, LONG],
       [{}, undefined, "—"]
     ]
   ],
-  ["search_automations", Search, "Search Automations", [[{ query: "daily" }, undefined, "daily"]]],
-  ["search_procedures", Search, "Search Automations", [[{}, undefined, "Search automations"]]],
+  [
+    "search_automations",
+    MagnifyingGlassIcon,
+    "Search Automations",
+    [[{ query: "daily" }, undefined, "daily"]]
+  ],
+  [
+    "search_procedures",
+    MagnifyingGlassIcon,
+    "Search Automations",
+    [[{}, undefined, "Search automations"]]
+  ],
 
   // Specifying
   [
     "get_join_path",
-    GitMerge,
+    GitMergeIcon,
     "Join Path",
     [
       [{ from_entity: "orders", to_entity: "users" }, undefined, "orders → users"],
@@ -192,7 +201,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "sample_columns",
-    Table2,
+    TableIcon,
     "Sample Columns",
     [
       [{ columns: [{ table: "t", column: "c" }, {}] }, undefined, "t.c, ?.?"],
@@ -201,7 +210,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "propose_semantic_query",
-    GitMerge,
+    GitMergeIcon,
     "Semantic Query",
     [
       [{ measures: ["m1", "m2"], dimensions: ["d1", "d2"] }, undefined, "m1, m2, d1"],
@@ -210,7 +219,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "compile_semantic_query",
-    GitBranch,
+    GitBranchIcon,
     "Compile Semantic Query",
     [
       [{}, undefined, "Compiled"],
@@ -223,7 +232,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Solving / interpreting
   [
     "execute_preview",
-    Database,
+    DatabaseIcon,
     "Preview Query",
     [
       [{ sql: " SELECT 2\nFROM x" }, undefined, "SELECT 2"],
@@ -232,7 +241,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "render_chart",
-    BarChart2,
+    ChartBarIcon,
     "Render Chart",
     [
       [{ chart_type: "bar_chart", title: "Revenue" }, undefined, "Revenue · bar_chart"],
@@ -243,7 +252,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Builder tools
   [
     "file_change",
-    FilePen,
+    NotePencilIcon,
     "Propose Change",
     [
       [{ file_path: "a.yml" }, undefined, "Create a.yml"],
@@ -254,12 +263,12 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
       [{}, undefined, "Create ?"]
     ]
   ],
-  ["write_file", FilePen, "Write File", PATH_EXAMPLES],
-  ["edit_file", FilePen, "Edit File", PATH_EXAMPLES],
-  ["delete_file", Trash2, "Delete File", PATH_EXAMPLES],
+  ["write_file", NotePencilIcon, "Write File", PATH_EXAMPLES],
+  ["edit_file", NotePencilIcon, "Edit File", PATH_EXAMPLES],
+  ["delete_file", TrashIcon, "Delete File", PATH_EXAMPLES],
   [
     "read_file",
-    FileText,
+    FileTextIcon,
     "Read File",
     [
       ...PATH_EXAMPLES,
@@ -268,7 +277,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "search_files",
-    FolderSearch,
+    FileSearchIcon,
     "Search Files",
     [
       [{ pattern: "*.yml" }, { count: 3, files: [1] }, "*.yml · 3 files"],
@@ -279,7 +288,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "lookup_schema",
-    BookOpen,
+    BookOpenIcon,
     "Lookup Schema",
     [
       [{ object_name: "orders" }, undefined, "orders"],
@@ -288,7 +297,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "run_tests",
-    FlaskConical,
+    FlaskIcon,
     "Run Tests",
     [
       [{}, undefined, "All tests"],
@@ -297,7 +306,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "validate_project",
-    ShieldCheck,
+    ShieldCheckIcon,
     "Validate Project",
     [
       [{}, undefined, "Whole project"],
@@ -309,7 +318,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "search_text",
-    TextSearch,
+    MagnifyingGlassIcon,
     "Search Text",
     [
       [
@@ -324,7 +333,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "execute_sql",
-    Database,
+    DatabaseIcon,
     "Execute SQL",
     [
       [{ database: "wh" }, { row_count: 7 }, "wh · 7 rows"],
@@ -336,7 +345,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Airform / dbt tools
   [
     "test_dbt_models",
-    FlaskConical,
+    FlaskIcon,
     "Test dbt Models",
     [
       [{ project: "p" }, { passed: 3 }, "p · 3 pass · 0 fail"],
@@ -346,7 +355,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "list_dbt_nodes",
-    Layers,
+    StackIcon,
     "List dbt Nodes",
     [
       [{ project: "p" }, { count: 4 }, "p · 4 nodes"],
@@ -355,7 +364,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "get_dbt_lineage",
-    GitBranch,
+    GitBranchIcon,
     "dbt Lineage",
     [
       [{ project: "p" }, { nodes: [1, 2] }, "p · 2 nodes"],
@@ -364,7 +373,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "compile_dbt_model",
-    GitBranch,
+    GitBranchIcon,
     "Compile dbt Model",
     [
       [{ project: "p", model: "m" }, { models_compiled: 3 }, "p · m"],
@@ -374,7 +383,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "run_dbt_models",
-    Database,
+    DatabaseIcon,
     "Run dbt Models",
     [
       [
@@ -389,7 +398,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "analyze_dbt_project",
-    ScanSearch,
+    ScanIcon,
     "Analyze dbt Project",
     [
       [{ project: "p" }, { models_analyzed: 5 }, "p · 5 models"],
@@ -398,7 +407,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "get_dbt_column_lineage",
-    Network,
+    NetworkIcon,
     "Column Lineage",
     [
       [{ project: "p" }, { edges: [1, 2] }, "p · 2 edges"],
@@ -407,7 +416,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "parse_dbt_project",
-    GitBranch,
+    GitBranchIcon,
     "Parse dbt Project",
     [
       [{ project: "p" }, { models: 6 }, "p · 6 models"],
@@ -416,7 +425,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "seed_dbt_project",
-    Sprout,
+    PlantIcon,
     "Seed dbt Project",
     [
       [{ project: "p" }, { seeds_loaded: 2 }, "p · 2 seeds"],
@@ -425,7 +434,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "debug_dbt_project",
-    Bug,
+    BugIcon,
     "Debug dbt Project",
     [
       [{ project: "p" }, undefined, "p"],
@@ -436,7 +445,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "clean_dbt_project",
-    Trash2,
+    TrashIcon,
     "Clean dbt Project",
     [
       [{ project: "p" }, { cleaned: ["a", "b"] }, "p · 2 removed"],
@@ -445,7 +454,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "docs_generate_dbt",
-    BookOpen,
+    BookOpenIcon,
     "Generate dbt Docs",
     [
       [{ project: "p" }, { nodes: 9 }, "p · 9 nodes"],
@@ -454,7 +463,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "format_dbt_sql",
-    AlignLeft,
+    TextAlignLeftIcon,
     "Format dbt SQL",
     [
       [{ project: "p", check: true }, { files_changed: 2 }, "p · 2 changed"],
@@ -464,7 +473,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "manage_directory",
-    FolderPlus,
+    FolderPlusIcon,
     "Manage Directory",
     [
       [DIR, undefined, "create · d"],
@@ -478,7 +487,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Metric-tree tools
   [
     "explain_metric",
-    GitBranch,
+    GitBranchIcon,
     "Explain Metric",
     [
       [
@@ -492,7 +501,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "find_opportunities",
-    ScanSearch,
+    ScanIcon,
     "Find Opportunities",
     [
       [{ target: "rev" }, { dimensions: [1, 2] }, "rev · 2 dimension(s)"],
@@ -501,7 +510,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "metric_sensitivity",
-    Network,
+    NetworkIcon,
     "Metric Sensitivity",
     [
       [{ target: "rev" }, { drivers: [1] }, "rev · 1 driver(s)"],
@@ -510,7 +519,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   ],
   [
     "predict_impact",
-    Zap,
+    LightningIcon,
     "Predict Impact",
     [
       [
@@ -526,7 +535,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Domain event
   [
     "resolve_schema",
-    Layers,
+    StackIcon,
     "Schema",
     [
       [{}, "orders, users", "orders, users"],
@@ -537,7 +546,7 @@ const TOOLS: [tool: string, icon: React.ElementType, label: string, examples: Ex
   // Fallback
   [
     "custom_tool",
-    Wrench,
+    WrenchIcon,
     "custom_tool",
     [
       ['{ "a": 1 }', undefined, '{"a":1}'],
@@ -566,7 +575,7 @@ describe("getToolDisplay, via an artifact row", () => {
       label: "Init dbt Project",
       preview: "n",
       isError: true,
-      icon: iconShape(FolderPlus)
+      icon: iconShape(FolderPlusIcon)
     });
   });
 
@@ -580,7 +589,7 @@ describe("getToolDisplay, via an artifact row", () => {
       label: "Init dbt Project",
       preview,
       isError: false,
-      icon: iconShape(FolderPlus)
+      icon: iconShape(FolderPlusIcon)
     });
   });
 

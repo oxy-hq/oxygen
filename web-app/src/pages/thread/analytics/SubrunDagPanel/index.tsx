@@ -1,4 +1,10 @@
-import { CheckCircle2, Circle, Repeat, XCircle, Zap } from "lucide-react";
+import {
+  CheckCircleIcon,
+  CircleIcon,
+  LightningIcon,
+  RepeatIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { Panel, PanelContent, PanelHeader } from "@/components/ui/panel";
 import { Spinner } from "@/components/ui/shadcn/spinner";
@@ -75,10 +81,10 @@ function deriveStepStatuses(
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 const STATUS_ICON: Record<AutomationStepStatus, React.ReactNode> = {
-  idle: <Circle className='h-3.5 w-3.5 text-muted-foreground' />,
-  running: <Spinner className='size-3 text-primary' />,
-  done: <CheckCircle2 className='h-3.5 w-3.5 text-success' />,
-  failed: <XCircle className='h-3.5 w-3.5 text-destructive' />
+  idle: <CircleIcon className='h-3.5 w-3.5 text-status-neutral' />,
+  running: <Spinner className='size-3 text-status-info' />,
+  done: <CheckCircleIcon className='h-3.5 w-3.5 text-status-success' />,
+  failed: <XCircleIcon className='h-3.5 w-3.5 text-status-error' />
 };
 
 const STATUS_LABEL: Record<AutomationStepStatus, string | null> = {
@@ -89,18 +95,17 @@ const STATUS_LABEL: Record<AutomationStepStatus, string | null> = {
 };
 
 const ICON_BG: Record<AutomationStepStatus, string> = {
-  idle: "bg-secondary",
-  running: "bg-primary/20",
-  done: "bg-success/20",
-  failed: "bg-destructive/20"
+  idle: "bg-status-neutral-bg",
+  running: "bg-status-info-bg",
+  done: "bg-status-success-bg",
+  failed: "bg-status-error-bg"
 };
 
 const NODE_BORDER: Record<AutomationStepStatus, string> = {
-  idle: "border-border bg-card opacity-60",
-  running:
-    "border-primary bg-primary/10 shadow-[0_0_12px_color-mix(in_srgb,var(--blue-500)_15%,transparent)]",
-  done: "border-success/40 bg-success/5",
-  failed: "border-destructive/40 bg-destructive/5"
+  idle: "border-border-subtle bg-card opacity-60",
+  running: "border-status-info-line bg-status-info-bg",
+  done: "border-status-success-line bg-status-success-bg",
+  failed: "border-status-error-line bg-status-error-bg"
 };
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -168,7 +173,7 @@ const SubrunDagPanel = ({
                   <div
                     className={cn(
                       "h-6 w-px transition-colors duration-300",
-                      isHighlighted ? "bg-primary" : "bg-border"
+                      isHighlighted ? "bg-status-info-series" : "bg-border"
                     )}
                   />
                 )}
@@ -194,7 +199,7 @@ const SubrunDagPanel = ({
                     <div className='flex items-center gap-1'>
                       <div
                         className={cn(
-                          "truncate font-mono text-[10px]",
+                          "truncate font-mono text-2xs",
                           status === "idle" ? "text-muted-foreground" : "text-foreground"
                         )}
                       >
@@ -203,7 +208,7 @@ const SubrunDagPanel = ({
                       {state.isPreagg && (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <Zap className='h-2.5 w-2.5 shrink-0 text-primary' />
+                            <LightningIcon className='h-2.5 w-2.5 shrink-0 text-status-info' />
                           </TooltipTrigger>
                           <TooltipContent side='top'>
                             Served from pre-aggregation cache
@@ -212,13 +217,13 @@ const SubrunDagPanel = ({
                       )}
                     </div>
                     {STATUS_LABEL[status] && (
-                      <div className='mt-0.5 text-[10px] text-muted-foreground'>
+                      <div className='mt-0.5 text-2xs text-muted-foreground'>
                         {STATUS_LABEL[status]}
                       </div>
                     )}
                     {step.task_type === "loop_sequential" && state.subStepsStarted > 0 && (
-                      <div className='mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground'>
-                        <Repeat className='h-2.5 w-2.5' />
+                      <div className='mt-0.5 flex items-center gap-1 text-2xs text-muted-foreground'>
+                        <RepeatIcon className='h-2.5 w-2.5' />
                         <span>
                           {state.subStepsCompleted} / {state.subStepsStarted} sub-steps
                         </span>

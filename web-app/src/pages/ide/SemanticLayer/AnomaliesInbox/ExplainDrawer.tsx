@@ -1,7 +1,11 @@
-import { ArrowUp, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  ArrowUpIcon,
+  CaretDownIcon,
+  CaretRightIcon
+} from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Sheet,
@@ -104,10 +108,7 @@ export default function ExplainDrawer({ anomaly, onOpenChange }: Props) {
       {/* gap-0 + p-0 strip the default SheetContent spacing — we own the
           internal stack so the body, observed-vs-expected card, and footer
           line up edge-to-edge without the double-padding the defaults give. */}
-      <SheetContent
-        side='right'
-        className={`${DESIGN_REFERENCE} flex w-full flex-col gap-0 p-0 sm:max-w-xl`}
-      >
+      <SheetContent side='right' className='flex w-full flex-col gap-0 p-0 sm:max-w-xl'>
         <SheetHeader className='relative border-border border-b pb-3'>
           {/* Refresh: bare icon button to match SheetContent's own X
               close — which sits at `top-4 right-4` and is just a 16px
@@ -121,7 +122,9 @@ export default function ExplainDrawer({ anomaly, onOpenChange }: Props) {
               aria-label='Refresh explain'
               className='absolute top-4 right-12 rounded-xs opacity-70 transition-opacity hover:opacity-100 disabled:pointer-events-none disabled:opacity-50'
             >
-              <RefreshCw className={refresh.isPending ? "size-4 animate-spin" : "size-4"} />
+              <ArrowsClockwiseIcon
+                className={refresh.isPending ? "size-4 animate-spin" : "size-4"}
+              />
             </button>
           )}
           <SheetTitle className='pr-20'>{anomaly.label || anomaly.measure}</SheetTitle>
@@ -138,7 +141,7 @@ export default function ExplainDrawer({ anomaly, onOpenChange }: Props) {
             </div>
           )}
           {explain.error && (
-            <p className='text-destructive text-sm'>
+            <p className='text-destructive text-md'>
               {explain.error instanceof Error
                 ? explain.error.message
                 : "Failed to run the explain decomposition."}
@@ -158,7 +161,7 @@ export default function ExplainDrawer({ anomaly, onOpenChange }: Props) {
               onKeyDown={onKeyDown}
               placeholder='Ask a follow-up — the explain result is sent as context'
               disabled={!explain.data}
-              className='min-h-[60px] resize-none border-border bg-secondary pr-12 text-sm'
+              className='min-h-[60px] resize-none border-border bg-secondary pr-12 text-md'
             />
             <Button
               size='icon'
@@ -168,7 +171,7 @@ export default function ExplainDrawer({ anomaly, onOpenChange }: Props) {
               aria-label='Send follow-up'
               className='absolute top-1/2 right-2 -translate-y-1/2 transform'
             >
-              <ArrowUp />
+              <ArrowUpIcon />
             </Button>
           </div>
         </SheetFooter>
@@ -202,7 +205,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className='flex flex-col'>
       <span className='text-muted-foreground text-xs'>{label}</span>
-      <span className='t-code font-medium text-sm'>{value}</span>
+      <span className='t-code font-medium text-md'>{value}</span>
     </div>
   );
 }
@@ -236,9 +239,9 @@ export function ExplainBody({ result }: { result: ExplainResult }) {
             className='flex items-center gap-1 text-status-warning text-xs hover:underline'
           >
             {warningsOpen ? (
-              <ChevronDown className='size-3' />
+              <CaretDownIcon className='size-3' />
             ) : (
-              <ChevronRight className='size-3' />
+              <CaretRightIcon className='size-3' />
             )}
             {result.warnings.length} warning{result.warnings.length !== 1 ? "s" : ""}
           </button>
@@ -257,7 +260,7 @@ export function ExplainBody({ result }: { result: ExplainResult }) {
         </div>
       )}
       {result.nodes.length === 0 ? (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           No decomposition found — the move didn't concentrate in any single component or dimension
           above the significance threshold.
         </p>
@@ -381,7 +384,9 @@ function Section({
 }) {
   return (
     <div className={`flex flex-col gap-1.5${className ? ` ${className}` : ""}`}>
-      <p className='text-muted-foreground text-xs uppercase tracking-wide'>{title}</p>
+      <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        {title}
+      </p>
       {children}
     </div>
   );
@@ -403,7 +408,7 @@ function CoverageLine({ result }: { result: ExplainResult }) {
 function DriverRow({ driver }: { driver: DriverAttribution }) {
   const impact = driver.estimated_target_impact;
   return (
-    <li className='border border-border bg-card p-2 text-sm'>
+    <li className='border border-border bg-card p-2 text-md'>
       <div className='flex items-center justify-between gap-2'>
         <span className='font-medium'>{driver.driver_measure}</span>
         {impact !== undefined && impact !== null ? (

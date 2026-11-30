@@ -47,7 +47,7 @@ export function AppChecklist({
               htmlFor={id}
               className='flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 font-normal'
             >
-              <span className='truncate text-sm'>{app.name}</span>
+              <span className='truncate text-md'>{app.name}</span>
               {!app.published && (
                 <span className='shrink-0 text-muted-foreground text-xs'>not published</span>
               )}

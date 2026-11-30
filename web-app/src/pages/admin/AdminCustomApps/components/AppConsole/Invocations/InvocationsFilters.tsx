@@ -1,4 +1,4 @@
-import { RotateCw } from "lucide-react";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
 
@@ -106,7 +106,7 @@ export const InvocationsFilters = ({
           title='Read the window again, ending now'
           data-testid='admin-app-invocations-refresh'
         >
-          <RotateCw className={refreshing ? "size-3 animate-spin" : "size-3"} />
+          <ArrowClockwiseIcon className={refreshing ? "size-3 animate-spin" : "size-3"} />
         </Button>
       </span>
     </div>

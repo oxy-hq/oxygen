@@ -45,8 +45,8 @@ export function OrgLogo({
       // The tint backs the letter; a real logo (often a transparent PNG) sits
       // on its own, so the fill would show through as a tinted square.
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center overflow-hidden rounded font-bold text-primary text-xs",
-        !showLogo && "bg-primary/10",
+        "flex size-6 shrink-0 items-center justify-center overflow-hidden rounded font-bold text-foreground text-xs",
+        !showLogo && "bg-status-neutral-bg",
         className
       )}
     >

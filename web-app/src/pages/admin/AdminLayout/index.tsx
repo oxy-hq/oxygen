@@ -1,6 +1,4 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
-import { SidebarInset, SidebarProvider } from "@/components/ui/shadcn/sidebar";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { useActingSession } from "@/hooks/api/adminAssume/useActingSession";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
@@ -12,7 +10,7 @@ import {
 } from "./adminNav";
 import { AdminSidebar } from "./components/AdminSidebar";
 import { AdminTopbar } from "./components/AdminTopbar";
-import { useAdminRailOpen } from "./sidebarPreference";
+import { useAdminRailOpen, useRailShortcut } from "./sidebarPreference";
 
 export default function AdminLayout() {
   const location = useLocation();
@@ -23,6 +21,7 @@ export default function AdminLayout() {
   const acting = useActingSession();
   // Above the early returns below, as every hook must be.
   const [railOpen, setRailOpen] = useAdminRailOpen();
+  useRailShortcut(railOpen, setRailOpen);
 
   if (isPending) {
     return (
@@ -67,29 +66,29 @@ export default function AdminLayout() {
     return <Navigate to={acting.landing} replace />;
   }
 
-  // Controlled, not `defaultOpen`: the provider's own `sidebar_state` cookie is shared
-  // by every sidebar in the app, so the admin rail keeps its own key. `sidebarPreference`
-  // has the measurement.
-  // `DESIGN_REFERENCE` puts the whole console in the reference design language, the one
-  // the home, the shell and every custom app are drawn in: underneath it the shadcn
-  // tokens these pages already read resolve to the reference's palette and every corner
-  // goes square (`styles/reference/theme.css`). The console's own density is untouched —
-  // this is palette, geometry and controls, not the type scale `admin/CLAUDE.md` fixes.
-  // Overlays portal out of this subtree, so each one carries the class itself.
+  // The product's rail (`components/Shell/ToggleRail`), as the home draws it: it sits in
+  // this row's flow, so opening it narrows the page beside it rather than covering it.
+  // Below `md` the top bar's nav sheet stands in for it. Its open state is the console's
+  // own key (`sidebarPreference`).
   return (
-    <SidebarProvider className={DESIGN_REFERENCE} open={railOpen} onOpenChange={setRailOpen}>
-      <AdminSidebar />
-      {/* `min-w-0` because this is a flex item in the sidebar's row, so without it its
+    <div className='flex h-full w-full min-w-0 bg-background'>
+      <div className='hidden h-full md:flex'>
+        <AdminSidebar open={railOpen} onToggle={() => setRailOpen(!railOpen)} />
+      </div>
+      {/* `min-w-0` because this is a flex item in the rail's row, so without it its
           minimum width is its widest page's content. The custom-apps fleet's table
           floored it at 705px: below that the pane ran past the viewport and the
           header's right-hand actions ("New app") were clipped off-screen, unreachable.
           With it, wide content scrolls inside the page's own `overflow-auto`. */}
-      <SidebarInset className='min-w-0'>
+      <div className='flex h-full min-w-0 flex-1 flex-col'>
         <AdminTopbar title={title} group={group} />
-        <div className='min-h-0 flex-1 overflow-auto'>
+        {/* The page's landmark (shadcn's SidebarInset used to be the `<main>`): a screen
+            reader's "main" lands on the page, not the rail or the top bar. Pages draw no
+            `<main>` of their own, since a second one would nest. */}
+        <main className='min-h-0 flex-1 overflow-auto'>
           <Outlet />
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+        </main>
+      </div>
+    </div>
   );
 }

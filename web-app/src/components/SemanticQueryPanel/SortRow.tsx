@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Select,
@@ -61,7 +61,7 @@ const SortRow = ({ order, availableFields, onUpdate, onRemove }: SortRowProps) =
       </Select>
 
       <Button size='icon' variant='ghost' onClick={onRemove}>
-        <X />
+        <XIcon />
       </Button>
     </div>
   );

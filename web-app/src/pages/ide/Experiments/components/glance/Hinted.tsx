@@ -1,6 +1,5 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import type { ReactElement, ReactNode } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 
 /** Hovering (or focusing) `children` shows `hint`. */
@@ -8,7 +7,7 @@ export function Hinted({ hint, children }: { hint: ReactNode; children: ReactEle
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs`}>{hint}</TooltipContent>
+      <TooltipContent className='max-w-xs'>{hint}</TooltipContent>
     </Tooltip>
   );
 }
@@ -23,7 +22,7 @@ export function HintIcon({ hint, testId }: { hint: ReactNode; testId: string }) 
         className='inline-flex cursor-help text-muted-foreground hover:text-foreground'
         data-testid={testId}
       >
-        <Info className='size-3.5' />
+        <InfoIcon className='size-3.5' />
       </button>
     </Hinted>
   );

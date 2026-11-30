@@ -37,7 +37,7 @@ export default function ReportGlanceBadge({
               </ToneBadge>
             </span>
             <span
-              className='font-medium text-sm tabular-nums'
+              className='font-medium text-md tabular-nums'
               data-testid={`experiment-row-effect-${name}`}
             >
               {reportFormat(glance).signed(h.estimate)}

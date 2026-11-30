@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { RefreshCw } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Button } from "./button";
 
@@ -15,7 +15,7 @@ describe("Button tooltip as accessible name", () => {
   it("names an icon-only button after its string tooltip", () => {
     render(
       <Button size='icon' tooltip='Refresh schema'>
-        <RefreshCw />
+        <ArrowsClockwiseIcon />
       </Button>
     );
     expect(screen.getByRole("button", { name: "Refresh schema" })).toBeInTheDocument();
@@ -24,7 +24,7 @@ describe("Button tooltip as accessible name", () => {
   it("names an icon-only button after a tooltip config whose content is text", () => {
     render(
       <Button size='icon' tooltip={{ content: "Expand Sidebar", side: "right" }}>
-        <RefreshCw />
+        <ArrowsClockwiseIcon />
       </Button>
     );
     expect(screen.getByRole("button", { name: "Expand Sidebar" })).toBeInTheDocument();
@@ -34,7 +34,7 @@ describe("Button tooltip as accessible name", () => {
     render(
       <Button asChild size='icon' tooltip='Open docs'>
         <a href='/docs'>
-          <RefreshCw />
+          <ArrowsClockwiseIcon />
         </a>
       </Button>
     );
@@ -46,7 +46,7 @@ describe("Button tooltip as accessible name", () => {
     render(
       <Button asChild size='icon' tooltip='Docs'>
         <a href='/docs' aria-label='Docs (opens in a new tab)'>
-          <RefreshCw />
+          <ArrowsClockwiseIcon />
         </a>
       </Button>
     );
@@ -56,7 +56,7 @@ describe("Button tooltip as accessible name", () => {
   it("keeps a name the caller gave", () => {
     render(
       <Button size='icon' tooltip='Refresh' aria-label='Refresh the schema of my-postgres'>
-        <RefreshCw />
+        <ArrowsClockwiseIcon />
       </Button>
     );
     expect(
@@ -69,7 +69,7 @@ describe("Button tooltip as accessible name", () => {
       <>
         <span id='label'>Reload</span>
         <Button size='icon' tooltip='Refresh' aria-labelledby='label'>
-          <RefreshCw />
+          <ArrowsClockwiseIcon />
         </Button>
       </>
     );
@@ -82,7 +82,7 @@ describe("Button tooltip as accessible name", () => {
   it("leaves a button with visible text named by that text", () => {
     render(
       <Button tooltip='Stores the values'>
-        <RefreshCw /> Save
+        <ArrowsClockwiseIcon /> Save
       </Button>
     );
     const button = screen.getByRole("button", { name: "Save" });

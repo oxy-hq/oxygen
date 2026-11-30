@@ -1,7 +1,6 @@
-import { CalendarRange, Info } from "lucide-react";
+import { CalendarIcon, InfoIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -75,7 +74,7 @@ export const BackfillDialog: React.FC<Props> = ({ open, onOpenChange, schedule }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} sm:max-w-lg`}>
+      <DialogContent className='sm:max-w-lg'>
         <DialogHeader>
           <DialogTitle>Backfill: {schedule.name}</DialogTitle>
           <DialogDescription>
@@ -107,9 +106,9 @@ export const BackfillDialog: React.FC<Props> = ({ open, onOpenChange, schedule }
 
           {/* Blast radius — the count, not just the range. */}
           <div className='flex items-center gap-2 bg-muted px-3 py-2.5'>
-            <CalendarRange className='h-4 w-4 shrink-0 text-muted-foreground' />
+            <CalendarIcon className='h-4 w-4 shrink-0 text-muted-foreground' />
             {rangeValid ? (
-              <p className='text-sm'>
+              <p className='text-md'>
                 This will trigger{" "}
                 <span className='font-semibold text-foreground'>
                   {runCount} run{runCount === 1 ? "" : "s"}
@@ -120,7 +119,7 @@ export const BackfillDialog: React.FC<Props> = ({ open, onOpenChange, schedule }
                 .
               </p>
             ) : (
-              <p className='text-destructive text-sm'>End must be after start.</p>
+              <p className='text-destructive text-md'>End must be after start.</p>
             )}
           </div>
 
@@ -142,7 +141,7 @@ export const BackfillDialog: React.FC<Props> = ({ open, onOpenChange, schedule }
           </div>
 
           <div className='flex gap-2 border border-border px-3 py-2 text-muted-foreground text-xs'>
-            <Info className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+            <InfoIcon className='mt-0.5 h-3.5 w-3.5 shrink-0' />
             <span>
               Each run receives its <strong>original scheduled time</strong> as the logical date,
               and is tagged <strong>backfill</strong> — shown distinctly from scheduled runs in the

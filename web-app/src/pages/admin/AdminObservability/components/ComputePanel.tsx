@@ -63,11 +63,11 @@ export const ComputePanel = ({
       <div className='space-y-5 border border-border/60 bg-card p-4'>
         <div className='flex flex-wrap items-end justify-between gap-4'>
           <div>
-            <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+            <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
               Provisioned compute
             </span>
             <div
-              className='font-semibold text-2xl tabular-nums tracking-tight'
+              className='font-semibold text-xl tabular-nums tracking-tight'
               data-testid='admin-observability-compute-total'
             >
               {gbs === null ? "—" : `${compact(gbs)} GB·s`}
@@ -101,7 +101,7 @@ export const ComputePanel = ({
               style={{ width: `${((ownCode / Math.max(totalWall, 1)) * 100).toFixed(2)}%` }}
             />
           </div>
-          <div className='flex flex-wrap justify-between gap-2 text-[11px]'>
+          <div className='flex flex-wrap justify-between gap-2 text-2xs'>
             <span className='flex items-center gap-1.5'>
               <span className='inline-block size-2 rounded-full bg-primary/30' />
               <span className='text-muted-foreground'>Start-up</span>
@@ -161,14 +161,14 @@ export const ComputePanel = ({
               );
             })}
           </div>
-          <div className='flex items-center justify-between font-mono text-[10px] text-muted-foreground tabular-nums'>
+          <div className='flex items-center justify-between font-mono text-3xs text-muted-foreground tabular-nums'>
             <span>{days[0].day}</span>
             <span className='text-foreground/70'>busiest day {ms(peak)}</span>
             <span>{days[days.length - 1].day}</span>
           </div>
         </div>
 
-        <p className='text-[10px] text-muted-foreground'>
+        <p className='text-3xs text-muted-foreground'>
           {ceiling === null
             ? "The isolate heap ceiling is disabled, so wall time has no provisioned basis to convert against."
             : `GB·s is wall time at the ${ceiling} MiB isolate ceiling — provisioned, not consumed. An invocation waiting on a host call bills what one computing does; there is no CPU metering yet.`}
@@ -180,9 +180,9 @@ export const ComputePanel = ({
 
 const Figure = ({ label, value, hint }: { label: string; value: string; hint?: string }) => (
   <div title={hint}>
-    <dt className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.12em]'>
+    <dt className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {label}
     </dt>
-    <dd className='font-medium text-sm tabular-nums'>{value}</dd>
+    <dd className='font-medium text-md tabular-nums'>{value}</dd>
   </div>
 );

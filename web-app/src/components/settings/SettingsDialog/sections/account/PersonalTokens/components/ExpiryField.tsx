@@ -1,4 +1,4 @@
-import { CalendarDays } from "lucide-react";
+import { CalendarDotsIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
@@ -57,7 +57,7 @@ const DateChoice: React.FC<{
           className='h-7 w-fit gap-1.5 px-2.5 text-xs'
           data-testid={`${testId}-date-button`}
         >
-          <CalendarDays className='size-3.5' />
+          <CalendarDotsIcon className='size-3.5' />
           {date ? TokenExpiry.formatDay(date) : "Choose a date"}
         </Button>
       </PopoverTrigger>

@@ -1,6 +1,6 @@
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { type MouseEvent, useState } from "react";
-import { DESIGN_REFERENCE, focusRing } from "@/components/ui/reference/tokens";
+import { focusRing } from "@/components/ui/reference/tokens";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { cn } from "@/libs/shadcn/utils";
@@ -88,16 +88,16 @@ export const CopyableId = ({
               : display}
           </span>
           {copied ? (
-            <Check className='size-3 shrink-0 text-primary' aria-hidden />
+            <CheckIcon className='size-3 shrink-0 text-primary' aria-hidden />
           ) : (
-            <Copy
+            <CopyIcon
               className='size-3 shrink-0 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground'
               aria-hidden
             />
           )}
         </button>
       </TooltipTrigger>
-      <TooltipContent side='top' className={`${DESIGN_REFERENCE} font-mono text-xs`}>
+      <TooltipContent side='top' className='font-mono text-xs'>
         {copied ? "Copied" : value}
       </TooltipContent>
     </Tooltip>

@@ -1,7 +1,6 @@
-import { Check, Copy, Maximize2 } from "lucide-react";
+import { ArrowsOutIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/shadcn/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
@@ -76,9 +75,9 @@ export function AttributeCard({ name, value }: AttributeCardProps) {
               title='Copy'
             >
               {copied ? (
-                <Check className='h-3.5 w-3.5 text-success' />
+                <CheckIcon className='h-3.5 w-3.5 text-success' />
               ) : (
-                <Copy className='h-3.5 w-3.5' />
+                <CopyIcon className='h-3.5 w-3.5' />
               )}
             </Button>
             <Button
@@ -88,7 +87,7 @@ export function AttributeCard({ name, value }: AttributeCardProps) {
               onClick={() => setIsExpanded(true)}
               title='Expand'
             >
-              <Maximize2 className='h-3.5 w-3.5' />
+              <ArrowsOutIcon className='h-3.5 w-3.5' />
             </Button>
           </div>
         </div>
@@ -98,13 +97,13 @@ export function AttributeCard({ name, value }: AttributeCardProps) {
             <SyntaxHighlighter
               language='json'
               style={prismTheme}
-              className='m-0! bg-card! p-4! font-mono text-sm [&>code]:bg-transparent!'
+              className='m-0! bg-card! p-4! font-mono text-md [&>code]:bg-transparent!'
               showLineNumbers
             >
               {displayValue}
             </SyntaxHighlighter>
           ) : (
-            <pre className='whitespace-pre-wrap break-all bg-card! p-3 text-sm'>{displayValue}</pre>
+            <pre className='whitespace-pre-wrap break-all bg-card! p-3 text-md'>{displayValue}</pre>
           )}
         </div>
       </div>
@@ -113,7 +112,7 @@ export function AttributeCard({ name, value }: AttributeCardProps) {
       <Dialog open={isExpanded} onOpenChange={setIsExpanded}>
         <DialogContent
           showCloseButton={false}
-          className={`${DESIGN_REFERENCE} flex max-h-[90vh] max-w-4xl flex-col`}
+          className='flex max-h-[90vh] flex-col sm:max-w-4xl'
           onPointerDownOutside={() => setIsExpanded(false)}
         >
           <DialogHeader className='flex-shrink-0'>
@@ -137,26 +136,26 @@ export function AttributeCard({ name, value }: AttributeCardProps) {
                 )}
                 <Button variant='ghost' size='icon' className='h-8 w-8' onClick={handleCopy}>
                   {copied ? (
-                    <Check className='h-4 w-4 text-success' />
+                    <CheckIcon className='h-4 w-4 text-success' />
                   ) : (
-                    <Copy className='h-4 w-4' />
+                    <CopyIcon className='h-4 w-4' />
                   )}
                 </Button>
               </div>
             </DialogTitle>
           </DialogHeader>
-          <div className='scrollbar-gutter-auto max-h-80 overflow-auto'>
+          <div className='scrollbar-gutter-auto min-h-0 flex-1 overflow-auto'>
             {!showRaw && isJson ? (
               <SyntaxHighlighter
                 language='json'
                 style={prismTheme}
-                className='m-0! bg-card! p-4! font-mono text-sm [&>code]:bg-transparent!'
+                className='m-0! bg-card! p-4! font-mono text-md [&>code]:bg-transparent!'
                 showLineNumbers
               >
                 {displayValue}
               </SyntaxHighlighter>
             ) : (
-              <pre className='whitespace-pre-wrap break-all bg-card! p-3 text-sm'>
+              <pre className='whitespace-pre-wrap break-all bg-card! p-3 text-md'>
                 {displayValue}
               </pre>
             )}

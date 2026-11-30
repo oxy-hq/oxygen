@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy, ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon, CaretDownIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -36,8 +36,8 @@ export function ToastWebhookSetup({ projectId }: ToastWebhookSetupProps) {
       className='rounded-md border border-border bg-muted/40'
     >
       <CollapsibleTrigger className='flex w-full items-center justify-between gap-2 rounded-md p-3 text-left hover:bg-muted/60'>
-        <span className='font-medium text-sm'>Create the Toast webhook</span>
-        <ChevronDown
+        <span className='font-medium text-md'>Create the Toast webhook</span>
+        <CaretDownIcon
           className={cn(
             "size-4 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-180"
@@ -58,10 +58,10 @@ export function ToastWebhookSetup({ projectId }: ToastWebhookSetupProps) {
               href={`${TOAST_WEBHOOKS_URL}/new`}
               target='_blank'
               rel='noreferrer'
-              className='inline-flex items-center gap-0.5 text-primary hover:underline'
+              className='inline-flex items-center gap-0.5 text-link hover:underline'
             >
               Integrations → Webhooks → Add subscription
-              <ExternalLink className='size-3' />
+              <ArrowSquareOutIcon className='size-3' />
             </a>{" "}
             in Toast Web.
           </li>
@@ -120,7 +120,11 @@ function WebhookUrlField({ path }: { path: string }) {
           aria-label='Copy webhook URL'
           className='absolute top-1 right-1 size-7'
         >
-          {copied ? <Check className='size-3.5 text-primary' /> : <Copy className='size-3.5' />}
+          {copied ? (
+            <CheckIcon className='size-3.5 text-status-success' />
+          ) : (
+            <CopyIcon className='size-3.5' />
+          )}
         </Button>
       </div>
     </div>

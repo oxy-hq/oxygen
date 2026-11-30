@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { toText } from "@/libs/utils/string";
 import type { SemanticQueryFilter } from "@/services/api/semantic";
@@ -53,7 +53,7 @@ const FiltersDisplay = ({
           ))}
           {onAddFilter && (
             <Button variant='ghost' size='sm' className='w-fit' onClick={onAddFilter}>
-              <Plus />
+              <PlusIcon />
               Add filter
             </Button>
           )}

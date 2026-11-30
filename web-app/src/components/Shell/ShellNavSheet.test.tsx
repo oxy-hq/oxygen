@@ -53,6 +53,35 @@ describe("ShellNavSheet", () => {
     await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
   });
 
+  /// An in-page link (href and onSelect, the admin console's entries): the row marks
+  /// the click handled so the browser does not load the page, and SheetClose skips its
+  /// close on a handled click. Without the row closing the drawer itself, a tap did
+  /// nothing: no navigation, the drawer still open.
+  it("closes and runs the action of an in-page link on a plain tap", async () => {
+    const onSelect = vi.fn();
+    render(
+      <ShellNavSheet
+        title='Admin'
+        groups={[
+          [
+            {
+              key: "flags",
+              label: "Feature flags",
+              testId: "rail-flags",
+              letter: "F",
+              href: "/admin/feature-flags",
+              onSelect
+            }
+          ]
+        ]}
+      />
+    );
+    open();
+    fireEvent.click(screen.getByTestId("nav-sheet-rail-flags"));
+    expect(screen.queryByTestId("nav-sheet")).toBeNull();
+    await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+  });
+
   /// Same contract as the rail tile: an app is a real link, opened in this tab.
   it("links an app in this tab", () => {
     render(<ShellNavSheet title='Poke House' groups={[[appItem]]} />);

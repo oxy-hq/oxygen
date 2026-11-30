@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { useExperiments } from "@/hooks/api/useExperiments";
@@ -32,7 +32,7 @@ function DetailBody({ summary }: { summary: ExperimentListItem }) {
       return <RefusedView summary={summary} />;
     default:
       return (
-        <p className='text-muted-foreground text-sm' data-testid='experiment-unknown-state'>
+        <p className='text-muted-foreground text-md' data-testid='experiment-unknown-state'>
           This experiment has a status this version of the app does not know:{" "}
           <code className='font-mono'>{summary.status}</code>. Nothing is shown for it.
         </p>
@@ -93,7 +93,7 @@ export default function ExperimentDetailPage() {
       <div className='flex items-center gap-3 border-border border-b px-4 py-2.5'>
         <Button asChild variant='ghost' size='icon' className='h-8 w-8'>
           <Link to={routes.ROOT} aria-label='Back to experiments'>
-            <ArrowLeft className='h-4 w-4' />
+            <ArrowLeftIcon className='h-4 w-4' />
           </Link>
         </Button>
         <div className='min-w-0'>

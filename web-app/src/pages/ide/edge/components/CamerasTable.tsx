@@ -1,11 +1,10 @@
-import { Plus, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { PlusIcon, ShieldCheckIcon, ShieldWarningIcon, XIcon } from "@phosphor-icons/react";
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import TableContentWrapper from "@/components/settings/components/TableContentWrapper";
 import TableWrapper from "@/components/settings/components/TableWrapper";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Label } from "@/components/ui/shadcn/label";
@@ -60,28 +59,14 @@ const CamerasTable: React.FC = () => {
     return m;
   }, [healthRows]);
 
-  // First edge box id, or null when none are registered yet. Pulled
-  // out so the useEffect deps below are stable + safe — the prior
-  // version used `edgeBoxes[0].id` directly in deps which crashes
-  // on empty arrays.
-  const firstEdgeBoxId = edgeBoxes[0]?.id ?? null;
-
-  // Filter cameras by edge box. Default to the first registered edge
-  // box: in restaurant-scale deployments (1-2 boxes per workspace)
-  // that's what the operator wants to see first anyway, and it caps
-  // the number of cameras polling thumbnails at one site's worth.
-  const [edgeBoxFilter, setEdgeBoxFilter] = useState<string>(
-    () => firstEdgeBoxId ?? ALL_EDGE_BOXES
-  );
-
-  // Once edgeBoxes loads (it's async), promote to its first entry if
-  // we mounted before the query settled. The `=== ALL_EDGE_BOXES`
-  // guard prevents clobbering a user-chosen filter.
-  useEffect(() => {
-    if (edgeBoxFilter === ALL_EDGE_BOXES && firstEdgeBoxId) {
-      setEdgeBoxFilter(firstEdgeBoxId);
-    }
-  }, [firstEdgeBoxId, edgeBoxFilter]);
+  // Filter cameras by edge box: the operator's choice, and until they make one the first
+  // registered edge box. In restaurant-scale deployments (1-2 boxes per workspace) that's
+  // what the operator wants to see first anyway, and it caps the number of cameras polling
+  // thumbnails at one site's worth. Derived, not promoted by an effect once the boxes
+  // load: that effect could not tell "All cameras" chosen from "not loaded yet", and
+  // snapped a chosen "All cameras in workspace" back to the first box.
+  const [chosenEdgeBox, setEdgeBoxFilter] = useState<string | null>(null);
+  const edgeBoxFilter = chosenEdgeBox ?? firstEdgeBoxOrAll(edgeBoxes);
 
   // Review mode — driven by `?review=1` in the URL. The
   // SetupNeededBanner on Dashboard + Devices deep-links here when
@@ -161,7 +146,7 @@ const CamerasTable: React.FC = () => {
           data-testid='cameras-review-banner'
         >
           <div className='flex min-w-0 items-center gap-2'>
-            <ShieldAlert className='h-4 w-4 shrink-0' />
+            <ShieldWarningIcon className='h-4 w-4 shrink-0' />
             <div className='flex min-w-0 flex-col text-xs'>
               <span className='font-medium'>Review mode</span>
               <span className='text-status-warning/80'>
@@ -181,7 +166,7 @@ const CamerasTable: React.FC = () => {
                 disabled={patchConsent.isPending}
                 className='gap-1.5'
               >
-                <ShieldCheck className='h-3.5 w-3.5' />
+                <ShieldCheckIcon className='h-3.5 w-3.5' />
                 Enable analytics on {filtered.length}
               </Button>
             )}
@@ -192,7 +177,7 @@ const CamerasTable: React.FC = () => {
               className='gap-1'
               aria-label='Exit review mode'
             >
-              <X className='h-3.5 w-3.5' />
+              <XIcon className='h-3.5 w-3.5' />
               Exit
             </Button>
           </div>
@@ -206,7 +191,7 @@ const CamerasTable: React.FC = () => {
           <SelectTrigger id='edge-box-filter' className='w-72'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {edgeBoxes.map((eb) => (
               <SelectItem key={eb.id} value={eb.id}>
                 {eb.hardware_model} @ {eb.site_name}
@@ -220,7 +205,7 @@ const CamerasTable: React.FC = () => {
           {filtered.length} of {cameras.length} cameras
         </span>
         <Button size='sm' className='ml-auto' onClick={() => setAddCameraOpen(true)}>
-          <Plus className='mr-1.5 h-4 w-4' />
+          <PlusIcon className='mr-1.5 h-4 w-4' />
           Add camera
         </Button>
       </div>
@@ -427,3 +412,8 @@ const HealthBadge: React.FC<{ row: CameraHealthRow | undefined }> = ({ row }) =>
 };
 
 export default CamerasTable;
+
+/** The first registered edge box's id, or "all" while none is registered (or loaded). */
+function firstEdgeBoxOrAll(edgeBoxes: { id: string }[]): string {
+  return edgeBoxes[0]?.id ?? ALL_EDGE_BOXES;
+}

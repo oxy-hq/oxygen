@@ -227,7 +227,7 @@ function NewKioskForm({
             className='w-24'
             data-testid='settings-crew-kiosk-idle'
           />
-          <span className='text-muted-foreground text-sm'>minutes</span>
+          <span className='text-muted-foreground text-md'>minutes</span>
         </div>
         <p
           className={
@@ -239,7 +239,7 @@ function NewKioskForm({
             : `Idle time before the tablet signs the crew out. Empty is ${idleTimeoutLabel(DEFAULT_IDLE_TIMEOUT_SECONDS)}.`}
         </p>
       </div>
-      {error && <p className='text-destructive text-sm'>{error}</p>}
+      {error && <p className='text-destructive text-md'>{error}</p>}
       <div className='flex items-center justify-end gap-2'>
         {needsOpens && (
           <p

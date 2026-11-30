@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 export default function NoAccessNotice({ children }: { children: ReactNode }) {
   return (
     <div className='flex items-center justify-center py-12'>
-      <p className='text-muted-foreground text-sm'>{children}</p>
+      <p className='text-muted-foreground text-md'>{children}</p>
     </div>
   );
 }

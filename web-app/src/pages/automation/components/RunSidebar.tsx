@@ -11,7 +11,14 @@
  * "Show logs" toggles between full nested logs and results-only.
  */
 
-import { Check, Copy, FoldVertical, Maximize2, Minimize2, UnfoldVertical } from "lucide-react";
+import {
+  ArrowsInIcon,
+  ArrowsInLineVerticalIcon,
+  ArrowsOutIcon,
+  ArrowsOutLineVerticalIcon,
+  CheckIcon,
+  CopyIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import OutputLogs from "@/components/automation/output/Logs";
@@ -175,9 +182,9 @@ export const RunSidebar: React.FC<Props> = ({
               tooltip={allExpanded ? "Collapse all rows" : "Expand all rows"}
             >
               {allExpanded ? (
-                <FoldVertical className='h-4 w-4' />
+                <ArrowsInLineVerticalIcon className='h-4 w-4' />
               ) : (
-                <UnfoldVertical className='h-4 w-4' />
+                <ArrowsOutLineVerticalIcon className='h-4 w-4' />
               )}
             </Button>
             <Button
@@ -188,7 +195,11 @@ export const RunSidebar: React.FC<Props> = ({
               aria-label='Copy all output'
               tooltip='Copy all output'
             >
-              {copied ? <Check className='h-4 w-4 text-success' /> : <Copy className='h-4 w-4' />}
+              {copied ? (
+                <CheckIcon className='h-4 w-4 text-success' />
+              ) : (
+                <CopyIcon className='h-4 w-4' />
+              )}
             </Button>
           </>
         )}
@@ -201,7 +212,11 @@ export const RunSidebar: React.FC<Props> = ({
             aria-label={isFullScreen ? "Exit full screen" : "Full screen"}
             tooltip={isFullScreen ? "Exit full screen" : "Full screen"}
           >
-            {isFullScreen ? <Minimize2 className='h-4 w-4' /> : <Maximize2 className='h-4 w-4' />}
+            {isFullScreen ? (
+              <ArrowsInIcon className='h-4 w-4' />
+            ) : (
+              <ArrowsOutIcon className='h-4 w-4' />
+            )}
           </Button>
         )}
       </>
@@ -266,7 +281,7 @@ export const RunSidebar: React.FC<Props> = ({
           {selectedLoop && (
             <TabsTrigger value='iterations'>
               Iterations{" "}
-              <span className='ml-1 truncate font-mono text-[10px] text-muted-foreground'>
+              <span className='ml-1 truncate font-mono text-2xs text-muted-foreground'>
                 {selectedLoop}
               </span>
             </TabsTrigger>

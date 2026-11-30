@@ -1,4 +1,10 @@
-import { ArrowLeft, Building2, CalendarClock, Gauge, Search } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  BuildingsIcon,
+  CalendarDotsIcon,
+  GaugeIcon,
+  MagnifyingGlassIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -89,12 +95,12 @@ const FleetList = ({
         <div className='flex items-center gap-2'>
           <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
             <Link to={ROUTES.ADMIN.OBSERVABILITY_WEEKLY} data-testid='admin-observability-weekly'>
-              <CalendarClock className='size-3.5' />
+              <CalendarDotsIcon className='size-3.5' />
               Weekly app usage
             </Link>
           </Button>
           <div className='relative w-56'>
-            <Search className='pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
+            <MagnifyingGlassIcon className='pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
             <Input
               type='search'
               value={query}
@@ -116,7 +122,7 @@ const FleetList = ({
         isEmpty={(d) => d.rows.length === 0}
         empty={
           <AdminEmptyState
-            icon={Building2}
+            icon={BuildingsIcon}
             title='No organizations to report on.'
             description='Orgs appear here as soon as they exist — with no spend and no traffic until they have some.'
             data-testid='admin-observability-empty'
@@ -175,7 +181,7 @@ const OrgConsole = ({
         <div className='flex items-center gap-2'>
           <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
             <Link to={`${ROUTES.ADMIN.OBSERVABILITY}?days=${days}`}>
-              <ArrowLeft className='size-3.5' />
+              <ArrowLeftIcon className='size-3.5' />
               All organizations
             </Link>
           </Button>
@@ -228,7 +234,7 @@ const OrgConsole = ({
         isEmpty={(d) => d.measured && d.total.requests === 0}
         empty={
           <AdminEmptyState
-            icon={Gauge}
+            icon={GaugeIcon}
             title='No app traffic in this window.'
             description='Measured, and nobody opened an app — which is different from not being measured at all.'
             data-testid='admin-observability-apps-empty'

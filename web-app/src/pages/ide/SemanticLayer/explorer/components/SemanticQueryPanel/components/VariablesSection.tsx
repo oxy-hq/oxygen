@@ -16,7 +16,7 @@ const VariablesSection = ({
 
   return (
     <div className='space-y-2 border-b p-3'>
-      <p className='font-medium text-muted-foreground text-xs uppercase tracking-wider'>
+      <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
         Variables
       </p>
       {variables.map((variable, index) => (

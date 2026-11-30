@@ -460,13 +460,12 @@ body.is-acting [data-slot="sidebar-wrapper"] {
    iOS Safari zooms the whole page when it focuses a field whose text is under
    16px, and does not zoom back out. On a touch phone, upright or on its side
    (under 768px wide, or under 501px tall), this raises small fields to 16px and
-   never lowers one; desktop and tablets keep their compact `text-sm` / `text-xs`.
+   never lowers one; desktop and tablets keep their compact `text-md` … `text-3xs`.
    CSS cannot read a field's own size, so it works from two sides. A field
-   redefines Tailwind's small tokens, so `text-sm` and `text-xs` come out at 16px.
+   redefines the scale's small steps (`text-3xs` to `text-md`), so they come out at 16px.
    A field no class sizes gets 16px or what it would inherit, whichever is more,
-   in the `base` layer: every utility outranks it, so `text-lg`, `text-4xl` or
-   `text-[20px]` (the crew PIN) keep their size. Not covered, and staying under
-   16px: an arbitrary small size such as `text-[11px]`. HighlightTextarea's overlay
+   in the `base` layer: every utility outranks it, so `text-lg` (the crew PIN) or
+   `text-2xl` keep their size. The scale has no arbitrary sizes left to escape it. HighlightTextarea's overlay
    takes the same rules as its textarea, so the drawn text stays on the caret. */
 @media (pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   :is(
@@ -486,8 +485,11 @@ body.is-acting [data-slot="sidebar-wrapper"] {
     textarea,
     [data-slot="highlight-overlay"]
   ) {
+    --text-3xs: 16px;
+    --text-2xs: 16px;
     --text-xs: 16px;
     --text-sm: 16px;
+    --text-md: 16px;
   }
 
   @layer base {

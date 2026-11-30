@@ -1,4 +1,9 @@
-import { ArrowRight, HardDrive, type LucideIcon, ShieldCheck } from "lucide-react";
+import {
+  ArrowRightIcon,
+  HardDriveIcon,
+  type Icon as PhosphorIcon,
+  ShieldCheckIcon
+} from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { useOxyAccessGrants } from "@/hooks/api/customApps/useOxyAccessGrants";
 import { cn } from "@/libs/shadcn/utils";
@@ -48,7 +53,7 @@ export const FleetSummary = ({
       data-testid='admin-apps-fleet-summary'
     >
       <SummaryCard
-        icon={HardDrive}
+        icon={HardDriveIcon}
         title='Storage across every app'
         to='/admin/apps/storage'
         testid='admin-apps-fleet-storage-link'
@@ -73,7 +78,7 @@ export const FleetSummary = ({
       </SummaryCard>
 
       <SummaryCard
-        icon={ShieldCheck}
+        icon={ShieldCheckIcon}
         title='Oxy staff access'
         to='/admin/apps/access'
         testid='admin-apps-fleet-access-link'
@@ -120,7 +125,7 @@ const SummaryCard = ({
   testid,
   children
 }: {
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   title: string;
   to: string;
   testid: string;
@@ -129,12 +134,12 @@ const SummaryCard = ({
   <Link
     to={to}
     data-testid={testid}
-    className='group flex min-w-0 flex-col gap-2 border border-border/60 p-3 transition-colors hover:bg-muted/40'
+    className='group flex min-w-0 flex-col gap-2 border border-border/60 bg-card p-3 transition-colors hover:bg-muted/40'
   >
     <span className='flex items-center gap-1.5'>
       <Icon className='size-3.5 shrink-0 text-muted-foreground' />
-      <span className='flex-1 truncate font-semibold text-sm'>{title}</span>
-      <ArrowRight className='size-3 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5' />
+      <span className='flex-1 truncate font-semibold text-md'>{title}</span>
+      <ArrowRightIcon className='size-3 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5' />
     </span>
     <span className='flex flex-wrap items-baseline gap-x-4 gap-y-1'>{children}</span>
   </Link>
@@ -142,7 +147,7 @@ const SummaryCard = ({
 
 const Stat = ({ value, label }: { value: string; label: string }) => (
   <span className='flex items-baseline gap-1.5'>
-    <span className='font-medium text-sm tabular-nums'>{value}</span>
+    <span className='font-medium text-md tabular-nums'>{value}</span>
     <span className='text-muted-foreground text-xs'>{label}</span>
   </span>
 );

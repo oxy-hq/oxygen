@@ -1,4 +1,13 @@
-import { Brain, ChevronsRight, Code2, Database, GitBranch, Wrench } from "lucide-react";
+import {
+  BrainIcon,
+  CaretDoubleRightIcon,
+  CheckIcon,
+  CodeSimpleIcon,
+  DatabaseIcon,
+  GitBranchIcon,
+  WrenchIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { toText } from "@/libs/utils/string";
@@ -18,22 +27,22 @@ export const SpanPreview: React.FC<{ span: ChildSpan | null }> = ({ span }) => {
 
   const Icon =
     span.kind === "llm"
-      ? Brain
+      ? BrainIcon
       : span.kind === "tool"
-        ? Wrench
+        ? WrenchIcon
         : span.kind === "subrun"
-          ? GitBranch
+          ? GitBranchIcon
           : span.kind === "query"
-            ? Database
+            ? DatabaseIcon
             : span.kind === "step"
-              ? ChevronsRight
-              : Code2;
+              ? CaretDoubleRightIcon
+              : CodeSimpleIcon;
 
   return (
     <div className='p-4'>
       <div className='mb-2 flex items-center gap-2'>
-        <Icon className='h-4 w-4 text-primary' />
-        <span className='truncate font-semibold text-sm'>{span.label}</span>
+        <Icon className='h-4 w-4 text-foreground' />
+        <span className='truncate font-semibold text-md'>{span.label}</span>
         <span className='ml-auto text-muted-foreground text-xs tabular-nums'>
           {formatMs(span.durationMs)}
         </span>
@@ -121,11 +130,15 @@ const QueryPreview: React.FC<{ query: NonNullable<ChildSpan["query"]> }> = ({ qu
       </span>
       {query.success ? (
         <span className='text-status-success'>
-          ✓ {query.rowCount.toLocaleString()} row{query.rowCount === 1 ? "" : "s"}
+          <CheckIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+          {query.rowCount.toLocaleString()} row{query.rowCount === 1 ? "" : "s"}
           {query.columns.length > 0 ? ` · ${query.columns.length} cols` : ""}
         </span>
       ) : (
-        <span className='text-destructive'>✗ failed</span>
+        <span className='text-destructive'>
+          <XIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+          failed
+        </span>
       )}
     </div>
 
@@ -142,7 +155,9 @@ const ResultPreview: React.FC<{ columns: string[]; rows: unknown[][] }> = ({ col
   const display = rows.slice(0, 8);
   return (
     <div>
-      <p className='mb-0.5 text-muted-foreground text-xs uppercase tracking-wide'>result</p>
+      <p className='font-semibold mb-0.5 text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        result
+      </p>
       <div className='overflow-x-auto border border-border bg-card'>
         <table className='w-full text-xs'>
           <thead>
@@ -200,7 +215,17 @@ const SubrunPreview: React.FC<{
         <span className='font-medium text-foreground'>phases</span> {subrun.nested.phases.length}
       </span>
       <span className={subrun.success ? "text-status-success" : "text-destructive"}>
-        {subrun.success ? "✓ succeeded" : "✗ failed"}
+        {subrun.success ? (
+          <>
+            <CheckIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+            succeeded
+          </>
+        ) : (
+          <>
+            <XIcon className='mr-0.5 inline size-3 align-[-2px]' aria-hidden />
+            failed
+          </>
+        )}
       </span>
     </div>
 
@@ -210,7 +235,7 @@ const SubrunPreview: React.FC<{
 
     {subrun.nested.phases.length > 0 && (
       <div>
-        <p className='mb-1 text-muted-foreground text-xs uppercase tracking-wide'>
+        <p className='font-semibold mb-1 text-muted-foreground text-xs uppercase tracking-eyebrow'>
           nested timeline
         </p>
         <div className='space-y-0.5 border border-border bg-muted/20 p-2'>
@@ -262,7 +287,9 @@ const PreviewBlock: React.FC<{
         : JSON.stringify(value, null, 2);
   return (
     <div>
-      <p className='mb-0.5 text-muted-foreground text-xs uppercase tracking-wide'>{label}</p>
+      <p className='font-semibold mb-0.5 text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        {label}
+      </p>
       <pre
         className={`max-h-64 overflow-y-auto whitespace-pre-wrap break-words bg-muted/40 p-2 font-mono text-xs ${variant === "error" ? "text-destructive" : ""}`}
       >

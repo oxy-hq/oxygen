@@ -1,4 +1,4 @@
-import { Copy } from "lucide-react";
+import { CopyIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
 import useCurrentWorkspace from "@/stores/useCurrentWorkspace";
@@ -32,7 +32,7 @@ export function ApiIdField() {
           {workspace.id}
         </div>
         <Button variant='outline' size='sm' onClick={copy} aria-label='Copy the ID for API calls'>
-          <Copy className='h-4 w-4' />
+          <CopyIcon className='h-4 w-4' />
         </Button>
       </div>
     </div>

@@ -21,7 +21,7 @@ export function ScenarioNode({ data }: NodeProps) {
         <div className='flex items-baseline justify-between gap-1.5'>
           <span
             className={cn(
-              "truncate font-medium text-[12px] leading-tight",
+              "truncate font-medium text-xs leading-tight",
               presentation.dimmed ? "text-muted-foreground" : "text-foreground"
             )}
             title={measureDescription(node) ?? measureTitle(node)}

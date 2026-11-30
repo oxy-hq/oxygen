@@ -18,7 +18,7 @@ export default function SemanticExplorerTab() {
       </aside>
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
         {!selected || !pathb64 ? (
-          <p className='p-4 text-muted-foreground text-sm' data-testid='semantic-explorer-empty'>
+          <p className='p-4 text-muted-foreground text-md' data-testid='semantic-explorer-empty'>
             Select a topic or view from the sidebar to start exploring.
           </p>
         ) : selected.kind === "topic" ? (

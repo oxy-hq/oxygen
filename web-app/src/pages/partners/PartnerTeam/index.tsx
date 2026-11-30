@@ -36,9 +36,9 @@ export default function PartnerTeam() {
       {isLoading ? (
         <Skeleton className='h-64 w-full' />
       ) : error ? (
-        <p className='text-destructive text-sm'>Failed to load your team.</p>
+        <p className='text-destructive text-md'>Failed to load your team.</p>
       ) : !people?.length ? (
-        <p className='text-muted-foreground text-sm'>Nobody here yet.</p>
+        <p className='text-muted-foreground text-md'>Nobody here yet.</p>
       ) : (
         <Table>
           <TableHeader>
@@ -78,7 +78,7 @@ function PersonRow({
   return (
     <TableRow className='border-border-subtle'>
       <TableCell className='max-w-0'>
-        <div className='truncate font-medium text-sm'>{person.name ?? person.email}</div>
+        <div className='truncate font-medium text-md'>{person.name ?? person.email}</div>
         <div className='truncate text-muted-foreground text-xs'>{person.email}</div>
       </TableCell>
       <TableCell>

@@ -4,11 +4,14 @@ import EChart from "@/components/Echarts/EChart";
 import { resolveColor, resolveColorWithAlpha } from "@/components/Echarts/resolveColor";
 import { Card } from "@/components/ui/shadcn/card";
 import { useExecutionPercentiles } from "@/hooks/api/useExecutionAnalytics";
+import useTheme, { type ResolvedTheme } from "@/stores/useTheme";
 import type { ExecutionSummary, PercentileTimePoint } from "../types";
 
 const fmtMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`);
 
-function sparkOption(values: number[], token: string): EChartsOption {
+/** `_mode` is read by nothing here: the colours come from the tokens for the current mode
+ *  (`resolveColor`). It is an argument so the option is built again when the mode flips. */
+function sparkOption(values: number[], token: string, _mode: ResolvedTheme): EChartsOption {
   const color = resolveColor(token);
   return {
     grid: { top: 4, bottom: 4, left: 2, right: 2 },
@@ -37,16 +40,19 @@ interface TileProps {
 }
 
 function Tile({ label, value, token, series, hot }: TileProps) {
+  const mode = useTheme((s) => s.theme);
   const option = useMemo(
-    () => (series && series.length > 1 ? sparkOption(series, token) : null),
-    [series, token]
+    () => (series && series.length > 1 ? sparkOption(series, token, mode) : null),
+    [series, token, mode]
   );
   return (
     <Card className='relative flex flex-col gap-1 overflow-hidden p-3'>
-      <span className='text-[0.65rem] text-muted-foreground uppercase tracking-wide'>{label}</span>
+      <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
+        {label}
+      </span>
       <span
         className='font-semibold text-lg tabular-nums'
-        style={{ color: hot ? resolveColor("--error") : undefined }}
+        style={{ color: hot ? "var(--status-error)" : undefined }}
       >
         {value}
       </span>

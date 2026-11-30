@@ -13,7 +13,7 @@ function EntityButton({
     <button
       type='button'
       onClick={() => onSelect(entity.id)}
-      className='w-full rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent'
+      className='w-full rounded-md px-2 py-1.5 text-left text-md transition-colors hover:bg-accent'
     >
       {entity.label}
     </button>
@@ -57,10 +57,10 @@ export function EntityDetails({
     );
     return (
       <div className='space-y-3 p-5' data-testid='world-model-details'>
-        <h2 className='font-medium text-sm'>
+        <h2 className='font-medium text-md'>
           {fromLabel} and {toLabel}
         </h2>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           {functional
             ? `Each ${fromLabel} belongs to one ${toLabel}, so what is measured about ${fromLabel} also adds up for each ${toLabel}.`
             : `${fromLabel} is connected to ${toLabel}.`}
@@ -78,7 +78,7 @@ export function EntityDetails({
   if (!entity) {
     return (
       <div className='space-y-3 p-5' data-testid='world-model-details'>
-        <h2 className='font-medium text-sm'>Everything in the map</h2>
+        <h2 className='font-medium text-md'>Everything in the map</h2>
         <div className='flex flex-col'>
           {[...byId.values()]
             .sort((a, b) => a.label.localeCompare(b.label))
@@ -102,7 +102,7 @@ export function EntityDetails({
       <div className='space-y-1'>
         <h2 className='font-medium text-base'>{entity.label}</h2>
         {entity.description && (
-          <p className='text-muted-foreground text-sm'>{entity.description}</p>
+          <p className='text-muted-foreground text-md'>{entity.description}</p>
         )}
       </div>
       {connected.length > 0 && (
@@ -118,7 +118,7 @@ export function EntityDetails({
         <Section title='What is measured'>
           <ul className='space-y-2'>
             {measures.map((m) => (
-              <li key={m.name} className='text-sm'>
+              <li key={m.name} className='text-md'>
                 <span>{labelOf(m)}</span>
                 {m.description && <p className='text-muted-foreground text-xs'>{m.description}</p>}
               </li>
@@ -128,7 +128,7 @@ export function EntityDetails({
       )}
       {entity.dimensions.length > 0 && (
         <Section title='Details kept about each'>
-          <p className='text-sm'>{entity.dimensions.map(labelOf).join(", ")}</p>
+          <p className='text-md'>{entity.dimensions.map(labelOf).join(", ")}</p>
         </Section>
       )}
     </div>

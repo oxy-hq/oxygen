@@ -1,4 +1,4 @@
-import { Eye } from "lucide-react";
+import { EyeIcon } from "@phosphor-icons/react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CopyButton } from "@/components/CopyBlock";
 import ErrorAlert from "@/components/ui/ErrorAlert";
@@ -39,8 +39,8 @@ const FilesPage = () => {
 
   return (
     <div className='flex min-h-0 flex-1 flex-col' data-testid='ide-files-page'>
-      <div className='flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-2 text-sm'>
-        <Eye className='size-4 text-muted-foreground' aria-hidden />
+      <div className='flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-2 text-md'>
+        <EyeIcon className='size-4 text-muted-foreground' aria-hidden />
         <span className='font-medium'>Files</span>
         <span className='text-muted-foreground'>
           Read-only: what the workspace serves. To change a file, clone it, edit and push:
@@ -66,7 +66,7 @@ const FilesPage = () => {
                 <ErrorAlert title='Could not list files' message={apiErrorMessage(files.error)} />
               </div>
             ) : files.data.length === 0 ? (
-              <p className='p-4 text-muted-foreground text-sm'>The served revision has no files.</p>
+              <p className='p-4 text-muted-foreground text-md'>The served revision has no files.</p>
             ) : (
               <FileTree entries={files.data} selectedPath={selectedPath} onSelect={open} />
             )}

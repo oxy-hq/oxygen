@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowRightIcon, CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { TooltipWrapper } from "@/components/ui/shadcn/utils/with-tooltip";
@@ -102,9 +102,9 @@ export function WorldModelDriversSection({
         data-testid={`wm-drivers-toggle-${nodeId}`}
       >
         {open ? (
-          <ChevronDown size={12} className='shrink-0 text-muted-foreground' />
+          <CaretDownIcon size={12} className='shrink-0 text-muted-foreground' />
         ) : (
-          <ChevronRight size={12} className='shrink-0 text-muted-foreground' />
+          <CaretRightIcon size={12} className='shrink-0 text-muted-foreground' />
         )}
         <span className='min-w-0 flex-1'>
           <SectionHeader title='Drivers' subtitle='what moves this measure' />
@@ -116,7 +116,7 @@ export function WorldModelDriversSection({
           {sensitivity.isPending && <SectionSpinner />}
 
           {sensitivity.error && (
-            <p className='font-mono text-[10px] text-destructive leading-relaxed'>
+            <p className='font-mono text-3xs text-destructive leading-relaxed'>
               {sensitivity.error instanceof Error
                 ? sensitivity.error.message
                 : "Failed to load drivers."}
@@ -124,7 +124,7 @@ export function WorldModelDriversSection({
           )}
 
           {sensitivity.data && drivers.length === 0 && (
-            <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+            <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
               No drivers declared for this measure — the metric tree has no component or driver
               edges feeding it, so there is no lever to pull.
             </p>
@@ -132,7 +132,7 @@ export function WorldModelDriversSection({
 
           {drivers.length > 0 && (
             <>
-              <div className='flex items-center gap-1 font-mono text-[9.5px] text-muted-foreground'>
+              <div className='flex items-center gap-1 font-mono text-3xs text-muted-foreground'>
                 β · modelled leverage
                 <InfoTip
                   content={`β is elasticity along the path — the modelled change in ${shortMeasureName(
@@ -159,10 +159,11 @@ export function WorldModelDriversSection({
           <TooltipWrapper tooltip='Pin this measure as a lever on the metric tree and see everything it moves.'>
             <Link
               to={scenarioHref}
-              className='self-start font-mono text-[9.5px] text-info hover:underline'
+              className='self-start font-mono text-3xs text-info hover:underline'
               data-testid={`wm-simulate-this-${nodeId}`}
             >
-              Simulate this →
+              Simulate this{" "}
+              <ArrowRightIcon className='ml-0.5 inline size-3 align-[-2px]' aria-hidden />
             </Link>
           </TooltipWrapper>
         </div>
@@ -232,13 +233,13 @@ function DriverRow({
         <div className={boxClass}>{inner}</div>
       )}
       {transitive && (
-        <div className='truncate pl-2 font-mono text-[9.5px] text-muted-foreground'>
+        <div className='truncate pl-2 font-mono text-3xs text-muted-foreground'>
           via {driver.path.slice(1, -1).map(shortMeasureName).join(" → ")} →{" "}
           {shortMeasureName(target)}
         </div>
       )}
       {driver.lag != null && driver.lag > 0 && (
-        <div className='pl-2 font-mono text-[9.5px] text-muted-foreground'>
+        <div className='pl-2 font-mono text-3xs text-muted-foreground'>
           lags {driver.lag} period{driver.lag === 1 ? "" : "s"}
         </div>
       )}

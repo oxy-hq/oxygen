@@ -73,7 +73,7 @@ export function DockComposer() {
               key={question}
               type='button'
               onClick={() => open({ message: question, agentPath })}
-              className='rounded-full border bg-background px-3 py-1.5 text-left text-muted-foreground text-xs transition-colors hover:border-primary/40 hover:text-foreground'
+              className='rounded-full border bg-background px-3 py-1.5 text-left text-muted-foreground text-xs transition-colors hover:border-border-strong hover:text-foreground'
             >
               {question}
             </button>

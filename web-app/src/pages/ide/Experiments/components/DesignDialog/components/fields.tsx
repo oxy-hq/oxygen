@@ -115,8 +115,8 @@ export function ChoiceField<T extends string>({
   const error = messageFor(name);
   return (
     <div className='flex flex-col gap-1.5'>
-      <span className='font-medium text-sm'>{label}</span>
-      <div role='radiogroup' aria-label={label} className='flex flex-wrap gap-x-5 gap-y-1 text-sm'>
+      <span className='font-medium text-md'>{label}</span>
+      <div role='radiogroup' aria-label={label} className='flex flex-wrap gap-x-5 gap-y-1 text-md'>
         {choices.map((c) => (
           <label key={c.value} className='flex items-center gap-1.5'>
             <input
@@ -154,7 +154,7 @@ export function SelectField<T extends string>({
       <select
         id={id}
         data-testid={id}
-        className='h-9 w-full border border-input bg-background px-2 text-sm'
+        className='h-9 w-full border border-input bg-background px-2 text-md'
         {...form.register(name)}
       >
         {choices.map((c) => (
@@ -184,7 +184,7 @@ export function FormSection({
       className='flex flex-col gap-3 border p-4'
       data-testid={`experiment-design-section-${id}`}
     >
-      <legend className='px-1 font-medium text-sm'>{title}</legend>
+      <legend className='px-1 font-medium text-md'>{title}</legend>
       {description && <p className='text-muted-foreground text-xs'>{description}</p>}
       {children}
     </fieldset>

@@ -1,4 +1,12 @@
-import { AlertTriangle, CheckCircle, Clock, Inbox, RefreshCw, Skull, XCircle } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  SkullIcon,
+  TrayIcon,
+  WarningIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Spinner } from "@/components/ui/shadcn/spinner";
@@ -75,7 +83,7 @@ const QueueHealthPage: React.FC = () => {
   if (error) {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-2'>
-        <p className='text-destructive text-sm'>Failed to load queue health</p>
+        <p className='text-destructive text-md'>Failed to load queue health</p>
         <Button variant='outline' size='sm' onClick={() => refetch()}>
           Retry
         </Button>
@@ -98,47 +106,57 @@ const QueueHealthPage: React.FC = () => {
           </p>
         </div>
         <Button variant='ghost' size='icon' onClick={() => refetch()} className='h-8 w-8'>
-          <RefreshCw className='h-4 w-4' />
+          <ArrowsClockwiseIcon className='h-4 w-4' />
         </Button>
       </div>
 
       <div className='flex-1 overflow-y-auto'>
         {/* Stats grid */}
         <div className='grid grid-cols-3 gap-3 p-4'>
-          <StatCard label='Queued' value={data.queued} icon={Inbox} className='text-primary' />
-          <StatCard label='Claimed' value={data.claimed} icon={Clock} className='text-warning' />
+          <StatCard
+            label='Queued'
+            value={data.queued}
+            icon={TrayIcon}
+            className='text-status-neutral'
+          />
+          <StatCard
+            label='Claimed'
+            value={data.claimed}
+            icon={ClockIcon}
+            className='text-status-info'
+          />
           <StatCard
             label='Completed'
             value={data.completed}
-            icon={CheckCircle}
+            icon={CheckCircleIcon}
             className='text-status-success'
           />
           <StatCard
             label='Failed'
             value={data.failed}
-            icon={XCircle}
-            className='text-destructive'
+            icon={XCircleIcon}
+            className='text-status-error'
           />
           <StatCard
             label='Cancelled'
             value={data.cancelled}
-            icon={AlertTriangle}
+            icon={WarningIcon}
             className='text-muted-foreground'
           />
           <StatCard
             label='Dead-lettered'
             value={data.dead}
-            icon={Skull}
+            icon={SkullIcon}
             className='text-destructive'
           />
         </div>
 
         {/* Stale tasks */}
         <div className='px-4 pb-2'>
-          <h3 className='mb-2 font-medium text-sm'>Stale Tasks ({data.stale_tasks.length})</h3>
-          <div className='border border-border'>
+          <h3 className='mb-2 font-medium text-md'>Stale Tasks ({data.stale_tasks.length})</h3>
+          <div className='border border-border bg-card'>
             {data.stale_tasks.length === 0 ? (
-              <p className='px-4 py-4 text-center text-muted-foreground text-sm'>
+              <p className='px-4 py-4 text-center text-muted-foreground text-md'>
                 No stale tasks — all heartbeats healthy
               </p>
             ) : (
@@ -149,16 +167,16 @@ const QueueHealthPage: React.FC = () => {
 
         {/* Dead-lettered tasks */}
         <div className='px-4 pt-4 pb-4'>
-          <h3 className='mb-2 font-medium text-sm'>
+          <h3 className='mb-2 font-medium text-md'>
             Dead-lettered Tasks (
             {data.dead_tasks_truncated
               ? `newest ${data.dead_tasks.length} of ${data.dead}`
               : data.dead_tasks.length}
             )
           </h3>
-          <div className='border border-border'>
+          <div className='border border-border bg-card'>
             {data.dead_tasks.length === 0 ? (
-              <p className='px-4 py-4 text-center text-muted-foreground text-sm'>
+              <p className='px-4 py-4 text-center text-muted-foreground text-md'>
                 No dead-lettered tasks
               </p>
             ) : (

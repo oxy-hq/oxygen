@@ -1,7 +1,6 @@
-import { ShieldAlert, Trash2 } from "lucide-react";
+import { ShieldWarningIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AssumeRoleDialog } from "@/components/admin/AssumeRoleDialog";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -83,16 +82,16 @@ export default function PartnerPane({
                     className={cn("border-warning/40", ADMIN_TONE.warn.text)}
                     onClick={() => setAssumeOpen(true)}
                   >
-                    <ShieldAlert className='mr-1.5 size-4' />
+                    <ShieldWarningIcon className='mr-1.5 size-4' />
                     Act as
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant='ghost' size='sm' className='text-destructive'>
-                        <Trash2 className='size-4' />
+                        <TrashIcon className='size-4' />
                       </Button>
                     </AlertDialogTrigger>
-                    <AlertDialogContent className={DESIGN_REFERENCE}>
+                    <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle>
                           Revoke {partner.name}&apos;s partnership?

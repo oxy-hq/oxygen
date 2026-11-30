@@ -118,7 +118,8 @@ const pictures = (within_: HTMLElement) =>
     .getAllByTestId("build-check-picture")
     .map((p) => [p.dataset.file, p.dataset.state]);
 const fileNames = () => vi.mocked(AppBuildChecksService.file).mock.calls.map(([, , name]) => name);
-const isPrimary = (button: HTMLElement) => button.className.split(/\s+/).includes("bg-primary");
+// The primary button is the brand fill (`buttonVariants` default), the design system\'s.
+const isPrimary = (button: HTMLElement) => button.className.split(/\s+/).includes("bg-brand");
 
 beforeEach(() => {
   let n = 0;

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import {
   AlertDialog,
@@ -92,7 +92,7 @@ export const DeleteSecretDialog: React.FC<DeleteSecretDialogProps> = ({
             disabled={isDeleting}
             data-testid='delete-secret-confirm'
           >
-            {isDeleting && <Loader2 className='size-4 animate-spin' aria-hidden />}
+            {isDeleting && <CircleNotchIcon className='size-4 animate-spin' aria-hidden />}
             Delete secret
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -12,8 +12,8 @@
  * The sidebar closes via its own X button or the floating logs button.
  */
 
+import { ListDashesIcon } from "@phosphor-icons/react";
 import { ReactFlowProvider } from "@xyflow/react";
-import { LogsIcon } from "lucide-react";
 import type React from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -221,7 +221,7 @@ export const Automation: React.FC<{
                   tooltip='Show Logs Output'
                   aria-label='Show logs output'
                 >
-                  <LogsIcon className='size-4' />
+                  <ListDashesIcon className='size-4' />
                 </Button>
               </div>
             )}

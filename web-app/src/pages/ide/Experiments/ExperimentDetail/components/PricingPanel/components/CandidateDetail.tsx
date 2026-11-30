@@ -22,7 +22,7 @@ import Warnings from "./Warnings";
 function Assignment({ proposal }: { proposal: Proposal }) {
   if (proposal.periods) {
     return (
-      <ul className='text-sm' data-testid='experiment-candidate-periods'>
+      <ul className='text-md' data-testid='experiment-candidate-periods'>
         {proposal.periods.map((p, i) => (
           <li key={p.from}>
             Pair {Math.floor(i / 2) + 1} · {p.from} · {p.state === "on" ? "On" : "Off"}
@@ -34,7 +34,7 @@ function Assignment({ proposal }: { proposal: Proposal }) {
   if (!proposal.waves) return null;
   const [one, many] = isGroupDesign(proposal) ? ["group", "groups"] : ["unit", "units"];
   return (
-    <ul className='text-sm' data-testid='experiment-candidate-waves'>
+    <ul className='text-md' data-testid='experiment-candidate-waves'>
       {proposal.waves.map((w) => (
         <li key={w.switch_on}>
           Switch on {w.switch_on}: {w.units.length} {w.units.length === 1 ? one : many}
@@ -85,7 +85,7 @@ export default function CandidateDetail({
       data-proposal-id={proposal.id}
     >
       <div>
-        <h3 className='font-medium text-sm'>{describeCandidate(proposal.request, grain)}</h3>
+        <h3 className='font-medium text-md'>{describeCandidate(proposal.request, grain)}</h3>
         <p className='text-muted-foreground text-xs'>Priced at α = {formatAlpha(proposal.alpha)}</p>
       </div>
       <StatGrid>
@@ -121,7 +121,7 @@ export default function CandidateDetail({
       </StatGrid>
       {group && <p className='text-muted-foreground text-xs'>{GROUP_CAVEAT}</p>}
       {proposal.prior_coefficient && (
-        <p className='text-sm' data-testid='experiment-candidate-prior'>
+        <p className='text-md' data-testid='experiment-candidate-prior'>
           <span className='text-muted-foreground'>World Model slope: </span>
           {formatRatio(proposal.prior_coefficient.value)} per driver unit,{" "}
           {priorSourceLabel(proposal.prior_coefficient.source)}. Using this design freezes it in, so
@@ -130,20 +130,20 @@ export default function CandidateDetail({
       )}
       <Assignment proposal={proposal} />
       {proposal.assign_by && (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Randomised by <code className='font-mono'>{proposal.assign_by}</code>: the assignment
           lists groups, not single units.
         </p>
       )}
       {proposal.strata && (
-        <p className='text-muted-foreground text-sm' data-testid='experiment-candidate-strata'>
+        <p className='text-muted-foreground text-md' data-testid='experiment-candidate-strata'>
           {proposal.request.shape === "waves" && proposal.request.pairs
             ? `Matched in ${proposal.strata.length} pairs by baseline volume; one of each pair is treated.`
             : `Blocked by baseline volume into ${proposal.strata.length} blocks; each wave takes its share of every block.`}
         </p>
       )}
       <Warnings warnings={proposal.warnings} />
-      <p className='text-muted-foreground text-sm' data-testid='experiment-candidate-saves'>
+      <p className='text-muted-foreground text-md' data-testid='experiment-candidate-saves'>
         Using this design saves the assignment above, its seed and the promised minimum detectable
         effect into the draft design. Registering it must happen before the first switch date (or
         first period), less the anticipation days.

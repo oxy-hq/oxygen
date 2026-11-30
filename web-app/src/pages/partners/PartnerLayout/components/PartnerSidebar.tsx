@@ -1,15 +1,12 @@
-import { AppWindow, Building2, ScrollText, UserCog } from "lucide-react";
+import { AppWindowIcon, BuildingsIcon, ScrollIcon, UserGearIcon } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
-import { Link, useLocation } from "react-router-dom";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem
-} from "@/components/ui/shadcn/sidebar";
+import { useLocation, useNavigate } from "react-router-dom";
+import OxyLogo from "@/components/OxyLogo";
+import type { RailItem } from "@/components/Shell/RailItem";
+import { ShellNavSheet } from "@/components/Shell/ShellNavSheet";
+import { ToggleRail } from "@/components/Shell/ToggleRail";
+import { iconControl } from "@/components/ui/reference/tokens";
 import ROUTES from "@/libs/utils/routes";
-import { ConsoleRail, consoleNavRow } from "@/pages/admin/components/ConsoleRail";
 import { usePartnerConsole } from "../../context";
 
 type NavItem = {
@@ -21,7 +18,7 @@ type NavItem = {
 };
 
 /**
- * Same shape as the admin sidebar, because it is the same *kind* of surface: an
+ * Same shape as the admin console's rail, because it is the same *kind* of surface: an
  * operations console for someone administering other people's organizations. The
  * only difference is reach.
  *
@@ -35,19 +32,19 @@ const NAV: NavItem[] = [
   {
     to: ROUTES.PARTNERS.ROOT,
     label: "Clients",
-    icon: Building2,
+    icon: BuildingsIcon,
     visible: () => true
   },
   {
     to: ROUTES.PARTNERS.APPS,
     label: "Custom apps",
-    icon: AppWindow,
+    icon: AppWindowIcon,
     visible: (p) => p.capabilities.manage_apps
   },
   {
     to: ROUTES.PARTNERS.TEAM,
     label: "Team",
-    icon: UserCog,
+    icon: UserGearIcon,
     // Visible to every operator. Granting access is the org owner/admin's job — the
     // server 403s a plain member's toggle — but the roster itself is fine to show.
     visible: () => true
@@ -55,49 +52,74 @@ const NAV: NavItem[] = [
   {
     to: ROUTES.PARTNERS.ACTIVITY,
     label: "Activity",
-    icon: ScrollText,
+    icon: ScrollIcon,
     visible: (p) => p.capabilities.view_audit
   }
 ];
 
-export function PartnerSidebar() {
+/** The console's entries as the product rail draws them, under the partner's name. */
+function usePartnerRail(): { groups: RailItem[][]; groupTitles: string[] } {
   const location = useLocation();
+  const navigate = useNavigate();
   const { active } = usePartnerConsole();
-  const items = NAV.filter((i) => i.visible(active));
+  const items = NAV.filter((i) => i.visible(active)).map(
+    ({ to, label, icon: Icon }): RailItem => ({
+      key: to,
+      label,
+      testId: `partner-rail-${to.replace(/^\/partners\/?/, "") || "clients"}`,
+      icon: <Icon className={iconControl} />,
+      // ROOT is a prefix of every other partner route, so it only counts as active on an
+      // exact match.
+      active:
+        to === ROUTES.PARTNERS.ROOT ? location.pathname === to : location.pathname.startsWith(to),
+      // A real link, so an entry still opens in a new tab; a plain click stays in the SPA.
+      href: to,
+      onSelect: () => {
+        void navigate(to);
+      }
+    })
+  );
+  return { groups: [items], groupTitles: [active.name] };
+}
 
+/** The console's mark at the rail's head: Oxygen's, 20px in the head's 28px cell. */
+function PartnerMark() {
   return (
-    <ConsoleRail badge='Partner' logoTo={ROUTES.PARTNERS.ROOT}>
-      <SidebarGroup className='px-2 pt-2'>
-        <SidebarGroupLabel>{active.name}</SidebarGroupLabel>
-        <SidebarMenu>
-          {items.map(({ to, label, icon: Icon }) => (
-            <SidebarMenuItem key={to}>
-              <SidebarMenuButton
-                asChild
-                // ROOT is a prefix of every other partner route, so it only
-                // counts as active on an exact match.
-                isActive={
-                  to === ROUTES.PARTNERS.ROOT
-                    ? location.pathname === to
-                    : location.pathname.startsWith(to)
-                }
-                // Required, not decoration: `ConsoleRail` collapses to a 3rem strip, and
-                // at that width shadcn hides the row label and the group label, so the
-                // tooltip is the only thing left that can name a row. Without it a
-                // collapsed rail is four unlabelled icons. The admin rail's `NavItem`
-                // passes the same.
-                tooltip={label}
-                className={consoleNavRow}
-              >
-                <Link to={to}>
-                  <Icon />
-                  <span className='tracking-tight'>{label}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarGroup>
-    </ConsoleRail>
+    <span className='flex size-7 items-center justify-center [&>img]:size-5'>
+      <OxyLogo />
+    </span>
+  );
+}
+
+/**
+ * The partner console's rail: the product rail (`components/Shell/ToggleRail`), as the
+ * admin console's is, so the home and both consoles are drawn as one product. Oxygen's
+ * mark and "Partner" at the head (the mark turns into the open / close toggle), the
+ * partner's name over its entries while open; closed, a strip of marks named in hints.
+ */
+export function PartnerSidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { groups, groupTitles } = usePartnerRail();
+  return (
+    <ToggleRail
+      open={open}
+      onToggle={onToggle}
+      logo={<PartnerMark />}
+      name='Partner'
+      groups={groups}
+      groupTitles={groupTitles}
+    />
+  );
+}
+
+/** The rail's phone form, for the top bar below `md`: the same entries in the drawer. */
+export function PartnerNavSheet() {
+  const { groups, groupTitles } = usePartnerRail();
+  return (
+    <ShellNavSheet
+      title='Partner'
+      top={<PartnerMark />}
+      groups={groups}
+      groupTitles={groupTitles}
+    />
   );
 }

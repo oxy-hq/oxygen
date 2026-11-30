@@ -1,4 +1,4 @@
-import { ListChecks } from "lucide-react";
+import { ListChecksIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { useAppBuilds } from "@/hooks/api/customApps/useAppBuilds";
@@ -132,7 +132,7 @@ export const BuildHistory = ({
                 onClick={() => onOpenChecks(b)}
                 data-testid={`admin-app-build-${shortBuildId(b.build_id)}-checks`}
               >
-                <ListChecks className='size-3' />
+                <ListChecksIcon className='size-3' />
                 Checks
               </Button>
             )}
@@ -157,7 +157,7 @@ const ValidationBadge = ({ build }: { build: AppBuild }) => {
   return (
     <span
       className={cn(
-        " px-1.5 py-px font-medium text-[10px]",
+        " px-1.5 py-px font-medium text-3xs",
         failed
           ? cn(ADMIN_TONE.danger.bg, ADMIN_TONE.danger.text)
           : cn(ADMIN_TONE.muted.bg, ADMIN_TONE.muted.text)

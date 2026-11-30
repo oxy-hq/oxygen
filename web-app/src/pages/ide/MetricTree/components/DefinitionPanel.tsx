@@ -1,3 +1,4 @@
+import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import type { MetricEdge, MetricNode, MetricTree } from "@/types/metricTree";
 import { MetaBadge, Row, SectionHeader } from "../../components/semanticGraph";
 import { measureDescription, measureTitle } from "../measureTitle";
@@ -61,7 +62,7 @@ function NodeMeta({ node }: { node: MetricNode }) {
   return (
     <div className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-1.5'>
-        <span className='font-medium text-[12px] text-foreground'>{measureTitle(node)}</span>
+        <span className='font-medium text-xs text-foreground'>{measureTitle(node)}</span>
         <MetaBadge>{node.measure_type}</MetaBadge>
         {mark && (
           <MetaBadge>
@@ -70,9 +71,9 @@ function NodeMeta({ node }: { node: MetricNode }) {
         )}
       </div>
       {description && (
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>{description}</p>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>{description}</p>
       )}
-      <div className='flex flex-col gap-0.5 font-mono text-[10px]'>
+      <div className='flex flex-col gap-0.5 font-mono text-3xs'>
         <MetaRow label='view' value={node.view} />
         <MetaRow label='measure' value={node.measure} />
         {node.expr && <MetaRow label='expr' value={node.expr} />}
@@ -110,7 +111,7 @@ function EdgeRow({ edge, label, tree }: { edge: MetricEdge; label: string; tree:
           </span>
           <DirectionMark direction={edge.direction} />
         </div>
-        <div className='flex flex-wrap gap-x-2 gap-y-0.5 text-[9.5px] text-muted-foreground'>
+        <div className='flex flex-wrap gap-x-2 gap-y-0.5 text-3xs text-muted-foreground'>
           <span>strength {edge.strength}</span>
           <span>confidence {edge.confidence}</span>
           {edge.coefficient != null && <span>coef {edge.coefficient.toFixed(3)}</span>}
@@ -119,10 +120,10 @@ function EdgeRow({ edge, label, tree }: { edge: MetricEdge; label: string; tree:
           {edge.sign != null && edge.sign !== 1 && <span>sign {edge.sign}</span>}
         </div>
         {edge.description && (
-          <p className='text-[9.5px] text-muted-foreground italic'>{edge.description}</p>
+          <p className='text-3xs text-muted-foreground italic'>{edge.description}</p>
         )}
         {edge.refs && edge.refs.length > 0 && (
-          <p className='truncate text-[9.5px] text-muted-foreground'>refs {edge.refs.join(", ")}</p>
+          <p className='truncate text-3xs text-muted-foreground'>refs {edge.refs.join(", ")}</p>
         )}
       </Row>
     </li>
@@ -131,10 +132,20 @@ function EdgeRow({ edge, label, tree }: { edge: MetricEdge; label: string; tree:
 
 function DirectionMark({ direction }: { direction: MetricEdge["direction"] }) {
   if (direction === "positive")
-    return <span className='shrink-0 text-[10px] text-success'>↑ positive</span>;
+    return (
+      <span className='inline-flex shrink-0 items-center gap-0.5 text-3xs text-success'>
+        <ArrowUpIcon className='size-2.5' aria-hidden />
+        positive
+      </span>
+    );
   if (direction === "negative")
-    return <span className='shrink-0 text-[10px] text-destructive'>↓ negative</span>;
-  return <span className='shrink-0 text-[10px] text-muted-foreground'>· unknown</span>;
+    return (
+      <span className='inline-flex shrink-0 items-center gap-0.5 text-3xs text-destructive'>
+        <ArrowDownIcon className='size-2.5' aria-hidden />
+        negative
+      </span>
+    );
+  return <span className='shrink-0 text-3xs text-muted-foreground'>· unknown</span>;
 }
 
 function MetaRow({ label, value }: { label: string; value: string }) {

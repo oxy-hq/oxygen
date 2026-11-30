@@ -1,7 +1,6 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldWarningIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { AssumeRoleDialog } from "@/components/admin/AssumeRoleDialog";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { useActingSession } from "@/hooks/api/adminAssume/useActingSession";
@@ -57,17 +56,17 @@ export function ActAsOrgButton({ app }: { app: CustomApp }) {
             <Button
               variant='outline'
               size='sm'
-              className='h-6 gap-1 px-1.5 text-[11px]'
+              className='h-6 gap-1 px-1.5 text-2xs'
               disabled={isActing}
               onClick={openDialog}
               data-testid='admin-app-act-as-org'
             >
-              <ShieldAlert className={cn("size-3", ADMIN_TONE.warn.text)} />
+              <ShieldWarningIcon className={cn("size-3", ADMIN_TONE.warn.text)} />
               Act as org
             </Button>
           </span>
         </TooltipTrigger>
-        <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs space-y-1.5`}>
+        <TooltipContent className='max-w-xs space-y-1.5'>
           {isActing ? (
             <p>You're already acting as an organization. Stop that session first.</p>
           ) : (

@@ -21,7 +21,7 @@ export default function WavesFields({
     register(`candidates.${index}.${field}`);
   return (
     <div className='grid gap-3 sm:grid-cols-2'>
-      <label className='flex items-start gap-2 text-sm sm:col-span-2'>
+      <label className='flex items-start gap-2 text-md sm:col-span-2'>
         <input
           type='checkbox'
           className='mt-0.5'

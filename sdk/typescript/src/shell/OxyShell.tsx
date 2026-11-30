@@ -23,6 +23,7 @@ import { useOxyModePin, useShellMode } from "./mode";
 import { NavSheetPanel, NavSheetTrigger, useNavSheet } from "./NavSheet";
 import { PhoneTapHintFrame } from "./phone/PhoneTapHintFrame";
 import { ShellPortalContext, useShellPortalContainer } from "./portal";
+import { railMonogram } from "./railMonogram";
 import { type RailItem, ShellRail } from "./ShellRail";
 import { type ShellContextData, useShellContext } from "./shellContext";
 import { TodayClock } from "./TodayClock";
@@ -133,7 +134,7 @@ function buildRailGroups(
     key: app.id,
     label: app.name,
     testId: `rail-app-${app.slug}`,
-    letter: app.name.slice(0, 1).toUpperCase(),
+    letter: railMonogram(app.name),
     imageUrl: abs(app.icon_url),
     // Every app entry is a real anchor into this tab — same as the main
     // web-app's rail — so moving between apps is moving between documents that

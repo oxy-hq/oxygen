@@ -17,7 +17,7 @@ export default function PredictionBlock({ report }: { report: ReportView }) {
     if (!report.prediction_note) return null;
     return (
       <Section title='Predicted against measured' testId='experiment-report-prediction'>
-        <p className='whitespace-pre-wrap text-sm' data-testid='experiment-report-prediction-note'>
+        <p className='whitespace-pre-wrap text-md' data-testid='experiment-report-prediction-note'>
           {report.prediction_note}
         </p>
       </Section>
@@ -26,7 +26,7 @@ export default function PredictionBlock({ report }: { report: ReportView }) {
   const fmt = reportFormat(report);
   return (
     <Section title='Predicted against measured' testId='experiment-report-prediction'>
-      <dl className='grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm'>
+      <dl className='grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-md'>
         <dt className='text-muted-foreground'>World Model slope</dt>
         <dd data-testid='experiment-report-prior'>
           {formatRatio(p.prior.value)} per driver unit, {priorSourceLabel(p.prior.source)}
@@ -40,7 +40,7 @@ export default function PredictionBlock({ report }: { report: ReportView }) {
         </dd>
       </dl>
       <p
-        className='mt-2 mb-2 whitespace-pre-wrap font-medium text-sm'
+        className='mt-2 mb-2 whitespace-pre-wrap font-medium text-md'
         data-testid='experiment-report-prediction-statement'
         data-verdict={predictionVerdict(p)}
       >

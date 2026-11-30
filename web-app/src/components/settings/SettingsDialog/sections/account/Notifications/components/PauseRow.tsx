@@ -1,4 +1,4 @@
-import { BellOff } from "lucide-react";
+import { BellSlashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -25,9 +25,9 @@ export function PauseRow({ global, onChange }: PauseRowProps) {
 
   return (
     <div className='flex items-center gap-3 px-4 py-3' data-testid='notifications-pause'>
-      <BellOff className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+      <BellSlashIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className='text-sm' data-testid='notifications-pause-status'>
+        <span className='text-md' data-testid='notifications-pause-status'>
           {until ? `Paused until ${formatUntil(until, now)}` : "Pause notifications"}
         </span>
         {until && (

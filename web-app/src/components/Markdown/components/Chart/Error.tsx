@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { Button } from "@/components/ui/shadcn/button";
 
@@ -15,7 +15,7 @@ const ChartError = ({ title, description, refetch }: Props) => {
       message={description}
       actions={
         <Button variant='outline' size='sm' onClick={() => refetch()}>
-          <RefreshCw className='h-4 w-4' />
+          <ArrowsClockwiseIcon className='h-4 w-4' />
           Try Again
         </Button>
       }

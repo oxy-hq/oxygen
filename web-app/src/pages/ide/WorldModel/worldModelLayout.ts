@@ -88,7 +88,7 @@ export function measureSymbol(type: string): string {
 
 /** Map a measure_type string to a Tailwind text-color class. */
 export function measureSymbolColor(_type: string): string {
-  return "text-[color:var(--vis-purple)]";
+  return "text-chart-cat-2";
 }
 
 /** Derive which entity IDs and edge keys are "active" given the current selection. */
@@ -382,7 +382,7 @@ function breakdownEdge(
     labelStyle: {
       fontFamily: "ui-monospace, monospace",
       fontSize: 11,
-      fill: "var(--vis-purple)",
+      fill: "var(--foreground)",
       fontWeight: 500
     },
     labelBgStyle: { fill: "var(--card)" },
@@ -391,7 +391,7 @@ function breakdownEdge(
     zIndex: 15,
     data: { isBreakdownEdge: true },
     style: {
-      stroke: "var(--vis-purple)",
+      stroke: "var(--chart-cat-2)",
       strokeWidth: 1.5,
       strokeDasharray: "3 3",
       opacity: 0.9

@@ -1,8 +1,7 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -93,7 +92,7 @@ const SetTargetImageDialog: React.FC<Props> = ({ boxes, open, onOpenChange }) =>
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={DESIGN_REFERENCE}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {isBulk ? `Set target on ${boxes.length} boxes` : "Set target image"}
@@ -108,10 +107,10 @@ const SetTargetImageDialog: React.FC<Props> = ({ boxes, open, onOpenChange }) =>
         <div className='flex flex-col gap-3'>
           {!isBulk && (
             <div className='flex flex-col gap-1'>
-              <Label className='text-muted-foreground text-xs uppercase tracking-wide'>
+              <Label className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
                 Currently running
               </Label>
-              <code className='border border-border bg-muted/50 px-2 py-1 text-sm'>
+              <code className='border border-border bg-muted/50 px-2 py-1 text-md'>
                 {boxes[0].current_image_tag ?? "(not reported yet)"}
               </code>
             </div>
@@ -119,7 +118,7 @@ const SetTargetImageDialog: React.FC<Props> = ({ boxes, open, onOpenChange }) =>
 
           {isBulk && (
             <div className='flex flex-col gap-1'>
-              <Label className='text-muted-foreground text-xs uppercase tracking-wide'>
+              <Label className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
                 Selected boxes
               </Label>
               <ul className='max-h-32 overflow-auto border border-border bg-muted/30 p-2 text-xs'>
@@ -157,7 +156,7 @@ const SetTargetImageDialog: React.FC<Props> = ({ boxes, open, onOpenChange }) =>
           <Button onClick={onSubmit} disabled={isPending}>
             {isPending ? (
               <>
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <CircleNotchIcon className='mr-2 h-4 w-4 animate-spin' />
                 Saving…
               </>
             ) : isBulk ? (

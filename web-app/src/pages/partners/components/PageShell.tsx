@@ -25,13 +25,13 @@ export default function PageShell({
       <header className='flex items-start justify-between gap-4'>
         <div>
           <div className='flex items-baseline gap-3'>
-            <p className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.18em]'>
+            <p className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
               {eyebrow}
             </p>
             <span className='text-muted-foreground/40'>/</span>
-            <h1 className='font-semibold text-xl tracking-tight'>{title}</h1>
+            <h1 className='font-semibold text-lg tracking-tight'>{title}</h1>
           </div>
-          {description && <p className='mt-1 text-muted-foreground text-sm'>{description}</p>}
+          {description && <p className='mt-1 text-muted-foreground text-md'>{description}</p>}
         </div>
         {actions && <div className='flex shrink-0 items-center gap-2'>{actions}</div>}
       </header>

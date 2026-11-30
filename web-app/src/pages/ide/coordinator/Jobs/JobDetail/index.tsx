@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, Play } from "lucide-react";
+import { ArrowLeftIcon, PencilSimpleIcon, PlayIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -59,7 +59,7 @@ const JobDetailPage: React.FC = () => {
       <div className='flex items-center gap-3 border-border border-b px-4 py-2.5'>
         <Button asChild variant='ghost' size='icon' className='h-8 w-8'>
           <Link to={routes.JOBS} aria-label='Back to jobs'>
-            <ArrowLeft className='h-4 w-4' />
+            <ArrowLeftIcon className='h-4 w-4' />
           </Link>
         </Button>
         {isSystem ? <SystemBadge variant='icon' /> : <JobTypeBadge type={jobType} variant='icon' />}
@@ -89,7 +89,7 @@ const JobDetailPage: React.FC = () => {
               data-testid='coordinator-run-now-button'
               onClick={() => setRunOpen(true)}
             >
-              <Play className='h-4 w-4' />
+              <PlayIcon className='h-4 w-4' />
               Run now
             </Button>
             <Button
@@ -98,7 +98,7 @@ const JobDetailPage: React.FC = () => {
               data-testid='coordinator-edit-button'
               onClick={() => setEditOpen(true)}
             >
-              <Pencil className='h-4 w-4' />
+              <PencilSimpleIcon className='h-4 w-4' />
               Edit
             </Button>
           </div>

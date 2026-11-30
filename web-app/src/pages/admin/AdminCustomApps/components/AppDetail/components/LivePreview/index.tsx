@@ -317,7 +317,7 @@ const DraftNotice = ({ target }: { target: DraftTarget | null }) => (
     data-testid='admin-app-draft-notice'
   >
     <div className='max-w-sm space-y-1.5 border bg-background p-4 text-center'>
-      <p className='font-medium text-sm'>
+      <p className='font-medium text-md'>
         {target?.kind === "unavailable" ? "No staging view" : "Looking up the staging host…"}
       </p>
       {target?.kind === "unavailable" && (
@@ -444,7 +444,7 @@ const DeviceFrame = ({
         {/* Quiet dimensions label. Mono + uppercase, low opacity,
             sits just below the device — reads as a caption, not a
             control. Confirms the frame is a literal device size. */}
-        <span className='mt-3 font-mono text-muted-foreground/70 text-xs uppercase tracking-[0.15em]'>
+        <span className='font-semibold mt-3 font-mono text-muted-foreground/70 text-xs uppercase tracking-eyebrow'>
           {spec.label}
         </span>
       </div>

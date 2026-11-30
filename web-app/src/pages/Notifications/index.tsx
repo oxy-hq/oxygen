@@ -110,7 +110,7 @@ export default function NotificationsPage() {
               {tabs && <div className='flex shrink-0 border-b px-4 py-2'>{tabs}</div>}
               <div className='flex items-center gap-2 border-b px-4 py-2'>
                 <h2
-                  className='min-w-0 flex-1 truncate font-medium text-sm'
+                  className='min-w-0 flex-1 truncate font-medium text-md'
                   data-testid='notifications-page-scope'
                 >
                   {label}

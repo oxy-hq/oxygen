@@ -140,7 +140,7 @@ const CreateTokenDialog: React.FC<Props> = ({ open, onOpenChange, onCreated }) =
         <form
           onSubmit={handleSubmit}
           onKeyDown={handleKeyDown}
-          className='flex min-h-0 min-w-0 flex-col gap-5 text-sm'
+          className='flex min-h-0 min-w-0 flex-col gap-5 text-md'
         >
           {/* The fields scroll here if they must, with room left for a focus ring at the edge. */}
           <div

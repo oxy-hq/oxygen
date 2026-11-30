@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { PriceTierBreakdown } from "@/components/billing/PriceTierBreakdown";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card } from "@/components/ui/shadcn/card";
@@ -20,7 +20,7 @@ export function PriceCard({ price, isSeatSync, onSeatSyncToggle, onRemove }: Pri
       <div className='flex items-start justify-between gap-2'>
         <div className='min-w-0 flex-1'>
           {price.product_name ? (
-            <div className='font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+            <div className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
               {price.product_name}
             </div>
           ) : null}
@@ -40,7 +40,7 @@ export function PriceCard({ price, isSeatSync, onSeatSyncToggle, onRemove }: Pri
           aria-label='Remove price'
           className='-mt-1 -mr-1 size-7 shrink-0'
         >
-          <X className='size-4' />
+          <XIcon className='size-4' />
         </Button>
       </div>
 

@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { UsersIcon } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/shadcn/badge";
 import {
@@ -50,12 +50,12 @@ function DistributionBar({ verified, generated }: { verified: number; generated:
   return (
     <div className='flex h-2.5 w-28 overflow-hidden rounded-full bg-muted'>
       <div
-        className='bg-success transition-all'
+        className='bg-status-success-series transition-all'
         style={{ width: `${verified}%` }}
         title={`Verified: ${verified.toFixed(1)}%`}
       />
       <div
-        className='bg-vis-orange transition-all'
+        className='bg-status-warning-series transition-all'
         style={{ width: `${generated}%` }}
         title={`Generated: ${generated.toFixed(1)}%`}
       />
@@ -76,10 +76,10 @@ export default function AgentBreakdownTable({
   });
   if (isLoading) {
     return (
-      <Card className='bg-transparent shadow-none'>
+      <Card className='shadow-none'>
         <CardHeader>
           <div className='flex items-center gap-2'>
-            <Users className='h-5 w-5 text-primary' />
+            <UsersIcon className='h-5 w-5 text-foreground' />
             <CardTitle>Agent Breakdown</CardTitle>
           </div>
           <CardDescription>Execution methods by agent</CardDescription>
@@ -97,26 +97,26 @@ export default function AgentBreakdownTable({
 
   if (agents.length === 0) {
     return (
-      <Card className='bg-transparent shadow-none'>
+      <Card className='shadow-none'>
         <CardHeader>
           <div className='flex items-center gap-2'>
-            <Users className='h-5 w-5 text-primary' />
+            <UsersIcon className='h-5 w-5 text-foreground' />
             <CardTitle>Agent Breakdown</CardTitle>
           </div>
           <CardDescription>Execution methods by agent</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className='py-4 text-center text-muted-foreground text-sm'>No agent data available</p>
+          <p className='py-4 text-center text-muted-foreground text-md'>No agent data available</p>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader>
         <div className='flex items-center gap-2'>
-          <Users className='h-5 w-5 text-primary' />
+          <UsersIcon className='h-5 w-5 text-foreground' />
           <CardTitle>Agent Breakdown</CardTitle>
         </div>
         <CardDescription>Execution methods by agent</CardDescription>
@@ -127,8 +127,8 @@ export default function AgentBreakdownTable({
             <TableRow>
               <TableHead>Agent</TableHead>
               <TableHead className='text-right'>Total</TableHead>
-              <TableHead className='text-right text-success'>Verified</TableHead>
-              <TableHead className='text-right text-vis-orange'>Generated</TableHead>
+              <TableHead className='text-right text-status-success'>Verified</TableHead>
+              <TableHead className='text-right text-status-warning'>Generated</TableHead>
               <TableHead>Distribution</TableHead>
               <TableHead>Most Executed</TableHead>
               <TableHead className='text-right'>Success Rate</TableHead>
@@ -143,17 +143,17 @@ export default function AgentBreakdownTable({
                       const pathb64 = encodeBase64(agent.agentRef);
                       navigate(ROUTES.ORG(orgSlug).WORKSPACE().IDE.FILES.FILE(pathb64));
                     }}
-                    className='text-left underline-offset-4 transition-colors hover:text-primary hover:underline'
+                    className='text-left underline-offset-4 transition-colors hover:text-link hover:underline'
                     title={agent.agentRef}
                   >
                     {agent.agentRef.split("/").pop()}
                   </button>
                 </TableCell>
                 <TableCell className='text-right font-medium'>{agent.totalExecutions}</TableCell>
-                <TableCell className='text-right font-medium text-success'>
+                <TableCell className='text-right font-medium text-status-success'>
                   {agent.verifiedCount}
                 </TableCell>
-                <TableCell className='text-right font-medium text-vis-orange'>
+                <TableCell className='text-right font-medium text-status-warning'>
                   {agent.generatedCount}
                 </TableCell>
                 <TableCell>

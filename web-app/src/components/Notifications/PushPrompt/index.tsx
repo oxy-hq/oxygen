@@ -1,4 +1,4 @@
-import { BellRing, X } from "lucide-react";
+import { BellRingingIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
 import { HOME_SCREEN_HINT } from "@/libs/webPush";
@@ -24,11 +24,11 @@ export function PushPrompt({ fullScreen = false }: PushPromptProps) {
     <div
       className={cn(
         "flex shrink-0 items-center gap-2 border-b bg-muted/50",
-        fullScreen ? "px-3 py-2.5 text-sm" : "px-3 py-2 text-xs"
+        fullScreen ? "px-3 py-2.5 text-md" : "px-3 py-2 text-xs"
       )}
       data-testid='push-prompt'
     >
-      <BellRing className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+      <BellRingingIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
       <p
         className='min-w-0 flex-1'
         data-testid={homeScreen ? "push-prompt-home-screen" : undefined}
@@ -53,7 +53,7 @@ export function PushPrompt({ fullScreen = false }: PushPromptProps) {
         data-testid='push-prompt-dismiss'
         className='flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground'
       >
-        <X className='size-4' />
+        <XIcon className='size-4' />
       </button>
     </div>
   );

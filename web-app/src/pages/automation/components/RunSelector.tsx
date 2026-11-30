@@ -37,17 +37,17 @@ const statusDot = (status: string): string => {
     case "done":
     case "completed":
     case "succeeded":
-      return "bg-success";
+      return "bg-dot-success";
     case "running":
     case "starting":
-      return "bg-primary animate-pulse";
+      return "bg-dot-info animate-pulse";
     case "failed":
     case "errored":
-      return "bg-destructive";
+      return "bg-dot-error";
     case "cancelled":
-      return "bg-muted-foreground";
+      return "bg-status-neutral-series";
     default:
-      return "bg-muted-foreground";
+      return "bg-status-neutral-series";
   }
 };
 

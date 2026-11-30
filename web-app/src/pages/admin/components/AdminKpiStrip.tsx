@@ -95,14 +95,14 @@ const KpiCell = ({ item, testId }: { item: AdminKpi; testId?: string }) => {
   const { id, label, value, caption, tone, quiet, info, to } = item;
   const body = (
     <>
-      <div className='flex items-center gap-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+      <div className='flex items-center gap-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
         <span className='truncate'>{label}</span>
         {info ? <AdminInfo>{info}</AdminInfo> : null}
       </div>
       <div
         data-testid={testId ? `${testId}-${id}-value` : undefined}
         className={cn(
-          "mt-1 truncate font-semibold text-2xl tabular-nums tracking-tight",
+          "mt-1 truncate font-semibold text-xl tabular-nums tracking-tight",
           value === null || quiet
             ? "text-muted-foreground/60"
             : tone

@@ -26,10 +26,10 @@ export default function SourceTypeBadge({ sourceType }: SourceTypeBadgeProps) {
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium text-xs",
         config.bgColor,
-        config.color
+        "text-foreground"
       )}
     >
-      {config.icon}
+      {config.icon && <span className={cn("inline-flex", config.color)}>{config.icon}</span>}
       {config.label || sourceType}
     </span>
   );

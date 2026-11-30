@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, X } from "lucide-react";
+import { ArrowRightIcon, WarningCircleIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { SetupGap } from "../useWorkspaceReadiness";
 
@@ -7,11 +7,11 @@ export const ProjectSetupToast = ({ gaps }: { gaps: SetupGap[] }) => {
   if (dismissed || gaps.length === 0) return null;
 
   return (
-    <div className='fade-in slide-in-from-top-2 fixed top-16 right-4 z-50 w-96 animate-in duration-300'>
-      <div className='rounded-lg border border-amber-500/30 bg-background shadow-black/10 shadow-lg'>
-        <div className='flex items-center justify-between border-amber-500/20 border-b px-4 py-3'>
-          <div className='flex items-center gap-2 text-amber-600 dark:text-amber-400'>
-            <AlertCircle className='h-3.5 w-3.5 shrink-0' />
+    <div className='fade-in slide-in-from-top-2 fixed top-16 right-4 left-4 z-50 animate-in duration-300 sm:left-auto sm:w-96'>
+      <div className='rounded-lg border border-status-warning-line bg-background shadow-black/10 shadow-lg'>
+        <div className='flex items-center justify-between border-border-subtle border-b px-4 py-3'>
+          <div className='flex items-center gap-2 text-status-warning'>
+            <WarningCircleIcon className='h-3.5 w-3.5 shrink-0' />
             <span className='font-medium text-xs'>Project setup incomplete</span>
           </div>
           <button
@@ -20,7 +20,7 @@ export const ProjectSetupToast = ({ gaps }: { gaps: SetupGap[] }) => {
             className='rounded p-0.5 text-muted-foreground/40 transition-colors hover:bg-muted hover:text-muted-foreground'
             aria-label='Dismiss'
           >
-            <X className='h-3.5 w-3.5' />
+            <XIcon className='h-3.5 w-3.5' />
           </button>
         </div>
         <div className='flex flex-col gap-1 p-2'>
@@ -36,10 +36,10 @@ export const ProjectSetupToast = ({ gaps }: { gaps: SetupGap[] }) => {
               <button
                 type='button'
                 onClick={gap.action}
-                className='flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-primary text-xs hover:underline'
+                className='flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-link text-xs hover:underline'
               >
                 {gap.cta}
-                <ArrowRight className='h-3 w-3' />
+                <ArrowRightIcon className='h-3 w-3' />
               </button>
             </div>
           ))}

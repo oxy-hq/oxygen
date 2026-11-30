@@ -1,12 +1,12 @@
 import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Circle,
-  Clock,
-  Minus,
-  XCircle
-} from "lucide-react";
+  ArrowLeftIcon,
+  CheckCircleIcon,
+  CircleIcon,
+  ClockIcon,
+  MinusIcon,
+  WarningIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -33,15 +33,15 @@ const formatWhen = (iso: string | null) => (iso ? new Date(iso).toLocaleString()
 const statusIcon = (status: RolloutConvergenceRow["convergence_status"]) => {
   switch (status) {
     case "converged":
-      return <CheckCircle2 className='h-3.5 w-3.5 text-status-success' />;
+      return <CheckCircleIcon className='h-3.5 w-3.5 text-status-success' />;
     case "failed":
-      return <XCircle className='h-3.5 w-3.5 text-destructive' />;
+      return <XCircleIcon className='h-3.5 w-3.5 text-destructive' />;
     case "pending":
-      return <Clock className='h-3.5 w-3.5 text-status-warning' />;
+      return <ClockIcon className='h-3.5 w-3.5 text-status-warning' />;
     case "untargeted":
-      return <Minus className='h-3.5 w-3.5 text-muted-foreground' />;
+      return <MinusIcon className='h-3.5 w-3.5 text-muted-foreground' />;
     default:
-      return <Circle className='h-3.5 w-3.5 text-muted-foreground' />;
+      return <CircleIcon className='h-3.5 w-3.5 text-muted-foreground' />;
   }
 };
 
@@ -91,7 +91,7 @@ const RolloutDetailPage: React.FC = () => {
       <div className='flex items-start gap-3'>
         <Button asChild variant='ghost' size='sm' className='-ml-2'>
           <Link to={back}>
-            <ArrowLeft className='h-4 w-4' /> Rollouts
+            <ArrowLeftIcon className='h-4 w-4' /> Rollouts
           </Link>
         </Button>
         <div className='flex flex-col'>
@@ -154,14 +154,14 @@ const RolloutDetailPage: React.FC = () => {
               <TableRow>
                 <TableCell colSpan={7} className='py-8 text-center'>
                   <div className='flex items-center justify-center gap-2 text-destructive'>
-                    <AlertTriangle className='h-4 w-4' />
+                    <WarningIcon className='h-4 w-4' />
                     {error instanceof Error ? error.message : "Failed to load convergence."}
                   </div>
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className='py-8 text-center text-muted-foreground text-sm'>
+                <TableCell colSpan={7} className='py-8 text-center text-muted-foreground text-md'>
                   No edge boxes in this workspace.
                 </TableCell>
               </TableRow>
@@ -178,7 +178,7 @@ const RolloutDetailPage: React.FC = () => {
                   <TableCell className='font-medium'>
                     {r.hardware_model}
                     {r.in_canary && (
-                      <Badge variant='secondary' className='ml-2 text-[10px]'>
+                      <Badge variant='secondary' className='ml-2 text-3xs'>
                         canary
                       </Badge>
                     )}

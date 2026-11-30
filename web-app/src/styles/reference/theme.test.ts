@@ -47,8 +47,24 @@ const ON_PURPOSE: Record<string, string> = {
   "--ring": "shadcn's focus ring: the SDK's focus ring colour",
   "--sidebar-background": "the web app's rail and top bar read this name; the SDK has `--sidebar`",
   "--control-border": "a quiet control's edge, which the SDK has no name for",
-  "--radius": "shadcn's radius: square, as every SDK radius is"
+  "--radius": "shadcn's radius: square, as every SDK radius is",
+  "--success": "the SDK's derived name (sdk-theme.css @layer theme), for the app's `text-success`",
+  "--warning": "the SDK's derived name (sdk-theme.css @layer theme), for the app's `text-warning`",
+  "--error": "the SDK's derived name (sdk-theme.css @layer theme), for the app's `text-error`",
+  "--info": "the SDK's derived name (sdk-theme.css @layer theme): the link blue",
+  "--status-info-bg": "the SDK's derived name (sdk-theme.css @layer theme): the brand tint",
+  "--font-sans":
+    "the design system names Inter ahead of the SDK's system stack (customer-tooling oxy-design-system, 'The face is Inter, everywhere')"
 };
+
+/**
+ * The web app's own aliases of the status family (light.css / dark.css), which the SDK
+ * does not have, and shadcn's chart colours, which the SDK derives from its ramp in its
+ * `@layer theme`. The scope takes each again from its own tokens, or it would keep the
+ * value `:root` resolved from the old palette.
+ */
+const ALIASES =
+  /^--(status-(success|warning|error|neutral)-text|badge-(success|warning|error|neutral)-(bg|text)|chart-(pass|fail|[1-5])|pct-p(50|95|99)|input-border-error)$/;
 
 describe("the design-reference scope", () => {
   for (const { mode, sdk: theirs, scope: ours } of modes) {
@@ -56,6 +72,11 @@ describe("the design-reference scope", () => {
       expect(ours.size).toBeGreaterThan(30);
       for (const [name, value] of ours) {
         if (name in ON_PURPOSE) continue;
+        if (ALIASES.test(name)) {
+          const to = value.match(/^var\((--[a-z0-9-]+)\)$/)?.[1];
+          expect(!!to && ours.has(to) && theirs.has(to), `${name} (${mode}): ${value}`).toBe(true);
+          continue;
+        }
         expect(theirs.has(name), `${name} (${mode}) is not an SDK theme token`).toBe(true);
         expect(value, `${name} (${mode}) differs from sdk-theme.css`).toBe(theirs.get(name));
       }
@@ -64,6 +85,25 @@ describe("the design-reference scope", () => {
 
   it("keeps its corners square, as the SDK theme's are", () => {
     expect(modes[0]?.sdk.get("--radius-surface")).toBe("0px");
-    expect(scope).toMatch(/\.design-reference \*:not\(\.rounded-full\) \{\s*border-radius: 0;/);
+    // A dot keeps its round: every `*-full` corner class, and React Flow's handles.
+    const kept = scope.match(
+      /\.design-reference\s+\*:not\(([^)]*)\)\s*\{\s*border-radius: 0;/
+    )?.[1];
+    for (const exempt of ["rounded-full", "rounded-l-full", "rounded-r-full", "rounded-t-full"]) {
+      expect(kept, exempt).toContain(`[class*="${exempt}"]`);
+    }
+    expect(kept).toContain(".react-flow__handle");
+  });
+
+  it("takes the status aliases again, so none keeps the old palette", () => {
+    const light = modes[0]?.scope;
+    for (const name of [
+      "--status-warning-text",
+      "--badge-error-text",
+      "--chart-fail",
+      "--chart-1"
+    ]) {
+      expect(light?.has(name), name).toBe(true);
+    }
   });
 });

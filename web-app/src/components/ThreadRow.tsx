@@ -1,4 +1,4 @@
-import { MessagesSquare } from "lucide-react";
+import { ChatsIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { timeAgo } from "@/libs/utils/date";
 
@@ -21,7 +21,7 @@ interface ThreadRowProps {
 export function ThreadRow({ title, timestamp, to, onSelect }: ThreadRowProps) {
   const body = (
     <>
-      <MessagesSquare className='size-3.5 shrink-0' />
+      <ChatsIcon className='size-3.5 shrink-0' />
       <span className='min-w-0 flex-1 truncate'>{title}</span>
       <span className='shrink-0 text-muted-foreground/60 text-xs'>{timeAgo(timestamp)}</span>
     </>

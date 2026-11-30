@@ -5,7 +5,9 @@ import { useRailGlyph } from "./railGlyph";
  *  (`ShellNavSheet`). Provide `imageUrl` (custom app mark, falls back to
  *  `letter` on load error), `icon`, or `letter`.
  *  `href` renders a real anchor (custom apps live outside the SPA);
- *  `onSelect` renders a button (SPA nav, wired by the caller).
+ *  `onSelect` renders a button (SPA nav, wired by the caller);
+ *  both together render the anchor and hand a plain click to `onSelect`, so an
+ *  SPA page can still be opened in a new tab (the admin console's entries).
  *  Router-free on purpose: the SDK will mount this inside custom apps. */
 export type RailItem = {
   key: string;
@@ -21,7 +23,32 @@ export type RailItem = {
   onSelect?: () => void;
   /** Unread notifications, drawn as a dock badge on the mark. */
   badge?: number;
+  /** Things that need a person, toned by the worst of them: a square count after
+   *  the name while the rail is open, a dot on the mark while it is closed. `label`
+   *  is the words for both (the hint and assistive tech), e.g. "9 workspaces need
+   *  attention". `tone` is the caller's own status colours (the admin console's are
+   *  `ADMIN_TONE`): the count's tag (tint and ink) and the closed rail's dot. */
+  attention?: {
+    count: number;
+    tone: { tag: string; dot: string };
+    label: string;
+    testId?: string;
+  };
 };
+
+/** A click the page should handle itself: the main button, no modifier. A click meant
+ *  for a new tab or window is left to the browser. */
+export function isPlainClick(e: {
+  defaultPrevented: boolean;
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  if (e.defaultPrevented || e.button !== 0) return false;
+  return !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+}
 
 /** An item's mark: the app image (falling back to its letter on a load
  *  error), else its icon, else its letter. Shared with `ShellNavSheet`. */
@@ -37,7 +64,7 @@ export function RailItemIcon({ item }: { item: RailItem }) {
       />
     );
   }
-  return item.icon ?? <span className='font-semibold text-primary text-xs'>{item.letter}</span>;
+  return item.icon ?? <span className='font-semibold text-foreground text-xs'>{item.letter}</span>;
 }
 
 /**

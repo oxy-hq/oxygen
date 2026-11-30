@@ -81,10 +81,10 @@ const SegmentBar = ({ counts, total }: { counts: CountBuckets; total: number }) 
   // share it proportionally. Zero-count segments collapse to width 0
   // naturally via flex-basis.
   const segments: { count: number; tone: string }[] = [
-    { count: counts.done, tone: "bg-emerald-500/70" },
-    { count: counts.failed, tone: "bg-destructive/80" },
-    { count: counts.cancelled, tone: "bg-muted-foreground/40" },
-    { count: counts.running, tone: "animate-pulse bg-primary/70" },
+    { count: counts.done, tone: "bg-status-success-series" },
+    { count: counts.failed, tone: "bg-status-error-series" },
+    { count: counts.cancelled, tone: "bg-status-neutral-series" },
+    { count: counts.running, tone: "animate-pulse bg-status-info-series" },
     { count: counts.pending, tone: "bg-muted/60" }
   ];
 
@@ -106,12 +106,13 @@ const CountLine = ({ counts, total }: { counts: CountBuckets; total: number }) =
   // surface the failed/cancelled/running counts when nonzero so the
   // line stays short for the common happy path.
   const parts: string[] = [];
-  if (counts.failed > 0) parts.push(`${counts.failed}✗`);
-  if (counts.cancelled > 0) parts.push(`${counts.cancelled}⊘`);
-  if (counts.running > 0) parts.push(`${counts.running}⟳`);
+  // Words, not glyphs: a status is always said, never only drawn.
+  if (counts.failed > 0) parts.push(`${counts.failed} failed`);
+  if (counts.cancelled > 0) parts.push(`${counts.cancelled} cancelled`);
+  if (counts.running > 0) parts.push(`${counts.running} running`);
 
   return (
-    <div className='flex items-center justify-between text-[10px] text-muted-foreground tabular-nums'>
+    <div className='flex items-center justify-between text-2xs text-muted-foreground tabular-nums'>
       <span>
         {counts.done}/{total}
       </span>

@@ -1,6 +1,11 @@
-import { AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2 } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CheckCircleIcon,
+  WarningCircleIcon
+} from "@phosphor-icons/react";
 import { useMemo } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/shadcn/dialog";
@@ -55,11 +60,11 @@ function ColumnHeader({
           {label}
         </Badge>
         {row.isError ? (
-          <AlertCircle className='size-4 text-destructive' />
+          <WarningCircleIcon className='size-4 text-destructive' />
         ) : (
-          <CheckCircle2 className='size-4 text-success' />
+          <CheckCircleIcon className='size-4 text-success' />
         )}
-        <span className='truncate font-medium text-sm' title={row.title}>
+        <span className='truncate font-medium text-md' title={row.title}>
           {row.title}
         </span>
       </div>
@@ -105,7 +110,7 @@ function SummaryPanel({
       ) : compared ? (
         <TraceSummaryStrip summary={compared.summary} totalDurationMs={compared.totalDurationMs} />
       ) : (
-        <p className='text-muted-foreground text-sm'>Could not load trace summary.</p>
+        <p className='text-muted-foreground text-md'>Could not load trace summary.</p>
       )}
     </div>
   );
@@ -148,21 +153,21 @@ function buildDeltas(a: ComparedTrace, b: ComparedTrace): DeltaRow[] {
 function DeltaStrip({ a, b }: { a: ComparedTrace; b: ComparedTrace }) {
   return (
     <div className='border bg-muted/40 p-3'>
-      <div className='mb-2 flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-wide'>
-        Difference <ArrowRight className='size-3' /> B − A
+      <div className='font-semibold mb-2 flex items-center gap-1 text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        Difference <ArrowRightIcon className='size-3' /> B − A
       </div>
       <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
         {buildDeltas(a, b).map((d) => (
           <div key={d.label} className='flex flex-col gap-0.5'>
-            <span className='text-[10px] text-muted-foreground uppercase tracking-wide'>
+            <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
               {d.label}
             </span>
-            <span className='flex items-center gap-1 font-semibold text-sm tabular-nums'>
+            <span className='flex items-center gap-1 font-semibold text-md tabular-nums'>
               {d.delta !== 0 &&
                 (d.delta > 0 ? (
-                  <ArrowUp className='size-3 text-muted-foreground' />
+                  <ArrowUpIcon className='size-3 text-muted-foreground' />
                 ) : (
-                  <ArrowDown className='size-3 text-muted-foreground' />
+                  <ArrowDownIcon className='size-3 text-muted-foreground' />
                 ))}
               {d.delta === 0 ? "—" : d.formatted}
             </span>
@@ -186,7 +191,7 @@ export function CompareTracesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-4xl`}>
+      <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-4xl'>
         <DialogHeader>
           <DialogTitle>Compare traces</DialogTitle>
         </DialogHeader>

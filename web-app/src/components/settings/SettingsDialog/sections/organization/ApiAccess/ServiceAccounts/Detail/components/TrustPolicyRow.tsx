@@ -1,4 +1,12 @@
-import { Ban, FileCode2, MoreHorizontal, Pencil, Play, Trash2, TriangleAlert } from "lucide-react";
+import {
+  DotsThreeIcon,
+  FileCodeIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  ProhibitIcon,
+  TrashIcon,
+  WarningIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -84,7 +92,7 @@ export function TrustPolicyRow({
             title='Anyone who can push to the repository can run this workflow and get a token.'
             data-testid='api-access-policy-no-environment'
           >
-            <TriangleAlert className='size-3 text-warning' aria-hidden />
+            <WarningIcon className='size-3 text-warning' aria-hidden />
             None
           </span>
         )}
@@ -108,9 +116,7 @@ export function TrustPolicyRow({
             Disabled
           </Badge>
         ) : (
-          <Badge variant='outline' className='border-primary/30 bg-primary/5 text-primary'>
-            Enabled
-          </Badge>
+          <Badge variant='success'>Enabled</Badge>
         )}
       </TableCell>
       <TableCell className={cn(CELL, "text-right")}>
@@ -124,7 +130,7 @@ export function TrustPolicyRow({
               aria-label={`Actions for the ${policy.repository} policy`}
               data-testid='api-access-policy-actions'
             >
-              <MoreHorizontal className='size-4' aria-hidden />
+              <DotsThreeIcon className='size-4' aria-hidden />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end'>
@@ -133,7 +139,7 @@ export function TrustPolicyRow({
               onSelect={() => onShowWorkflow(policy)}
               data-testid='api-access-policy-show-workflow'
             >
-              <FileCode2 aria-hidden />
+              <FileCodeIcon aria-hidden />
               Show workflow
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -141,7 +147,7 @@ export function TrustPolicyRow({
               onSelect={() => onEdit(policy)}
               data-testid='api-access-policy-edit'
             >
-              <Pencil aria-hidden />
+              <PencilSimpleIcon aria-hidden />
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -149,7 +155,7 @@ export function TrustPolicyRow({
               onSelect={() => setDisabled(!disabled)}
               data-testid={disabled ? "api-access-policy-enable" : "api-access-policy-disable"}
             >
-              {disabled ? <Play aria-hidden /> : <Ban aria-hidden />}
+              {disabled ? <PlayIcon aria-hidden /> : <ProhibitIcon aria-hidden />}
               {disabled ? "Enable" : "Disable"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -159,7 +165,7 @@ export function TrustPolicyRow({
               onSelect={() => setConfirmingDelete(true)}
               data-testid='api-access-policy-delete'
             >
-              <Trash2 aria-hidden />
+              <TrashIcon aria-hidden />
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>

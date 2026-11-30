@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -94,7 +94,7 @@ export default function PreAggregationTab() {
             filter left standing. Hidden when there are none — "0 of 0 built"
             above an empty state says nothing. */}
         {!isLoading && !isError && rollups.length > 0 && (
-          <span className='text-muted-foreground text-sm'>
+          <span className='text-muted-foreground text-md'>
             {builtCount} of {rollups.length} built
             {rollups.length !== all.length && ` (${all.length} total)`}
           </span>
@@ -112,9 +112,9 @@ export default function PreAggregationTab() {
             onClick={() => startRebuild(all, true)}
           >
             {pending.anyPending ? (
-              <Loader2 className='h-3.5 w-3.5 animate-spin' />
+              <CircleNotchIcon className='h-3.5 w-3.5 animate-spin' />
             ) : (
-              <RefreshCw className='h-3.5 w-3.5' />
+              <ArrowsClockwiseIcon className='h-3.5 w-3.5' />
             )}
             Rebuild all
           </Button>
@@ -129,13 +129,13 @@ export default function PreAggregationTab() {
             <Skeleton className='h-8 w-full' />
           </div>
         ) : isError ? (
-          <p className='p-4 text-muted-foreground text-sm'>
+          <p className='p-4 text-muted-foreground text-md'>
             Could not read the pre-aggregation cache status.
           </p>
         ) : rollups.length === 0 ? (
           // Now that the list is config-derived, an empty one has a single
           // meaning — the layer declares no rollups — and can be said plainly.
-          <p className='p-4 text-muted-foreground text-sm' data-testid='pre-aggregation-empty'>
+          <p className='p-4 text-muted-foreground text-md' data-testid='pre-aggregation-empty'>
             {all.length > 0
               ? "No rollup matches this filter."
               : "No pre-aggregations declared. Add a `pre_aggregations:` block to a view to cache it locally."}

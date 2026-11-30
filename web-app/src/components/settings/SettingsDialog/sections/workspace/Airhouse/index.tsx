@@ -48,12 +48,12 @@ const Airhouse: React.FC = () => {
 
   const renderContent = () => {
     if (isLoading) {
-      return <p className='text-muted-foreground text-sm'>Loading…</p>;
+      return <p className='text-muted-foreground text-md'>Loading…</p>;
     }
     const status = statusFromError(error);
     if (status === 503) {
       return (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Airhouse is not configured for this deployment. Ask an administrator to set the Airhouse
           environment variables and restart the server.
         </p>
@@ -62,7 +62,7 @@ const Airhouse: React.FC = () => {
     if (!connection?.is_provisioned) {
       if (!canProvision) {
         return (
-          <p className='text-muted-foreground text-sm'>
+          <p className='text-muted-foreground text-md'>
             {/* The server provisions the tenant itself, so nobody has to be asked. */}
             Airhouse isn't ready yet. It is set up automatically — check back in a few minutes.
           </p>
@@ -78,7 +78,7 @@ const Airhouse: React.FC = () => {
     }
     if (error) {
       return (
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Failed to load Airhouse connection details. Try refreshing the page.
         </p>
       );

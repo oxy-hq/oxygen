@@ -1,4 +1,4 @@
-import { RefreshCw, Unplug } from "lucide-react";
+import { ArrowsClockwiseIcon, PlugsIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 
 interface IdeUnavailablePanelProps {
@@ -39,12 +39,12 @@ export default function IdeUnavailablePanel({
       )}
     >
       <span className='relative flex size-10 items-center justify-center rounded-md bg-warning/10 text-warning'>
-        <Unplug className='size-5' />
+        <PlugsIcon className='size-5' />
         <span className='absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-warning' />
       </span>
 
       <div className='max-w-sm space-y-1'>
-        <p className='font-medium text-foreground text-sm'>{title}</p>
+        <p className='font-medium text-foreground text-md'>{title}</p>
         <p className='text-muted-foreground text-xs'>{description}</p>
       </div>
 
@@ -58,7 +58,7 @@ export default function IdeUnavailablePanel({
             "font-medium text-foreground text-xs transition-colors hover:bg-warning/20 disabled:opacity-60"
           )}
         >
-          <RefreshCw className={cn("size-3.5", retrying && "animate-spin")} />
+          <ArrowsClockwiseIcon className={cn("size-3.5", retrying && "animate-spin")} />
           {retrying ? "Retrying…" : "Retry"}
         </button>
       )}

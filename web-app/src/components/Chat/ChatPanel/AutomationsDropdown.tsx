@@ -1,4 +1,4 @@
-import { Workflow as Automation } from "lucide-react";
+import { FlowArrowIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo } from "react";
 
 import {
@@ -61,7 +61,7 @@ const AutomationsDropdownView = ({
     <SelectContent>
       {options.map((item) => (
         <SelectItem className='cursor-pointer' key={item.id} value={item.id}>
-          <Automation className='size-4' />
+          <FlowArrowIcon className='size-4' />
           {item.name}
         </SelectItem>
       ))}

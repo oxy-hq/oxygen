@@ -1,4 +1,4 @@
-import { FileCheck } from "lucide-react";
+import { FileTextIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import {
   Table,
@@ -46,7 +46,7 @@ export const OrgCompilesTab = ({
       empty={
         <AdminEmptyState
           size='inline'
-          icon={FileCheck}
+          icon={FileTextIcon}
           title='No compiles yet'
           description="Revisions appear here once this org's workspaces are compiled."
         />
@@ -86,12 +86,16 @@ const CompilesTable = ({
         <Table>
           <TableHeader>
             <TableRow className='hover:bg-transparent'>
-              <TableHead className='text-[10px] uppercase tracking-[0.14em]'>
+              <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
                 Workspace · Branch
               </TableHead>
-              <TableHead className='text-[10px] uppercase tracking-[0.14em]'>Status</TableHead>
-              <TableHead className='text-[10px] uppercase tracking-[0.14em]'>Files</TableHead>
-              <TableHead className='text-right text-[10px] uppercase tracking-[0.14em]'>
+              <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
+                Status
+              </TableHead>
+              <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
+                Files
+              </TableHead>
+              <TableHead className='font-semibold text-right text-xs uppercase tracking-eyebrow'>
                 Started
               </TableHead>
             </TableRow>
@@ -105,12 +109,12 @@ const CompilesTable = ({
                       {workspaceNames[r.workspace_id] ?? r.workspace_id.slice(0, 8)}
                     </span>
                     {r.branch ? (
-                      <span className='shrink-0 font-mono text-[10px] text-muted-foreground'>
+                      <span className='shrink-0 font-mono text-3xs text-muted-foreground'>
                         {r.branch}
                       </span>
                     ) : null}
                     {r.is_current_for_workspace ? (
-                      <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 text-[9px] uppercase'>
+                      <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 text-3xs uppercase'>
                         current
                       </span>
                     ) : null}

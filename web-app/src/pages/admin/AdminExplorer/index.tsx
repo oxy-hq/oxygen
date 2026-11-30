@@ -1,6 +1,5 @@
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Input } from "@/components/ui/shadcn/input";
 import {
   Select,
@@ -103,7 +102,7 @@ export default function AdminExplorer() {
                 setSourceType(ALL);
               }}
               className={cn(
-                " px-3 py-1.5 font-medium text-xs uppercase tracking-wide transition-colors",
+                " px-3 py-1.5 font-semibold text-xs uppercase tracking-eyebrow transition-colors",
                 resource === r.id
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -123,7 +122,7 @@ export default function AdminExplorer() {
             <SelectTrigger size='sm' className='w-36 text-xs' aria-label='Status filter'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {statusOptions.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
                   {opt.label}
@@ -135,7 +134,7 @@ export default function AdminExplorer() {
             <SelectTrigger size='sm' className='w-32 text-xs' aria-label='Source filter'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {sourceOptions.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
                   {opt.label}
@@ -144,7 +143,7 @@ export default function AdminExplorer() {
             </SelectContent>
           </Select>
           <div className='relative'>
-            <Search className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
+            <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
             <Input
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
@@ -153,7 +152,7 @@ export default function AdminExplorer() {
                   ? "Search threads by title, content, id…"
                   : "Search runs by question, error, id…"
               }
-              className='h-8 w-72 pl-7 font-mono text-[11px]'
+              className='h-8 w-72 pl-7 font-mono text-2xs'
               aria-label='Search'
             />
           </div>

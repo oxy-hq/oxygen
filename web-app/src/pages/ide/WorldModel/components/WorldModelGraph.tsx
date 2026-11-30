@@ -382,7 +382,7 @@ export function WorldModelGraph({
 
   if (model.entities.length === 0) {
     return (
-      <div className='flex h-full flex-col items-center justify-center gap-1 text-muted-foreground text-sm'>
+      <div className='flex h-full flex-col items-center justify-center gap-1 text-muted-foreground text-md'>
         <p>No entities to show.</p>
         <p className='text-xs'>
           Define entities in your .view.yml files (and list them in .world-model.yml) to see them

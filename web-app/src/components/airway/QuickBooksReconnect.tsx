@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { toast } from "sonner";
@@ -73,7 +73,7 @@ const QuickBooksReconnect: React.FC<{ pipelineRef: string }> = ({ pipelineRef })
       disabled={connecting}
       data-testid='qb-reconnect-button'
     >
-      <RefreshCw className='h-4 w-4' />
+      <ArrowsClockwiseIcon className='h-4 w-4' />
       {connecting ? "Reconnecting…" : "Reconnect QuickBooks"}
     </Button>
   );

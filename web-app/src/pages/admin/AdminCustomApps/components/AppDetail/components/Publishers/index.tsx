@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/shadcn/button";
@@ -61,12 +61,12 @@ export const Publishers = ({ appId }: { appId: string }) => {
               <Button
                 variant='ghost'
                 size='sm'
-                className='h-6 gap-1 px-1.5 text-[11px] text-muted-foreground'
+                className='h-6 gap-1 px-1.5 text-2xs text-muted-foreground'
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(p.id)}
                 data-testid={`admin-app-publisher-remove-${p.id}`}
               >
-                <Trash2 className='size-3' />
+                <TrashIcon className='size-3' />
                 Remove
               </Button>
             </li>
@@ -89,7 +89,7 @@ export const Publishers = ({ appId }: { appId: string }) => {
           onClick={() => setAdding(true)}
           data-testid='admin-app-publisher-add'
         >
-          <Plus className='size-3.5' />
+          <PlusIcon className='size-3.5' />
           Register a workflow
         </Button>
       )}

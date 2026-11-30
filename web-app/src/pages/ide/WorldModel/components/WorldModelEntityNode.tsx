@@ -1,9 +1,10 @@
+import { ArrowDownIcon, CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
-import { ChevronRight } from "lucide-react";
 import { cn } from "@/libs/shadcn/utils";
 import type { WmComputedMeasure, WorldModelEntity } from "@/types/worldModel";
 import { GraphNodeCard, GraphNodeHandles } from "../../components/semanticGraph";
 import { contributorHandleId, measureSymbol, measureSymbolColor } from "../worldModelLayout";
+import { ObservedDot } from "./glyphs";
 
 interface WmEntityData {
   entity: WorldModelEntity;
@@ -57,7 +58,7 @@ function MetricChipsSection({
 }) {
   if (measures.length === 0) {
     return (
-      <div className='mt-0.5 border-border border-t pt-1 font-mono text-[9px] text-muted-foreground'>
+      <div className='mt-0.5 border-border border-t pt-1 font-mono text-3xs text-muted-foreground'>
         no measures
       </div>
     );
@@ -75,22 +76,19 @@ function MetricChipsSection({
         return (
           <div
             key={m.name}
-            className='group relative flex min-w-0 items-center gap-1 font-mono text-[9.5px]'
+            className='group relative flex min-w-0 items-center gap-1 font-mono text-3xs'
           >
             {withMeasureHandles && (
               <Handle
                 type='source'
                 id={contributorHandleId(m.name)}
                 position={Position.Right}
-                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-[color:var(--vis-purple)] opacity-0'
+                className='!h-1.5 !w-1.5 !min-w-0 !border-0 !bg-chart-cat-2 opacity-0'
                 style={{ right: -4 }}
               />
             )}
             <span
-              className={cn(
-                "shrink-0 text-[10px] leading-none",
-                measureSymbolColor(m.measure_type)
-              )}
+              className={cn("shrink-0 text-3xs leading-none", measureSymbolColor(m.measure_type))}
             >
               {measureSymbol(m.measure_type)}
             </span>
@@ -105,8 +103,8 @@ function MetricChipsSection({
               </span>
             )}
             {isNonAdditive && (
-              <span className='shrink-0 text-[8px] text-status-warning' title='non-additive'>
-                ⚠
+              <span className='shrink-0 text-3xs text-status-warning' title='non-additive'>
+                <WarningIcon className='size-2.5' aria-hidden />
               </span>
             )}
             {onExpandEntity && hasBreakdown && (
@@ -120,7 +118,7 @@ function MetricChipsSection({
                   onExpandEntity(entity.id, m.name);
                 }}
               >
-                <ChevronRight className='size-3' />
+                <CaretRightIcon className='size-3' />
               </button>
             )}
           </div>
@@ -163,7 +161,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
         <div className='flex items-baseline justify-between gap-1.5'>
           <span
             className={cn(
-              "truncate font-medium text-[12px] leading-tight",
+              "truncate font-medium text-xs leading-tight",
               dimmed ? "text-muted-foreground" : "text-foreground"
             )}
           >
@@ -173,7 +171,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
 
         {/* Row 2: grain id · depth (not on the customer's page) */}
         {!plain && (
-          <div className='flex min-w-0 items-center gap-1.5 font-mono text-[9px] text-muted-foreground'>
+          <div className='flex min-w-0 items-center gap-1.5 font-mono text-3xs text-muted-foreground'>
             <span
               className={cn(
                 "size-1.5 shrink-0 rounded-full",
@@ -187,7 +185,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
         )}
 
         {/* Row 3: metric chips, filter badge, loading skeleton, or obs/calc counts */}
-        <div className='mt-0.5 text-[10px]'>
+        <div className='mt-0.5 text-3xs'>
           {seedComputedMeasures ? (
             <MetricChipsSection
               measures={seedComputedMeasures}
@@ -199,7 +197,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
             <div className='flex flex-col gap-1'>
               <div
                 className={cn(
-                  "flex w-full items-baseline justify-between gap-1 border px-1.5 py-0.5 font-mono text-[10px]",
+                  "flex w-full items-baseline justify-between gap-1 border px-1.5 py-0.5 font-mono text-3xs",
                   isUnreachable
                     ? "border-destructive/40 text-muted-foreground"
                     : "border-info/30 text-info"
@@ -219,7 +217,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
                       <button
                         key={key}
                         type='button'
-                        className='flex w-full min-w-0 items-center gap-1 border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[9.5px] transition-colors hover:border-info/60'
+                        className='flex w-full min-w-0 items-center gap-1 border border-border bg-background/60 px-1.5 py-0.5 font-mono text-3xs transition-colors hover:border-info/60'
                         data-testid={`wm-entity-child-${entity.id}-${key}`}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -227,7 +225,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
                         }}
                         title={display}
                       >
-                        <span className='shrink-0 text-info'>↓</span>
+                        <ArrowDownIcon className='size-3 shrink-0 text-info' aria-hidden />
                         <span className='min-w-0 flex-1 truncate text-left text-foreground'>
                           {display}
                         </span>
@@ -237,7 +235,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
                   {filterCount.matched > filterCount.sample.length && (
                     <button
                       type='button'
-                      className='flex w-full items-center justify-center gap-1 border border-info/30 border-dashed bg-background/40 px-1.5 py-0.5 font-mono text-[9px] text-info uppercase tracking-wider transition-colors hover:border-info/70 hover:bg-info/5'
+                      className='font-semibold flex w-full items-center justify-center gap-1 border border-info/30 border-dashed bg-background/40 px-1.5 py-0.5 font-mono text-xs text-info uppercase tracking-eyebrow transition-colors hover:border-info/70 hover:bg-info/5'
                       data-testid={`wm-entity-browse-${entity.id}`}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -251,7 +249,7 @@ export function WorldModelEntityNode({ data }: NodeProps) {
               )}
             </div>
           ) : isCountLoading ? (
-            <div className='flex w-full items-baseline justify-between border border-info/20 px-1.5 py-0.5 font-mono text-[10px] text-info/50'>
+            <div className='flex w-full items-baseline justify-between border border-info/20 px-1.5 py-0.5 font-mono text-3xs text-info/50'>
               <span className='uppercase tracking-wider'>filtering</span>
               <span className='animate-pulse'>···</span>
             </div>
@@ -263,12 +261,12 @@ export function WorldModelEntityNode({ data }: NodeProps) {
           ) : (
             <div className='flex items-center gap-3'>
               <span className='flex items-center gap-1'>
-                <span className='text-success'>●</span>
+                <ObservedDot />
                 <span className='text-foreground'>{obsCount}</span>
                 <span className='text-muted-foreground'>obs</span>
               </span>
               <span className='flex items-center gap-1'>
-                <span className='font-mono text-[11px] text-[color:var(--vis-purple)]'>Σ</span>
+                <span className='font-mono text-2xs text-chart-cat-2'>Σ</span>
                 <span className='text-foreground'>{calcCount}</span>
                 <span className='text-muted-foreground'>calc</span>
               </span>

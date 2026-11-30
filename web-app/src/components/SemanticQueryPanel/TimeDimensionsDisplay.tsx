@@ -1,4 +1,4 @@
-import { Clock } from "lucide-react";
+import { ClockIcon } from "@phosphor-icons/react";
 import type { TimeDimension } from "@/types/artifact";
 import CollapsibleSection from "./CollapsibleSection";
 
@@ -17,7 +17,7 @@ const TimeDimensionsDisplay = ({ timeDimensions }: TimeDimensionsDisplayProps) =
             key={`timedim-${td.dimension}-${td.granularity ?? "none"}-${i}`}
             className='inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs'
           >
-            <Clock className='h-3 w-3 text-muted-foreground' />
+            <ClockIcon className='h-3 w-3 text-muted-foreground' />
             <span className='font-medium'>{td.dimension.split(".").pop()}</span>
             {td.granularity && <span className='text-muted-foreground'>by {td.granularity}</span>}
           </span>

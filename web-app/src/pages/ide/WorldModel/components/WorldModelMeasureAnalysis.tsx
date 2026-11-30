@@ -69,7 +69,7 @@ export function WorldModelMeasureAnalysis({
   if (error) {
     return (
       <section className='border-border border-t pt-3'>
-        <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+        <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
           Couldn't load the metric tree, so drivers and comparable segments are unavailable right
           now. Try again in a moment.
         </p>
@@ -80,7 +80,7 @@ export function WorldModelMeasureAnalysis({
   if (!node) {
     return (
       <section className='border-border border-t pt-3'>
-        <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+        <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
           This measure has no metric-tree node, so it has no drivers to rank and no comparable
           segments.
         </p>
@@ -102,7 +102,7 @@ export function WorldModelMeasureAnalysis({
   // previous measure must not carry over.
   return (
     <div className='flex flex-col gap-3'>
-      <p className='border-border border-t pt-3 font-mono text-[9.5px] text-muted-foreground leading-relaxed'>
+      <p className='border-border border-t pt-3 font-mono text-3xs text-muted-foreground leading-relaxed'>
         <span className='text-foreground'>Drivers</span> — what structurally moves this measure.{" "}
         <span className='text-foreground'>Opportunities</span> — where today's performance varies,
         what closing the gap would add, and (per row) where that gap comes from.{" "}

@@ -1,4 +1,4 @@
-import { AppWindow, Building2, Plus } from "lucide-react";
+import { AppWindowIcon, BuildingsIcon, PlusIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import type { AppRef, UnifiedRow } from "../types";
 
@@ -7,7 +7,7 @@ const SHOWN = 3;
 
 const AppBadge = ({ app, title }: { app: AppRef; title: string }) => (
   <Badge variant='outline' className='gap-1 font-normal' title={title}>
-    <AppWindow className='size-3' />
+    <AppWindowIcon className='size-3' />
     {app.name}
   </Badge>
 );
@@ -37,7 +37,7 @@ export const SharedWith = ({
   const body =
     row.sharedWith.length === 0 ? (
       <span className='flex items-center gap-1 text-muted-foreground text-xs'>
-        {onEdit && <Plus className='size-3' />}
+        {onEdit && <PlusIcon className='size-3' />}
         No apps
       </span>
     ) : (
@@ -93,7 +93,7 @@ export const AvailableTo = ({ row }: { row: UnifiedRow }) => {
   return (
     <div className='flex flex-wrap items-center gap-1' data-testid='secret-available-to'>
       <Badge variant='secondary' className='gap-1 font-normal'>
-        <Building2 className='size-3' />
+        <BuildingsIcon className='size-3' />
         Organization
       </Badge>
       {row.sharedWith.map((app) => (

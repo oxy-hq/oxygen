@@ -1,4 +1,4 @@
-import { ChevronsRight } from "lucide-react";
+import { CaretDoubleRightIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
@@ -31,7 +31,7 @@ const DatabaseLayout: React.FC = () => {
             tooltip={{ content: "Expand Sidebar", side: "right" }}
             className='h-8 w-8'
           >
-            <ChevronsRight className='h-4 w-4' />
+            <CaretDoubleRightIcon className='h-4 w-4' />
           </Button>
         </div>
       )}

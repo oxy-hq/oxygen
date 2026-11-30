@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -111,9 +111,9 @@ export function ResultTableBlock({ runId, table }: { runId: string; table: Resul
                 {col}
                 {sort?.column === c &&
                   (sort.desc ? (
-                    <ArrowDown className='ml-1 inline h-3 w-3' />
+                    <ArrowDownIcon className='ml-1 inline h-3 w-3' />
                   ) : (
-                    <ArrowUp className='ml-1 inline h-3 w-3' />
+                    <ArrowUpIcon className='ml-1 inline h-3 w-3' />
                   ))}
               </TableHead>
             ))}
@@ -159,7 +159,7 @@ export function ResultTableBlock({ runId, table }: { runId: string; table: Resul
               onClick={() => setOffset((o) => Math.max(0, o - PAGE_ROWS))}
               aria-label='Previous rows'
             >
-              <ChevronLeft className='h-4 w-4' />
+              <CaretLeftIcon className='h-4 w-4' />
             </Button>
             <Button
               variant='ghost'
@@ -168,7 +168,7 @@ export function ResultTableBlock({ runId, table }: { runId: string; table: Resul
               onClick={() => setOffset((o) => o + PAGE_ROWS)}
               aria-label='Next rows'
             >
-              <ChevronRight className='h-4 w-4' />
+              <CaretRightIcon className='h-4 w-4' />
             </Button>
           </div>
         )}

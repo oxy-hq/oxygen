@@ -50,7 +50,7 @@ export default function WavesBlock({ report }: { report: ReportView }) {
               <TableCell className='tabular-nums'>{w.n_treated}</TableCell>
               <TableCell className='tabular-nums'>{w.n_control}</TableCell>
               <TableCell className='font-medium tabular-nums'>{fmt.signed(w.estimate)}</TableCell>
-              <TableCell className='tabular-nums'>
+              <TableCell className='whitespace-normal tabular-nums'>
                 {w.refusal ? (
                   <span className='text-muted-foreground text-xs'>{w.refusal}</span>
                 ) : (

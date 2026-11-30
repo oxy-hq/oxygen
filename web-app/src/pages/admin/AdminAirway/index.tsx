@@ -1,4 +1,4 @@
-import { Layers } from "lucide-react";
+import { StackIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useAirwayConfig } from "@/hooks/api/airwayConfig/useAirwayConfig";
 import { AdminAsync } from "../components/AdminAsync";
@@ -58,7 +58,7 @@ export default function AdminAirway() {
         isEmpty={(data) => data.kinds.length === 0}
         empty={
           <AdminEmptyState
-            icon={Layers}
+            icon={StackIcon}
             title='No known source kinds.'
             description='Airway reports no source kinds on this build, so there is no admission policy to configure.'
           />

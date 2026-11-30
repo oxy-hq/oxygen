@@ -5,7 +5,8 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("rounded-lg border bg-card text-card-foreground shadow-sm", className)}
+      // A panel in the page: a hairline, never a shadow (the SDK's `oxy-ui-card`).
+      className={cn("border border-border-subtle bg-card text-card-foreground", className)}
       {...props}
     />
   )

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, History } from "lucide-react";
+import { CheckCircleIcon, ClockCounterClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
@@ -34,7 +34,7 @@ export const JobHealthCard: React.FC<{
   return (
     <div className='border border-border bg-card'>
       <div className='flex items-center justify-between border-border border-b px-3 py-2'>
-        <h3 className='font-semibold text-sm'>
+        <h3 className='font-semibold text-md'>
           {isAirway ? "Schedule health" : "Health & coverage"}
         </h3>
         {canManage && canBackfill && (
@@ -44,7 +44,7 @@ export const JobHealthCard: React.FC<{
             data-testid='coordinator-backfill-button'
             onClick={() => setBackfillOpen(true)}
           >
-            <History className='h-4 w-4' />
+            <ClockCounterClockwiseIcon className='h-4 w-4' />
             Backfill
           </Button>
         )}
@@ -52,15 +52,15 @@ export const JobHealthCard: React.FC<{
       <div className='flex flex-col gap-3 p-3'>
         {schedule.last_error ? (
           <div className='flex gap-2 bg-destructive/10 px-3 py-2'>
-            <AlertTriangle className='mt-0.5 h-4 w-4 shrink-0 text-destructive' />
+            <WarningIcon className='mt-0.5 h-4 w-4 shrink-0 text-destructive' />
             <div className='min-w-0'>
-              <p className='font-medium text-destructive text-sm'>Last fire failed</p>
+              <p className='font-medium text-destructive text-md'>Last fire failed</p>
               <p className='break-words text-muted-foreground text-xs'>{schedule.last_error}</p>
             </div>
           </div>
         ) : (
-          <div className='flex items-center gap-2 text-sm'>
-            <CheckCircle2 className='h-4 w-4 text-success' />
+          <div className='flex items-center gap-2 text-md'>
+            <CheckCircleIcon className='h-4 w-4 text-success' />
             <span>No fire errors — the scheduler is firing this job cleanly.</span>
           </div>
         )}
@@ -68,7 +68,7 @@ export const JobHealthCard: React.FC<{
         {!isAirway && (
           <div className='border border-border px-3 py-2'>
             <div className='flex items-baseline justify-between'>
-              <span className='text-muted-foreground text-xs uppercase tracking-wide'>
+              <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
                 Missed occurrences
               </span>
               <span

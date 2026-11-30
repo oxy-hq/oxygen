@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -113,7 +113,7 @@ const AdminOltp = () => {
       }
       actions={
         <div className='relative w-64'>
-          <Search className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
+          <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
           <Input
             className='h-7 pl-7 text-xs'
             placeholder='Org, database, provider or schema…'
@@ -180,7 +180,7 @@ const AdminOltp = () => {
             {selectedRow && (
               <div className='flex min-w-0 flex-col gap-2' data-testid='admin-oltp-detail'>
                 <div className='flex items-center justify-between gap-2 border-border/60 border-b pb-2'>
-                  <h2 className='truncate font-semibold text-sm'>{selectedRow.org_name}</h2>
+                  <h2 className='truncate font-semibold text-md'>{selectedRow.org_name}</h2>
                   <Button
                     size='sm'
                     variant='ghost'
@@ -188,7 +188,7 @@ const AdminOltp = () => {
                     onClick={() => setParam("org", null)}
                     data-testid='admin-oltp-detail-close'
                   >
-                    <X className='size-3' />
+                    <XIcon className='size-3' />
                     Close
                   </Button>
                 </div>

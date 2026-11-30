@@ -10,7 +10,7 @@ interface Props {
 
 /** The last thing read before the buttons: the command that should have opened this page. */
 const MintCaution: React.FC<Props> = ({ hostname, command, ranBy = "you" }) => (
-  <div className='mt-2 text-sm leading-5.5'>
+  <div className='mt-2 text-md leading-5.5'>
     <p>
       Continue only if {ranBy} just ran this on{" "}
       <b className='break-words font-medium'>{hostname}</b>

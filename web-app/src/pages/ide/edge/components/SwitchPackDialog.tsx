@@ -1,8 +1,7 @@
-import { Check, Loader2, Plus } from "lucide-react";
+import { CheckIcon, CircleNotchIcon, PlusIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -81,7 +80,7 @@ const SwitchPackDialog: React.FC<Props> = ({ open, onOpenChange }) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-3xl`}>
+      <DialogContent className='max-w-3xl'>
         <DialogHeader>
           <DialogTitle>Switch domain pack</DialogTitle>
           <DialogDescription>
@@ -91,8 +90,8 @@ const SwitchPackDialog: React.FC<Props> = ({ open, onOpenChange }) => {
         </DialogHeader>
 
         {loading ? (
-          <div className='flex items-center justify-center py-10 text-muted-foreground text-sm'>
-            <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+          <div className='flex items-center justify-center py-10 text-muted-foreground text-md'>
+            <CircleNotchIcon className='mr-2 h-4 w-4 animate-spin' />
             Loading packs…
           </div>
         ) : (
@@ -122,14 +121,14 @@ const ForkedPacksSection: React.FC<{
   onActivate: (packKey: string) => void;
 }> = ({ packs, busy, onActivate }) => (
   <section>
-    <h3 className='mb-2 font-medium text-sm'>This workspace's packs</h3>
+    <h3 className='mb-2 font-medium text-md'>This workspace's packs</h3>
     <div className='flex flex-col gap-2'>
       {packs.map((p) => (
         <div
           key={p.id}
           className={
             p.is_active
-              ? "flex items-start justify-between gap-3 border border-primary bg-primary/5 p-3"
+              ? "flex items-start justify-between gap-3 border border-border-strong bg-row-selected p-3"
               : "flex items-start justify-between gap-3 border border-border p-3"
           }
         >
@@ -147,7 +146,7 @@ const ForkedPacksSection: React.FC<{
           </div>
           {p.is_active ? (
             <Badge variant='default' className='gap-1'>
-              <Check className='h-3 w-3' />
+              <CheckIcon className='h-3 w-3' />
               Active
             </Badge>
           ) : (
@@ -172,9 +171,9 @@ const StartersSection: React.FC<{
   onFork: (starterKey: string) => void;
 }> = ({ starters, busy, onFork }) => (
   <section>
-    <h3 className='mb-2 font-medium text-sm'>Fork from a starter</h3>
+    <h3 className='mb-2 font-medium text-md'>Fork from a starter</h3>
     {starters.length === 0 ? (
-      <p className='text-muted-foreground text-sm italic'>
+      <p className='text-muted-foreground text-md italic'>
         All published starters are already forked in this workspace.
       </p>
     ) : (
@@ -192,7 +191,7 @@ const StartersSection: React.FC<{
               <span className='text-muted-foreground text-xs'>{s.description}</span>
             </div>
             <Button size='sm' onClick={() => onFork(s.key)} disabled={busy}>
-              <Plus />
+              <PlusIcon />
               Use this pack
             </Button>
           </div>

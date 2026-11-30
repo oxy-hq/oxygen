@@ -1,5 +1,5 @@
+import { XCircleIcon } from "@phosphor-icons/react";
 import type { AxiosError } from "axios";
-import { XCircle } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -68,9 +68,9 @@ const DevLogin: React.FC = () => {
         <Card className='w-full max-w-md'>
           <CardHeader className='text-center'>
             <div className='mb-4 flex justify-center'>
-              <XCircle className='h-12 w-12 text-destructive' />
+              <XCircleIcon className='h-12 w-12 text-destructive' />
             </div>
-            <CardTitle className='text-2xl'>Dev sign-in unavailable</CardTitle>
+            <CardTitle className='text-xl'>Dev sign-in unavailable</CardTitle>
             <CardDescription>
               {describeDevLoginFailure(
                 failure.response?.status,
@@ -96,7 +96,7 @@ const DevLogin: React.FC = () => {
     >
       <div className='flex flex-col items-center gap-3'>
         <Spinner />
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Signing in{email || persona ? ` as ${email ?? persona}` : ""}…
         </p>
       </div>

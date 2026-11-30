@@ -1,4 +1,4 @@
-import { Pause, Play, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/utils/cn";
@@ -58,12 +58,12 @@ export const LiveIndicator = ({
             aria-hidden
           />
         </span>
-        <span className='font-medium text-[11px] text-muted-foreground tabular-nums'>
+        <span className='font-medium text-2xs text-muted-foreground tabular-nums'>
           {paused ? "Paused" : ageLabel}
         </span>
       </div>
       <Button variant='outline' size='sm' onClick={onTogglePaused} className='h-8 gap-1.5 px-2.5'>
-        {paused ? <Play className='size-3.5' /> : <Pause className='size-3.5' />}
+        {paused ? <PlayIcon className='size-3.5' /> : <PauseIcon className='size-3.5' />}
         <span className='hidden text-xs sm:inline'>{paused ? "Resume" : "Pause"}</span>
       </Button>
       <Button
@@ -73,7 +73,7 @@ export const LiveIndicator = ({
         disabled={isFetching}
         className='h-8 gap-1.5 px-2.5'
       >
-        <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
+        <ArrowsClockwiseIcon className={cn("size-3.5", isFetching && "animate-spin")} />
         <span className='hidden text-xs sm:inline'>Refresh</span>
       </Button>
     </div>

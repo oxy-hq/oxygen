@@ -2,19 +2,29 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+import { focusRing } from "@/components/ui/reference/tokens";
 import { cn } from "@/libs/shadcn/utils";
 
+/**
+ * The design system's tag (the SDK's `oxy-ui-tag`): 11px semibold tabular on its tone's tint; the
+ * tint is the mark. There is no black chip in the system: `default` and `secondary` are the
+ * neutral tone, `destructive` the error tone, `outline` a hairline with dim ink. The tones are the
+ * SDK's `ui.chip[tone]`: a status always prints its word, the tint only says it again.
+ */
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-md border px-2 py-0.5 font-medium text-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+  `inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap border px-1.5 py-px font-semibold text-2xs tabular-nums transition-colors ${focusRing} aria-invalid:border-status-error [&>svg]:pointer-events-none [&>svg]:size-3`,
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        destructive:
-          "border-transparent bg-destructive text-white focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
-        outline: "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground"
+        default: "border-transparent bg-status-neutral-bg text-status-neutral",
+        secondary: "border-transparent bg-status-neutral-bg text-status-neutral",
+        destructive: "border-transparent bg-status-error-bg text-status-error",
+        success: "border-transparent bg-status-success-bg text-status-success",
+        warning: "border-transparent bg-status-warning-bg text-status-warning",
+        error: "border-transparent bg-status-error-bg text-status-error",
+        info: "border-transparent bg-status-info-bg text-status-info",
+        neutral: "border-transparent bg-status-neutral-bg text-status-neutral",
+        outline: "border-border-subtle text-dim-foreground [a&]:hover:bg-row-hover"
       }
     },
     defaultVariants: {

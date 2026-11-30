@@ -19,7 +19,7 @@ export function BootstrapCommands({ org }: { org: Organization }) {
       data-testid='org-setup-pending-bootstrap'
     >
       <div className='space-y-1'>
-        <h2 className='font-medium text-sm'>Set up {org.name} from your terminal</h2>
+        <h2 className='font-medium text-md'>Set up {org.name} from your terminal</h2>
         <p className='text-muted-foreground text-xs'>
           Only Oxy staff see this. Create the customer's repo, then connect it to {org.name}.
         </p>

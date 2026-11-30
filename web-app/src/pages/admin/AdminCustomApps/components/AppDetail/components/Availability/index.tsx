@@ -60,7 +60,7 @@ export const Availability = ({ app }: { app: AvailabilityApp }) => {
       <OpenBuildsLine open={data.open_builds} />
       {/* A reading's age, next to it: re-read on a timer, so a number that has not
           moved is either a steady app or a re-read that has not happened yet. */}
-      <p className='text-[11px] text-muted-foreground' data-testid='admin-app-availability-read'>
+      <p className='text-2xs text-muted-foreground' data-testid='admin-app-availability-read'>
         {readAt ? `Read ${timeAgo(new Date(readAt).toISOString())} · ` : ""}re-read every{" "}
         {AVAILABILITY_REREAD_SECONDS === 60 ? "minute" : `${AVAILABILITY_REREAD_SECONDS} seconds`}{" "}
         from real requests.

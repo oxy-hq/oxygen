@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Combobox } from "@/components/ui/shadcn/combobox";
 import CollapsibleSection from "./CollapsibleSection";
@@ -53,7 +53,7 @@ const FieldList = ({
                   />
                 </div>
                 <Button variant='ghost' size='icon' onClick={() => onFieldRemove?.(i)}>
-                  <X />
+                  <XIcon />
                 </Button>
               </>
             ) : (
@@ -65,7 +65,7 @@ const FieldList = ({
         ))}
         {editable && onFieldAdd && (
           <Button variant='ghost' size='sm' className='w-fit' onClick={onFieldAdd}>
-            <Plus />
+            <PlusIcon />
             {addLabel}
           </Button>
         )}

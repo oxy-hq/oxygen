@@ -53,7 +53,7 @@ export default function AbortEffects({
     }
   ];
   return (
-    <ul className='flex flex-col gap-1.5 text-sm' data-testid='experiment-abort-effects'>
+    <ul className='flex flex-col gap-1.5 text-md' data-testid='experiment-abort-effects'>
       {lines.map((l) => (
         <li key={l.id} className='flex items-center gap-1.5'>
           <span>{l.text}</span>

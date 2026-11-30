@@ -1,4 +1,4 @@
-import { ExternalLink, Wrench } from "lucide-react";
+import { ArrowSquareOutIcon, WrenchIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import { Switch } from "@/components/ui/shadcn/switch";
@@ -43,7 +43,7 @@ export default function FactoryAccessPanel({
               to={ROUTES.ORG(orgSlug).ENTER_WORKSPACE(workspaceId).IDE.ROOT}
               data-testid='factory-access-open-factory'
             >
-              <ExternalLink className='size-3.5' />
+              <ArrowSquareOutIcon className='size-3.5' />
               Open Nexus
             </Link>
           </Button>
@@ -57,7 +57,7 @@ export default function FactoryAccessPanel({
         empty={
           <AdminEmptyState
             size='inline'
-            icon={Wrench}
+            icon={WrenchIcon}
             title='No members'
             description="Nobody in this workspace's organization can be let into its Nexus yet."
           />
@@ -117,7 +117,7 @@ function MemberRow({
       data-testid={`factory-access-row-${member.user_id}`}
     >
       <div className='min-w-0'>
-        <div className='truncate font-medium text-sm'>{member.name || member.email}</div>
+        <div className='truncate font-medium text-md'>{member.name || member.email}</div>
         <div className='truncate text-muted-foreground text-xs'>
           {member.email}
           {member.granted && member.granted_at

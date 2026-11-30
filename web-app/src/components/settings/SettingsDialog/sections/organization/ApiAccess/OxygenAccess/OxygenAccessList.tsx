@@ -42,7 +42,7 @@ export function OxygenAccessList({ org }: { org: Organization }) {
       isEmpty={(data ?? []).length === 0}
       onRetry={refetch}
       empty={
-        <p className='text-sm text-muted-foreground'>
+        <p className='text-md text-muted-foreground'>
           No app of this organization asks to act in Oxygen. An app asks with an <code>oxygen</code>{" "}
           block in its <code>oxy-app.json</code>.
         </p>

@@ -47,30 +47,30 @@ describe.each(cases)("$name copy button", ({ ui, copies }) => {
   const setup = () => {
     const user = userEvent.setup();
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const { container } = render(ui);
-    return { user, container };
+    render(ui);
+    return { user };
   };
 
   it("shows the check once the text is copied", async () => {
     writeText.mockResolvedValue(undefined);
-    const { user, container } = setup();
+    const { user } = setup();
 
     await user.click(screen.getByRole("button"));
 
     expect(writeText).toHaveBeenCalledWith(copies);
-    expect(container.querySelector(".lucide-check")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
   });
 
   it("swallows a refused write and does not show the check", async () => {
     writeText.mockRejectedValue(new DOMException("Document is not focused.", "NotAllowedError"));
-    const { user, container } = setup();
+    const { user } = setup();
 
     await user.click(screen.getByRole("button"));
     await settle();
 
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(unhandled).not.toHaveBeenCalled();
-    expect(container.querySelector(".lucide-check")).toBeNull();
-    expect(container.querySelector(".lucide-copy")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Copied" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
   });
 });

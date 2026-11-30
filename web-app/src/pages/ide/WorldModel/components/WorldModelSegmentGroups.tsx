@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowUpRightIcon, CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { DimensionOpportunity, OpportunityInstance } from "@/types/metricTree";
 import type { WmSelection, WorldModel } from "@/types/worldModel";
@@ -36,7 +36,7 @@ function sizingMethodHelp(rateDenominator?: string | null): string {
 /** A benchmark-basis chip with the best-peer caveat on hover. */
 function BenchmarkBadge({ basis }: { basis: string }) {
   return (
-    <span className='flex items-center gap-1 font-mono text-[9.5px] text-muted-foreground'>
+    <span className='flex items-center gap-1 font-mono text-3xs text-muted-foreground'>
       benchmark
       <MetaBadge tooltip={basis === "best_peer" ? BEST_PEER_HELP : undefined}>
         {basis.replace("_", " ")}
@@ -71,9 +71,9 @@ function GroupHeader({
         className='flex min-w-0 flex-1 items-center gap-2 border border-border bg-background/40 px-2 py-1.5 text-left font-mono text-xs transition-colors hover:border-info/60'
       >
         {open ? (
-          <ChevronDown size={11} className='shrink-0 text-muted-foreground' />
+          <CaretDownIcon size={11} className='shrink-0 text-muted-foreground' />
         ) : (
-          <ChevronRight size={11} className='shrink-0 text-muted-foreground' />
+          <CaretRightIcon size={11} className='shrink-0 text-muted-foreground' />
         )}
         <span className='min-w-0 flex-1 truncate text-foreground'>{dim.dimension}</span>
         {trailing}
@@ -86,7 +86,7 @@ function GroupHeader({
           aria-label={`Open ${dim.dimension}`}
           className='shrink-0 p-1 text-muted-foreground transition-colors hover:text-foreground'
         >
-          <ArrowUpRight size={12} />
+          <ArrowUpRightIcon size={12} />
         </button>
       )}
     </div>
@@ -139,7 +139,7 @@ export function SizingBody({
     top.benchmark_basis === "p75" ? "reached its peers' p75 rate" : "reached its best peer's rate";
   return (
     <>
-      <p className='font-mono text-[10px] leading-relaxed'>
+      <p className='font-mono text-3xs leading-relaxed'>
         <span className='text-muted-foreground'>Biggest lever: </span>
         <span className='text-foreground'>{top.dimension}</span>
         <span className='text-info'> {formatDelta(top.total_upside)}</span>
@@ -226,7 +226,7 @@ function SizingGroup({
         trailing={
           <span className='flex shrink-0 items-baseline gap-1'>
             <span className='text-info'>{formatDelta(dim.total_upside)}</span>
-            {totalPct && <span className='text-[9.5px] text-muted-foreground'>{totalPct}</span>}
+            {totalPct && <span className='text-3xs text-muted-foreground'>{totalPct}</span>}
           </span>
         }
         onOpenNode={node ? () => onSelect(node) : undefined}
@@ -235,7 +235,7 @@ function SizingGroup({
         <div className='flex flex-col gap-1 pl-3'>
           <div className='flex items-center gap-1'>
             <BenchmarkBadge basis={dim.benchmark_basis} />
-            <span className='font-mono text-[9.5px] text-muted-foreground'>
+            <span className='font-mono text-3xs text-muted-foreground'>
               · rate per {unit.one} · % of {periodDays}d total
             </span>
           </div>
@@ -258,7 +258,7 @@ function SizingGroup({
               segment past the cap need not be small. Calling them all minor
               undersells what's hidden, under a total that still counts them. */}
           {dim.other_segments_skipped > 0 && (
-            <div className='flex items-center gap-1 pl-2 font-mono text-[9.5px] text-muted-foreground'>
+            <div className='flex items-center gap-1 pl-2 font-mono text-3xs text-muted-foreground'>
               +{dim.other_segments_skipped} more segment
               {dim.other_segments_skipped === 1 ? "" : "s"} not shown
               <InfoTip content={OMITTED_SEGMENTS_HELP} />
@@ -269,7 +269,7 @@ function SizingGroup({
               distinct from "we couldn't prove what was" — without it, a
               dimension left with one lever reads as a cleaner result than it is. */}
           {dim.segments_dropped_as_noise > 0 && (
-            <div className='pl-2 font-mono text-[9.5px] text-muted-foreground'>
+            <div className='pl-2 font-mono text-3xs text-muted-foreground'>
               {dim.segments_dropped_as_noise} below benchmark but within sampling noise — not sized
             </div>
           )}

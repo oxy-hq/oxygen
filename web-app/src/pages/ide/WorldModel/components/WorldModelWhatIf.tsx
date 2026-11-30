@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Select,
   SelectContent,
@@ -115,7 +114,7 @@ export function WorldModelWhatIf({
 
   if (quantified.length === 0) {
     return (
-      <p className='font-mono text-[9.5px] text-muted-foreground leading-relaxed'>
+      <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
         No driver carries a coefficient, so a what-if cannot be propagated.
       </p>
     );
@@ -139,7 +138,7 @@ export function WorldModelWhatIf({
           <SelectTrigger size='sm' className='h-7 flex-1 font-mono text-xs'>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {quantified.map((d) => (
               <SelectItem key={d.measure} value={d.measure} className='font-mono text-xs'>
                 {shortMeasureName(d.measure)}
@@ -159,7 +158,7 @@ export function WorldModelWhatIf({
       </div>
 
       {selected?.form && (
-        <p className='font-mono text-[9.5px] text-muted-foreground'>
+        <p className='font-mono text-3xs text-muted-foreground'>
           {shortMeasureName(selected.measure)} relates to {shortMeasureName(target)} as{" "}
           <span className='text-foreground'>{selected.form}</span>
           {FORM_HELP[selected.form] ? <InfoTip content={FORM_HELP[selected.form]} /> : null}
@@ -169,7 +168,7 @@ export function WorldModelWhatIf({
       {runnable && result.isPending && <SectionSpinner label='propagating…' />}
 
       {result.error && (
-        <p className='font-mono text-[10px] text-destructive leading-relaxed'>
+        <p className='font-mono text-3xs text-destructive leading-relaxed'>
           {result.error instanceof Error ? result.error.message : "Failed to run the what-if."}
         </p>
       )}
@@ -186,7 +185,7 @@ export function WorldModelWhatIf({
             </span>
           </Row>
         ) : (
-          <p className='font-mono text-[9.5px] text-muted-foreground leading-relaxed'>
+          <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
             That move does not propagate to {shortMeasureName(target)}.
           </p>
         ))}

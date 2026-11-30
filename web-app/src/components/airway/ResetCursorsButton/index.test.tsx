@@ -64,9 +64,11 @@ describe("ResetCursorsButton — the safe reset carries the weight", () => {
   it("is the outlined button, so Reset schema beside it is not the obvious one", () => {
     render(<ResetCursorsButton pipelineRef='pipelines/amazon_vc.airway.yml' />);
     // The safety property is the *relative* weight of the two buttons;
-    // `ResetSchemaButton.test.tsx` pins the other half. `border-input` is the
-    // class `outline` really emits.
-    expect(screen.getByTestId("airway-rewind-cursors-button").className).toContain("border-input");
+    // `ResetSchemaButton.test.tsx` pins the other half. `bg-btn-surface` (the
+    // design system's secondary fill) is the class `outline` really emits.
+    expect(screen.getByTestId("airway-rewind-cursors-button").className).toContain(
+      "bg-btn-surface"
+    );
   });
 });
 

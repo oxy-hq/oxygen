@@ -34,17 +34,17 @@ type Seg = { label: string; cls: string; start?: number; end?: number };
 const segsOf = (r: ResourceRow): Seg[] => [
   {
     label: "extract",
-    cls: "bg-primary/40",
+    cls: "bg-chart-seq-1",
     start: ms(r.extractStartedAt),
     end: ms(r.extractEndedAt)
   },
   {
     label: "normalize",
-    cls: "bg-primary/70",
+    cls: "bg-chart-seq-3",
     start: ms(r.normalizeStartedAt),
     end: ms(r.normalizeEndedAt)
   },
-  { label: "load", cls: "bg-primary", start: ms(r.loadStartedAt), end: ms(r.loadEndedAt) }
+  { label: "load", cls: "bg-chart-seq-4", start: ms(r.loadStartedAt), end: ms(r.loadEndedAt) }
 ];
 
 const RunTimeline: React.FC<{ view: AirwayRunView }> = ({ view }) => {
@@ -64,7 +64,7 @@ const RunTimeline: React.FC<{ view: AirwayRunView }> = ({ view }) => {
 
   if (rows.length === 0 || t0 == null || t1 == null || t1 <= t0) {
     return (
-      <div className='px-4 py-10 text-center text-muted-foreground text-sm'>
+      <div className='px-4 py-10 text-center text-muted-foreground text-md'>
         Timeline appears once the run emits timed extract/normalize/load events.
       </div>
     );
@@ -116,15 +116,15 @@ const RunTimeline: React.FC<{ view: AirwayRunView }> = ({ view }) => {
           </div>
         );
       })}
-      <div className='mt-2 flex gap-4 text-[10px] text-muted-foreground'>
+      <div className='mt-2 flex gap-4 text-2xs text-muted-foreground'>
         <span className='flex items-center gap-1'>
-          <span className='inline-block h-2 w-3 rounded-sm bg-primary/40' /> extract
+          <span className='inline-block h-2 w-3 rounded-sm bg-chart-seq-1' /> extract
         </span>
         <span className='flex items-center gap-1'>
-          <span className='inline-block h-2 w-3 rounded-sm bg-primary/70' /> normalize
+          <span className='inline-block h-2 w-3 rounded-sm bg-chart-seq-3' /> normalize
         </span>
         <span className='flex items-center gap-1'>
-          <span className='inline-block h-2 w-3 rounded-sm bg-primary' /> load
+          <span className='inline-block h-2 w-3 rounded-sm bg-chart-seq-4' /> load
         </span>
       </div>
     </div>

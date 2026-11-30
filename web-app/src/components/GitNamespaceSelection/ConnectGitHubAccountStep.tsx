@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import GithubIcon from "@/components/ui/GithubIcon";
 import { Button } from "@/components/ui/shadcn/button";
 import { useConnectGitHubAccount } from "@/hooks/api/github";
@@ -14,7 +14,7 @@ export default function ConnectGitHubAccountStep({ orgId }: Props) {
     <div className='space-y-2'>
       <Button className='w-full gap-2' onClick={() => connect({ orgId })} disabled={isPending}>
         {isPending ? (
-          <Loader2 className='h-4 w-4 animate-spin' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin' />
         ) : (
           <GithubIcon className='h-4 w-4' />
         )}

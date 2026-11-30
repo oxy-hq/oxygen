@@ -1,22 +1,17 @@
 import {
-  Activity,
-  Boxes,
-  Database,
-  FlaskConical,
-  FolderGit2,
-  Globe,
-  Network,
-  Radio
-} from "lucide-react";
+  BroadcastIcon,
+  CubeIcon,
+  DatabaseIcon,
+  FlaskIcon,
+  FolderIcon,
+  GlobeIcon,
+  NetworkIcon,
+  PulseIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import {
-  DESIGN_REFERENCE,
-  focusRing,
-  sectionLinkOff,
-  sectionLinkOn
-} from "@/components/ui/reference/tokens";
+import { focusRing, sectionLinkOff, sectionLinkOn } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/libs/shadcn/utils";
@@ -110,14 +105,14 @@ const Sidebar: React.FC = () => {
           size='icon'
           onClick={() => handleNavigate(SidebarViewMode.WORLD_MODEL)}
           data-testid='ide-nav-world-model'
-          tooltip={{ content: "World Model", side: "right", className: DESIGN_REFERENCE }}
+          tooltip={{ content: "World Model", side: "right" }}
           className={cn(
             "h-8 w-8",
             focusRing,
             currentViewMode === SidebarViewMode.WORLD_MODEL ? sectionLinkOn : sectionLinkOff
           )}
         >
-          <Globe className='h-4 w-4' />
+          <GlobeIcon className='h-4 w-4' />
         </Button>
 
         <Button
@@ -125,14 +120,14 @@ const Sidebar: React.FC = () => {
           size='icon'
           onClick={() => handleNavigate(SidebarViewMode.FILES)}
           data-testid='ide-nav-files'
-          tooltip={{ content: "Files (read-only)", side: "right", className: DESIGN_REFERENCE }}
+          tooltip={{ content: "Files (read-only)", side: "right" }}
           className={cn(
             "h-8 w-8",
             focusRing,
             currentViewMode === SidebarViewMode.FILES ? sectionLinkOn : sectionLinkOff
           )}
         >
-          <FolderGit2 className='h-4 w-4' />
+          <FolderIcon className='h-4 w-4' />
         </Button>
 
         <Button
@@ -140,28 +135,28 @@ const Sidebar: React.FC = () => {
           size='icon'
           onClick={() => handleNavigate(SidebarViewMode.DATABASE)}
           data-testid='ide-nav-database'
-          tooltip={{ content: "SQL client", side: "right", className: DESIGN_REFERENCE }}
+          tooltip={{ content: "SQL client", side: "right" }}
           className={cn(
             "h-8 w-8",
             focusRing,
             currentViewMode === SidebarViewMode.DATABASE ? sectionLinkOn : sectionLinkOff
           )}
         >
-          <Database className='h-4 w-4' />
+          <DatabaseIcon className='h-4 w-4' />
         </Button>
 
         <Button
           variant='ghost'
           size='icon'
           onClick={() => handleNavigate(SidebarViewMode.COORDINATOR)}
-          tooltip={{ content: "Coordinator", side: "right", className: DESIGN_REFERENCE }}
+          tooltip={{ content: "Coordinator", side: "right" }}
           className={cn(
             "h-8 w-8",
             focusRing,
             currentViewMode === SidebarViewMode.COORDINATOR ? sectionLinkOn : sectionLinkOff
           )}
         >
-          <Radio className='h-4 w-4' />
+          <BroadcastIcon className='h-4 w-4' />
         </Button>
 
         {authConfig.enterprise && (
@@ -169,14 +164,14 @@ const Sidebar: React.FC = () => {
             variant='ghost'
             size='icon'
             onClick={() => handleNavigate(SidebarViewMode.OBSERVABILITY)}
-            tooltip={{ content: "Observability", side: "right", className: DESIGN_REFERENCE }}
+            tooltip={{ content: "Observability", side: "right" }}
             className={cn(
               "h-8 w-8",
               focusRing,
               currentViewMode === SidebarViewMode.OBSERVABILITY ? sectionLinkOn : sectionLinkOff
             )}
           >
-            <Activity className='h-4 w-4' />
+            <PulseIcon className='h-4 w-4' />
           </Button>
         )}
 
@@ -185,14 +180,14 @@ const Sidebar: React.FC = () => {
           size='icon'
           onClick={() => handleNavigate(SidebarViewMode.SEMANTIC)}
           data-testid='ide-nav-semantic'
-          tooltip={{ content: "Semantic Model", side: "right", className: DESIGN_REFERENCE }}
+          tooltip={{ content: "Semantic Model", side: "right" }}
           className={cn(
             "h-8 w-8",
             focusRing,
             currentViewMode === SidebarViewMode.SEMANTIC ? sectionLinkOn : sectionLinkOff
           )}
         >
-          <Network className='h-4 w-4' />
+          <NetworkIcon className='h-4 w-4' />
         </Button>
 
         <Button
@@ -200,28 +195,28 @@ const Sidebar: React.FC = () => {
           size='icon'
           onClick={() => handleNavigate(SidebarViewMode.EXPERIMENTS)}
           data-testid='ide-nav-experiments'
-          tooltip={{ content: "Experiments", side: "right", className: DESIGN_REFERENCE }}
+          tooltip={{ content: "Experiments", side: "right" }}
           className={cn(
             "h-8 w-8",
             focusRing,
             currentViewMode === SidebarViewMode.EXPERIMENTS ? sectionLinkOn : sectionLinkOff
           )}
         >
-          <FlaskConical className='h-4 w-4' />
+          <FlaskIcon className='h-4 w-4' />
         </Button>
 
         <Button
           variant='ghost'
           size='icon'
           onClick={() => handleNavigate(SidebarViewMode.EDGE)}
-          tooltip={{ content: "Edge", side: "right", className: DESIGN_REFERENCE }}
+          tooltip={{ content: "Edge", side: "right" }}
           className={cn(
             "h-8 w-8",
             focusRing,
             currentViewMode === SidebarViewMode.EDGE ? sectionLinkOn : sectionLinkOff
           )}
         >
-          <Boxes className='h-4 w-4' />
+          <CubeIcon className='h-4 w-4' />
         </Button>
       </div>
       <div className='mt-auto flex flex-col items-center px-1 py-2'>

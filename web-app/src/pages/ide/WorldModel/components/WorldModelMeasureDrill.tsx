@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { OpportunityInstance } from "@/types/metricTree";
 import { InfoTip } from "../../components/semanticGraph";
@@ -53,9 +53,9 @@ export function WorldModelMeasureDrill({
           aria-expanded={open}
           aria-label={`Decompose ${nodeId}`}
           data-testid={`wm-opp-measure-drill-toggle-${nodeId}`}
-          className='flex items-center gap-1 text-left font-mono text-[9.5px] text-muted-foreground transition-colors hover:text-foreground'
+          className='flex items-center gap-1 text-left font-mono text-3xs text-muted-foreground transition-colors hover:text-foreground'
         >
-          {open ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+          {open ? <CaretDownIcon size={10} /> : <CaretRightIcon size={10} />}
           follow this measure's gap down, level by level
         </button>
         <InfoTip content={METHOD_HELP} />

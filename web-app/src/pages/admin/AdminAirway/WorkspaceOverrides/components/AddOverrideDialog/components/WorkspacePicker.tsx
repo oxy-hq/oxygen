@@ -1,6 +1,5 @@
-import { Check, ChevronsUpDown } from "lucide-react";
+import { CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Command,
@@ -89,10 +88,10 @@ export function WorkspacePicker({ value, onChange, excludeIds }: WorkspacePicker
           <span className={cn("truncate", !value && "text-muted-foreground")}>
             {value ? value.name : "Select a workspace…"}
           </span>
-          <ChevronsUpDown className='ml-2 size-4 shrink-0 opacity-50' />
+          <CaretUpDownIcon className='ml-2 size-4 shrink-0 opacity-50' />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className={`${DESIGN_REFERENCE} w-(--radix-popover-trigger-width) p-0`}>
+      <PopoverContent className='w-(--radix-popover-trigger-width) p-0'>
         <Command shouldFilter={false}>
           <CommandInput placeholder='Search workspaces…' value={query} onValueChange={setQuery} />
           <CommandList>
@@ -115,11 +114,11 @@ export function WorkspacePicker({ value, onChange, excludeIds }: WorkspacePicker
                     >
                       <span className='flex-1 truncate'>{ws.name}</span>
                       {ws.org_slug && (
-                        <span className='font-mono text-[11px] text-muted-foreground'>
+                        <span className='font-mono text-2xs text-muted-foreground'>
                           /{ws.org_slug}
                         </span>
                       )}
-                      <Check
+                      <CheckIcon
                         className={cn(
                           "ml-2 size-4",
                           value?.id === ws.id ? "opacity-100" : "opacity-0"

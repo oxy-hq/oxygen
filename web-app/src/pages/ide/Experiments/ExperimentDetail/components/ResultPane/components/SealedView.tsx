@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { LockIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { ToneBadge } from "@/pages/ide/Experiments/components/glance/tone";
 import { COLUMN } from "@/pages/ide/Experiments/ExperimentDetail/column";
@@ -12,11 +12,11 @@ import { statusLabel } from "@/pages/ide/Experiments/viewForState";
 export default function SealedView({ state }: { state: string }) {
   return (
     <div
-      className={cn(COLUMN, "flex flex-wrap items-center gap-2 border p-3 text-sm")}
+      className={cn(COLUMN, "flex flex-wrap items-center gap-2 border p-3 text-md")}
       data-testid='experiment-sealed'
     >
       <ToneBadge tone='neutral'>
-        <Lock aria-hidden className='size-3' />
+        <LockIcon aria-hidden className='size-3' />
         The result is sealed
       </ToneBadge>
       <span className='text-muted-foreground'>

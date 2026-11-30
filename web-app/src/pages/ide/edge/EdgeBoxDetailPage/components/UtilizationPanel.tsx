@@ -1,4 +1,10 @@
-import { Activity, ArrowUpCircle, Cpu, Wifi, WifiOff } from "lucide-react";
+import {
+  ArrowCircleUpIcon,
+  CpuIcon,
+  PulseIcon,
+  WifiHighIcon,
+  WifiSlashIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import type { EdgeBoxSummary } from "@/services/api/cameras";
@@ -32,25 +38,31 @@ const UtilizationPanel: React.FC<Props> = ({ box }) => {
     <div className='flex flex-col gap-3'>
       <div className='grid grid-cols-1 gap-3 md:grid-cols-3'>
         <Card
-          icon={heartbeat.online ? <Wifi className='h-4 w-4' /> : <WifiOff className='h-4 w-4' />}
+          icon={
+            heartbeat.online ? (
+              <WifiHighIcon className='h-4 w-4' />
+            ) : (
+              <WifiSlashIcon className='h-4 w-4' />
+            )
+          }
           label='Heartbeat'
           tone={heartbeat.online ? "default" : "danger"}
         >
-          <div className='font-semibold text-foreground text-sm'>{heartbeat.headline}</div>
+          <div className='font-semibold text-foreground text-md'>{heartbeat.headline}</div>
           {heartbeat.detail && (
             <div className='text-muted-foreground text-xs'>{heartbeat.detail}</div>
           )}
         </Card>
 
-        <Card icon={<Activity className='h-4 w-4' />} label='Outbound bandwidth (5min)'>
-          <div className='font-semibold text-foreground text-sm'>{bandwidth.headline}</div>
+        <Card icon={<PulseIcon className='h-4 w-4' />} label='Outbound bandwidth (5min)'>
+          <div className='font-semibold text-foreground text-md'>{bandwidth.headline}</div>
           {bandwidth.detail && (
             <div className='text-muted-foreground text-xs'>{bandwidth.detail}</div>
           )}
         </Card>
 
-        <Card icon={<Cpu className='h-4 w-4' />} label='Host stats'>
-          <div className='font-semibold text-muted-foreground text-sm'>Not wired up yet</div>
+        <Card icon={<CpuIcon className='h-4 w-4' />} label='Host stats'>
+          <div className='font-semibold text-muted-foreground text-md'>Not wired up yet</div>
           <div className='text-muted-foreground text-xs'>
             CPU / memory / GPU live in Airhouse — needs a reader endpoint.
           </div>
@@ -64,7 +76,7 @@ const UtilizationPanel: React.FC<Props> = ({ box }) => {
               <code className='text-xs'>{box.current_image_tag ?? "(not reported)"}</code>
               {updatePending && (
                 <Badge variant='outline' className='gap-1'>
-                  <ArrowUpCircle className='h-3 w-3' />→ {box.target_image_tag}
+                  <ArrowCircleUpIcon className='h-3 w-3' aria-hidden /> to {box.target_image_tag}
                 </Badge>
               )}
             </div>
@@ -141,7 +153,7 @@ const Card: React.FC<{
     tone === "danger" ? "border-destructive/40 bg-destructive/5" : "border-border bg-muted/20";
   return (
     <div className={`flex flex-col gap-1.5 border p-3 ${toneClass}`}>
-      <div className='flex items-center gap-1.5 text-[10px] text-muted-foreground uppercase tracking-wide'>
+      <div className='font-semibold flex items-center gap-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
         {icon}
         <span>{label}</span>
       </div>

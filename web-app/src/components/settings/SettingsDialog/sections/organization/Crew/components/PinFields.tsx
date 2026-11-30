@@ -62,7 +62,7 @@ export function PinFields({
         </div>
       </div>
       {error && (
-        <p id={errorId} className='text-destructive text-sm'>
+        <p id={errorId} className='text-destructive text-md'>
           {error}
         </p>
       )}

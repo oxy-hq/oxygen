@@ -1,3 +1,4 @@
+import { IconContext, type IconProps } from "@phosphor-icons/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -40,6 +41,8 @@ const queryClient = new QueryClient({
   }
 });
 
+const ICONS: IconProps = { weight: "regular", size: 24 };
+
 export const AppWrapper = () => {
   const theme = useTheme((state) => state.theme);
 
@@ -51,13 +54,23 @@ export const AppWrapper = () => {
   return (
     <div
       id='app-root'
-      className={cn("root font-inter", theme === "dark" && "dark")}
+      // The design system's scope again, not only on <body>: this root carries `.dark`
+      // too, and dark.css's `.dark` rule re-declares every token on it, so without the
+      // scope here (`.dark.design-reference` outranks `.dark`) the whole app below took
+      // the old dark palette while only portals and the shell kept the system's.
+      className={cn("root font-inter design-reference", theme === "dark" && "dark")}
       lang='en'
       data-theme={theme}
     >
-      <QueryClientProvider client={queryClient}>
-        <App />
-      </QueryClientProvider>
+      {/* The design system's icons: Phosphor at regular, one weight at every size, set
+          once here as the reference app's `src/main.tsx` does. The build ships no other
+          weight (vite-plugins/phosphorWeights.ts). 24px for a glyph no class sizes, the
+          size lucide drew it at, so the family swap moved no layout. */}
+      <IconContext.Provider value={ICONS}>
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>
+      </IconContext.Provider>
     </div>
   );
 };

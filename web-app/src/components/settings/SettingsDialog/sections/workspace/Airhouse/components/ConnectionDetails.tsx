@@ -16,7 +16,7 @@ export const ConnectionDetails: React.FC<ConnectionDetailsProps> = ({ connection
     <Card>
       <CardHeader>
         <CardTitle>Connection details</CardTitle>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Use these fields to connect any Postgres-compatible client to your Airhouse database.
         </p>
       </CardHeader>

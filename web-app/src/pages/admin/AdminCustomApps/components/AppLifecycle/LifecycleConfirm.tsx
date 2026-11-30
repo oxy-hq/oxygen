@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -57,7 +56,7 @@ export const LifecycleConfirm = ({
     <AlertDialogContent
       // A little wider while the third button or its step shows (`data-wide`), so the
       // three fit one line and the dialog does not change width between the two.
-      className={`${DESIGN_REFERENCE} gap-6 sm:max-w-md sm:has-[[data-wide]]:max-w-lg`}
+      className='gap-6 sm:max-w-md sm:has-[[data-wide]]:max-w-lg'
       data-testid={testId}
     >
       <ConfirmSteps

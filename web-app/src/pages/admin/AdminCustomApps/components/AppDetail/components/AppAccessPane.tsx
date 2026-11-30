@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheckIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AppAccessBadge, AppAccessDialog } from "@/components/appAccess";
 import { Button } from "@/components/ui/shadcn/button";
@@ -37,7 +37,7 @@ export function AppAccessPane({ app }: { app: CustomApp }) {
                   className='ml-auto h-7'
                   onClick={() => setEditing(true)}
                 >
-                  <ShieldCheck className='size-3.5' aria-hidden />
+                  <ShieldCheckIcon className='size-3.5' aria-hidden />
                   Manage
                 </Button>
               </div>

@@ -128,7 +128,7 @@ export default function ApiTokensSection({ org, viewerRole }: ApiTokensSectionPr
 
       {visible.length === 1 ? (
         <div className='flex flex-col gap-3'>
-          <h4 className='font-medium text-sm'>{active.label}</h4>
+          <h4 className='font-medium text-md'>{active.label}</h4>
           {active.render(ctx)}
         </div>
       ) : (

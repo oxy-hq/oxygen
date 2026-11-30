@@ -97,7 +97,7 @@ export const AdminTrendBars = ({
           </div>
         ))}
       </div>
-      <div className='flex items-center justify-between font-mono text-[10px] text-muted-foreground tabular-nums'>
+      <div className='flex items-center justify-between font-mono text-3xs text-muted-foreground tabular-nums'>
         <span>{points[0].day}</span>
         <span className='flex items-center gap-3'>
           <span className='text-foreground/70'>peak {peak.detail}</span>

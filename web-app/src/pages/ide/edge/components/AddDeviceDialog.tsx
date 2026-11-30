@@ -1,8 +1,7 @@
-import { Check, Copy, Loader2 } from "lucide-react";
+import { CheckIcon, CircleNotchIcon, CopyIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -113,7 +112,7 @@ const AddDeviceDialog: React.FC<Props> = ({ open, onOpenChange }) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-2xl`}>
+      <DialogContent className='max-w-2xl'>
         <DialogHeader>
           <DialogTitle>{result ? "Run this on the new edge box" : "Add a device"}</DialogTitle>
           <DialogDescription>
@@ -151,7 +150,7 @@ const AddDeviceDialog: React.FC<Props> = ({ open, onOpenChange }) => {
                 Cancel
               </Button>
               <Button onClick={handlePrepare} disabled={prepare.isPending || sites.length === 0}>
-                {prepare.isPending && <Loader2 className='mr-1.5 h-4 w-4 animate-spin' />}
+                {prepare.isPending && <CircleNotchIcon className='mr-1.5 h-4 w-4 animate-spin' />}
                 Generate
               </Button>
             </>
@@ -192,7 +191,7 @@ const PrepareForm: React.FC<{
         <SelectTrigger id='add-device-site'>
           <SelectValue placeholder={sites.length === 0 ? "No sites yet" : "Pick a site"} />
         </SelectTrigger>
-        <SelectContent className={DESIGN_REFERENCE}>
+        <SelectContent>
           {sites.map((s) => (
             <SelectItem key={s.id} value={s.id}>
               {s.name}
@@ -270,7 +269,7 @@ const PreparedDeviceView: React.FC<{
       </div>
 
       <div className='flex flex-col gap-1'>
-        <Label className='text-muted-foreground text-xs uppercase tracking-wide'>
+        <Label className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
           Run on the new edge box
         </Label>
         <div className='relative'>
@@ -286,12 +285,12 @@ const PreparedDeviceView: React.FC<{
           >
             {copied === "command" ? (
               <>
-                <Check className='mr-1.5 h-3.5 w-3.5' />
+                <CheckIcon className='mr-1.5 h-3.5 w-3.5' />
                 Copied
               </>
             ) : (
               <>
-                <Copy className='mr-1.5 h-3.5 w-3.5' />
+                <CopyIcon className='mr-1.5 h-3.5 w-3.5' />
                 Copy
               </>
             )}
@@ -326,12 +325,12 @@ const PreparedDeviceView: React.FC<{
             >
               {copied === "snippet" ? (
                 <>
-                  <Check className='mr-1.5 h-3.5 w-3.5' />
+                  <CheckIcon className='mr-1.5 h-3.5 w-3.5' />
                   Copied
                 </>
               ) : (
                 <>
-                  <Copy className='mr-1.5 h-3.5 w-3.5' />
+                  <CopyIcon className='mr-1.5 h-3.5 w-3.5' />
                   Copy
                 </>
               )}

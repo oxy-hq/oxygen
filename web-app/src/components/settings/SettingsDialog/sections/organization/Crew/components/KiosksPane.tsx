@@ -1,4 +1,10 @@
-import { Ban, Loader2, MonitorSmartphone, Plus, QrCode } from "lucide-react";
+import {
+  CircleNotchIcon,
+  DevicesIcon,
+  PlusIcon,
+  ProhibitIcon,
+  QrCodeIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import TableWrapper from "@/components/settings/components/TableWrapper";
@@ -103,20 +109,20 @@ export function KiosksPane({
           onClick={() => setCreating(true)}
           data-testid='settings-crew-new-kiosk'
         >
-          <Plus className='h-4 w-4' />
+          <PlusIcon className='h-4 w-4' />
           New kiosk
         </Button>
       </div>
 
       {isPending ? (
         <div className='flex min-h-24 items-center justify-center'>
-          <Loader2 className='h-4 w-4 animate-spin text-muted-foreground' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin text-muted-foreground' />
           <span className='sr-only'>Loading kiosks</span>
         </div>
       ) : isError ? (
-        <p className='py-8 text-center text-destructive text-sm'>Failed to load kiosks.</p>
+        <p className='py-8 text-center text-destructive text-md'>Failed to load kiosks.</p>
       ) : devices.length === 0 ? (
-        <p className='rounded-md border py-8 text-center text-muted-foreground text-sm'>
+        <p className='rounded-md border py-8 text-center text-muted-foreground text-md'>
           No kiosks yet — enroll a tablet and crew can sign in on it.
         </p>
       ) : (
@@ -138,16 +144,19 @@ export function KiosksPane({
                 const app = appForReturnTo(apps, orgSlug, device.return_to);
                 return (
                   <TableRow key={device.id} data-testid={`settings-crew-kiosk-${device.id}`}>
-                    <TableCell data-label='Name' className='px-4 py-3 max-md:px-0 max-md:py-0'>
+                    <TableCell
+                      data-label='Name'
+                      className='whitespace-normal px-4 py-3 max-md:px-0 max-md:py-0'
+                    >
                       <div className='flex flex-wrap items-center gap-1.5'>
-                        <span className='font-medium text-sm'>{device.name}</span>
+                        <span className='font-medium text-md'>{device.name}</span>
                         {thisBrowserId !== undefined && device.id === thisBrowserId && (
                           <Badge
                             variant='secondary'
                             className='gap-1'
                             data-testid={`settings-crew-kiosk-this-browser-${device.id}`}
                           >
-                            <MonitorSmartphone className='h-3 w-3' />
+                            <DevicesIcon className='h-3 w-3' />
                             This browser
                           </Badge>
                         )}
@@ -155,7 +164,7 @@ export function KiosksPane({
                     </TableCell>
                     <TableCell
                       data-label='Location'
-                      className='px-4 py-3 text-sm max-md:px-0 max-md:py-0'
+                      className='whitespace-normal px-4 py-3 text-md max-md:px-0 max-md:py-0'
                     >
                       {device.location_name ?? <span className='text-muted-foreground'>—</span>}
                     </TableCell>
@@ -178,9 +187,9 @@ export function KiosksPane({
                           >
                             {reissueLink.isPending &&
                             reissueLink.variables?.deviceId === device.id ? (
-                              <Loader2 className='h-3 w-3 animate-spin' />
+                              <CircleNotchIcon className='h-3 w-3 animate-spin' />
                             ) : (
-                              <QrCode className='h-3 w-3' />
+                              <QrCodeIcon className='h-3 w-3' />
                             )}
                             New link
                           </Button>
@@ -189,7 +198,7 @@ export function KiosksPane({
                     </TableCell>
                     <TableCell data-label='Opens' className='px-4 py-3 max-md:px-0 max-md:py-0'>
                       {app ? (
-                        <span className='text-sm'>{app.name}</span>
+                        <span className='text-md'>{app.name}</span>
                       ) : device.return_to ? (
                         <span
                           className='block max-w-48 truncate font-mono text-muted-foreground text-xs'
@@ -207,7 +216,7 @@ export function KiosksPane({
                         that row records which tablet a shift was signed in on. */}
                     <TableCell
                       data-label='Signs out'
-                      className='px-4 py-3 text-sm max-md:px-0 max-md:py-0'
+                      className='px-4 py-3 text-md max-md:px-0 max-md:py-0'
                       data-testid={`settings-crew-kiosk-idle-${device.id}`}
                     >
                       <KioskIdleCell orgId={orgId} device={device} editable={state !== "revoked"} />
@@ -222,7 +231,7 @@ export function KiosksPane({
                           title='Revoke kiosk'
                           aria-label={`Revoke ${device.name}`}
                         >
-                          <Ban className='h-4 w-4' />
+                          <ProhibitIcon className='h-4 w-4' />
                         </Button>
                       )}
                     </TableCell>
@@ -267,7 +276,7 @@ export function KiosksPane({
               disabled={revokeDevice.isPending}
               data-testid='settings-crew-revoke-confirm'
             >
-              {revokeDevice.isPending && <Loader2 className='h-4 w-4 animate-spin' />}
+              {revokeDevice.isPending && <CircleNotchIcon className='h-4 w-4 animate-spin' />}
               Revoke
             </AlertDialogAction>
           </AlertDialogFooter>

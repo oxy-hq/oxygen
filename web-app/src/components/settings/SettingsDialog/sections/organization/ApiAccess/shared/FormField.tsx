@@ -89,7 +89,7 @@ export function ChoiceRow({
         checked={checked}
         onChange={onSelect}
         disabled={disabled}
-        className='mt-0.5 size-3.5 shrink-0 accent-primary'
+        className='mt-0.5 size-3.5 shrink-0 accent-brand'
       />
       <span className='flex min-w-0 flex-col gap-0.5'>
         <span className='font-medium'>{label}</span>

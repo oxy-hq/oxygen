@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheckIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AppAccessBadge, AppAccessDialog } from "@/components/appAccess";
 import { Button } from "@/components/ui/shadcn/button";
@@ -26,10 +26,10 @@ export default function OrgAppsPanel({ partnerId, orgId }: { partnerId: string; 
         <Skeleton className='h-8 w-full' />
       </div>
     );
-  if (error) return <p className='p-3 text-destructive text-sm'>Failed to load apps.</p>;
+  if (error) return <p className='p-3 text-destructive text-md'>Failed to load apps.</p>;
   if (!apps?.length)
     return (
-      <p className='p-3 text-muted-foreground text-sm'>No custom apps in this organization.</p>
+      <p className='p-3 text-muted-foreground text-md'>No custom apps in this organization.</p>
     );
 
   return (
@@ -41,7 +41,7 @@ export default function OrgAppsPanel({ partnerId, orgId }: { partnerId: string; 
           data-testid={`partner-org-app-${a.slug}`}
         >
           <div className='min-w-0'>
-            <div className='truncate font-medium text-sm'>{a.name}</div>
+            <div className='truncate font-medium text-md'>{a.name}</div>
             <div className='truncate text-muted-foreground text-xs'>{a.slug}</div>
           </div>
           <div className='flex shrink-0 items-center gap-2'>
@@ -53,11 +53,11 @@ export default function OrgAppsPanel({ partnerId, orgId }: { partnerId: string; 
             <Button
               variant='ghost'
               size='sm'
-              className='h-6 gap-1 px-1.5 text-[11px]'
+              className='h-6 gap-1 px-1.5 text-2xs'
               onClick={() => setManaging({ id: a.id, name: a.name })}
               data-testid={`partner-org-app-access-${a.slug}`}
             >
-              <ShieldCheck className='size-3' aria-hidden />
+              <ShieldCheckIcon className='size-3' aria-hidden />
               Access
             </Button>
             {/* The lifecycle card in row form — the same verdict and the same

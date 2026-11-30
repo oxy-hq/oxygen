@@ -9,7 +9,12 @@
  * back to "force re-run" — submitted as `invalidate_iterations`.
  */
 
-import { Loader2, PlayIcon, RotateCcw, StopCircle } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon,
+  CircleNotchIcon,
+  PlayIcon,
+  StopCircleIcon
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/shadcn/button";
@@ -64,9 +69,9 @@ export const RunControls = ({
     return (
       <Button variant='outline' size='sm' onClick={onStop} disabled={cancelling}>
         {cancelling ? (
-          <Loader2 className='size-4 animate-spin' />
+          <CircleNotchIcon className='size-4 animate-spin' />
         ) : (
-          <StopCircle className='size-4' />
+          <StopCircleIcon className='size-4' />
         )}
         Stop
       </Button>
@@ -76,7 +81,11 @@ export const RunControls = ({
   return (
     <div className='flex items-center gap-2'>
       <Button size='sm' onClick={onRun} disabled={starting}>
-        {starting ? <Loader2 className='size-4 animate-spin' /> : <PlayIcon className='size-4' />}
+        {starting ? (
+          <CircleNotchIcon className='size-4 animate-spin' />
+        ) : (
+          <PlayIcon className='size-4' />
+        )}
         Run
       </Button>
 
@@ -84,19 +93,19 @@ export const RunControls = ({
         <Popover open={retryOpen} onOpenChange={setRetryOpen}>
           <PopoverTrigger asChild>
             <Button variant='outline' size='sm'>
-              <RotateCcw className='size-4' />
+              <ArrowCounterClockwiseIcon className='size-4' />
               Retry
             </Button>
           </PopoverTrigger>
           <PopoverContent align='end' className='w-96 space-y-3'>
             <div className='space-y-1'>
-              <p className='font-medium text-sm'>Retry from prior run</p>
+              <p className='font-medium text-md'>Retry from prior run</p>
               <p className='text-muted-foreground text-xs'>
                 Reuses results for steps whose inputs haven't changed.
               </p>
             </div>
             <div className='flex items-center justify-between'>
-              <Label htmlFor='cache-toggle' className='cursor-pointer text-sm'>
+              <Label htmlFor='cache-toggle' className='cursor-pointer text-md'>
                 Reuse unchanged steps
               </Label>
               <Switch id='cache-toggle' checked={cacheEnabled} onCheckedChange={setCacheEnabled} />
@@ -116,7 +125,7 @@ export const RunControls = ({
               }}
               disabled={starting}
             >
-              {starting ? <Loader2 className='size-4 animate-spin' /> : null}
+              {starting ? <CircleNotchIcon className='size-4 animate-spin' /> : null}
               Start retry
             </Button>
           </PopoverContent>

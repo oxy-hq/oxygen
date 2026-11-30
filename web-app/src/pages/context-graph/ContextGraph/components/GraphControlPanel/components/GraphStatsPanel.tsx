@@ -18,11 +18,11 @@ export function GraphStatsPanel({
 }: GraphStatsPanelProps) {
   return (
     <>
-      <div className='mb-2 font-semibold text-sidebar-foreground text-sm'>
+      <div className='mb-2 font-semibold text-sidebar-foreground text-md'>
         Context Graph Overview
       </div>
       <div
-        className='space-y-1 text-sidebar-foreground/70 text-sm'
+        className='space-y-1 text-sidebar-foreground/70 text-md'
         data-testid='context-graph-stats'
       >
         <div className='flex justify-between gap-4'>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSystemSource, sourceTypeToJobType } from "./constants";
+import { isSystemSource, sourceTypeToJobType, targetKindToJobType } from "./constants";
 
 describe("sourceTypeToJobType", () => {
   it("files a scan and the Slack post it queues under the same job type", () => {
@@ -44,6 +44,14 @@ describe("sourceTypeToJobType", () => {
   it("files a chunked backfill's drive under ELT with the runs it seeds", () => {
     expect(sourceTypeToJobType("airway_backfill_range")).toBe("elt");
     expect(isSystemSource("airway_backfill_range")).toBe(false);
+  });
+
+  // A health check runs no model. Filed as an agent run, it filled the Agent
+  // lane of the Overview every ten minutes while its schedule's slots were
+  // looked for in the DAG lane.
+  it("files a health check, and its schedule, under monitor", () => {
+    expect(sourceTypeToJobType("health_eval_workspace")).toBe("monitor");
+    expect(targetKindToJobType("health_eval")).toBe("monitor");
   });
 
   it("falls back to an agent run for a source it does not know", () => {

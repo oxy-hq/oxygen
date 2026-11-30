@@ -118,7 +118,7 @@ const LegacyHandoff: React.FC<{ request: LegacyRequest }> = ({ request }) => {
       }
     >
       <div className='flex flex-col gap-4'>
-        <p className='text-balance text-center text-sm' data-testid='cli-auth-caution'>
+        <p className='text-balance text-center text-md' data-testid='cli-auth-caution'>
           Continue only if you just ran <code className='whitespace-nowrap'>oxyc login</code> or{" "}
           <code className='whitespace-nowrap'>oxy login</code> on this computer.
         </p>

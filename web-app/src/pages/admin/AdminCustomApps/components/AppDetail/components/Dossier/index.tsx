@@ -1,4 +1,4 @@
-import { ChevronRight, X } from "lucide-react";
+import { CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -119,7 +119,7 @@ export const DossierHeader = ({
         onClick={onClose}
         aria-label='Hide details'
       >
-        <X className='size-3.5' />
+        <XIcon className='size-3.5' />
       </Button>
     )}
   </div>
@@ -320,8 +320,8 @@ const DossierSection = ({
     className={cn("@container min-w-0 border-border/60 border-b", wide && "col-span-full")}
   >
     <CollapsibleTrigger className='group flex w-full items-center gap-1.5 px-4 py-2 text-left transition-colors hover:bg-muted/40'>
-      <ChevronRight className='size-3 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90' />
-      <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+      <CaretRightIcon className='size-3 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90' />
+      <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
         {title}
       </span>
       {badge}

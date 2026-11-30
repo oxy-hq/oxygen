@@ -32,7 +32,7 @@ export const ProductionSmokeEvidence = ({ detail }: { detail: BuildCheckDetail }
       {rollback && <RollbackLine rollback={rollback} />}
       {errors.length > 0 && (
         <div className='flex flex-col gap-1'>
-          <span className='text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+          <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             New errors
           </span>
           <ul className='flex flex-col gap-1' data-testid='build-check-new-errors'>

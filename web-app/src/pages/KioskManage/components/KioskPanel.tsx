@@ -1,4 +1,4 @@
-import { ExternalLink, LogOut, MonitorSmartphone } from "lucide-react";
+import { ArrowSquareOutIcon, DevicesIcon, SignOutIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -26,12 +26,12 @@ export default function KioskPanel({ device, org, onLeave, isLeaving, leaveError
   return (
     <div className='flex flex-col gap-6' data-testid='kiosk-manage-kiosk'>
       <div className='flex flex-col gap-2'>
-        <MonitorSmartphone className='h-8 w-8 text-muted-foreground' aria-hidden='true' />
-        <h1 className='font-semibold text-xl'>Manage this tablet</h1>
+        <DevicesIcon className='h-8 w-8 text-muted-foreground' aria-hidden='true' />
+        <h1 className='font-semibold text-lg'>Manage this tablet</h1>
         <p className='font-medium' data-testid='kiosk-manage-summary'>
           {kioskSummary(device)}
         </p>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           This browser is a store kiosk: its login page is the crew&apos;s sign-in, in every Oxygen
           app it opens.
         </p>
@@ -41,7 +41,7 @@ export default function KioskPanel({ device, org, onLeave, isLeaving, leaveError
         {device.returnTo && (
           <Button asChild size='lg'>
             <a href={device.returnTo} data-testid='kiosk-manage-open-app'>
-              <ExternalLink className='h-4 w-4' />
+              <ArrowSquareOutIcon className='h-4 w-4' />
               {appName ? `Open ${appName}` : "Open the kiosk's app"}
             </a>
           </Button>
@@ -59,7 +59,7 @@ export default function KioskPanel({ device, org, onLeave, isLeaving, leaveError
             onClick={() => setConfirming(true)}
             data-testid='kiosk-manage-leave'
           >
-            <LogOut className='h-4 w-4' />
+            <SignOutIcon className='h-4 w-4' />
             Leave kiosk mode
           </Button>
         )}

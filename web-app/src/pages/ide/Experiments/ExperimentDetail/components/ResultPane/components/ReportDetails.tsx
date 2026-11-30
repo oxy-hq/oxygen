@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -20,8 +20,8 @@ export default function ReportDetails({ result }: { result: ResultResponse }) {
   const review = toReview(checks);
   return (
     <Collapsible className='group/details border' data-testid='experiment-report-details'>
-      <CollapsibleTrigger className='flex w-full items-center gap-2 p-4 text-left text-sm hover:bg-muted/40'>
-        <ChevronRight className='size-4 transition-transform group-data-[state=open]/details:rotate-90' />
+      <CollapsibleTrigger className='flex w-full items-center gap-2 p-4 text-left text-md hover:bg-muted/40'>
+        <CaretRightIcon className='size-4 transition-transform group-data-[state=open]/details:rotate-90' />
         <span className='font-medium'>Details</span>
         <span className='text-muted-foreground'>{checks.length} checks</span>
         <span className='ml-auto' data-testid='experiment-report-details-summary'>

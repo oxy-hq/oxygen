@@ -1,4 +1,4 @@
-import { CameraOff, Loader2 } from "lucide-react";
+import { CameraSlashIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import useCameraSnapshot from "@/hooks/api/cameras/useCameraSnapshot";
 import { cn } from "@/libs/shadcn/utils";
@@ -55,7 +55,7 @@ const CameraThumbnail: React.FC<Props> = ({ cameraId, intervalMs, className }) =
   if (isLoading) {
     return (
       <div className={baseClasses}>
-        <Loader2 className='size-4 animate-spin text-muted-foreground' />
+        <CircleNotchIcon className='size-4 animate-spin text-muted-foreground' />
       </div>
     );
   }
@@ -66,7 +66,7 @@ const CameraThumbnail: React.FC<Props> = ({ cameraId, intervalMs, className }) =
       className={baseClasses}
       title={isError ? "Preview unavailable" : "Waiting for first frame"}
     >
-      <CameraOff className='size-4 text-muted-foreground' />
+      <CameraSlashIcon className='size-4 text-muted-foreground' />
     </div>
   );
 };

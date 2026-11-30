@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { CopyBlock } from "@/components/CopyBlock";
@@ -271,7 +271,7 @@ function TrustPolicyForm({
                       set({ conditions: form.conditions.filter((_, i) => i !== index) })
                     }
                   >
-                    <X className='size-4' aria-hidden />
+                    <XIcon className='size-4' aria-hidden />
                   </Button>
                 )}
               </div>
@@ -285,7 +285,7 @@ function TrustPolicyForm({
                 onClick={() => set({ conditions: [...form.conditions, conditionRow()] })}
                 data-testid='api-access-trust-condition-add'
               >
-                <Plus className='size-4' aria-hidden />
+                <PlusIcon className='size-4' aria-hidden />
                 Add condition
               </Button>
             )}

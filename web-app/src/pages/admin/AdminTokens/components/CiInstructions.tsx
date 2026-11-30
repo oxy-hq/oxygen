@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy, ShieldCheck } from "lucide-react";
+import { CaretDownIcon, CheckIcon, CopyIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import type { ComponentType, ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -55,7 +55,7 @@ export default function CiInstructions({ showTokenPath = true }: { showTokenPath
           </p>
         </div>
 
-        <Method title='Trusted publishing' badge='Recommended' icon={ShieldCheck} defaultOpen>
+        <Method title='Trusted publishing' badge='Recommended' icon={ShieldCheckIcon} defaultOpen>
           <p className='text-muted-foreground text-xs'>
             Run the generator in your app directory. It writes a workflow that mints a short-lived,
             app-scoped credential via GitHub OIDC — nothing is stored in the repo — and prints the
@@ -110,11 +110,11 @@ function Method({
         {Icon ? <Icon className='size-4 text-primary' /> : null}
         <span className='font-medium text-xs'>{title}</span>
         {badge ? (
-          <Badge variant='outline' className='px-1.5 py-0 text-[10px] text-muted-foreground'>
+          <Badge variant='outline' className='px-1.5 py-0 text-3xs text-muted-foreground'>
             {badge}
           </Badge>
         ) : null}
-        <ChevronDown className='ml-auto size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180' />
+        <CaretDownIcon className='ml-auto size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180' />
       </CollapsibleTrigger>
       <CollapsibleContent className='space-y-2 border-t px-3 py-3'>{children}</CollapsibleContent>
     </Collapsible>
@@ -153,7 +153,7 @@ function CopyBlock({ label, code, oneLine }: { label: string; code: string; oneL
         aria-label={`Copy ${label}`}
         className='absolute top-1.5 right-1.5 size-7 text-muted-foreground hover:text-foreground'
       >
-        {copied ? <Check className='size-3.5' /> : <Copy className='size-3.5' />}
+        {copied ? <CheckIcon className='size-3.5' /> : <CopyIcon className='size-3.5' />}
       </Button>
     </div>
   );

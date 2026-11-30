@@ -30,7 +30,7 @@ export default function SourceDistribution({ stats, config: configMap }: SourceD
               <span className={config.color}>{config.icon}</span>
             </div>
             <div className='min-w-0 flex-1'>
-              <div className='mb-1 flex items-center justify-between text-sm'>
+              <div className='mb-1 flex items-center justify-between text-md'>
                 <span className='font-medium'>{config.label}</span>
                 <span className='text-muted-foreground'>{data.count.toLocaleString()}</span>
               </div>

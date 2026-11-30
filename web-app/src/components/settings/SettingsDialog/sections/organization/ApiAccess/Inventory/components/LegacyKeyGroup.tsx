@@ -1,4 +1,4 @@
-import { History } from "lucide-react";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import TableWrapper from "@/components/settings/components/TableWrapper";
 import LegacyBadge from "@/components/settings/SettingsDialog/components/LegacyBadge";
@@ -45,7 +45,7 @@ export function LegacyKeyGroup({ orgId, orgName, legacyKeys }: LegacyKeyGroupPro
       data-testid='api-access-legacy-keys'
     >
       <div className='flex flex-col gap-1'>
-        <h4 id='api-access-legacy-keys-heading' className='font-medium text-sm'>
+        <h4 id='api-access-legacy-keys-heading' className='font-medium text-md'>
           Legacy API keys (removed)
         </h4>
         <p className='max-w-xl text-muted-foreground text-xs leading-relaxed'>
@@ -129,7 +129,7 @@ function LegacyKeyInventoryRow({ orgId, orgName, legacyKey }: LegacyKeyInventory
           title='Activity in this organization'
           data-testid='api-access-legacy-key-activity'
         >
-          <History className='size-3.5' aria-hidden />
+          <ClockCounterClockwiseIcon className='size-3.5' aria-hidden />
         </Button>
 
         <ActivityDrawer

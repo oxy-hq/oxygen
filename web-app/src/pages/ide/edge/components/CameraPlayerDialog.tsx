@@ -1,7 +1,6 @@
-import { Bolt } from "lucide-react";
+import { LightningIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useCallback, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import {
   Dialog,
@@ -37,18 +36,18 @@ const CameraPlayerDialog: React.FC<Props> = ({ camera, open, onOpenChange }) => 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-3xl`}>
+      <DialogContent className='max-w-3xl'>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2'>
             {camera?.name ?? "Camera"}
             {status === "playing" && (
               <Badge
                 variant={transport === "webrtc" ? "default" : "secondary"}
-                className='text-[10px]'
+                className='text-3xs'
               >
                 {transport === "webrtc" ? (
                   <>
-                    <Bolt className='size-3' /> live · low latency
+                    <LightningIcon className='size-3' aria-hidden /> live · low latency
                   </>
                 ) : (
                   <>live · HLS</>

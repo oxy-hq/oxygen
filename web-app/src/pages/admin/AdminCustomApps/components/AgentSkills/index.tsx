@@ -1,5 +1,4 @@
-import { Bot, X } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { RobotIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/popover";
 import { cn } from "@/libs/shadcn/utils";
@@ -27,7 +26,7 @@ export const AgentSkillsStrip = ({ onDismiss }: { onDismiss: () => void }) => (
       ADMIN_TONE.info.bg
     )}
   >
-    <Bot className='size-3 shrink-0 text-muted-foreground' aria-hidden />
+    <RobotIcon className='size-3 shrink-0 text-muted-foreground' aria-hidden />
     <span className='font-medium'>Building an app with a coding agent?</span>
     <span className='text-muted-foreground'>
       Install the Oxy skills so it knows the app contract, Oxy Functions and how to publish.
@@ -40,7 +39,7 @@ export const AgentSkillsStrip = ({ onDismiss }: { onDismiss: () => void }) => (
       >
         Other ways
       </PopoverTrigger>
-      <PopoverContent align='start' className={`${DESIGN_REFERENCE} w-96 p-0`}>
+      <PopoverContent align='start' className='w-96 p-0'>
         <AgentSkillsInstall />
       </PopoverContent>
     </Popover>
@@ -52,7 +51,7 @@ export const AgentSkillsStrip = ({ onDismiss }: { onDismiss: () => void }) => (
       aria-label='Dismiss the agent skills reminder'
       data-testid='admin-agent-skills-dismiss'
     >
-      <X className='size-3' />
+      <XIcon className='size-3' />
     </Button>
   </div>
 );
@@ -67,11 +66,11 @@ export const AgentSkillsButton = () => (
         className='h-7 gap-1 text-xs'
         data-testid='admin-agent-skills-button'
       >
-        <Bot className='size-3' aria-hidden />
+        <RobotIcon className='size-3' aria-hidden />
         Agent skills
       </Button>
     </PopoverTrigger>
-    <PopoverContent align='end' className={`${DESIGN_REFERENCE} w-96 p-0`}>
+    <PopoverContent align='end' className='w-96 p-0'>
       <AgentSkillsInstall />
     </PopoverContent>
   </Popover>

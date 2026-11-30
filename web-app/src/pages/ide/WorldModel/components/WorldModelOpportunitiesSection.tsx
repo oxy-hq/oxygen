@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useMetricTree, useOpportunityQuery, useTimeDimensions } from "@/hooks/api/useMetricTree";
 import type { OpportunityInstance, OpportunityRequest } from "@/types/metricTree";
@@ -238,9 +238,9 @@ export function WorldModelOpportunitiesSection({
         data-testid={`wm-opp-toggle-${nodeId}`}
       >
         {open ? (
-          <ChevronDown size={12} className='shrink-0 text-muted-foreground' />
+          <CaretDownIcon size={12} className='shrink-0 text-muted-foreground' />
         ) : (
-          <ChevronRight size={12} className='shrink-0 text-muted-foreground' />
+          <CaretRightIcon size={12} className='shrink-0 text-muted-foreground' />
         )}
         <span className='min-w-0 flex-1'>
           <SectionHeader
@@ -271,7 +271,7 @@ export function WorldModelOpportunitiesSection({
               for an affordance that isn't there. That case gets its own
               measure-level chain below, which carries its own hint. */}
           {drillEnabled && dimensions.length > 0 && (
-            <p className='font-mono text-[9.5px] text-muted-foreground'>
+            <p className='font-mono text-3xs text-muted-foreground'>
               expand a row to follow its gap down, level by level <InfoTip content={METHOD_HELP} />
             </p>
           )}
@@ -279,7 +279,7 @@ export function WorldModelOpportunitiesSection({
           {timeDimsPending && <SectionSpinner />}
 
           {!timeDimsPending && !request && (
-            <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+            <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
               No date or datetime dimension is declared on {view}, so there is no period to compare
               over.
             </p>
@@ -288,13 +288,13 @@ export function WorldModelOpportunitiesSection({
           {request && opp.isPending && <SectionSpinner label='scanning warehouse segments…' />}
 
           {request && opp.error && (
-            <p className='font-mono text-[10px] text-destructive leading-relaxed'>
+            <p className='font-mono text-3xs text-destructive leading-relaxed'>
               {opp.error instanceof Error ? opp.error.message : "Failed to size segments."}
             </p>
           )}
 
           {refusedNoCount && (
-            <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+            <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
               Can't size a total fairly without a volume to normalize it: {view} declares no{" "}
               <span className='text-foreground'>count</span> measure, so segment totals can't be
               turned into comparable per-unit rates. Add a{" "}
@@ -307,7 +307,7 @@ export function WorldModelOpportunitiesSection({
               no-spread message below imply the data was flat — the dimensions
               may well vary; there is simply no amount to go get. */}
           {request && opp.data && !refusedNoCount && !rowsMode && (
-            <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+            <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
               No addressable upside to size: only a total divided by a count gives a rate whose gap
               is worth an amount. Use the drivers above.
             </p>
@@ -329,7 +329,7 @@ export function WorldModelOpportunitiesSection({
           )}
 
           {request && opp.data && !refusedNoCount && rowsMode && dimensions.length === 0 && (
-            <p className='font-mono text-[10px] text-muted-foreground leading-relaxed'>
+            <p className='font-mono text-3xs text-muted-foreground leading-relaxed'>
               No dimension had enough spread to size
               {opp.data.skipped_dimensions.length > 0
                 ? ` (${opp.data.skipped_dimensions[0].reason})`

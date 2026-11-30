@@ -1,4 +1,4 @@
-import { CheckCircle2, PlugZap, XCircle } from "lucide-react";
+import { CheckCircleIcon, PlugChargingIcon, XCircleIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { useTestOltpConnection } from "@/hooks/api/oltp/useAdminOltp";
 import { cn } from "@/libs/shadcn/utils";
@@ -37,7 +37,7 @@ export const OltpConnectionTest = ({
         onClick={() => probe.mutate()}
         data-testid='admin-org-oltp-test-run'
       >
-        <PlugZap className='size-3' />
+        <PlugChargingIcon className='size-3' />
         {probe.isPending ? "Testing…" : "Test connection"}
       </Button>
       {probe.data && <Verdict result={probe.data} />}
@@ -55,7 +55,7 @@ export const OltpConnectionTest = ({
 
 const Verdict = ({ result }: { result: Result }) => {
   const tone = ADMIN_TONE[result.ok ? "ok" : "danger"];
-  const Icon = result.ok ? CheckCircle2 : XCircle;
+  const Icon = result.ok ? CheckCircleIcon : XCircleIcon;
   return (
     <span
       className={cn("inline-flex items-center gap-1 text-xs", tone.text)}

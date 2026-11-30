@@ -1,5 +1,4 @@
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -65,7 +64,7 @@ export default function MemberRow({
             <SelectTrigger className='w-28' data-testid={`partner-member-role-${member.user_id}`}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               <SelectItem value='member' data-testid='partner-member-role-member'>
                 Member
               </SelectItem>
@@ -88,7 +87,7 @@ export default function MemberRow({
                 Remove
               </Button>
             </AlertDialogTrigger>
-            <AlertDialogContent className={DESIGN_REFERENCE}>
+            <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Remove {member.email}?</AlertDialogTitle>
                 <AlertDialogDescription>

@@ -1,4 +1,4 @@
-import { Bell, X } from "@phosphor-icons/react";
+import { BellIcon, XIcon } from "@phosphor-icons/react";
 import { focusRing, iconControl } from "@/components/ui/reference/tokens";
 import { useUnreadNotificationCount } from "@/hooks/api/notifications";
 import { cn } from "@/libs/shadcn/utils";
@@ -29,10 +29,10 @@ export function PhoneBell({ open, onToggle }: { open: boolean; onToggle: () => v
       )}
     >
       {open ? (
-        <X className={iconControl} aria-hidden />
+        <XIcon className={iconControl} aria-hidden />
       ) : (
         <>
-          <Bell className={iconControl} aria-hidden />
+          <BellIcon className={iconControl} aria-hidden />
           {unread > 0 && (
             <span
               aria-hidden

@@ -8,7 +8,7 @@ interface Props {
 export function PriceTierBreakdown({ tiers, currency }: Props) {
   return (
     <div className='mt-3 border-t pt-2'>
-      <div className='mb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-wide'>
+      <div className='mb-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
         Tiers
       </div>
       <div className='grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-0.5 text-xs tabular-nums'>

@@ -1,6 +1,5 @@
-import { Filter, RotateCcw, X } from "lucide-react";
+import { ArrowCounterClockwiseIcon, FunnelIcon, XIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -108,7 +107,7 @@ export function ScenarioToolbar({
             >
               <SelectValue placeholder='Time dimension' />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {options.map((dim) => (
                 <SelectItem key={dim} value={dim} className='font-mono text-xs'>
                   {dim}
@@ -134,7 +133,7 @@ export function ScenarioToolbar({
             <SelectTrigger size='sm' aria-label='Period' className='h-7 w-28 font-mono text-xs'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {PRESET_DAYS.map((days) => (
                 <SelectItem key={days} value={String(days)} className='font-mono text-xs'>
                   Last {days}d
@@ -155,7 +154,7 @@ export function ScenarioToolbar({
                 className='text-muted-foreground hover:text-foreground'
                 aria-label='Clear scope'
               >
-                <X size={10} />
+                <XIcon size={10} />
               </button>
             </div>
           ) : (
@@ -167,11 +166,11 @@ export function ScenarioToolbar({
                   size='sm'
                   className='h-7 gap-1 text-xs'
                 >
-                  <Filter size={12} />
+                  <FunnelIcon size={12} />
                   Scope
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align='start' className={DESIGN_REFERENCE}>
+              <DropdownMenuContent align='start'>
                 {(model?.entities.length ?? 0) === 0 ? (
                   <DropdownMenuItem disabled>No entities in this layer</DropdownMenuItem>
                 ) : (
@@ -197,7 +196,7 @@ export function ScenarioToolbar({
           className='h-7 gap-1 text-xs'
           onClick={() => onChange(EMPTY_SCENARIO)}
         >
-          <RotateCcw size={12} />
+          <ArrowCounterClockwiseIcon size={12} />
           Reset
         </Button>
       </div>

@@ -541,7 +541,7 @@ export const buildWaterfall = (events: RunEventEntry[]): WaterfallModel => {
   };
 };
 
-/** FSM phase → sequential primary-tint ramp through the happy path,
+/** FSM phase → the sequential chart ramp through the happy path,
  *  with `diagnosing` (the back-edge / recovery state) called out in
  *  destructive tone since it represents a retry rather than forward
  *  progress.
@@ -553,21 +553,21 @@ export const buildWaterfall = (events: RunEventEntry[]): WaterfallModel => {
  *  single-hue ramp keeps progression legible without rainbow-encoding
  *  ordinal information. */
 const PHASE_COLORS: Record<string, { bg: string; border: string; text: string }> = {
-  clarifying: { bg: "bg-primary/30", border: "border-primary/40", text: "text-foreground" },
-  specifying: { bg: "bg-primary/45", border: "border-primary/55", text: "text-foreground" },
-  solving: { bg: "bg-primary/60", border: "border-primary/70", text: "text-foreground" },
-  executing: { bg: "bg-primary/75", border: "border-primary/85", text: "text-foreground" },
-  interpreting: { bg: "bg-primary/85", border: "border-primary", text: "text-foreground" },
+  clarifying: { bg: "bg-chart-seq-1", border: "border-chart-seq-1", text: "text-foreground" },
+  specifying: { bg: "bg-chart-seq-2", border: "border-chart-seq-2", text: "text-foreground" },
+  solving: { bg: "bg-chart-seq-3", border: "border-chart-seq-3", text: "text-foreground" },
+  executing: { bg: "bg-chart-seq-4", border: "border-chart-seq-4", text: "text-foreground" },
+  interpreting: { bg: "bg-chart-seq-5", border: "border-chart-seq-5", text: "text-foreground" },
   diagnosing: {
-    bg: "bg-destructive/50",
-    border: "border-destructive/60",
-    text: "text-destructive"
+    bg: "bg-status-error-series",
+    border: "border-status-error-line",
+    text: "text-status-error"
   }
 };
 
 export const colorsFor = (state: string) =>
   PHASE_COLORS[state.toLowerCase()] ?? {
-    bg: "bg-muted-foreground/40",
+    bg: "bg-status-neutral-series",
     border: "border-border",
     text: "text-muted-foreground"
   };

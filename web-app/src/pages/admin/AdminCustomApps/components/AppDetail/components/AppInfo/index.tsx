@@ -1,4 +1,4 @@
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { ArrowSquareOutIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Collapsible,
@@ -158,13 +158,13 @@ const ManifestBlock = ({ manifest }: { manifest: unknown }) => {
       <Collapsible>
         <div className='flex items-center justify-between'>
           <CollapsibleTrigger className='group flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground'>
-            <ChevronRight className='size-3 transition-transform group-data-[state=open]:rotate-90' />
+            <CaretRightIcon className='size-3 transition-transform group-data-[state=open]:rotate-90' />
             View raw manifest
           </CollapsibleTrigger>
           <CopyButton value={json} label='manifest' />
         </div>
         <CollapsibleContent>
-          <pre className='mt-2 max-h-80 overflow-auto whitespace-pre-wrap border bg-muted/40 p-3 font-mono text-[11px] text-foreground/90'>
+          <pre className='mt-2 max-h-80 overflow-auto whitespace-pre-wrap border bg-muted/40 p-3 font-mono text-2xs text-foreground/90'>
             {json}
           </pre>
         </CollapsibleContent>
@@ -258,7 +258,7 @@ const UrlRow = ({
         onClick={() => window.open(openHref, "_blank", "noopener,noreferrer")}
         aria-label={`Open ${label} in a new tab`}
       >
-        <ExternalLink className='size-3.5' />
+        <ArrowSquareOutIcon className='size-3.5' />
       </Button>
     </div>
   );

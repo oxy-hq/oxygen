@@ -1,4 +1,4 @@
-import { Loader2, MoreHorizontal } from "lucide-react";
+import { CircleNotchIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -69,9 +69,9 @@ export function LocationRowActions({
             data-testid={`settings-locations-menu-${location.id}`}
           >
             {update.isPending ? (
-              <Loader2 className='h-4 w-4 animate-spin' />
+              <CircleNotchIcon className='h-4 w-4 animate-spin' />
             ) : (
-              <MoreHorizontal className='h-4 w-4' />
+              <DotsThreeIcon className='h-4 w-4' />
             )}
             <span className='sr-only'>Open menu</span>
           </Button>
@@ -135,7 +135,7 @@ export function LocationRowActions({
               disabled={update.isPending}
               data-testid='settings-locations-archive-confirm'
             >
-              {update.isPending && <Loader2 className='h-4 w-4 animate-spin' />}
+              {update.isPending && <CircleNotchIcon className='h-4 w-4 animate-spin' />}
               Archive
             </AlertDialogAction>
           </AlertDialogFooter>

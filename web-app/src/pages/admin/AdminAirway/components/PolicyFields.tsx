@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Select,
   SelectContent,
@@ -65,7 +64,7 @@ export function PolicyFields({
           <SelectTrigger className='w-full' data-testid={`admin-airway-policy-select-${idSuffix}`}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value={INHERIT}>{inheritPolicyLabel}</SelectItem>
             {POLICY_OPTIONS.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>
@@ -94,7 +93,7 @@ export function PolicyFields({
           <SelectTrigger className='w-full' data-testid={`admin-airway-env-select-${idSuffix}`}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value={INHERIT}>{inheritEnvLabel}</SelectItem>
             {ENV_OPTIONS.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>
@@ -111,7 +110,7 @@ export function PolicyFields({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <span className='mb-1.5 block font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+      <span className='mb-1.5 block font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
         {label}
       </span>
       {children}

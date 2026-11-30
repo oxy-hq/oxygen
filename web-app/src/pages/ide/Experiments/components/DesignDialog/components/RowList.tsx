@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { FieldError } from "@/components/ui/shadcn/field";
@@ -28,8 +28,8 @@ export default function RowList({
 }) {
   return (
     <div className='flex flex-col gap-2' data-testid={id}>
-      <span className='font-medium text-sm'>{title}</span>
-      {keys.length === 0 && <p className='text-muted-foreground text-sm'>{empty}</p>}
+      <span className='font-medium text-md'>{title}</span>
+      {keys.length === 0 && <p className='text-muted-foreground text-md'>{empty}</p>}
       {keys.map((key, i) => (
         <div key={key} className='flex items-start gap-2' data-testid={`${id}-${i}`}>
           <div className='flex-1'>{renderRow(i)}</div>
@@ -41,14 +41,14 @@ export default function RowList({
             aria-label={`Remove row ${i + 1}`}
             onClick={() => onRemove(i)}
           >
-            <X className='h-4 w-4' />
+            <XIcon className='h-4 w-4' />
           </Button>
         </div>
       ))}
       {error && <FieldError data-testid={`${id}-error`}>{error}</FieldError>}
       <div>
         <Button type='button' variant='outline' size='sm' onClick={onAdd} data-testid={`${id}-add`}>
-          <Plus className='h-4 w-4' />
+          <PlusIcon className='h-4 w-4' />
           {addLabel}
         </Button>
       </div>

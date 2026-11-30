@@ -51,7 +51,7 @@ const ResourcePicker: React.FC<{
 
   return (
     <div className='space-y-2'>
-      <span className='font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+      <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
         Resources to rewind
       </span>
 

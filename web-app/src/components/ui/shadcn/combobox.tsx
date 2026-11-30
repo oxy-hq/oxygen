@@ -1,5 +1,5 @@
+import { CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { Check, ChevronsUpDown } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/libs/shadcn/utils";
@@ -62,12 +62,12 @@ export function Combobox({
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const stylesMap: Record<string, string> = {
-    loading: "text-primary",
+    loading: "text-status-info",
     error: "text-destructive",
     success: "text-success"
   };
   const borderStylesMap: Record<string, string> = {
-    loading: "border-primary/40",
+    loading: "border-status-info-line",
     error: "border-destructive",
     success: "border-success"
   };
@@ -92,7 +92,7 @@ export function Combobox({
               text node keeps the button's `whitespace-nowrap` width and runs
               over whatever sits to its right in a tight row. */}
           <span className='truncate'>{selectedItem ? selectedItem.label : placeholder}</span>
-          <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
+          <CaretUpDownIcon className='ml-2 h-4 w-4 shrink-0 opacity-50' />
         </Button>
       </PopoverTrigger>
       <PopoverContent className='w-[--radix-popover-trigger-width] p-0'>
@@ -112,7 +112,7 @@ export function Combobox({
                   }}
                 >
                   {renderItem ? renderItem(item) : item.label}
-                  <Check
+                  <CheckIcon
                     className={cn(
                       "ml-2 h-4 w-4",
                       value === item.value ? "opacity-100" : "opacity-0"

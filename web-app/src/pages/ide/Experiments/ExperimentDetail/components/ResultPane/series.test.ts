@@ -8,7 +8,9 @@ const colors = {
   band: "#b",
   preBand: "#p",
   afterBand: "#a",
-  marker: "#m"
+  marker: "#m",
+  label: "#l",
+  ground: "#g"
 };
 
 const waves: DailySeries = {
@@ -170,6 +172,18 @@ describe("seriesChartOptions", () => {
         label: expect.objectContaining({ formatter: "Wave 2 switch" })
       })
     ]);
+  });
+
+  it("draws the band and line labels in the label ink, haloed in the ground", () => {
+    const o = seriesChartOptions(waves, colors);
+    const [treated, control] = o.series as {
+      markArea?: { label?: object };
+      markLine?: { label?: object };
+    }[];
+    const ink = { color: "#l", textBorderColor: "#g", textBorderWidth: 3 };
+    expect(treated.markLine?.label).toMatchObject(ink);
+    expect(treated.markArea?.label).toMatchObject({ position: "insideTopLeft", ...ink });
+    expect(control.markArea?.label).toMatchObject(ink);
   });
 
   it("leaves several waves' pre windows unshaded, since they overlap other waves' posts", () => {

@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useNavigate } from "react-router-dom";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
@@ -48,7 +48,7 @@ export const RunRow: React.FC<{
             <JobTypeBadge type={run.jobType} variant='icon' />
           )}
           <div className='min-w-0'>
-            <p className='truncate text-sm'>{run.title}</p>
+            <p className='truncate text-md'>{run.title}</p>
             <div className='flex items-center gap-2'>
               <span className='font-mono text-muted-foreground text-xs'>{shortId(run.runId)}</span>
               {run.attempt > 0 && (
@@ -84,7 +84,7 @@ export const RunRow: React.FC<{
         <TriggerBadge trigger={run.trigger} />
       </TableCell>
       <TableCell className='w-8'>
-        <ChevronRight className='h-4 w-4 text-muted-foreground' />
+        <CaretRightIcon className='h-4 w-4 text-muted-foreground' />
       </TableCell>
     </TableRow>
   );

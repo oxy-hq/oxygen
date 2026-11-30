@@ -78,9 +78,11 @@ export function RailFilters<T extends string>({
           data-testid={`admin-rail-filter-${type}-${f.id}`}
           className={cn(
             "px-1.5 py-0.5 font-medium text-xs transition-colors",
+            // The system's selected segment, not a black chip; the rest sit on the field.
+            "border",
             value === (f.id as string)
-              ? "bg-foreground text-background"
-              : "bg-muted/60 text-muted-foreground hover:text-foreground"
+              ? "border-border-strong bg-segment-selected text-foreground"
+              : "border-border-subtle bg-field text-dim-foreground hover:bg-row-hover hover:text-foreground"
           )}
         >
           {f.label}

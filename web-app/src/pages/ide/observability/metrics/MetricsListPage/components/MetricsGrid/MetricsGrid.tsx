@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { SparkleIcon } from "@phosphor-icons/react";
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import EmptyState from "@/components/ui/EmptyState";
@@ -103,14 +103,14 @@ export default function MetricsGrid({ viewMode, daysFilter }: MetricsGridProps) 
   };
 
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader className='pb-3'>
         <div className='flex items-center justify-between'>
           <div className='flex items-center gap-2'>
-            <Sparkles className='h-5 w-5 text-primary' />
+            <SparkleIcon className='h-5 w-5 text-foreground' />
             <CardTitle>Top Metrics</CardTitle>
           </div>
-          <span className='text-muted-foreground text-sm'>{totalMetrics} metrics</span>
+          <span className='text-muted-foreground text-md'>{totalMetrics} metrics</span>
         </div>
         <CardDescription>Click any metric to explore detailed usage patterns</CardDescription>
       </CardHeader>

@@ -1,4 +1,12 @@
-import { CircleCheck, Clock, Globe, type LucideIcon, Play, Webhook, Workflow } from "lucide-react";
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  FlowArrowIcon,
+  GlobeIcon,
+  type Icon as PhosphorIcon,
+  PlayIcon,
+  WebhooksLogoIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -14,16 +22,16 @@ import {
 } from "../appMapModel";
 import { entryText, runsLabel, targetSummary } from "../describe";
 
-const ENTRY_ICON: Record<EntryKind, LucideIcon> = {
-  route: Globe,
-  webhook: Webhook,
-  schedule: Clock,
-  airway: Workflow,
-  check: CircleCheck,
-  manual: Play
+const ENTRY_ICON: Record<EntryKind, PhosphorIcon> = {
+  route: GlobeIcon,
+  webhook: WebhooksLogoIcon,
+  schedule: ClockIcon,
+  airway: FlowArrowIcon,
+  check: CheckCircleIcon,
+  manual: PlayIcon
 };
 
-const HEADING = "font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]";
+const HEADING = "font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow";
 const DANGER = ADMIN_TONE.danger;
 
 const place = (box: Box | undefined) =>

@@ -1,4 +1,4 @@
-import { ListFilter } from "lucide-react";
+import { FunnelIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/shadcn/sheet";
 import type { InboxFilter, NotificationCatalog, NotificationStream } from "@/types/notifications";
@@ -35,9 +35,9 @@ export function FilterSheet({
         <button
           type='button'
           data-testid='notifications-filter-open'
-          className='flex min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-sm'
+          className='flex min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-left text-md'
         >
-          <ListFilter className='size-4 shrink-0 text-muted-foreground' />
+          <FunnelIcon className='size-4 shrink-0 text-muted-foreground' />
           <span className='truncate'>{label}</span>
         </button>
       </SheetTrigger>

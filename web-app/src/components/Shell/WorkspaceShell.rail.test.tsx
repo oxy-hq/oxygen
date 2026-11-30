@@ -130,6 +130,14 @@ describe("WorkspaceShell's rail", () => {
     expect(zeta.querySelector("[data-glyph]")).not.toBeNull();
   });
 
+  it("draws an app without an icon as the monogram its card shows (AppMark's)", () => {
+    renderAt("/acme/home");
+    const mark = (slug: string) =>
+      screen.getByTestId(`rail-app-${slug}`).querySelector("[aria-hidden='true']")?.textContent;
+    expect(mark("alpha")).toBe("AB");
+    expect(mark("mid")).toBe("M");
+  });
+
   it("marks Home as the current page, and has no Chat entry", () => {
     renderAt("/acme/home");
     expect(screen.getByTestId("rail-hq").getAttribute("aria-current")).toBe("page");

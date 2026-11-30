@@ -1,4 +1,4 @@
-import { CornerDownRight } from "lucide-react";
+import { ArrowBendDownRightIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
 import type { LocationRow } from "@/types/operatingGraph";
@@ -25,10 +25,10 @@ export function LocationTableRow({
       <TableCell data-label='Name' className={CELL}>
         <div className='flex items-center gap-1.5' style={{ paddingLeft: `${depth * 1.25}rem` }}>
           {depth > 0 && (
-            <CornerDownRight className='h-3.5 w-3.5 shrink-0 text-muted-foreground/60' />
+            <ArrowBendDownRightIcon className='h-3.5 w-3.5 shrink-0 text-muted-foreground/60' />
           )}
           <div className='flex flex-col'>
-            <span className='font-medium text-sm'>{location.name}</span>
+            <span className='font-medium text-md'>{location.name}</span>
             {location.external_id && (
               <span
                 className='font-mono text-muted-foreground text-xs'
@@ -40,7 +40,7 @@ export function LocationTableRow({
           </div>
         </div>
       </TableCell>
-      <TableCell data-label='Kind' className={`${CELL} text-sm`}>
+      <TableCell data-label='Kind' className={`${CELL} text-md`}>
         {location.kind ?? EMPTY}
       </TableCell>
       <TableCell data-label='Status' className={CELL}>

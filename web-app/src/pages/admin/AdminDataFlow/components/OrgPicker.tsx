@@ -1,6 +1,5 @@
-import { Check, ChevronsUpDown } from "lucide-react";
+import { CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Command,
@@ -61,10 +60,10 @@ export function OrgPicker({
           <span className={cn("truncate", !value && "text-muted-foreground")}>
             {value ? (value.name ?? "Loading…") : "Choose an organization…"}
           </span>
-          <ChevronsUpDown className='ml-2 size-3 shrink-0 opacity-50' />
+          <CaretUpDownIcon className='ml-2 size-3 shrink-0 opacity-50' />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className={`${DESIGN_REFERENCE} w-72 p-0`} align='start'>
+      <PopoverContent className='w-72 p-0' align='start'>
         <Command shouldFilter={false}>
           <CommandInput
             placeholder='Search organizations…'
@@ -92,10 +91,8 @@ export function OrgPicker({
                       }}
                     >
                       <span className='flex-1 truncate'>{org.name}</span>
-                      <span className='font-mono text-[11px] text-muted-foreground'>
-                        /{org.slug}
-                      </span>
-                      <Check
+                      <span className='font-mono text-2xs text-muted-foreground'>/{org.slug}</span>
+                      <CheckIcon
                         className={cn(
                           "ml-2 size-3",
                           value?.id === org.id ? "opacity-100" : "opacity-0"

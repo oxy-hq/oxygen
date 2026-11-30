@@ -1,4 +1,12 @@
-import { Copy, Loader2, RotateCw, Search, Trash2, UserPlus, Users } from "lucide-react";
+import {
+  ArrowClockwiseIcon,
+  CircleNotchIcon,
+  CopyIcon,
+  MagnifyingGlassIcon,
+  TrashIcon,
+  UserPlusIcon,
+  UsersIcon
+} from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -88,7 +96,7 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
   if (isPending) {
     return (
       <div className='flex min-h-40 w-full items-center justify-center'>
-        <Loader2 className='h-4 w-4 animate-spin text-muted-foreground' />
+        <CircleNotchIcon className='h-4 w-4 animate-spin text-muted-foreground' />
       </div>
     );
   }
@@ -96,7 +104,7 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
   if (isError) {
     return (
       <div className='flex min-h-40 w-full items-center justify-center'>
-        <p className='text-destructive text-sm'>Failed to load members.</p>
+        <p className='text-destructive text-md'>Failed to load members.</p>
       </div>
     );
   }
@@ -109,16 +117,16 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
       {canManage && (
         <SectionActions>
           <Button onClick={() => setInviteOpen(true)} size='sm' className='gap-1.5'>
-            <UserPlus className='size-4' aria-hidden='true' />
+            <UserPlusIcon className='size-4' aria-hidden='true' />
             Invite member
           </Button>
         </SectionActions>
       )}
 
-      <p className='text-muted-foreground text-sm'>{counts}</p>
+      <p className='text-muted-foreground text-md'>{counts}</p>
 
       <div className='relative'>
-        <Search className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+        <MagnifyingGlassIcon className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
         <Input
           placeholder='Search members...'
           value={search}
@@ -129,8 +137,8 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
 
       {filtered.length === 0 ? (
         <div className='flex flex-col items-center gap-3 rounded-md border py-12 text-center'>
-          <Users className='h-8 w-8 text-muted-foreground/30' />
-          <p className='text-muted-foreground text-sm'>
+          <UsersIcon className='h-8 w-8 text-muted-foreground/30' />
+          <p className='text-muted-foreground text-md'>
             {search ? `No members match "${search}"` : "No members yet"}
           </p>
           {!search && canManage && (
@@ -140,7 +148,7 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
               className='mt-1 gap-1.5'
               onClick={() => setInviteOpen(true)}
             >
-              <UserPlus className='h-4 w-4' />
+              <UserPlusIcon className='h-4 w-4' />
               Invite your first member
             </Button>
           )}
@@ -164,11 +172,11 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
                   <TableRow key={member.id}>
                     <TableCell data-label='Member' className='px-4 py-3 max-md:px-0 max-md:py-0'>
                       <div className='flex items-center gap-3'>
-                        <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-sm'>
+                        <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-md'>
                           {member.name?.[0]?.toUpperCase() ?? "?"}
                         </div>
                         <div className='flex flex-col gap-0.5'>
-                          <span className='font-medium text-sm leading-none'>
+                          <span className='font-medium text-md leading-none'>
                             {displayName}
                             {isSelf && (
                               <span className='ml-1.5 text-muted-foreground text-xs'>(you)</span>
@@ -208,20 +216,20 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
           <h3 className='font-medium'>
             Pending Invitations
             {expiredCount > 0 ? (
-              <span className='ml-2 font-normal text-amber-600 text-xs dark:text-amber-500'>
+              <span className='ml-2 font-normal text-status-warning text-xs'>
                 {expiredCount} expired
               </span>
             ) : null}
           </h3>
-          <div className='divide-y divide-border rounded-lg border border-border'>
+          <div className='divide-y divide-border rounded-lg border border-border bg-card'>
             {pendingInvitations.map((inv) => (
               <div key={inv.id} className='flex items-center gap-3 px-4 py-3'>
                 <div className='min-w-0 flex-1'>
-                  <div className='truncate text-sm'>{inv.email}</div>
+                  <div className='truncate text-md'>{inv.email}</div>
                   <div className='text-muted-foreground text-xs capitalize'>{inv.role}</div>
                 </div>
                 {inv.is_expired ? (
-                  <div className='text-amber-600 text-xs dark:text-amber-500'>
+                  <div className='text-status-warning text-xs'>
                     Expired {new Date(inv.expires_at).toLocaleDateString()}
                   </div>
                 ) : (
@@ -239,7 +247,7 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
                     onClick={() => handleResend(inv.email, inv.role)}
                     title='Send a new invitation'
                   >
-                    <RotateCw className='h-4 w-4 text-muted-foreground' />
+                    <ArrowClockwiseIcon className='h-4 w-4 text-muted-foreground' />
                   </Button>
                 ) : (
                   <Button
@@ -256,7 +264,7 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
                     }}
                     title='Copy invite link'
                   >
-                    <Copy className='h-4 w-4 text-muted-foreground' />
+                    <CopyIcon className='h-4 w-4 text-muted-foreground' />
                   </Button>
                 )}
                 <Button
@@ -265,7 +273,7 @@ export default function TeamSection({ org, viewerRole }: TeamSectionProps) {
                   onClick={() => handleRevoke(inv.id)}
                   title='Revoke invitation'
                 >
-                  <Trash2 className='h-4 w-4 text-muted-foreground' />
+                  <TrashIcon className='h-4 w-4 text-muted-foreground' />
                 </Button>
               </div>
             ))}

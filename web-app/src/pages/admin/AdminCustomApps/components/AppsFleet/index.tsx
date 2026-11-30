@@ -1,4 +1,4 @@
-import { AppWindow } from "lucide-react";
+import { AppWindowIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
@@ -169,7 +169,7 @@ export const AppsFleet = ({
             track widths on `FleetColumn`, which lets the header move back outside the
             grid — at the cost of `App` no longer taking the slack. */}
         <div className='grid gap-x-3' style={{ gridTemplateColumns: gridTemplate(shown) }}>
-          <div className='sticky top-0 z-10 col-span-full grid grid-cols-subgrid border-b bg-background px-4 py-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+          <div className='font-semibold sticky top-0 z-10 col-span-full grid grid-cols-subgrid border-b bg-background px-4 py-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
             {shown.map((c) => (
               <span key={c.id} className={cn("min-w-0 truncate", c.numeric && "text-right")}>
                 {c.label}
@@ -191,7 +191,7 @@ export const AppsFleet = ({
         {rows.length === 0 ? (
           <AdminEmptyState
             className='m-6'
-            icon={AppWindow}
+            icon={AppWindowIcon}
             title={emptyTitle(Boolean(query || active), scopeOrg)}
             description={
               query || status
@@ -205,7 +205,7 @@ export const AppsFleet = ({
             to tell "this deployment cannot measure that" from "someone removed it". */}
         {hidden.length > 0 && (
           <p
-            className='border-t px-4 py-1.5 text-[11px] text-muted-foreground'
+            className='border-t px-4 py-1.5 text-2xs text-muted-foreground'
             data-testid='admin-apps-fleet-hidden-columns'
           >
             Not shown:{" "}
@@ -223,7 +223,7 @@ export const AppsFleet = ({
             nothing did: "nothing changed" and "nothing re-checked" looked the same. */}
         {fleet && (
           <p
-            className='border-t px-4 py-1.5 text-[11px] text-muted-foreground'
+            className='border-t px-4 py-1.5 text-2xs text-muted-foreground'
             data-testid='admin-apps-fleet-evaluated'
             title={new Date(fleet.evaluated_at).toLocaleString()}
           >

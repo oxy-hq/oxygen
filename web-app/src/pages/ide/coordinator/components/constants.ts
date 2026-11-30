@@ -1,22 +1,22 @@
 import {
-  Activity,
-  Workflow as Automation,
-  Ban,
-  Bot,
-  CalendarClock,
-  CheckCircle2,
-  CircleDashed,
-  CircleDot,
-  Code2,
-  Database,
-  History,
-  Loader2,
-  PauseCircle,
-  Play,
-  RotateCcw,
-  Upload,
-  XCircle
-} from "lucide-react";
+  ArrowCounterClockwiseIcon,
+  CalendarDotsIcon,
+  CheckCircleIcon,
+  CircleDashedIcon,
+  CircleNotchIcon,
+  ClockCounterClockwiseIcon,
+  CodeSimpleIcon,
+  DatabaseIcon,
+  FlowArrowIcon,
+  PauseCircleIcon,
+  PlayIcon,
+  ProhibitIcon,
+  PulseIcon,
+  RadioButtonIcon,
+  RobotIcon,
+  UploadSimpleIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 
 /**
@@ -49,29 +49,55 @@ interface StatusMeta {
 }
 
 export const RUN_STATUS: Record<RunStatus, StatusMeta> = {
-  running: { label: "Running", fg: "text-primary", bg: "bg-primary", icon: Loader2, spin: true },
-  suspended: { label: "Suspended", fg: "text-warning", bg: "bg-warning", icon: PauseCircle },
-  done: { label: "Succeeded", fg: "text-success", bg: "bg-success", icon: CheckCircle2 },
-  failed: { label: "Failed", fg: "text-destructive", bg: "bg-destructive", icon: XCircle },
+  running: {
+    label: "Running",
+    fg: "text-status-info",
+    bg: "bg-status-info-series",
+    icon: CircleNotchIcon,
+    spin: true
+  },
+  suspended: {
+    label: "Suspended",
+    fg: "text-status-warning",
+    bg: "bg-status-warning-series",
+    icon: PauseCircleIcon
+  },
+  done: {
+    label: "Succeeded",
+    fg: "text-status-success",
+    bg: "bg-status-success-series",
+    icon: CheckCircleIcon
+  },
+  failed: {
+    label: "Failed",
+    fg: "text-status-error",
+    bg: "bg-status-error-series",
+    icon: XCircleIcon
+  },
   cancelled: {
     label: "Cancelled",
-    fg: "text-muted-foreground",
-    bg: "bg-muted-foreground",
-    icon: Ban
+    fg: "text-status-neutral",
+    bg: "bg-status-neutral-series",
+    icon: ProhibitIcon
   },
   queued: {
     label: "Queued",
-    fg: "text-muted-foreground",
-    bg: "bg-muted-foreground",
-    icon: CircleDot
+    fg: "text-status-neutral",
+    bg: "bg-status-neutral-series",
+    icon: RadioButtonIcon
   },
   skipped: {
     label: "Skipped",
-    fg: "text-muted-foreground",
-    bg: "bg-muted-foreground",
-    icon: CircleDashed
+    fg: "text-status-neutral",
+    bg: "bg-status-neutral-series",
+    icon: CircleDashedIcon
   },
-  missing: { label: "Missing", fg: "text-warning", bg: "bg-warning", icon: CircleDashed }
+  missing: {
+    label: "Missing",
+    fg: "text-status-warning",
+    bg: "bg-status-warning-series",
+    icon: CircleDashedIcon
+  }
 };
 
 /** Normalize any backend status string into a known RunStatus. */
@@ -122,57 +148,58 @@ export const JOB_TYPE: Record<JobType, JobTypeMeta> = {
   agent: {
     label: "LLM Agent",
     short: "Agent",
-    fg: "text-primary",
-    bg: "bg-primary",
-    tint: "bg-primary/10 text-primary",
-    icon: Bot,
+    fg: "text-chart-cat-1",
+    bg: "bg-chart-cat-1",
+    tint: "bg-chart-cat-1/10 text-foreground",
+    icon: RobotIcon,
     unit: "trace"
   },
   dag: {
     label: "DAG Automation",
     short: "DAG",
-    fg: "text-vis-purple",
-    bg: "bg-vis-purple",
-    tint: "bg-vis-purple/10 text-vis-purple",
-    icon: Automation,
+    fg: "text-chart-cat-2",
+    bg: "bg-chart-cat-2",
+    tint: "bg-chart-cat-2/10 text-foreground",
+    icon: FlowArrowIcon,
     unit: "task graph"
   },
   elt: {
     label: "ELT Pipeline",
     short: "ELT",
-    fg: "text-vis-cyan",
-    bg: "bg-vis-cyan",
-    tint: "bg-vis-cyan/10 text-vis-cyan",
-    icon: Database,
+    fg: "text-chart-cat-3",
+    bg: "bg-chart-cat-3",
+    tint: "bg-chart-cat-3/10 text-foreground",
+    icon: DatabaseIcon,
     unit: "rows + freshness"
   },
   monitor: {
     label: "Monitor scan",
     short: "Monitor",
-    fg: "text-vis-amber",
-    bg: "bg-vis-amber",
-    tint: "bg-vis-amber/10 text-vis-amber",
-    icon: Activity,
+    fg: "text-chart-cat-4",
+    bg: "bg-chart-cat-4",
+    tint: "bg-chart-cat-4/10 text-foreground",
+    icon: PulseIcon,
     unit: "anomaly scan"
   },
   function: {
     label: "Function Job",
     short: "Function",
-    fg: "text-vis-violet",
-    bg: "bg-vis-violet",
-    tint: "bg-vis-violet/10 text-vis-violet",
-    icon: Code2,
+    fg: "text-chart-cat-6",
+    bg: "bg-chart-cat-6",
+    tint: "bg-chart-cat-6/10 text-foreground",
+    icon: CodeSimpleIcon,
     unit: "run log"
   }
 };
 
 export const JOB_TYPES: JobType[] = ["agent", "dag", "elt", "monitor", "function"];
 
-/** Map a schedule `target_kind` to a job type. */
+/** Map a schedule `target_kind` to a job type. A health check files with the
+ *  monitor scans, as its runs do (`sourceTypeToJobType`). */
 export const targetKindToJobType = (kind: string): JobType => {
   if (kind === "airway") return "elt";
   if (kind === "agent") return "agent";
-  if (kind === "monitor_scan") return "monitor";
+  if (kind === "monitor_scan" || kind === "health_eval") return "monitor";
   if (kind === "function") return "function";
   return "dag";
 };
@@ -190,6 +217,9 @@ export const sourceTypeToJobType = (source: string | null | undefined): JobType 
     // Insights delivery: the Slack post a scan queues when `.monitor.yml` has
     // a `notify:` block. Part of monitoring, not an agent run.
     case "anomaly_notify":
+    // A workspace health check: it evaluates the `health_check:` block, no
+    // model involved, so it is monitoring rather than an LLM agent run.
+    case "health_eval_workspace":
       return "monitor";
     case "app_function":
       return "function";
@@ -251,6 +281,12 @@ const SYSTEM_MANAGED_TARGET_KINDS: readonly string[] = [
   "preagg_cycle"
 ];
 
+/** A schedule whose runs are system daemon runs (`preagg_cycle`). The Runs page hides those
+ *  runs unless its System filter is on, so the Jobs page hides the schedule the same way, and
+ *  the Overview, which never fetches system runs, leaves it out of its counts. */
+export const isSystemDaemonSchedule = (schedule: { target_kind?: string }): boolean =>
+  isSystemSource(schedule.target_kind);
+
 /** Whether a schedule is a system-managed job rather than user-created. */
 export const isSystemSchedule = (schedule: { target_kind?: string; name?: string }): boolean =>
   !!schedule.target_kind && SYSTEM_MANAGED_TARGET_KINDS.includes(schedule.target_kind);
@@ -271,25 +307,25 @@ export const TRIGGER: Record<Trigger, TriggerMeta> = {
     label: "Scheduled",
     fg: "text-muted-foreground",
     tint: "bg-muted text-foreground",
-    icon: CalendarClock
+    icon: CalendarDotsIcon
   },
   manual: {
     label: "Manual",
-    fg: "text-primary",
-    tint: "bg-primary/10 text-primary",
-    icon: Play
+    fg: "text-foreground",
+    tint: "bg-muted text-foreground",
+    icon: PlayIcon
   },
   backfill: {
     label: "Backfill",
-    fg: "text-warning",
-    tint: "bg-warning/10 text-warning",
-    icon: History
+    fg: "text-status-warning",
+    tint: "bg-status-warning-bg text-status-warning",
+    icon: ClockCounterClockwiseIcon
   },
   retry: {
     label: "Retry",
-    fg: "text-primary",
-    tint: "bg-primary/10 text-primary",
-    icon: RotateCcw
+    fg: "text-foreground",
+    tint: "bg-muted text-foreground",
+    icon: ArrowCounterClockwiseIcon
   },
   // A promoted compile seeded this itself, because what it promoted changed
   // the definition the job builds from. Neither "Scheduled" (the cadence did
@@ -299,7 +335,7 @@ export const TRIGGER: Record<Trigger, TriggerMeta> = {
     label: "Promote",
     fg: "text-foreground",
     tint: "bg-muted text-foreground",
-    icon: Upload
+    icon: UploadSimpleIcon
   }
 };
 

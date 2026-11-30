@@ -16,7 +16,7 @@ export const ErrorState: React.FC<{ message?: string; onRetry?: () => void }> = 
   onRetry
 }) => (
   <div className='flex h-full flex-col items-center justify-center gap-2'>
-    <p className='text-destructive text-sm'>{message}</p>
+    <p className='text-destructive text-md'>{message}</p>
     {onRetry && (
       <Button variant='outline' size='sm' onClick={onRetry}>
         Retry
@@ -40,7 +40,7 @@ export const EmptyState: React.FC<{
     )}
   >
     {Icon && <Icon className='h-8 w-8 opacity-40' />}
-    <p className='font-medium text-foreground text-sm'>{title}</p>
+    <p className='font-medium text-foreground text-md'>{title}</p>
     {hint && <p className='max-w-xs text-xs'>{hint}</p>}
     {action && <div className='mt-2'>{action}</div>}
   </div>

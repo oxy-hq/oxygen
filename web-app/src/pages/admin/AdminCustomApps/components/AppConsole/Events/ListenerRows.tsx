@@ -34,7 +34,7 @@ export const ListenerRows = ({
   }
   return (
     <div className='flex flex-col' data-testid={`admin-app-events-listeners-${type}`}>
-      <div className='grid grid-cols-[minmax(0,1fr)_repeat(4,4.5rem)_6rem] gap-x-3 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em] max-md:hidden'>
+      <div className='grid grid-cols-[minmax(0,1fr)_repeat(4,4.5rem)_6rem] gap-x-3 pb-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow max-md:hidden'>
         <span>Listener</span>
         <span className='text-right'>Pending</span>
         <span className='text-right'>Retrying</span>

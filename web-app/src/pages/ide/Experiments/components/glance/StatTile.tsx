@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { type Tone, ToneIcon } from "@/pages/ide/Experiments/components/glance/tone";
@@ -37,11 +37,11 @@ export function StatTile({
       <div className='flex items-center gap-1.5 text-muted-foreground text-xs'>
         {label}
         {tag}
-        {hint && <Info aria-hidden className='ml-auto size-3 opacity-60' />}
+        {hint && <InfoIcon aria-hidden className='ml-auto size-3 opacity-60' />}
       </div>
-      <div className='mt-1 flex items-center gap-1.5 font-semibold text-lg tabular-nums'>
-        {tone && <ToneIcon tone={tone} className='size-4' />}
-        <span className='truncate'>{value}</span>
+      <div className='mt-1 flex items-start gap-1.5 font-semibold text-lg tabular-nums'>
+        {tone && <ToneIcon tone={tone} className='mt-1.5 size-4' />}
+        <span className='min-w-0 break-words'>{value}</span>
       </div>
       {sub && <div className='mt-0.5 text-muted-foreground text-xs'>{sub}</div>}
     </div>

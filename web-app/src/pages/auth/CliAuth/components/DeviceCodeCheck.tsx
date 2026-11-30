@@ -41,7 +41,7 @@ const DeviceCodeCheck: React.FC<Props> = ({
     onMatchedChange(cleanUserCode(value) === code);
   };
   return (
-    <div className='mt-2 text-sm leading-5.5' data-testid='cli-auth-device-code-check'>
+    <div className='mt-2 text-md leading-5.5' data-testid='cli-auth-device-code-check'>
       <p className='font-medium'>{caution}</p>
       <label htmlFor={id} className='mt-2 block'>
         Type the code oxyc printed in your terminal:

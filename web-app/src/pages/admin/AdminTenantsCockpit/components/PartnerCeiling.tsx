@@ -61,7 +61,7 @@ export default function PartnerCeiling({
               <div className='flex items-center gap-1.5'>
                 <span className='font-medium text-xs'>{r.label}</span>
                 {r.notEnforced && (
-                  <span className=' bg-muted px-1 py-0 text-[10px] text-muted-foreground uppercase tracking-wide'>
+                  <span className='font-semibold  bg-muted px-1 py-0 text-xs text-muted-foreground uppercase tracking-eyebrow'>
                     not enforced yet
                   </span>
                 )}

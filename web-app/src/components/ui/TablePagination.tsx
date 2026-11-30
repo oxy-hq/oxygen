@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Pagination,
@@ -36,11 +36,12 @@ export default function TablePagination({
   }
 
   return (
-    <div className='flex items-center justify-between border-t pt-4'>
-      <div className='text-muted-foreground text-sm'>
+    // On a narrow window the page buttons drop under the count instead of stacking in a column.
+    <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-4'>
+      <div className='text-muted-foreground text-md'>
         Showing {offset + 1}–{Math.min(offset + pageSize, totalItems)} of {totalItems} {itemLabel}
       </div>
-      <Pagination className='w-auto flex-1 justify-end'>
+      <Pagination className='ml-auto w-auto justify-end'>
         <PaginationContent className='flex-wrap justify-center'>
           <PaginationItem>
             <Button
@@ -51,7 +52,7 @@ export default function TablePagination({
                 if (hasPrevPage) onPageChange(currentPage - 1);
               }}
             >
-              <ChevronLeft />
+              <CaretLeftIcon />
             </Button>
           </PaginationItem>
           {generatePaginationItems(currentPage, totalPages).map((pageNum, idx) => (
@@ -86,7 +87,7 @@ export default function TablePagination({
                 if (hasNextPage) onPageChange(currentPage + 1);
               }}
             >
-              <ChevronRight />
+              <CaretRightIcon />
             </Button>
           </PaginationItem>
         </PaginationContent>

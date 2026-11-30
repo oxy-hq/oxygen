@@ -1,4 +1,4 @@
-import { ImageOff } from "lucide-react";
+import { ImageBrokenIcon } from "@phosphor-icons/react";
 import { useRef } from "react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useBuildCheckFile } from "@/hooks/api/customApps/useBuildCheckFile";
@@ -43,7 +43,7 @@ export const CheckPicture = ({
       data-state={file.state}
       data-file={name ?? ""}
     >
-      <figcaption className='truncate text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+      <figcaption className='font-semibold truncate text-xs text-muted-foreground uppercase tracking-eyebrow'>
         {label}
       </figcaption>
       {file.state === "ready" && file.url ? (
@@ -58,7 +58,7 @@ export const CheckPicture = ({
         </a>
       ) : file.state === "missing" || file.state === "error" ? (
         <div className='flex aspect-video items-center justify-center gap-1.5 rounded-sm border border-border/60 border-dashed text-muted-foreground text-xs'>
-          <ImageOff className='size-3.5 shrink-0' aria-hidden />
+          <ImageBrokenIcon className='size-3.5 shrink-0' aria-hidden />
           {file.state === "missing" ? "Missing" : "Couldn't load"}
         </div>
       ) : (

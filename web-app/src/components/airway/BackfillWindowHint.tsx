@@ -8,7 +8,7 @@
  * does not speak for is named, with the reason.
  */
 
-import { ChevronDown, Info, Wand2 } from "lucide-react";
+import { CaretDownIcon, InfoIcon, MagicWandIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 
@@ -43,7 +43,7 @@ const ResourceBreakdown: React.FC<{ suggestion: BackfillSuggestion }> = ({ sugge
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger className='flex items-center gap-1 text-muted-foreground hover:text-foreground'>
-        <ChevronDown className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} />
+        <CaretDownIcon className={cn("h-3 w-3 transition-transform", !open && "-rotate-90")} />
         {total} resource{total === 1 ? "" : "s"} · {declared.length} with a declared window
       </CollapsibleTrigger>
       <CollapsibleContent>
@@ -51,7 +51,7 @@ const ResourceBreakdown: React.FC<{ suggestion: BackfillSuggestion }> = ({ sugge
           {declared.map((d) => (
             <div key={d.resource} className='contents'>
               <dt className='truncate font-medium text-foreground'>{d.resource}</dt>
-              <dd className='text-right text-primary tabular-nums'>
+              <dd className='text-right text-foreground tabular-nums'>
                 {d.floorOnly ? "≥ " : ""}
                 {formatDurationMs(d.windowMs)}
               </dd>
@@ -109,7 +109,7 @@ const BackfillWindowHint: React.FC<Props> = ({
     return (
       <Shell>
         <span className='flex items-start gap-1.5 text-muted-foreground'>
-          <Info className='mt-0.5 h-3 w-3 shrink-0' />
+          <InfoIcon className='mt-0.5 h-3 w-3 shrink-0' />
           This pipeline&apos;s run history could not be read, so no source contract could be
           consulted — not that none exists. Choose a range yourself, or retry.
         </span>
@@ -121,7 +121,7 @@ const BackfillWindowHint: React.FC<Props> = ({
     return (
       <Shell>
         <span className='flex items-start gap-1.5 text-muted-foreground'>
-          <Info className='mt-0.5 h-3 w-3 shrink-0' />
+          <InfoIcon className='mt-0.5 h-3 w-3 shrink-0' />
           This pipeline has not run yet, so no source contract has been reported. Choose a range
           yourself.
         </span>
@@ -140,7 +140,7 @@ const BackfillWindowHint: React.FC<Props> = ({
     return (
       <Shell>
         <span className='flex items-start gap-1.5 text-muted-foreground'>
-          <Info className='mt-0.5 h-3 w-3 shrink-0' />
+          <InfoIcon className='mt-0.5 h-3 w-3 shrink-0' />
           The latest run reported no source contracts — it ended before it planned any resources, so
           there is no contract data for this pipeline to read a window from. Choose a range
           yourself.
@@ -156,7 +156,7 @@ const BackfillWindowHint: React.FC<Props> = ({
     return (
       <Shell>
         <span className='flex items-start gap-1.5 text-muted-foreground'>
-          <Info className='mt-0.5 h-3 w-3 shrink-0' />
+          <InfoIcon className='mt-0.5 h-3 w-3 shrink-0' />
           No resource declares a restatement window, so there is no window to suggest. How far back
           this source restates is unknown, not zero — choose a range yourself.
         </span>
@@ -185,7 +185,7 @@ const BackfillWindowHint: React.FC<Props> = ({
             onClick={onApply}
             aria-label='Use the suggested backfill window'
           >
-            <Wand2 className='h-3 w-3' />
+            <MagicWandIcon className='h-3 w-3' />
             Use suggested
           </Button>
         )}

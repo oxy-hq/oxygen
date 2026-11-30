@@ -2,6 +2,7 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+import { focusRingInset } from "@/components/ui/reference/tokens";
 import { cn } from "@/libs/shadcn/utils";
 
 function Tabs({
@@ -20,12 +21,19 @@ function Tabs({
   );
 }
 
+/**
+ * The design system's two strips (the SDK's `oxy-ui-segment-row` and `oxy-ui-top-bar-tab`):
+ * `default` is a segmented strip that picks a slice of one screen, its segments flush on a
+ * hairline track with a hairline between them and the selected one a fill; `line` is underline
+ * tabs, the selected one full ink at 600 over a 2px rule.
+ */
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex h-8 w-fit items-center justify-center rounded-md text-muted-foreground data-[variant=line]:rounded-none group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col",
+  "group/tabs-list inline-flex h-8 w-fit items-center justify-center text-dim-foreground group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col",
   {
     variants: {
       variant: {
-        default: "border bg-muted",
+        default:
+          "items-stretch overflow-hidden border border-border-subtle bg-segment-track group-data-[orientation=horizontal]/tabs:divide-x group-data-[orientation=vertical]/tabs:divide-y divide-border-subtle",
         line: "gap-1 bg-transparent"
       }
     },
@@ -55,9 +63,10 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot='tabs-trigger'
       className={cn(
-        "relative inline-flex h-full flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-1.5 py-0.5 font-medium text-foreground/60 text-sm transition-all hover:text-foreground focus-visible:border-ring focus-visible:outline-1 focus-visible:outline-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none dark:text-muted-foreground dark:hover:text-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
-        "data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:bg-background dark:data-[state=active]:text-foreground",
+        "relative inline-flex h-full flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-0.5 font-medium text-dim-foreground text-md transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        focusRingInset,
+        "data-[state=active]:font-semibold data-[state=active]:text-foreground",
+        "group-data-[variant=default]/tabs-list:hover:bg-row-hover group-data-[variant=default]/tabs-list:data-[state=active]:bg-segment-selected",
         "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",
         className
       )}

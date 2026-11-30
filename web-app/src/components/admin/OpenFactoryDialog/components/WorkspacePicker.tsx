@@ -1,4 +1,4 @@
-import { FolderOpen } from "lucide-react";
+import { FolderOpenIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -164,7 +164,7 @@ export function WorkspacePicker({
             <Spinner className='size-5' />
           </div>
         ) : failed ? (
-          <p className='py-6 text-center text-destructive text-sm'>
+          <p className='py-6 text-center text-destructive text-md'>
             Couldn't load workspaces. Close this and try again.
           </p>
         ) : (
@@ -180,7 +180,7 @@ export function WorkspacePicker({
                 onSelect={() => onPick(t)}
                 data-testid={`open-factory-item-${t.workspaceId}`}
               >
-                <FolderOpen className='text-muted-foreground' />
+                <FolderOpenIcon className='text-muted-foreground' />
                 <span className='truncate'>{t.workspaceName}</span>
               </CommandItem>
             ))}

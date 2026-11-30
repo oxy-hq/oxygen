@@ -1,4 +1,12 @@
 import {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  BuildingsIcon,
+  CameraIcon,
+  CpuIcon,
+  MapPinIcon
+} from "@phosphor-icons/react";
+import {
   Background,
   ControlButton,
   Controls,
@@ -11,7 +19,6 @@ import {
   ReactFlowProvider,
   useReactFlow
 } from "@xyflow/react";
-import { ArrowDown, ArrowRight, Building2, Camera, Cpu, MapPin } from "lucide-react";
 import type React from "react";
 import { useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -65,13 +72,13 @@ const TIER_INDEX: Record<Tier, number> = {
 const tierIcon = (tier: Tier) => {
   switch (tier) {
     case "tenant":
-      return Building2;
+      return BuildingsIcon;
     case "site":
-      return MapPin;
+      return MapPinIcon;
     case "box":
-      return Cpu;
+      return CpuIcon;
     case "camera":
-      return Camera;
+      return CameraIcon;
   }
 };
 
@@ -101,16 +108,18 @@ const makeTopologyNode =
         className={cn(
           "flex h-16 w-[200px] items-center gap-2 px-3 transition-shadow",
           statusRing(data.status),
-          data.href && "cursor-pointer hover:ring-primary/40"
+          data.href && "cursor-pointer hover:ring-border-strong"
         )}
         data-testid={`topology-node-${data.tier}`}
       >
         <Handle type='target' position={targetPos} className='!h-2 !w-2 !bg-border' />
         <Icon className='h-4 w-4 shrink-0 text-muted-foreground' />
         <div className='min-w-0 flex-1'>
-          <p className='truncate font-medium text-sm leading-tight'>{data.label}</p>
+          <p className='truncate font-medium text-md leading-tight'>{data.label}</p>
           {data.sublabel && (
-            <p className='truncate text-muted-foreground text-xs leading-tight'>{data.sublabel}</p>
+            <p className='truncate text-muted-foreground text-xs leading-tight'>
+              {nodeSublabel(data)}
+            </p>
           )}
         </div>
         <Handle type='source' position={sourcePos} className='!h-2 !w-2 !bg-border' />
@@ -332,8 +341,8 @@ const TopologyContent: React.FC<{
   if (empty) {
     return (
       <div className='flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center'>
-        <Building2 className='h-8 w-8 text-muted-foreground' />
-        <p className='font-medium text-sm'>No sites yet</p>
+        <BuildingsIcon className='h-8 w-8 text-muted-foreground' />
+        <p className='font-medium text-md'>No sites yet</p>
         <p className='text-muted-foreground text-xs'>
           Add a site from Devices to populate the topology.
         </p>
@@ -380,15 +389,23 @@ const TopologyContent: React.FC<{
           data-testid='topology-dir-toggle'
         >
           {direction === "LR" ? (
-            <ArrowDown className='h-3 w-3' />
+            <ArrowDownIcon className='h-3 w-3' />
           ) : (
-            <ArrowRight className='h-3 w-3' />
+            <ArrowRightIcon className='h-3 w-3' />
           )}
         </ControlButton>
       </Controls>
     </ReactFlow>
   );
 };
+
+/** A card's second line. A camera's also says in words the state its ring's colour shows
+ *  (an edge box's sublabel is already its status). */
+function nodeSublabel(data: EdgeNodeData): string | undefined {
+  if (data.tier !== "camera") return data.sublabel;
+  const state = { ok: "online", down: "offline", warn: "warning", neutral: "status unknown" };
+  return `${data.sublabel} · ${state[data.status ?? "neutral"]}`;
+}
 
 const TopologyPage: React.FC = () => {
   // Layout direction persists in URL (`?dir=tb`) so links share the
@@ -413,14 +430,14 @@ const TopologyPage: React.FC = () => {
           (zoom/fit/lock + direction toggle) lives bottom-left
           courtesy of xyflow's defaults. */}
       <div className='pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-1.5'>
-        <Badge variant='outline' className='gap-1.5 bg-card text-[10px]'>
+        <Badge variant='outline' className='gap-1.5 bg-card text-3xs'>
           <span className='h-1.5 w-1.5 rounded-full bg-dot-success' /> active
         </Badge>
-        <Badge variant='outline' className='gap-1.5 bg-card text-[10px]'>
+        <Badge variant='outline' className='gap-1.5 bg-card text-3xs'>
           <span className='h-1.5 w-1.5 rounded-full bg-dot-warning' /> pending
         </Badge>
-        <Badge variant='outline' className='gap-1.5 bg-card text-[10px]'>
-          <span className='h-1.5 w-1.5 rounded-full bg-destructive' /> offline
+        <Badge variant='outline' className='gap-1.5 bg-card text-3xs'>
+          <span className='h-1.5 w-1.5 rounded-full bg-dot-error' /> offline
         </Badge>
       </div>
       <ReactFlowProvider>

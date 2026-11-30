@@ -1,4 +1,4 @@
-import { Copy } from "lucide-react";
+import { CopyIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -27,14 +27,14 @@ export const CopyableField: React.FC<CopyableFieldProps> = ({ label, value, mono
         <div
           className={
             mono
-              ? "flex h-8 flex-1 items-center overflow-x-auto rounded-md border bg-background px-3 font-mono text-sm"
-              : "flex h-8 flex-1 items-center overflow-x-auto rounded-md border bg-background px-3 text-sm"
+              ? "flex h-8 flex-1 items-center overflow-x-auto rounded-md border bg-background px-3 font-mono text-md"
+              : "flex h-8 flex-1 items-center overflow-x-auto rounded-md border bg-background px-3 text-md"
           }
         >
           {value}
         </div>
         <Button variant='outline' size='sm' onClick={handleCopy} aria-label={`Copy ${label}`}>
-          <Copy className='h-4 w-4' />
+          <CopyIcon className='h-4 w-4' />
         </Button>
       </div>
     </div>

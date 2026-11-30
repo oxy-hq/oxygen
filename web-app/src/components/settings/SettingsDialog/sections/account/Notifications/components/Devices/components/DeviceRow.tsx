@@ -1,4 +1,4 @@
-import { Monitor, Smartphone, Trash2 } from "lucide-react";
+import { DeviceMobileIcon, MonitorIcon, TrashIcon } from "@phosphor-icons/react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -35,7 +35,7 @@ export function DeviceRow({ device, thisDevice, onChange, onRemove }: DeviceRowP
   const status = osStatus(device);
   const seen = parseUtcTimestamp(device.last_seen_at);
   const testId = `notifications-device-${device.id}`;
-  const Icon = device.platform === "web" ? Monitor : Smartphone;
+  const Icon = device.platform === "web" ? MonitorIcon : DeviceMobileIcon;
 
   return (
     <div className='flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3' data-testid={testId}>
@@ -102,7 +102,7 @@ export function DeviceRow({ device, thisDevice, onChange, onRemove }: DeviceRowP
           aria-label={`Remove ${name}`}
           data-testid={`${testId}-remove`}
         >
-          <Trash2 />
+          <TrashIcon />
         </Button>
       </div>
     </div>
@@ -144,7 +144,7 @@ function DeviceName({
       onBlur={commit}
       onKeyDown={onKeyDown}
       aria-label='Device name'
-      className='-ml-2 h-7 border-transparent px-2 text-sm shadow-none hover:border-input focus-visible:border-input'
+      className='-ml-2 h-7 border-transparent px-2 text-md shadow-none hover:border-input focus-visible:border-input'
       data-testid={`${testId}-name`}
     />
   );

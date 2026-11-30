@@ -33,7 +33,7 @@ export const FunctionSchemaTable = ({
   return (
     <div className='flex flex-col gap-1' data-testid={`admin-app-function-schema-${kind}`}>
       <div className='flex flex-wrap items-baseline gap-x-2'>
-        <h4 className='font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+        <h4 className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
           {kind === "input" ? "Input schema" : "Output schema"}
         </h4>
         {generated && (

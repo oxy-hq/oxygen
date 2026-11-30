@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import StorageTab from "./components/StorageTab";
@@ -29,7 +29,7 @@ export default function StorageAudit() {
       <header className='flex h-10 shrink-0 items-center gap-2 border-b px-3'>
         <Button asChild variant='ghost' size='sm' className='h-7 gap-1.5 text-xs'>
           <Link to='/admin/apps' data-testid='apps-storage-audit-back'>
-            <ArrowLeft className='size-3.5' />
+            <ArrowLeftIcon className='size-3.5' />
             Back to apps
           </Link>
         </Button>

@@ -1,4 +1,11 @@
-import { ExternalLink, Maximize, Minimize, RotateCw, Terminal, X } from "lucide-react";
+import {
+  ArrowClockwiseIcon,
+  ArrowSquareOutIcon,
+  CornersInIcon,
+  CornersOutIcon,
+  TerminalIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import ErrorAlert from "@/components/ui/ErrorAlert";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
@@ -276,7 +283,7 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
       {/* Omni bar with controls */}
       <div className='absolute top-2 right-2 z-20 flex gap-1 rounded-md border border-base-border bg-background/80 p-1 backdrop-blur'>
         {artifact.is_streaming && (
-          <div className='flex items-center gap-2 px-2 text-muted-foreground text-sm'>
+          <div className='flex items-center gap-2 px-2 text-muted-foreground text-md'>
             <Spinner />
           </div>
         )}
@@ -286,7 +293,7 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
           title='Refresh page'
           disabled={artifact.is_streaming}
         >
-          <RotateCw className='h-4 w-4' />
+          <ArrowClockwiseIcon className='h-4 w-4' />
         </button>
         <button
           onClick={() => setShowConsole(!showConsole)}
@@ -296,7 +303,7 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
           title={showConsole ? "Hide console" : "Show console"}
           disabled={artifact.is_streaming}
         >
-          <Terminal className='h-4 w-4' />
+          <TerminalIcon className='h-4 w-4' />
         </button>
         <button
           onClick={handleFullscreen}
@@ -304,7 +311,11 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
           title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
           disabled={artifact.is_streaming}
         >
-          {isFullscreen ? <Minimize className='h-4 w-4' /> : <Maximize className='h-4 w-4' />}
+          {isFullscreen ? (
+            <CornersInIcon className='h-4 w-4' />
+          ) : (
+            <CornersOutIcon className='h-4 w-4' />
+          )}
         </button>
         <a
           href={preview_url}
@@ -315,7 +326,7 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
           }`}
           title='Open in new tab'
         >
-          <ExternalLink className='h-4 w-4' />
+          <ArrowSquareOutIcon className='h-4 w-4' />
         </a>
       </div>
 
@@ -325,8 +336,8 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
           {/* Console Header */}
           <div className='flex items-center justify-between border-base-border border-b bg-muted/30 px-4 py-2'>
             <div className='flex items-center gap-2'>
-              <Terminal className='h-4 w-4' />
-              <span className='font-semibold text-sm'>Console</span>
+              <TerminalIcon className='h-4 w-4' />
+              <span className='font-semibold text-md'>Console</span>
               <span className='text-muted-foreground text-xs'>
                 ({consoleLogs.length} {consoleLogs.length === 1 ? "log" : "logs"})
               </span>
@@ -344,7 +355,7 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
                 className='rounded p-1 transition-colors hover:bg-muted'
                 title='Close console'
               >
-                <X className='h-4 w-4' />
+                <XIcon className='h-4 w-4' />
               </button>
             </div>
           </div>
@@ -357,26 +368,26 @@ const SandboxArtifactPanel = ({ artifact, apiKey }: Props) => {
               consoleLogs.map((log) => {
                 const levelColors = {
                   log: "text-foreground",
-                  info: "text-info",
-                  warn: "text-warning",
-                  error: "text-destructive"
+                  info: "text-status-info",
+                  warn: "text-status-warning",
+                  error: "text-status-error"
                 };
 
                 const levelBgColors = {
                   log: "bg-muted/30",
-                  info: "bg-info/10",
-                  warn: "bg-warning/10",
-                  error: "bg-destructive/10"
+                  info: "bg-status-info-bg",
+                  warn: "bg-status-warning-bg",
+                  error: "bg-status-error-bg"
                 };
 
                 return (
                   <div key={log.id} className={`rounded px-2 py-1 ${levelBgColors[log.level]}`}>
                     <div className='flex items-start gap-2'>
-                      <span className='whitespace-nowrap text-[10px] text-muted-foreground'>
+                      <span className='whitespace-nowrap text-2xs text-muted-foreground'>
                         {new Date(log.timestamp).toLocaleTimeString()}
                       </span>
                       <span
-                        className={`font-semibold text-[10px] uppercase ${levelColors[log.level]}`}
+                        className={`font-semibold text-2xs uppercase ${levelColors[log.level]}`}
                       >
                         {log.level}
                       </span>

@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { AlphaChoice, CandidateShape } from "../priceForm";
 import type { FieldsProps } from "./fieldsProps";
@@ -34,8 +34,8 @@ export default function CandidateRow(
       className='flex flex-col gap-3 border p-3'
       data-testid={`experiment-price-candidate-${index}`}
     >
-      <legend className='px-1 font-medium text-sm'>Candidate {index + 1}</legend>
-      <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-sm'>
+      <legend className='px-1 font-medium text-md'>Candidate {index + 1}</legend>
+      <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-md'>
         <div role='radiogroup' aria-label='Design' className='flex gap-4'>
           {SHAPES.map((s) => (
             <label key={s.value} className='flex items-center gap-1.5'>
@@ -72,7 +72,7 @@ export default function CandidateRow(
             onClick={onRemove}
             data-testid={`${id}-remove`}
           >
-            <X className='h-4 w-4' />
+            <XIcon className='h-4 w-4' />
             Remove
           </Button>
         )}

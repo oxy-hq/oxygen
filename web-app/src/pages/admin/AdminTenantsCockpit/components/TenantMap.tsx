@@ -1,4 +1,10 @@
-import { Building2, ChevronDown, ChevronRight, Handshake, User } from "lucide-react";
+import {
+  BuildingsIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  HandshakeIcon,
+  UserIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -17,8 +23,8 @@ export default function TenantMap({ onFocus }: { onFocus: (t: TenantType, id: st
   return (
     <div className='mx-auto max-w-4xl space-y-6 p-6'>
       <section>
-        <h3 className='mb-2 flex items-center gap-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wide'>
-          <Handshake className='size-3.5' /> Partners
+        <h3 className='mb-2 flex items-center gap-1.5 font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+          <HandshakeIcon className='size-3.5' /> Partners
         </h3>
         {isPending ? (
           <Skeleton className='h-24 w-full' />
@@ -74,7 +80,7 @@ function TreeRow({
     >
       {hasChildren ? (
         <button type='button' onClick={onToggle} className='shrink-0 text-muted-foreground'>
-          {open ? <ChevronDown className='size-3.5' /> : <ChevronRight className='size-3.5' />}
+          {open ? <CaretDownIcon className='size-3.5' /> : <CaretRightIcon className='size-3.5' />}
         </button>
       ) : (
         <span className='w-3.5 shrink-0' />
@@ -85,8 +91,8 @@ function TreeRow({
         onClick={onOpen}
         className='flex min-w-0 flex-1 items-baseline gap-1.5 text-left'
       >
-        <span className='truncate font-medium text-[13px]'>{label}</span>
-        {sub && <span className='truncate text-[11px] text-muted-foreground'>{sub}</span>}
+        <span className='truncate font-medium text-sm'>{label}</span>
+        {sub && <span className='truncate text-2xs text-muted-foreground'>{sub}</span>}
       </button>
       {trailing}
     </div>
@@ -115,12 +121,12 @@ function PartnerNode({
         open={open}
         hasChildren={orgCount > 0}
         onToggle={() => setOpen((o) => !o)}
-        icon={<Handshake className='size-4 text-primary' />}
+        icon={<HandshakeIcon className='size-4 text-primary' />}
         label={name}
         sub={`${orgCount} orgs`}
         trailing={
           status !== "active" ? (
-            <Badge variant='destructive' className='text-[10px]'>
+            <Badge variant='destructive' className='text-3xs'>
               {status}
             </Badge>
           ) : undefined
@@ -170,7 +176,7 @@ function OrgNode({
         open={open}
         hasChildren
         onToggle={() => setOpen((o) => !o)}
-        icon={<Building2 className='size-4' />}
+        icon={<BuildingsIcon className='size-4' />}
         label={name}
         sub={slug}
         onOpen={() => onFocus("orgs", id)}
@@ -192,7 +198,7 @@ function OrgNode({
             <TreeRow
               key={m.user_id}
               depth={depth + 1}
-              icon={<User className='size-3.5' />}
+              icon={<UserIcon className='size-3.5' />}
               label={m.name || m.email}
               sub={m.role}
               onOpen={() => onFocus("users", m.user_id)}
@@ -210,8 +216,8 @@ function UnmanagedOrgs({ onFocus }: { onFocus: (t: TenantType, id: string) => vo
   if (!orgs.length) return null;
   return (
     <section>
-      <h3 className='mb-2 flex items-center gap-1.5 font-medium text-muted-foreground text-xs uppercase tracking-wide'>
-        <Building2 className='size-3.5' /> Unmanaged organizations ({orgs.length})
+      <h3 className='mb-2 flex items-center gap-1.5 font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        <BuildingsIcon className='size-3.5' /> Unmanaged organizations ({orgs.length})
       </h3>
       <div className='space-y-1'>
         {orgs.map((o) => (

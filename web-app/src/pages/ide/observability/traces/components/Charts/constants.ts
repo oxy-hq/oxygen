@@ -1,11 +1,15 @@
 import { resolveColor } from "@/components/Echarts/resolveColor";
+import type { ResolvedTheme } from "@/stores/useTheme";
 
-// Chart colors — resolved from CSS variables for ECharts canvas
-export const getChartColors = () => ({
-  success: resolveColor("--success"),
-  error: resolveColor("--error"),
-  info: resolveColor("--info"),
-  warning: resolveColor("--warning")
+// Chart colours, resolved from the tokens for the canvas. `success` / `error` are statuses
+// (their series colour); `info` / `warning` name the counts and durations the mini charts
+// draw, which are series, not verdicts, so they take the categorical set. `_mode` is read by
+// nothing: it is an argument so a caller's memo is built again when the mode flips.
+export const getChartColors = (_mode: ResolvedTheme) => ({
+  success: resolveColor("--status-success-series"),
+  error: resolveColor("--status-error-series"),
+  info: resolveColor("--chart-cat-1"),
+  warning: resolveColor("--chart-cat-4")
 });
 
 // Common axis styling for mini charts
@@ -23,9 +27,9 @@ export const CHART_GRID = {
   left: 5
 } as const;
 
-export const getAxisLabelStyle = () =>
+export const getAxisLabelStyle = (_mode: ResolvedTheme) =>
   ({
     show: true,
-    fontSize: 9,
+    fontSize: 10,
     color: resolveColor("--muted-foreground")
   }) as const;

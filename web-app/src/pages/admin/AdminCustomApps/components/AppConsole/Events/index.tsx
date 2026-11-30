@@ -1,4 +1,4 @@
-import { Radio, Search } from "lucide-react";
+import { BroadcastIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import { useAppEventsDead, useAppEventTypes } from "@/hooks/api/customApps/useAppEvents";
@@ -110,7 +110,7 @@ export const EventsPage = ({
               Dead letters
             </Toggle>
             <div className='relative max-sm:hidden'>
-              <Search className='-translate-y-1/2 absolute top-1/2 left-2 size-3 text-muted-foreground' />
+              <MagnifyingGlassIcon className='-translate-y-1/2 absolute top-1/2 left-2 size-3 text-muted-foreground' />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -132,7 +132,7 @@ export const EventsPage = ({
             isEmpty={() => (view?.rows.length ?? 0) === 0}
             empty={
               <AdminEmptyState
-                icon={Radio}
+                icon={BroadcastIcon}
                 className='m-3'
                 title='No events'
                 description={`${app.name} publishes no events and listens to none in this environment.`}

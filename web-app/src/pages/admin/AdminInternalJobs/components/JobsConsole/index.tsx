@@ -1,8 +1,9 @@
+import { CheckCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { segmentOff, segmentOn, segmentRow } from "@/components/ui/reference/tokens";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useDeleteDead, useRecentFailures, useReenqueueDead } from "@/hooks/api/internalJobs";
@@ -168,20 +169,18 @@ export const JobsConsole = () => {
     >
       <header className='flex flex-wrap items-center justify-between gap-3'>
         <div className='flex items-center gap-3'>
-          <h3 className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+          <h3 className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Jobs
           </h3>
-          <div className='flex items-center gap-1'>
+          <div className={segmentRow}>
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 type='button'
                 onClick={() => setFilter(f.id)}
                 className={cn(
-                  " px-2 py-1 font-medium text-[11px] uppercase tracking-wide transition-colors",
-                  filter === f.id
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  " px-2 py-1 font-semibold text-xs uppercase tracking-eyebrow transition-colors",
+                  filter === f.id ? segmentOn : segmentOff
                 )}
               >
                 {f.label}
@@ -192,12 +191,12 @@ export const JobsConsole = () => {
         </div>
         <div className='flex items-center gap-3'>
           <div className='relative'>
-            <Search className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
+            <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder='Filter by task, workspace, org, worker, error…'
-              className='h-7 w-64 border border-border/60 bg-card pr-2 pl-7 font-mono text-[11px] outline-none placeholder:text-muted-foreground/60 focus:border-border focus:ring-1 focus:ring-ring'
+              className='h-7 w-64 border border-border/60 bg-card pr-2 pl-7 font-mono text-2xs outline-none placeholder:text-muted-foreground/60 focus:border-border focus:ring-1 focus:ring-ring'
               aria-label='Filter jobs'
             />
           </div>
@@ -205,7 +204,7 @@ export const JobsConsole = () => {
             <button
               type='button'
               onClick={toggleAllDead}
-              className='flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground hover:text-foreground'
+              className='flex shrink-0 items-center gap-2 text-2xs text-muted-foreground hover:text-foreground'
             >
               <Checkbox checked={allDeadSelected} aria-label='Select all dead' />
               Select all dead
@@ -224,7 +223,7 @@ export const JobsConsole = () => {
         isEmpty={() => rows.length === 0}
         empty={
           <AdminEmptyState
-            icon={CheckCircle2}
+            icon={CheckCircleIcon}
             title={
               query.trim()
                 ? `No jobs match "${query.trim()}".`
@@ -238,7 +237,7 @@ export const JobsConsole = () => {
       >
         {() => (
           <div className='overflow-hidden border border-border/60 bg-card'>
-            <div className='grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] gap-3 border-border/60 border-b bg-muted/30 px-3 py-2 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+            <div className='grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] gap-3 border-border/60 border-b bg-muted/30 px-3 py-2 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
               <span className='w-4' aria-hidden />
               <span>Type · Status</span>
               <span>Workspace · Org</span>

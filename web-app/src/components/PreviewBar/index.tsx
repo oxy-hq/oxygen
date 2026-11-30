@@ -1,4 +1,4 @@
-import { CircleCheck, ExternalLink, Eye } from "lucide-react";
+import { ArrowSquareOutIcon, CheckCircleIcon, EyeIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { usePreviewPin } from "@/contexts/PreviewPinContext";
 import useCurrentWorkspace from "@/stores/useCurrentWorkspace";
@@ -56,9 +56,9 @@ function PinnedPreviewBar({
       aria-label={`Preview of ${branch}`}
       data-testid='preview-bar'
       data-confirmed={served ? "true" : "false"}
-      className='flex min-h-9 w-full shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-info px-3 py-1 text-info-foreground text-sm'
+      className='flex min-h-9 w-full shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-info px-3 py-1 text-info-foreground text-md'
     >
-      <Eye className='size-4 shrink-0' aria-hidden />
+      <EyeIcon className='size-4 shrink-0' aria-hidden />
       <p className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2'>
         <span className='font-semibold'>Preview · real data, read-only</span>
         <span className='min-w-0 truncate font-mono' data-testid='preview-bar-branch'>
@@ -75,7 +75,7 @@ function PinnedPreviewBar({
             title={`The server confirmed it served this page from revision ${revisionId}`}
             data-testid='preview-bar-confirmed'
           >
-            <CircleCheck className='size-3.5' aria-hidden />
+            <CheckCircleIcon className='size-3.5' aria-hidden />
             Served from this revision
           </span>
         ) : (
@@ -94,7 +94,7 @@ function PinnedPreviewBar({
           className='inline-flex items-center gap-1 underline underline-offset-2 hover:opacity-90'
         >
           What changed
-          <ExternalLink className='size-3.5' aria-hidden />
+          <ArrowSquareOutIcon className='size-3.5' aria-hidden />
         </a>
       )}
       <Button

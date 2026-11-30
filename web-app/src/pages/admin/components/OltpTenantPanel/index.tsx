@@ -1,4 +1,4 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldWarningIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import {
   useAdminOltpStatus,
@@ -59,7 +59,7 @@ const TenantPanel = ({ orgId }: { orgId: string }) => {
   if (isError) {
     return (
       <AdminEmptyState
-        icon={ShieldAlert}
+        icon={ShieldWarningIcon}
         title='Could not read OLTP status'
         description={error instanceof Error ? error.message : undefined}
       />

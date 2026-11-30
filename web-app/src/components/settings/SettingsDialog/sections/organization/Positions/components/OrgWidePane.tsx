@@ -34,7 +34,7 @@ export function OrgWidePane({
         </p>
       </div>
       {orgWide.length === 0 ? (
-        <p className='rounded-md border py-6 text-center text-muted-foreground text-sm'>
+        <p className='rounded-md border py-6 text-center text-muted-foreground text-md'>
           No org-wide positions yet. Create one with the Org-wide scope, like Area manager.
         </p>
       ) : (
@@ -108,10 +108,10 @@ function OrgWideHolders({
 
   return (
     <div
-      className='flex flex-col gap-3 rounded-md border p-3'
+      className='flex flex-col gap-3 rounded-md border bg-card p-3'
       data-testid={`settings-positions-holders-${role.id}`}
     >
-      <p className='font-medium text-sm'>{role.name}</p>
+      <p className='font-medium text-md'>{role.name}</p>
       <AssignmentList
         assignments={assignments}
         columns={["person", "supervisor"]}
@@ -155,7 +155,7 @@ function OrgWideHolders({
           {createAssignment.isPending ? "Adding..." : "Add"}
         </Button>
       </form>
-      {error && <p className='text-destructive text-sm'>{error}</p>}
+      {error && <p className='text-destructive text-md'>{error}</p>}
     </div>
   );
 }

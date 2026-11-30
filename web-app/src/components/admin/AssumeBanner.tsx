@@ -1,4 +1,4 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldWarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useEndAssume } from "@/hooks/api/adminAssume";
 import { useActingSession } from "@/hooks/api/adminAssume/useActingSession";
@@ -46,11 +46,11 @@ export function AssumeBanner() {
   return (
     <div
       data-testid='assume-banner'
-      className='fixed inset-x-0 top-0 z-50 flex h-8 items-center gap-2 border-amber-500/40 border-b bg-amber-500/15 px-3 text-amber-900 dark:text-amber-200'
+      className='fixed inset-x-0 top-0 z-50 flex h-8 items-center gap-2 border-status-warning-line border-b bg-status-warning-bg px-3 text-foreground'
     >
-      <ShieldAlert className='size-4 shrink-0' />
+      <ShieldWarningIcon className='size-4 shrink-0 text-status-warning' />
       <p className='min-w-0 flex-1 truncate text-xs'>
-        <span className='font-semibold'>You are acting as {what}</span>
+        <span className='font-semibold text-status-warning'>You are acting as {what}</span>
         <span className='opacity-80'>
           {" — "}
           you are {session.actor_email} · {remaining(session.expires_in_seconds)} · “
@@ -60,7 +60,7 @@ export function AssumeBanner() {
       <Button
         size='sm'
         variant='outline'
-        className='h-6 shrink-0 border-amber-600/40 bg-background/60 text-xs'
+        className='h-6 shrink-0 border-status-warning-line bg-background/60 text-xs'
         disabled={end.isPending}
         onClick={() => end.mutate(session.org_id)}
       >

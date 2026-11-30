@@ -1,4 +1,4 @@
-import { ChevronRight, Sparkles, TrendingUp } from "lucide-react";
+import { CaretRightIcon, SparkleIcon, TrendUpIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -41,10 +41,10 @@ export const AnomalyFeed: React.FC<{ runs: NormalizedRun[] }> = ({ runs }) => {
   return (
     <div className='border border-border bg-card'>
       <div className='border-border border-b px-3 py-2'>
-        <h3 className='font-semibold text-sm'>Recent failures &amp; anomalies</h3>
+        <h3 className='font-semibold text-md'>Recent failures &amp; anomalies</h3>
       </div>
       {items.length === 0 ? (
-        <p className='px-3 py-6 text-center text-muted-foreground text-sm'>
+        <p className='px-3 py-6 text-center text-muted-foreground text-md'>
           No failures or anomalies in this window.
         </p>
       ) : (
@@ -60,7 +60,7 @@ export const AnomalyFeed: React.FC<{ runs: NormalizedRun[] }> = ({ runs }) => {
                 {kind === "failure" ? (
                   <StatusBadge status={run.status} iconOnly />
                 ) : (
-                  <TrendingUp
+                  <TrendUpIcon
                     className={cn(
                       "h-3.5 w-3.5 shrink-0",
                       run.anomaly?.severity === "critical" ? "text-destructive" : "text-warning"
@@ -72,7 +72,7 @@ export const AnomalyFeed: React.FC<{ runs: NormalizedRun[] }> = ({ runs }) => {
                 ) : (
                   <JobTypeBadge type={run.jobType} variant='icon' />
                 )}
-                <span className='min-w-0 flex-1 truncate text-sm'>{run.title}</span>
+                <span className='min-w-0 flex-1 truncate text-md'>{run.title}</span>
                 {kind === "failure" && run.errorMessage && (
                   <span className='hidden max-w-xs truncate text-muted-foreground text-xs md:block'>
                     {run.errorMessage}
@@ -93,14 +93,14 @@ export const AnomalyFeed: React.FC<{ runs: NormalizedRun[] }> = ({ runs }) => {
                 <span className='shrink-0 text-muted-foreground text-xs tabular-nums'>
                   {formatRelative(run.startedAt)}
                 </span>
-                <ChevronRight className='h-4 w-4 shrink-0 text-muted-foreground' />
+                <CaretRightIcon className='h-4 w-4 shrink-0 text-muted-foreground' />
               </button>
             </li>
           ))}
         </ul>
       )}
       <div className='flex items-start gap-1.5 border-border border-t px-3 py-2 text-muted-foreground text-xs'>
-        <Sparkles className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+        <SparkleIcon className='mt-0.5 h-3.5 w-3.5 shrink-0' />
         <span>
           Duration anomalies are live (per-job p50 baseline). Cost-spike and row-drop detection ship
           with per-type metrics instrumentation.

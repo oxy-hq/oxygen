@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, HelpCircle } from "lucide-react";
+import { CheckCircleIcon, QuestionIcon, WarningIcon } from "@phosphor-icons/react";
 import type { AirwayDriftReport, AirwayInstalledScope } from "@/services/api/airwayConfig";
 import { DEPLOYMENT_FIELDS } from "./fields";
 
@@ -51,7 +51,7 @@ export function DeploymentStateBanner({
         className='flex items-start gap-2 border border-warning/40 bg-warning/10 p-3'
         data-testid='admin-airway-deployment-banner-drifted'
       >
-        <AlertTriangle className='mt-0.5 size-3.5 shrink-0 text-warning' />
+        <WarningIcon className='mt-0.5 size-3.5 shrink-0 text-warning' />
         <div className='space-y-1 text-xs'>
           <p className='font-medium text-foreground'>
             Saved, but not in force — restart the airway worker to apply
@@ -74,7 +74,7 @@ export function DeploymentStateBanner({
         className='flex items-start gap-2 border border-border/60 bg-muted/30 p-3'
         data-testid='admin-airway-deployment-banner-in-sync'
       >
-        <CheckCircle2 className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
+        <CheckCircleIcon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
         <p className='text-muted-foreground text-xs'>
           {processLabel(scope)} installed exactly what is stored below. Any edit needs a worker
           restart before it applies.
@@ -93,7 +93,7 @@ export function DeploymentStateBanner({
           : "admin-airway-deployment-banner-unobserved"
       }
     >
-      <HelpCircle className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
+      <QuestionIcon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
       <div className='space-y-1 text-xs'>
         <p className='font-medium text-foreground'>
           {invalid ? "Stored values are not installable" : "This process installed no tier"}

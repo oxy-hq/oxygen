@@ -1,4 +1,12 @@
-import { Workflow as AutomationIcon, BookOpen, Bot, Box, Eye, FileCode, Table } from "lucide-react";
+import {
+  BookOpenIcon,
+  CubeIcon,
+  EyeIcon,
+  FileCodeIcon,
+  FlowArrowIcon,
+  RobotIcon,
+  TableIcon
+} from "@phosphor-icons/react";
 
 export const NODE_TYPE_CLASSES: Record<string, string> = {
   agent: "bg-graph-agent-bg border-graph-agent-border text-graph-agent-border",
@@ -32,15 +40,15 @@ export const HANDLE_STYLE_VISIBLE = {
 } as const;
 
 export const ICONS: Record<string, React.ReactNode> = {
-  agent: <Bot className='h-3.5 w-3.5' />,
-  procedure: <AutomationIcon className='h-3.5 w-3.5' />,
-  workflow: <AutomationIcon className='h-3.5 w-3.5' />,
-  automation: <AutomationIcon className='h-3.5 w-3.5' />,
-  topic: <BookOpen className='h-3.5 w-3.5' />,
-  view: <Eye className='h-3.5 w-3.5' />,
-  sql_query: <FileCode className='h-3.5 w-3.5' />,
-  table: <Table className='h-3.5 w-3.5' />,
-  entity: <Box className='h-3.5 w-3.5' />
+  agent: <RobotIcon className='h-3.5 w-3.5' />,
+  procedure: <FlowArrowIcon className='h-3.5 w-3.5' />,
+  workflow: <FlowArrowIcon className='h-3.5 w-3.5' />,
+  automation: <FlowArrowIcon className='h-3.5 w-3.5' />,
+  topic: <BookOpenIcon className='h-3.5 w-3.5' />,
+  view: <EyeIcon className='h-3.5 w-3.5' />,
+  sql_query: <FileCodeIcon className='h-3.5 w-3.5' />,
+  table: <TableIcon className='h-3.5 w-3.5' />,
+  entity: <CubeIcon className='h-3.5 w-3.5' />
 };
 
 export const TYPE_ORDER = [
@@ -93,27 +101,27 @@ export type FocusType =
 
 export const FOCUS_OPTIONS: Array<{ value: FocusType; label: string; icon?: React.ReactNode }> = [
   { value: "auto", label: "All Types" },
-  { value: "agent", label: "Agents", icon: <Bot className='h-4 w-4' /> },
+  { value: "agent", label: "Agents", icon: <RobotIcon className='h-4 w-4' /> },
   {
     value: "automation",
     label: "Automations",
-    icon: <AutomationIcon className='h-4 w-4' />
+    icon: <FlowArrowIcon className='h-4 w-4' />
   },
   {
     value: "procedure",
     label: "Automations (.procedure.yml)",
-    icon: <AutomationIcon className='h-4 w-4' />
+    icon: <FlowArrowIcon className='h-4 w-4' />
   },
   {
     value: "workflow",
     label: "Automations (.automation.yml)",
-    icon: <AutomationIcon className='h-4 w-4' />
+    icon: <FlowArrowIcon className='h-4 w-4' />
   },
-  { value: "topic", label: "Topics", icon: <BookOpen className='h-4 w-4' /> },
-  { value: "view", label: "Views", icon: <Eye className='h-4 w-4' /> },
-  { value: "sql_query", label: "SQL Queries", icon: <FileCode className='h-4 w-4' /> },
-  { value: "table", label: "Tables", icon: <Table className='h-4 w-4' /> },
-  { value: "entity", label: "Entities", icon: <Box className='h-4 w-4' /> }
+  { value: "topic", label: "Topics", icon: <BookOpenIcon className='h-4 w-4' /> },
+  { value: "view", label: "Views", icon: <EyeIcon className='h-4 w-4' /> },
+  { value: "sql_query", label: "SQL Queries", icon: <FileCodeIcon className='h-4 w-4' /> },
+  { value: "table", label: "Tables", icon: <TableIcon className='h-4 w-4' /> },
+  { value: "entity", label: "Entities", icon: <CubeIcon className='h-4 w-4' /> }
 ];
 
 export const ROW_HEIGHT = 80;

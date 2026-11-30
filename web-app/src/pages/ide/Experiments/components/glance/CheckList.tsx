@@ -22,7 +22,7 @@ function CheckRow({ check }: { check: CheckItem }) {
       <ToneIcon tone={check.tone} className='mt-0.5 size-4' />
       <div className='min-w-0' data-testid={check.testId}>
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <span className='font-medium text-sm'>{check.title}</span>
+          <span className='font-medium text-md'>{check.title}</span>
           <ToneBadge tone={check.tone}>{check.status}</ToneBadge>
         </div>
         {check.lines.map((line, i) => (

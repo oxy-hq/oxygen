@@ -1,5 +1,6 @@
 import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
+import useTheme from "@/stores/useTheme";
 import { AXIS_STYLE, CHART_GRID, getAxisLabelStyle, getChartColors } from "./constants";
 import type { DurationBucket, TimeBucket } from "./types";
 
@@ -17,6 +18,7 @@ function createTooltipFormatter(
 }
 
 export function useAutomationRunsChartOptions(timeBuckets: TimeBucket[]): EChartsOption {
+  const mode = useTheme((s) => s.theme);
   return useMemo(
     () => ({
       tooltip: {
@@ -28,7 +30,7 @@ export function useAutomationRunsChartOptions(timeBuckets: TimeBucket[]): EChart
         type: "category",
         data: timeBuckets.map((b) => b.time),
         ...AXIS_STYLE,
-        axisLabel: getAxisLabelStyle()
+        axisLabel: getAxisLabelStyle(mode)
       },
       yAxis: {
         type: "value",
@@ -38,16 +40,17 @@ export function useAutomationRunsChartOptions(timeBuckets: TimeBucket[]): EChart
         {
           type: "bar",
           data: timeBuckets.map((b) => b.automationCount),
-          itemStyle: { color: getChartColors().info },
+          itemStyle: { color: getChartColors(mode).info },
           barMaxWidth: 20
         }
       ]
     }),
-    [timeBuckets]
+    [timeBuckets, mode]
   );
 }
 
 export function useAnalyticsRunsChartOptions(timeBuckets: TimeBucket[]): EChartsOption {
+  const mode = useTheme((s) => s.theme);
   return useMemo(
     () => ({
       tooltip: {
@@ -59,7 +62,7 @@ export function useAnalyticsRunsChartOptions(timeBuckets: TimeBucket[]): ECharts
         type: "category",
         data: timeBuckets.map((b) => b.time),
         ...AXIS_STYLE,
-        axisLabel: getAxisLabelStyle()
+        axisLabel: getAxisLabelStyle(mode)
       },
       yAxis: {
         type: "value",
@@ -69,16 +72,17 @@ export function useAnalyticsRunsChartOptions(timeBuckets: TimeBucket[]): ECharts
         {
           type: "bar",
           data: timeBuckets.map((b) => b.analyticsCount),
-          itemStyle: { color: getChartColors().warning },
+          itemStyle: { color: getChartColors(mode).warning },
           barMaxWidth: 20
         }
       ]
     }),
-    [timeBuckets]
+    [timeBuckets, mode]
   );
 }
 
 export function useDurationChartOptions(durationBuckets: DurationBucket[]): EChartsOption {
+  const mode = useTheme((s) => s.theme);
   return useMemo(
     () => ({
       tooltip: {
@@ -90,7 +94,7 @@ export function useDurationChartOptions(durationBuckets: DurationBucket[]): ECha
         type: "category",
         data: durationBuckets.map((b) => b.range),
         ...AXIS_STYLE,
-        axisLabel: { ...getAxisLabelStyle(), rotate: 0 }
+        axisLabel: { ...getAxisLabelStyle(mode), rotate: 0 }
       },
       yAxis: {
         type: "value",
@@ -100,16 +104,17 @@ export function useDurationChartOptions(durationBuckets: DurationBucket[]): ECha
         {
           type: "bar",
           data: durationBuckets.map((b) => b.count),
-          itemStyle: { color: getChartColors().info },
+          itemStyle: { color: getChartColors(mode).info },
           barMaxWidth: 30
         }
       ]
     }),
-    [durationBuckets]
+    [durationBuckets, mode]
   );
 }
 
 export function useTokensChartOptions(timeBuckets: TimeBucket[]): EChartsOption {
+  const mode = useTheme((s) => s.theme);
   return useMemo(
     () => ({
       tooltip: {
@@ -121,7 +126,7 @@ export function useTokensChartOptions(timeBuckets: TimeBucket[]): EChartsOption 
         type: "category",
         data: timeBuckets.map((b) => b.time),
         ...AXIS_STYLE,
-        axisLabel: getAxisLabelStyle()
+        axisLabel: getAxisLabelStyle(mode)
       },
       yAxis: {
         type: "value",
@@ -131,11 +136,11 @@ export function useTokensChartOptions(timeBuckets: TimeBucket[]): EChartsOption 
         {
           type: "bar",
           data: timeBuckets.map((b) => b.tokens),
-          itemStyle: { color: getChartColors().warning },
+          itemStyle: { color: getChartColors(mode).warning },
           barMaxWidth: 20
         }
       ]
     }),
-    [timeBuckets]
+    [timeBuckets, mode]
   );
 }

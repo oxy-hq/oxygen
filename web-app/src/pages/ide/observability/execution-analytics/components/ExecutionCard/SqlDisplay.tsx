@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { useCopyTimeout } from "@/components/automation/output/useCopyTimeout";
 import { Button } from "@/components/ui/shadcn/button";
@@ -49,8 +49,18 @@ export default function SqlDisplay({
     <div className='space-y-2'>
       <div className='flex items-center justify-between'>
         <span className='font-medium text-muted-foreground text-xs'>{label}</span>
-        <Button variant='ghost' size='sm' className='h-6 px-2' onClick={copyToClipboard}>
-          {copied ? <Check className='h-3 w-3' /> : <Copy className='h-3 w-3' />}
+        <Button
+          variant='ghost'
+          size='sm'
+          className='h-6 px-2'
+          onClick={copyToClipboard}
+          aria-label={copied ? "Copied" : "Copy"}
+        >
+          {copied ? (
+            <CheckIcon className='h-3 w-3' aria-hidden />
+          ) : (
+            <CopyIcon className='h-3 w-3' aria-hidden />
+          )}
         </Button>
       </div>
       <SyntaxHighlighter

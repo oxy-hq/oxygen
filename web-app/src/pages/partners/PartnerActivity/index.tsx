@@ -1,6 +1,5 @@
-import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { type ReactNode, useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -123,14 +122,14 @@ export default function PartnerActivity() {
       {isLoading ? (
         <Skeleton className='h-64 w-full' />
       ) : error ? (
-        <p className='text-destructive text-sm'>Failed to load the activity log.</p>
+        <p className='text-destructive text-md'>Failed to load the activity log.</p>
       ) : !events?.length ? (
-        <p className='text-muted-foreground text-sm'>No activity has been recorded yet.</p>
+        <p className='text-muted-foreground text-md'>No activity has been recorded yet.</p>
       ) : (
         <div className='space-y-3'>
           <div className='flex flex-wrap items-center gap-2'>
             <div className='relative'>
-              <Search className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
+              <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
               <Input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
@@ -168,7 +167,7 @@ export default function PartnerActivity() {
                 onClick={clearAll}
                 data-testid='partner-activity-clear'
               >
-                <X className='size-3.5' />
+                <XIcon className='size-3.5' />
                 Clear
               </Button>
             )}
@@ -196,7 +195,7 @@ export default function PartnerActivity() {
                 <TableRow>
                   <TableCell
                     colSpan={6}
-                    className='py-10 text-center text-muted-foreground text-sm'
+                    className='py-10 text-center text-muted-foreground text-md'
                   >
                     No events match these filters.
                   </TableCell>
@@ -212,6 +211,14 @@ export default function PartnerActivity() {
   );
 }
 
+/** The client's name, for the hover of a cell too narrow to show all of it. */
+const clientOf = (e: PartnerAuditEvent, clientName: Map<string, string>) =>
+  e.org_id ? clientName.get(e.org_id) : undefined;
+
+/** When, Did what and Outcome are short and fixed (`w-px`: as wide as their words). Who,
+ *  Client and Target are free text and share the rest, each cut with an ellipsis that says
+ *  the whole of it on hover, so one long client name cannot squeeze the other two. Below
+ *  8rem each, the table scrolls sideways in its container instead. */
 function EventRow({
   event: e,
   clientName
@@ -221,26 +228,29 @@ function EventRow({
 }) {
   return (
     <TableRow className='border-border-subtle'>
-      <TableCell className='whitespace-nowrap text-muted-foreground text-xs'>
+      <TableCell className='w-px whitespace-nowrap text-muted-foreground text-xs'>
         {/* Relative time is what you scan; the exact stamp is what you cite. */}
         <Tooltip>
           <TooltipTrigger asChild>
             <span>{timeAgo(e.created_at)}</span>
           </TooltipTrigger>
-          <TooltipContent className={DESIGN_REFERENCE}>
-            {new Date(e.created_at).toLocaleString()}
-          </TooltipContent>
+          <TooltipContent>{new Date(e.created_at).toLocaleString()}</TooltipContent>
         </Tooltip>
       </TableCell>
-      <TableCell className='max-w-0 truncate text-sm'>{e.actor_email}</TableCell>
-      <TableCell className='whitespace-nowrap font-mono text-xs'>{e.action}</TableCell>
-      <TableCell className='text-sm'>
+      <TableCell className='min-w-32 max-w-0 truncate text-md' title={e.actor_email}>
+        {e.actor_email}
+      </TableCell>
+      <TableCell className='w-px whitespace-nowrap font-mono text-xs'>{e.action}</TableCell>
+      <TableCell className='min-w-32 max-w-0 truncate text-md' title={clientOf(e, clientName)}>
         {e.org_id ? (clientName.get(e.org_id) ?? <ShortId id={e.org_id} />) : "—"}
       </TableCell>
-      <TableCell className='max-w-0 truncate text-muted-foreground text-sm'>
+      <TableCell
+        className='min-w-32 max-w-0 truncate text-muted-foreground text-md'
+        title={e.target_label || undefined}
+      >
         {e.target_label || "—"}
       </TableCell>
-      <TableCell>
+      <TableCell className='w-px'>
         <Badge
           variant={e.outcome === "success" ? "secondary" : "destructive"}
           className='font-normal'
@@ -259,7 +269,7 @@ function ShortId({ id }: { id: string }) {
       <TooltipTrigger asChild>
         <span className='text-muted-foreground'>{id.slice(0, 8)}</span>
       </TooltipTrigger>
-      <TooltipContent className={DESIGN_REFERENCE}>{id}</TooltipContent>
+      <TooltipContent>{id}</TooltipContent>
     </Tooltip>
   );
 }
@@ -284,7 +294,7 @@ function Facet({
       <SelectTrigger className='h-8 w-40 text-xs' data-testid={`partner-activity-facet-${id}`}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent className={DESIGN_REFERENCE}>
+      <SelectContent>
         <SelectItem value={ALL} data-testid={`partner-activity-facet-${id}-all`}>
           {placeholder}
         </SelectItem>
@@ -316,7 +326,7 @@ function SortTh({
   const active = sort.key === sortKey;
   return (
     <TableHead
-      className={cn("p-0 font-medium text-[10px] text-muted-foreground uppercase tracking-wider")}
+      className={cn("p-0 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow")}
     >
       <button
         type='button'
@@ -330,7 +340,11 @@ function SortTh({
       >
         {children}
         {active &&
-          (sort.dir === "desc" ? <ArrowDown className='size-3' /> : <ArrowUp className='size-3' />)}
+          (sort.dir === "desc" ? (
+            <ArrowDownIcon className='size-3' />
+          ) : (
+            <ArrowUpIcon className='size-3' />
+          ))}
       </button>
     </TableHead>
   );

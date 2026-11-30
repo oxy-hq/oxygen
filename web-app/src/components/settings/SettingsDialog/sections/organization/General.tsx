@@ -104,7 +104,7 @@ export default function GeneralSection({ org, onClose }: GeneralSectionProps) {
                 setSlugError("");
               }}
             />
-            {slugError && <p className='text-destructive text-sm'>{slugError}</p>}
+            {slugError && <p className='text-destructive text-md'>{slugError}</p>}
           </div>
           <Button onClick={handleSave} disabled={!hasChanges || updateOrg.isPending}>
             {updateOrg.isPending ? "Saving…" : "Save"}
@@ -114,9 +114,9 @@ export default function GeneralSection({ org, onClose }: GeneralSectionProps) {
         <PartnerPublishConsent orgId={org.id} />
 
         <CanOrgOwner>
-          <div className='space-y-4 rounded-lg border border-destructive/50 p-4'>
+          <div className='space-y-4 rounded-lg border border-destructive/50 bg-card p-4'>
             <h3 className='font-medium text-destructive'>Danger zone</h3>
-            <p className='text-muted-foreground text-sm'>
+            <p className='text-muted-foreground text-md'>
               Deleting this organization will permanently remove all workspaces, members, and data.
             </p>
             <Button variant='destructive' onClick={() => setDeleteOpen(true)}>

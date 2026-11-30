@@ -1,4 +1,10 @@
-import { CalendarClock, Coins, Database, Repeat, TrendingUp } from "lucide-react";
+import {
+  CalendarDotsIcon,
+  CoinsIcon,
+  DatabaseIcon,
+  RepeatIcon,
+  TrendUpIcon
+} from "@phosphor-icons/react";
 import type { CostBucket, OrgCost } from "@/services/api/adminObservability";
 import { AdminSectionLabel } from "../../components/AdminSectionLabel";
 import { AdminTrendBars } from "../../components/AdminTrendBars";
@@ -35,11 +41,11 @@ export const CostPanel = ({ cost }: { cost: OrgCost }) => {
         <div className='space-y-4 border border-border/60 bg-card p-4 lg:col-span-2'>
           <div className='flex flex-wrap items-end justify-between gap-4'>
             <div>
-              <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+              <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
                 Priced spend
               </span>
               <div
-                className='font-semibold text-2xl tabular-nums tracking-tight'
+                className='font-semibold text-xl tabular-nums tracking-tight'
                 data-testid='admin-observability-cost-total'
               >
                 {usd(total.cost_usd)}
@@ -48,26 +54,26 @@ export const CostPanel = ({ cost }: { cost: OrgCost }) => {
             <div className='flex flex-wrap gap-5 text-right'>
               {versus != null ? (
                 <Figure
-                  icon={TrendingUp}
+                  icon={TrendUpIcon}
                   label='vs prior'
                   value={versusShort(versus)}
                   hint={`Priced spend over the ${cost.window_days} days before: ${usd(cost.prior_cost_usd)}`}
                 />
               ) : null}
               <Figure
-                icon={CalendarClock}
+                icon={CalendarDotsIcon}
                 label='Run-rate / mo'
                 value={usd(derived.monthly_run_rate_usd)}
               />
-              <Figure icon={Coins} label='$ / run' value={usd(derived.cost_per_run_usd)} />
+              <Figure icon={CoinsIcon} label='$ / run' value={usd(derived.cost_per_run_usd)} />
               <Figure
-                icon={Repeat}
+                icon={RepeatIcon}
                 label='Unattended'
                 value={pct(derived.unattended_share)}
                 hint='Share of priced cost from runs a schedule started'
               />
               <Figure
-                icon={Database}
+                icon={DatabaseIcon}
                 label='Cache hit'
                 value={pct(derived.cache_hit_share)}
                 hint='Share of input tokens served from cache'
@@ -103,7 +109,7 @@ export const CostPanel = ({ cost }: { cost: OrgCost }) => {
             // excludes these runs, and an operator comparing windows needs to
             // know when part of one could not be priced.
             <p
-              className='text-[10px] text-muted-foreground'
+              className='text-3xs text-muted-foreground'
               data-testid='admin-observability-cost-unpriced'
             >
               {total.unpriced_runs.toLocaleString()} run
@@ -175,11 +181,11 @@ const Figure = ({
   hint?: string;
 }) => (
   <div title={hint}>
-    <span className='flex items-center justify-end gap-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.12em]'>
+    <span className='flex items-center justify-end gap-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       <Icon className='size-3' />
       {label}
     </span>
-    <span className='font-medium text-sm tabular-nums'>{value}</span>
+    <span className='font-medium text-md tabular-nums'>{value}</span>
   </div>
 );
 

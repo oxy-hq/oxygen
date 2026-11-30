@@ -1,4 +1,5 @@
 import type { EChartsOption } from "echarts";
+import { resolveColor, resolveColorWithAlpha } from "@/components/Echarts/resolveColor";
 import type { SimulationFit, SimulationPeriod } from "@/types/simulation";
 
 /**
@@ -8,11 +9,15 @@ import type { SimulationFit, SimulationPeriod } from "@/types/simulation";
  * part — are testable without rendering anything.
  */
 
-/** Semantic colours. Emerald is reserved for workflow-node success, so it is
- *  deliberately absent here even though "converged" is the good outcome. */
-const TRUTH = "#94a3b8";
-const ESTIMATE = "#3b82f6";
-const BAND = "rgba(59, 130, 246, 0.15)";
+/** Semantic colours, read from the design system's chart roles when the options
+ *  are built: ECharts draws on a canvas and cannot read a CSS variable. The
+ *  estimate is the series; the truth is the reference it is judged against, in
+ *  the categorical set's neutral grey. Emerald is reserved for workflow-node
+ *  success, so it is deliberately absent here even though "converged" is the
+ *  good outcome. */
+const truthColor = () => resolveColor("--chart-cat-8");
+const estimateColor = () => resolveColor("--chart-cat-1");
+const bandColor = () => resolveColorWithAlpha("--chart-cat-1", 0.15);
 
 const AXIS_FONT = 10;
 
@@ -34,7 +39,7 @@ function panelGrid() {
  * save) sits top-right by default, so a centred legend — the echarts default —
  * lands under those icons in a panel this narrow.
  */
-function panelLegend(data: string[], isDark: boolean) {
+function panelLegend(data: string[]) {
   return {
     data,
     top: 0,
@@ -42,7 +47,7 @@ function panelLegend(data: string[], isDark: boolean) {
     itemGap: 12,
     itemWidth: 14,
     itemHeight: 8,
-    textStyle: { color: isDark ? "#cbd5e1" : "#334155", fontSize: AXIS_FONT }
+    textStyle: { color: resolveColor("--muted-foreground"), fontSize: AXIS_FONT }
   };
 }
 
@@ -79,7 +84,9 @@ function compactAxisLabel(value: number): string {
  * rendering: the model declined, it did not estimate zero. Plotting refusals as
  * zeros would draw a collapse that never happened.
  */
-export function convergenceOptions(fits: SimulationFit[], isDark: boolean): EChartsOption {
+// `_isDark` is read by nothing here: the colours come from the live tokens. It stays so a
+// theme change is an argument change the caller re-renders on.
+export function convergenceOptions(fits: SimulationFit[], _isDark: boolean): EChartsOption {
   const periods = fits.map((f) => f.period);
   const estimate = fits.map((f) => f.coefficient);
   const truth = fits.map((f) => f.true_local_slope);
@@ -93,7 +100,7 @@ export function convergenceOptions(fits: SimulationFit[], isDark: boolean): ECha
   return {
     grid: panelGrid(),
     tooltip: { trigger: "axis" },
-    legend: panelLegend(["β̂", "β true"], isDark),
+    legend: panelLegend(["β̂", "β true"]),
     xAxis: periodAxis(periods),
     yAxis: {
       type: "value",
@@ -117,7 +124,7 @@ export function convergenceOptions(fits: SimulationFit[], isDark: boolean): ECha
         data: width,
         stack: "ci",
         lineStyle: { opacity: 0 },
-        areaStyle: { color: BAND },
+        areaStyle: { color: bandColor() },
         showSymbol: false,
         silent: true,
         tooltip: { show: false }
@@ -130,16 +137,16 @@ export function convergenceOptions(fits: SimulationFit[], isDark: boolean): ECha
         // Small, but drawn: a period whose neighbours were both refused is a
         // lone point with no line to hang on, so symbols cannot be dropped.
         symbolSize: 4,
-        lineStyle: { color: ESTIMATE, width: 2 },
-        itemStyle: { color: ESTIMATE }
+        lineStyle: { color: estimateColor(), width: 2 },
+        itemStyle: { color: estimateColor() }
       },
       {
         name: "β true",
         type: "line",
         data: truth,
         showSymbol: false,
-        lineStyle: { color: TRUTH, width: 2, type: "dashed" },
-        itemStyle: { color: TRUTH }
+        lineStyle: { color: truthColor(), width: 2, type: "dashed" },
+        itemStyle: { color: truthColor() }
       }
     ]
   };
@@ -155,16 +162,13 @@ export function convergenceOptions(fits: SimulationFit[], isDark: boolean): ECha
  */
 export function profitRaceOptions(
   series: { label: string; periods: SimulationPeriod[] }[],
-  isDark: boolean
+  _isDark: boolean
 ): EChartsOption {
   const longest = series.reduce((n, s) => Math.max(n, s.periods.length), 0);
   return {
     grid: panelGrid(),
     tooltip: { trigger: "axis" },
-    legend: panelLegend(
-      series.map((s) => s.label),
-      isDark
-    ),
+    legend: panelLegend(series.map((s) => s.label)),
     xAxis: periodAxis(Array.from({ length: longest }, (_, i) => i + 1)),
     // No axis name here either — "cumulative profit" is the section subtitle,
     // and as a y-axis name it printed above the tick labels where it read as a

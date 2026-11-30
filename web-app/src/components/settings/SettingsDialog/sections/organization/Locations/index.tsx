@@ -1,4 +1,4 @@
-import { Loader2, MapPin, Plus } from "lucide-react";
+import { CircleNotchIcon, MapPinIcon, PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import TableWrapper from "@/components/settings/components/TableWrapper";
 import { Button } from "@/components/ui/shadcn/button";
@@ -49,26 +49,26 @@ export default function LocationsSection({ org, viewerRole }: LocationsSectionPr
           onClick={() => setCreating(true)}
           data-testid='settings-locations-new'
         >
-          <Plus className='size-4' aria-hidden='true' />
+          <PlusIcon className='size-4' aria-hidden='true' />
           New location
         </Button>
       </SectionActions>
 
       {locations.data && (
-        <p className='text-muted-foreground text-sm'>{locationSummary(locations.data)}</p>
+        <p className='text-muted-foreground text-md'>{locationSummary(locations.data)}</p>
       )}
 
       {locations.isPending ? (
         <div className='flex min-h-24 items-center justify-center'>
-          <Loader2 className='h-4 w-4 animate-spin text-muted-foreground' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin text-muted-foreground' />
           <span className='sr-only'>Loading locations</span>
         </div>
       ) : locations.isError ? (
-        <p className='py-8 text-center text-destructive text-sm'>Failed to load locations.</p>
+        <p className='py-8 text-center text-destructive text-md'>Failed to load locations.</p>
       ) : all.length === 0 ? (
         <div className='flex flex-col items-center gap-3 rounded-md border py-10 text-center'>
-          <MapPin className='h-8 w-8 text-muted-foreground/30' />
-          <p className='max-w-sm text-muted-foreground text-sm'>
+          <MapPinIcon className='h-8 w-8 text-muted-foreground/30' />
+          <p className='max-w-sm text-muted-foreground text-md'>
             No locations yet. Add the first store, then group stores under regions as you grow.
           </p>
           <Button
@@ -78,7 +78,7 @@ export default function LocationsSection({ org, viewerRole }: LocationsSectionPr
             onClick={() => setCreating(true)}
             data-testid='settings-locations-new-empty'
           >
-            <Plus className='h-4 w-4' />
+            <PlusIcon className='h-4 w-4' />
             New location
           </Button>
         </div>

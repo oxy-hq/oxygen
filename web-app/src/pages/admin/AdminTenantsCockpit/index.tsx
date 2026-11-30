@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { CaretLeftIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useAdminPartners } from "@/hooks/api/adminPartners";
@@ -66,9 +66,9 @@ export default function AdminTenantsCockpit() {
       />
 
       {view === "map" ? (
-        <main className='min-h-0 flex-1 overflow-auto'>
+        <div className='min-h-0 flex-1 overflow-auto'>
           <TenantMap onFocus={focus} />
-        </main>
+        </div>
       ) : (
         // A phone has no room for the rail beside the dossier: it shows the rail until a
         // tenant is picked, then the dossier with a way back. Desktop keeps both side by side.
@@ -90,7 +90,7 @@ export default function AdminTenantsCockpit() {
             />
           </aside>
 
-          <main className={cn("min-w-0 flex-1 overflow-auto", !id && "max-md:hidden")}>
+          <div className={cn("min-w-0 flex-1 overflow-auto", !id && "max-md:hidden")}>
             {id && (
               <div className='border-b bg-background px-2 py-1 md:hidden'>
                 <Button
@@ -100,13 +100,13 @@ export default function AdminTenantsCockpit() {
                   onClick={backToList}
                   data-testid='admin-tenants-back-to-list'
                 >
-                  <ChevronLeft className='size-3.5' aria-hidden />
+                  <CaretLeftIcon className='size-3.5' aria-hidden />
                   All {SWITCHER_LABEL[type]}
                 </Button>
               </div>
             )}
             <DetailStage type={type} id={id} onClose={() => setId(null)} />
-          </main>
+          </div>
         </div>
       )}
     </div>

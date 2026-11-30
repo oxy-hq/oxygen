@@ -10,10 +10,10 @@ export const HANDLE_STYLE = { opacity: 0, pointerEvents: "none" as const };
 // ── Edge helpers ──────────────────────────────────────────────────────────────
 
 function statusEdgeColor(status?: FieldDiffStatus | "dashed"): string {
-  if (status === "modified") return "rgb(245 158 11 / 0.7)";
-  if (status === "removed") return "rgb(239 68 68 / 0.7)";
-  if (status === "added") return "rgb(16 185 129 / 0.7)";
-  return "rgb(113 113 122 / 0.4)";
+  if (status === "modified") return "var(--status-warning-series)";
+  if (status === "removed") return "var(--status-error-series)";
+  if (status === "added") return "var(--status-success-series)";
+  return "var(--border-strong)";
 }
 
 export function makeEdge(
@@ -28,7 +28,7 @@ export function makeEdge(
     straight?: boolean;
   } = {}
 ): RFEdge {
-  const color = opts.dashed ? "rgb(113 113 122 / 0.4)" : statusEdgeColor(opts.status);
+  const color = opts.dashed ? "var(--border-strong)" : statusEdgeColor(opts.status);
   return {
     id,
     source,

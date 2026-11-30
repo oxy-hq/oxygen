@@ -1,4 +1,4 @@
-import { ExternalLink, Trash2 } from "lucide-react";
+import { ArrowSquareOutIcon, TrashIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
@@ -48,7 +48,7 @@ export const DomainRow = ({
           <Button
             size='sm'
             variant='outline'
-            className='h-6 px-2 text-[11px]'
+            className='h-6 px-2 text-2xs'
             disabled={verifying}
             onClick={onVerify}
             data-testid={`admin-app-domain-verify-${domain.id}`}
@@ -59,11 +59,11 @@ export const DomainRow = ({
         <Button
           variant='ghost'
           size='sm'
-          className='h-6 gap-1 px-1.5 text-[11px] text-muted-foreground'
+          className='h-6 gap-1 px-1.5 text-2xs text-muted-foreground'
           onClick={onRemove}
           data-testid={`admin-app-domain-remove-${domain.id}`}
         >
-          <Trash2 className='size-3' />
+          <TrashIcon className='size-3' />
           Remove
         </Button>
       </div>
@@ -77,7 +77,7 @@ export const DomainRow = ({
           data-testid={`admin-app-domain-link-${domain.id}`}
         >
           {domain.url}
-          <ExternalLink className='size-3' />
+          <ArrowSquareOutIcon className='size-3' />
         </a>
       ) : (
         <>

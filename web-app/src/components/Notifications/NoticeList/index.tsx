@@ -1,4 +1,4 @@
-import { Checks } from "@phosphor-icons/react";
+import { ChecksIcon } from "@phosphor-icons/react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PushPrompt } from "@/components/Notifications/PushPrompt";
@@ -142,7 +142,7 @@ export function NoticeList({ open = true, onFollow }: { open?: boolean; onFollow
           // The segments' hover fill, with room either side of the label.
           className={cn(btnText, "-mr-[3px] px-2 enabled:hover:bg-row-hover")}
         >
-          <Checks aria-hidden className={iconInline} />
+          <ChecksIcon aria-hidden className={iconInline} />
           Mark all read
         </button>
       </div>

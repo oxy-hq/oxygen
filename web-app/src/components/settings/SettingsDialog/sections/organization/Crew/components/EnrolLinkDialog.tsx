@@ -1,4 +1,4 @@
-import { Copy } from "lucide-react";
+import { CopyIcon } from "@phosphor-icons/react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -74,7 +74,7 @@ export function EnrolLinkDialog({
             onClick={copyLink}
             data-testid='settings-crew-enrol-link-copy'
           >
-            <Copy className='h-4 w-4' />
+            <CopyIcon className='h-4 w-4' />
             Copy link
           </Button>
         </div>

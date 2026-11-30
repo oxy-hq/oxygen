@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import { type ReactNode, useMemo } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -45,7 +45,7 @@ function Band({
 }) {
   return (
     <div
-      className='flex items-baseline gap-4 border-b bg-muted/40 px-4 py-3 text-sm'
+      className='flex items-baseline gap-4 border-b bg-muted/40 px-4 py-3 text-md'
       data-testid={testId}
     >
       <span className='t-label w-16 shrink-0 text-muted-foreground'>{label}</span>
@@ -263,8 +263,8 @@ export default function MonitorsTab() {
 
   if (error) {
     return (
-      <div className='flex items-start gap-2 p-4 text-destructive text-sm'>
-        <CircleAlert className='mt-0.5 size-4 shrink-0' aria-hidden />
+      <div className='flex items-start gap-2 p-4 text-destructive text-md'>
+        <WarningCircleIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
         <p>{error instanceof Error ? error.message : "Failed to load monitor config."}</p>
       </div>
     );
@@ -272,7 +272,7 @@ export default function MonitorsTab() {
 
   if (monitors.length === 0) {
     return (
-      <div className='space-y-1 p-4 text-sm'>
+      <div className='space-y-1 p-4 text-md'>
         <p className='font-medium'>No monitors configured.</p>
         <p className='text-muted-foreground'>
           Drop a <code className={inlineCode}>.monitor.yml</code> at the workspace root to start.

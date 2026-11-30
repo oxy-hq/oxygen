@@ -7,7 +7,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn
 import { useStartAirwayRun } from "@/hooks/api/airway/useAirway";
 import type { EltTableSummary, RunEventEntry } from "@/services/api/coordinator";
 import { AgentEventLog } from "../AgentEventLog";
-import { TimeAxis } from "../TimeAxis";
 import { buildEltModel, type EltTableNode } from "./model";
 import { PipelineHeader } from "./PipelineHeader";
 import { EltTableInspector } from "./TableInspector";
@@ -46,6 +45,7 @@ export const EltBody: React.FC<{
   pipelineRef?: string | null;
 }> = ({ tables, events, pipelineName, sourceKind, destinationLabel, runError, pipelineRef }) => {
   const startRun = useStartAirwayRun();
+  // No time axis: bars sit on the wall clock when events carry `created_at`, else in seq order.
   const model = useMemo(
     () =>
       buildEltModel(tables, events, {
@@ -124,20 +124,12 @@ export const EltBody: React.FC<{
 
       <TabsContent value='graph' className='mt-0'>
         {model.tables.length === 0 ? (
-          <div className='px-4 py-10 text-center text-muted-foreground text-sm'>
+          <div className='px-4 py-10 text-center text-muted-foreground text-md'>
             No tables captured for this airway run yet.
           </div>
         ) : (
           <div className='flex flex-col gap-4 p-3 lg:flex-row'>
             <div className='flex min-w-0 flex-1 flex-col gap-2'>
-              {/* Shared time axis above the bars — same widget the
-                  automation Graph view uses, just with column-width slots
-                  tuned to the ELT card layout (no fixed left/right
-                  gutters here, so a tiny left pad matches the bar's
-                  `ml-5` and the right slot is zero). */}
-              {model.window && (
-                <TimeAxis spanMs={model.window.spanMs} leftSlot='w-5' rightSlot='w-0' />
-              )}
               {model.tables.map((table) => (
                 <EltTableRow
                   key={table.name}

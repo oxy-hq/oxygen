@@ -6,7 +6,7 @@
  * this is a fixed three-segment bar rather than a node graph.
  */
 
-import { Check, Loader2 } from "lucide-react";
+import { CheckIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 
 import { cn } from "@/libs/shadcn/utils";
@@ -20,8 +20,8 @@ const PHASES: { key: keyof AirwayRunView["phase"]; label: string }[] = [
 
 const dotClass: Record<PhaseState, string> = {
   pending: "border-border bg-background text-muted-foreground",
-  active: "border-primary bg-primary/10 text-primary",
-  done: "border-primary bg-primary text-primary-foreground"
+  active: "border-status-info-line bg-status-info-bg text-status-info",
+  done: "border-status-success-line bg-status-success-bg text-status-success"
 };
 
 const PhaseDot: React.FC<{ state: PhaseState }> = ({ state }) => (
@@ -29,9 +29,9 @@ const PhaseDot: React.FC<{ state: PhaseState }> = ({ state }) => (
     className={cn("flex h-6 w-6 items-center justify-center rounded-full border", dotClass[state])}
   >
     {state === "done" ? (
-      <Check className='h-3.5 w-3.5' />
+      <CheckIcon className='h-3.5 w-3.5' />
     ) : state === "active" ? (
-      <Loader2 className='h-3.5 w-3.5 animate-spin' />
+      <CircleNotchIcon className='h-3.5 w-3.5 animate-spin' />
     ) : null}
   </span>
 );
@@ -51,7 +51,7 @@ const PhaseBar: React.FC<Props> = ({ phase, loadId }) => (
             <PhaseDot state={state} />
             <span
               className={cn(
-                "text-sm",
+                "text-md",
                 state === "pending" ? "text-muted-foreground" : "font-medium text-foreground"
               )}
             >
@@ -59,7 +59,12 @@ const PhaseBar: React.FC<Props> = ({ phase, loadId }) => (
             </span>
           </div>
           {i < PHASES.length - 1 && (
-            <span className={cn("h-px w-8", state === "done" ? "bg-primary" : "bg-border")} />
+            <span
+              className={cn(
+                "h-px w-8",
+                state === "done" ? "bg-status-success-series" : "bg-border"
+              )}
+            />
           )}
         </div>
       );

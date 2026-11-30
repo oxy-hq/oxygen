@@ -1,4 +1,4 @@
-import { Workflow } from "lucide-react";
+import { FlowArrowIcon } from "@phosphor-icons/react";
 import { useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAppFunctions } from "@/hooks/api/customApps/useAppFunctions";
@@ -35,7 +35,7 @@ const DataFlowLink = ({ appId, orgId }: { appId: string; orgId: string }) => {
       className='flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground'
       data-testid='admin-app-map-data-flow-link'
     >
-      <Workflow className='size-3' /> Data flow
+      <FlowArrowIcon className='size-3' /> Data flow
     </Link>
   );
 };

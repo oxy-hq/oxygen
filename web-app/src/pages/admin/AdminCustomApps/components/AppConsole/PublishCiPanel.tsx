@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { usePublishTokens } from "@/hooks/api/publishTokens/usePublishTokens";
 import ROUTES from "@/libs/utils/routes";
@@ -85,7 +85,7 @@ export const PublishCiPanel = ({ app }: { app: CustomApp }) => {
           data-testid='apps-console-ci-gates'
         >
           <summary className='flex cursor-pointer list-none items-center gap-1.5 text-muted-foreground text-xs hover:text-foreground'>
-            <ChevronRight className='size-3 transition-transform group-open:rotate-90' />
+            <CaretRightIcon className='size-3 transition-transform group-open:rotate-90' />
             Production refuses a build that fails{" "}
             <span className='font-medium text-foreground tabular-nums'>{gates.length}</span> checks
           </summary>

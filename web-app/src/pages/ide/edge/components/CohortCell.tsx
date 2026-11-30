@@ -1,4 +1,4 @@
-import { Check, Loader2, Pencil, X } from "lucide-react";
+import { CheckIcon, CircleNotchIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -99,9 +99,9 @@ const CohortCell: React.FC<{
           aria-label='Save cohort'
         >
           {mut.isPending ? (
-            <Loader2 className='h-3 w-3 animate-spin' />
+            <CircleNotchIcon className='h-3 w-3 animate-spin' />
           ) : (
-            <Check className='h-3 w-3' />
+            <CheckIcon className='h-3 w-3' />
           )}
         </Button>
         <Button
@@ -112,7 +112,7 @@ const CohortCell: React.FC<{
           disabled={mut.isPending}
           aria-label='Cancel cohort edit'
         >
-          <X className='h-3 w-3' />
+          <XIcon className='h-3 w-3' />
         </Button>
       </div>
     );
@@ -130,7 +130,7 @@ const CohortCell: React.FC<{
       data-testid={`cohort-cell-${boxId}`}
     >
       <span>{cohort}</span>
-      <Pencil className='h-3 w-3 opacity-0 group-hover:opacity-60' />
+      <PencilSimpleIcon className='h-3 w-3 opacity-0 group-hover:opacity-60' />
     </button>
   );
 };

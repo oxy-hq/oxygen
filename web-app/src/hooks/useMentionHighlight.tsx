@@ -15,7 +15,7 @@ export function useMentionHighlight(
       const mentionName = part.startsWith("@") ? part.slice(1) : null;
       if (mentionName && mentions.has(mentionName)) {
         return (
-          <span key={i} className='text-vis-orange'>
+          <span key={i} className='text-link'>
             {part}
           </span>
         );

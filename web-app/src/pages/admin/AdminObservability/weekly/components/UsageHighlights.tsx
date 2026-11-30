@@ -80,7 +80,7 @@ function HighlightGroup({
 }) {
   return (
     <section className='space-y-2' data-testid={`admin-usage-report-highlights-${id}`}>
-      <h3 className='flex items-center gap-2 font-semibold text-sm'>
+      <h3 className='flex items-center gap-2 font-semibold text-md'>
         <span className={cn("size-2 shrink-0 rounded-full", ADMIN_TONE[tone].dot)} aria-hidden />
         {title}
       </h3>

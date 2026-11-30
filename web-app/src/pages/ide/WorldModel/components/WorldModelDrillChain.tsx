@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { CandidateKind, DrillCandidate, DrillLevel, StopReason } from "@/types/metricTree";
 import { InfoTip, MetaBadge } from "../../components/semanticGraph";
@@ -65,7 +65,7 @@ export function DrillChain({
 
   return (
     <div className='flex flex-col gap-2'>
-      <p className='font-mono text-[10px] leading-relaxed'>
+      <p className='font-mono text-3xs leading-relaxed'>
         <span className='text-muted-foreground'>Gap of </span>
         <span className='text-foreground'>{formatCompact(rootGap)}</span>
         <span className='text-info'> {formatDelta(rootUpside)} addressable</span>
@@ -142,16 +142,14 @@ function FollowedSplitRow({
         </span>
         <span className='flex shrink-0 items-baseline gap-1.5'>
           <span className='text-info'>{formatDelta(gap)}</span>
-          {rootPct && (
-            <span className='text-[9.5px] text-muted-foreground'>{rootPct} of root gap</span>
-          )}
+          {rootPct && <span className='text-3xs text-muted-foreground'>{rootPct} of root gap</span>}
         </span>
       </div>
       {/* Below the root the local share (of the parent segment's gap) differs from
           the cascaded root share; show it so the reader sees the cascade multiply.
           At depth 0 the parent IS the root, so the two coincide — omit it. */}
       {depth > 0 && localPct && (
-        <div className='font-mono text-[9.5px] text-muted-foreground'>
+        <div className='font-mono text-3xs text-muted-foreground'>
           {localPct} of the split above
         </div>
       )}
@@ -182,7 +180,7 @@ function StopRow({
 
   return (
     <div className='flex flex-col gap-0.5 border-border border-l pl-2' style={indentStyle(depth)}>
-      <div className='font-mono text-[9.5px] text-muted-foreground'>
+      <div className='font-mono text-3xs text-muted-foreground'>
         {level.stop_reason ? STOP_REASON_COPY[level.stop_reason] : "the chain ends here"}
       </div>
       {considered.length > 0 && (
@@ -217,9 +215,9 @@ function ConsideredSplits({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-testid={testId}
-        className='flex items-center gap-1 text-left font-mono text-[9.5px] text-muted-foreground transition-colors hover:text-foreground'
+        className='flex items-center gap-1 text-left font-mono text-3xs text-muted-foreground transition-colors hover:text-foreground'
       >
-        {open ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+        {open ? <CaretDownIcon size={10} /> : <CaretRightIcon size={10} />}
         {label}
       </button>
       {open && (
@@ -231,7 +229,7 @@ function ConsideredSplits({
                 // Fixed ranked list regenerated per query; label plus rank is stable.
                 // biome-ignore lint/suspicious/noArrayIndexKey: fixed ranked list, not reordered
                 key={`${candidateLabel(c.kind)}-${i}`}
-                className='flex min-w-0 items-center justify-between gap-2 font-mono text-[9.5px]'
+                className='flex min-w-0 items-center justify-between gap-2 font-mono text-3xs'
               >
                 <span className='truncate text-muted-foreground'>{candidateLabel(c.kind)}</span>
                 <span className='shrink-0 text-muted-foreground'>

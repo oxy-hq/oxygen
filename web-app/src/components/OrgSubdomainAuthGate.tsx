@@ -92,7 +92,7 @@ export default function OrgSubdomainAuthGate({ children }: { children: React.Rea
   if (phase === "error") {
     return (
       <div className='flex h-full w-full flex-col items-center justify-center gap-3'>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Couldn't reach the server. Your session is still active.
         </p>
         <Button variant='outline' onClick={() => window.location.reload()}>

@@ -24,9 +24,12 @@ function block(start: string): string {
 describe("touch rules", () => {
   it("raises small fields through Tailwind's tokens and the base layer, and never lowers one", () => {
     const rule = block("@media (pointer: coarse) and (max-width: 767px)");
-    // A class allowlist let text-4xl and text-[20px] shrink to 16px.
+    // A class allowlist let text-2xl and text-[20px] shrink to 16px.
     expect(rule).not.toMatch(/class\*=/);
-    expect(rule).toMatch(/--text-xs: 16px;[\s\S]*--text-sm: 16px;/);
+    // Every step under 16px, `text-md` (the 14px a field is drawn at) included.
+    for (const step of ["3xs", "2xs", "xs", "sm", "md"]) {
+      expect(rule, step).toContain(`--text-${step}: 16px;`);
+    }
     expect(rule).toMatch(/@layer base \{[\s\S]*font-size: max\(1em, 16px\)/);
   });
 

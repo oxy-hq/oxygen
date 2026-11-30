@@ -19,7 +19,7 @@
  * the rest of the session, and "Use suggested" puts it back.
  */
 
-import { CalendarClock, Layers, Loader2 } from "lucide-react";
+import { CalendarDotsIcon, CircleNotchIcon, StackIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -146,7 +146,7 @@ const BackfillAirwayModal: React.FC<{
     <Dialog open={open} onOpenChange={openChange}>
       <DialogTrigger asChild>
         <Button size='sm' variant='outline' aria-label='Backfill this pipeline'>
-          <CalendarClock className='h-4 w-4' />
+          <CalendarDotsIcon className='h-4 w-4' />
           Backfill
         </Button>
       </DialogTrigger>
@@ -168,7 +168,7 @@ const BackfillAirwayModal: React.FC<{
             className='flex-1'
             onClick={() => setMode("single")}
           >
-            <CalendarClock className='h-4 w-4' />
+            <CalendarDotsIcon className='h-4 w-4' />
             Single window
           </Button>
           <Button
@@ -178,7 +178,7 @@ const BackfillAirwayModal: React.FC<{
             className='flex-1'
             onClick={() => setMode("chunked")}
           >
-            <Layers className='h-4 w-4' />
+            <StackIcon className='h-4 w-4' />
             Chunked (resumable)
           </Button>
         </div>
@@ -233,7 +233,7 @@ const BackfillAirwayModal: React.FC<{
                   id='backfill-granularity'
                   value={granularity}
                   onChange={(e) => setGranularity(e.target.value as ChunkGranularity)}
-                  className='h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background'
+                  className='h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-md ring-offset-background'
                 >
                   <option value='month'>Month</option>
                   <option value='week'>Week</option>
@@ -253,11 +253,11 @@ const BackfillAirwayModal: React.FC<{
         <DialogFooter>
           <Button onClick={submit} disabled={!valid || busy} aria-label='Start backfill'>
             {busy ? (
-              <Loader2 className='h-4 w-4 animate-spin' />
+              <CircleNotchIcon className='h-4 w-4 animate-spin' />
             ) : mode === "single" ? (
-              <CalendarClock className='h-4 w-4' />
+              <CalendarDotsIcon className='h-4 w-4' />
             ) : (
-              <Layers className='h-4 w-4' />
+              <StackIcon className='h-4 w-4' />
             )}
             {mode === "single" ? "Start backfill" : "Start chunked backfill"}
           </Button>

@@ -1,4 +1,4 @@
-import { ExternalLink, PanelRight, Trash2 } from "lucide-react";
+import { ArrowSquareOutIcon, SidebarSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -58,7 +58,7 @@ export const EnvironmentRow = ({
           onClick={onDetails}
           data-testid={`admin-app-env-details-${env.name}`}
         >
-          <PanelRight className='size-3' />
+          <SidebarSimpleIcon className='size-3' />
           Details
         </Button>
       )}
@@ -71,7 +71,7 @@ export const EnvironmentRow = ({
             data-testid={`admin-app-env-open-${env.name}`}
           >
             Open
-            <ExternalLink className='size-3' />
+            <ArrowSquareOutIcon className='size-3' />
           </a>
         </Button>
       )}
@@ -83,7 +83,7 @@ export const EnvironmentRow = ({
           onClick={onDelete}
           data-testid={`admin-app-env-delete-${env.name}`}
         >
-          <Trash2 className='size-3' />
+          <TrashIcon className='size-3' />
           {/* The server takes a second DELETE: it answers the teardown still on its
               way, or starts another once that one has failed. */}
           {deletingNow ? "Retry delete" : "Delete"}

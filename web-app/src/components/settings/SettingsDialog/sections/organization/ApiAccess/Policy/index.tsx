@@ -83,7 +83,7 @@ function PolicyForm({ orgId, saved }: { orgId: string; saved: TokenPolicy }) {
 
   return (
     <form onSubmit={handleSubmit} className='flex flex-col gap-4' noValidate>
-      <div className='divide-y rounded-lg border'>
+      <div className='divide-y rounded-lg border bg-card'>
         <Setting
           title='Limit how long a token can last'
           description='New tokens can’t be created with a longer life, and existing ones can’t be extended past it. Off means no limit, so a token may never expire.'
@@ -200,7 +200,7 @@ function Setting({
   return (
     <div className='flex items-start justify-between gap-4 p-4'>
       <div className='flex min-w-0 flex-col gap-1'>
-        <p id={titleId} className='font-medium text-sm'>
+        <p id={titleId} className='font-medium text-md'>
           {title}
         </p>
         <p id={descriptionId} className='max-w-lg text-muted-foreground text-xs leading-relaxed'>

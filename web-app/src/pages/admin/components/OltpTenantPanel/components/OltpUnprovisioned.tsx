@@ -1,4 +1,4 @@
-import { Database, Loader2 } from "lucide-react";
+import { CircleNotchIcon, DatabaseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -16,7 +16,7 @@ export const OltpUnprovisioned = ({
   return (
     <div className='flex flex-col gap-3' data-testid='admin-org-oltp-unprovisioned'>
       <AdminEmptyState
-        icon={Database}
+        icon={DatabaseIcon}
         title='No OLTP database'
         description='One Postgres per org. Each app and pipeline gets a schema inside it, never its own database.'
       />
@@ -42,9 +42,9 @@ export const OltpUnprovisioned = ({
           data-testid='admin-org-oltp-provision'
         >
           {provision.isPending ? (
-            <Loader2 className='size-3 animate-spin' />
+            <CircleNotchIcon className='size-3 animate-spin' />
           ) : (
-            <Database className='size-3' />
+            <DatabaseIcon className='size-3' />
           )}
           Provision
         </Button>

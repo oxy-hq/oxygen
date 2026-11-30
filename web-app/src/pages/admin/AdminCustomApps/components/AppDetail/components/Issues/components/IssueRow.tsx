@@ -1,4 +1,9 @@
-import { ChartGantt, ChevronRight, ClipboardCopy, ListTree } from "lucide-react";
+import {
+  CaretRightIcon,
+  ChartBarHorizontalIcon,
+  ClipboardTextIcon,
+  TreeViewIcon
+} from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -54,7 +59,7 @@ export const IssueRow = ({
             className='flex max-w-full items-center gap-1.5 text-left font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring'
             data-testid='admin-app-issues-row-toggle'
           >
-            <ChevronRight
+            <CaretRightIcon
               className={cn(
                 "size-3 shrink-0 text-muted-foreground transition-transform",
                 open && "rotate-90"
@@ -73,7 +78,7 @@ export const IssueRow = ({
             <Standing live={issue.on_live_build} />
           </div>
         </div>
-        <span className='text-right text-sm tabular-nums'>
+        <span className='text-right text-md tabular-nums'>
           {issue.occurrences.toLocaleString()}
         </span>
         <span className='text-right text-muted-foreground tabular-nums'>
@@ -173,7 +178,7 @@ const IssueDetail = ({
           onClick={() => onOpenFunction(issue.function_name)}
           data-testid='admin-app-issues-row-open-function'
         >
-          <ListTree className='size-3' />
+          <TreeViewIcon className='size-3' />
           Invocations
         </Button>
         <Button
@@ -184,7 +189,7 @@ const IssueDetail = ({
           onClick={() => setShowCalls((was) => !was)}
           data-testid='admin-app-issues-row-show-calls'
         >
-          <ChartGantt className='size-3' />
+          <ChartBarHorizontalIcon className='size-3' />
           {showCalls ? "Hide calls" : "Show calls"}
         </Button>
         <Button
@@ -194,7 +199,7 @@ const IssueDetail = ({
           onClick={copyBrief}
           data-testid='admin-app-issues-row-copy'
         >
-          <ClipboardCopy className='size-3' />
+          <ClipboardTextIcon className='size-3' />
           Copy for an agent
         </Button>
       </div>

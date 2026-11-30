@@ -36,7 +36,7 @@ export default function RetrospectiveOffer({ summary }: { summary: ExperimentLis
       data-testid='experiment-retrospective-offer'
     >
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h3 className='font-medium text-sm'>This design can be analysed from past data</h3>
+        <h3 className='font-medium text-md'>This design can be analysed from past data</h3>
         <ToneBadge tone='info'>Retrospective available</ToneBadge>
       </div>
       <p className='text-muted-foreground text-xs'>

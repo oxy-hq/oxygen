@@ -1,4 +1,4 @@
-import { RotateCcw } from "lucide-react";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/shadcn/card";
@@ -72,7 +72,7 @@ function DeploymentForm({ data }: { data: AirwayDeploymentConfigResponse }) {
     <Card data-testid='admin-airway-deployment'>
       <CardHeader className='flex flex-row items-start justify-between gap-4 space-y-0'>
         <div className='min-w-0'>
-          <h3 className='font-semibold text-sm'>Deployment</h3>
+          <h3 className='font-semibold text-md'>Deployment</h3>
           <p className='mt-0.5 text-muted-foreground text-xs'>
             {data.configured_row_exists
               ? formatUpdatedAt(data.updated_at)
@@ -93,7 +93,7 @@ function DeploymentForm({ data }: { data: AirwayDeploymentConfigResponse }) {
               {clear.isPending ? (
                 <Spinner className='size-3.5' />
               ) : (
-                <RotateCcw className='size-3.5' />
+                <ArrowCounterClockwiseIcon className='size-3.5' />
               )}
               Clear
             </Button>
@@ -115,7 +115,7 @@ function DeploymentForm({ data }: { data: AirwayDeploymentConfigResponse }) {
       <CardContent className='space-y-4'>
         <DeploymentStateBanner drift={data.drift} scope={data.installed_scope} />
 
-        <div className='hidden text-[10px] text-muted-foreground uppercase tracking-[0.16em] sm:grid sm:grid-cols-[minmax(0,1fr)_10rem_9rem] sm:gap-2'>
+        <div className='font-semibold hidden text-xs text-muted-foreground uppercase tracking-eyebrow sm:grid sm:grid-cols-[minmax(0,1fr)_10rem_9rem] sm:gap-2'>
           <span>Setting</span>
           <span>Configured</span>
           <span>Installed</span>
@@ -123,7 +123,7 @@ function DeploymentForm({ data }: { data: AirwayDeploymentConfigResponse }) {
 
         {GROUPS.map((group) => (
           <section key={group} data-testid={`admin-airway-deployment-group-${group}`}>
-            <h4 className='mb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+            <h4 className='mb-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
               {GROUP_LABELS[group]}
             </h4>
             <div>

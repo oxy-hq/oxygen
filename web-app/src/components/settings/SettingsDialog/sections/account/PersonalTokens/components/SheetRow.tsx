@@ -13,7 +13,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-const LABEL = "w-24 shrink-0 text-muted-foreground text-sm sm:leading-9";
+const LABEL = "w-24 shrink-0 text-muted-foreground text-md sm:leading-9";
 
 /**
  * One line of a token form: its label in a gutter, its control on the edge every control shares.

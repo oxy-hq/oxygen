@@ -18,7 +18,7 @@ export function SourceGroup({ source, reach }: { source: SettingsSource; reach: 
     update.mutate({ nodes: [{ app_id: appId, ...row.target, ...change }] });
 
   return (
-    <div className='rounded-lg border' data-testid={`notifications-group-${testKey}`}>
+    <div className='rounded-lg border bg-card' data-testid={`notifications-group-${testKey}`}>
       <div className='flex items-center gap-2 border-b py-1.5 pr-2 pl-4'>
         <span className='min-w-0 flex-1' />
         {CHANNELS.map((c) => (

@@ -1,5 +1,4 @@
-import { ShieldAlert, ShieldCheck } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { ShieldCheckIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
 import { cn } from "@/libs/shadcn/utils";
@@ -27,7 +26,7 @@ export function AdminIdentity() {
   if (!isOwner && !isAdmin) return null;
 
   const role = isOwner ? "Global Owner" : "Global Admin";
-  const Icon = isOwner ? ShieldAlert : ShieldCheck;
+  const Icon = isOwner ? ShieldWarningIcon : ShieldCheckIcon;
 
   return (
     <Tooltip>
@@ -44,16 +43,16 @@ export function AdminIdentity() {
         >
           <Icon className='size-3.5 shrink-0' />
           {/* Narrow topbar: the shield alone, then shield + role; the tooltip says both. */}
-          <span className='@md:block hidden shrink-0 font-semibold text-[11px] leading-none'>
+          <span className='@md:block hidden shrink-0 font-semibold text-2xs leading-none'>
             {role}
           </span>
           <span className='mx-0.5 @xl:block hidden h-3 w-px shrink-0 bg-current opacity-25' />
-          <span className='@xl:block hidden truncate font-mono text-[11px] leading-none opacity-80'>
+          <span className='@xl:block hidden truncate font-mono text-2xs leading-none opacity-80'>
             {user.email}
           </span>
         </div>
       </TooltipTrigger>
-      <TooltipContent side='bottom' align='end' className={`${DESIGN_REFERENCE} max-w-xs`}>
+      <TooltipContent side='bottom' align='end' className='max-w-xs'>
         <p className='font-medium'>
           {role} — {user.email}
         </p>

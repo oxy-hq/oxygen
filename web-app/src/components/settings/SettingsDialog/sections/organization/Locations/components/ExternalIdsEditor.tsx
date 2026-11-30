@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import type { ExternalIdDraft } from "../utils";
@@ -60,7 +60,7 @@ export function ExternalIdsEditor({
               aria-label={`Remove ${row.system || "this"} id`}
               data-testid={`settings-locations-external-id-remove-${index}`}
             >
-              <X className='h-4 w-4' />
+              <XIcon className='h-4 w-4' />
             </Button>
           </div>
         );
@@ -73,7 +73,7 @@ export function ExternalIdsEditor({
         onClick={() => onChange([...rows, { key: nextKey, system: "", id: "" }])}
         data-testid='settings-locations-external-id-add'
       >
-        <Plus className='h-3.5 w-3.5' />
+        <PlusIcon className='h-3.5 w-3.5' />
         Add external id
       </Button>
     </div>

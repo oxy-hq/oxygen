@@ -50,7 +50,7 @@ export default function CrewSection({ org, viewerRole }: CrewSectionProps) {
 
   return (
     <div className='flex flex-col gap-5' data-testid='settings-crew'>
-      {counts && <p className='text-muted-foreground text-sm'>{counts}</p>}
+      {counts && <p className='text-muted-foreground text-md'>{counts}</p>}
 
       <WorkersPane
         orgId={orgId}

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
@@ -70,7 +70,7 @@ export default function NewPreviewForm({ workspaceId }: { workspaceId: string })
           disabled={create.isPending}
           data-testid='new-preview-submit'
         >
-          <Plus />
+          <PlusIcon />
           {create.isPending ? "Creating…" : "Create preview"}
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { Coins } from "lucide-react";
+import { CoinsIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
@@ -57,7 +57,7 @@ export const FleetOverview = ({ fleet, query }: { fleet: Fleet; query: string })
 
       {summary.ranked.length === 0 ? (
         <AdminEmptyState
-          icon={Coins}
+          icon={CoinsIcon}
           title='Nothing cost anything in this window.'
           description={`${summary.idle.length} organization${summary.idle.length === 1 ? " is" : "s are"} idle: no LLM spend, no runs and no app traffic.`}
           data-testid='admin-observability-fleet-empty'
@@ -66,7 +66,7 @@ export const FleetOverview = ({ fleet, query }: { fleet: Fleet; query: string })
         <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(22rem,1fr)]'>
           <section className=' border border-border/60 bg-card'>
             <header className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-border/60 border-b px-4 py-2.5'>
-              <h3 className='flex items-center gap-1.5 font-semibold text-sm'>
+              <h3 className='flex items-center gap-1.5 font-semibold text-md'>
                 Cost against work
                 <AdminInfo>
                   Both axes are log scale. Diagonals are cost per run; higher and further left costs
@@ -91,7 +91,7 @@ export const FleetOverview = ({ fleet, query }: { fleet: Fleet; query: string })
 
           <section className=' border border-border/60 bg-card'>
             <header className='flex items-baseline justify-between gap-4 border-border/60 border-b px-4 py-2.5'>
-              <h3 className='font-semibold text-sm'>Highest cost to serve</h3>
+              <h3 className='font-semibold text-md'>Highest cost to serve</h3>
               <span className='text-muted-foreground text-xs tabular-nums'>
                 of {money(summary.total)}
               </span>

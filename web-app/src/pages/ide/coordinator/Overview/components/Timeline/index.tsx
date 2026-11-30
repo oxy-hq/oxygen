@@ -1,4 +1,4 @@
-import { LayoutGrid, Rows3 } from "lucide-react";
+import { RowsIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -66,7 +66,7 @@ export const Timeline: React.FC<{
     <div data-testid='coordinator-timeline' className='border border-border bg-card'>
       <div className='flex items-center justify-between border-border border-b px-3 py-2'>
         <div className='flex items-center gap-2'>
-          <h3 className='font-semibold text-sm'>Timeline</h3>
+          <h3 className='font-semibold text-md'>Timeline</h3>
           <span className='text-muted-foreground text-xs'>{runs.length} runs</span>
         </div>
         <div className='flex items-center gap-3'>
@@ -86,15 +86,15 @@ export const Timeline: React.FC<{
             value={view}
             onChange={setView}
             options={[
-              { value: "timeline", label: <Rows3 className='h-3.5 w-3.5' /> },
-              { value: "board", label: <LayoutGrid className='h-3.5 w-3.5' /> }
+              { value: "timeline", label: <RowsIcon className='h-3.5 w-3.5' /> },
+              { value: "board", label: <SquaresFourIcon className='h-3.5 w-3.5' /> }
             ]}
           />
         </div>
       </div>
 
       {runs.length === 0 && missingSlots.length === 0 ? (
-        <p className='px-3 py-10 text-center text-muted-foreground text-sm'>
+        <p className='px-3 py-10 text-center text-muted-foreground text-md'>
           No runs in this window — widen the time range or clear the type filter.
         </p>
       ) : view === "board" ? (
@@ -118,20 +118,20 @@ export const Timeline: React.FC<{
               The container's `pt-5` reserves a strip above the lanes so the
               "now" pill sits in its own row instead of stacking on top of the
               first lane's run rectangles (which were only visible on hover
-              before because the pill's solid bg-primary covered them). */}
-          <div className='pointer-events-none absolute inset-y-0 right-0 left-24'>
+              before because the pill's solid fill covered them). */}
+          <div className='pointer-events-none absolute inset-y-0 right-0 left-28'>
             <div
-              className='absolute inset-y-0 border-primary border-l-2 border-dashed'
+              className='absolute inset-y-0 border-brand border-l-2 border-dashed'
               style={{ left: `${nowPct}%` }}
             >
-              <span className='absolute top-0 -translate-x-1/2 rounded-b bg-primary px-1 py-0.5 font-medium text-primary-foreground text-xs'>
+              <span className='absolute top-0 -translate-x-1/2 rounded-b bg-brand px-1 py-0.5 font-medium text-inverse-foreground text-xs'>
                 now
               </span>
             </div>
           </div>
           {/* Time axis */}
           <div className='flex border-border border-t'>
-            <div className='w-24 shrink-0 border-border border-r' />
+            <div className='w-28 shrink-0 border-border border-r' />
             <div className='relative h-6 flex-1'>
               {ticks.map((tick) => (
                 <span

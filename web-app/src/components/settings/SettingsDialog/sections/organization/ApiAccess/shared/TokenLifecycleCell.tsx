@@ -5,13 +5,13 @@ import { formatDay, type TokenTone, tokenLifecycle } from "../utils/tokens";
 
 /**
  * Colour is spent on the states that need a decision. A healthy token is
- * plain; one about to lapse is amber; one that no longer works is muted or
+ * success; one about to lapse is warning; one that no longer works is muted or
  * red depending on whether it can come back (expired can, revoked can't).
  */
 const BADGE_TONES: Record<TokenTone, string> = {
-  active: "border-primary/30 bg-primary/5 text-primary",
-  soon: "border-warning/40 bg-warning/10 text-foreground",
-  expired: "border-destructive/30 bg-destructive/5 text-destructive",
+  active: "border-transparent bg-status-success-bg text-status-success",
+  soon: "border-transparent bg-status-warning-bg text-status-warning",
+  expired: "border-transparent bg-status-error-bg text-status-error",
   revoked: "text-muted-foreground",
   // Dead and never coming back, like revoked — same muted treatment rather
   // than a new colour for a state nobody has to act on.

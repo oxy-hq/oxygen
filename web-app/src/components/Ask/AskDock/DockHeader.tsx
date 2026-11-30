@@ -1,4 +1,9 @@
-import { ExternalLink, History, PanelRightClose, Plus } from "lucide-react";
+import {
+  ArrowSquareOutIcon,
+  ClockCounterClockwiseIcon,
+  PlusIcon,
+  SidebarSimpleIcon
+} from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import { OxyMark } from "@/components/OxyMark";
 import { Button } from "@/components/ui/shadcn/button";
@@ -35,8 +40,8 @@ export function DockHeader() {
 
   return (
     <div className='flex shrink-0 items-center gap-1 border-b py-2 pr-2 pl-3'>
-      <OxyMark className='size-4 shrink-0 text-primary' />
-      <span className='flex-1 truncate font-medium text-sm'>{titles[view]}</span>
+      <OxyMark className='size-4 shrink-0 text-foreground' />
+      <span className='flex-1 truncate font-medium text-md'>{titles[view]}</span>
       {view === "thread" && (
         <Button
           variant='ghost'
@@ -47,7 +52,7 @@ export function DockHeader() {
           tooltip={{ content: "Full view", side: "bottom" }}
           className='size-8 text-muted-foreground hover:text-foreground'
         >
-          <ExternalLink className='size-4' />
+          <ArrowSquareOutIcon className='size-4' />
         </Button>
       )}
       {view !== "composer" && (
@@ -60,7 +65,7 @@ export function DockHeader() {
           tooltip={{ content: "New chat", side: "bottom" }}
           className='size-8 text-muted-foreground hover:text-foreground'
         >
-          <Plus className='size-4' />
+          <PlusIcon className='size-4' />
         </Button>
       )}
       {view !== "history" && (
@@ -73,7 +78,7 @@ export function DockHeader() {
           tooltip={{ content: "Recent threads", side: "bottom" }}
           className='size-8 text-muted-foreground hover:text-foreground'
         >
-          <History className='size-4' />
+          <ClockCounterClockwiseIcon className='size-4' />
         </Button>
       )}
       <Button
@@ -85,7 +90,7 @@ export function DockHeader() {
         tooltip={{ content: "Collapse", side: "bottom" }}
         className='size-8 text-muted-foreground hover:text-foreground'
       >
-        <PanelRightClose className='size-4' />
+        <SidebarSimpleIcon className='size-4' />
       </Button>
     </div>
   );

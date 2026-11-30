@@ -1,4 +1,4 @@
-import { CaretDown, Check } from "@phosphor-icons/react";
+import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { focusRing, iconInline, note, textMd } from "@/components/ui/reference/tokens";
 import { cn } from "@/libs/shadcn/utils";
@@ -70,7 +70,7 @@ export function AppsSort({ sort, onSort }: { sort: AppSort; onSort: (sort: AppSo
         )}
       >
         <span className='whitespace-nowrap'>{LABEL[sort]}</span>
-        <CaretDown
+        <CaretDownIcon
           aria-hidden
           className={cn(
             iconInline,
@@ -101,7 +101,7 @@ export function AppsSort({ sort, onSort }: { sort: AppSort; onSort: (sort: AppSo
               )}
             >
               <span className='flex size-3.5 shrink-0 items-center justify-center'>
-                {sort === key && <Check className={iconInline} aria-hidden />}
+                {sort === key && <CheckIcon className={iconInline} aria-hidden />}
               </span>
               {LABEL[key]}
             </button>

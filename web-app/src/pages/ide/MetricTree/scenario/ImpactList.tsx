@@ -63,7 +63,7 @@ export function ImpactList({
 
       {impacts.length === 0 && runState === "unresolved" ? (
         <p
-          className='text-[11px] text-muted-foreground leading-relaxed'
+          className='text-2xs text-muted-foreground leading-relaxed'
           data-testid='scenario-nothing-simulated'
         >
           Nothing was simulated — no pinned lever's value could be resolved, so no propagation ran.
@@ -76,14 +76,14 @@ export function ImpactList({
         // other modelled measure" — a modelling claim about a run that never
         // happened.
         <p
-          className='text-[11px] text-muted-foreground leading-relaxed'
+          className='text-2xs text-muted-foreground leading-relaxed'
           data-testid='scenario-lever-unmoved'
         >
           Nothing to simulate yet — the lever is still at its current value. Type a new value, or
           drag the slider, and the impact will appear here.
         </p>
       ) : impacts.length === 0 ? (
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>
           This lever moves no other modelled measure. Only measures connected by a component
           expression or a <span className='font-mono'>drivers:</span> entry can propagate.
         </p>

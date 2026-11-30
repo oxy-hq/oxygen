@@ -1,4 +1,4 @@
-import { ChevronLeft, X } from "lucide-react";
+import { CaretLeftIcon, XIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 
@@ -27,7 +27,7 @@ export function SettingsPageHeader({ title, backHref, onClose }: SettingsPageHea
       {backHref && (
         <Button variant='ghost' size='icon' asChild className='size-9 shrink-0'>
           <Link to={backHref} aria-label='Back to all settings'>
-            <ChevronLeft className='size-5' />
+            <CaretLeftIcon className='size-5' />
           </Link>
         </Button>
       )}
@@ -40,7 +40,7 @@ export function SettingsPageHeader({ title, backHref, onClose }: SettingsPageHea
         data-testid='settings-close'
         className='size-9 shrink-0 text-muted-foreground hover:text-foreground'
       >
-        <X className='size-5' />
+        <XIcon className='size-5' />
       </Button>
     </header>
   );

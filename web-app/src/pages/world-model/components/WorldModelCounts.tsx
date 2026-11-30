@@ -23,7 +23,7 @@ export function WorldModelCounts({ model, className }: { model: WorldModel; clas
         const [one, many] = COUNT_LABELS[key];
         return (
           <div key={key} className='flex items-baseline gap-1.5'>
-            <dt className='text-muted-foreground text-sm'>{counts[key] === 1 ? one : many}</dt>
+            <dt className='text-muted-foreground text-md'>{counts[key] === 1 ? one : many}</dt>
             {/* The figure reads first; the markup keeps term before value. */}
             <dd className='order-first font-medium text-base text-foreground tabular-nums'>
               {counts[key]}

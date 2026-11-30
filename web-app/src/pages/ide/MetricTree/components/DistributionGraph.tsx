@@ -32,15 +32,15 @@ interface DistributionNodeData {
 function DistributionNode({ data }: NodeProps) {
   const { kind, title, subtitle, detail, intensity } = data as unknown as DistributionNodeData;
 
-  // Use a single semantic token (`--primary`) for split-node tints — the
-  // intensity is encoded as opacity via color-mix so big contributors stand
-  // out without hardcoding a hex value.
+  // One step of the sequential chart ramp (`--chart-seq-2`) for split-node
+  // tints — the intensity is encoded as opacity via color-mix so big
+  // contributors stand out without hardcoding a hex value.
   const splitAlpha = 0.08 + 0.22 * intensity;
   const bgStyle =
     kind === "target"
       ? { backgroundColor: "var(--card)" }
       : {
-          backgroundColor: `color-mix(in oklab, var(--primary) ${(splitAlpha * 100).toFixed(1)}%, transparent)`
+          backgroundColor: `color-mix(in oklab, var(--chart-seq-2) ${(splitAlpha * 100).toFixed(1)}%, transparent)`
         };
 
   return (
@@ -50,7 +50,7 @@ function DistributionNode({ data }: NodeProps) {
         className='flex flex-col gap-0.5 border border-border px-3 py-2'
         style={{ width: NODE_WIDTH, minHeight: NODE_HEIGHT, ...bgStyle }}
       >
-        <p className='truncate font-medium text-foreground text-sm' title={title}>
+        <p className='truncate font-medium text-foreground text-md' title={title}>
           {title}
         </p>
         <p className='truncate text-muted-foreground text-xs' title={subtitle}>

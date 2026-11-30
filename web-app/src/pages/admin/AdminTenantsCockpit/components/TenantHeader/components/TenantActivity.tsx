@@ -1,5 +1,4 @@
-import { History, ShieldAlert } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { ClockCounterClockwiseIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/popover";
 import { cn } from "@/libs/shadcn/utils";
@@ -51,7 +50,7 @@ export function TenantActivity({
           className='h-7 gap-1.5 px-2 text-muted-foreground'
           data-testid='admin-tenant-activity-trigger'
         >
-          <History className='size-3.5' />
+          <ClockCounterClockwiseIcon className='size-3.5' />
           <span className='text-xs'>
             {isPending || isError
               ? "Activity"
@@ -62,12 +61,8 @@ export function TenantActivity({
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent
-        align='end'
-        className={`${DESIGN_REFERENCE} w-80 p-0`}
-        data-testid='admin-tenant-activity'
-      >
-        <p className='border-b px-3 py-2 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+      <PopoverContent align='end' className='w-80 p-0' data-testid='admin-tenant-activity'>
+        <p className='font-semibold border-b px-3 py-2 text-xs text-muted-foreground uppercase tracking-eyebrow'>
           Recent activity
         </p>
         {isPending ? (
@@ -89,11 +84,11 @@ export function TenantActivity({
               <li key={e.id} className='px-3 py-2'>
                 <div className='flex items-baseline justify-between gap-2'>
                   <span className='truncate font-medium text-xs'>{humanAction(e.action)}</span>
-                  <span className='shrink-0 text-[10px] text-muted-foreground tabular-nums'>
+                  <span className='shrink-0 text-3xs text-muted-foreground tabular-nums'>
                     {relative(e.created_at)}
                   </span>
                 </div>
-                <div className='mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground'>
+                <div className='mt-0.5 flex items-center gap-1 text-3xs text-muted-foreground'>
                   <span className='truncate'>{e.actor_email}</span>
                   {e.target_label && <span className='truncate'>→ {e.target_label}</span>}
                   {/* An action taken while impersonating is the one an incident review
@@ -106,7 +101,7 @@ export function TenantActivity({
                         ADMIN_TONE.warn.text
                       )}
                     >
-                      <ShieldAlert className='size-3' />
+                      <ShieldWarningIcon className='size-3' />
                       acting
                     </span>
                   )}

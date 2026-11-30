@@ -1,4 +1,4 @@
-import { AlertCircle } from "lucide-react";
+import { WarningCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect } from "react";
 import { useOpenSettings } from "@/components/settings/useSettingsRoute";
@@ -47,7 +47,7 @@ const AirhouseGate: React.FC<Props> = ({ onReady }) => {
   if (error) {
     return (
       <Alert variant='destructive'>
-        <AlertCircle />
+        <WarningCircleIcon />
         <AlertTitle>Couldn't check Airhouse status</AlertTitle>
         <AlertDescription>{error.message}</AlertDescription>
       </Alert>
@@ -58,7 +58,7 @@ const AirhouseGate: React.FC<Props> = ({ onReady }) => {
     return (
       <div className='flex flex-col gap-4'>
         <Alert>
-          <AlertCircle />
+          <WarningCircleIcon />
           <AlertTitle>Set up Airhouse first</AlertTitle>
           <AlertDescription>
             UniFi imports need an Airhouse warehouse to land camera events into. Provision Airhouse

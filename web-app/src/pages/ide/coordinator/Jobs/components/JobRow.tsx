@@ -1,8 +1,13 @@
-import { AlertTriangle, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import {
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  TrashIcon,
+  WarningIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import {
   DropdownMenu,
@@ -83,7 +88,7 @@ export const JobRow: React.FC<{ schedule: Schedule; canManage: boolean }> = ({
               <div className='flex items-center gap-1.5'>
                 <span className='truncate font-medium'>{schedule.name}</span>
                 {schedule.last_error && (
-                  <AlertTriangle
+                  <WarningIcon
                     className='h-3.5 w-3.5 shrink-0 text-destructive'
                     aria-label='Last run failed'
                   />
@@ -104,7 +109,7 @@ export const JobRow: React.FC<{ schedule: Schedule; canManage: boolean }> = ({
         {/* Schedule */}
         <TableCell data-label='Schedule'>
           <div className='flex flex-col'>
-            <code className='font-mono text-sm'>{schedule.cron_expr}</code>
+            <code className='font-mono text-md'>{schedule.cron_expr}</code>
             <span className='text-muted-foreground text-xs'>
               {describeCron(schedule.cron_expr)} · {schedule.timezone}
             </span>
@@ -114,11 +119,11 @@ export const JobRow: React.FC<{ schedule: Schedule; canManage: boolean }> = ({
         {/* Next run */}
         <TableCell data-label='Next run'>
           {schedule.enabled ? (
-            <span title={formatTimestamp(schedule.next_run_at)} className='text-sm'>
+            <span title={formatTimestamp(schedule.next_run_at)} className='text-md'>
               {formatRelative(schedule.next_run_at)}
             </span>
           ) : (
-            <span className='text-muted-foreground text-sm'>Paused</span>
+            <span className='text-muted-foreground text-md'>Paused</span>
           )}
         </TableCell>
 
@@ -135,7 +140,7 @@ export const JobRow: React.FC<{ schedule: Schedule; canManage: boolean }> = ({
               </span>
             </div>
           ) : (
-            <span className='text-muted-foreground text-sm'>Never run</span>
+            <span className='text-muted-foreground text-md'>Never run</span>
           )}
         </TableCell>
 
@@ -159,20 +164,20 @@ export const JobRow: React.FC<{ schedule: Schedule; canManage: boolean }> = ({
               )}
               disabled={!canManage}
             >
-              <MoreHorizontal className='h-4 w-4' />
+              <DotsThreeIcon className='h-4 w-4' />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className={DESIGN_REFERENCE}>
+            <DropdownMenuContent align='end'>
               <DropdownMenuItem onClick={() => setRunOpen(true)}>
-                <Play className='h-4 w-4' />
+                <PlayIcon className='h-4 w-4' />
                 Run now
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setEditOpen(true)}>
-                <Pencil className='h-4 w-4' />
+                <PencilSimpleIcon className='h-4 w-4' />
                 Edit
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setDeleteOpen(true)} className='text-destructive'>
-                <Trash2 className='h-4 w-4' />
+                <TrashIcon className='h-4 w-4' />
                 Delete
               </DropdownMenuItem>
             </DropdownMenuContent>

@@ -44,7 +44,7 @@ export function PrefRowView({ row, source, testKey, reach, onChannel, onFloor }:
       data-testid={`${testId}-row`}
     >
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className={cn("truncate text-sm", row.depth <= 1 && "font-medium")}>{row.label}</span>
+        <span className={cn("truncate text-md", row.depth <= 1 && "font-medium")}>{row.label}</span>
         {row.description && (
           <span className='truncate text-muted-foreground text-xs'>{row.description}</span>
         )}

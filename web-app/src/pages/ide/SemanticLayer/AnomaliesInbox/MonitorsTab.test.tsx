@@ -101,9 +101,9 @@ describe("MonitorsTab", () => {
     expect(row).toHaveTextContent("sales_daily.net_sales");
     expect(row).toHaveTextContent("sales_daily.business_date");
     const badge = within(row).getByText("high");
-    // `bg-destructive`, not any mention of the word: every badge's base
-    // classes name the colour for its invalid state.
-    expect(badge.className).not.toMatch(/(^|\s)bg-destructive/);
+    // The error tag's tint (Badge's `destructive`), not any mention of the colour: every
+    // badge's base classes name it for its invalid state.
+    expect(badge.className).not.toMatch(/(^|\s)bg-status-error-bg(\s|$)/);
     expect(screen.getByTestId("monitors-delivery-note")).toHaveTextContent("only in this inbox");
   });
 

@@ -46,13 +46,13 @@ export const AdminDetailStats = ({
   >
     {items.map((item, idx) => (
       <div key={`${item.label}-${idx}`} className='flex flex-col justify-center gap-0.5 px-4 py-3'>
-        <div className='flex items-center gap-1.5 font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+        <div className='flex items-center gap-1.5 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           {item.icon ? <item.icon className='size-3' /> : null}
           {item.label}
         </div>
         <div
           className={cn(
-            "font-semibold text-2xl tabular-nums tracking-tight",
+            "font-semibold text-xl tabular-nums tracking-tight",
             (item.quiet ?? isQuietValue(item.value)) && "text-muted-foreground/60"
           )}
         >

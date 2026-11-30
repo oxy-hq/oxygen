@@ -68,7 +68,7 @@ const ExtendOption: React.FC<OptionProps> = ({ group, testId, checked, onSelect,
       name={group}
       checked={checked}
       onChange={onSelect}
-      className='size-3.5 accent-primary'
+      className='size-3.5 accent-brand'
     />
     <span className='font-medium'>{label}</span>
     {hint && <span className='ml-auto text-muted-foreground tabular-nums'>{hint}</span>}
@@ -105,7 +105,7 @@ const ExtendApiKeyPopover: React.FC<Props> = ({
       <PopoverContent align='end' className='w-72 p-3' data-testid='api-key-extend-popover'>
         <div className='flex flex-col gap-3'>
           <div className='flex flex-col gap-1'>
-            <h4 className='truncate font-medium text-sm'>Extend {token.name}</h4>
+            <h4 className='truncate font-medium text-md'>Extend {token.name}</h4>
             <CurrentExpiry token={token} />
           </div>
 

@@ -1,4 +1,4 @@
-import { CalendarClock, Plus, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CalendarDotsIcon, PlusIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
@@ -12,11 +12,11 @@ import {
 } from "@/components/ui/shadcn/table";
 import { useSchedules } from "@/hooks/api/schedules/useSchedules";
 import { useRole } from "@/hooks/useRole";
-import { targetKindToJobType } from "../components/constants";
 import { ErrorState, LoadingState } from "../components/PageState";
 import { JobRow } from "./components/JobRow";
 import { DEFAULT_JOB_FILTERS, type JobFilters, JobsFilterBar } from "./components/JobsFilterBar";
 import ScheduleDialog from "./components/ScheduleDialog";
+import { matchesJobFilters, shownSchedules } from "./jobFilters";
 
 /**
  * Jobs — the catalog of job definitions. Answers "what's scheduled, and is
@@ -31,20 +31,11 @@ const JobsPage: React.FC = () => {
   const [filters, setFilters] = useState<JobFilters>(DEFAULT_JOB_FILTERS);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const jobs = useMemo(() => {
-    const q = filters.search.trim().toLowerCase();
-    return (data ?? []).filter((s) => {
-      if (filters.type !== "all" && targetKindToJobType(s.target_kind) !== filters.type)
-        return false;
-      if (filters.state === "enabled" && !s.enabled) return false;
-      if (filters.state === "disabled" && s.enabled) return false;
-      if (filters.health === "error" && !s.last_error) return false;
-      if (filters.health === "healthy" && s.last_error) return false;
-      if (q && !s.name.toLowerCase().includes(q) && !s.target_ref.toLowerCase().includes(q))
-        return false;
-      return true;
-    });
-  }, [data, filters]);
+  const shown = useMemo(
+    () => shownSchedules(data ?? [], filters.includeSystem),
+    [data, filters.includeSystem]
+  );
+  const jobs = useMemo(() => shown.filter((s) => matchesJobFilters(s, filters)), [shown, filters]);
 
   return (
     <div className='flex h-full flex-col'>
@@ -52,7 +43,7 @@ const JobsPage: React.FC = () => {
         <div>
           <h2 className='font-semibold text-base'>Jobs</h2>
           <p className='text-muted-foreground text-xs'>
-            {data?.length ?? 0} {data?.length === 1 ? "job" : "jobs"} defined
+            {shown.length} {shown.length === 1 ? "job" : "jobs"} defined
           </p>
         </div>
         <div className='flex items-center gap-2'>
@@ -63,7 +54,7 @@ const JobsPage: React.FC = () => {
             className='h-8 w-8'
             tooltip={{ content: "Refresh" }}
           >
-            <RefreshCw className='h-4 w-4' />
+            <ArrowsClockwiseIcon className='h-4 w-4' />
           </Button>
           {canManage && (
             <Button
@@ -71,7 +62,7 @@ const JobsPage: React.FC = () => {
               data-testid='coordinator-new-job-button'
               onClick={() => setCreateOpen(true)}
             >
-              <Plus className='h-4 w-4' />
+              <PlusIcon className='h-4 w-4' />
               New job
             </Button>
           )}
@@ -104,11 +95,9 @@ const JobsPage: React.FC = () => {
                 <TableRow>
                   <TableCell colSpan={6}>
                     <div className='flex flex-col items-center gap-1.5 py-12 text-center text-muted-foreground'>
-                      <CalendarClock className='h-8 w-8 opacity-40' />
-                      <p className='font-medium text-foreground text-sm'>
-                        {data && data.length > 0
-                          ? "No jobs match these filters"
-                          : "No jobs scheduled yet"}
+                      <CalendarDotsIcon className='h-8 w-8 opacity-40' />
+                      <p className='font-medium text-foreground text-md'>
+                        {shown.length > 0 ? "No jobs match these filters" : "No jobs scheduled yet"}
                       </p>
                       <p className='text-xs'>
                         Schedule a DAG automation or ELT pipeline to run on a recurring cron.

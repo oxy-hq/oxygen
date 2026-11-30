@@ -1,4 +1,10 @@
-import { CheckCircle2, ChevronRight, Hammer, Loader2, XCircle } from "lucide-react";
+import {
+  CaretRightIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  HammerIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 
 import type { BuilderDelegationItem, SelectableItem } from "@/hooks/analyticsSteps";
 import { cn } from "@/libs/shadcn/utils";
@@ -22,21 +28,21 @@ export default function BuilderDelegationCard({
     <div
       data-testid='builder-delegation-card'
       className={cn(
-        "space-y-2 rounded-lg border p-3 text-sm",
-        isRunning ? "border-primary/30 bg-primary/5" : "border-border bg-muted/30"
+        "space-y-2 rounded-lg border p-3 text-md",
+        isRunning ? "border-status-info-line bg-status-info-bg" : "border-border bg-muted/30"
       )}
     >
       {/* Header */}
       <div className='flex items-center justify-between'>
         <div className='flex items-center gap-2'>
           {isRunning ? (
-            <Loader2 className='h-4 w-4 animate-spin text-primary' />
+            <CircleNotchIcon className='h-4 w-4 animate-spin text-status-info' />
           ) : isDone ? (
-            <CheckCircle2 className='h-4 w-4 text-emerald-500' />
+            <CheckCircleIcon className='h-4 w-4 text-status-success' />
           ) : (
-            <XCircle className='h-4 w-4 text-destructive' />
+            <XCircleIcon className='h-4 w-4 text-status-error' />
           )}
-          <Hammer className='h-4 w-4 text-muted-foreground' />
+          <HammerIcon className='h-4 w-4 text-muted-foreground' />
           <span className='font-medium'>Builder Agent</span>
         </div>
         <span className='text-muted-foreground text-xs capitalize'>{item.status}</span>
@@ -53,11 +59,11 @@ export default function BuilderDelegationCard({
         type='button'
         aria-pressed={pressed}
         onClick={() => onSelect(item)}
-        className='flex items-center gap-1 text-primary text-xs hover:underline'
+        className='flex items-center gap-1 text-link text-xs hover:underline'
         data-testid='view-details-button'
       >
         View details
-        <ChevronRight className='h-3 w-3' />
+        <CaretRightIcon className='h-3 w-3' />
       </button>
     </div>
   );

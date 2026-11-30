@@ -1,5 +1,4 @@
-import { Play } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { PlayIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Select,
@@ -75,7 +74,7 @@ export function WorldsBar({
         />
       </div>
       {!isLoading && worlds.length === 0 ? (
-        <p className='text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='text-2xs text-muted-foreground leading-relaxed'>
           No <span className='font-mono'>.simulation.yml</span> in the workspace — a world is a file
           in the workspace's repository.
         </p>
@@ -93,7 +92,7 @@ export function WorldsBar({
               >
                 <SelectValue placeholder='select a world' />
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE}>
+              <SelectContent>
                 {worlds.map((w) => (
                   <SelectItem key={w.name} value={w.name} className='font-mono text-xs'>
                     {w.name}
@@ -113,7 +112,7 @@ export function WorldsBar({
             >
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {ARMS.map((a) => (
                 <SelectItem key={a} value={a} className='font-mono text-xs'>
                   {a === RACE ? "race · every arm" : a}
@@ -131,7 +130,7 @@ export function WorldsBar({
             disabled={isPending || !world}
             onClick={onRun}
           >
-            <Play className='size-3 shrink-0' />
+            <PlayIcon className='size-3 shrink-0' />
             Run
           </Button>
         </>
@@ -172,7 +171,7 @@ export function RunPicker({ runs, runId, onSelect }: RunPickerProps) {
         >
           <SelectValue placeholder='no run selected' />
         </SelectTrigger>
-        <SelectContent className={DESIGN_REFERENCE}>
+        <SelectContent>
           {runs.map((r) => (
             <SelectItem key={r.run_id} value={r.run_id} className='font-mono text-xs'>
               {runLabel(r)}
@@ -221,7 +220,7 @@ export function PeriodStepper({
           type='button'
           variant='ghost'
           size='sm'
-          className='h-6 shrink-0 px-1.5 text-[10px] text-muted-foreground'
+          className='h-6 shrink-0 px-1.5 text-3xs text-muted-foreground'
           disabled={period === null}
           onClick={onFollow}
         >

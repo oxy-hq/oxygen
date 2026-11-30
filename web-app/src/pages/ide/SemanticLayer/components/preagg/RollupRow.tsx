@@ -1,5 +1,4 @@
-import { Loader2, RefreshCw } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
@@ -26,7 +25,7 @@ export default function RollupRow({
       <TableCell>
         {rebuilding ? (
           <span className='flex items-center gap-1.5 whitespace-nowrap text-muted-foreground'>
-            <Loader2 className='h-3.5 w-3.5 shrink-0 animate-spin' />
+            <CircleNotchIcon className='h-3.5 w-3.5 shrink-0 animate-spin' />
             Rebuilding…
           </span>
         ) : (
@@ -68,14 +67,12 @@ export default function RollupRow({
               onClick={onRebuild}
               aria-label={`Rebuild ${rollup.view_name}.${rollup.rollup_name}`}
             >
-              <RefreshCw className='h-3.5 w-3.5' />
+              <ArrowsClockwiseIcon className='h-3.5 w-3.5' />
             </Button>
           </TooltipTrigger>
           {/* Say that it ignores the refresh key — that is the whole reason to
               press it on a rollup the schedule already considers fresh. */}
-          <TooltipContent className={DESIGN_REFERENCE} side='left'>
-            Rebuild now, ignoring the refresh key
-          </TooltipContent>
+          <TooltipContent side='left'>Rebuild now, ignoring the refresh key</TooltipContent>
         </Tooltip>
       </TableCell>
     </TableRow>

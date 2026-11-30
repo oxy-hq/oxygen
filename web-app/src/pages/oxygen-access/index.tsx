@@ -23,7 +23,7 @@ export default function OxygenAccessPage() {
       {!org ? null : canManage ? (
         <OxygenAccessApproval orgId={org.id} appId={appId} />
       ) : (
-        <p className='text-sm text-muted-foreground'>
+        <p className='text-md text-muted-foreground'>
           An owner or admin of this organization approves what an app may do in Oxygen.
         </p>
       )}

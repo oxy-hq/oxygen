@@ -18,7 +18,7 @@ const EmptyState = ({ title, description, className }: EmptyStateProps) => {
       />
       <div className='gap-1 text-center text-muted-foreground'>
         <p className='text-lg'>{title}</p>
-        <p className='text-sm'>{description}</p>
+        <p className='text-md'>{description}</p>
       </div>
     </div>
   );

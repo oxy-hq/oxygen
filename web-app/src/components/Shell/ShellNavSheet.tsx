@@ -1,8 +1,7 @@
-import { List } from "@phosphor-icons/react";
+import { ListIcon } from "@phosphor-icons/react";
 import { Fragment, type MouseEvent, type ReactNode, useEffect, useRef } from "react";
 import { UnreadBadge } from "@/components/Notifications/UnreadBadge";
 import {
-  DESIGN_REFERENCE,
   focusRing,
   iconControl,
   sectionLinkOff,
@@ -18,7 +17,7 @@ import {
   SheetTrigger
 } from "@/components/ui/shadcn/sheet";
 import { cn } from "@/libs/shadcn/utils";
-import { type RailItem, RailMark } from "./RailItem";
+import { isPlainClick, type RailItem, RailMark } from "./RailItem";
 import { useDrawerBackEntry } from "./useDrawerBackEntry";
 
 const rowClasses = (active?: boolean) =>
@@ -26,7 +25,7 @@ const rowClasses = (active?: boolean) =>
     // The open rail's row (`ToggleRail`), square, in the reference design's colours:
     // the current one on the selected fill, the rest grey until hovered. h-11: a
     // 44px touch target.
-    "flex h-11 w-full items-center gap-3 px-3 text-left text-sm transition-colors",
+    "flex h-11 w-full items-center gap-3 px-3 text-left text-md transition-colors",
     active ? sectionLinkOn : sectionLinkOff,
     focusRing
   );
@@ -45,10 +44,14 @@ function otherDocument(e: MouseEvent<HTMLAnchorElement>): string | null {
 function NavRow({
   item,
   onPick,
+  onPickNow,
   onLeave
 }: {
   item: RailItem;
+  /** Run `action` once SheetClose has closed the drawer (a button's pick). */
   onPick: (action?: () => void) => void;
+  /** Close the drawer and run `action`: for a click marked handled, which SheetClose skips. */
+  onPickNow: (action: () => void) => void;
   onLeave: (href: string) => void;
 }) {
   const content = (
@@ -59,6 +62,20 @@ function NavRow({
         <RailMark item={item} />
       </span>
       <span className='truncate'>{item.label}</span>
+      {!!item.attention?.count && (
+        <>
+          <span className='sr-only'>, {item.attention.label}</span>
+          <span
+            aria-hidden='true'
+            className={cn(
+              "ml-auto px-1 font-semibold text-xs tabular-nums",
+              item.attention.tone.tag
+            )}
+          >
+            {item.attention.count}
+          </span>
+        </>
+      )}
       {!!item.badge && (
         <>
           <span className='sr-only'>, {item.badge} unread</span>
@@ -70,13 +87,22 @@ function NavRow({
     </>
   );
   // SheetClose closes the drawer on every pick; for an anchor it adds a click
-  // handler and the browser still follows the link.
+  // handler and the browser still follows the link. Its handler runs after the row's
+  // and is skipped once the row calls `preventDefault()`, so a row that does closes
+  // the drawer itself (`onPickNow`, `onLeave`).
   return (
     <SheetClose asChild>
       {item.href ? (
         <a
           href={item.href}
           onClick={(e) => {
+            // An in-page entry (href and onSelect): a plain click is a pick, like a button's.
+            if (item.onSelect) {
+              if (!isPlainClick(e)) return;
+              e.preventDefault();
+              onPickNow(item.onSelect);
+              return;
+            }
             const to = otherDocument(e);
             if (to === null) return;
             e.preventDefault();
@@ -145,6 +171,7 @@ export function ShellNavSheet({
       onPick={(action) => {
         picked.current = action;
       }}
+      onPickNow={hide}
       onLeave={hideAndReplace}
     />
   );
@@ -170,7 +197,7 @@ export function ShellNavSheet({
           data-testid='nav-sheet-trigger'
           aria-label='Open navigation'
         >
-          <List className={iconControl} />
+          <ListIcon className={iconControl} />
         </Button>
       </SheetTrigger>
       <SheetContent
@@ -178,12 +205,11 @@ export function ShellNavSheet({
         // No description: the title names the drawer and the rows are labeled.
         aria-describedby={undefined}
         data-testid='nav-sheet'
-        // Portalled out of the shell, so it carries the reference scope itself.
-        className={cn(DESIGN_REFERENCE, "w-3/4 max-w-72 gap-0 border-border-subtle bg-sidebar p-0")}
+        className='w-3/4 max-w-72 gap-0 border-border-subtle bg-sidebar p-0'
       >
         <div className='flex h-12 shrink-0 items-center gap-2 border-border-subtle border-b px-3 pr-10'>
           {top}
-          <SheetTitle className='truncate font-medium text-foreground text-sm'>{title}</SheetTitle>
+          <SheetTitle className='truncate font-medium text-foreground text-md'>{title}</SheetTitle>
         </div>
         <nav className='flex min-h-0 flex-1 flex-col overflow-y-auto p-2'>
           {groups.map((group, i) => (

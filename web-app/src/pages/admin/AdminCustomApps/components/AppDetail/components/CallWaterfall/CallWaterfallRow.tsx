@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { InvocationCall } from "@/types/apps";
@@ -30,7 +30,7 @@ const WaterfallRow = ({
   testId,
   op
 }: {
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   word: string;
   label: string;
   outcome: string | null;
@@ -100,7 +100,7 @@ export const IsolateStartRow = ({
 }: {
   initMs: number;
   totalMs: number;
-  icon: LucideIcon;
+  icon: PhosphorIcon;
 }) => (
   <WaterfallRow
     icon={icon}

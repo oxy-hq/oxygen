@@ -1,4 +1,4 @@
-import { CheckCircle2, Play, Terminal, XCircle } from "lucide-react";
+import { CheckCircleIcon, PlayIcon, TerminalIcon, XCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { cn } from "@/libs/shadcn/utils";
 import type { RunEventEntry } from "@/services/api/coordinator";
@@ -59,7 +59,7 @@ export const FunctionBody: React.FC<{
 
       <section className='space-y-1'>
         <h3 className='flex items-center gap-1.5 font-medium text-foreground text-xs'>
-          <Terminal className='h-3.5 w-3.5' />
+          <TerminalIcon className='h-3.5 w-3.5' />
           Logs
         </h3>
         {logs.length === 0 ? (
@@ -101,12 +101,12 @@ const StatusPill: React.FC<{ status: string }> = ({ status }) => {
   // completed event, and the run status (`done`) used as a pre-start fallback.
   const ok = status === "success" || status === "done";
   const running = status === "running";
-  const Icon = ok ? CheckCircle2 : running ? Play : XCircle;
+  const Icon = ok ? CheckCircleIcon : running ? PlayIcon : XCircleIcon;
   const tone = ok
-    ? "bg-success/10 text-success"
+    ? "bg-status-success-bg text-status-success"
     : running
-      ? "bg-primary/10 text-primary"
-      : "bg-destructive/10 text-destructive";
+      ? "bg-status-info-bg text-status-info"
+      : "bg-status-error-bg text-status-error";
   return (
     <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5", tone)}>
       <Icon className='h-3 w-3' />

@@ -38,10 +38,10 @@ export const HealthRibbon = ({
       ))}
       <div className='flex flex-1 items-center justify-between gap-4 bg-card px-4 py-2'>
         <div className='flex flex-col'>
-          <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+          <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Throughput · 5m
           </span>
-          <div className='flex items-center gap-2 text-[11px] tabular-nums'>
+          <div className='flex items-center gap-2 text-2xs tabular-nums'>
             <span className={ADMIN_TONE.ok.text}>+{completedWin} done</span>
             <span className='text-muted-foreground/40'>/</span>
             <span className={ADMIN_TONE.warn.text}>+{failedWin} failed</span>
@@ -68,12 +68,12 @@ const Cell = ({
   emphasize?: boolean;
 }) => (
   <div className='flex min-w-20 flex-col justify-center bg-card px-4 py-2'>
-    <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.12em]'>
+    <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {label}
     </span>
     <span
       className={cn(
-        "font-semibold text-sm tabular-nums tracking-tight",
+        "font-semibold text-md tabular-nums tracking-tight",
         emphasize && value > 0 ? tone : "text-foreground"
       )}
     >

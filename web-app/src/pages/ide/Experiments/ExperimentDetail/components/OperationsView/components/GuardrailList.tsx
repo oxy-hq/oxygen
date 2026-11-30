@@ -1,6 +1,11 @@
 import { type CheckItem, CheckList } from "@/pages/ide/Experiments/components/glance/CheckList";
 import type { Tone } from "@/pages/ide/Experiments/components/glance/tone";
-import type { DesignKind, GuardrailState, GuardrailStatus } from "@/types/experiment";
+import type {
+  DesignKind,
+  GuardrailState,
+  GuardrailStatus,
+  UnitGuardrail
+} from "@/types/experiment";
 import HowCalculated from "../../ResultPane/components/HowCalculated";
 import Section from "../../Section";
 import { summariseUnits } from "../operations";
@@ -26,10 +31,18 @@ function scopeOf(design: DesignKind, assignBy: string | null): string {
   return "Each guardrail is checked per treated unit.";
 }
 
+/**
+ * The criterion's own sentence, unless it repeats a breached unit's: the server rolls a breach
+ * up as that unit's detail, which the unit's own line already prints.
+ */
+function criterionDetail(g: GuardrailStatus, breached: UnitGuardrail[]): string[] {
+  if (!g.detail || breached.some((u) => u.detail === g.detail)) return [];
+  return [g.detail];
+}
+
 function toCheck(g: GuardrailStatus, i: number): CheckItem {
   const s = summariseUnits(g.units);
-  const lines: CheckItem["lines"] = [];
-  if (g.detail) lines.push(g.detail);
+  const lines: CheckItem["lines"] = criterionDetail(g, s.breached);
   for (const u of s.breached) {
     lines.push(
       <span key={u.unit} data-testid='experiment-guardrail-breached-unit'>
@@ -75,7 +88,7 @@ export default function GuardrailList({
   return (
     <Section title='Guardrails' testId='experiment-guardrails'>
       {guardrails.length === 0 ? (
-        <p className='text-sm'>None registered.</p>
+        <p className='text-md'>None registered.</p>
       ) : (
         <div className='flex flex-col gap-2'>
           <div className='-mx-4'>

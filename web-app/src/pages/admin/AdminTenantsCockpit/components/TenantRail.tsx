@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Input } from "@/components/ui/shadcn/input";
@@ -74,7 +74,7 @@ export default function TenantRail({
             className='flex w-full items-center gap-1.5 bg-primary/5 px-2 py-1 text-primary text-xs'
           >
             <span className='truncate'>Managed by {partnerFilterName ?? "partner"}</span>
-            <X className='ml-auto size-3 shrink-0' />
+            <XIcon className='ml-auto size-3 shrink-0' />
           </button>
         )}
       </div>
@@ -135,11 +135,9 @@ function RailList({
           )}
         >
           <span className='min-w-0 flex-1'>
-            <span className='block truncate font-medium text-[13px] leading-tight'>
-              {item.primary}
-            </span>
+            <span className='block truncate font-medium text-sm leading-tight'>{item.primary}</span>
             {item.secondary && (
-              <span className='block truncate text-[11px] text-muted-foreground leading-tight'>
+              <span className='block truncate text-2xs text-muted-foreground leading-tight'>
                 {item.secondary}
               </span>
             )}
@@ -226,7 +224,7 @@ function OrgListSource({
       <RailList items={items} isPending={isPending} selectedId={selectedId} onSelect={onSelect} />
       {partnerMatches.length > 0 && (
         <div className='border-t px-2 py-2'>
-          <p className='px-1 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-wider'>
+          <p className='px-1 pb-1 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
             Also a partner
           </p>
           <div className='flex flex-wrap gap-1'>
@@ -296,7 +294,7 @@ function PartnerListSource({
     secondary: p.slug,
     meta:
       p.status !== "active" ? (
-        <Badge variant='destructive' className='text-[10px]'>
+        <Badge variant='destructive' className='text-3xs'>
           {p.status}
         </Badge>
       ) : undefined

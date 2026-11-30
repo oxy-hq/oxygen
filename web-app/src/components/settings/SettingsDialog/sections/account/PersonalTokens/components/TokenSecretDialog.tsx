@@ -1,4 +1,4 @@
-import { Copy } from "lucide-react";
+import { CopyIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -67,7 +67,7 @@ const CopyRow: React.FC<CopyRowProps> = ({ label, value, what, testId }) => (
         aria-label={`Copy ${what}`}
         data-testid={`${testId}-copy`}
       >
-        <Copy />
+        <CopyIcon />
         Copy
       </Button>
     </div>

@@ -48,12 +48,12 @@ export const ConsolePanel = ({
   >
     <header className='flex min-h-10 items-center justify-between gap-3 border-border/60 border-b px-3 py-2'>
       <div className='flex min-w-0 items-center gap-1.5'>
-        <h3 className='truncate font-semibold text-sm'>{title}</h3>
+        <h3 className='truncate font-semibold text-md'>{title}</h3>
         {info ? <AdminInfo data-testid={`apps-console-panel-${id}-info`}>{info}</AdminInfo> : null}
         {scope ? (
           <span
             className={cn(
-              "ml-0.5 shrink-0 px-1 py-px font-medium text-[10px]",
+              "ml-0.5 shrink-0 px-1 py-px font-medium text-3xs",
               scope.warn
                 ? cn(ADMIN_TONE.warn.bg, ADMIN_TONE.warn.text)
                 : "bg-muted text-muted-foreground"

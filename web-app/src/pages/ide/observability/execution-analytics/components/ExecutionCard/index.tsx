@@ -1,4 +1,9 @@
-import { ChevronDown, ChevronRight, Clock, ExternalLink } from "lucide-react";
+import {
+  ArrowSquareOutIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  ClockIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ErrorAlert from "@/components/ui/ErrorAlert";
@@ -42,8 +47,8 @@ export default function ExecutionCard({ execution }: ExecutionCardProps) {
     <div
       className={cn(
         "group relative border transition-all duration-200",
-        "hover:border-primary/30",
-        isExpanded && "border-primary/30"
+        "hover:border-border-strong",
+        isExpanded && "border-border-strong"
       )}
     >
       {/* Main content */}
@@ -56,19 +61,19 @@ export default function ExecutionCard({ execution }: ExecutionCardProps) {
             <StatusBadge isSuccess={isSuccess} />
           </div>
           <div className='flex items-center gap-2 text-muted-foreground text-xs'>
-            <Clock className='h-3 w-3' />
+            <ClockIcon className='h-3 w-3' />
             <span>{formatTimeAgo(execution.timestamp)}</span>
           </div>
         </div>
 
         {execution.sourceRef && (
-          <div className='text-sm'>
+          <div className='text-md'>
             <button
               onClick={() => {
                 const pathb64 = encodeBase64(execution.sourceRef);
                 navigate(ROUTES.ORG(orgSlug).WORKSPACE().IDE.FILES.FILE(pathb64));
               }}
-              className='text-left font-mono text-muted-foreground text-xs underline-offset-4 transition-colors hover:text-primary hover:underline'
+              className='text-left font-mono text-muted-foreground text-xs underline-offset-4 transition-colors hover:text-foreground hover:underline'
             >
               {execution.sourceRef}
             </button>
@@ -97,7 +102,7 @@ export default function ExecutionCard({ execution }: ExecutionCardProps) {
                     const pathb64 = encodeBase64(execution.automationRef || "");
                     navigate(ROUTES.ORG(orgSlug).WORKSPACE().IDE.FILES.FILE(pathb64));
                   }}
-                  className='text-left font-mono text-xs underline-offset-4 transition-colors hover:text-primary hover:underline'
+                  className='text-left font-mono text-xs underline-offset-4 transition-colors hover:text-link hover:underline'
                 >
                   {execution.automationRef}
                 </button>
@@ -113,7 +118,7 @@ export default function ExecutionCard({ execution }: ExecutionCardProps) {
                     const pathb64 = encodeBase64(execution.agentRef || "");
                     navigate(ROUTES.ORG(orgSlug).WORKSPACE().IDE.FILES.FILE(pathb64));
                   }}
-                  className='text-left font-mono text-xs underline-offset-4 transition-colors hover:text-primary hover:underline'
+                  className='text-left font-mono text-xs underline-offset-4 transition-colors hover:text-link hover:underline'
                 >
                   {execution.agentRef}
                 </button>
@@ -146,9 +151,9 @@ export default function ExecutionCard({ execution }: ExecutionCardProps) {
         <div className='flex items-center gap-3 text-xs'>
           <button
             onClick={() => handleViewTrace(execution.traceId)}
-            className='flex items-center gap-1 text-muted-foreground transition-colors hover:text-primary'
+            className='flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground'
           >
-            <ExternalLink className='h-3 w-3' />
+            <ArrowSquareOutIcon className='h-3 w-3' />
             <span className='font-mono'>{execution.traceId.slice(0, 8)}...</span>
           </button>
 
@@ -158,9 +163,9 @@ export default function ExecutionCard({ execution }: ExecutionCardProps) {
               className='ml-auto flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground'
             >
               {isExpanded ? (
-                <ChevronDown className='h-3 w-3' />
+                <CaretDownIcon className='h-3 w-3' />
               ) : (
-                <ChevronRight className='h-3 w-3' />
+                <CaretRightIcon className='h-3 w-3' />
               )}
               <span>{isExpanded ? "Less" : "More"}</span>
             </button>

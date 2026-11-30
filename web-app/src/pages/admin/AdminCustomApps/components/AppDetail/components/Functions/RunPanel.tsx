@@ -1,4 +1,10 @@
-import { CheckCircle2, Clock, Loader2, Terminal, XCircle } from "lucide-react";
+import {
+  CheckCircleIcon,
+  CircleNotchIcon,
+  ClockIcon,
+  TerminalIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useFunctionRun } from "@/hooks/api/customApps/useAppFunctions";
 import { cn } from "@/libs/shadcn/utils";
@@ -34,10 +40,7 @@ export const RunPanel = ({ appId, runId }: { appId: string; runId: string }) => 
       <div className='flex items-center gap-2 border-border/60 border-b px-3 py-1.5'>
         <StatusIcon status={status} />
         <span className='font-medium text-xs'>{statusLabel(status, isLoading)}</span>
-        <span
-          className='ml-auto truncate font-mono text-[10px] text-muted-foreground'
-          title={runId}
-        >
+        <span className='ml-auto truncate font-mono text-3xs text-muted-foreground' title={runId}>
           run {runId.slice(0, 8)}
         </span>
       </div>
@@ -63,8 +66,8 @@ export const RunPanel = ({ appId, runId }: { appId: string; runId: string }) => 
       )}
 
       <div className='px-3 py-2'>
-        <div className='mb-1 flex items-center gap-1 text-[10px] text-muted-foreground uppercase tracking-wide'>
-          <Terminal className='size-3' />
+        <div className='font-semibold mb-1 flex items-center gap-1 text-xs text-muted-foreground uppercase tracking-eyebrow'>
+          <TerminalIcon className='size-3' />
           Logs
         </div>
         {!data || data.logs.length === 0 ? (
@@ -89,11 +92,11 @@ export const RunPanel = ({ appId, runId }: { appId: string; runId: string }) => 
 };
 
 const StatusIcon = ({ status }: { status?: string | null }) => {
-  if (status === "done") return <CheckCircle2 className='size-3.5 text-success' />;
+  if (status === "done") return <CheckCircleIcon className='size-3.5 text-success' />;
   if (status === "failed" || status === "cancelled" || status === "timed_out")
-    return <XCircle className='size-3.5 text-destructive' />;
-  if (status === "queued") return <Clock className='size-3.5 text-muted-foreground' />;
-  return <Loader2 className='size-3.5 animate-spin text-primary' />;
+    return <XCircleIcon className='size-3.5 text-destructive' />;
+  if (status === "queued") return <ClockIcon className='size-3.5 text-muted-foreground' />;
+  return <CircleNotchIcon className='size-3.5 animate-spin text-primary' />;
 };
 
 const statusLabel = (status: string | null | undefined, loading: boolean): string => {

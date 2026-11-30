@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -33,7 +33,7 @@ export default function NewExperimentButton() {
         onClick={() => setOpen(true)}
         data-testid='experiment-new'
       >
-        <Plus className='h-4 w-4' />
+        <PlusIcon className='h-4 w-4' />
         New experiment
       </Button>
       <DesignDialog

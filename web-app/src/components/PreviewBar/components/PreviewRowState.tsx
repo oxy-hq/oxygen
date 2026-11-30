@@ -1,4 +1,4 @@
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { ArrowsClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
 import { useOpenSettings } from "@/components/settings/useSettingsRoute";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { usePreviewPin } from "@/contexts/PreviewPinContext";
@@ -35,7 +35,7 @@ export function PreviewRowState({
         data-testid='preview-bar-state'
         className='inline-flex items-center gap-1 font-medium underline underline-offset-2'
       >
-        <RefreshCw className='size-3.5' aria-hidden />A newer compile is ready — open it
+        <ArrowsClockwiseIcon className='size-3.5' aria-hidden />A newer compile is ready — open it
       </button>
     );
   }
@@ -55,7 +55,7 @@ export function PreviewRowState({
         data-testid='preview-bar-state'
         className='inline-flex items-center gap-1 font-medium underline underline-offset-2'
       >
-        <TriangleAlert className='size-3.5' aria-hidden />
+        <WarningIcon className='size-3.5' aria-hidden />
         {preview.status === "stale"
           ? "The branch has moved on — refresh in Previews"
           : "The latest compile failed — see Previews"}

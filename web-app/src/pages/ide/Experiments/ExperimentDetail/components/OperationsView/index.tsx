@@ -29,7 +29,7 @@ export default function OperationsView({ summary }: { summary: ExperimentListIte
   if (run.retrospective) {
     return (
       <div className={COLUMN} data-testid='experiment-operations'>
-        <p className='text-muted-foreground text-sm' data-testid='experiment-retrospective-note'>
+        <p className='text-muted-foreground text-md' data-testid='experiment-retrospective-note'>
           Analysing past data — no levers are switched. The report is being prepared.
         </p>
       </div>
@@ -42,7 +42,7 @@ export default function OperationsView({ summary }: { summary: ExperimentListIte
   return (
     <div className={cn(COLUMN, "flex flex-col gap-4")} data-testid='experiment-operations'>
       <div className='flex items-start justify-between gap-3'>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           The registered result is sealed until the run reports; the interim below is a peek, not
           the result.
         </p>

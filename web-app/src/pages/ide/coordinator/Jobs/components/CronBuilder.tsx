@@ -1,7 +1,6 @@
-import { CalendarClock } from "lucide-react";
+import { CalendarDotsIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { memo, useEffect, useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import {
@@ -85,7 +84,7 @@ const CronBuilder: React.FC<Props> = ({ value, onChange, timezone }) => {
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             <SelectItem value='minutes'>Every N minutes</SelectItem>
             <SelectItem value='hourly'>Hourly</SelectItem>
             <SelectItem value='daily'>Daily</SelectItem>
@@ -109,7 +108,7 @@ const CronBuilder: React.FC<Props> = ({ value, onChange, timezone }) => {
               value={everyN}
               onChange={(e) => setEveryN(e.target.value)}
             />
-            <span className='text-muted-foreground text-sm'>minute(s)</span>
+            <span className='text-muted-foreground text-md'>minute(s)</span>
           </div>
         </div>
       )}
@@ -138,7 +137,7 @@ const CronBuilder: React.FC<Props> = ({ value, onChange, timezone }) => {
                 <SelectTrigger className='w-36'>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className={DESIGN_REFERENCE}>
+                <SelectContent>
                   {DAYS.map((d) => (
                     <SelectItem key={d.v} value={d.v}>
                       {d.l}
@@ -174,7 +173,7 @@ const CronBuilder: React.FC<Props> = ({ value, onChange, timezone }) => {
                 value={hour}
                 onChange={(e) => setHour(e.target.value)}
               />
-              <span className='text-muted-foreground text-sm'>:</span>
+              <span className='text-muted-foreground text-md'>:</span>
               <Input
                 type='number'
                 min={0}
@@ -206,11 +205,11 @@ const CronBuilder: React.FC<Props> = ({ value, onChange, timezone }) => {
 
       <div className='flex flex-col gap-1.5 bg-muted px-3 py-2'>
         <div className='flex items-center gap-2'>
-          <code className='font-mono text-sm'>{value || "—"}</code>
+          <code className='font-mono text-md'>{value || "—"}</code>
           <span className='text-muted-foreground text-xs'>{describeCron(value)}</span>
         </div>
         <div className='flex items-start gap-1.5 text-muted-foreground text-xs'>
-          <CalendarClock className='mt-0.5 h-3.5 w-3.5 shrink-0' />
+          <CalendarDotsIcon className='mt-0.5 h-3.5 w-3.5 shrink-0' />
           <span>
             Next in {timezone}:{" "}
             {nextRuns.length === 0

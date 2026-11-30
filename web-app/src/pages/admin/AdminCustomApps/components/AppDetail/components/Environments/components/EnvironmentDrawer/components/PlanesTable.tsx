@@ -1,4 +1,4 @@
-import { RotateCcw } from "lucide-react";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useResetEnvironmentPlanes } from "@/hooks/api/customApps/useAppEnvironments";
@@ -68,7 +68,7 @@ export const PlanesTable = ({ appId, env }: { appId: string; env: AppEnvironment
                   onClick={() => setConfirming(plane)}
                   data-testid={`admin-app-env-reset-${plane}`}
                 >
-                  <RotateCcw className='size-3' />
+                  <ArrowCounterClockwiseIcon className='size-3' />
                   Reset
                 </Button>
               )}

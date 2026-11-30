@@ -1,4 +1,4 @@
-import { FlaskConical } from "lucide-react";
+import { FlaskIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import {
   Table,
@@ -44,7 +44,7 @@ export default function ExperimentsListPage() {
     return (
       <PageShell>
         <EmptyState
-          icon={FlaskConical}
+          icon={FlaskIcon}
           title='No experiments in this workspace'
           action={<NewExperimentButton />}
         />
@@ -81,7 +81,7 @@ export default function ExperimentsListPage() {
                 <TableCell className='max-w-xs'>
                   <Link
                     to={routes.DETAIL(e.name)}
-                    className='font-medium font-mono text-sm hover:underline'
+                    className='font-medium font-mono text-md hover:underline'
                     data-testid={`experiment-link-${e.name}`}
                   >
                     {e.name}

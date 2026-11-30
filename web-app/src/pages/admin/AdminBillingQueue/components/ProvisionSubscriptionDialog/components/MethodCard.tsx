@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card } from "@/components/ui/shadcn/card";
@@ -44,7 +44,7 @@ export function MethodCard({
         <div className='flex flex-wrap items-center gap-1.5'>
           <span className='font-medium text-xs'>{title}</span>
           {recommended ? (
-            <Badge variant='secondary' className='text-[10px]'>
+            <Badge variant='secondary' className='text-3xs'>
               Recommended
             </Badge>
           ) : null}
@@ -60,7 +60,7 @@ export function MethodCard({
           aria-label={`View ${title} details`}
           className='-mt-1 -mr-1 size-6 shrink-0'
         >
-          <Info className='size-3.5' />
+          <InfoIcon className='size-3.5' />
         </Button>
       </div>
       <p className='text-muted-foreground text-xs leading-relaxed'>{description}</p>

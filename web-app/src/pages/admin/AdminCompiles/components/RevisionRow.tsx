@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -66,12 +66,10 @@ export const RevisionRow = ({
         <div className='flex items-center gap-1.5'>
           <StatusBadge status={row.status} />
           {row.is_current_for_workspace ? (
-            <Badge className={cn(toneBadgeClass("muted"), "px-1.5 py-0 text-[10px]")}>
-              current
-            </Badge>
+            <Badge className={cn(toneBadgeClass("muted"), "px-1.5 py-0 text-3xs")}>current</Badge>
           ) : null}
           {row.kind === "draft" ? (
-            <Badge variant='outline' className='px-1.5 py-0 text-[10px]'>
+            <Badge variant='outline' className='px-1.5 py-0 text-3xs'>
               draft
             </Badge>
           ) : null}
@@ -84,7 +82,7 @@ export const RevisionRow = ({
         <div className='flex flex-col leading-tight'>
           <CopyableId value={row.git_sha} head={12} />
           {row.branch ? (
-            <span className='px-1 text-[10px] text-muted-foreground'>{row.branch}</span>
+            <span className='px-1 text-3xs text-muted-foreground'>{row.branch}</span>
           ) : null}
         </div>
       </TableCell>
@@ -113,7 +111,7 @@ export const RevisionRow = ({
       <TableCell className='text-muted-foreground tabular-nums'>
         {formatRelative(row.started_at)}
       </TableCell>
-      <TableCell className='font-mono text-[10px] text-muted-foreground'>
+      <TableCell className='font-mono text-3xs text-muted-foreground'>
         {row.compiler_version}
       </TableCell>
       <TableCell className='pr-3 text-right'>
@@ -123,9 +121,9 @@ export const RevisionRow = ({
             variant='ghost'
             onClick={onPromote}
             disabled={promote.isPending}
-            className='h-6 gap-1 px-2 text-[11px]'
+            className='h-6 gap-1 px-2 text-2xs'
           >
-            {promote.isPending ? <Loader2 className='size-3 animate-spin' /> : null}
+            {promote.isPending ? <CircleNotchIcon className='size-3 animate-spin' /> : null}
             Promote
           </Button>
         ) : null}

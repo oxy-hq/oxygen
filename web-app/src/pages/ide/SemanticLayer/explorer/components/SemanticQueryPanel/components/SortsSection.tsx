@@ -18,7 +18,9 @@ const SortsSection = ({
 
   return (
     <div className='flex w-full flex-col space-y-2 border-b p-3'>
-      <p className='font-medium text-muted-foreground text-xs uppercase tracking-wider'>Sorts</p>
+      <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        Sorts
+      </p>
       {orders.map((order, index) => (
         <SortRow
           key={`${order.field}-${order.direction}-${index}`}

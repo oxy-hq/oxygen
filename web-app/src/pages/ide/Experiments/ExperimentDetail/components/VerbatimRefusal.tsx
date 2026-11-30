@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 
 /**
@@ -19,7 +19,7 @@ export default function VerbatimRefusal({
 }) {
   return (
     <Alert variant='destructive' data-testid={testId}>
-      <AlertTriangle />
+      <WarningIcon />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <pre

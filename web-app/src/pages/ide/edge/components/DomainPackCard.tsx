@@ -1,4 +1,10 @@
-import { AlertCircle, ArrowUpCircle, Edit, Loader2, Shuffle } from "lucide-react";
+import {
+  ArrowCircleUpIcon,
+  CircleNotchIcon,
+  NotePencilIcon,
+  ShuffleIcon,
+  WarningCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -34,8 +40,8 @@ const DomainPackCard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className='flex items-center gap-2 border border-border p-4 text-muted-foreground text-sm'>
-        <Loader2 className='h-4 w-4 animate-spin' />
+      <div className='flex items-center gap-2 border border-border p-4 text-muted-foreground text-md'>
+        <CircleNotchIcon className='h-4 w-4 animate-spin' />
         Loading active pack…
       </div>
     );
@@ -43,8 +49,8 @@ const DomainPackCard: React.FC = () => {
 
   if (error || !pack) {
     return (
-      <div className='flex items-start gap-2 border border-destructive/40 bg-destructive/5 p-4 text-destructive text-sm'>
-        <AlertCircle className='mt-0.5 h-4 w-4 shrink-0' />
+      <div className='flex items-start gap-2 border border-destructive/40 bg-destructive/5 p-4 text-destructive text-md'>
+        <WarningCircleIcon className='mt-0.5 h-4 w-4 shrink-0' />
         <div>
           <div className='font-medium'>Couldn't load the active pack.</div>
           <div className='text-destructive/80 text-xs'>
@@ -65,11 +71,11 @@ const DomainPackCard: React.FC = () => {
   return (
     <div className='flex flex-col gap-3 border border-border p-4'>
       {activePackUpdate && (
-        <div className='flex items-center justify-between gap-3 border border-primary/40 bg-primary/5 p-3'>
+        <div className='flex items-center justify-between gap-3 border border-status-info-line bg-status-info-bg p-3'>
           <div className='flex items-start gap-2'>
-            <ArrowUpCircle className='mt-0.5 h-4 w-4 shrink-0 text-primary' />
+            <ArrowCircleUpIcon className='mt-0.5 h-4 w-4 shrink-0 text-status-info' />
             <div className='flex flex-col gap-0.5'>
-              <span className='font-medium text-sm'>
+              <span className='font-medium text-md'>
                 Oxy update available · {activePackUpdate.current_version} →{" "}
                 {activePackUpdate.available_version}
               </span>
@@ -95,16 +101,16 @@ const DomainPackCard: React.FC = () => {
             {pack.locally_modified && <Badge variant='outline'>Locally edited</Badge>}
           </div>
           {pack.description && (
-            <span className='text-muted-foreground text-sm'>{pack.description}</span>
+            <span className='text-muted-foreground text-md'>{pack.description}</span>
           )}
         </div>
         <div className='flex items-center gap-2'>
           <Button size='sm' variant='outline' onClick={() => setSwitchOpen(true)}>
-            <Shuffle />
+            <ShuffleIcon />
             Switch pack
           </Button>
           <Button size='sm' variant='outline' onClick={() => setEditorOpen(true)}>
-            <Edit />
+            <NotePencilIcon />
             Edit pack
           </Button>
         </div>
@@ -112,11 +118,13 @@ const DomainPackCard: React.FC = () => {
 
       <div className='grid gap-3 sm:grid-cols-2'>
         <div className='flex flex-col gap-1'>
-          <span className='text-muted-foreground text-xs uppercase tracking-wide'>Roles</span>
+          <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+            Roles
+          </span>
           {pack.body.roles.length === 0 ? (
-            <span className='text-muted-foreground text-sm italic'>None defined</span>
+            <span className='text-muted-foreground text-md italic'>None defined</span>
           ) : (
-            <ul className='flex flex-col gap-1 text-sm'>
+            <ul className='flex flex-col gap-1 text-md'>
               {pack.body.roles.map((r) => (
                 <li key={r.role_key} className='flex items-baseline justify-between gap-2'>
                   <span>
@@ -130,11 +138,13 @@ const DomainPackCard: React.FC = () => {
           )}
         </div>
         <div className='flex flex-col gap-1'>
-          <span className='text-muted-foreground text-xs uppercase tracking-wide'>Variables</span>
+          <span className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+            Variables
+          </span>
           {variableKeys.length === 0 ? (
-            <span className='text-muted-foreground text-sm italic'>None defined</span>
+            <span className='text-muted-foreground text-md italic'>None defined</span>
           ) : (
-            <ul className='flex flex-wrap gap-1 text-sm'>
+            <ul className='flex flex-wrap gap-1 text-md'>
               {variableKeys.map((k) => (
                 <li key={k}>
                   <code className='bg-muted px-1.5 py-0.5 text-muted-foreground text-xs'>{k}</code>

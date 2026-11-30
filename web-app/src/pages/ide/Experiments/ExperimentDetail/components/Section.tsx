@@ -12,7 +12,7 @@ export default function Section({
 }) {
   return (
     <section className='border p-4' data-testid={testId}>
-      <h3 className='mb-2 font-medium text-sm'>{title}</h3>
+      <h3 className='mb-2 font-medium text-md'>{title}</h3>
       {children}
     </section>
   );

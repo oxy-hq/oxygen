@@ -1,5 +1,5 @@
+import { ArrowsCounterClockwiseIcon } from "@phosphor-icons/react";
 import { Handle, type NodeProps, NodeToolbar, Position } from "@xyflow/react";
-import { RefreshCcw } from "lucide-react";
 import { Button } from "@/components/ui/shadcn/button";
 import { type NodeStatus, NodeStatusIndicator } from "@/components/ui/shadcn/node-status-indicator";
 import {
@@ -91,7 +91,7 @@ export function DiagramNode({
             }
           }}
         >
-          <RefreshCcw />
+          <ArrowsCounterClockwiseIcon />
         </Button>
       </NodeToolbar>
       <Handle

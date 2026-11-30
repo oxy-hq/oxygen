@@ -1,4 +1,4 @@
-import { AppWindow, Loader2 } from "lucide-react";
+import { AppWindowIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AppAccessBadge, AppAccessDialog } from "@/components/appAccess";
 import { Button } from "@/components/ui/shadcn/button";
@@ -29,7 +29,7 @@ export default function AppAccessSection({
   if (!canManage) {
     return (
       <div className='flex items-center justify-center py-12'>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           You need to be an organization owner or admin to change who can open an app.
         </p>
       </div>
@@ -40,29 +40,29 @@ export default function AppAccessSection({
     <div className='flex flex-col gap-5'>
       {isPending ? (
         <div className='flex items-center justify-center py-12'>
-          <Loader2 className='size-5 animate-spin text-muted-foreground' aria-hidden />
+          <CircleNotchIcon className='size-5 animate-spin text-muted-foreground' aria-hidden />
           <span className='sr-only'>Loading apps</span>
         </div>
       ) : isError ? (
-        <p className='py-12 text-center text-muted-foreground text-sm'>
+        <p className='py-12 text-center text-muted-foreground text-md'>
           Couldn't load apps. Reopen this page to try again.
         </p>
       ) : (apps ?? []).length === 0 ? (
         <div className='flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center'>
-          <AppWindow className='size-6 text-muted-foreground' aria-hidden />
-          <p className='font-medium text-sm'>No custom apps yet</p>
+          <AppWindowIcon className='size-6 text-muted-foreground' aria-hidden />
+          <p className='font-medium text-md'>No custom apps yet</p>
           <p className='max-w-sm text-muted-foreground text-xs leading-relaxed'>
             Once an app is published to this organization it shows up here, and you can decide who
             sees it.
           </p>
         </div>
       ) : (
-        <ul className='divide-y rounded-lg border'>
+        <ul className='divide-y rounded-lg border bg-card'>
           {(apps ?? []).map((app) => (
             <li key={app.id} className='flex items-center gap-3 px-4 py-3'>
-              <AppWindow className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+              <AppWindowIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
               <div className='min-w-0 flex-1'>
-                <p className='truncate font-medium text-sm'>{app.name}</p>
+                <p className='truncate font-medium text-md'>{app.name}</p>
                 <p className='truncate text-muted-foreground text-xs'>
                   {app.published ? app.slug : `${app.slug} · not published`}
                 </p>

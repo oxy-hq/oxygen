@@ -1,7 +1,6 @@
-import { ChevronDown, History } from "lucide-react";
+import { CaretDownIcon, ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -66,12 +65,12 @@ export const RollbackMenu = ({
         disabled={disabled}
         data-testid='app-lifecycle-rollback'
       >
-        <History className='size-3.5' />
+        <ClockCounterClockwiseIcon className='size-3.5' />
         Roll back to…
-        <ChevronDown className='size-3' />
+        <CaretDownIcon className='size-3' />
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align='end' className={`${DESIGN_REFERENCE} max-h-80 overflow-auto`}>
+    <DropdownMenuContent align='end' className='max-h-80 overflow-auto'>
       {targets.map((b) => (
         <DropdownMenuItem
           key={b.id}

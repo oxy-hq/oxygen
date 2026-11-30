@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { Alert, AlertDescription } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
 import { useExperimentInterim, useRequestInterim } from "@/hooks/api/useExperiments";
@@ -78,7 +78,7 @@ export default function InterimPanel({ name }: { name: string }) {
               onClick={() => request.mutate()}
               data-testid='experiment-interim-refresh'
             >
-              {busy ? <Loader2 className='animate-spin' /> : <RefreshCw />}
+              {busy ? <CircleNotchIcon className='animate-spin' /> : <ArrowsClockwiseIcon />}
               {busy ? "Reading…" : "Refresh"}
             </Button>
           </span>
@@ -105,7 +105,7 @@ export default function InterimPanel({ name }: { name: string }) {
         </>
       ) : (
         !interim.running && (
-          <p className='text-muted-foreground text-sm' data-testid='experiment-interim-empty'>
+          <p className='text-muted-foreground text-md' data-testid='experiment-interim-empty'>
             No interim yet. The first one is read once a whole post-window day has finished; it
             refreshes daily.
           </p>

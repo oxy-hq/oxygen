@@ -1,4 +1,4 @@
-import { CircleX, TriangleAlert } from "lucide-react";
+import { WarningIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { hardBlockers } from "@/hooks/api/customApps/useProductionMove";
 import { errMessage } from "@/hooks/api/errMessage";
@@ -128,7 +128,7 @@ const Callout = ({
   testId: string;
   children: ReactNode;
 }) => {
-  const Icon = tone === "danger" ? CircleX : TriangleAlert;
+  const Icon = tone === "danger" ? XCircleIcon : WarningIcon;
   const t = ADMIN_TONE[tone];
   return (
     <div

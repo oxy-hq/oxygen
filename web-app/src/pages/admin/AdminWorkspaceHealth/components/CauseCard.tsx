@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/libs/shadcn/utils";
@@ -33,7 +33,7 @@ export const CauseCard = ({ cause }: { cause: HealthCause; index?: number }) => 
         data-testid='admin-workspace-health-cause-toggle'
         className='flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none'
       >
-        <ChevronRight
+        <CaretRightIcon
           className={cn(
             "mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-90"
@@ -54,7 +54,7 @@ export const CauseCard = ({ cause }: { cause: HealthCause; index?: number }) => 
             {cause.dimensions.map((d) => (
               <span
                 key={d}
-                className=' border border-border/60 px-1.5 py-px text-[10px] text-muted-foreground uppercase tracking-[0.14em]'
+                className='font-semibold  border border-border/60 px-1.5 py-px text-xs text-muted-foreground uppercase tracking-eyebrow'
               >
                 {DIMENSION_LABEL[d]}
               </span>

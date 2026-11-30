@@ -122,7 +122,7 @@ export function MetricTreeGraph({
 
   if (tree.nodes.length === 0) {
     return (
-      <div className='flex h-full items-center justify-center text-muted-foreground text-sm'>
+      <div className='flex h-full items-center justify-center text-muted-foreground text-md'>
         No measures found in this workspace's semantic model.
       </div>
     );
@@ -150,7 +150,7 @@ export function MetricTreeGraph({
     return (
       <div className='relative h-full w-full'>
         {orphanToggle}
-        <div className='flex h-full flex-col items-center justify-center gap-1 text-muted-foreground text-sm'>
+        <div className='flex h-full flex-col items-center justify-center gap-1 text-muted-foreground text-md'>
           <p>All measures are unconnected.</p>
           <p className='text-xs'>Toggle "Hide unconnected" off to see them.</p>
         </div>

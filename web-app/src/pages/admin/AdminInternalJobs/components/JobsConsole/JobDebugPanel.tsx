@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { cn } from "@/libs/utils/cn";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -24,7 +24,7 @@ export const JobDebugPanel = ({ row }: { row: QueueRow }) => {
     <div className='space-y-4 border-border/60 border-t bg-muted/20 px-4 py-4'>
       {row.run_error_message ? (
         <DebugBlock label='Error'>
-          <pre className='max-h-48 overflow-auto whitespace-pre-wrap break-words border border-destructive/30 bg-destructive/5 p-2.5 font-mono text-[11px] text-destructive leading-relaxed'>
+          <pre className='max-h-48 overflow-auto whitespace-pre-wrap break-words border border-destructive/30 bg-destructive/5 p-2.5 font-mono text-2xs text-destructive leading-relaxed'>
             {row.run_error_message}
           </pre>
         </DebugBlock>
@@ -75,7 +75,7 @@ export const JobDebugPanel = ({ row }: { row: QueueRow }) => {
 
 const DebugBlock = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className='space-y-1.5'>
-    <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+    <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {label}
     </span>
     {children}
@@ -99,7 +99,7 @@ const ContextRow = ({
       <span className={cn(!value && "text-muted-foreground")}>{value ?? "—"}</span>
       {mono ? (
         <span className='mt-0.5 flex items-center gap-1'>
-          <span className='truncate font-mono text-[10px] text-muted-foreground'>{mono}</span>
+          <span className='truncate font-mono text-3xs text-muted-foreground'>{mono}</span>
           <CopyChip value={mono} />
         </span>
       ) : null}
@@ -110,7 +110,7 @@ const ContextRow = ({
 const PlainRow = ({ label, value, mono }: { label: string; value: string; mono?: boolean }) => (
   <>
     <dt className='text-muted-foreground'>{label}</dt>
-    <dd className={cn("min-w-0 break-words", mono && "font-mono text-[11px]")}>{value}</dd>
+    <dd className={cn("min-w-0 break-words", mono && "font-mono text-2xs")}>{value}</dd>
   </>
 );
 
@@ -132,9 +132,9 @@ const CopyChip = ({ value }: { value: string }) => {
       aria-label={`Copy ${value}`}
     >
       {copied ? (
-        <Check className={cn("size-3", ADMIN_TONE.ok.text)} />
+        <CheckIcon className={cn("size-3", ADMIN_TONE.ok.text)} />
       ) : (
-        <Copy className='size-3' />
+        <CopyIcon className='size-3' />
       )}
     </button>
   );

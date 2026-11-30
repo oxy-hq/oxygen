@@ -1,4 +1,4 @@
-import { RotateCw, TriangleAlert } from "lucide-react";
+import { ArrowClockwiseIcon, WarningIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -119,7 +119,7 @@ export function AdminAsync<T>({
         )}
       >
         <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-          <TriangleAlert className='size-3.5 shrink-0' />
+          <WarningIcon className='size-3.5 shrink-0' />
           <span>Couldn&rsquo;t load {noun}.</span>
           {query.refetch ? (
             <Button
@@ -129,7 +129,7 @@ export function AdminAsync<T>({
               onClick={() => query.refetch?.()}
               data-testid='admin-async-retry'
             >
-              <RotateCw className='size-3' />
+              <ArrowClockwiseIcon className='size-3' />
               Retry
             </Button>
           ) : null}
@@ -137,7 +137,7 @@ export function AdminAsync<T>({
         {detail ? (
           <p
             data-testid='admin-async-error-detail'
-            className='mt-2 whitespace-pre-wrap break-words pl-6 font-mono text-[11px] opacity-80'
+            className='mt-2 whitespace-pre-wrap break-words pl-6 font-mono text-2xs opacity-80'
           >
             {detail}
           </p>

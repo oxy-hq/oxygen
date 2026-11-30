@@ -1,6 +1,5 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Select,
   SelectContent,
@@ -114,9 +113,9 @@ export function ProjectionPanel({ state, nodeData, selectedId, blocked }: Projec
         data-testid='metric-tree-projection-toggle'
       >
         {open ? (
-          <ChevronDown className='size-3 shrink-0 text-muted-foreground' />
+          <CaretDownIcon className='size-3 shrink-0 text-muted-foreground' />
         ) : (
-          <ChevronRight className='size-3 shrink-0 text-muted-foreground' />
+          <CaretRightIcon className='size-3 shrink-0 text-muted-foreground' />
         )}
         <span className='min-w-0 flex-1'>
           <SectionHeader
@@ -187,7 +186,7 @@ function Controls({
         >
           <SelectValue placeholder='no measure moved' />
         </SelectTrigger>
-        <SelectContent className={DESIGN_REFERENCE}>
+        <SelectContent>
           {targets.map((target) => (
             <SelectItem key={target.nodeId} value={target.nodeId} className='font-mono text-xs'>
               {target.label}
@@ -209,7 +208,7 @@ function Controls({
           >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {GRANULARITIES.map((g) => (
               <SelectItem key={g} value={g} className='font-mono text-xs'>
                 {g}
@@ -226,7 +225,7 @@ function Controls({
           >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className={DESIGN_REFERENCE}>
+          <SelectContent>
             {horizonChoices(granularity).map((n) => (
               <SelectItem key={n} value={String(n)} className='font-mono text-xs'>
                 {n} {granularity}

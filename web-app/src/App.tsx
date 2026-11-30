@@ -318,7 +318,7 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
       <div className='flex h-full w-full flex-col items-center justify-center gap-3'>
         <Spinner />
         {isMaterializing && (
-          <p className='text-muted-foreground text-sm'>Workspace is starting up…</p>
+          <p className='text-muted-foreground text-md'>Workspace is starting up…</p>
         )}
       </div>
     );
@@ -334,8 +334,8 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
   if (materializingTimedOut) {
     return (
       <div className='flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center'>
-        <p className='font-medium text-sm'>This workspace isn't ready yet</p>
-        <p className='max-w-md text-muted-foreground text-sm'>
+        <p className='font-medium text-md'>This workspace isn't ready yet</p>
+        <p className='max-w-md text-muted-foreground text-md'>
           It's taking longer than usual to open. It should be available shortly.
         </p>
         <Button variant='outline' size='sm' onClick={() => refetch()}>

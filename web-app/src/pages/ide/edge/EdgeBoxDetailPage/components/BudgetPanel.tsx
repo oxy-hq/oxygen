@@ -1,7 +1,6 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Label } from "@/components/ui/shadcn/label";
 import {
@@ -79,7 +78,7 @@ const BudgetPanel: React.FC<Props> = ({ workspaceId, boxId }) => {
             <SelectTrigger id='budget-range' className='h-8 w-44 text-xs'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {RANGES.map((r) => (
                 <SelectItem key={r.value} value={r.value}>
                   {r.label}
@@ -90,7 +89,7 @@ const BudgetPanel: React.FC<Props> = ({ workspaceId, boxId }) => {
         </div>
         {boxLoading && (
           <div className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-            <Loader2 className='h-3 w-3 animate-spin' />
+            <CircleNotchIcon className='h-3 w-3 animate-spin' />
             Loading…
           </div>
         )}
@@ -154,7 +153,9 @@ const HeadlineCard: React.FC<{
     tone === "danger" ? "border-destructive/40 bg-destructive/5" : "border-border bg-muted/20";
   return (
     <div className={`flex flex-col gap-1 border p-3 ${toneClass}`}>
-      <div className='text-[10px] text-muted-foreground uppercase tracking-wide'>{label}</div>
+      <div className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
+        {label}
+      </div>
       <div className='font-semibold text-base'>{value}</div>
       <div className='text-muted-foreground text-xs'>{sub}</div>
     </div>
@@ -175,8 +176,10 @@ const ModelBreakdown: React.FC<{
   return (
     <div className='flex flex-col gap-2 border border-border bg-card p-3'>
       <div className='flex items-center justify-between'>
-        <div className='text-[10px] text-muted-foreground uppercase tracking-wide'>By model</div>
-        {loading && <Loader2 className='h-3 w-3 animate-spin text-muted-foreground' />}
+        <div className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
+          By model
+        </div>
+        {loading && <CircleNotchIcon className='h-3 w-3 animate-spin text-muted-foreground' />}
       </div>
       {rows.length === 0 ? (
         <div className='text-muted-foreground text-xs'>
@@ -202,7 +205,7 @@ const ModelBreakdown: React.FC<{
                 <td className='py-1.5 text-right'>{row.tokens_used.toLocaleString()}</td>
                 <td className='py-1.5 text-right'>
                   {row.cost_usd_micros == null ? (
-                    <Badge variant='outline' className='text-[10px]'>
+                    <Badge variant='outline' className='text-3xs'>
                       unpriced
                     </Badge>
                   ) : (
@@ -219,7 +222,7 @@ const ModelBreakdown: React.FC<{
 };
 
 const ErrorBanner: React.FC<{ message: string }> = ({ message }) => (
-  <div className='border border-destructive bg-destructive/10 p-3 text-destructive text-sm'>
+  <div className='border border-destructive bg-destructive/10 p-3 text-destructive text-md'>
     Failed to load cost: {message}
   </div>
 );

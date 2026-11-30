@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheckIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -27,7 +27,7 @@ function ActionRow({ action }: { action: OxygenAction }) {
   return (
     <li className='flex flex-col gap-1 rounded-md border p-3' data-testid='oxygen-access-action'>
       <div className='flex items-start justify-between gap-3'>
-        <p className='text-sm'>{action.description}</p>
+        <p className='text-md'>{action.description}</p>
         <Badge variant={status.variant} className='shrink-0'>
           {status.label}
         </Badge>
@@ -35,7 +35,7 @@ function ActionRow({ action }: { action: OxygenAction }) {
       {action.targets.length > 0 && (
         <ul className='flex flex-col gap-1' data-testid='oxygen-access-targets'>
           {action.targets.map((t) => (
-            <li key={t.name} className='flex items-center justify-between gap-3 text-sm'>
+            <li key={t.name} className='flex items-center justify-between gap-3 text-md'>
               <span>
                 Pipeline <code className='font-mono text-xs'>{t.name}</code>
               </span>
@@ -108,12 +108,12 @@ export function OxygenAccessApproval({ orgId, appId }: OxygenAccessApprovalProps
       {data && (
         <div className='flex flex-col gap-4' data-testid='oxygen-access-approval'>
           <div className='flex items-center gap-2'>
-            <ShieldCheck className='size-4 text-muted-foreground' />
+            <ShieldCheckIcon className='size-4 text-muted-foreground' />
             <h3 className='font-medium'>{data.app_name}</h3>
             <span className='text-xs text-muted-foreground'>{data.app_slug}</span>
           </div>
 
-          <p className='text-sm text-muted-foreground'>
+          <p className='text-md text-muted-foreground'>
             {data.live_build
               ? `Its live build was published ${when(data.live_build.published_at)}${
                   data.live_build.published_by
@@ -125,14 +125,14 @@ export function OxygenAccessApproval({ orgId, appId }: OxygenAccessApprovalProps
               : "This app has no live build."}
           </p>
 
-          <div className='rounded-md bg-muted p-3 text-sm'>
+          <div className='rounded-md bg-muted p-3 text-md'>
             Oxygen checks the app, not the person using it. Anyone the app serves can do these
             through it; the app's own code decides who may ask. No key is created: the app acts in
             Oxygen directly, and every action is recorded in the audit log.
           </div>
 
           {data.actions.length === 0 ? (
-            <p className='text-sm text-muted-foreground'>This app asks for nothing in Oxygen.</p>
+            <p className='text-md text-muted-foreground'>This app asks for nothing in Oxygen.</p>
           ) : (
             <ul className='flex flex-col gap-2'>
               {data.actions.map((a) => (

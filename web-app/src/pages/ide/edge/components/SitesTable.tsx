@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import TableContentWrapper from "@/components/settings/components/TableContentWrapper";
@@ -31,7 +31,7 @@ const SitesTable: React.FC = () => {
       <UnifiCredentialBanner />
       <div className='flex justify-end'>
         <Button size='sm' onClick={() => setAddOpen(true)}>
-          <Plus className='mr-1.5 h-4 w-4' />
+          <PlusIcon className='mr-1.5 h-4 w-4' />
           Add site
         </Button>
       </div>

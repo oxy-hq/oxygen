@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Spinner } from "@/components/ui/shadcn/spinner";
@@ -52,7 +52,7 @@ export default function PreviewChecksPanel({ workspaceId, branch, summary, testI
       data-testid={`${testId}-checks-toggle`}
     >
       {expandable &&
-        (open ? <ChevronDown className='size-3' /> : <ChevronRight className='size-3' />)}
+        (open ? <CaretDownIcon className='size-3' /> : <CaretRightIcon className='size-3' />)}
       {label}
     </Button>
   );
@@ -83,7 +83,7 @@ export default function PreviewChecksPanel({ workspaceId, branch, summary, testI
         ))}
         {detail.data && detail.data.transforms.length > 0 && (
           <div className='flex flex-col gap-2' data-testid={`${testId}-transforms`}>
-            <p className='font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+            <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
               Transforms
             </p>
             {detail.data.transforms.map((transform) => (

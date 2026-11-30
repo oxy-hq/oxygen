@@ -1,11 +1,11 @@
-import { TriangleAlert } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/popover";
 import { cn } from "@/libs/shadcn/utils";
 import { type HqSignal, useHqAlerts } from "@/pages/launcher/components/useHqAlerts";
 
 const rowClass =
-  "flex min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted";
+  "flex min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-md transition-colors hover:bg-muted";
 
 function SignalRow({ signal }: { signal: HqSignal }) {
   const content = (
@@ -61,7 +61,7 @@ export function AppHealthItem() {
             critical ? "text-destructive" : "text-warning"
           )}
         >
-          <TriangleAlert className='size-4' />
+          <WarningIcon className='size-4' />
           {signals.length}
         </button>
       </PopoverTrigger>

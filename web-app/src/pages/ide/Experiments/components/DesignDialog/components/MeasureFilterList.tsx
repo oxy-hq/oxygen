@@ -1,7 +1,6 @@
-import { Check, ChevronsUpDown, Plus, X } from "lucide-react";
+import { CaretUpDownIcon, CheckIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useController, useFieldArray } from "react-hook-form";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Command,
@@ -57,13 +56,10 @@ function ValuesField(
             <span className='truncate'>
               {picked.length > 0 ? picked.join(", ") : "Choose values"}
             </span>
-            <ChevronsUpDown className='h-4 w-4 opacity-50' />
+            <CaretUpDownIcon className='h-4 w-4 opacity-50' />
           </Button>
         </PopoverTrigger>
-        <PopoverContent
-          align='start'
-          className={`${DESIGN_REFERENCE} w-[var(--radix-popover-trigger-width)] p-0`}
-        >
+        <PopoverContent align='start' className='w-[var(--radix-popover-trigger-width)] p-0'>
           <Command>
             <CommandInput placeholder='Search values' />
             <CommandList>
@@ -71,7 +67,7 @@ function ValuesField(
               <CommandGroup>
                 {values.map((v) => (
                   <CommandItem key={v} value={v} onSelect={() => toggle(v)}>
-                    <Check className={picked.includes(v) ? "h-4 w-4" : "h-4 w-4 opacity-0"} />
+                    <CheckIcon className={picked.includes(v) ? "h-4 w-4" : "h-4 w-4 opacity-0"} />
                     {v}
                   </CommandItem>
                 ))}
@@ -146,7 +142,7 @@ export default function MeasureFilterList(
               aria-label={`Remove filter ${i + 1}`}
               onClick={() => remove(i)}
             >
-              <X className='h-4 w-4' />
+              <XIcon className='h-4 w-4' />
             </Button>
           </div>
         );
@@ -160,7 +156,7 @@ export default function MeasureFilterList(
           onClick={() => append(newFilter())}
           data-testid={`${testId}-add`}
         >
-          <Plus className='h-4 w-4' />
+          <PlusIcon className='h-4 w-4' />
           {fields.length === 0 ? "Narrow to some rows" : "Add another filter"}
         </Button>
       </div>

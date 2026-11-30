@@ -159,7 +159,7 @@ export const DataTableBlock = ({
 
   return (
     <div className='items-left flex flex-col gap-4' data-testid='app-data-table-block'>
-      <h2 className='font-bold text-foreground text-xl'>{display.title}</h2>
+      <h2 className='font-bold text-foreground text-lg'>{display.title}</h2>
       {tableContent}
     </div>
   );

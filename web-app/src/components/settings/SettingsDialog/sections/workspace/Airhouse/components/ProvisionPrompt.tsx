@@ -63,7 +63,7 @@ export const ProvisionPrompt: React.FC<ProvisionPromptProps> = ({
       <CardHeader>
         <AirhouseLogo className='h-6' />
         <CardTitle>Set up your Airhouse connection</CardTitle>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           This workspace isn't connected to an Airhouse tenant yet. Pick a tenant name and click
           below to provision one. After that, every member of the workspace mints their own
           short-lived database credential on demand — passwords are issued per request and never
@@ -82,7 +82,7 @@ export const ProvisionPrompt: React.FC<ProvisionPromptProps> = ({
             disabled={isPending}
           />
           {touched && validationError ? (
-            <p className='text-destructive text-sm'>{validationError}</p>
+            <p className='text-destructive text-md'>{validationError}</p>
           ) : (
             <p className='text-muted-foreground text-xs'>
               Lowercase letters, digits, hyphens, and underscores only. Must start with a letter

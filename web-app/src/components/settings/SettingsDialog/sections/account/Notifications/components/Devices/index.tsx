@@ -48,8 +48,8 @@ export function Devices() {
 
   return (
     <div className='flex flex-col gap-2'>
-      <h4 className='font-medium text-sm'>Devices</h4>
-      <div className='divide-y rounded-lg border' data-testid='notifications-devices'>
+      <h4 className='font-medium text-md'>Devices</h4>
+      <div className='divide-y rounded-lg border bg-card' data-testid='notifications-devices'>
         <PushOnThisDevice />
         {list}
       </div>

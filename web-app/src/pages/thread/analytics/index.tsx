@@ -269,7 +269,7 @@ const PastRunEntry = ({
       )}
       {run.status === "cancelled" && (
         <div className='rounded-lg border border-border bg-muted p-4 text-center'>
-          <p className='text-muted-foreground text-sm'>Operation cancelled</p>
+          <p className='text-muted-foreground text-md'>Operation cancelled</p>
         </div>
       )}
     </RunEntry>
@@ -587,7 +587,7 @@ const AnalyticsThread = ({ thread, hideHeader }: Props) => {
             >
               <div className='mx-auto mb-6 w-full max-w-page-content px-4'>
                 {(isLookingUp || (isFetchingRuns && allRuns.length === 0)) && (
-                  <div className='flex items-center gap-2 text-muted-foreground text-sm'>
+                  <div className='flex items-center gap-2 text-muted-foreground text-md'>
                     <Spinner className='size-3' />
                   </div>
                 )}
@@ -693,7 +693,7 @@ const AnalyticsThread = ({ thread, hideHeader }: Props) => {
                       ))}
                     {state.tag === "cancelled" && (
                       <div className='rounded-lg border border-border bg-muted p-4 text-center'>
-                        <p className='text-muted-foreground text-sm'>Operation cancelled</p>
+                        <p className='text-muted-foreground text-md'>Operation cancelled</p>
                       </div>
                     )}
                   </RunEntry>

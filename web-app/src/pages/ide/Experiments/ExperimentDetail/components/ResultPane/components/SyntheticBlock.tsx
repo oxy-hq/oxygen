@@ -13,6 +13,7 @@ import {
 import { HintIcon } from "@/pages/ide/Experiments/components/glance/Hinted";
 import { type Tone, ToneBadge } from "@/pages/ide/Experiments/components/glance/tone";
 import { formatAmount, NOT_AVAILABLE, reportFormat } from "@/pages/ide/Experiments/format";
+import useTheme, { type ResolvedTheme } from "@/stores/useTheme";
 import type { ReportView, SyntheticFitView } from "@/types/experiment";
 import Section from "../../Section";
 import HowCalculated from "./HowCalculated";
@@ -40,7 +41,9 @@ function builtFrom(f: SyntheticFitView, shown = 3): string {
   return rest > 0 ? `${top}, and ${rest} more` : top || NOT_AVAILABLE;
 }
 
-function chartOptions(f: SyntheticFitView): EChartsOption {
+/** `_mode` is read by nothing here: the colours come from the tokens for the current mode
+ *  (`resolveColor`). It is an argument so the option is built again when the mode flips. */
+function chartOptions(f: SyntheticFitView, _mode: ResolvedTheme): EChartsOption {
   const dates = f.series.map((p) => p.date ?? "");
   return {
     tooltip: {
@@ -57,16 +60,16 @@ function chartOptions(f: SyntheticFitView): EChartsOption {
         type: "line",
         showSymbol: false,
         data: f.series.map((p) => p.actual),
-        lineStyle: { color: resolveColor("--chart-1") },
-        itemStyle: { color: resolveColor("--chart-1") }
+        lineStyle: { color: resolveColor("--chart-cat-1") },
+        itemStyle: { color: resolveColor("--chart-cat-1") }
       },
       {
         name: "Synthetic control",
         type: "line",
         showSymbol: false,
         data: f.series.map((p) => p.synthetic),
-        lineStyle: { color: resolveColor("--chart-2"), type: "dashed" },
-        itemStyle: { color: resolveColor("--chart-2") }
+        lineStyle: { color: resolveColor("--chart-cat-8"), type: "dashed" },
+        itemStyle: { color: resolveColor("--chart-cat-8") }
       }
     ]
   };
@@ -81,7 +84,8 @@ export default function SyntheticBlock({ report }: { report: ReportView }) {
   const s = report.synthetic;
   const [picked, setPicked] = useState(0);
   const fit = s?.fits[Math.min(picked, (s?.fits.length ?? 1) - 1)];
-  const options = useMemo(() => (fit ? chartOptions(fit) : null), [fit]);
+  const mode = useTheme((s) => s.theme);
+  const options = useMemo(() => (fit ? chartOptions(fit, mode) : null), [fit, mode]);
   if (!s || s.fits.length === 0 || !fit || !options) return null;
   const fmt = reportFormat(report);
   return (
@@ -133,13 +137,15 @@ export default function SyntheticBlock({ report }: { report: ReportView }) {
                 <TableCell className='tabular-nums'>
                   {f.rank_p === null ? NOT_AVAILABLE : `top ${Math.round(f.rank_p * 100)}%`}
                 </TableCell>
-                <TableCell className='text-muted-foreground text-xs'>{builtFrom(f)}</TableCell>
+                <TableCell className='whitespace-normal text-muted-foreground text-xs'>
+                  {builtFrom(f)}
+                </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      <p className='text-muted-foreground text-sm'>
+      <p className='text-muted-foreground text-md'>
         {s.fits.length > 1 ? "Click a unit to chart it. " : ""}
         {fit.unit} and its synthetic control, before and after the change:
       </p>

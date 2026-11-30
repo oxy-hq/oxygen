@@ -1,4 +1,4 @@
-import { EyeOff, Send } from "lucide-react";
+import { EyeSlashIcon, PaperPlaneRightIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { AppLifecycle } from "@/hooks/api/customApps/deriveLifecycle";
@@ -161,7 +161,7 @@ export const LifecycleCard = ({
           }
           data-testid='app-lifecycle-publish'
         >
-          <Send className='size-3.5' />
+          <PaperPlaneRightIcon className='size-3.5' />
           Publish
         </Button>
       )}
@@ -182,7 +182,7 @@ export const LifecycleCard = ({
           onClick={() => ask(LIFECYCLE_COPY.unpublish(), actions.unpublish as () => Promise<void>)}
           data-testid='app-lifecycle-unpublish'
         >
-          <EyeOff className='size-3.5' />
+          <EyeSlashIcon className='size-3.5' />
           Unpublish
         </Button>
       )}

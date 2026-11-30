@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { useFieldArray } from "react-hook-form";
 import { Button } from "@/components/ui/shadcn/button";
 import { newGuardrail } from "../designForm";
@@ -33,7 +33,7 @@ export default function GuardrailsSection(p: SectionProps) {
       title='Guardrails'
       description='Each guardrail aborts the run when it trips.'
     >
-      {fields.length === 0 && <p className='text-muted-foreground text-sm'>No guardrails.</p>}
+      {fields.length === 0 && <p className='text-muted-foreground text-md'>No guardrails.</p>}
       {fields.map((field, i) => (
         <div
           key={field.id}
@@ -41,7 +41,7 @@ export default function GuardrailsSection(p: SectionProps) {
           data-testid={`experiment-design-guardrail-${i}`}
         >
           <div className='flex items-center justify-between'>
-            <span className='font-medium text-sm'>Guardrail {i + 1}: aborts the run</span>
+            <span className='font-medium text-md'>Guardrail {i + 1}: aborts the run</span>
             <Button
               type='button'
               variant='ghost'
@@ -49,7 +49,7 @@ export default function GuardrailsSection(p: SectionProps) {
               onClick={() => remove(i)}
               data-testid={`experiment-design-guardrail-${i}-remove`}
             >
-              <X className='h-4 w-4' />
+              <XIcon className='h-4 w-4' />
               Remove
             </Button>
           </div>
@@ -104,7 +104,7 @@ export default function GuardrailsSection(p: SectionProps) {
           onClick={() => append(newGuardrail())}
           data-testid='experiment-design-add-guardrail'
         >
-          <Plus className='h-4 w-4' />
+          <PlusIcon className='h-4 w-4' />
           Add a guardrail
         </Button>
       </div>

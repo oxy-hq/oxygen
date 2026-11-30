@@ -1,4 +1,4 @@
-import { History } from "lucide-react";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { cn } from "@/libs/shadcn/utils";
@@ -66,7 +66,7 @@ export const ReleaseRow = ({
             key={`${reason.metric}-${reason.screen ?? ""}`}
             className='text-muted-foreground text-xs'
           >
-            {reasonText(reason)} <span className='text-[10px]'>({reason.rule})</span>
+            {reasonText(reason)} <span className='text-3xs'>({reason.rule})</span>
           </span>
         ))}
         {r.verdict.why && <span className='text-muted-foreground text-xs'>{r.verdict.why}</span>}
@@ -105,7 +105,7 @@ export const ReleaseRow = ({
           onClick={() => onRollback(r)}
           data-testid={`admin-app-release-${r.index}-rollback`}
         >
-          <History className='size-3.5' />
+          <ClockCounterClockwiseIcon className='size-3.5' />
           Roll back to {releaseLabel(r.rollback.to.build_id)}
         </Button>
       )}

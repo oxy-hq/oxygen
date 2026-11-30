@@ -43,15 +43,15 @@ export function AppLaunchScreen({
         aria-hidden
         className='absolute inset-x-0 top-0 h-0.5 overflow-hidden starting:opacity-0 transition-opacity delay-700 duration-(--duration-slow)'
       >
-        <div className='motion-launch-progress h-full w-2/5 bg-primary' />
+        <div className='motion-launch-progress h-full w-2/5 bg-brand' />
       </div>
       <AppMark
         iconUrl={app.icon_url}
         name={app.name}
         size='xl'
-        className='size-16 rounded-2xl text-xl'
+        className='size-16 rounded-2xl text-lg'
       />
-      <p className='max-w-full truncate px-6 font-medium text-foreground text-sm'>{app.name}</p>
+      <p className='max-w-full truncate px-6 font-medium text-foreground text-md'>{app.name}</p>
       <span className='sr-only'>Opening {app.name}</span>
     </div>,
     document.body

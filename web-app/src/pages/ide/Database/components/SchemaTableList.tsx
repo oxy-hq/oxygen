@@ -1,4 +1,10 @@
-import { ChevronDown, ChevronRight, Columns, Database, Table } from "lucide-react";
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  ColumnsIcon,
+  DatabaseIcon,
+  TableIcon
+} from "@phosphor-icons/react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -73,14 +79,14 @@ const TableRow: React.FC<TableRowProps> = ({ table, dialect, databaseName, label
       >
         {hasColumns ? (
           isOpen ? (
-            <ChevronDown className='h-3 w-3 shrink-0' />
+            <CaretDownIcon className='h-3 w-3 shrink-0' />
           ) : (
-            <ChevronRight className='h-3 w-3 shrink-0' />
+            <CaretRightIcon className='h-3 w-3 shrink-0' />
           )
         ) : (
           <span className='w-3 shrink-0' />
         )}
-        <Table className='h-3.5 w-3.5 shrink-0' />
+        <TableIcon className='h-3.5 w-3.5 shrink-0' />
         <span className='truncate' onClick={handleTableClick}>
           {displayLabel}
         </span>
@@ -91,7 +97,7 @@ const TableRow: React.FC<TableRowProps> = ({ table, dialect, databaseName, label
           {table.columns.map((col) => (
             <SidebarMenuSubItem key={col.name}>
               <div className='flex items-center gap-1.5 px-2 py-0.5 text-muted-foreground text-xs'>
-                <Columns className='h-3 w-3 shrink-0' />
+                <ColumnsIcon className='h-3 w-3 shrink-0' />
                 <span className='truncate'>{col.name}</span>
                 <span className='ml-auto shrink-0 text-muted-foreground/60'>{col.data_type}</span>
               </div>
@@ -122,11 +128,11 @@ const SchemaGroup: React.FC<SchemaGroupProps> = ({ schema, tables, dialect, data
         className='text-sidebar-foreground'
       >
         {isOpen ? (
-          <ChevronDown className='h-3 w-3 shrink-0' />
+          <CaretDownIcon className='h-3 w-3 shrink-0' />
         ) : (
-          <ChevronRight className='h-3 w-3 shrink-0' />
+          <CaretRightIcon className='h-3 w-3 shrink-0' />
         )}
-        <Database className='h-3.5 w-3.5 shrink-0' />
+        <DatabaseIcon className='h-3.5 w-3.5 shrink-0' />
         <span className='truncate font-medium'>{schema}</span>
         <span className='ml-auto shrink-0 text-muted-foreground/60 text-xs'>{tables.length}</span>
       </SidebarMenuSubButton>

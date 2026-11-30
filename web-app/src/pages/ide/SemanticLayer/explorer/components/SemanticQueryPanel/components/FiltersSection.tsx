@@ -18,7 +18,9 @@ const FiltersSection = ({
 
   return (
     <div className='space-y-2 border-b p-3'>
-      <p className='font-medium text-muted-foreground text-xs uppercase tracking-wider'>Filters</p>
+      <p className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'>
+        Filters
+      </p>
       {filters.map((filter, index) => (
         <FilterRow
           key={index}

@@ -1,4 +1,4 @@
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react";
 
 interface StatusBadgeProps {
   isSuccess: boolean;
@@ -8,7 +8,7 @@ export default function StatusBadge({ isSuccess }: StatusBadgeProps) {
   if (isSuccess) {
     return (
       <span className='inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 font-medium text-success text-xs'>
-        <CheckCircle className='h-3.5 w-3.5' />
+        <CheckCircleIcon className='h-3.5 w-3.5' />
         Success
       </span>
     );
@@ -16,7 +16,7 @@ export default function StatusBadge({ isSuccess }: StatusBadgeProps) {
 
   return (
     <span className='inline-flex items-center gap-1.5 rounded-full border border-destructive/20 bg-destructive/10 px-2.5 py-1 font-medium text-destructive text-xs'>
-      <XCircle className='h-3.5 w-3.5' />
+      <XCircleIcon className='h-3.5 w-3.5' />
       Failed
     </span>
   );

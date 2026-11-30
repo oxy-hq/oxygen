@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { cn } from "@/libs/shadcn/utils";
 import type { AirwayResourceVerdict } from "@/services/api/airwayConfig";
@@ -24,11 +24,15 @@ export function VerdictGroup({
     <div>
       <div
         className={cn(
-          "mb-1.5 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em]",
+          "font-semibold mb-1.5 flex items-center gap-1.5 text-xs uppercase tracking-eyebrow",
           tone === "pass" ? "text-status-success-text" : "text-status-error-text"
         )}
       >
-        {tone === "pass" ? <CheckCircle2 className='size-3' /> : <XCircle className='size-3' />}
+        {tone === "pass" ? (
+          <CheckCircleIcon className='size-3' />
+        ) : (
+          <XCircleIcon className='size-3' />
+        )}
         {title} ({count})
       </div>
       <ul className='space-y-1'>
@@ -46,7 +50,7 @@ function ResourceRow({ resource }: { resource: AirwayResourceVerdict }) {
     <li className=' border border-border/60 px-2.5 py-1.5 text-xs'>
       <div className='flex items-center justify-between gap-2'>
         <span className='font-mono'>{path}</span>
-        <Badge variant='outline' className='shrink-0 text-[10px]'>
+        <Badge variant='outline' className='shrink-0 text-3xs'>
           {resource.mutability}
         </Badge>
       </div>
@@ -55,7 +59,7 @@ function ResourceRow({ resource }: { resource: AirwayResourceVerdict }) {
           {resource.resource}
           {resource.reason ? ` — ${resource.reason}` : ""}
         </span>
-        <span className='shrink-0 font-mono text-[10px]'>{workspaceId}</span>
+        <span className='shrink-0 font-mono text-3xs'>{workspaceId}</span>
       </div>
     </li>
   );

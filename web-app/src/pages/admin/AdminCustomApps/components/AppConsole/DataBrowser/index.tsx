@@ -1,4 +1,4 @@
-import { Database, Lock } from "lucide-react";
+import { DatabaseIcon, LockIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { CustomApp } from "@/types/apps";
@@ -44,7 +44,7 @@ export const AppDataPanel = ({
           className='flex items-center gap-1.5 text-muted-foreground text-xs'
           data-testid='admin-app-data-mode'
         >
-          <Lock className='size-3 shrink-0' />
+          <LockIcon className='size-3 shrink-0' />
           Read-only · every read is audited
         </p>
         {browsing ? (
@@ -64,7 +64,7 @@ export const AppDataPanel = ({
               onClick={() => setBrowsing(true)}
               data-testid='admin-app-data-browse'
             >
-              <Database className='size-3' />
+              <DatabaseIcon className='size-3' />
               Browse data
             </Button>
           </div>

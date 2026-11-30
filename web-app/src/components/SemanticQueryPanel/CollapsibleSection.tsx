@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { cn } from "@/libs/shadcn/utils";
 
@@ -23,10 +23,14 @@ const CollapsibleSection = ({
     <div className={cn("border-border border-b", className)}>
       <button
         type='button'
-        className='flex w-full items-center gap-1.5 px-3 py-2 font-medium text-muted-foreground text-sm hover:bg-muted/50'
+        className='flex w-full items-center gap-1.5 px-3 py-2 font-medium text-muted-foreground text-md hover:bg-muted/50'
         onClick={() => setOpen((v) => !v)}
       >
-        {open ? <ChevronDown className='h-3.5 w-3.5' /> : <ChevronRight className='h-3.5 w-3.5' />}
+        {open ? (
+          <CaretDownIcon className='h-3.5 w-3.5' />
+        ) : (
+          <CaretRightIcon className='h-3.5 w-3.5' />
+        )}
         {title}
         {count !== undefined && <span className='text-muted-foreground/70 text-xs'>({count})</span>}
       </button>

@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { PanelHeader } from "@/components/ui/panel";
 import {
   Breadcrumb,
@@ -77,7 +77,7 @@ const Header = ({
           className='h-7 w-7'
           onClick={handleDownloadSql}
         >
-          <Download className='h-4 w-4' />
+          <DownloadSimpleIcon className='h-4 w-4' />
         </Button>
       </TooltipTrigger>
       <TooltipContent>Download the SQL query</TooltipContent>

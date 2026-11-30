@@ -1,4 +1,4 @@
-import { Tablet } from "lucide-react";
+import { DeviceTabletIcon } from "@phosphor-icons/react";
 import { type FormEventHandler, type ReactNode, useEffect, useRef, useState } from "react";
 import { type UseFormRegisterReturn, useForm } from "react-hook-form";
 import { Button } from "@/components/ui/shadcn/button";
@@ -57,7 +57,7 @@ const KIOSK_SUBTITLE: Record<KioskEntry, string> = {
 /** The device's name tag: which kiosk this is, and whose. */
 const KioskLine = ({ device }: { device: BoundKioskDevice }) => (
   <p className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-    <Tablet className='size-3.5 shrink-0' aria-hidden='true' />
+    <DeviceTabletIcon className='size-3.5 shrink-0' aria-hidden='true' />
     <span>
       {[device.device, device.location?.name, device.orgName].filter(Boolean).join(" · ")}
     </span>
@@ -77,7 +77,7 @@ const NobodyRosteredHere = ({ device }: { device: BoundKioskDevice }) => (
     <p className='font-medium'>
       Nobody is set up to sign in at {device.location?.name || "this store"} yet.
     </p>
-    <p className='text-muted-foreground text-sm'>
+    <p className='text-muted-foreground text-md'>
       A manager has to add the crew to this store before anyone can sign in here. Let your manager
       know.
     </p>
@@ -271,7 +271,7 @@ const CrewSignIn = ({
     body = (
       <div className='flex flex-col items-center gap-1 py-10 text-center'>
         <p className='font-semibold text-lg'>Signed in as {signedInAs}.</p>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           This kiosk has no app to open — ask your manager.
         </p>
       </div>
@@ -321,8 +321,8 @@ const CrewSignIn = ({
       <div className='flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:p-6'>
         <header className='flex shrink-0 items-start justify-between gap-4'>
           <div className='flex min-w-0 flex-col gap-1'>
-            <h1 className='font-bold text-2xl'>Who's on shift?</h1>
-            <p className='text-muted-foreground text-sm'>{KIOSK_SUBTITLE[entry]}</p>
+            <h1 className='font-bold text-xl'>Who's on shift?</h1>
+            <p className='text-muted-foreground text-md'>{KIOSK_SUBTITLE[entry]}</p>
             <KioskLine device={device} />
           </div>
           {adminSignIn}

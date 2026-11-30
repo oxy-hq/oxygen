@@ -1,5 +1,5 @@
+import { ChartBarIcon } from "@phosphor-icons/react";
 import type { EChartsOption } from "echarts";
-import { BarChart3 } from "lucide-react";
 import { useMemo } from "react";
 import EChart from "@/components/Echarts/EChart";
 import { resolveColor, resolveColorWithAlpha } from "@/components/Echarts/resolveColor";
@@ -11,12 +11,15 @@ import {
   CardTitle
 } from "@/components/ui/shadcn/card";
 import { useExecutionHistogram } from "@/hooks/api/useExecutionAnalytics";
+import useTheme, { type ResolvedTheme } from "@/stores/useTheme";
 import type { HistogramResponse } from "../types";
 
 const fmtMs = (ms: number) =>
   ms >= 1000 ? `${(ms / 1000).toFixed(ms >= 10000 ? 0 : 1)}s` : `${Math.round(ms)}ms`;
 
-function buildOption(data: HistogramResponse): EChartsOption {
+/** `_mode` is read by nothing here: the colours come from the tokens for the current mode
+ *  (`resolveColor`). It is an argument so the option is built again when the mode flips. */
+function buildOption(data: HistogramResponse, _mode: ResolvedTheme): EChartsOption {
   // The server returns only populated log-buckets; fill the gaps so the x-axis
   // spacing stays faithful to the log scale (bucket index = log2(upperMs) − 1).
   const countByBucket = new Map<number, number>();
@@ -67,7 +70,10 @@ function buildOption(data: HistogramResponse): EChartsOption {
       {
         type: "bar",
         data: counts,
-        itemStyle: { color: resolveColorWithAlpha("--vis-cyan", 0.85), borderRadius: [3, 3, 0, 0] },
+        itemStyle: {
+          color: resolveColorWithAlpha("--chart-seq-2", 0.85),
+          borderRadius: [3, 3, 0, 0]
+        },
         barCategoryGap: "18%",
         markLine: {
           symbol: "none",
@@ -90,13 +96,14 @@ interface LatencyHistogramProps {
 
 export default function LatencyHistogram({ projectId, days }: LatencyHistogramProps) {
   const { data, isLoading } = useExecutionHistogram(projectId, days);
-  const option = useMemo(() => (data ? buildOption(data) : null), [data]);
+  const mode = useTheme((s) => s.theme);
+  const option = useMemo(() => (data ? buildOption(data, mode) : null), [data, mode]);
 
   return (
-    <Card className='bg-transparent shadow-none'>
+    <Card className='shadow-none'>
       <CardHeader className='pb-2'>
         <div className='flex items-center gap-2'>
-          <BarChart3 className='h-5 w-5 text-primary' />
+          <ChartBarIcon className='h-5 w-5 text-foreground' />
           <CardTitle>Latency Distribution</CardTitle>
         </div>
         <CardDescription>Execution wall time · log buckets · p50/p95/p99 marked</CardDescription>
@@ -105,7 +112,7 @@ export default function LatencyHistogram({ projectId, days }: LatencyHistogramPr
         {option ? (
           <EChart option={option} height={220} loading={isLoading} />
         ) : (
-          <div className='flex h-[220px] items-center justify-center text-muted-foreground text-sm'>
+          <div className='flex h-[220px] items-center justify-center text-muted-foreground text-md'>
             {isLoading ? "Loading…" : "No executions in range"}
           </div>
         )}

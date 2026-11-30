@@ -1,8 +1,7 @@
-import { Clock, Zap } from "lucide-react";
+import { ClockIcon, LightningIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import SqlResultsTable from "@/components/sql/SqlResultsTable";
 import ErrorAlert from "@/components/ui/ErrorAlert";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 
@@ -55,12 +54,12 @@ const ResultsView = ({
           {isPreagg && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className='flex items-center gap-1 text-primary text-xs'>
-                  <Zap className='h-3 w-3' />
+                <span className='flex items-center gap-1 text-status-info text-xs'>
+                  <LightningIcon className='h-3 w-3' />
                   Using pre-aggregation
                 </span>
               </TooltipTrigger>
-              <TooltipContent className={DESIGN_REFERENCE} side='bottom'>
+              <TooltipContent side='bottom'>
                 Results served from pre-aggregated cache
               </TooltipContent>
             </Tooltip>
@@ -70,7 +69,7 @@ const ResultsView = ({
               className='flex items-center gap-1 text-muted-foreground text-xs'
               data-testid='semantic-query-execution-time'
             >
-              <Clock className='h-3 w-3' />
+              <ClockIcon className='h-3 w-3' />
               {formatDuration(executionTime)}
             </span>
           )}

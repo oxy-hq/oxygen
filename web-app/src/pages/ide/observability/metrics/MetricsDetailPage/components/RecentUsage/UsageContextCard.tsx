@@ -1,4 +1,9 @@
-import { ChevronDown, ChevronRight, Clock, ExternalLink } from "lucide-react";
+import {
+  ArrowSquareOutIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  ClockIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { encodeBase64 } from "@/libs/encoding";
@@ -41,8 +46,8 @@ export default function UsageContextCard({
     <div
       className={cn(
         "group relative border transition-all duration-200",
-        "hover:border-primary/30",
-        isExpanded && "border-primary/30"
+        "hover:border-border-strong",
+        isExpanded && "border-border-strong"
       )}
     >
       {/* Main content */}
@@ -61,30 +66,30 @@ export default function UsageContextCard({
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium text-xs",
                     config.bgColor,
-                    config.color
+                    "text-foreground"
                   )}
                 >
-                  {config.icon}
+                  <span className={cn("inline-flex", config.color)}>{config.icon}</span>
                   {config.label}
                 </span>
               );
             })}
           </div>
           <div className='flex items-center gap-2 text-muted-foreground text-xs'>
-            <Clock className='h-3 w-3' />
+            <ClockIcon className='h-3 w-3' />
             <span>{getTimeAgo(usage.created_at)}</span>
           </div>
         </div>
 
         {/* Source ref */}
         {usage.source_ref && (
-          <div className='text-sm'>
+          <div className='text-md'>
             <button
               onClick={() => {
                 const pathb64 = encodeBase64(usage.source_ref);
                 navigate(ROUTES.ORG(orgSlug).WORKSPACE().IDE.FILES.FILE(pathb64));
               }}
-              className='text-left font-mono text-muted-foreground text-xs underline-offset-4 transition-colors hover:text-primary hover:underline'
+              className='min-w-0 text-left font-mono text-muted-foreground text-xs underline-offset-4 transition-colors [overflow-wrap:anywhere] hover:text-foreground hover:underline'
             >
               {usage.source_ref}
             </button>
@@ -100,7 +105,7 @@ export default function UsageContextCard({
             )}
           >
             {previewIsSQL ? (
-              <code className='line-clamp-2 font-mono text-vis-cyan text-xs'>
+              <code className='line-clamp-2 font-mono text-foreground text-xs'>
                 <HighlightedText text={previewContent.slice(0, 100)} highlight={metricName} />
                 {previewContent.length > 100 && "..."}
               </code>
@@ -117,9 +122,9 @@ export default function UsageContextCard({
         <div className='flex items-center gap-3 text-xs'>
           <button
             onClick={() => onTraceClick(usage.trace_id)}
-            className='flex items-center gap-1 text-muted-foreground transition-colors hover:text-primary'
+            className='flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground'
           >
-            <ExternalLink className='h-3 w-3' />
+            <ArrowSquareOutIcon className='h-3 w-3' />
             <span className='font-mono'>{usage.trace_id.slice(0, 8)}...</span>
           </button>
 
@@ -129,9 +134,9 @@ export default function UsageContextCard({
               className='ml-auto flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground'
             >
               {isExpanded ? (
-                <ChevronDown className='h-3 w-3' />
+                <CaretDownIcon className='h-3 w-3' />
               ) : (
-                <ChevronRight className='h-3 w-3' />
+                <CaretRightIcon className='h-3 w-3' />
               )}
               <span>{isExpanded ? "Less" : `More (${contextItems.length})`}</span>
             </button>

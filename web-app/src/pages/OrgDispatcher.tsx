@@ -56,7 +56,7 @@ export default function OrgDispatcher() {
   if (isError) {
     return (
       <div className='flex h-full w-full items-center justify-center'>
-        <p className='text-destructive text-sm'>Failed to load workspaces.</p>
+        <p className='text-destructive text-md'>Failed to load workspaces.</p>
       </div>
     );
   }

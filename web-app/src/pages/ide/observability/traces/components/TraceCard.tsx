@@ -1,4 +1,10 @@
-import { AlertCircle, CheckCircle2, Clock, Coins, Timer } from "lucide-react";
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  CoinsIcon,
+  TimerIcon,
+  WarningCircleIcon
+} from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { cn } from "@/libs/shadcn/utils";
@@ -27,8 +33,8 @@ export function TraceCard({
   return (
     <div
       className={cn(
-        "flex cursor-pointer items-start gap-2 border px-3 py-2 transition-colors hover:bg-accent",
-        selected && "border-primary bg-accent"
+        "flex cursor-pointer items-start gap-2 border bg-card px-3 py-2 transition-colors hover:bg-accent",
+        selected && "border-border-strong bg-row-selected"
       )}
       onClick={onClick}
     >
@@ -45,17 +51,17 @@ export function TraceCard({
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
         <div className='flex items-center gap-2'>
           {row.isError ? (
-            <AlertCircle className='h-4 w-4 flex-shrink-0 text-destructive' />
+            <WarningCircleIcon className='h-4 w-4 flex-shrink-0 text-destructive' />
           ) : (
-            <CheckCircle2 className='h-4 w-4 flex-shrink-0 text-success' />
+            <CheckCircleIcon className='h-4 w-4 flex-shrink-0 text-success' />
           )}
           <SpanIcon
             spanName={trace.spanName}
             className='h-4 w-4 flex-shrink-0 text-muted-foreground'
           />
-          <span className='flex-1 truncate font-medium text-sm'>{row.title}</span>
+          <span className='flex-1 truncate font-medium text-md'>{row.title}</span>
           <span className='flex flex-shrink-0 items-center gap-1 text-muted-foreground text-xs'>
-            <Clock className='h-3 w-3' />
+            <ClockIcon className='h-3 w-3' />
             {formatTimeAgo(row.timestamp)}
           </span>
         </div>
@@ -67,13 +73,13 @@ export function TraceCard({
           {row.entityRef && <span className='text-muted-foreground text-xs'>{row.entityRef}</span>}
 
           <Badge variant='secondary' className='gap-1 text-xs'>
-            <Timer className='h-3 w-3' />
+            <TimerIcon className='h-3 w-3' />
             {formatDuration(row.durationMs)}
           </Badge>
 
           {!!row.tokensTotal && row.tokensTotal !== 0 && (
             <Badge variant='outline' className='gap-1 text-xs'>
-              <Coins className='h-3 w-3' />
+              <CoinsIcon className='h-3 w-3' />
               {row.tokensTotal.toLocaleString()}
             </Badge>
           )}

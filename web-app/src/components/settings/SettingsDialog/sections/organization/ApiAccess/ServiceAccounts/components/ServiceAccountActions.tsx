@@ -1,4 +1,10 @@
-import { Ban, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import {
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+  ProhibitIcon,
+  TrashIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/shadcn/button";
@@ -78,7 +84,7 @@ export function ServiceAccountActions({
             aria-label={`Actions for ${account.name}`}
             data-testid='api-access-account-actions'
           >
-            <MoreHorizontal className='size-4' aria-hidden />
+            <DotsThreeIcon className='size-4' aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='text-xs'>
@@ -87,7 +93,7 @@ export function ServiceAccountActions({
             onSelect={() => setEditing(true)}
             data-testid='api-access-account-edit'
           >
-            <Pencil aria-hidden />
+            <PencilSimpleIcon aria-hidden />
             Edit
           </DropdownMenuItem>
           {disabled ? (
@@ -96,7 +102,7 @@ export function ServiceAccountActions({
               onSelect={() => setDisabled(false)}
               data-testid='api-access-account-enable'
             >
-              <Play aria-hidden />
+              <PlayIcon aria-hidden />
               Enable
             </DropdownMenuItem>
           ) : (
@@ -105,7 +111,7 @@ export function ServiceAccountActions({
               onSelect={() => setConfirming("disable")}
               data-testid='api-access-account-disable'
             >
-              <Ban aria-hidden />
+              <ProhibitIcon aria-hidden />
               Disable
             </DropdownMenuItem>
           )}
@@ -116,7 +122,7 @@ export function ServiceAccountActions({
             onSelect={() => setConfirming("delete")}
             data-testid='api-access-account-delete'
           >
-            <Trash2 aria-hidden />
+            <TrashIcon aria-hidden />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>

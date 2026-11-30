@@ -1,7 +1,6 @@
-import { Cog, Search, X } from "lucide-react";
+import { GearIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import {
@@ -12,6 +11,7 @@ import {
   SelectValue
 } from "@/components/ui/shadcn/select";
 import { cn } from "@/libs/shadcn/utils";
+import { JOB_TYPE, JOB_TYPES } from "../../components/constants";
 
 export interface RunFilters {
   status: string;
@@ -39,6 +39,12 @@ const isDefaultFilters = (f: RunFilters): boolean =>
   f.search === "" &&
   f.includeSystem === false;
 
+/** Every job type a run is filed under (`sourceTypeToJobType`). */
+const TYPE_OPTIONS = [
+  { value: "all", label: "All types" },
+  ...JOB_TYPES.map((t) => ({ value: t, label: JOB_TYPE[t].short }))
+];
+
 const FilterSelect = <T extends string>({
   value,
   onChange,
@@ -54,7 +60,7 @@ const FilterSelect = <T extends string>({
     <SelectTrigger className={width} size='sm'>
       <SelectValue />
     </SelectTrigger>
-    <SelectContent className={DESIGN_REFERENCE}>
+    <SelectContent>
       {options.map((o) => (
         <SelectItem key={o.value} value={o.value}>
           {o.label}
@@ -143,13 +149,7 @@ export const RunsFilterBar: React.FC<{
         value={value.type}
         onChange={(type) => patch({ type })}
         width='w-28'
-        options={[
-          { value: "all", label: "All types" },
-          { value: "agent", label: "Agent" },
-          { value: "dag", label: "DAG" },
-          { value: "elt", label: "ELT" },
-          { value: "monitor", label: "Monitor" }
-        ]}
+        options={TYPE_OPTIONS}
       />
       <FilterSelect
         value={value.source}
@@ -177,7 +177,7 @@ export const RunsFilterBar: React.FC<{
         ]}
       />
       <div className='relative ml-auto'>
-        <Search className='absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground' />
+        <MagnifyingGlassIcon className='absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground' />
         <Input
           value={searchDraft}
           onChange={(e) => setSearchDraft(e.target.value)}
@@ -206,7 +206,7 @@ export const RunsFilterBar: React.FC<{
         onClick={() => patch({ includeSystem: !value.includeSystem })}
         title='System-managed daemon runs (preagg_cycle, etc.)'
       >
-        <Cog className='h-3.5 w-3.5' />
+        <GearIcon className='h-3.5 w-3.5' />
         {value.includeSystem ? "System: on" : "System: off"}
       </Button>
       {!isDefaultFilters(value) && (
@@ -216,7 +216,7 @@ export const RunsFilterBar: React.FC<{
           className='h-8'
           onClick={() => onChange({ ...DEFAULT_RUN_FILTERS, range: value.range })}
         >
-          <X className='h-3.5 w-3.5' />
+          <XIcon className='h-3.5 w-3.5' />
           Clear
         </Button>
       )}

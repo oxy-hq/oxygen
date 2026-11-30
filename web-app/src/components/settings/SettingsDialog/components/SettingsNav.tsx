@@ -1,6 +1,17 @@
-import { Search, X } from "lucide-react";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { useId, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
+import {
+  eyebrow,
+  focusRing,
+  focusRingInset,
+  iconControl,
+  iconInline,
+  note,
+  sectionLinkOff,
+  sectionLinkOn,
+  textMd
+} from "@/components/ui/reference/tokens";
 import { Input } from "@/components/ui/shadcn/input";
 import { cn } from "@/libs/shadcn/utils";
 import type { SettingsSection } from "../../settingsRoute";
@@ -96,7 +107,7 @@ export function SettingsNav({
     <nav aria-label='Settings sections' className={cn("flex min-h-0 flex-col", className)}>
       <div className='shrink-0 p-3 pb-2'>
         <div className='relative'>
-          <Search
+          <MagnifyingGlassIcon
             aria-hidden='true'
             className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
           />
@@ -123,9 +134,12 @@ export function SettingsNav({
               type='button'
               onClick={() => onQueryChange("")}
               aria-label='Clear filter'
-              className='absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
+              className={cn(
+                "absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center text-muted-foreground transition-colors hover:text-foreground",
+                focusRing
+              )}
             >
-              <X className='size-3.5' />
+              <XIcon className={iconInline} aria-hidden />
             </button>
           )}
         </div>
@@ -137,7 +151,7 @@ export function SettingsNav({
 
       <div ref={listRef} className='min-h-0 flex-1 overflow-y-auto px-3 pb-3'>
         {matchCount === 0 ? (
-          <p className='px-2.5 py-6 text-muted-foreground text-sm' data-testid='settings-nav-empty'>
+          <p className={cn("px-2.5 py-6", note)} data-testid='settings-nav-empty'>
             Nothing matches “{query}”.
           </p>
         ) : (
@@ -147,15 +161,12 @@ export function SettingsNav({
               return (
                 <div key={group.label} className='flex flex-col gap-1'>
                   <div className='px-2.5 pb-1'>
-                    {/* `t-label` is the design system's own 11px uppercase step
-                        (styles/shadcn/typography.css) — the rail used to hand-roll it as
-                        `text-xs uppercase tracking-wider`, a size the scale does not have. */}
-                    <h3 id={headingId} className='t-label text-muted-foreground'>
+                    {/* A group's heading is the system's eyebrow, as the SDK's `Subnav`
+                        heads its groups. */}
+                    <h3 id={headingId} className={eyebrow}>
                       {group.label}
                     </h3>
-                    {group.subtitle && (
-                      <p className='truncate text-muted-foreground text-xs'>{group.subtitle}</p>
-                    )}
+                    {group.subtitle && <p className={cn("truncate", note)}>{group.subtitle}</p>}
                   </div>
                   <ul aria-labelledby={headingId} className='flex flex-col gap-0.5'>
                     {group.items.map((item) => {
@@ -171,24 +182,18 @@ export function SettingsNav({
                             tabIndex={item.value === tabStop ? 0 : -1}
                             data-active={isActive}
                             data-testid={`settings-nav-${item.value}`}
+                            // The SDK's section link (`ui.sectionLink`), as the rail's rows: 36px,
+                            // selected is the selected fill, full ink and weight 500, hover the
+                            // row's hover fill, so selected and hovered differ by more than
+                            // colour (WCAG 1.4.1). No leading bar: the system has none.
                             className={cn(
-                              "relative flex h-8 w-full items-center gap-2.5 rounded-md pr-2.5 pl-3 text-left text-sm transition-colors",
-                              "text-muted-foreground hover:bg-accent hover:text-foreground",
-                              // Not background alone: the old active fill was the same token
-                              // as hover, so active and hovered looked identical (WCAG 1.4.1).
-                              // Weight and the leading bar carry it too.
-                              "data-[active=true]:bg-accent data-[active=true]:font-medium data-[active=true]:text-foreground",
-                              "before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary before:opacity-0 before:transition-opacity",
-                              "data-[active=true]:before:opacity-100",
-                              "focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-1"
+                              "flex h-9 w-full items-center gap-2 px-2.5 text-left transition-colors",
+                              textMd,
+                              isActive ? sectionLinkOn : sectionLinkOff,
+                              focusRingInset
                             )}
                           >
-                            <Icon
-                              className={cn(
-                                "size-4 shrink-0",
-                                isActive ? "text-foreground" : "text-muted-foreground"
-                              )}
-                            />
+                            <Icon className={iconControl} aria-hidden />
                             <span className='truncate'>{item.label}</span>
                           </Link>
                         </li>
@@ -202,7 +207,7 @@ export function SettingsNav({
         )}
       </div>
 
-      {footer && <div className='shrink-0 border-border/60 border-t px-4 py-3'>{footer}</div>}
+      {footer && <div className='shrink-0 border-border-subtle border-t px-4 py-3'>{footer}</div>}
     </nav>
   );
 }

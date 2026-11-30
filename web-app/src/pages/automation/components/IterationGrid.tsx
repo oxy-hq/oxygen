@@ -20,7 +20,7 @@
  * toggle.
  */
 
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/shadcn/input";
@@ -35,7 +35,7 @@ type Props = {
    * clickable; `forced`/`onChange` are required.
    * `"view"` (sidebar live): cells are read-only; `forced` is
    * always empty, `onChange` is ignored. Running cells render with
-   * a primary pulse to indicate in-flight work.
+   * an info-tone pulse to indicate in-flight work.
    */
   mode?: "edit" | "view";
   /** Per-step indices the user has toggled to force-replay. */
@@ -95,16 +95,14 @@ export const IterationGrid = ({ steps, mode = "edit", forced, onChange }: Props)
   return (
     <div className='space-y-3'>
       <div className='flex items-baseline justify-between gap-2'>
-        <p className='font-medium text-sm'>{title}</p>
-        {showFilters && (
-          <p className='text-[11px] text-muted-foreground'>{totalIterations} total</p>
-        )}
+        <p className='font-medium text-md'>{title}</p>
+        {showFilters && <p className='text-2xs text-muted-foreground'>{totalIterations} total</p>}
       </div>
 
       {showFilters && (
         <div className='space-y-2'>
           <div className='relative'>
-            <Search className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
+            <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground' />
             <Input
               placeholder='Find by value or index'
               value={query}
@@ -132,7 +130,7 @@ export const IterationGrid = ({ steps, mode = "edit", forced, onChange }: Props)
           <div key={step} className='space-y-1'>
             <div className='flex items-baseline justify-between gap-2'>
               <p className='truncate font-mono text-foreground text-xs'>{step}</p>
-              <p className='shrink-0 text-[11px] text-muted-foreground'>
+              <p className='shrink-0 text-2xs text-muted-foreground'>
                 {showFilters && visible.length !== total ? (
                   <>
                     {visible.length}/{total} ·{" "}
@@ -142,7 +140,7 @@ export const IterationGrid = ({ steps, mode = "edit", forced, onChange }: Props)
               </p>
             </div>
             {visible.length === 0 ? (
-              <p className='text-[11px] text-muted-foreground italic'>No matches</p>
+              <p className='text-2xs text-muted-foreground italic'>No matches</p>
             ) : (
               <div className='flex max-h-32 flex-wrap gap-0.5 overflow-y-auto'>
                 {visible.map((iter) => {
@@ -165,9 +163,9 @@ export const IterationGrid = ({ steps, mode = "edit", forced, onChange }: Props)
         );
       })}
 
-      <p className='text-[11px] text-muted-foreground leading-relaxed'>
+      <p className='text-2xs text-muted-foreground leading-relaxed'>
         {isView
-          ? "Hover for the iteration's value and status. Running iterations show in primary; failed in red."
+          ? "Hover for the iteration's value and status. Running iterations pulse in blue; failed ones are red."
           : "Failed / cancelled iterations always re-run. Click a cached cell to force its replay. Hover for the iteration's value and status."}
       </p>
     </div>
@@ -186,7 +184,7 @@ const FilterChip = ({
   <button
     type='button'
     onClick={onClick}
-    className={`rounded border px-1.5 py-0.5 text-[11px] capitalize transition-colors ${
+    className={`rounded border px-1.5 py-0.5 text-2xs capitalize transition-colors ${
       active
         ? "border-foreground/30 bg-foreground/10 text-foreground"
         : "border-muted-foreground/20 bg-transparent text-muted-foreground hover:bg-muted"
@@ -240,11 +238,11 @@ const IterationCell = ({
 };
 
 const TONE: Record<CellState, string> = {
-  done: "border-emerald-500/40 bg-emerald-500/30",
-  failed: "border-destructive/50 bg-destructive/40",
-  cancelled: "border-muted-foreground/40 bg-muted-foreground/20",
-  running: "animate-pulse border-primary/60 bg-primary/50",
-  forced: "border-amber-500/60 bg-amber-500/40 ring-1 ring-amber-500/50"
+  done: "border-status-success-line bg-status-success-series",
+  failed: "border-status-error-line bg-status-error-series",
+  cancelled: "border-status-neutral-line bg-status-neutral-series",
+  running: "animate-pulse border-status-info-line bg-status-info-series",
+  forced: "border-status-warning-line bg-status-warning-series ring-1 ring-status-warning-line"
 };
 
 function describe(iter: IterationOutcome, state: CellState, readOnly: boolean): string {

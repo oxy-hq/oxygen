@@ -1,6 +1,5 @@
-import { Building2, LayoutGrid, List, Lock } from "lucide-react";
+import { BuildingsIcon, ListBulletsIcon, LockIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   Select,
   SelectContent,
@@ -134,14 +133,14 @@ export const AccessPane = () => {
           <ViewButton
             active={view === "list"}
             onClick={() => setView("list")}
-            icon={<List className='size-3.5' />}
+            icon={<ListBulletsIcon className='size-3.5' />}
             label='List'
             data-testid='admin-access-view-list'
           />
           <ViewButton
             active={view === "gallery"}
             onClick={() => setView("gallery")}
-            icon={<LayoutGrid className='size-3.5' />}
+            icon={<SquaresFourIcon className='size-3.5' />}
             label='Gallery'
             data-testid='admin-access-view-gallery'
           />
@@ -178,7 +177,7 @@ export const AccessPane = () => {
                   >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className={DESIGN_REFERENCE} align='start'>
+                  <SelectContent align='start'>
                     <SelectItem value='all' data-testid='admin-access-filter-all'>
                       All orgs
                     </SelectItem>
@@ -190,7 +189,7 @@ export const AccessPane = () => {
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
+                <span className='font-mono text-2xs text-muted-foreground tabular-nums'>
                   {filtered.length}
                 </span>
               </div>
@@ -210,12 +209,12 @@ export const AccessPane = () => {
                       subtitle={o.orgSlug}
                       trailing={
                         o.hasLockdown ? (
-                          <span className='flex items-center gap-1 bg-destructive/10 px-1.5 py-0.5 font-medium text-[10px] text-destructive uppercase tracking-wide'>
-                            <Lock className='size-2.5' />
+                          <span className='flex items-center gap-1 bg-destructive/10 px-1.5 py-0.5 font-semibold text-xs text-destructive uppercase tracking-eyebrow'>
+                            <LockIcon className='size-2.5' />
                             {o.lockedCount}
                           </span>
                         ) : (
-                          <span className='bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums'>
+                          <span className='bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground tabular-nums'>
                             {o.accessibleCount}
                           </span>
                         )
@@ -303,7 +302,7 @@ const OrgGallery = ({
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className={DESIGN_REFERENCE} align='start'>
+        <SelectContent align='start'>
           <SelectItem value='all' data-testid='admin-access-gallery-filter-all'>
             All orgs
           </SelectItem>
@@ -315,7 +314,7 @@ const OrgGallery = ({
           </SelectItem>
         </SelectContent>
       </Select>
-      <span className='ml-auto font-mono text-[11px] text-muted-foreground tabular-nums'>
+      <span className='ml-auto font-mono text-2xs text-muted-foreground tabular-nums'>
         {orgs.length}
       </span>
     </div>
@@ -348,20 +347,18 @@ const OrgGallery = ({
                   )}
                 >
                   {o.hasLockdown ? (
-                    <Lock className='size-3.5' />
+                    <LockIcon className='size-3.5' />
                   ) : (
-                    <Building2 className='size-3.5' />
+                    <BuildingsIcon className='size-3.5' />
                   )}
                 </div>
                 <div className='min-w-0 flex-1'>
                   <p className='truncate font-medium text-xs leading-tight'>{o.orgName}</p>
-                  <p className='truncate font-mono text-[11px] text-muted-foreground'>
-                    {o.orgSlug}
-                  </p>
+                  <p className='truncate font-mono text-2xs text-muted-foreground'>{o.orgSlug}</p>
                 </div>
               </div>
 
-              <div className='flex items-center gap-1.5 text-[11px]'>
+              <div className='flex items-center gap-1.5 text-2xs'>
                 <span className='bg-muted px-1.5 py-0.5 font-mono text-muted-foreground tabular-nums'>
                   {o.accessibleCount} open
                 </span>

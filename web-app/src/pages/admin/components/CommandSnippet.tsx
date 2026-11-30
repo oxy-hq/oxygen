@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useCopyTimeout } from "@/components/automation/output/useCopyTimeout";
 import { cn } from "@/libs/shadcn/utils";
 
@@ -16,7 +16,7 @@ export const CommandSnippet = ({ command, className }: { command: string; classN
         className
       )}
     >
-      <code className='min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground'>
+      <code className='min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground'>
         {command}
       </code>
       <button
@@ -31,7 +31,7 @@ export const CommandSnippet = ({ command, className }: { command: string; classN
         }}
         className='inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
       >
-        {copied ? <Check className='size-3 text-primary' /> : <Copy className='size-3' />}
+        {copied ? <CheckIcon className='size-3 text-primary' /> : <CopyIcon className='size-3' />}
       </button>
     </div>
   );

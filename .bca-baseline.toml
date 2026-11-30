@@ -13481,13 +13481,13 @@ value = 24.0
 
 [[entry]]
 path = "web-app/src/components/ArtifactPanel/ArtifactsContent/sandbox-app.tsx"
-qualified = "SandboxArtifactPanel::<anon@L108>::handleAuthRequest"
+qualified = "SandboxArtifactPanel::<anon@L115>::handleAuthRequest"
 metric = "cognitive"
 value = 26.0
 
 [[entry]]
 path = "web-app/src/components/ArtifactPanel/ArtifactsContent/sandbox-app.tsx"
-qualified = "SandboxArtifactPanel::<anon@L163>::handleConsoleLog"
+qualified = "SandboxArtifactPanel::<anon@L170>::handleConsoleLog"
 metric = "cognitive"
 value = 17.0
 
@@ -13661,13 +13661,13 @@ value = 20.0
 
 [[entry]]
 path = "web-app/src/components/airway/ReportUpload.tsx"
-qualified = "ReportUpload::<anon@L121>"
+qualified = "ReportUpload::<anon@L128>"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
 path = "web-app/src/components/airway/ReportUpload.tsx"
-qualified = "ReportUpload::<anon@L250>"
+qualified = "ReportUpload::<anon@L257>"
 metric = "cognitive"
 value = 21.0
 
@@ -13955,13 +13955,13 @@ value = 16.0
 
 [[entry]]
 path = "web-app/src/components/settings/SettingsDialog/sections/organization/Crew/components/KiosksPane.tsx"
-qualified = "KiosksPane::<anon@L136>"
+qualified = "KiosksPane::<anon@L142>"
 metric = "abc"
 value = 49.13247398615299
 
 [[entry]]
 path = "web-app/src/components/settings/SettingsDialog/sections/organization/Crew/components/KiosksPane.tsx"
-qualified = "KiosksPane::<anon@L136>"
+qualified = "KiosksPane::<anon@L142>"
 metric = "cognitive"
 value = 21.0
 
@@ -14165,7 +14165,7 @@ value = 48.010415536631214
 
 [[entry]]
 path = "web-app/src/components/ui/VirtualizedTable.tsx"
-qualified = "VirtualizedTable::<anon@L187>::fetchData"
+qualified = "VirtualizedTable::<anon@L192>::fetchData"
 metric = "cognitive"
 value = 19.0
 
@@ -14489,7 +14489,7 @@ value = 31.0
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminAppAdmins/index.tsx"
-qualified = "AdminAppAdmins::<anon@L127>::<anon@L143>"
+qualified = "AdminAppAdmins::<anon@L126>::<anon@L142>"
 metric = "cognitive"
 value = 20.0
 
@@ -14915,7 +14915,7 @@ value = 59.782940710540494
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminCustomApps/components/OxyAccessPanes/AccessPane.tsx"
-qualified = "AccessPane::<anon@L97>::<anon@L99>"
+qualified = "AccessPane::<anon@L96>::<anon@L98>"
 metric = "cognitive"
 value = 18.0
 
@@ -15167,9 +15167,9 @@ value = 21.0
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminTenantsCockpit/components/panes/PartnerPane.tsx"
-qualified = "PartnerPane::<anon@L60>"
+qualified = "PartnerPane::<anon@L59>"
 metric = "abc"
-value = 45.93473631142341
+value = 44.955533585978046
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminTokens/index.tsx"
@@ -16181,7 +16181,7 @@ value = 20.0
 
 [[entry]]
 path = "web-app/src/pages/ide/coordinator/Jobs/components/ScheduleDialog.tsx"
-qualified = "ScheduleDialog::<anon@L108>"
+qualified = "ScheduleDialog::<anon@L107>"
 metric = "cyclomatic"
 value = 18.0
 
@@ -16343,7 +16343,7 @@ value = 41.0
 
 [[entry]]
 path = "web-app/src/pages/ide/coordinator/Runs/RunDetail/components/Elt/model.ts"
-qualified = "buildEltModel::<anon@L312>"
+qualified = "buildEltModel::<anon@L352>"
 metric = "cyclomatic"
 value = 25.0
 
@@ -16565,7 +16565,7 @@ value = 17.0
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/DetectionsPage.tsx"
-qualified = "DetectionsPage::<anon@L152>::<anon@L153>"
+qualified = "DetectionsPage::<anon@L151>::<anon@L152>"
 metric = "cognitive"
 value = 20.0
 
@@ -16627,7 +16627,7 @@ value = 43.23193264243457
 path = "web-app/src/pages/ide/edge/PlaybackPage.tsx"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 676.0
+value = 677.0
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/PlaybackPage.tsx"
@@ -16649,7 +16649,7 @@ value = 46.195237849804386
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/PlaybackPage.tsx"
-qualified = "VerticalDetectionScrubber::<anon@L642>"
+qualified = "VerticalDetectionScrubber::<anon@L647>"
 metric = "cognitive"
 value = 21.0
 
@@ -16685,19 +16685,19 @@ value = 47.37087712930804
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/TopologyPage.tsx"
-qualified = "TopologyContent::<anon@L152>"
+qualified = "TopologyContent::<anon@L161>"
 metric = "abc"
 value = 54.230987451824994
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/TopologyPage.tsx"
-qualified = "TopologyContent::<anon@L152>"
+qualified = "TopologyContent::<anon@L161>"
 metric = "cognitive"
 value = 78.0
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/TopologyPage.tsx"
-qualified = "TopologyContent::<anon@L152>"
+qualified = "TopologyContent::<anon@L161>"
 metric = "cyclomatic"
 value = 32.0
 
@@ -16715,19 +16715,19 @@ value = 55.21775076911409
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/components/CamerasTable.tsx"
-qualified = "CamerasTable::<anon@L260>"
+qualified = "CamerasTable::<anon@L245>"
 metric = "abc"
 value = 43.05810028322197
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/components/CamerasTable.tsx"
-qualified = "CamerasTable::<anon@L260>"
+qualified = "CamerasTable::<anon@L245>"
 metric = "cognitive"
 value = 22.0
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/components/CamerasTable.tsx"
-qualified = "CamerasTable::<anon@L260>"
+qualified = "CamerasTable::<anon@L245>"
 metric = "cyclomatic"
 value = 16.0
 
@@ -16741,7 +16741,7 @@ value = 50.049975024968795
 path = "web-app/src/pages/ide/edge/components/EdgeBoxesTable.tsx"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 629.0
+value = 634.0
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/components/EdgeBoxesTable.tsx"
@@ -16763,19 +16763,19 @@ value = 29.0
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/components/EdgeBoxesTable.tsx"
-qualified = "EdgeBoxesTable::<anon@L424>"
+qualified = "EdgeBoxesTable::<anon@L429>"
 metric = "abc"
 value = 60.340699366182356
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/components/EdgeBoxesTable.tsx"
-qualified = "EdgeBoxesTable::<anon@L424>"
+qualified = "EdgeBoxesTable::<anon@L429>"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
 path = "web-app/src/pages/ide/edge/components/EdgeBoxesTable.tsx"
-qualified = "EdgeBoxesTable::<anon@L678>"
+qualified = "EdgeBoxesTable::<anon@L683>"
 metric = "cognitive"
 value = 19.0
 
@@ -17039,7 +17039,7 @@ value = 17.0
 
 [[entry]]
 path = "web-app/src/pages/partners/PartnerActivity/index.tsx"
-qualified = "PartnerActivity::<anon@L79>::<anon@L81>"
+qualified = "PartnerActivity::<anon@L78>::<anon@L80>"
 metric = "cognitive"
 value = 18.0
 
@@ -17141,7 +17141,7 @@ value = 19.0
 
 [[entry]]
 path = "web-app/src/pages/thread/analytics/AnalyticsArtifactViews.tsx"
-qualified = "MetricSensitivityView::<anon@L2589>"
+qualified = "MetricSensitivityView::<anon@L2544>"
 metric = "cognitive"
 value = 16.0
 
@@ -17309,7 +17309,7 @@ value = 42.16633728461603
 
 [[entry]]
 path = "web-app/src/pages/thread/analytics/BuilderActivityPanel/SemanticViewGraph.tsx"
-qualified = "SemanticViewGraph::<anon@L190>"
+qualified = "SemanticViewGraph::<anon@L200>"
 metric = "cognitive"
 value = 16.0
 

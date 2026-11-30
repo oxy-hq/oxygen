@@ -1,4 +1,9 @@
-import { AlertTriangle, CheckCircle, RefreshCw, XCircle } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  CheckCircleIcon,
+  WarningIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -32,12 +37,12 @@ const AgentTable: React.FC<{ agents: AgentStats[] }> = ({ agents }) => {
   const sorted = [...agents].sort((a, b) => b.total - a.total);
 
   if (sorted.length === 0) {
-    return <p className='px-4 py-6 text-center text-muted-foreground text-sm'>No agent data</p>;
+    return <p className='px-4 py-6 text-center text-muted-foreground text-md'>No agent data</p>;
   }
 
   return (
     <div className='overflow-x-auto'>
-      <table className='w-full text-sm'>
+      <table className='w-full text-md'>
         <thead>
           <tr className='border-border border-b text-left text-muted-foreground'>
             <th className='px-4 py-2 font-medium'>Agent</th>
@@ -95,14 +100,14 @@ const RecoveredRunRow: React.FC<{ run: RecoveredRunEntry }> = ({ run }) => {
         )}
       >
         {run.status === "done" ? (
-          <CheckCircle className='h-3 w-3' />
+          <CheckCircleIcon className='h-3 w-3' />
         ) : (
-          <XCircle className='h-3 w-3' />
+          <XCircleIcon className='h-3 w-3' />
         )}
         {run.status}
       </span>
       <div className='min-w-0 flex-1'>
-        <p className='truncate text-sm'>{run.question}</p>
+        <p className='truncate text-md'>{run.question}</p>
         <span className='text-muted-foreground text-xs'>{run.agent_id}</span>
       </div>
       <span className='text-warning text-xs'>attempt {run.attempt + 1}</span>
@@ -127,7 +132,7 @@ const RecoveryPage: React.FC = () => {
   if (error) {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-2'>
-        <p className='text-destructive text-sm'>Failed to load recovery stats</p>
+        <p className='text-destructive text-md'>Failed to load recovery stats</p>
         <Button variant='outline' size='sm' onClick={() => refetch()}>
           Retry
         </Button>
@@ -146,7 +151,7 @@ const RecoveryPage: React.FC = () => {
           <p className='text-muted-foreground text-xs'>Last {data.total_runs} root runs</p>
         </div>
         <Button variant='ghost' size='icon' onClick={() => refetch()} className='h-8 w-8'>
-          <RefreshCw className='h-4 w-4' />
+          <ArrowsClockwiseIcon className='h-4 w-4' />
         </Button>
       </div>
 
@@ -156,45 +161,45 @@ const RecoveryPage: React.FC = () => {
           <StatCard
             label='Succeeded'
             value={data.succeeded_count}
-            icon={CheckCircle}
+            icon={CheckCircleIcon}
             className='text-status-success'
           />
           <StatCard
             label='Failed'
             value={data.failed_count}
-            icon={XCircle}
+            icon={XCircleIcon}
             className='text-destructive'
           />
           <StatCard
             label='Recovered'
             value={data.recovered_count}
-            icon={RefreshCw}
+            icon={ArrowsClockwiseIcon}
             className='text-warning'
           />
           <StatCard
             label='Cancelled'
             value={data.cancelled_count}
-            icon={AlertTriangle}
+            icon={WarningIcon}
             className='text-muted-foreground'
           />
         </div>
 
         {/* Agent breakdown */}
         <div className='px-4 pb-2'>
-          <h3 className='mb-2 font-medium text-sm'>Agent Breakdown</h3>
-          <div className='border border-border'>
+          <h3 className='mb-2 font-medium text-md'>Agent Breakdown</h3>
+          <div className='border border-border bg-card'>
             <AgentTable agents={data.agents} />
           </div>
         </div>
 
         {/* Recovered runs */}
         <div className='px-4 pt-4 pb-4'>
-          <h3 className='mb-2 font-medium text-sm'>
+          <h3 className='mb-2 font-medium text-md'>
             Recovered Runs ({data.recovered_runs.length})
           </h3>
-          <div className='border border-border'>
+          <div className='border border-border bg-card'>
             {data.recovered_runs.length === 0 ? (
-              <p className='px-4 py-6 text-center text-muted-foreground text-sm'>
+              <p className='px-4 py-6 text-center text-muted-foreground text-md'>
                 No recovered runs in this window
               </p>
             ) : (

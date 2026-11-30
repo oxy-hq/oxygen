@@ -14,7 +14,7 @@ export default function ContextGraphPage() {
       <div className='relative min-h-0 flex-1' data-testid='context-graph-container'>
         {isLoading && (
           <div className='flex h-full items-center justify-center'>
-            <Spinner className='size-8 text-primary' />
+            <Spinner className='size-8 text-muted-foreground' />
           </div>
         )}
 

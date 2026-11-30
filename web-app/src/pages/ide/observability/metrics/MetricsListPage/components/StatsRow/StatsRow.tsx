@@ -1,4 +1,4 @@
-import { BarChart3, TrendingUp, Users, Zap } from "lucide-react";
+import { ChartBarIcon, LightningIcon, TrendUpIcon, UsersIcon } from "@phosphor-icons/react";
 import type { MetricAnalyticsResponse } from "@/services/api/metrics";
 import type { DaysValue } from "../../constants";
 import StatsCard from "./StatsCard";
@@ -34,7 +34,7 @@ export default function StatsRow({ analyticsData, daysFilter, isLoading }: Stats
         title='Total Queries'
         value={totalUsage.toLocaleString()}
         subtitle={`Last ${daysFilter} days`}
-        icon={<Zap className='h-5 w-5' />}
+        icon={<LightningIcon className='h-5 w-5' />}
         trend={parseTrend()}
         isLoading={isLoading}
       />
@@ -42,21 +42,21 @@ export default function StatsRow({ analyticsData, daysFilter, isLoading }: Stats
         title='Unique Metrics Used'
         value={uniqueMetrics}
         subtitle='Tracked metrics'
-        icon={<BarChart3 className='h-5 w-5' />}
+        icon={<ChartBarIcon className='h-5 w-5' />}
         isLoading={isLoading}
       />
       <StatsCard
         title='Most Popular'
         value={mostPopular || "-"}
         subtitle={`${mostPopularCount.toLocaleString()} queries`}
-        icon={<TrendingUp className='h-5 w-5' />}
+        icon={<TrendUpIcon className='h-5 w-5' />}
         isLoading={isLoading}
       />
       <StatsCard
         title='Avg. Per Metric'
         value={Math.round(avgPerMetric).toLocaleString()}
         subtitle='Queries per metric'
-        icon={<Users className='h-5 w-5' />}
+        icon={<UsersIcon className='h-5 w-5' />}
         isLoading={isLoading}
       />
     </div>

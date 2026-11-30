@@ -1,4 +1,4 @@
-import { Key } from "lucide-react";
+import { KeyIcon } from "@phosphor-icons/react";
 import GithubIcon from "@/components/ui/GithubIcon";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -44,7 +44,7 @@ export default function AddNamespaceMenu({
             </p>
           )}
           <Button variant='outline' className='w-full gap-2' onClick={onSelectPAT}>
-            <Key className='h-4 w-4' />
+            <KeyIcon className='h-4 w-4' />
             Via personal access token
           </Button>
         </div>

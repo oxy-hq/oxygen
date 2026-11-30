@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import AppSlug from "@/components/ui/AppSlug";
@@ -112,7 +112,7 @@ const SandboxAppPicker: React.FC<Props> = ({ apps, pickedIds, full, onToggle, ke
     // A column that can be squeezed: the search keeps its height and the list gives up its own.
     <div className='flex min-h-0 flex-col'>
       <div className='relative shrink-0'>
-        <Search
+        <MagnifyingGlassIcon
           className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
           aria-hidden
         />

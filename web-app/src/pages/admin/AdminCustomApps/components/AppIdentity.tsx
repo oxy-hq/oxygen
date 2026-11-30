@@ -41,7 +41,7 @@ export const AppIdentity = ({
         <span
           className={cn(
             "truncate font-semibold tracking-tight",
-            size === "lg" ? "text-xl" : "text-xs"
+            size === "lg" ? "text-lg" : "text-xs"
           )}
         >
           {app.name}
@@ -50,7 +50,7 @@ export const AppIdentity = ({
           smaller size on purpose — it qualifies the name rather than competing. */}
         <span className='shrink-0 truncate text-muted-foreground text-xs'>{app.org_slug}</span>
       </span>
-      <span className='truncate font-mono text-[10px] text-muted-foreground'>
+      <span className='truncate font-mono text-3xs text-muted-foreground'>
         {app.org_slug}/{app.slug}
       </span>
     </span>

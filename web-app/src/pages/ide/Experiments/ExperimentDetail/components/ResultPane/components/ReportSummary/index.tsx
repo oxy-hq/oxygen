@@ -18,7 +18,7 @@ function BigFigure({ text, testId }: { text: string; testId: string }) {
   const slash = text.indexOf("/");
   const [figure, unit] = slash === -1 ? [text, ""] : [text.slice(0, slash), text.slice(slash)];
   return (
-    <p className='font-semibold text-4xl tabular-nums tracking-tight' data-testid={testId}>
+    <p className='font-semibold text-2xl tabular-nums tracking-tight' data-testid={testId}>
       {figure}
       {unit && <span className='ml-1 font-normal text-base text-muted-foreground'>{unit}</span>}
     </p>
@@ -47,7 +47,7 @@ function StandingBand({ result }: { result: ResultResponse }) {
     return (
       <div
         className={cn(
-          "flex items-start gap-2 border-b px-5 py-3 text-sm",
+          "flex items-start gap-2 border-b px-5 py-3 text-md",
           TONE_SURFACE[badge.tone]
         )}
         data-testid='experiment-report-interim'
@@ -59,7 +59,7 @@ function StandingBand({ result }: { result: ResultResponse }) {
   }
   return (
     <div
-      className={cn("flex items-start gap-2 border-b px-5 py-3 text-sm", TONE_SURFACE[badge.tone])}
+      className={cn("flex items-start gap-2 border-b px-5 py-3 text-md", TONE_SURFACE[badge.tone])}
       data-testid={
         kind === "aborted" ? "experiment-report-abort" : "experiment-report-retrospective"
       }
@@ -149,7 +149,7 @@ export default function ReportSummary({ result }: { result: ResultResponse }) {
               />
             </p>
             <BigFigure text={fmt.signed(h.estimate)} testId='experiment-report-estimate' />
-            <p className='text-sm'>
+            <p className='text-md'>
               <span className='inline-flex items-center gap-1 text-muted-foreground'>
                 Confidence interval
                 <HintIcon hint={HINTS.interval} testId='experiment-report-interval-hint' />

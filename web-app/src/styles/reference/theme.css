@@ -3,11 +3,11 @@
 
    The oxygen reference app's palette, type and geometry (oxy-hq/reference-app,
    shipped as the SDK theme: `styles/shadcn/sdk-theme.css` is its byte-identical
-   copy), applied only to a subtree that carries the `design-reference` class.
-   Carried by the shell's rail, top bar and notifications panel, the home page, and
-   the two back offices — Oxygen Nexus (`pages/ide`) and the staff admin console
-   (`pages/admin`). Each root is one class; overlays portal out of their subtree, so
-   they carry it themselves.
+   copy), applied to a subtree that carries the `design-reference` class.
+   `<body>` carries it (index.html), so every page and every portal is drawn in
+   it: the design system is the whole app's, not one surface's. The app's root
+   (`#app-root`, main.tsx) carries it again, because that root also carries
+   `.dark`, and dark.css's `.dark` rule would re-declare every token there.
 
    Inside the subtree the shadcn tokens every existing component reads
    (`--background`, `--card`, `--border`, `--muted-foreground`, ...) resolve to
@@ -20,14 +20,42 @@
    here: `theme.test.ts` fails when one drifts. The few that differ on purpose
    are listed in that test with the reason.
 
-   Not the SDK theme itself: it is written on `:root`, so importing it would
-   restyle every page of the app at once.
+   Not the SDK theme itself: it is written on `:root` and on the old names, so
+   importing it would also repaint what this scope keeps on purpose (the
+   shadcn `--border` hairline, the chart and graph palettes).
 ============================================================================ */
 
-/* The reference type scale under its own names: the app's global `text-sm` is
-   14px and the reference's is 13px, so reusing Tailwind's names would resize
-   every page. Sizes and line heights are the SDK's `oxy-ui-text-*` recipes. */
+/* The type scale is the SDK's, under Tailwind's names, as `@oxy-hq/sdk/tailwind.css`
+   maps them for every Tailwind app (customer-tooling oxy-design-system: "one type
+   scale, the reference's … no redefining the size names"): 10, 11, 12, 13, 14, 16,
+   20, 24, 36px as `text-3xs` … `text-2xl`. `text-sm` is 13px and `text-md` 14px;
+   the app's 14px rows and controls say `text-md`. A size off the scale is not
+   written; take the closest step. The `text-ref-*` names below are the SDK's
+   `oxy-ui-text-*` recipes, which the home and the shell were transcribed in. */
 @theme {
+  --text-3xs: 0.625rem;
+  --text-3xs--line-height: 1.4;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1.4;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.4;
+  --text-md: 0.875rem;
+  --text-md--line-height: 1.4;
+  --text-base: 1rem;
+  --text-base--line-height: 1.4;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 2.25rem;
+  --text-2xl--line-height: 1.1;
+  --text-3xl: 2.625rem;
+  --text-3xl--line-height: 1;
+  --text-4xl: 4rem;
+  --text-4xl--line-height: 1;
+
   --text-ref-2xl: 2.25rem;
   --text-ref-2xl--line-height: 1.25;
   --text-ref-xl: 1.5rem;
@@ -68,11 +96,34 @@
   --color-status-info: var(--status-info);
   --color-status-neutral: var(--status-neutral);
   --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-error-bg: var(--status-error-bg);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-success-line: var(--status-success-line);
+  --color-status-warning-line: var(--status-warning-line);
+  --color-status-error-line: var(--status-error-line);
+  --color-status-info-line: var(--status-info-line);
+  --color-status-neutral-line: var(--status-neutral-line);
 
   --color-dot-success: var(--dot-success);
   --color-dot-info: var(--dot-info);
   --color-dot-warning: var(--dot-warning);
   --color-dot-error: var(--dot-error);
+
+  --color-status-success-series: var(--status-success-series);
+  --color-status-warning-series: var(--status-warning-series);
+  --color-status-error-series: var(--status-error-series);
+  --color-status-neutral-series: var(--status-neutral-series);
+  --color-status-info-series: var(--status-info-series);
+  --color-chart-cat-1: var(--chart-cat-1);
+  --color-chart-cat-2: var(--chart-cat-2);
+  --color-chart-cat-3: var(--chart-cat-3);
+  --color-chart-cat-4: var(--chart-cat-4);
+  --color-chart-cat-5: var(--chart-cat-5);
+  --color-chart-cat-6: var(--chart-cat-6);
+  --color-chart-cat-7: var(--chart-cat-7);
+  --color-chart-cat-8: var(--chart-cat-8);
 }
 
 /* ─── Light ──────────────────────────────────────────────────────────────── */
@@ -103,11 +154,43 @@
   --status-info: #2a40cc;
   --status-neutral: #444448;
   --status-neutral-bg: rgba(0, 0, 0, 0.06);
+  --status-success-bg: rgba(34, 197, 94, 0.16);
+  --status-success-line: rgba(19, 114, 54, 0.32);
+  --status-warning-bg: rgba(234, 179, 8, 0.2);
+  --status-warning-line: rgba(143, 87, 6, 0.32);
+  --status-error-bg: rgba(239, 68, 68, 0.12);
+  --status-error-line: rgba(185, 28, 28, 0.32);
+  --status-neutral-line: rgba(0, 0, 0, 0.16);
+  --status-info-line: rgba(42, 64, 204, 0.3);
+  --brand-subtle: rgba(42, 64, 204, 0.12);
+  --scrim: rgba(0, 0, 0, 0.35);
+  --scrim-blur: 8px;
 
   --dot-success: #059341;
   --dot-info: #3550ff;
   --dot-warning: #a5770d;
   --dot-error: #eb3c3e;
+
+  /* Marks on a chart: a status's series colour (a bar, a segment, a legend swatch),
+     the categorical set for series with no order, the sequential ramp for ordered steps. */
+  --status-success-series: #159946;
+  --status-warning-series: #b27a04;
+  --status-error-series: #dc2626;
+  --status-neutral-series: #71717a;
+  --status-info-series: #3550ff;
+  --chart-cat-1: #3550ff;
+  --chart-cat-2: #7e22ce;
+  --chart-cat-3: #0f766e;
+  --chart-cat-4: #b45309;
+  --chart-cat-5: #159946;
+  --chart-cat-6: #c2410c;
+  --chart-cat-7: #dc2626;
+  --chart-cat-8: #71717a;
+  --chart-seq-1: #5d73ff;
+  --chart-seq-2: #3550ff;
+  --chart-seq-3: #2a40cc;
+  --chart-seq-4: #203099;
+  --chart-seq-5: #05081a;
 
   /* shadcn's names, resolved to the reference's values. */
   --background: #f6f6f7;
@@ -144,6 +227,57 @@
      field edge, but plainly above a divider's hairline. */
   --control-border: rgba(0, 0, 0, 0.2);
   --radius: 0px;
+  /* The SDK's derived names (sdk-theme.css, "Derived names"): the app's own
+     `text-warning`, `bg-error/10`, ... take the status family, so one status
+     reads the same on every page and its ink holds 4.5:1. */
+  --success: var(--status-success);
+  --warning: var(--status-warning);
+  --error: var(--status-error);
+  --info: var(--link);
+  --status-info-bg: var(--brand-subtle);
+  /* The web app's own aliases of the status family (light.css / dark.css). On `:root`
+     they resolve to the old palette before the scope is reached, and `*-text` there is
+     a darker shade of its own, so a pill drawn in them sat beside a tag in another ink.
+     Taken again here, they resolve to the scope's family; one ink per status, as the
+     SDK has. Declared once: each is a `var()`, so it follows the mode on its element. */
+  --status-success-text: var(--status-success);
+  --status-warning-text: var(--status-warning);
+  --status-error-text: var(--status-error);
+  --status-neutral-text: var(--status-neutral);
+  --badge-success-bg: var(--status-success-bg);
+  --badge-success-text: var(--status-success);
+  --badge-warning-bg: var(--status-warning-bg);
+  --badge-warning-text: var(--status-warning);
+  --badge-error-bg: var(--status-error-bg);
+  --badge-error-text: var(--status-error);
+  --badge-neutral-bg: var(--status-neutral-bg);
+  --badge-neutral-text: var(--status-neutral);
+  --chart-pass: var(--status-success-series);
+  --chart-fail: var(--status-error-series);
+  /* shadcn's five chart colours (light.css / dark.css hold an unrelated palette): the
+     SDK derives them from its sequential ramp. */
+  --chart-1: var(--chart-seq-1);
+  --chart-2: var(--chart-seq-2);
+  --chart-3: var(--chart-seq-3);
+  --chart-4: var(--chart-seq-4);
+  --chart-5: var(--chart-seq-5);
+  /* The latency percentiles (light.css / dark.css: one fixed teal ramp in both modes, p50
+     at 1.7:1 on the light canvas) take the SDK's sequential ramp, lightest to heaviest. */
+  --pct-p50: var(--chart-seq-1);
+  --pct-p95: var(--chart-seq-3);
+  --pct-p99: var(--chart-seq-4);
+  --input-border-error: var(--status-error);
+
+  /* The face: Inter, named ahead of the SDK's system stack, as the reference's
+     `src/index.css` ("The face") does; the design system's rule is "Inter,
+     everywhere". The mono is the SDK's. Set on the scope's root, because
+     preflight sets the face on <html>, above <body>. */
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", "Roboto", sans-serif;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New",
+    monospace;
+  font-family: var(--font-sans);
 
   color: var(--foreground);
 }
@@ -152,10 +286,24 @@
    The reference's corners are square. The existing components carry
    `rounded-md`, `rounded-lg`, `rounded-xl`, and `@theme inline` bakes some of
    those in as literals, so `--radius: 0` alone cannot reach them. Unlayered,
-   this outranks the utilities layer. Dots, avatars and unread badges are
-   `rounded-full` and stay round. */
+   this outranks the utilities layer, and a library's own corners too: a toast
+   or a calendar is a surface, square like the rest. A dot keeps its round:
+   - anything rounded full, at any breakpoint or on any side (`rounded-full`,
+     `md:rounded-full`, `rounded-l-full`): dots, avatars, unread badges;
+   - React Flow's connection handles (`.react-flow__handle`, round in the
+     library's sheet), the dots an edge is drawn from on the lineage graphs. */
 .design-reference,
-.design-reference *:not(.rounded-full) {
+.design-reference
+  *:not(
+    [class*="rounded-full"],
+    [class*="rounded-t-full"],
+    [class*="rounded-r-full"],
+    [class*="rounded-b-full"],
+    [class*="rounded-l-full"],
+    [class*="rounded-s-full"],
+    [class*="rounded-e-full"],
+    .react-flow__handle
+  ) {
   border-radius: 0;
 }
 
@@ -187,11 +335,40 @@
   --status-info: #93a2ff;
   --status-neutral: #babac5;
   --status-neutral-bg: rgba(255, 255, 255, 0.08);
+  --status-success-bg: rgba(34, 197, 94, 0.14);
+  --status-success-line: rgba(34, 197, 94, 0.32);
+  --status-warning-bg: rgba(234, 179, 8, 0.14);
+  --status-warning-line: rgba(234, 179, 8, 0.34);
+  --status-error-bg: rgba(250, 142, 142, 0.14);
+  --status-error-line: rgba(250, 142, 142, 0.34);
+  --status-neutral-line: rgba(255, 255, 255, 0.18);
+  --status-info-line: rgba(134, 150, 255, 0.32);
+  --brand-subtle: rgba(134, 150, 255, 0.14);
+  --scrim: rgba(0, 0, 0, 0.5);
 
   --dot-success: #22c55e;
   --dot-info: #5d73ff;
   --dot-warning: #f5b000;
   --dot-error: #ef4444;
+
+  --status-success-series: #22c55e;
+  --status-warning-series: #eab308;
+  --status-error-series: #fa8e8e;
+  --status-neutral-series: #8b8b95;
+  --status-info-series: #4f67ff;
+  --chart-cat-1: #5d73ff;
+  --chart-cat-2: #a855f7;
+  --chart-cat-3: #2dd4bf;
+  --chart-cat-4: #f59e0b;
+  --chart-cat-5: #22c55e;
+  --chart-cat-6: #f97316;
+  --chart-cat-7: #fa8e8e;
+  --chart-cat-8: #8b8b95;
+  --chart-seq-1: #3550ff;
+  --chart-seq-2: #5d73ff;
+  --chart-seq-3: #8696ff;
+  --chart-seq-4: #aeb9ff;
+  --chart-seq-5: #ebedff;
 
   --background: #0a0a0a;
   --foreground: #ededed;
@@ -216,6 +393,30 @@
   --sidebar-border: rgba(255, 255, 255, 0.16);
 
   --control-border: rgba(255, 255, 255, 0.2);
+}
+
+/* ─── Overlays ─────────────────────────────────────────────────────────────
+   The design system's overlay rule: the page behind a dialog or a sheet blurs
+   under its scrim (sdk-theme.css, "Overlays"). A Radix overlay takes the class
+   `oxy-scrim` instead of its own `bg-black/*`; a native modal <dialog> gets
+   the blur on its ::backdrop. Reduced transparency keeps the scrim, drops the
+   blur. */
+.design-reference .oxy-scrim,
+.design-reference.oxy-scrim {
+  background-color: var(--scrim);
+  -webkit-backdrop-filter: blur(var(--scrim-blur));
+  backdrop-filter: blur(var(--scrim-blur));
+}
+
+.design-reference dialog::backdrop {
+  -webkit-backdrop-filter: blur(var(--scrim-blur));
+  backdrop-filter: blur(var(--scrim-blur));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .design-reference {
+    --scrim-blur: 0px;
+  }
 }
 
 /* ─── The native select's chevron ─────────────────────────────────────────

@@ -1,8 +1,14 @@
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, RotateCcw, XCircle } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowsClockwiseIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  WarningIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -184,7 +190,7 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${DESIGN_REFERENCE} max-w-2xl`}>
+      <DialogContent className='max-w-2xl'>
         <DialogHeader>
           <DialogTitle>Edit site {site ? `· ${site.name}` : ""}</DialogTitle>
           <DialogDescription>
@@ -198,7 +204,7 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
           {/* ── Section 1: site fields ─────────────────────────────── */}
           <section className='flex flex-col gap-3 border border-border bg-card p-3'>
             <div className='flex items-center justify-between'>
-              <h3 className='font-medium text-sm'>Site settings</h3>
+              <h3 className='font-medium text-md'>Site settings</h3>
               <Button
                 size='sm'
                 variant='outline'
@@ -207,7 +213,7 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
               >
                 {updateMutation.isPending ? (
                   <>
-                    <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' /> Saving…
+                    <CircleNotchIcon className='mr-1.5 h-3.5 w-3.5 animate-spin' /> Saving…
                   </>
                 ) : (
                   "Save"
@@ -238,12 +244,12 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
                   >
                     {resyncMutation.isPending ? (
                       <>
-                        <Loader2 className='mr-1 h-3 w-3 animate-spin' />
+                        <CircleNotchIcon className='mr-1 h-3 w-3 animate-spin' />
                         Resyncing…
                       </>
                     ) : (
                       <>
-                        <RefreshCw className='mr-1 h-3 w-3' />
+                        <ArrowsClockwiseIcon className='mr-1 h-3 w-3' />
                         Resync from UniFi
                       </>
                     )}
@@ -287,7 +293,7 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
                     >
                       {resyncMutation.isPending ? (
                         <>
-                          <Loader2 className='mr-1.5 h-3 w-3 animate-spin' />
+                          <CircleNotchIcon className='mr-1.5 h-3 w-3 animate-spin' />
                           Resyncing…
                         </>
                       ) : (
@@ -344,7 +350,7 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
           {/* ── Section 2: bulk rewrite ────────────────────────────── */}
           <section className='flex flex-col gap-3 border border-border bg-card p-3'>
             <div className='flex items-center justify-between'>
-              <h3 className='font-medium text-sm'>Rewrite camera RTSPs from LAN paste</h3>
+              <h3 className='font-medium text-md'>Rewrite camera RTSPs from LAN paste</h3>
               <Button
                 size='sm'
                 onClick={onRunRewrite}
@@ -352,11 +358,12 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
               >
                 {rewriteMutation.isPending ? (
                   <>
-                    <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' /> Rewriting…
+                    <CircleNotchIcon className='mr-1.5 h-3.5 w-3.5 animate-spin' /> Rewriting…
                   </>
                 ) : (
                   <>
-                    <RotateCcw className='mr-1.5 h-3.5 w-3.5' /> Rewrite {lines.length || ""}
+                    <ArrowCounterClockwiseIcon className='mr-1.5 h-3.5 w-3.5' /> Rewrite{" "}
+                    {lines.length || ""}
                   </>
                 )}
               </Button>
@@ -364,7 +371,7 @@ const EditSiteDialog: React.FC<Props> = ({ open, onOpenChange, site }) => {
 
             {!publicIpSet && (
               <div className='flex items-start gap-2 border border-dot-warning/40 bg-dot-warning/5 p-2 text-status-warning text-xs'>
-                <AlertTriangle className='h-3.5 w-3.5 shrink-0' />
+                <WarningIcon className='h-3.5 w-3.5 shrink-0' />
                 <span>
                   Set the site's public IP above and click Save before pasting URLs — the rewrite
                   can't run without it.
@@ -417,7 +424,7 @@ const RewriteResultTable: React.FC<{ result: BulkRewriteResult }> = ({ result })
     <div className='flex flex-col gap-2'>
       <div className='flex flex-wrap gap-1.5 text-xs'>
         <Badge variant='outline' className='border-dot-success/40 bg-dot-success/5'>
-          <CheckCircle2 className='mr-1 h-3 w-3 text-status-success' /> {summary.rewritten}{" "}
+          <CheckCircleIcon className='mr-1 h-3 w-3 text-status-success' /> {summary.rewritten}{" "}
           rewritten
         </Badge>
         {summary.no_match > 0 && (
@@ -455,13 +462,11 @@ const RewriteResultTable: React.FC<{ result: BulkRewriteResult }> = ({ result })
           >
             <ResultIcon item={item} />
             <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-              <span className='truncate font-mono text-[11px] text-muted-foreground'>
-                {item.line}
-              </span>
+              <span className='truncate font-mono text-2xs text-muted-foreground'>{item.line}</span>
               {item.outcome === "rewritten" ? (
-                <span className='truncate font-mono text-[11px]'>→ {item.new_url}</span>
+                <span className='truncate font-mono text-2xs'>→ {item.new_url}</span>
               ) : (
-                <span className='text-[11px] text-destructive'>{item.error}</span>
+                <span className='text-2xs text-destructive'>{item.error}</span>
               )}
             </div>
           </li>
@@ -473,12 +478,12 @@ const RewriteResultTable: React.FC<{ result: BulkRewriteResult }> = ({ result })
 
 const ResultIcon: React.FC<{ item: BulkRewriteItem }> = ({ item }) => {
   if (item.outcome === "rewritten") {
-    return <CheckCircle2 className='mt-0.5 h-3.5 w-3.5 shrink-0 text-status-success' />;
+    return <CheckCircleIcon className='mt-0.5 h-3.5 w-3.5 shrink-0 text-status-success' />;
   }
   if (item.outcome === "no_match") {
-    return <AlertTriangle className='mt-0.5 h-3.5 w-3.5 shrink-0 text-status-warning' />;
+    return <WarningIcon className='mt-0.5 h-3.5 w-3.5 shrink-0 text-status-warning' />;
   }
-  return <XCircle className='mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive' />;
+  return <XCircleIcon className='mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive' />;
 };
 
 export default EditSiteDialog;

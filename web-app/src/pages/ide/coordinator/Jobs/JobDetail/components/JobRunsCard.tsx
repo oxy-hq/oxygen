@@ -1,4 +1,4 @@
-import { ChevronRight, History } from "lucide-react";
+import { CaretRightIcon, ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -35,8 +35,8 @@ export const JobRunsCard: React.FC<{ scheduleId: string }> = ({ scheduleId }) =>
     <div className='border border-border bg-card lg:col-span-2'>
       <div className='flex items-center justify-between border-border border-b px-3 py-2'>
         <div className='flex items-center gap-2'>
-          <History className='h-4 w-4 text-muted-foreground' />
-          <h3 className='font-semibold text-sm'>Recent runs</h3>
+          <ClockCounterClockwiseIcon className='h-4 w-4 text-muted-foreground' />
+          <h3 className='font-semibold text-md'>Recent runs</h3>
           <span className='text-muted-foreground text-xs'>{history.data?.total ?? 0} total</span>
         </div>
       </div>
@@ -47,7 +47,7 @@ export const JobRunsCard: React.FC<{ scheduleId: string }> = ({ scheduleId }) =>
       ) : history.error ? (
         <ErrorState message='Failed to load runs' onRetry={() => history.refetch()} />
       ) : runs.length === 0 ? (
-        <p className='px-3 py-6 text-center text-muted-foreground text-sm'>
+        <p className='px-3 py-6 text-center text-muted-foreground text-md'>
           No runs yet for this job — it'll show up here after the first fire.
         </p>
       ) : (
@@ -63,7 +63,7 @@ export const JobRunsCard: React.FC<{ scheduleId: string }> = ({ scheduleId }) =>
                 )}
               >
                 <StatusBadge status={run.status} />
-                <span className='min-w-0 flex-1 truncate text-sm'>{run.title}</span>
+                <span className='min-w-0 flex-1 truncate text-md'>{run.title}</span>
                 {run.attempt > 0 && (
                   <span className='shrink-0 text-warning text-xs'>attempt {run.attempt + 1}</span>
                 )}
@@ -80,7 +80,7 @@ export const JobRunsCard: React.FC<{ scheduleId: string }> = ({ scheduleId }) =>
                 <span className='hidden shrink-0 font-mono text-muted-foreground text-xs sm:inline'>
                   {shortId(run.runId)}
                 </span>
-                <ChevronRight className='h-4 w-4 shrink-0 text-muted-foreground' />
+                <CaretRightIcon className='h-4 w-4 shrink-0 text-muted-foreground' />
               </button>
             </li>
           ))}

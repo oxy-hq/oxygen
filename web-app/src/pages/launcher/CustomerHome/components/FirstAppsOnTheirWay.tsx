@@ -1,4 +1,4 @@
-import { LayoutGrid } from "lucide-react";
+import { SquaresFourIcon } from "@phosphor-icons/react";
 import { possessive } from "@/libs/utils/possessive";
 
 /**
@@ -13,11 +13,11 @@ export function FirstAppsOnTheirWay({ orgName }: { orgName?: string }) {
       data-testid='home-first-apps'
     >
       <div className='flex size-10 shrink-0 items-center justify-center rounded-md bg-muted'>
-        <LayoutGrid className='size-5 text-muted-foreground' aria-hidden />
+        <SquaresFourIcon className='size-5 text-muted-foreground' aria-hidden />
       </div>
       <div className='flex max-w-prose flex-col gap-1'>
         <p className='font-medium text-base'>Your first apps are on their way</p>
-        <p className='text-muted-foreground text-sm'>
+        <p className='text-muted-foreground text-md'>
           Your Oxy team is building {orgName ? possessive(orgName) : "your"} apps. They'll show up
           here as soon as they're published.
         </p>

@@ -1,4 +1,4 @@
-import { Warehouse } from "lucide-react";
+import { WarehouseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { AirhouseFleetRow as Row } from "@/services/api/airhouseAdmin";
 import { ProvisionConfirmDialog } from "./ProvisionConfirmDialog";
@@ -23,7 +23,7 @@ export const AirhouseUnprovisionedRow = ({ row }: { row: Row }) => {
         className='inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-muted-foreground text-xs outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50'
         data-testid={`admin-airhouse-provision-${row.workspace_id}`}
       >
-        <Warehouse className='size-3' />
+        <WarehouseIcon className='size-3' />
         Provision
       </button>
       <ProvisionConfirmDialog

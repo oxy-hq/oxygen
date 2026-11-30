@@ -1,7 +1,6 @@
-import { Check, ChevronDown, Globe, MapPin } from "lucide-react";
+import { CaretDownIcon, CheckIcon, GlobeIcon, MapPinIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useMemo } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,15 +35,15 @@ const SitePicker: React.FC = () => {
 
   const current = sortedSites.find((s) => s.id === siteId);
   const label = current ? current.name : "All sites";
-  const Icon = current ? MapPin : Globe;
+  const Icon = current ? MapPinIcon : GlobeIcon;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "inline-flex items-center gap-1.5 border bg-card px-2.5 py-1 font-medium text-sm outline-none transition-colors",
+          "inline-flex items-center gap-1.5 border bg-card px-2.5 py-1 font-medium text-md outline-none transition-colors",
           "hover:bg-muted",
-          current && "border-primary/40 bg-primary/5"
+          current && "border-border-strong bg-row-selected"
         )}
         data-testid='site-picker'
         // No sites? Still render so the operator can see the empty
@@ -53,17 +52,17 @@ const SitePicker: React.FC = () => {
       >
         <Icon className='h-3.5 w-3.5 text-muted-foreground' />
         <span className='max-w-40 truncate'>{label}</span>
-        <ChevronDown className='h-3 w-3 text-muted-foreground' />
+        <CaretDownIcon className='h-3 w-3 text-muted-foreground' />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className={`${DESIGN_REFERENCE} min-w-56`}>
+      <DropdownMenuContent align='start' className='min-w-56'>
         <DropdownMenuItem
           onClick={() => setSiteId(undefined)}
           className='cursor-pointer'
           data-testid='site-picker-all'
         >
-          <Globe className='h-3.5 w-3.5 text-muted-foreground' />
+          <GlobeIcon className='h-3.5 w-3.5 text-muted-foreground' />
           <span className='flex-1'>All sites</span>
-          {siteId === undefined && <Check className='h-3.5 w-3.5' />}
+          {siteId === undefined && <CheckIcon className='h-3.5 w-3.5' />}
         </DropdownMenuItem>
         {sortedSites.length > 0 && <DropdownMenuSeparator />}
         {sortedSites.length === 0 ? (
@@ -78,14 +77,14 @@ const SitePicker: React.FC = () => {
               className='cursor-pointer'
               data-testid={`site-picker-${s.id}`}
             >
-              <MapPin className='h-3.5 w-3.5 text-muted-foreground' />
+              <MapPinIcon className='h-3.5 w-3.5 text-muted-foreground' />
               <div className='flex min-w-0 flex-1 flex-col'>
                 <span className='truncate'>{s.name}</span>
                 {s.region && (
                   <span className='truncate text-muted-foreground text-xs'>{s.region}</span>
                 )}
               </div>
-              {siteId === s.id && <Check className='h-3.5 w-3.5' />}
+              {siteId === s.id && <CheckIcon className='h-3.5 w-3.5' />}
             </DropdownMenuItem>
           ))
         )}

@@ -24,12 +24,19 @@ import { kindInfo, type TokenRow } from "../tokenRows";
 
 export const AREA = "admin-tokens";
 
+/** Under this the table scrolls sideways instead of crushing every cell (a phone); the
+ *  table is wider than it from a 1280px window up, so there Revoke stays in sight. */
+const MIN_WIDTH = "min-w-240";
+
+// Expires holds the longest fixed phrase, "Expired 10/30/2026" (an ending older than
+// 30 days prints its date), and gets the room for it down to a 1280px window. Token,
+// which already cuts a long name and says it on hover, gives that room.
 const COLUMNS: TokenListColumn[] = [
-  { label: "Token", className: "w-[22%]" },
+  { label: "Token", className: "w-[19%]" },
   { label: "Kind", className: "w-[12%]" },
   { label: "Owner", className: "w-[18%]" },
   { label: "Reach" },
-  { label: "Expires", className: "w-[13%]" },
+  { label: "Expires", className: "w-[16%]" },
   { label: "Last used", className: "w-[10%]" },
   { label: "Actions", className: "w-[9%]", align: "right", srOnly: true }
 ];
@@ -57,7 +64,13 @@ export function TokensTable({
   trailHref?: (token: Token) => string;
 }) {
   return (
-    <TokenListTable area={AREA} columns={COLUMNS} fetched={fetched} limit={limit}>
+    <TokenListTable
+      area={AREA}
+      columns={COLUMNS}
+      className={MIN_WIDTH}
+      fetched={fetched}
+      limit={limit}
+    >
       {rows.map((row) => {
         const key = `${row.kind}:${row.id}`;
         const revoking = revokingKey === key;
@@ -153,7 +166,7 @@ function PublishRow({
         data-testid={`${AREA}-name`}
       >
         {token.name}
-        <span className='ml-1.5 font-mono font-normal text-[10px] text-muted-foreground'>
+        <span className='ml-1.5 font-mono font-normal text-3xs text-muted-foreground'>
           {token.token_prefix}…
         </span>
       </TableCell>

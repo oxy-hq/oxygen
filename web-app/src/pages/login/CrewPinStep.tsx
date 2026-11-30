@@ -109,9 +109,9 @@ const CrewPinStep = ({
     >
       <form onSubmit={onSubmit} className='mx-auto flex w-full max-w-sm flex-col gap-2 md:gap-3'>
         <div className='flex flex-col'>
-          <p className='text-muted-foreground text-sm'>Signing in as</p>
-          <p className='font-bold text-2xl leading-tight'>{member.name}</p>
-          <p className='text-muted-foreground text-sm'>{member.identifier}</p>
+          <p className='text-muted-foreground text-md'>Signing in as</p>
+          <p className='font-bold text-xl leading-tight'>{member.name}</p>
+          <p className='text-muted-foreground text-md'>{member.identifier}</p>
         </div>
 
         <PinDots pin={pin} pinField={pinField} onPinChange={onPinChange} disabled={busy} />
@@ -225,7 +225,7 @@ const KeypadButton = ({
  * whose unlayered font-size beats a size utility on the button itself.
  */
 const Digit = ({ children }: { children: string }) => (
-  <span className='font-normal text-2xl'>{children}</span>
+  <span className='font-normal text-xl'>{children}</span>
 );
 
 export default CrewPinStep;

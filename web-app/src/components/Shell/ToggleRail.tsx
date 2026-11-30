@@ -1,8 +1,8 @@
-import { SidebarSimple } from "@phosphor-icons/react";
+import { SidebarSimpleIcon } from "@phosphor-icons/react";
 import { Fragment, type ReactNode, useState } from "react";
 import {
-  DESIGN_REFERENCE,
   focusRing,
+  focusRingInset,
   iconControl,
   sectionLinkOff,
   sectionLinkOn,
@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/reference/tokens";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { cn } from "@/libs/shadcn/utils";
-import { type RailItem, RailMark } from "./RailItem";
+import { isPlainClick, type RailItem, RailMark } from "./RailItem";
 
 /**
  * The rail, the reference design's: it opens and closes from a toggle at its
@@ -60,33 +60,86 @@ export function useRailOpen(): [boolean, () => void] {
   return [open, toggle];
 }
 
-/** A closed rail's hint, to the right of the control; open, the name is on the row, so none. */
-function Hint({ label, show, children }: { label: string; show: boolean; children: ReactNode }) {
+/** A closed rail's hint, to the right of the control; open, the name is on the row, so none.
+ *  `open` / `onOpenChange` let an entry close it itself (see `Entry`). */
+function Hint({
+  label,
+  show,
+  open,
+  onOpenChange,
+  children
+}: {
+  label: string;
+  show: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}) {
   if (!show) return children;
   return (
-    <Tooltip delayDuration={300}>
+    <Tooltip delayDuration={300} open={open} onOpenChange={onOpenChange}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side='right' sideOffset={6} className={DESIGN_REFERENCE}>
+      <TooltipContent side='right' sideOffset={6}>
         {label}
       </TooltipContent>
     </Tooltip>
   );
 }
 
+/** An entry's attention count: open, a square count after the name; closed, a dot on the
+ *  mark (round, the one shape a dot keeps). Both are decoration: the words are in the
+ *  hint and in the row's hidden label, so a screen reader hears them once. */
+function Attention({ item, open }: { item: RailItem; open: boolean }) {
+  const a = item.attention;
+  if (!a || a.count <= 0) return null;
+  if (open) {
+    return (
+      <span
+        aria-hidden
+        data-testid={a.testId}
+        title={a.label}
+        className={cn("shrink-0 px-1 font-semibold text-xs tabular-nums", a.tone.tag)}
+      >
+        {a.count}
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      data-testid={a.testId && `${a.testId}-dot`}
+      className={cn("pointer-events-none absolute top-1 right-1 size-1.5 rounded-full", a.tone.dot)}
+    />
+  );
+}
+
 /** One entry: a 32px square while closed, a row with its name once open. */
 function Entry({ item, open }: { item: RailItem; open: boolean }) {
+  // The closed rail's hint, held here: an in-page link's click is marked handled (so the
+  // browser does not follow it), and Radix's trigger then skips its own close on click,
+  // so after Enter on a focused entry the hint stayed up over the new page.
+  const [hint, setHint] = useState(false);
+  const words = item.attention?.count ? `${item.label}, ${item.attention.label}` : item.label;
   const className = cn(
-    "flex h-8 shrink-0 items-center text-left transition-colors",
+    "relative flex h-8 shrink-0 items-center text-left transition-colors",
     open ? "w-full justify-start gap-2 px-1.5" : "w-8 justify-center",
     item.active ? sectionLinkOn : sectionLinkOff,
-    focusRing
+    // Inset, as the SDK draws a row's ring inside a column that clips (`oxy-ui-focus-inset`):
+    // the groups scroll, and an outside ring lost its sides and the end rows' edges.
+    focusRingInset
   );
   const content = (
     <>
-      <span className='flex size-5 shrink-0 items-center justify-center'>
+      {/* Decorative, as in the nav sheet: the label names the entry, and a letter mark
+          would be read into it ("BBookkeeping"). */}
+      <span aria-hidden='true' className='flex size-5 shrink-0 items-center justify-center'>
         <RailMark item={item} />
       </span>
-      <span className={open ? "min-w-0 flex-1 truncate text-sm" : "sr-only"}>{item.label}</span>
+      <span className={open ? "min-w-0 flex-1 truncate text-md" : "sr-only"}>
+        {item.label}
+        {item.attention?.count ? <span className='sr-only'>, {item.attention.label}</span> : null}
+      </span>
+      <Attention item={item} open={open} />
     </>
   );
   const common = {
@@ -94,10 +147,24 @@ function Entry({ item, open }: { item: RailItem; open: boolean }) {
     "aria-current": item.active ? ("page" as const) : undefined,
     className
   };
+  const onSelect = item.onSelect;
   return (
-    <Hint label={item.label} show={!open}>
+    <Hint label={words} show={!open} open={hint} onOpenChange={setHint}>
       {item.href ? (
-        <a href={item.href} {...common}>
+        <a
+          href={item.href}
+          onClick={
+            onSelect
+              ? (e) => {
+                  if (!isPlainClick(e)) return;
+                  e.preventDefault();
+                  setHint(false);
+                  onSelect();
+                }
+              : undefined
+          }
+          {...common}
+        >
           {content}
         </a>
       ) : (
@@ -161,13 +228,13 @@ function Head({
   logo: ReactNode;
   name: string;
 }) {
-  const icon = <SidebarSimple className={iconControl} aria-hidden />;
+  const icon = <SidebarSimpleIcon className={iconControl} aria-hidden />;
   if (open) {
     return (
       <div className='flex h-8 w-full shrink-0 items-center gap-2 pl-1'>
         <span className='flex size-7 shrink-0 items-center justify-center'>{logo}</span>
         <span
-          className='min-w-0 flex-1 truncate font-medium text-foreground text-sm'
+          className='min-w-0 flex-1 truncate font-medium text-foreground text-md'
           data-testid='shell-rail-name'
         >
           {name}
@@ -186,6 +253,52 @@ function Head({
   );
 }
 
+/** The rail's groups, top down: a hairline between them and, open, each one's title. */
+function Groups({
+  open,
+  groups,
+  groupTitles,
+  scrollLast
+}: {
+  open: boolean;
+  groups: RailItem[][];
+  groupTitles?: (string | undefined)[];
+  /** The apps can be many: the last group scrolls, the head and foot stay. */
+  scrollLast: boolean;
+}) {
+  const align = open ? "items-stretch" : "items-center";
+  const shown = groups.filter((g) => g.length > 0);
+  return shown.map((group, i) => {
+    const title = groupTitles?.[groups.indexOf(group)];
+    const last = i === shown.length - 1;
+    return (
+      <Fragment key={group[0]?.key ?? i}>
+        {i > 0 && <Divider open={open} />}
+        {open && title && (
+          <div
+            className={cn(textXs, "shrink-0 truncate px-1.5 pt-2 pb-1 text-disabled-foreground")}
+          >
+            {title}
+          </div>
+        )}
+        <div
+          role='group'
+          aria-label={title}
+          className={cn(
+            "flex flex-col gap-1",
+            scrollLast && last && "min-h-0 overflow-y-auto overflow-x-hidden",
+            align
+          )}
+        >
+          {group.map((item) => (
+            <Entry key={item.key} item={item} open={open} />
+          ))}
+        </div>
+      </Fragment>
+    );
+  });
+}
+
 export function ToggleRail({
   open,
   onToggle,
@@ -194,7 +307,8 @@ export function ToggleRail({
   groups,
   groupTitles,
   footerItems,
-  bottom
+  bottom,
+  scroll = "last"
 }: {
   open: boolean;
   onToggle: () => void;
@@ -203,8 +317,11 @@ export function ToggleRail({
   logo: ReactNode;
   /** The customer's name, beside the logo while open. */
   name: string;
-  /** The rail's groups, top down, a hairline between them. The last one scrolls. */
+  /** The rail's groups, top down, a hairline between them. The last one scrolls, or
+   *  all of them together with `scroll="all"`. */
   groups: RailItem[][];
+  /** What scrolls when the groups outgrow the rail: the last group (the apps), or all. */
+  scroll?: "last" | "all";
   /** A title per group, by index, shown above it while open. */
   groupTitles?: (string | undefined)[];
   /** Pinned to the foot: the system zone. */
@@ -213,14 +330,12 @@ export function ToggleRail({
   bottom?: ReactNode;
 }) {
   const align = open ? "items-stretch" : "items-center";
-  const shown = groups.filter((g) => g.length > 0);
   return (
     <nav
       aria-label='Oxygen'
       data-testid='shell-rail'
       data-open={open || undefined}
       className={cn(
-        DESIGN_REFERENCE,
         // `overflow-x-clip`, not `hidden`: the rows are cut while the width eases, and the
         // column does not become a scroll container of its own.
         "group/rail h-full shrink-0 overflow-x-clip border-border-subtle border-r bg-sidebar transition-[width] motion-reduce:transition-none",
@@ -234,39 +349,17 @@ export function ToggleRail({
     >
       <div className={cn("flex h-full flex-col gap-1 py-2", open ? "px-2" : "px-1", align)}>
         <Head open={open} onToggle={onToggle} logo={logo} name={name} />
-        {shown.map((group, i) => {
-          const title = groupTitles?.[groups.indexOf(group)];
-          const last = i === shown.length - 1;
-          return (
-            <Fragment key={group[0]?.key ?? i}>
-              {i > 0 && <Divider open={open} />}
-              {open && title && (
-                <div
-                  className={cn(
-                    textXs,
-                    "shrink-0 truncate px-1.5 pt-2 pb-1 text-disabled-foreground"
-                  )}
-                >
-                  {title}
-                </div>
-              )}
-              <div
-                role='group'
-                aria-label={title}
-                className={cn(
-                  "flex flex-col gap-1",
-                  // The apps can be many: the last group scrolls, the head and foot stay.
-                  last && "min-h-0 overflow-y-auto overflow-x-hidden",
-                  align
-                )}
-              >
-                {group.map((item) => (
-                  <Entry key={item.key} item={item} open={open} />
-                ))}
-              </div>
-            </Fragment>
-          );
-        })}
+        {scroll === "all" ? (
+          // Every group in one column that scrolls between the head and the foot: a rail of
+          // many short groups (the admin console's) runs past a laptop's height.
+          <div
+            className={cn("flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden", align)}
+          >
+            <Groups open={open} groups={groups} groupTitles={groupTitles} scrollLast={false} />
+          </div>
+        ) : (
+          <Groups open={open} groups={groups} groupTitles={groupTitles} scrollLast />
+        )}
         <div className={cn("mt-auto flex shrink-0 flex-col gap-1 pt-2", align)}>
           {footerItems && footerItems.length > 0 && (
             <>

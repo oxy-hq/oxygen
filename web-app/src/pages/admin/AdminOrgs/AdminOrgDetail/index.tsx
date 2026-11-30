@@ -1,19 +1,18 @@
 import {
-  Activity,
-  Building2,
-  DollarSign,
-  FolderOpen,
-  Handshake,
-  Loader2,
-  Pencil,
-  ShieldAlert,
-  Trash2,
-  Users
-} from "lucide-react";
+  BuildingsIcon,
+  CircleNotchIcon,
+  CurrencyDollarIcon,
+  FolderOpenIcon,
+  HandshakeIcon,
+  PencilSimpleIcon,
+  PulseIcon,
+  ShieldWarningIcon,
+  TrashIcon,
+  UsersIcon
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AssumeRoleDialog } from "@/components/admin/AssumeRoleDialog";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -181,7 +180,7 @@ export default function AdminOrgDetail({
       className={embedded ? "space-y-6 p-4" : "mx-auto max-w-7xl space-y-6 p-6 lg:px-10 lg:py-10"}
     >
       <AdminDetailHeader
-        icon={Building2}
+        icon={BuildingsIcon}
         title={detail.name}
         subtitle={
           <>
@@ -210,7 +209,7 @@ export default function AdminOrgDetail({
               className={cn("border-warning/40", ADMIN_TONE.warn.text)}
               onClick={() => setAssumeOpen(true)}
             >
-              <ShieldAlert className='size-3.5' />
+              <ShieldWarningIcon className='size-3.5' />
               Act as
             </Button>
             {/* On a managed org, jump to the managing partner; on an unmanaged one,
@@ -221,17 +220,17 @@ export default function AdminOrgDetail({
                 size='sm'
                 onClick={() => navigate(`${ROUTES.ADMIN.TENANTS}?type=partners&id=${partner.id}`)}
               >
-                <Handshake className='size-3.5' />
+                <HandshakeIcon className='size-3.5' />
                 Managed by {partner.name}
               </Button>
             ) : (
               <Button variant='outline' size='sm' onClick={() => setGrantOpen(true)}>
-                <Handshake className='size-3.5' />
+                <HandshakeIcon className='size-3.5' />
                 Grant partnership
               </Button>
             )}
             <Button variant='outline' size='sm' onClick={() => setEditing(true)}>
-              <Pencil className='size-3.5' />
+              <PencilSimpleIcon className='size-3.5' />
               Edit
             </Button>
             <Button
@@ -240,7 +239,7 @@ export default function AdminOrgDetail({
               className='text-destructive hover:bg-destructive/10 hover:text-destructive'
               onClick={() => setConfirmDelete(true)}
             >
-              <Trash2 className='size-3.5' />
+              <TrashIcon className='size-3.5' />
               Delete
             </Button>
           </>
@@ -253,13 +252,13 @@ export default function AdminOrgDetail({
             label: "Members",
             value: detail.member_count.toLocaleString(),
             sub: `${ownerCount} owner${ownerCount === 1 ? "" : "s"} · ${adminCount} admin${adminCount === 1 ? "" : "s"}`,
-            icon: Users
+            icon: UsersIcon
           },
           {
             label: "Workspaces",
             value: detail.workspace_count.toLocaleString(),
             sub: detail.workspaces.length > 0 ? `${readyWorkspaces} ready` : "—",
-            icon: FolderOpen
+            icon: FolderOpenIcon
           },
           {
             label: `LLM cost · ${USAGE_DAYS}d`,
@@ -269,13 +268,13 @@ export default function AdminOrgDetail({
               : usage.data && usage.data.total.run_count > 0
                 ? `${compactInt(usage.data.total.run_count)} runs`
                 : "no activity",
-            icon: DollarSign
+            icon: CurrencyDollarIcon
           },
           {
             label: `Runs · ${USAGE_DAYS}d`,
             value: usage.isLoading ? "—" : compactInt(usage.data?.total.run_count ?? 0),
             sub: "agent runs",
-            icon: Activity
+            icon: PulseIcon
           }
         ]}
       />
@@ -297,14 +296,14 @@ export default function AdminOrgDetail({
           Members
         </AdminSectionLabel>
         {detail.owners.length === 0 ? (
-          <AdminEmptyState size='inline' icon={Users} title='No members yet' />
+          <AdminEmptyState size='inline' icon={UsersIcon} title='No members yet' />
         ) : (
           <AdminLinkedList>
             {detail.owners.map((m) => (
               <AdminLinkedRow
                 key={m.user_id}
                 to={ROUTES.ADMIN.USER_DETAIL(m.user_id)}
-                icon={Users}
+                icon={UsersIcon}
                 primary={m.name || m.email}
                 secondary={m.email}
                 meta={<RoleBadge role={m.role} />}
@@ -323,14 +322,14 @@ export default function AdminOrgDetail({
           Workspaces
         </AdminSectionLabel>
         {detail.workspaces.length === 0 ? (
-          <AdminEmptyState size='inline' icon={FolderOpen} title='No workspaces yet' />
+          <AdminEmptyState size='inline' icon={FolderOpenIcon} title='No workspaces yet' />
         ) : (
           <AdminLinkedList>
             {detail.workspaces.map((w) => (
               <AdminLinkedRow
                 key={w.id}
                 to={ROUTES.ADMIN.WORKSPACE_DETAIL(w.id)}
-                icon={FolderOpen}
+                icon={FolderOpenIcon}
                 primary={w.name}
                 secondary={`Created ${new Date(w.created_at).toLocaleDateString()}`}
                 meta={<WorkspaceStatusPill status={w.status} />}
@@ -366,7 +365,7 @@ export default function AdminOrgDetail({
         <AdminSectionLabel>Settings</AdminSectionLabel>
         <section className='space-y-4 border border-border/60 bg-card p-6'>
           <div className='space-y-1'>
-            <h3 className='font-semibold text-sm'>Branding</h3>
+            <h3 className='font-semibold text-md'>Branding</h3>
             <p className='text-muted-foreground text-xs'>
               The org logo white-labels the workspace HQ chrome for every member.
             </p>
@@ -376,7 +375,7 @@ export default function AdminOrgDetail({
 
         <section className='space-y-4 border border-border/60 bg-card p-6'>
           <div className='space-y-1'>
-            <h3 className='font-semibold text-sm'>Identity</h3>
+            <h3 className='font-semibold text-md'>Identity</h3>
             <p className='text-muted-foreground text-xs'>
               The slug appears in every workspace URL for this organization. Changing it rewrites
               every link.
@@ -420,7 +419,7 @@ export default function AdminOrgDetail({
               onClick={handleSave}
               disabled={rename.isPending || (name === detail.name && slug === detail.slug)}
             >
-              {rename.isPending ? <Loader2 className='size-3 animate-spin' /> : null}
+              {rename.isPending ? <CircleNotchIcon className='size-3 animate-spin' /> : null}
               Save changes
             </Button>
           </div>
@@ -430,7 +429,7 @@ export default function AdminOrgDetail({
 
         <section className='space-y-4 border border-destructive/40 bg-destructive/5 p-6'>
           <div className='space-y-1'>
-            <h3 className='font-semibold text-destructive text-sm'>Danger zone</h3>
+            <h3 className='font-semibold text-destructive text-md'>Danger zone</h3>
             <p className='text-destructive/80 text-xs'>
               Removing this organization deletes every workspace, member, billing record, and
               history. This cannot be undone.
@@ -442,7 +441,7 @@ export default function AdminOrgDetail({
             className='border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
             onClick={() => setConfirmDelete(true)}
           >
-            <Trash2 className='size-3.5' />
+            <TrashIcon className='size-3.5' />
             Delete organization
           </Button>
         </section>
@@ -453,7 +452,7 @@ export default function AdminOrgDetail({
         open={editing}
         onOpenChange={(o) => !o && !rename.isPending && setEditing(false)}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Edit organization</AlertDialogTitle>
             <AlertDialogDescription>
@@ -494,7 +493,7 @@ export default function AdminOrgDetail({
         open={confirmDelete}
         onOpenChange={(o) => !o && !remove.isPending && setConfirmDelete(false)}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete organization?</AlertDialogTitle>
             <AlertDialogDescription>

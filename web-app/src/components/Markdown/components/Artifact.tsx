@@ -1,10 +1,10 @@
 import {
-  Workflow as Automation,
-  Bot,
-  CircleAlert,
-  CircleCheck,
-  SquareTerminal
-} from "lucide-react";
+  CheckCircleIcon,
+  FlowArrowIcon,
+  RobotIcon,
+  TerminalWindowIcon,
+  WarningCircleIcon
+} from "@phosphor-icons/react";
 import React from "react";
 import {
   Tooltip,
@@ -30,13 +30,13 @@ const ArtifactContainer = React.memo(
       onClick?.(artifactId);
     }, [onClick, artifactId]);
 
-    let icon = <SquareTerminal />;
+    let icon = <TerminalWindowIcon />;
     switch (kind) {
       case "workflow":
-        icon = <Automation />;
+        icon = <FlowArrowIcon />;
         break;
       case "agent":
-        icon = <Bot />;
+        icon = <RobotIcon />;
         break;
     }
 
@@ -71,14 +71,14 @@ const ArtifactContainer = React.memo(
         >
           {icon}
           <div className='flex-1 space-y-1'>
-            <p className='font-medium text-sm leading-none'>{title}</p>
-            <p className='text-muted-foreground text-sm'>Click to view the artifact.</p>
+            <p className='font-medium text-md leading-none'>{title}</p>
+            <p className='text-muted-foreground text-md'>Click to view the artifact.</p>
           </div>
           <div className={`flex items-start justify-center ${verifiedClassName}`}>
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  {isVerified ? <CircleCheck /> : <CircleAlert />}
+                  {isVerified ? <CheckCircleIcon /> : <WarningCircleIcon />}
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{verifiedText}</p>

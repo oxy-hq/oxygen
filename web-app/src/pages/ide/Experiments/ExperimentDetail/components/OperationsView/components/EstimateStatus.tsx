@@ -11,10 +11,10 @@ export default function EstimateStatus({ estimate }: { estimate: EstimateState }
   if (estimate.state === "none") return null;
   return (
     <Section title='Estimate' testId='experiment-estimate'>
-      {estimate.state === "running" && <p className='text-sm'>Estimate running</p>}
-      {estimate.state === "done" && <p className='text-sm'>Estimate done</p>}
+      {estimate.state === "running" && <p className='text-md'>Estimate running</p>}
+      {estimate.state === "done" && <p className='text-md'>Estimate done</p>}
       {estimate.state === "failed" && (
-        <div className='flex flex-col gap-1 text-sm'>
+        <div className='flex flex-col gap-1 text-md'>
           <p className='font-medium'>
             Estimate failed ({estimate.task_status}) at {formatInstant(estimate.failed_at)}.
           </p>

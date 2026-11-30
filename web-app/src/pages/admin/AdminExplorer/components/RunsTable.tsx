@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ExternalLink, Play } from "lucide-react";
+import { ArrowSquareOutIcon, CaretDownIcon, CaretRightIcon, PlayIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
@@ -27,7 +27,7 @@ export const RunsTable = ({ rows }: { rows: ExplorerRun[] }) => {
   if (rows.length === 0) {
     return (
       <div className='flex flex-col items-center justify-center gap-2 border border-border/60 border-dashed bg-muted/20 px-6 py-12 text-center'>
-        <Play className='size-6 text-muted-foreground' />
+        <PlayIcon className='size-6 text-muted-foreground' />
         <p className='font-medium text-xs'>No runs match.</p>
         <p className='text-muted-foreground text-xs'>Search by question, error, or run id.</p>
       </div>
@@ -48,14 +48,16 @@ export const RunsTable = ({ rows }: { rows: ExplorerRun[] }) => {
         <TableHeader>
           <TableRow className='hover:bg-transparent'>
             <TableHead className='w-8' aria-hidden />
-            <TableHead className='text-[10px] uppercase tracking-[0.14em]'>
+            <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
               Run · Question
             </TableHead>
-            <TableHead className='text-[10px] uppercase tracking-[0.14em]'>
+            <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
               Workspace · Org
             </TableHead>
-            <TableHead className='text-[10px] uppercase tracking-[0.14em]'>Status</TableHead>
-            <TableHead className='text-right text-[10px] uppercase tracking-[0.14em]'>
+            <TableHead className='font-semibold text-xs uppercase tracking-eyebrow'>
+              Status
+            </TableHead>
+            <TableHead className='font-semibold text-right text-xs uppercase tracking-eyebrow'>
               Age
             </TableHead>
           </TableRow>
@@ -101,15 +103,15 @@ const RunRow = ({
       >
         <TableCell className={cn("border-l-2", accentBorder)}>
           {expanded ? (
-            <ChevronDown className='size-3.5 text-muted-foreground' />
+            <CaretDownIcon className='size-3.5 text-muted-foreground' />
           ) : (
-            <ChevronRight className='size-3.5 text-muted-foreground' />
+            <CaretRightIcon className='size-3.5 text-muted-foreground' />
           )}
         </TableCell>
         <TableCell className='max-w-0'>
           <div className='flex min-w-0 items-center gap-2'>
             {run.source_type ? (
-              <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 font-mono text-[9px]'>
+              <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 font-mono text-3xs'>
                 {run.source_type}
               </span>
             ) : null}
@@ -122,7 +124,7 @@ const RunRow = ({
         <TableCell>
           <span className='flex items-center gap-1.5'>
             <span className={cn("size-1.5 rounded-full", accent.dot)} aria-hidden />
-            <span className={cn("font-medium text-[10px] uppercase tracking-wide", accent.text)}>
+            <span className={cn("font-semibold text-xs uppercase tracking-eyebrow", accent.text)}>
               {status}
             </span>
           </span>
@@ -138,17 +140,17 @@ const RunRow = ({
             <div className='space-y-3 py-1'>
               {run.error_message ? (
                 <div className='space-y-1'>
-                  <span className='font-medium text-[10px] text-muted-foreground uppercase tracking-[0.14em]'>
+                  <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
                     Error
                   </span>
-                  <pre className='max-h-40 overflow-auto whitespace-pre-wrap break-words border border-destructive/30 bg-destructive/5 p-2 font-mono text-[11px] text-destructive'>
+                  <pre className='max-h-40 overflow-auto whitespace-pre-wrap break-words border border-destructive/30 bg-destructive/5 p-2 font-mono text-2xs text-destructive'>
                     {run.error_message}
                   </pre>
                 </div>
               ) : null}
               <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs'>
                 <dt className='text-muted-foreground'>Run id</dt>
-                <dd className='break-all font-mono text-[11px]'>{run.id}</dd>
+                <dd className='break-all font-mono text-2xs'>{run.id}</dd>
                 <dt className='text-muted-foreground'>User</dt>
                 <dd>{run.user_email ?? "—"}</dd>
               </dl>
@@ -160,7 +162,7 @@ const RunRow = ({
                       .THREAD(run.thread_id as string)}
                   >
                     Open thread
-                    <ExternalLink className='size-3.5' />
+                    <ArrowSquareOutIcon className='size-3.5' />
                   </Link>
                 </Button>
               ) : null}

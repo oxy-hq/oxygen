@@ -9,7 +9,11 @@ import { FailedTableTracker } from "@/utils/airwayFailedTables";
  * actually emits.
  *
  * Phase windows come from paired `<phase>_started` / `<phase>_completed`
- * events per table. Row counts come from the completion payloads
+ * events per table, placed by each event's `created_at` when every event
+ * carries one, so a window is a duration. A server that predates that field
+ * sends `seq` only: bars are then placed in event order, a window is never a
+ * duration, and only extract is timed, from the wall-clock stamps of the
+ * backend's `elt_tables` summary. Row counts come from the completion payloads
  * (`rows_extracted`, `rows_normalized`, `rows`). Normalize is
  * optional — connectors that don't relationally normalize skip those
  * events entirely.
@@ -42,8 +46,8 @@ export interface EltPipelineModel {
   pipelineError: string | null;
   /** True when the run carried a `cancelled` event. */
   cancelled: boolean;
-  /** Shared time window for all phase bars. `null` when no phase has
-   *  fired yet. */
+  /** Shared window for all phase bars, on the same clock as their spans (wall
+   *  clock, or event order without one). `null` when no phase has fired yet. */
   window: { t0Ms: number; t1Ms: number; spanMs: number } | null;
 }
 
@@ -86,10 +90,14 @@ export type EltTableStatus =
   | "pending";
 
 export interface PhaseSpan {
-  /** Absolute ms of when this phase started. */
+  /** Where this phase started: wall-clock ms when the events carry `created_at`,
+   *  else the run's event-order clock (`seq`). */
   startedAtMs: number;
-  /** Absolute ms of when this phase ended. `null` while still running. */
+  /** Where it ended on the same clock. `null` while still running. */
   completedAtMs: number | null;
+  /** Wall-clock length: from the events' `created_at`, or, without them, from the
+   *  `elt_tables` stamps (extract only). `null` otherwise: never derived from `seq`. */
+  durationMs: number | null;
 }
 
 export interface SchemaChange {
@@ -110,15 +118,49 @@ const stringArray = (v: unknown): string[] =>
  *  matching `*_completed` arrives. */
 type Phase = "extract" | "normalize" | "load";
 
-const eventTimeMs = (e: RunEventEntry): number | null => {
-  // The backend doesn't currently persist a per-event timestamp on the
-  // row payload, so derive ordering from seq. Sequence numbers are
-  // monotonic per-run; treating them as a logical clock (~1 unit per
-  // event) gives stable bar positions even when wall-clock data is
-  // missing.
+/** Whether every event says when it was written (`created_at`, sent once #4630 lands). Then
+ *  bars sit on the wall clock and each closed phase has a duration; until then, and from any
+ *  server without the field, there is none, and bars fall back to `seq`. */
+const onWallClock = (events: readonly RunEventEntry[]): boolean =>
+  events.length > 0 && events.every((e) => Number.isFinite(Date.parse(e.created_at ?? "")));
+
+const eventTimeMs = (e: RunEventEntry, wallClock: boolean): number | null => {
+  if (wallClock) return Date.parse(e.created_at ?? "");
+  // Without a time per event, bars are placed by seq. Sequence numbers are monotonic
+  // per-run; treating them as a logical clock (~1 unit per event) gives stable bar
+  // positions, but a distance on it is a count of events, not milliseconds.
   if (typeof e.seq === "number") return e.seq;
   return null;
 };
+
+/** Wall-clock ms between two ISO stamps; null unless both are there. */
+const wallClockMs = (from?: string | null, to?: string | null): number | null => {
+  if (!from || !to) return null;
+  const ms = new Date(to).getTime() - new Date(from).getTime();
+  return Number.isFinite(ms) && ms >= 0 ? ms : null;
+};
+
+/** A table's closed extract phase, timed from the `elt_tables` summary. The
+ *  summary folds every attempt, so a re-driven run's extract stays untimed. */
+const timedExtract = (
+  extract: PhaseSpan | null,
+  summary: EltTableSummary | undefined,
+  redriven: boolean
+): PhaseSpan | null => {
+  if (!extract || extract.completedAtMs === null || extract.durationMs !== null || redriven)
+    return extract;
+  const durationMs = wallClockMs(summary?.extract_started_at, summary?.extract_completed_at);
+  return { ...extract, durationMs };
+};
+
+/** The final table list: the union of the declared plan resources, the summary's names and
+ *  the names events mentioned, so a table that is declared but not started still appears
+ *  as a pending row. */
+const tableNames = (
+  declared: Iterable<string>,
+  tables: readonly EltTableSummary[],
+  seen: Iterable<string>
+): string[] => Array.from(new Set([...declared, ...tables.map((t) => t.table_name), ...seen]));
 
 /** Lineage labels + run-level error stamped on the run row. Optional —
  *  callers without them fall back to `pipeline_plan` event payload and
@@ -187,16 +229,20 @@ export const buildEltModel = (
     return s;
   };
 
+  const wallClock = onWallClock(events);
   const openPhase = (name: string, phase: Phase, atMs: number) => {
     const s = ensure(name);
-    s[phase] = { startedAtMs: atMs, completedAtMs: null };
+    s[phase] = { startedAtMs: atMs, completedAtMs: null, durationMs: null };
     s.currentPhase = phase;
   };
 
   const closePhase = (name: string, phase: Phase, atMs: number) => {
     const s = ensure(name);
     const open = s[phase];
-    if (open) s[phase] = { ...open, completedAtMs: atMs };
+    if (open) {
+      const durationMs = wallClock ? atMs - open.startedAtMs : null;
+      s[phase] = { ...open, completedAtMs: atMs, durationMs };
+    }
     if (s.currentPhase === phase) s.currentPhase = null;
   };
 
@@ -211,10 +257,11 @@ export const buildEltModel = (
   // Shared with the IDE pipeline page — see `airwayFailedTables.ts`.
   const failed = new FailedTableTracker();
   let sawLoadStarted = false;
+  let redriven = false;
 
   for (const e of events) {
     const p = e.payload as Record<string, unknown>;
-    const at = eventTimeMs(e) ?? 0;
+    const at = eventTimeMs(e, wallClock) ?? 0;
     switch (e.event_type) {
       case "load_started":
         // A second `load_started` is a reset-in-place re-drive of the same
@@ -224,6 +271,7 @@ export const buildEltModel = (
         // from the first `pipeline_plan`) — a re-drive reuses the stored spec —
         // and `schemaChanges`, since evolved columns stay evolved.
         if (sawLoadStarted) {
+          redriven = true;
           tableState.clear();
           pipelineError = metadata.runError ?? null;
           cancelled = false;
@@ -295,21 +343,13 @@ export const buildEltModel = (
     }
   }
 
-  // Merge in the backend's `elt_tables` summary as a fallback —
-  // wall-clock timestamps live there even though we use seq-derived
-  // positions for the bar axis (consistent across all tables).
-  const summaryByName = new Map<string, EltTableSummary>();
-  for (const t of tables) summaryByName.set(t.table_name, t);
+  // Merge in the backend's `elt_tables` summary as a fallback — its
+  // wall-clock stamps time the extract phase; bars stay on seq positions
+  // (consistent across all tables).
+  const summaryByName = new Map(tables.map((t) => [t.table_name, t] as const));
+  const allNames = tableNames(declaredResources, tables, tableState.keys());
 
-  // Final table list: union of (declared plan resources, summary
-  // names, event names) so a table that's only been declared but
-  // hasn't started still appears as a pending row.
-  const allNames = new Set<string>();
-  for (const r of declaredResources) allNames.add(r);
-  for (const t of tables) allNames.add(t.table_name);
-  for (const name of tableState.keys()) allNames.add(name);
-
-  const tableNodes: EltTableNode[] = Array.from(allNames).map((name) => {
+  const tableNodes: EltTableNode[] = allNames.map((name) => {
     const s = tableState.get(name);
     const summary = summaryByName.get(name);
     const rowsExtracted = s?.rowsExtracted ?? summary?.rows_extracted ?? null;
@@ -324,7 +364,7 @@ export const buildEltModel = (
     return {
       name,
       status: deriveStatus(s, summary),
-      extract: s?.extract ?? null,
+      extract: timedExtract(s?.extract ?? null, summary, redriven),
       normalize: s?.normalize ?? null,
       load: s?.load ?? null,
       rowsExtracted,
@@ -345,7 +385,7 @@ export const buildEltModel = (
     loadedTables: tableNodes.filter((t) => t.status === "loaded").length
   };
 
-  // Shared time axis across every phase window in every table.
+  // Shared event-order axis across every phase window in every table.
   let t0 = Number.POSITIVE_INFINITY;
   let t1 = Number.NEGATIVE_INFINITY;
   for (const t of tableNodes) {

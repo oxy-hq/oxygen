@@ -1,7 +1,6 @@
-import { Copy, MoreHorizontal, Pencil } from "lucide-react";
+import { CopyIcon, DotsThreeIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -59,21 +58,21 @@ export default function ExperimentMenu({ summary }: { summary: ExperimentListIte
             aria-label='Experiment actions'
             data-testid='experiment-menu'
           >
-            <MoreHorizontal className='h-4 w-4' />
+            <DotsThreeIcon className='h-4 w-4' />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className={DESIGN_REFERENCE}>
+        <DropdownMenuContent align='end'>
           {registered ? (
             <DropdownMenuItem
               onClick={() => setDuplicating(true)}
               data-testid='experiment-duplicate-design'
             >
-              <Copy className='h-4 w-4' />
+              <CopyIcon className='h-4 w-4' />
               Duplicate as new draft
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem onClick={() => setEditing(true)} data-testid='experiment-edit-design'>
-              <Pencil className='h-4 w-4' />
+              <PencilSimpleIcon className='h-4 w-4' />
               Edit design
             </DropdownMenuItem>
           )}

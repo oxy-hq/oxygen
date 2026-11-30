@@ -1,12 +1,12 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { MonitorIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import { chooseThemeMode } from "@/stores/themeSync";
 import useTheme, { type ThemeMode } from "@/stores/useTheme";
 
-const MODES: { value: ThemeMode; label: string; hint: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", hint: "Bright surfaces", icon: Sun },
-  { value: "dark", label: "Dark", hint: "Dimmed surfaces", icon: Moon },
-  { value: "system", label: "System", hint: "Follow your OS", icon: Monitor }
+const MODES: { value: ThemeMode; label: string; hint: string; icon: typeof SunIcon }[] = [
+  { value: "light", label: "Light", hint: "Bright surfaces", icon: SunIcon },
+  { value: "dark", label: "Dark", hint: "Dimmed surfaces", icon: MoonIcon },
+  { value: "system", label: "System", hint: "Follow your OS", icon: MonitorIcon }
 ];
 
 /** The person's light/dark mode. Signed in to a server, it is theirs, not the
@@ -26,9 +26,9 @@ export default function Appearance() {
             data-active={mode === value}
             data-testid={`appearance-mode-${value}`}
             className={cn(
-              "flex flex-col items-center gap-2 rounded-lg border p-4 text-sm transition-colors",
-              "hover:border-primary/40 hover:bg-accent/50",
-              "data-[active=true]:border-primary data-[active=true]:bg-primary/5"
+              "flex flex-col items-center gap-2 rounded-lg border p-4 text-md transition-colors",
+              "hover:bg-row-hover",
+              "data-[active=true]:border-border-strong data-[active=true]:bg-row-selected"
             )}
           >
             <Icon className='h-5 w-5 text-muted-foreground' />

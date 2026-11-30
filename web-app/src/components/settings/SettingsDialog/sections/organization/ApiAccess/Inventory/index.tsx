@@ -1,4 +1,4 @@
-import { KeyRound, Search, SearchX } from "lucide-react";
+import { KeyIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import TableWrapper from "@/components/settings/components/TableWrapper";
 import { searchText } from "@/components/settings/tokens/tokenFilter";
@@ -57,7 +57,7 @@ export function Inventory({ org, onOpenAccount }: InventoryProps) {
       <div className='flex flex-col gap-2'>
         <InputGroup className='sm:max-w-xs'>
           <InputGroupAddon>
-            <Search />
+            <MagnifyingGlassIcon />
           </InputGroupAddon>
           <InputGroupInput
             placeholder='Search tokens, owners or apps'
@@ -85,7 +85,7 @@ export function Inventory({ org, onOpenAccount }: InventoryProps) {
         empty={
           filtered ? (
             <EmptyState
-              icon={SearchX}
+              icon={MagnifyingGlassIcon}
               title='Nothing matches'
               testId='api-access-inventory-no-match'
               action={
@@ -105,7 +105,7 @@ export function Inventory({ org, onOpenAccount }: InventoryProps) {
             </EmptyState>
           ) : (
             <EmptyState
-              icon={KeyRound}
+              icon={KeyIcon}
               title='No tokens reach this organization'
               testId='api-access-inventory-empty'
             >

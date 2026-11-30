@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { InfoIcon } from "@phosphor-icons/react";
 import { ISSUE_WINDOW_DAYS, useAppIssues } from "@/hooks/api/customApps/useAppIssues";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
@@ -52,7 +52,7 @@ export const Issues = ({
             className='grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4'
             data-testid='admin-app-issues-list'
           >
-            <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b px-4 py-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+            <div className='font-semibold col-span-full grid grid-cols-subgrid border-border/60 border-b px-4 py-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
               <span className='pl-4.5'>Function / fingerprint</span>
               <span className='text-right'>
                 <span className='@lg:inline hidden'>Occurrences · </span>
@@ -78,7 +78,7 @@ export const Issues = ({
               className='flex items-start gap-1.5 border-border/60 border-t bg-muted/40 px-4 py-2 text-xs'
               data-testid='admin-app-issues-truncated'
             >
-              <Info className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
+              <InfoIcon className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
               <span>
                 Showing the <span className='font-medium tabular-nums'>{data.issues.length}</span>{" "}
                 most recently seen. More distinct failures happened in the last {data.window_days}{" "}
@@ -107,7 +107,7 @@ export const IssuesBadge = ({ appId }: { appId: string }) => {
   return (
     <span
       className={cn(
-        " px-1.5 py-px font-medium text-[10px] tabular-nums tracking-normal",
+        " px-1.5 py-px font-medium text-3xs tabular-nums tracking-normal",
         ADMIN_TONE.danger.bg,
         ADMIN_TONE.danger.text
       )}

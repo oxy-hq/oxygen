@@ -1,7 +1,6 @@
-import { Check, Copy, Eye, EyeOff, TriangleAlert } from "lucide-react";
+import { CheckIcon, CopyIcon, EyeIcon, EyeSlashIcon, WarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -62,7 +61,7 @@ export function CreatedTokenDialog({ token, onClose }: CreatedTokenDialogProps) 
         }
       }}
     >
-      <DialogContent className={DESIGN_REFERENCE}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Token created</DialogTitle>
           <DialogDescription>
@@ -87,7 +86,7 @@ export function CreatedTokenDialog({ token, onClose }: CreatedTokenDialogProps) 
             onClick={() => setRevealed((r) => !r)}
             aria-label={revealed ? "Hide token" : "Reveal token"}
           >
-            {revealed ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
+            {revealed ? <EyeSlashIcon className='size-4' /> : <EyeIcon className='size-4' />}
           </Button>
           <Button
             type='button'
@@ -96,12 +95,12 @@ export function CreatedTokenDialog({ token, onClose }: CreatedTokenDialogProps) 
             onClick={copy}
             aria-label='Copy token'
           >
-            {copied ? <Check className='size-4' /> : <Copy className='size-4' />}
+            {copied ? <CheckIcon className='size-4' /> : <CopyIcon className='size-4' />}
           </Button>
         </div>
 
         <p className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-          <TriangleAlert className='size-3.5' />
+          <WarningIcon className='size-3.5' />
           Anyone with this token can publish custom apps on your behalf. Revoke it if it leaks.
         </p>
 

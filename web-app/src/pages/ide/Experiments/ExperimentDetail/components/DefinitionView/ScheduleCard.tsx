@@ -71,13 +71,13 @@ export default function ScheduleCard({
   return (
     <Block id='schedule' title='Schedule'>
       {sb && sb.period_days !== undefined && (
-        <p className='text-sm'>{periodsText({ period_days: sb.period_days, periods }, grain)}</p>
+        <p className='text-md'>{periodsText({ period_days: sb.period_days, periods }, grain)}</p>
       )}
       {!priced && !sb && (
-        <p className='text-muted-foreground text-sm'>Not priced yet — price a design below.</p>
+        <p className='text-muted-foreground text-md'>Not priced yet — price a design below.</p>
       )}
       {d.carryover_days ? (
-        <p className='text-sm' data-testid='definition-carryover'>
+        <p className='text-md' data-testid='definition-carryover'>
           Keeps reading {countOf(d.carryover_days, grain)} after{" "}
           {past ? "the change ended" : "the lever turns off"}, for the effect that lingers.
         </p>

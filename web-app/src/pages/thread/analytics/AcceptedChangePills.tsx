@@ -1,13 +1,13 @@
 import {
-  Workflow as Automation,
-  BookOpen,
-  Bot,
-  Braces,
-  Eye,
-  File,
-  FileCode,
-  Table
-} from "lucide-react";
+  BookOpenIcon,
+  BracketsCurlyIcon,
+  EyeIcon,
+  FileCodeIcon,
+  FileIcon,
+  FlowArrowIcon,
+  RobotIcon,
+  TableIcon
+} from "@phosphor-icons/react";
 import type { BuilderFileChange } from "@/hooks/useBuilderActivity";
 import { cn } from "@/libs/shadcn/utils";
 import { detectFileType, FILE_TYPE_CONFIGS, FileType } from "@/utils/fileTypes";
@@ -18,19 +18,19 @@ const getFileIcon = (filePath: string) => {
   switch (fileType) {
     case FileType.PROCEDURE:
     case FileType.AUTOMATION:
-      return Automation;
+      return FlowArrowIcon;
     case FileType.ANALYTICS_AGENT:
-      return Bot;
+      return RobotIcon;
     case FileType.VIEW:
-      return Eye;
+      return EyeIcon;
     case FileType.TOPIC:
-      return BookOpen;
+      return BookOpenIcon;
     case FileType.SQL:
-      return FileCode;
+      return FileCodeIcon;
     default:
-      if (filePath.toLowerCase().endsWith(".json")) return Braces;
-      if (filePath.toLowerCase().endsWith(".csv")) return Table;
-      return File;
+      if (filePath.toLowerCase().endsWith(".json")) return BracketsCurlyIcon;
+      if (filePath.toLowerCase().endsWith(".csv")) return TableIcon;
+      return FileIcon;
   }
 };
 
@@ -88,7 +88,7 @@ const AcceptedChangePills = ({ changes, onSelect, selectedId }: AcceptedChangePi
               "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
               "hover:bg-accent hover:text-accent-foreground",
               isSelected
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-border-strong bg-row-selected font-medium text-foreground"
                 : "border-border text-muted-foreground"
             )}
           >

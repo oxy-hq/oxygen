@@ -1,5 +1,4 @@
-import { FlaskConical } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { FlaskIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import type { CustomApp } from "@/types/apps";
@@ -29,16 +28,16 @@ export function OpenStagingButton({ app }: { app: CustomApp }) {
           asChild
           variant='outline'
           size='sm'
-          className='h-6 gap-1 px-1.5 text-[11px]'
+          className='h-6 gap-1 px-1.5 text-2xs'
           data-testid='admin-app-open-staging'
         >
           <a href={app.staging_url} target='_blank' rel='noreferrer'>
-            <FlaskConical className='size-3' />
+            <FlaskIcon className='size-3' />
             Open staging
           </a>
         </Button>
       </TooltipTrigger>
-      <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs space-y-1.5`}>
+      <TooltipContent className='max-w-xs space-y-1.5'>
         <p className='font-medium'>Open the staging build</p>
         <p>Runs the draft build on real data; writes are held or go to staging copies.</p>
       </TooltipContent>

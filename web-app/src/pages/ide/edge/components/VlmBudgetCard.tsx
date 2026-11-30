@@ -1,4 +1,10 @@
-import { AlertTriangle, Check, Loader2, Pencil, X } from "lucide-react";
+import {
+  CheckIcon,
+  CircleNotchIcon,
+  PencilSimpleIcon,
+  WarningIcon,
+  XIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -42,17 +48,17 @@ const SEVERITY_STYLES: Record<Severity, { box: string; text: string; badge: stri
   ok: {
     box: "border-border bg-muted/40",
     text: "text-foreground",
-    badge: "bg-primary/10 text-primary"
+    badge: "border-transparent bg-status-neutral-bg text-status-neutral"
   },
   amber: {
-    box: "border-warning/40 bg-warning/5",
-    text: "text-warning",
-    badge: "bg-warning/15 text-warning"
+    box: "border-status-warning-line bg-status-warning-bg",
+    text: "text-status-warning",
+    badge: "border-transparent bg-status-warning-bg text-status-warning"
   },
   red: {
-    box: "border-destructive bg-destructive/5",
-    text: "text-destructive",
-    badge: "bg-destructive/15 text-destructive"
+    box: "border-status-error-line bg-status-error-bg",
+    text: "text-status-error",
+    badge: "border-transparent bg-status-error-bg text-status-error"
   }
 };
 
@@ -96,8 +102,8 @@ const VlmBudgetCard: React.FC = () => {
 
   if (isLoading || !status) {
     return (
-      <div className='flex items-center gap-2 border border-border bg-muted/40 p-3 text-muted-foreground text-sm'>
-        <Loader2 className='h-4 w-4 animate-spin' />
+      <div className='flex items-center gap-2 border border-border bg-muted/40 p-3 text-muted-foreground text-md'>
+        <CircleNotchIcon className='h-4 w-4 animate-spin' />
         Loading budget…
       </div>
     );
@@ -111,10 +117,10 @@ const VlmBudgetCard: React.FC = () => {
       <div className='flex items-start justify-between gap-3'>
         <div className='flex items-start gap-2'>
           {severity === "ok" ? null : (
-            <AlertTriangle className={`mt-0.5 h-4 w-4 ${styles.text}`} aria-hidden />
+            <WarningIcon className={`mt-0.5 h-4 w-4 ${styles.text}`} aria-hidden />
           )}
           <div className='flex flex-col'>
-            <span className={`font-medium text-sm ${styles.text}`}>
+            <span className={`font-medium text-md ${styles.text}`}>
               {status.budget_micros == null
                 ? "No monthly VLM budget set"
                 : severity === "red"
@@ -133,7 +139,7 @@ const VlmBudgetCard: React.FC = () => {
             onClick={openEditor}
             aria-label={status.budget_micros == null ? "Set budget" : "Edit budget"}
           >
-            <Pencil className='mr-1.5 h-3.5 w-3.5' />
+            <PencilSimpleIcon className='mr-1.5 h-3.5 w-3.5' />
             {status.budget_micros == null ? "Set budget" : "Edit"}
           </Button>
         )}
@@ -167,9 +173,9 @@ const VlmBudgetCard: React.FC = () => {
               aria-label='Save budget'
             >
               {setBudget.isPending ? (
-                <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
+                <CircleNotchIcon className='mr-1.5 h-3.5 w-3.5 animate-spin' />
               ) : (
-                <Check className='mr-1.5 h-3.5 w-3.5' />
+                <CheckIcon className='mr-1.5 h-3.5 w-3.5' />
               )}
               Save
             </Button>
@@ -180,7 +186,7 @@ const VlmBudgetCard: React.FC = () => {
               disabled={setBudget.isPending}
               aria-label='Cancel'
             >
-              <X className='mr-1.5 h-3.5 w-3.5' />
+              <XIcon className='mr-1.5 h-3.5 w-3.5' />
               Cancel
             </Button>
           </div>

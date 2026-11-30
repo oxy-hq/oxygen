@@ -172,7 +172,8 @@ const settled = async (reads: number) => {
 
 const promote = () => screen.getByTestId("app-lifecycle-promote");
 const chip = () => screen.getByTestId("app-lifecycle-checks").textContent;
-const isPrimary = (button: HTMLElement) => button.className.split(/\s+/).includes("bg-primary");
+// The primary button is the brand fill (`buttonVariants` default), the design system\'s.
+const isPrimary = (button: HTMLElement) => button.className.split(/\s+/).includes("bg-brand");
 const WAITING = staging("running", ["passed", "passed", "running", "passed", "queued"]);
 
 afterEach(() => {

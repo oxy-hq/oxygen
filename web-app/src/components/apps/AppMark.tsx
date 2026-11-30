@@ -7,21 +7,24 @@ import { cn } from "@/libs/shadcn/utils";
 const SIZES = {
   sm: "size-5 text-xs",
   md: "size-6 text-xs",
-  lg: "size-8 text-sm",
+  lg: "size-8 text-md",
   xl: "size-12 text-base"
 } as const;
 
 /**
- * A monogram's ground: one of the theme's chart hues, picked by the app's name so
- * an app keeps its colour everywhere and "Store Ops" and "Site Scout" do not look
- * alike. Whole class names, so Tailwind sees them.
+ * A monogram's ground: one of the theme's categorical chart hues (`chart-cat-*`, the
+ * set for things with no order), picked by the app's name so an app keeps its colour
+ * everywhere and "Store Ops" and "Site Scout" do not look alike. Not `chart-1..5`:
+ * those are the SDK's sequential blue ramp, five shades of one hue. Whole class names,
+ * so Tailwind sees them.
  */
 const TINTS = [
-  "bg-chart-1/15",
-  "bg-chart-2/15",
-  "bg-chart-3/20",
-  "bg-chart-4/15",
-  "bg-chart-5/15"
+  "bg-chart-cat-1/15",
+  "bg-chart-cat-2/15",
+  "bg-chart-cat-3/15",
+  "bg-chart-cat-4/15",
+  "bg-chart-cat-5/15",
+  "bg-chart-cat-6/15"
 ] as const;
 
 function tintOf(name: string): string {

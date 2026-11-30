@@ -1,6 +1,5 @@
-import { Inbox, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, TrayIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/shadcn/card";
@@ -81,7 +80,7 @@ export default function AdminBillingQueue() {
             disabled={orgs.isFetching}
             data-testid='admin-billing-queue-refresh'
           >
-            <RefreshCw className={`size-4 ${orgs.isFetching ? "animate-spin" : ""}`} />
+            <ArrowsClockwiseIcon className={`size-4 ${orgs.isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
         ) : null
@@ -101,7 +100,7 @@ export default function AdminBillingQueue() {
                 <SelectTrigger className='w-40'>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className={DESIGN_REFERENCE}>
+                <SelectContent>
                   {STATUS_OPTIONS.map((s) => (
                     <SelectItem key={s} value={s}>
                       {s}
@@ -135,7 +134,7 @@ export default function AdminBillingQueue() {
                   className='flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground'
                   data-testid='admin-billing-queue-empty'
                 >
-                  <Inbox className='size-8' />
+                  <TrayIcon className='size-8' />
                   <p className='text-xs'>No orgs in this status.</p>
                 </div>
               }

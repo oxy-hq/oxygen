@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Layers } from "lucide-react";
+import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, StackIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import {
@@ -29,11 +29,11 @@ const FanOutGroupRow = ({ group, onSelectArtifact, isSelected }: FanOutGroupRowP
     <div className='rounded-md border border-border'>
       {/* Card navigation header */}
       <div className='flex items-center gap-2 border-border border-b px-3 py-1.5'>
-        <Layers className='h-3 w-3 shrink-0 text-muted-foreground' />
-        <span className='min-w-0 flex-1 truncate text-muted-foreground text-sm'>
+        <StackIcon className='h-3 w-3 shrink-0 text-muted-foreground' />
+        <span className='min-w-0 flex-1 truncate text-muted-foreground text-md'>
           {group.total} parallel queries
         </span>
-        {group.isStreaming && <Spinner className='size-3 shrink-0 text-primary' />}
+        {group.isStreaming && <Spinner className='size-3 shrink-0 text-status-info' />}
 
         <div className='flex shrink-0 items-center gap-1'>
           <button
@@ -43,7 +43,7 @@ const FanOutGroupRow = ({ group, onSelectArtifact, isSelected }: FanOutGroupRowP
             className='rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30'
             aria-label='Previous query'
           >
-            <ChevronLeft className='h-3.5 w-3.5' />
+            <CaretLeftIcon className='h-3.5 w-3.5' />
           </button>
           <span className='min-w-[3rem] text-center font-mono text-muted-foreground text-xs'>
             {safeIndex + 1} / {group.total}
@@ -55,7 +55,7 @@ const FanOutGroupRow = ({ group, onSelectArtifact, isSelected }: FanOutGroupRowP
             className='rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30'
             aria-label='Next query'
           >
-            <ChevronRight className='h-3.5 w-3.5' />
+            <CaretRightIcon className='h-3.5 w-3.5' />
           </button>
         </div>
       </div>
@@ -95,7 +95,7 @@ const FanOutGroupRow = ({ group, onSelectArtifact, isSelected }: FanOutGroupRowP
               className={cn(
                 "h-1.5 rounded-full transition-all",
                 i === safeIndex
-                  ? "w-4 bg-primary"
+                  ? "w-4 bg-foreground"
                   : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60"
               )}
             />
@@ -168,14 +168,14 @@ const TraceHeader = ({
       onClick={onToggle}
       className='flex w-full flex-wrap items-center gap-x-2 gap-y-1'
     >
-      <ChevronDown
+      <CaretDownIcon
         className={cn(
           "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
           collapsed && "-rotate-90"
         )}
       />
-      {!isComplete && <Spinner className='size-3 shrink-0 text-primary' />}
-      <span className='shrink-0 font-medium text-muted-foreground text-sm'>Reasoning trace</span>
+      {!isComplete && <Spinner className='size-3 shrink-0 text-status-info' />}
+      <span className='shrink-0 font-medium text-muted-foreground text-md'>Reasoning trace</span>
       <span className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 font-mono text-muted-foreground text-xs'>
         {llmCalls > 0 && (
           <>

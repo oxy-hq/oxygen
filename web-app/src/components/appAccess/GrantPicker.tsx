@@ -1,4 +1,4 @@
-import { Plus, User, Users } from "lucide-react";
+import { PlusIcon, UserIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -58,7 +58,7 @@ export function GrantPicker({
           disabled={nothingLeft}
           data-testid='app-access-add'
         >
-          <Plus className='size-4' aria-hidden />
+          <PlusIcon className='size-4' aria-hidden />
           Add team or person
         </Button>
       </PopoverTrigger>
@@ -81,7 +81,7 @@ export function GrantPicker({
                     className='gap-2'
                     data-testid={`app-access-add-team-${team.id}`}
                   >
-                    <Users className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+                    <UsersThreeIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
                     <span className='truncate'>{team.name}</span>
                     <span className='ml-auto shrink-0 text-muted-foreground text-xs'>
                       {team.member_count} {team.member_count === 1 ? "person" : "people"}
@@ -109,7 +109,7 @@ export function GrantPicker({
                     className='gap-2'
                     data-testid={`app-access-add-user-${person.user_id}`}
                   >
-                    <User className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+                    <UserIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
                     <span className='truncate'>{person.name}</span>
                     <span className='ml-auto shrink-0 truncate text-muted-foreground text-xs'>
                       {person.email}

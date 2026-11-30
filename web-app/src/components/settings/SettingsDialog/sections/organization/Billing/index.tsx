@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { SparkleIcon } from "@phosphor-icons/react";
 import { SubscriptionItemsList } from "@/components/billing/SubscriptionItemsList";
 import { Button } from "@/components/ui/shadcn/button";
 import { useBillingInvoices, useCreatePortalSession, useOrgBilling } from "@/hooks/api/billing";
@@ -31,10 +31,10 @@ export default function BillingSection({ org }: BillingSectionProps) {
     <div className='space-y-8'>
       <section className='flex items-start justify-between gap-4'>
         <div className='flex items-start gap-3'>
-          <Sparkles className='mt-1 size-7 text-foreground/80' strokeWidth={1.25} />
+          <SparkleIcon className='mt-1 size-7 text-foreground/80' />
           <div>
             <h3 className='font-semibold text-base'>{statusLabel(billing.status)}</h3>
-            <p className='text-muted-foreground text-sm'>{seatLine(billing)}</p>
+            <p className='text-muted-foreground text-md'>{seatLine(billing)}</p>
             <p className='mt-1 text-muted-foreground text-xs'>{statusLine(billing)}</p>
           </div>
         </div>
@@ -63,7 +63,7 @@ export default function BillingSection({ org }: BillingSectionProps) {
 
       {showInvoicesSection ? (
         <section className='space-y-3'>
-          <h3 className='font-semibold text-sm'>Invoices</h3>
+          <h3 className='font-semibold text-md'>Invoices</h3>
           {isLoadingInvoices ? <InvoicesSkeleton /> : <InvoicesTable invoices={invoices ?? []} />}
         </section>
       ) : null}

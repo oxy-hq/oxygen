@@ -1,9 +1,8 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { useState } from "react";
 import TableContentWrapper from "@/components/settings/components/TableContentWrapper";
 import TableWrapper from "@/components/settings/components/TableWrapper";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Label } from "@/components/ui/shadcn/label";
@@ -58,7 +57,7 @@ const AuditTable: React.FC = () => {
         <div className='flex items-center gap-2'>
           <Label
             htmlFor='audit-action'
-            className='text-muted-foreground text-xs uppercase tracking-wide'
+            className='font-semibold text-muted-foreground text-xs uppercase tracking-eyebrow'
           >
             Filter
           </Label>
@@ -66,7 +65,7 @@ const AuditTable: React.FC = () => {
             <SelectTrigger id='audit-action' className='h-8 w-44 text-xs'>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className={DESIGN_REFERENCE}>
+            <SelectContent>
               {ACTION_FILTERS.map((f) => (
                 <SelectItem key={f.value} value={f.value}>
                   {f.label}
@@ -84,9 +83,9 @@ const AuditTable: React.FC = () => {
           aria-label='Refresh audit log'
         >
           {isFetching ? (
-            <Loader2 className='mr-1.5 h-3.5 w-3.5 animate-spin' />
+            <CircleNotchIcon className='mr-1.5 h-3.5 w-3.5 animate-spin' />
           ) : (
-            <RefreshCw className='mr-1.5 h-3.5 w-3.5' />
+            <ArrowsClockwiseIcon className='mr-1.5 h-3.5 w-3.5' />
           )}
           Refresh
         </Button>

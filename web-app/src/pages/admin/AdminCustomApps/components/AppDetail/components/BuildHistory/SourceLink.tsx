@@ -1,5 +1,4 @@
-import { AlertTriangle, GitBranch } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { GitBranchIcon, WarningIcon } from "@phosphor-icons/react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -33,7 +32,7 @@ export const SourceLink = ({
   const label = `${branch ? `${branch} · ` : ""}${sha.slice(0, 7)}`;
   const content = (
     <>
-      <GitBranch className='size-3 shrink-0' />
+      <GitBranchIcon className='size-3 shrink-0' />
       <span className='truncate'>{label}</span>
     </>
   );
@@ -89,11 +88,11 @@ export const IncompleteSource = ({ repo, sha }: { repo?: string | null; sha?: st
           className={cn("inline-flex w-fit items-center gap-1 text-xs", ADMIN_TONE.warn.text)}
           data-testid='admin-app-build-no-source'
         >
-          <AlertTriangle className='size-3 shrink-0' />
+          <WarningIcon className='size-3 shrink-0' />
           <span>{label}</span>
         </span>
       </TooltipTrigger>
-      <TooltipContent className={`${DESIGN_REFERENCE} max-w-xs`}>
+      <TooltipContent className='max-w-xs'>
         {detail} Re-publish from the app's git checkout to attach provenance.
       </TooltipContent>
     </Tooltip>

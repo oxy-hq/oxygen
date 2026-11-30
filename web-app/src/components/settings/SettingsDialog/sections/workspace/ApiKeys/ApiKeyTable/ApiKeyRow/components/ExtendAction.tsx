@@ -1,4 +1,4 @@
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlusIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { TokenEndpoints } from "@/hooks/api/tokens/tokenEndpoints";
@@ -32,7 +32,7 @@ const ExtendAction: React.FC<{ token: TokenSummary; endpoints: TokenEndpoints }>
         title='Extend'
         data-testid='api-key-extend-button'
       >
-        <CalendarPlus />
+        <CalendarPlusIcon />
       </Button>
     </ExtendApiKeyPopover>
   );

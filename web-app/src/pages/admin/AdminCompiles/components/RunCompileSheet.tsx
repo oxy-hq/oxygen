@@ -1,7 +1,6 @@
-import { Loader2, PlayCircle } from "lucide-react";
+import { CircleNotchIcon, PlayCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { Input } from "@/components/ui/shadcn/input";
@@ -65,11 +64,11 @@ export const RunCompileSheet = ({ defaultWorkspaceId = "" }: { defaultWorkspaceI
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button size='sm' className='h-8 gap-1.5'>
-          <PlayCircle className='size-3.5' />
+          <PlayCircleIcon className='size-3.5' />
           Run compile
         </Button>
       </SheetTrigger>
-      <SheetContent className={`${DESIGN_REFERENCE} w-full gap-0 sm:max-w-md`}>
+      <SheetContent className='w-full gap-0 sm:max-w-md'>
         <SheetHeader>
           <SheetTitle>Run compile now</SheetTitle>
           <SheetDescription>
@@ -137,7 +136,9 @@ export const RunCompileSheet = ({ defaultWorkspaceId = "" }: { defaultWorkspaceI
               </Button>
             </SheetClose>
             <Button type='submit' size='sm' disabled={mutation.isPending} className='h-8'>
-              {mutation.isPending ? <Loader2 className='mr-1.5 size-3 animate-spin' /> : null}
+              {mutation.isPending ? (
+                <CircleNotchIcon className='mr-1.5 size-3 animate-spin' />
+              ) : null}
               Enqueue
             </Button>
           </SheetFooter>

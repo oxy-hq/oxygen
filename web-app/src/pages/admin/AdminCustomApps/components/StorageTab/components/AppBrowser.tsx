@@ -1,4 +1,4 @@
-import { Loader2, Lock, Trash2 } from "lucide-react";
+import { CircleNotchIcon, LockIcon, TrashIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import {
@@ -69,7 +69,7 @@ export function AppBrowser({ app }: Props) {
     <div className='flex h-full flex-col' data-testid='admin-storage-app-browser'>
       <div className='border-b p-2'>
         <div className='flex items-baseline justify-between'>
-          <h3 className='font-semibold text-sm'>{app.appName || app.appSlug}</h3>
+          <h3 className='font-semibold text-md'>{app.appName || app.appSlug}</h3>
           <span className='text-muted-foreground text-xs tabular-nums'>
             {formatBytes(app.bytes)} · {app.objectCount.toLocaleString()} objects
           </span>
@@ -102,7 +102,7 @@ export function AppBrowser({ app }: Props) {
               onClick={() => setConfirming(true)}
               data-testid='admin-storage-delete-selected'
             >
-              <Trash2 className='mr-1 size-3' />
+              <TrashIcon className='mr-1 size-3' />
               Delete {selected.size > 0 ? selected.size : ""}
             </Button>
             <Button variant='ghost' size='sm' onClick={lockAgain} data-testid='admin-storage-lock'>
@@ -129,12 +129,12 @@ export function AppBrowser({ app }: Props) {
       >
         {writable ? (
           <>
-            <Trash2 className='size-3' />
+            <TrashIcon className='size-3' />
             Deletes enabled: selected objects are removed from S3 for good.
           </>
         ) : (
           <>
-            <Lock className='size-3' />
+            <LockIcon className='size-3' />
             Read-only. Enable deletes to select and remove objects.
           </>
         )}
@@ -158,7 +158,7 @@ export function AppBrowser({ app }: Props) {
       <div className='flex-1 overflow-auto'>
         {isLoading ? (
           <div className='flex items-center gap-2 p-2 text-muted-foreground text-xs'>
-            <Loader2 className='size-3 animate-spin' /> Listing objects…
+            <CircleNotchIcon className='size-3 animate-spin' /> Listing objects…
           </div>
         ) : objects.length === 0 ? (
           <p className='p-2 text-muted-foreground text-xs'>No objects under this prefix.</p>

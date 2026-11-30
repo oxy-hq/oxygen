@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/shadcn/input-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
 import { FILTER_LABELS, type TokenFilter } from "./tokenFilter";
@@ -37,7 +37,7 @@ export const TokensToolbar = ({
     <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
       <InputGroup className='sm:max-w-xs'>
         <InputGroupAddon>
-          <Search />
+          <MagnifyingGlassIcon />
         </InputGroupAddon>
         <InputGroupInput
           placeholder='Search tokens, organizations or apps'

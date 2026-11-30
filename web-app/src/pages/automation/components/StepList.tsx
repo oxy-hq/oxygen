@@ -7,7 +7,12 @@
  * later, but most users only care about per-step status + the live log.
  */
 
-import { CheckCircle2, CircleDashed, Loader2, XCircle } from "lucide-react";
+import {
+  CheckCircleIcon,
+  CircleDashedIcon,
+  CircleNotchIcon,
+  XCircleIcon
+} from "@phosphor-icons/react";
 
 import {
   Tooltip,
@@ -46,8 +51,8 @@ const StepRow = ({ step, index }: { step: RunStepState; index: number }) => {
     <li
       className={cn(
         "flex items-center gap-3 rounded-md border bg-card px-3 py-2",
-        step.status === "running" && "border-primary",
-        step.status === "failed" && "border-destructive",
+        step.status === "running" && "border-status-info-line",
+        step.status === "failed" && "border-status-error-line",
         step.status === "cached" && "border-muted-foreground/30 bg-muted/30",
         // Skipped rows fade out: the step never ran, so the row should
         // recede visually compared to active/completed steps.
@@ -58,7 +63,7 @@ const StepRow = ({ step, index }: { step: RunStepState; index: number }) => {
         {String(index + 1).padStart(2, "0")}
       </span>
       <StatusIcon status={step.status} />
-      <span className='flex-1 truncate font-medium text-sm'>{step.name}</span>
+      <span className='flex-1 truncate font-medium text-md'>{step.name}</span>
       <span className='text-muted-foreground text-xs'>{step.taskType}</span>
       {step.status === "cached" && (
         <Tooltip>
@@ -94,14 +99,14 @@ const StatusIcon = ({ status }: { status: RunStepState["status"] }) => {
     case "skipped":
       // Same dashed-circle glyph for both — distinguished by row-level
       // opacity (skipped fades out) and the heading label.
-      return <CircleDashed className='size-4 text-muted-foreground' />;
+      return <CircleDashedIcon className='size-4 text-muted-foreground' />;
     case "running":
-      return <Loader2 className='size-4 animate-spin text-primary' />;
+      return <CircleNotchIcon className='size-4 animate-spin text-status-info' />;
     case "success":
     case "cached":
-      return <CheckCircle2 className='size-4 text-primary' />;
+      return <CheckCircleIcon className='size-4 text-status-success' />;
     case "failed":
-      return <XCircle className='size-4 text-destructive' />;
+      return <XCircleIcon className='size-4 text-status-error' />;
   }
 };
 

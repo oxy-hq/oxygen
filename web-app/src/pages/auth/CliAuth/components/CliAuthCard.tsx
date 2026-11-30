@@ -1,4 +1,4 @@
-import { CheckCircle2, Terminal, XCircle } from "lucide-react";
+import { CheckCircleIcon, TerminalIcon, XCircleIcon } from "@phosphor-icons/react";
 import type React from "react";
 import {
   Card,
@@ -22,11 +22,11 @@ interface Props {
 const StatusIcon: React.FC<{ status: CliAuthStatus }> = ({ status }) => {
   switch (status) {
     case "error":
-      return <XCircle className='h-12 w-12 text-destructive' />;
+      return <XCircleIcon className='h-12 w-12 text-status-error' />;
     case "done":
-      return <CheckCircle2 className='h-12 w-12 text-primary' />;
+      return <CheckCircleIcon className='h-12 w-12 text-status-success' />;
     case "confirm":
-      return <Terminal className='h-12 w-12 text-muted-foreground' />;
+      return <TerminalIcon className='h-12 w-12 text-muted-foreground' />;
     case "working":
       return <Spinner className='h-12 w-12' />;
   }
@@ -40,7 +40,7 @@ const CliAuthCard: React.FC<Props> = ({ status, title, description, children }) 
         <div className='mb-4 flex justify-center'>
           <StatusIcon status={status} />
         </div>
-        <CardTitle className='text-2xl'>{title}</CardTitle>
+        <CardTitle className='text-xl'>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>{children}</CardContent>

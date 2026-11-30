@@ -35,7 +35,7 @@ const TableVirtualized = ({ table_id, tables }: Props) => {
         height: `${Math.min(rowVirtualizer.getTotalSize() + 40, 400)}px`
       }}
     >
-      <table className='w-full text-sm'>
+      <table className='w-full text-md'>
         <thead className='text-muted-foreground'>
           {header.map((cell, i) => (
             <th

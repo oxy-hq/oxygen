@@ -1,5 +1,5 @@
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import type {
@@ -95,7 +95,11 @@ export function SourceKindEditor({
               data-testid={`admin-airway-clear-${sourceKind}`}
               tooltip="Remove this kind's global row — every workspace falls back to airway's built-in default"
             >
-              {clearing ? <Spinner className='size-3.5' /> : <RotateCcw className='size-3.5' />}
+              {clearing ? (
+                <Spinner className='size-3.5' />
+              ) : (
+                <ArrowCounterClockwiseIcon className='size-3.5' />
+              )}
               Clear
             </Button>
           )}

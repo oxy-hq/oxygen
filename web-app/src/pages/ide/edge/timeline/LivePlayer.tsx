@@ -1,5 +1,5 @@
+import { VideoCameraSlashIcon } from "@phosphor-icons/react";
 import Hls from "hls.js";
-import { VideoOff } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/shadcn/spinner";
@@ -251,14 +251,14 @@ const LivePlayer: React.FC<Props> = ({ cameraId, onStatusChange, className, cont
       {status === "unavailable" && (
         <div className='absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm'>
           <div className='flex max-w-md flex-col items-center gap-2 text-center'>
-            <VideoOff className='size-6 text-muted-foreground' />
+            <VideoCameraSlashIcon className='size-6 text-muted-foreground' />
             <p className='font-medium'>Live preview not available</p>
             <p className='text-muted-foreground text-xs'>
               This box hasn't reported a Tailscale Funnel hostname yet, so the browser can't reach
               its MediaMTX stream. Common in dev/OrbStack VMs without Funnel enabled — the rest of
               the pipeline (events, compliance reports, recordings) still works.
             </p>
-            <p className='text-[10px] text-muted-foreground'>
+            <p className='text-3xs text-muted-foreground'>
               Set <code>EDGE_FUNNEL_HOSTNAME</code> on the box's <code>.env</code> and restart to
               enable live preview.
             </p>

@@ -1,4 +1,4 @@
-import { ChevronLeft, LogOut } from "lucide-react";
+import { CaretLeftIcon, SignOutIcon } from "@phosphor-icons/react";
 import { useNavigate } from "react-router-dom";
 import OrgSwitcher from "@/components/org/OrgSwitcher";
 import { Button } from "@/components/ui/shadcn/button";
@@ -38,13 +38,13 @@ export default function OnboardingHeader() {
           onClick={handleBack}
           className='-ml-2 gap-1 text-muted-foreground hover:text-foreground'
         >
-          <ChevronLeft className='size-4' />
+          <CaretLeftIcon className='size-4' />
           Back to Oxygen
         </Button>
       ) : (
         <div className='flex items-center gap-2'>
           <img src={theme === "dark" ? "/oxygen-dark.svg" : "/oxygen-light.svg"} alt='Oxygen' />
-          <span className='truncate text-sm'>Oxygen</span>
+          <span className='truncate text-md'>Oxygen</span>
         </div>
       )}
       <div className='flex items-center gap-4'>
@@ -56,7 +56,7 @@ export default function OnboardingHeader() {
           <div className='group relative'>
             <div className='flex cursor-pointer flex-col items-end text-right leading-tight'>
               <span className='text-muted-foreground text-xs'>Logged in as</span>
-              <span className='truncate font-normal text-sm'>{currentUser.email}</span>
+              <span className='truncate font-normal text-md'>{currentUser.email}</span>
             </div>
             <div className='pointer-events-none absolute top-full right-0 z-10 pt-2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'>
               <Button
@@ -66,7 +66,7 @@ export default function OnboardingHeader() {
                 aria-label='Log out'
                 className='gap-1.5 shadow-sm'
               >
-                <LogOut className='size-3.5' />
+                <SignOutIcon className='size-3.5' />
                 Log out
               </Button>
             </div>

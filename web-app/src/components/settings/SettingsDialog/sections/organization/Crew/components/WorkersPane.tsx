@@ -1,4 +1,9 @@
-import { HardHat, Loader2, Search, UserRoundPlus } from "lucide-react";
+import {
+  CircleNotchIcon,
+  HardHatIcon,
+  MagnifyingGlassIcon,
+  UserPlusIcon
+} from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import TableWrapper from "@/components/settings/components/TableWrapper";
 import { Button } from "@/components/ui/shadcn/button";
@@ -50,22 +55,22 @@ export function WorkersPane({
           onClick={() => setEnrolOpen(true)}
           data-testid='settings-crew-enrol'
         >
-          <UserRoundPlus className='h-4 w-4' />
+          <UserPlusIcon className='h-4 w-4' />
           Enroll worker
         </Button>
       </div>
 
       {isPending ? (
         <div className='flex min-h-24 items-center justify-center'>
-          <Loader2 className='h-4 w-4 animate-spin text-muted-foreground' />
+          <CircleNotchIcon className='h-4 w-4 animate-spin text-muted-foreground' />
           <span className='sr-only'>Loading workers</span>
         </div>
       ) : isError ? (
-        <p className='py-8 text-center text-destructive text-sm'>Failed to load workers.</p>
+        <p className='py-8 text-center text-destructive text-md'>Failed to load workers.</p>
       ) : workers.length === 0 ? (
         <div className='flex flex-col items-center gap-3 rounded-md border py-10 text-center'>
-          <HardHat className='h-8 w-8 text-muted-foreground/30' />
-          <p className='max-w-sm text-muted-foreground text-sm'>
+          <HardHatIcon className='h-8 w-8 text-muted-foreground/30' />
+          <p className='max-w-sm text-muted-foreground text-md'>
             Crew sign in on an enrolled kiosk with a PIN — enroll the first worker to get started.
           </p>
           <Button
@@ -75,14 +80,14 @@ export function WorkersPane({
             onClick={() => setEnrolOpen(true)}
             data-testid='settings-crew-enrol-empty'
           >
-            <UserRoundPlus className='h-4 w-4' />
+            <UserPlusIcon className='h-4 w-4' />
             Enroll worker
           </Button>
         </div>
       ) : (
         <>
           <div className='relative'>
-            <Search className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+            <MagnifyingGlassIcon className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
             <Input
               placeholder='Search workers...'
               value={search}
@@ -91,7 +96,7 @@ export function WorkersPane({
             />
           </div>
           {filtered.length === 0 ? (
-            <p className='rounded-md border py-8 text-center text-muted-foreground text-sm'>
+            <p className='rounded-md border py-8 text-center text-muted-foreground text-md'>
               No workers match "{search}"
             </p>
           ) : (

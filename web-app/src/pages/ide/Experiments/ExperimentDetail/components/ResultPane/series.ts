@@ -29,6 +29,19 @@ export interface SeriesColors {
   afterBand: string;
   /** The switch-date line. */
   marker: string;
+  /** The ink of the words on the bands and lines. */
+  label: string;
+  /** The ground the chart sits on: the halo that keeps a series line from cutting a label. */
+  ground: string;
+}
+
+/**
+ * How the chart's own words are drawn: in a token ink rather than ECharts' fixed greys
+ * (`#ccc` on a light band read at about 1.5:1), haloed in the ground so a line under them
+ * does not strike them through.
+ */
+function markLabel(c: SeriesColors) {
+  return { color: c.label, textBorderColor: c.ground, textBorderWidth: 3 };
 }
 
 type WavesSeries = Extract<DailySeries, { design: "waves" }>;
@@ -157,11 +170,13 @@ function band(dates: string[], from: string, to: string, name: string) {
 /** The vertical gap, in pixels, between staggered window labels: one line of label text. */
 const LABEL_STEP = 14;
 
-function markArea(data: unknown[], color: string): MarkAreaComponentOption {
+/** A shaded band, named at its left edge: beside the line it starts at, clear of the next
+ *  line's label (centred, a wave's name sat on the following wave's switch label). */
+function markArea(data: unknown[], color: string, c: SeriesColors): MarkAreaComponentOption {
   return {
     silent: true,
     itemStyle: { color },
-    label: { position: "insideTop" },
+    label: { position: "insideTopLeft", ...markLabel(c) },
     data: data as MarkAreaComponentOption["data"]
   };
 }
@@ -176,7 +191,7 @@ const AFTER_IT_ENDED = "After it ended";
 function switchLines(
   waves: SeriesWave[],
   dates: string[],
-  color: string,
+  c: SeriesColors,
   ended?: string
 ): MarkLineComponentOption {
   const off =
@@ -199,8 +214,8 @@ function switchLines(
   return {
     silent: true,
     symbol: "none",
-    lineStyle: { color, type: "dashed", width: 1 },
-    label: { position: "insideEndTop" },
+    lineStyle: { color: c.marker, type: "dashed", width: 1 },
+    label: { position: "insideEndTop", ...markLabel(c) },
     data
   };
 }
@@ -266,11 +281,13 @@ function wavesSeries(s: WavesSeries, dates: string[], c: SeriesColors): SeriesOp
   return [
     {
       ...dailyLine(`Treated (${plural(s.treated_units, "unit")})`, treated, c.treated),
-      markArea: markArea(posts, c.band),
-      markLine: switchLines(s.waves, dates, c.marker, s.carryover?.from)
+      markArea: markArea(posts, c.band, c),
+      markLine: switchLines(s.waves, dates, c, s.carryover?.from)
     },
-    pre.length > 0 ? { ...controlLine, markArea: markArea(pre, c.preBand) } : controlLine,
-    after.length > 0 ? { ...treatedTrend, markArea: markArea(after, c.afterBand) } : treatedTrend,
+    pre.length > 0 ? { ...controlLine, markArea: markArea(pre, c.preBand, c) } : controlLine,
+    after.length > 0
+      ? { ...treatedTrend, markArea: markArea(after, c.afterBand, c) }
+      : treatedTrend,
     trendLine("Control", dates, control, c.control, grainOf(s.grain))
   ];
 }
@@ -286,7 +303,7 @@ function switchbackSeries(s: SwitchbackSeries, dates: string[], c: SeriesColors)
       data: s.days.map((d) => d.fleet),
       color: c.treated,
       showSymbol: false,
-      markArea: markArea(ons, c.band)
+      markArea: markArea(ons, c.band, c)
     }
   ];
 }
@@ -299,7 +316,9 @@ export function seriesChartOptions(s: DailySeries, c: SeriesColors): EChartsOpti
       valueFormatter: (v) => formatAmount(typeof v === "number" ? v : null)
     },
     legend: { bottom: 0 },
-    grid: { containLabel: true, left: 8, right: 16, top: 24, bottom: 40 },
+    // The plot starts below the chart's toolbox: at 24 a band's label at the top right
+    // ("After it ended") printed under the zoom and save icons.
+    grid: { containLabel: true, left: 8, right: 16, top: 36, bottom: 40 },
     xAxis: { type: "category", data: dates, boundaryGap: false },
     yAxis: { type: "value", scale: true },
     series: s.design === "waves" ? wavesSeries(s, dates, c) : switchbackSeries(s, dates, c)

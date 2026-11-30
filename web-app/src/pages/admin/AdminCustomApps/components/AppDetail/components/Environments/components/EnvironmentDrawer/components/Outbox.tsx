@@ -1,4 +1,4 @@
-import { Inbox } from "lucide-react";
+import { TrayIcon } from "@phosphor-icons/react";
 import { useEnvironmentOutbox } from "@/hooks/api/customApps/useAppEnvironments";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
@@ -21,7 +21,7 @@ export const Outbox = ({ appId, env }: { appId: string; env: AppEnvironment }) =
       isEmpty={(d) => d.messages.length === 0}
       empty={
         <AdminEmptyState
-          icon={Inbox}
+          icon={TrayIcon}
           title='Nothing captured.'
           description={
             capturing

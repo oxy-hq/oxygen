@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { NoticeList } from "@/components/Notifications/NoticeList";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/libs/shadcn/utils";
 import useAskDock from "@/stores/useAskDock";
@@ -48,7 +47,6 @@ export function NotificationsDock() {
       inert={!shown}
       style={{ width: shown ? PANEL_PX : 0 }}
       className={cn(
-        DESIGN_REFERENCE,
         "flex h-full shrink-0 flex-col overflow-hidden bg-background transition-[width] motion-reduce:transition-none",
         // As the rail: opening arrives, closing departs faster. A step up the scale from
         // the rail's pair, because this panel traverses 440px to the rail's 176px.

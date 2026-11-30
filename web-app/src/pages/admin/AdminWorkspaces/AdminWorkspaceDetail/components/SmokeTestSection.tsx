@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { timeAgo } from "@/libs/utils/date";
 import type {
@@ -141,7 +141,7 @@ export const SmokeTestSection = ({
                 // tokens, so say so before the click rather than after.
                 title='Re-run every enabled probe now, ignoring the smoke cadence'
               >
-                <RefreshCw className={isRunning ? "size-3.5 animate-spin" : "size-3.5"} />
+                <ArrowsClockwiseIcon className={isRunning ? "size-3.5 animate-spin" : "size-3.5"} />
                 {isRunning ? "Running…" : "Run smoke test"}
               </Button>
             ) : null}

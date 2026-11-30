@@ -29,6 +29,12 @@ const SHELL_CONTEXT: ShellContextData = {
       slug: "command-center",
       url: "/customer-apps/acme/cc/",
       icon_url: "/customer-apps/acme/cc/icon.svg"
+    },
+    {
+      id: "app-3",
+      name: "Catering Orders",
+      slug: "catering-orders",
+      url: "/customer-apps/acme/co/"
     }
   ],
   links: { home: "/", threads: "/threads" },
@@ -78,5 +84,14 @@ describe("OxyShell, like Oxygen's own chrome", () => {
     const entry = $('[data-testid="rail-app-command-center"]');
     expect(entry?.querySelector("img")).toBeNull();
     expect(entry?.querySelector("[data-glyph]")).not.toBeNull();
+  });
+
+  it("draws an app with no icon as its two-letter monogram, as Oxygen's rail does", async () => {
+    const fetcher = (async () =>
+      new Response(JSON.stringify(SHELL_CONTEXT), { status: 200 })) as unknown as typeof fetch;
+    page = await mount(<OxyShell>app body</OxyShell>, fetcher);
+    await settle();
+    const letters = $('[data-testid="rail-app-catering-orders"] .oxy-rail__item-letter');
+    expect(letters?.textContent).toBe("CO");
   });
 });

@@ -114,7 +114,7 @@ export function metricTreeToFlow(
       // magnitude smaller. Consistency stops at the point it costs a frame.)
       data: { kind: edge.kind },
       style: {
-        stroke: isDriver ? "var(--primary)" : "var(--success)",
+        stroke: isDriver ? "var(--chart-cat-1)" : "var(--chart-cat-5)",
         strokeWidth: isDriver ? 1.5 : 2,
         strokeDasharray: isDriver ? "6 4" : undefined,
         opacity: 0.7

@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronRight } from "lucide-react";
+import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Spinner } from "@/components/ui/shadcn/spinner";
 import { cn } from "@/libs/shadcn/utils";
@@ -54,10 +54,10 @@ export function SourceKindLine({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={open ? editorId : undefined}
-        className="flex min-w-0 items-center gap-1.5 text-left font-medium font-mono text-[11px] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+        className="flex min-w-0 items-center gap-1.5 text-left font-medium font-mono text-2xs after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
         data-testid={`admin-airway-toggle-${id}`}
       >
-        <ChevronRight
+        <CaretRightIcon
           className={cn(
             "size-3 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-90"
@@ -157,7 +157,7 @@ function StoredValue({
         title='A value this build does not recognise. Airway refuses it at run time.'
         data-testid={dataTestId}
       >
-        <AlertTriangle className='size-3 shrink-0' aria-hidden />
+        <WarningIcon className='size-3 shrink-0' aria-hidden />
         <span className='truncate'>{stored}</span>
       </span>
     );

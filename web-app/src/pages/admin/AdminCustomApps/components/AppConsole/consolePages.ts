@@ -1,14 +1,14 @@
 import {
-  Activity,
-  Database,
-  KeyRound,
-  LayoutDashboard,
-  type LucideIcon,
-  Radio,
-  Rocket,
-  Settings,
-  SquareFunction
-} from "lucide-react";
+  BroadcastIcon,
+  DatabaseIcon,
+  FunctionIcon,
+  GearIcon,
+  KeyIcon,
+  type Icon as PhosphorIcon,
+  PulseIcon,
+  RocketIcon,
+  SquaresFourIcon
+} from "@phosphor-icons/react";
 
 /**
  * The app console's pages, and the one rule for the URL each lives at.
@@ -48,18 +48,18 @@ export type ConsolePage = {
    * Pages tier, which *is* that sidebar at `lg` and up. Two icon maps would be two
    * chances for the same page to look like two pages.
    */
-  icon: LucideIcon;
+  icon: PhosphorIcon;
 };
 
 export const CONSOLE_PAGES: readonly ConsolePage[] = [
-  { id: "overview", label: "Overview", segment: "", icon: LayoutDashboard },
-  { id: "activity", label: "Activity", segment: "activity", icon: Activity },
-  { id: "functions", label: "Functions", segment: "functions", icon: SquareFunction },
-  { id: "events", label: "Events", segment: "events", icon: Radio },
-  { id: "releases", label: "Releases", segment: "releases", icon: Rocket },
-  { id: "data", label: "Data", segment: "data", icon: Database },
-  { id: "secrets", label: "Secrets", segment: "secrets", icon: KeyRound },
-  { id: "settings", label: "Settings", segment: "settings", icon: Settings }
+  { id: "overview", label: "Overview", segment: "", icon: SquaresFourIcon },
+  { id: "activity", label: "Activity", segment: "activity", icon: PulseIcon },
+  { id: "functions", label: "Functions", segment: "functions", icon: FunctionIcon },
+  { id: "events", label: "Events", segment: "events", icon: BroadcastIcon },
+  { id: "releases", label: "Releases", segment: "releases", icon: RocketIcon },
+  { id: "data", label: "Data", segment: "data", icon: DatabaseIcon },
+  { id: "secrets", label: "Secrets", segment: "secrets", icon: KeyIcon },
+  { id: "settings", label: "Settings", segment: "settings", icon: GearIcon }
 ];
 
 /**

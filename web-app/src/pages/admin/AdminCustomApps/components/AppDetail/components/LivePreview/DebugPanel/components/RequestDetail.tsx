@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
 import { cn } from "@/libs/shadcn/utils";
@@ -52,7 +52,7 @@ export const RequestDetail = ({
           aria-label='Close request detail'
           data-testid='admin-app-debug-detail-close'
         >
-          <X className='h-3.5 w-3.5' />
+          <XIcon className='h-3.5 w-3.5' />
         </Button>
       </div>
 
@@ -141,7 +141,7 @@ function parseQuery(url: string): [string, string][] {
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className='mb-4 last:mb-0'>
-    <h4 className='mb-1.5 font-medium font-mono text-[11px] text-muted-foreground uppercase tracking-wider'>
+    <h4 className='mb-1.5 font-semibold font-mono text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {title}
     </h4>
     {children}
@@ -154,10 +154,8 @@ const KeyValueList = ({ data }: { data: [string, string][] }) => {
     <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1'>
       {data.map(([k, v]) => (
         <div key={k} className='contents'>
-          <dt className='break-words font-medium font-mono text-[11px] text-muted-foreground'>
-            {k}
-          </dt>
-          <dd className='break-all font-mono text-[11px] text-foreground'>{v}</dd>
+          <dt className='break-words font-medium font-mono text-2xs text-muted-foreground'>{k}</dt>
+          <dd className='break-all font-mono text-2xs text-foreground'>{v}</dd>
         </div>
       ))}
     </dl>
@@ -168,13 +166,11 @@ const BodyBlock = ({ text, truncated }: { text: string; truncated?: boolean }) =
   if (!text) return <p className='font-mono text-muted-foreground/60 text-xs'>No body</p>;
   return (
     <div>
-      <pre className='overflow-auto whitespace-pre-wrap break-words bg-muted/40 p-2 font-mono text-[11px] text-foreground'>
+      <pre className='overflow-auto whitespace-pre-wrap break-words bg-muted/40 p-2 font-mono text-2xs text-foreground'>
         {text}
       </pre>
       {truncated && (
-        <p className='mt-1 font-mono text-[11px] text-muted-foreground/60'>
-          (truncated for display)
-        </p>
+        <p className='mt-1 font-mono text-2xs text-muted-foreground/60'>(truncated for display)</p>
       )}
     </div>
   );

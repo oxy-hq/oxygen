@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { Button } from "./shadcn/button";
@@ -27,7 +27,7 @@ function Panel({ className, animate, ...props }: PanelProps) {
 // PanelHeader — consistent header bar with title, subtitle, actions, close
 
 interface PanelHeaderProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
-  /** String renders as <h3 className="truncate font-semibold text-sm">; ReactNode renders as-is */
+  /** String renders as <h3 className="truncate font-semibold text-md">; ReactNode renders as-is */
   title: ReactNode;
   /** String renders as <p className="text-muted-foreground text-xs">; ReactNode renders as-is */
   subtitle?: ReactNode;
@@ -46,7 +46,7 @@ function PanelHeader({ title, subtitle, onClose, actions, className, ...props }:
     >
       <div className='min-w-0 flex-1'>
         {typeof title === "string" ? (
-          <h3 className='truncate font-semibold text-sm'>{title}</h3>
+          <h3 className='truncate font-semibold text-md'>{title}</h3>
         ) : (
           title
         )}
@@ -67,7 +67,7 @@ function PanelHeader({ title, subtitle, onClose, actions, className, ...props }:
             onClick={onClose}
             aria-label='Close panel'
           >
-            <X className='h-4 w-4' />
+            <XIcon className='h-4 w-4' />
           </Button>
         )}
       </div>

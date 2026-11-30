@@ -1,6 +1,11 @@
-import { Building2, Check, Loader2, Search, UserPlus } from "lucide-react";
+import {
+  BuildingsIcon,
+  CheckIcon,
+  CircleNotchIcon,
+  MagnifyingGlassIcon,
+  UserPlusIcon
+} from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
@@ -115,17 +120,14 @@ export function AssignToOrgDialog({
     >
       <DialogTrigger asChild>
         <Button variant='outline' size='sm' data-testid='admin-user-assign-org-trigger'>
-          <UserPlus className='size-3.5' />
+          <UserPlusIcon className='size-3.5' />
           Assign to org
         </Button>
       </DialogTrigger>
 
-      <DialogContent
-        className={`${DESIGN_REFERENCE} max-w-lg`}
-        data-testid='admin-user-assign-org-dialog'
-      >
+      <DialogContent className='max-w-lg' data-testid='admin-user-assign-org-dialog'>
         <DialogHeader>
-          <DialogTitle className='text-sm'>Assign to organization</DialogTitle>
+          <DialogTitle className='text-md'>Assign to organization</DialogTitle>
           <DialogDescription className='text-xs'>
             Grants <span className='font-medium text-foreground'>{userEmail}</span> standing inside
             a tenant. Recorded to the audit log.
@@ -138,7 +140,7 @@ export function AssignToOrgDialog({
               Organization
             </Label>
             <div className='relative mt-1'>
-              <Search className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
+              <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
               <Input
                 id='assign-org-search'
                 value={search}
@@ -188,18 +190,16 @@ export function AssignToOrgDialog({
                       orgId === org.id && "bg-muted"
                     )}
                   >
-                    <Building2 className='size-3.5 shrink-0 text-muted-foreground' />
+                    <BuildingsIcon className='size-3.5 shrink-0 text-muted-foreground' />
                     <span className='truncate font-medium'>{org.name}</span>
-                    <span className='truncate font-mono text-[10px] text-muted-foreground'>
+                    <span className='truncate font-mono text-3xs text-muted-foreground'>
                       {org.slug}
                     </span>
                     {/* Disabled + labelled beats hiding: "why isn't Acme in the list"
                         is a worse question than seeing Acme marked already-a-member. */}
-                    {member && (
-                      <span className='ml-auto shrink-0 text-[10px]'>Already a member</span>
-                    )}
+                    {member && <span className='ml-auto shrink-0 text-3xs'>Already a member</span>}
                     {orgId === org.id && !member && (
-                      <Check className='ml-auto size-3.5 shrink-0 text-primary' />
+                      <CheckIcon className='ml-auto size-3.5 shrink-0 text-primary' />
                     )}
                   </button>
                 );
@@ -219,7 +219,7 @@ export function AssignToOrgDialog({
               >
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className={DESIGN_REFERENCE}>
+              <SelectContent>
                 {/* Least privilege first — the default and the top of the list agree. */}
                 <SelectItem value='member'>Member</SelectItem>
                 <SelectItem value='admin'>Admin</SelectItem>
@@ -254,12 +254,12 @@ export function AssignToOrgDialog({
           >
             {add.isPending ? (
               <>
-                <Loader2 className='size-3.5 animate-spin' />
+                <CircleNotchIcon className='size-3.5 animate-spin' />
                 Assigning…
               </>
             ) : (
               <>
-                <UserPlus className='size-3.5' />
+                <UserPlusIcon className='size-3.5' />
                 {selected ? `Add to ${selected.name}` : "Add to organization"}
               </>
             )}

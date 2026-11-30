@@ -15,7 +15,7 @@ function Table({
     >
       <table
         data-slot='table'
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-md", className)}
         {...props}
       />
     </div>
@@ -51,7 +51,8 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot='table-row'
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+        // The design system's rows: a hairline rule, the row-hover and row-selected fills.
+        "border-b transition-colors hover:bg-row-hover data-[state=selected]:bg-row-selected",
         className
       )}
       {...props}
@@ -64,7 +65,8 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot='table-head'
       className={cn(
-        "h-10 whitespace-nowrap px-2 text-left align-middle font-medium text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        // The header ink is the SDK theme's `--table-header-fg`, the muted ink.
+        "h-10 whitespace-nowrap px-2 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         className
       )}
       {...props}
@@ -89,7 +91,7 @@ function TableCaption({ className, ...props }: React.ComponentProps<"caption">) 
   return (
     <caption
       data-slot='table-caption'
-      className={cn("mt-4 text-muted-foreground text-sm", className)}
+      className={cn("mt-4 text-muted-foreground text-md", className)}
       {...props}
     />
   );

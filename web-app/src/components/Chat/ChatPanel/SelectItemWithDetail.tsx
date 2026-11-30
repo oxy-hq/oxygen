@@ -26,7 +26,7 @@ function SelectItemWithDetail({ children, detail, ...props }: SelectItemWithDeta
         </SelectItem>
       </TooltipTrigger>
       <TooltipContent side='right' className='max-w-56' onPointerDownOutside={() => setOpen(false)}>
-        <p className='font-medium text-sm'>{detail.title}</p>
+        <p className='font-medium text-md'>{detail.title}</p>
         <p className='mt-1 text-muted-foreground text-xs'>{detail.description}</p>
       </TooltipContent>
     </Tooltip>

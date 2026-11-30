@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { CheckIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { AlertDialogDescription, AlertDialogTitle } from "@/components/ui/shadcn/alert-dialog";
 import { Button } from "@/components/ui/shadcn/button";
@@ -61,7 +61,7 @@ export const OverrideStep = ({
               data-testid={`${testId}-count`}
               data-ok={state.ok}
             >
-              {state.ok && <Check className='size-3' aria-hidden />}
+              {state.ok && <CheckIcon className='size-3' aria-hidden />}
               {state.text}
             </span>
           </div>

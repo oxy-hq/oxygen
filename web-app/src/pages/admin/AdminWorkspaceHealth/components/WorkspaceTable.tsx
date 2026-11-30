@@ -49,7 +49,7 @@ export const WorkspaceTable = ({ workspaces }: { workspaces: WorkspaceHealthEntr
                 </span>
                 <span className='block text-muted-foreground text-xs'>
                   {ws.org_name ? `${ws.org_name} · ` : ""}
-                  <span className='font-mono text-[10px]'>{ws.workspace_id}</span>
+                  <span className='font-mono text-3xs'>{ws.workspace_id}</span>
                 </span>
               </Link>
             </TableCell>

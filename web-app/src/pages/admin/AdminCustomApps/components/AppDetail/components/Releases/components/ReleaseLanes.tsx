@@ -1,4 +1,3 @@
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/shadcn/tooltip";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -26,7 +25,7 @@ export const ReleaseLanes = ({ data }: { data: ReleaseTimeline }) => {
             className='flex items-center gap-2'
             data-testid={`admin-app-releases-lane-${lane.lane}`}
           >
-            <span className='w-18 shrink-0 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+            <span className='font-semibold w-18 shrink-0 text-xs text-muted-foreground uppercase tracking-eyebrow'>
               {LANE_LABEL[lane.lane]}
             </span>
             <div className='relative h-5 min-w-0 flex-1 overflow-hidden bg-muted/40'>
@@ -62,7 +61,7 @@ export const ReleaseLanes = ({ data }: { data: ReleaseTimeline }) => {
           environments.
         </p>
       )}
-      <div className='flex gap-2 text-[10px] text-muted-foreground'>
+      <div className='flex gap-2 text-3xs text-muted-foreground'>
         <span className='w-18 shrink-0' />
         <span className='flex min-w-0 flex-1 justify-between'>
           <span>{new Date(since).toLocaleDateString()}</span>
@@ -92,7 +91,7 @@ const LaneMark = ({ event, left }: { event: ReleaseLaneEvent; left: number }) =>
           data-testid={`admin-app-releases-event-${event.id}`}
         />
       </TooltipTrigger>
-      <TooltipContent className={`${DESIGN_REFERENCE} text-xs`}>
+      <TooltipContent className='text-xs'>
         {event.environment} · {event.action} · {build} · {relativeTime(event.at)}
         {event.actor ? ` · ${event.actor}` : ""}
         {event.agent_built ? " · agent-built" : ""}

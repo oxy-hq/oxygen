@@ -1,5 +1,4 @@
-import { LayoutGrid, Rows3, Search } from "lucide-react";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
+import { MagnifyingGlassIcon, RowsIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import {
@@ -41,7 +40,7 @@ export function TracesToolbar({
   return (
     <div className='mb-3 flex flex-wrap items-center gap-2'>
       <div className='relative min-w-48 flex-1'>
-        <Search className='absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+        <MagnifyingGlassIcon className='absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
         <Input
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -55,7 +54,7 @@ export function TracesToolbar({
         <SelectTrigger className='w-36' data-testid='traces-status-filter'>
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className={DESIGN_REFERENCE}>
+        <SelectContent>
           <SelectItem value='all'>All statuses</SelectItem>
           <SelectItem value='ok'>Success</SelectItem>
           <SelectItem value='error'>Errors</SelectItem>
@@ -64,7 +63,7 @@ export function TracesToolbar({
 
       <div className='flex items-center gap-2 border px-2.5 py-1.5'>
         <Switch id='live-tail' checked={live} onCheckedChange={onLiveChange} />
-        <Label htmlFor='live-tail' className='flex cursor-pointer items-center gap-1.5 text-sm'>
+        <Label htmlFor='live-tail' className='flex cursor-pointer items-center gap-1.5 text-md'>
           {live && (
             <span className='relative flex size-2'>
               <span className='absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75' />
@@ -83,10 +82,10 @@ export function TracesToolbar({
         size='sm'
       >
         <ToggleGroupItem value='card' aria-label='Card view'>
-          <LayoutGrid className='size-4' />
+          <SquaresFourIcon className='size-4' />
         </ToggleGroupItem>
         <ToggleGroupItem value='table' aria-label='Table view'>
-          <Rows3 className='size-4' />
+          <RowsIcon className='size-4' />
         </ToggleGroupItem>
       </ToggleGroup>
     </div>

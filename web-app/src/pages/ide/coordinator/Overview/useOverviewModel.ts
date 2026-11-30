@@ -2,7 +2,10 @@ import { useMemo, useRef } from "react";
 import useActiveRuns from "@/hooks/api/coordinator/useActiveRuns";
 import useRunHistory from "@/hooks/api/coordinator/useRunHistory";
 import { useSchedules } from "@/hooks/api/schedules/useSchedules";
+import type { RunHistoryResponse } from "@/services/api/coordinator";
+import type { Schedule } from "@/types/schedule";
 import {
+  isSystemDaemonSchedule,
   type JobType,
   rangeMs,
   type TimeRange,
@@ -10,7 +13,7 @@ import {
 } from "../components/constants";
 import type { JobTypeChoice } from "../components/Filters";
 import { mergeRuns, type NormalizedRun } from "../components/runModel";
-import { cronNextRuns } from "../components/utils";
+import { cronNextRuns, parseIntervalSeconds } from "../components/utils";
 
 export interface OverviewMetrics {
   activeJobs: number;
@@ -61,70 +64,29 @@ export const useOverviewModel = (range: TimeRange, typeFilter: JobTypeChoice) =>
   }, [active.data, history.data, windowStartMs, typeFilter]);
 
   // Cache per-schedule expected occurrences keyed on (id, cron_expr, timezone,
-  // windowStartMs) so a sparse cron (e.g. monthly) doesn't re-walk 528k
-  // iterations when only an unrelated schedule changes.
-  const expectedCacheRef = useRef<Map<string, { key: string; occurrences: number[] }>>(new Map());
+  // fromMs) so a sparse cron (e.g. monthly) doesn't re-walk 528k iterations
+  // when only an unrelated schedule changes.
+  const expectedCacheRef = useRef<SlotCache>(new Map());
 
   const missingSlots = useMemo<MissingSlot[]>(() => {
-    const enabled = (schedules.data ?? []).filter((s) => s.enabled);
-    if (enabled.length === 0) return [];
-
-    // Bucket actual runs by schedule_id with a sorted start-time array per
-    // bucket so per-slot matching is O(log M) instead of O(M).
-    const actualsBySched = new Map<string, number[]>();
-    for (const r of mergeRuns(active.data?.runs ?? [], history.data?.runs ?? [])) {
-      if (!r.scheduleId) continue;
-      const bucket = actualsBySched.get(r.scheduleId) ?? [];
-      bucket.push(new Date(r.startedAt).getTime());
-      actualsBySched.set(r.scheduleId, bucket);
-    }
-    for (const b of actualsBySched.values()) b.sort((a, b) => a - b);
-
-    const cache = expectedCacheRef.current;
-    const fromDate = new Date(windowStartMs);
-    const out: MissingSlot[] = [];
-
-    for (const s of enabled) {
-      const jobType = targetKindToJobType(s.target_kind);
-      if (typeFilter !== "all" && jobType !== typeFilter) continue;
-
-      const cacheKey = `${s.cron_expr}|${s.timezone}|${windowStartMs}`;
-      let cached = cache.get(s.id);
-      if (!cached || cached.key !== cacheKey) {
-        const occurrences = cronNextRuns(
-          s.cron_expr,
-          s.timezone,
-          MAX_EXPECTED_PER_SCHEDULE,
-          fromDate
-        ).map((d) => d.getTime());
-        cached = { key: cacheKey, occurrences };
-        cache.set(s.id, cached);
-      }
-
-      const expected = cached.occurrences.filter((t) => t <= nowMs);
-      const bucket = actualsBySched.get(s.id) ?? [];
-      for (const target of expected) {
-        if (!hasMatchWithin(bucket, target, MATCH_TOLERANCE_MS)) {
-          out.push({
-            scheduleId: s.id,
-            scheduleName: s.name,
-            jobType,
-            atMs: target
-          });
-        }
-      }
-    }
-    return out;
+    if (!history.data) return [];
+    return findMissingSlots({
+      schedules: schedules.data ?? [],
+      runs: mergeRuns(active.data?.runs ?? [], history.data.runs),
+      typeFilter,
+      fromMs: Math.max(windowStartMs, coverageStartMs(history.data)),
+      nowMs,
+      cache: expectedCacheRef.current
+    });
   }, [active.data, history.data, schedules.data, typeFilter, windowStartMs, nowMs]);
 
   const metrics = useMemo<OverviewMetrics>(() => {
     const done = runs.filter((r) => r.status === "done").length;
     const failed = runs.filter((r) => r.status === "failed").length;
     const terminal = done + failed;
-    const enabledJobs = (schedules.data ?? []).filter((s) => {
-      if (typeFilter === "all") return s.enabled;
-      return s.enabled && targetKindToJobType(s.target_kind) === typeFilter;
-    }).length;
+    const enabledJobs = (schedules.data ?? []).filter(
+      (s) => s.enabled && !isSystemDaemonSchedule(s) && inType(s, typeFilter)
+    ).length;
     return {
       activeJobs: enabledJobs,
       runsInWindow: runs.length,
@@ -148,6 +110,107 @@ export const useOverviewModel = (range: TimeRange, typeFilter: JobTypeChoice) =>
       void schedules.refetch();
     }
   };
+};
+
+type SlotCache = Map<string, { key: string; occurrences: number[] }>;
+
+/** Whether a schedule is of the job type the Overview is filtered to. */
+const inType = (s: Schedule, typeFilter: JobTypeChoice): boolean =>
+  typeFilter === "all" || targetKindToJobType(s.target_kind) === typeFilter;
+
+/**
+ * The earliest instant the fetched runs speak for. The Overview reads one page
+ * of history, and the backend clamps `limit` to 200: once `total` says the page
+ * is truncated, a slot older than its oldest run may have a run the page never
+ * fetched — unknown, not missed.
+ */
+const coverageStartMs = (page: RunHistoryResponse): number => {
+  if (page.runs.length === 0 || page.runs.length >= page.total) return Number.NEGATIVE_INFINITY;
+  const oldest = Math.min(...page.runs.map((r) => new Date(r.created_at).getTime()));
+  return oldest + MATCH_TOLERANCE_MS;
+};
+
+/** Expected cron slots of one schedule in (fromMs, nowMs], cached per schedule. */
+const cronSlots = (s: Schedule, fromMs: number, nowMs: number, cache: SlotCache): number[] => {
+  const key = `${s.cron_expr}|${s.timezone}|${fromMs}`;
+  let cached = cache.get(s.id);
+  if (!cached || cached.key !== key) {
+    const runs = cronNextRuns(s.cron_expr, s.timezone, MAX_EXPECTED_PER_SCHEDULE, new Date(fromMs));
+    cached = { key, occurrences: runs.map((d) => d.getTime()) };
+    cache.set(s.id, cached);
+  }
+  return cached.occurrences.filter((t) => t <= nowMs);
+};
+
+/**
+ * Missed slots of an `@interval:<secs>` schedule. The backend fires one N
+ * seconds after its last fire (`next_after`, agentic runtime `schedules.rs`),
+ * so the cadence has no wall-clock phase to lay a grid on: a slot is missing
+ * only where the gap from one fire (or `fromMs`) to the next (or now) outruns
+ * the interval.
+ */
+const intervalMisses = (fires: number[], intervalMs: number, fromMs: number, nowMs: number) => {
+  const out: number[] = [];
+  let anchor = fromMs;
+  for (const next of [...fires.filter((t) => t > fromMs && t <= nowMs), nowMs]) {
+    for (let t = anchor + intervalMs; t < next - MATCH_TOLERANCE_MS; t += intervalMs) {
+      if (out.length >= MAX_EXPECTED_PER_SCHEDULE) return out;
+      out.push(t);
+    }
+    anchor = next;
+  }
+  return out;
+};
+
+/** Bucket run start times by schedule id, sorted ascending per bucket. */
+const firesBySchedule = (runs: NormalizedRun[]): Map<string, number[]> => {
+  const out = new Map<string, number[]>();
+  for (const r of runs) {
+    if (!r.scheduleId) continue;
+    const bucket = out.get(r.scheduleId) ?? [];
+    bucket.push(new Date(r.startedAt).getTime());
+    out.set(r.scheduleId, bucket);
+  }
+  for (const b of out.values()) b.sort((a, b) => a - b);
+  return out;
+};
+
+const missedSlotTimes = (
+  s: Schedule,
+  fires: number[],
+  fromMs: number,
+  nowMs: number,
+  cache: SlotCache
+): number[] => {
+  const intervalSecs = parseIntervalSeconds(s.cron_expr);
+  if (intervalSecs !== null) return intervalMisses(fires, intervalSecs * 1000, fromMs, nowMs);
+  return cronSlots(s, fromMs, nowMs, cache).filter(
+    (t) => !hasMatchWithin(fires, t, MATCH_TOLERANCE_MS)
+  );
+};
+
+/** Every slot an enabled schedule was due in (fromMs, nowMs] with no run to show
+ *  for it. A slot before the schedule existed is not one. */
+const findMissingSlots = (input: {
+  schedules: Schedule[];
+  runs: NormalizedRun[];
+  typeFilter: JobTypeChoice;
+  fromMs: number;
+  nowMs: number;
+  cache: SlotCache;
+}): MissingSlot[] => {
+  const fires = firesBySchedule(input.runs);
+  const out: MissingSlot[] = [];
+  for (const s of input.schedules) {
+    // A system daemon's runs are never fetched here, so its slots cannot be judged.
+    if (!s.enabled || isSystemDaemonSchedule(s)) continue;
+    const jobType = targetKindToJobType(s.target_kind);
+    if (input.typeFilter !== "all" && jobType !== input.typeFilter) continue;
+    const fromMs = Math.max(input.fromMs, new Date(s.created_at).getTime() || 0);
+    for (const atMs of missedSlotTimes(s, fires.get(s.id) ?? [], fromMs, input.nowMs, input.cache))
+      out.push({ scheduleId: s.id, scheduleName: s.name, jobType, atMs });
+  }
+  return out;
 };
 
 /** Binary-search a sorted-ascending number array for any value within `tol` of `target`. */

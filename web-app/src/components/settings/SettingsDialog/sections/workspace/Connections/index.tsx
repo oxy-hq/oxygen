@@ -57,10 +57,10 @@ const ProviderCard: React.FC<{ provider: OauthProvider; projectId: string }> = (
   };
 
   return (
-    <div className='flex flex-col gap-3 rounded-md border border-border p-4'>
+    <div className='flex flex-col gap-3 rounded-md border border-border bg-card p-4'>
       <div>
         <p className='font-medium'>{provider.label}</p>
-        <p className='text-muted-foreground text-sm'>{provider.grants}</p>
+        <p className='text-muted-foreground text-md'>{provider.grants}</p>
       </div>
       <div className='flex flex-col gap-2'>
         <Label htmlFor={`${provider.slug}-client-id`}>Client ID</Label>

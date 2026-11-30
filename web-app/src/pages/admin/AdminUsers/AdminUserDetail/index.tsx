@@ -1,16 +1,15 @@
 import {
-  Building2,
-  CalendarDays,
-  FolderOpen,
-  Loader2,
-  MailWarning,
-  ShieldCheck,
-  Trash2,
-  User
-} from "lucide-react";
+  BuildingsIcon,
+  CalendarDotsIcon,
+  CircleNotchIcon,
+  EnvelopeIcon,
+  FolderOpenIcon,
+  ShieldCheckIcon,
+  TrashIcon,
+  UserIcon
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { DESIGN_REFERENCE } from "@/components/ui/reference/tokens";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -130,14 +129,14 @@ export default function AdminUserDetail({
       className={embedded ? "space-y-6 p-4" : "mx-auto max-w-7xl space-y-6 p-6 lg:px-10 lg:py-10"}
     >
       <AdminDetailHeader
-        icon={User}
+        icon={UserIcon}
         title={detail.name || detail.email}
         subtitle={
           <>
             <span className='font-mono text-xs'>{detail.email}</span>
             {detail.is_app_admin ? (
               <span className='inline-flex items-center gap-1 text-foreground/80'>
-                <ShieldCheck className='size-3.5' />
+                <ShieldCheckIcon className='size-3.5' />
                 Global admin
               </span>
             ) : null}
@@ -152,7 +151,7 @@ export default function AdminUserDetail({
         actions={
           isDeleted ? (
             <Button size='sm' onClick={handleReactivate} disabled={setStatus.isPending}>
-              {setStatus.isPending ? <Loader2 className='size-3.5 animate-spin' /> : null}
+              {setStatus.isPending ? <CircleNotchIcon className='size-3.5 animate-spin' /> : null}
               Reactivate
             </Button>
           ) : (
@@ -162,7 +161,7 @@ export default function AdminUserDetail({
               className='text-destructive hover:bg-destructive/10 hover:text-destructive'
               onClick={() => setConfirmDeactivate(true)}
             >
-              <Trash2 className='size-3.5' />
+              <TrashIcon className='size-3.5' />
               Deactivate
             </Button>
           )
@@ -175,14 +174,14 @@ export default function AdminUserDetail({
             label: "Organizations",
             value: detail.org_memberships.length.toLocaleString(),
             sub: `${detail.org_memberships.filter((m) => m.role === "owner").length} as owner`,
-            icon: Building2
+            icon: BuildingsIcon
           },
           {
             label: "Workspaces",
             value: detail.workspace_memberships.length.toLocaleString(),
             sub:
               detail.workspace_memberships.length > 0 ? "direct membership" : "via org role only",
-            icon: FolderOpen
+            icon: FolderOpenIcon
           },
           {
             label: "Last login",
@@ -191,7 +190,7 @@ export default function AdminUserDetail({
                 ? `${ageDays(detail.last_login_at)}d`
                 : "—",
             sub: detail.last_login_at ? relativeDays(detail.last_login_at) : "Never signed in",
-            icon: CalendarDays
+            icon: CalendarDotsIcon
           }
         ]}
       />
@@ -216,7 +215,7 @@ export default function AdminUserDetail({
         {detail.org_memberships.length === 0 ? (
           <AdminEmptyState
             size='inline'
-            icon={Building2}
+            icon={BuildingsIcon}
             title='Not a member of any organization'
           />
         ) : (
@@ -225,7 +224,7 @@ export default function AdminUserDetail({
               <AdminLinkedRow
                 key={m.org_id}
                 to={ROUTES.ADMIN.ORG_DETAIL(m.org_id)}
-                icon={Building2}
+                icon={BuildingsIcon}
                 primary={m.org_name}
                 secondary={`/${m.org_slug} · joined ${new Date(m.joined_at).toLocaleDateString()}`}
                 trailing={
@@ -251,7 +250,7 @@ export default function AdminUserDetail({
                       <SelectTrigger className='h-7 w-24 text-xs'>
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className={DESIGN_REFERENCE}>
+                      <SelectContent>
                         <SelectItem value='owner'>Owner</SelectItem>
                         <SelectItem value='admin'>Admin</SelectItem>
                         <SelectItem value='member'>Member</SelectItem>
@@ -264,7 +263,7 @@ export default function AdminUserDetail({
                       onClick={() => setPendingRemoveOrg({ orgId: m.org_id, orgName: m.org_name })}
                       aria-label={`Remove from ${m.org_name}`}
                     >
-                      <Trash2 className='size-3.5' />
+                      <TrashIcon className='size-3.5' />
                     </Button>
                   </div>
                 }
@@ -295,7 +294,7 @@ export default function AdminUserDetail({
               <AdminLinkedRow
                 key={inv.id}
                 to={ROUTES.ADMIN.ORG_DETAIL(inv.org_id)}
-                icon={MailWarning}
+                icon={EnvelopeIcon}
                 primary={inv.org_name}
                 secondary={`/${inv.org_slug} · ${inv.role} · invited ${new Date(
                   inv.created_at
@@ -332,7 +331,7 @@ export default function AdminUserDetail({
                       }
                       aria-label={`Revoke invitation to ${inv.org_name}`}
                     >
-                      <Trash2 className='size-3.5' />
+                      <TrashIcon className='size-3.5' />
                     </Button>
                   </div>
                 }
@@ -355,7 +354,7 @@ export default function AdminUserDetail({
         {detail.workspace_memberships.length === 0 ? (
           <AdminEmptyState
             size='inline'
-            icon={FolderOpen}
+            icon={FolderOpenIcon}
             title='No direct workspace memberships'
             description='Access flows through the organization role only.'
           />
@@ -365,7 +364,7 @@ export default function AdminUserDetail({
               <AdminLinkedRow
                 key={w.workspace_id}
                 to={ROUTES.ADMIN.WORKSPACE_DETAIL(w.workspace_id)}
-                icon={FolderOpen}
+                icon={FolderOpenIcon}
                 primary={w.workspace_name}
                 secondary={`Joined ${new Date(w.joined_at).toLocaleDateString()}`}
                 meta={<AdminStatusPill tone={roleTone(w.role)} label={w.role} />}
@@ -385,7 +384,7 @@ export default function AdminUserDetail({
 
         <section className='space-y-4 border border-border/60 bg-card p-6'>
           <div className='space-y-1'>
-            <h3 className='font-semibold text-sm'>Account status</h3>
+            <h3 className='font-semibold text-md'>Account status</h3>
             <p className='text-muted-foreground text-xs'>
               Deactivated users cannot sign in. Existing org and workspace memberships are preserved
               and re-applied on reactivation.
@@ -403,7 +402,7 @@ export default function AdminUserDetail({
             </div>
             {isDeleted ? (
               <Button size='sm' onClick={handleReactivate} disabled={setStatus.isPending}>
-                {setStatus.isPending ? <Loader2 className='size-3 animate-spin' /> : null}
+                {setStatus.isPending ? <CircleNotchIcon className='size-3 animate-spin' /> : null}
                 Reactivate
               </Button>
             ) : (
@@ -414,7 +413,7 @@ export default function AdminUserDetail({
                 onClick={() => setConfirmDeactivate(true)}
                 disabled={setStatus.isPending}
               >
-                <Trash2 className='size-3' />
+                <TrashIcon className='size-3' />
                 Deactivate
               </Button>
             )}
@@ -426,7 +425,7 @@ export default function AdminUserDetail({
         open={confirmDeactivate}
         onOpenChange={(o) => !o && !setStatus.isPending && setConfirmDeactivate(false)}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Deactivate user?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -454,7 +453,7 @@ export default function AdminUserDetail({
         open={pendingRemoveOrg !== null}
         onOpenChange={(o) => !o && !removeFromOrg.isPending && setPendingRemoveOrg(null)}
       >
-        <AlertDialogContent className={DESIGN_REFERENCE}>
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove from {pendingRemoveOrg?.orgName}?</AlertDialogTitle>
             <AlertDialogDescription>

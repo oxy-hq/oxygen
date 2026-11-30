@@ -32,8 +32,8 @@ export const TimelineLane: React.FC<{
 
   return (
     <div className='flex border-border border-b last:border-b-0'>
-      <div className='flex w-24 shrink-0 items-center gap-1.5 border-border border-r px-2 py-1.5'>
-        <meta.icon className={cn("h-3.5 w-3.5", meta.fg)} />
+      <div className='flex w-28 shrink-0 items-center gap-1.5 border-border border-r px-2 py-1.5'>
+        <meta.icon className={cn("h-3.5 w-3.5 shrink-0", meta.fg)} />
         <span className='font-medium text-xs'>{meta.short}</span>
         <span className='ml-auto text-muted-foreground text-xs tabular-nums'>{runs.length}</span>
       </div>

@@ -229,7 +229,8 @@ describe("Checks panel — the attempt run on production", () => {
       })
     ]);
     answers = { "row-s:staging": changed };
-    const isPrimary = (b: HTMLElement) => b.className.split(/\s+/).includes("bg-primary");
+    // The primary button is the brand fill (`buttonVariants` default), the design system\'s.
+    const isPrimary = (b: HTMLElement) => b.className.split(/\s+/).includes("bg-brand");
     renderPanel({ promotionChecks: { ...GATE, seen_required: true } });
     expect(isPrimary(screen.getByTestId("build-check-mark-seen"))).toBe(true);
     cleanup();

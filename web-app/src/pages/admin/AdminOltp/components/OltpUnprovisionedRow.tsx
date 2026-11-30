@@ -1,4 +1,4 @@
-import { Database, Loader2 } from "lucide-react";
+import { CircleNotchIcon, DatabaseIcon } from "@phosphor-icons/react";
 import { useProvisionOltp } from "@/hooks/api/oltp/useAdminOltp";
 import type { OltpTenantRow } from "@/services/api/oltp";
 
@@ -13,9 +13,9 @@ import type { OltpTenantRow } from "@/services/api/oltp";
  *
  * A plain `<button>`, not `<Button>`: the shared button carries `.t-button`,
  * which sets font-size and weight from CSS variables in an unlayered rule, so a
- * `text-[11px]` utility on the element does not win and the label renders at
+ * `text-2xs` utility on the element does not win and the label renders at
  * 14px/500 — heavier than the org name it belongs to. Several admin call sites
- * pass `text-[11px]` to `<Button>` today and silently get 14px. Micro-actions
+ * pass `text-2xs` to `<Button>` today and silently get 14px. Micro-actions
  * in this surface are plain buttons; `<Button>` stays for the real ones.
  */
 export const OltpUnprovisionedRow = ({ row }: { row: OltpTenantRow }) => {
@@ -37,9 +37,9 @@ export const OltpUnprovisionedRow = ({ row }: { row: OltpTenantRow }) => {
         data-testid={`admin-oltp-provision-${row.org_id}`}
       >
         {provision.isPending ? (
-          <Loader2 className='size-3 animate-spin' />
+          <CircleNotchIcon className='size-3 animate-spin' />
         ) : (
-          <Database className='size-3' />
+          <DatabaseIcon className='size-3' />
         )}
         Provision
       </button>

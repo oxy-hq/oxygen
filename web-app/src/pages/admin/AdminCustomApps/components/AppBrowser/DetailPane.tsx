@@ -1,4 +1,4 @@
-import { AppWindow } from "lucide-react";
+import { AppWindowIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { openAdminPalette } from "@/pages/admin/components/AdminEntitySearch";
@@ -60,7 +60,7 @@ export const DetailPane = ({
     return (
       <AdminEmptyState
         className='m-6'
-        icon={AppWindow}
+        icon={AppWindowIcon}
         title={`No app at ${missingApp}.`}
         description='It may have been deleted, or the slug may have changed.'
         action={

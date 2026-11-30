@@ -1,4 +1,4 @@
-import { Activity, ArrowLeft, Hash } from "lucide-react";
+import { ArrowLeftIcon, HashIcon, PulseIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
 import type { MetricDetailResponse } from "@/services/api/metrics";
@@ -39,14 +39,14 @@ export default function DetailHeader({
   return (
     <div className='flex items-center border-b bg-background/95 px-4 py-1 backdrop-blur supports-[backdrop-filter]:bg-background/60'>
       <Button variant='ghost' size='icon' onClick={onBack} className='mr-1 h-7 w-7 hover:bg-muted'>
-        <ArrowLeft className='h-4 w-4' />
+        <ArrowLeftIcon className='h-4 w-4' />
       </Button>
       <div className='flex flex-1 items-center justify-between'>
         <div className='flex min-h-8 items-center gap-3'>
-          <Hash className='h-4 w-4 text-primary' />
-          <h1 className='font-semibold text-sm'>{metricName}</h1>
+          <HashIcon className='h-4 w-4 text-foreground' />
+          <h1 className='font-semibold text-md'>{metricName}</h1>
           <span className='flex items-center gap-1 text-muted-foreground text-xs'>
-            <Activity className='h-3 w-3' />
+            <PulseIcon className='h-3 w-3' />
             {totalQueries.toLocaleString()} queries
           </span>
         </div>

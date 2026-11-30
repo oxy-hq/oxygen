@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from "lucide-react";
+import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { CopyBlock } from "@/components/CopyBlock";
 import { Button } from "@/components/ui/shadcn/button";
@@ -69,9 +69,9 @@ export function TokenSecretDialog({ minted, verb, onClose }: TokenSecretDialogPr
                   data-testid='api-access-secret-reveal'
                 >
                   {revealed ? (
-                    <EyeOff className='size-3' aria-hidden />
+                    <EyeSlashIcon className='size-3' aria-hidden />
                   ) : (
-                    <Eye className='size-3' aria-hidden />
+                    <EyeIcon className='size-3' aria-hidden />
                   )}
                   {revealed ? "Hide" : "Show"}
                 </Button>

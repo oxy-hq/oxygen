@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { UsersIcon } from "@phosphor-icons/react";
 import { useTeams } from "@/hooks/api/appAccess/useTeams";
 import { useOrgMembers } from "@/hooks/api/organizations/useOrgMembers";
 import useCurrentOrg from "@/stores/useCurrentOrg";
@@ -81,7 +81,7 @@ export default function OwnerField({ form, messageFor }: SectionProps) {
       messageFor={messageFor}
       name='owner'
       label='Owned by'
-      icon={Users}
+      icon={UsersIcon}
       placeholder='Pick a team or a member'
       hint='The team or member notified about the run.'
       groups={groups}

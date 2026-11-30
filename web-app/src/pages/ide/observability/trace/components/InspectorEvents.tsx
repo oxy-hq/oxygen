@@ -30,7 +30,7 @@ export function InspectorEvents({ span }: InspectorEventsProps) {
         );
         return (
           <div key={`${event.name}-${index}`} className='space-y-2'>
-            <div className='font-mono text-muted-foreground text-xs uppercase tracking-wide'>
+            <div className='font-semibold font-mono text-muted-foreground text-xs uppercase tracking-eyebrow'>
               {event.attributes.name || event.name || `event ${index + 1}`}
             </div>
             {attrs.length === 0 ? (

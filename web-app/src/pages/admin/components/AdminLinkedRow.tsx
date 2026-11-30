@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import type { ComponentType, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { card, tile } from "@/components/ui/reference/tokens";
@@ -57,7 +57,7 @@ export const AdminLinkedRow = ({
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <div className='truncate font-medium text-xs leading-tight'>{primary}</div>
         {secondary ? (
-          <div className='truncate font-mono text-[11px] text-muted-foreground'>{secondary}</div>
+          <div className='truncate font-mono text-2xs text-muted-foreground'>{secondary}</div>
         ) : null}
       </div>
       {meta ? (
@@ -67,7 +67,7 @@ export const AdminLinkedRow = ({
       ) : null}
       {trailing ? <div className='shrink-0'>{trailing}</div> : null}
       {to ? (
-        <ChevronRight className='size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground/70' />
+        <CaretRightIcon className='size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground/70' />
       ) : null}
     </div>
   );

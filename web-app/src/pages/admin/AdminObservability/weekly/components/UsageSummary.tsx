@@ -23,7 +23,7 @@ export function UsageSummary({ report }: { report: UsageReport }) {
             {period}
           </p>
         ) : null}
-        <p className='font-medium text-sm' data-testid='admin-usage-report-headline'>
+        <p className='font-medium text-md' data-testid='admin-usage-report-headline'>
           {summary.headline}
         </p>
         <p className='text-muted-foreground text-xs' data-testid='admin-usage-report-comparison'>

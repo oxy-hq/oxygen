@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { apiErrorMessage, apiStatus } from "@/libs/apiError";
 import type { BoundKioskDevice } from "@/types/frontline";
@@ -32,13 +32,13 @@ export default function LeaveKioskConfirm({
       <h2 id='kiosk-leave-title' className='font-medium'>
         Leave kiosk mode on this browser?
       </h2>
-      <p className='text-muted-foreground text-sm'>
+      <p className='text-muted-foreground text-md'>
         {device.device} stops being {device.orgName}&apos;s kiosk: crew can&apos;t sign in here any
         more, and this browser&apos;s login page goes back to asking for an account. The kiosk is
         revoked, not moved — to put a tablet here again, create a new kiosk in Settings → Crew.
       </p>
       {error !== null && error !== undefined && (
-        <p className='text-destructive text-sm' role='alert' data-testid='kiosk-manage-leave-error'>
+        <p className='text-destructive text-md' role='alert' data-testid='kiosk-manage-leave-error'>
           {leaveFailure(error, device)}
         </p>
       )}
@@ -57,7 +57,7 @@ export default function LeaveKioskConfirm({
           disabled={isLeaving}
           data-testid='kiosk-manage-leave-confirm'
         >
-          {isLeaving && <Loader2 className='h-4 w-4 animate-spin' />}
+          {isLeaving && <CircleNotchIcon className='h-4 w-4 animate-spin' />}
           Leave kiosk mode
         </Button>
       </div>

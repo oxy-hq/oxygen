@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import type { KeyboardEvent } from "react";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
 import { cn } from "@/libs/shadcn/utils";
@@ -86,7 +86,7 @@ export const AirhouseFleetRow = ({
         <TableCell className='relative py-1 pl-3 font-medium text-xs'>
           <span className={cn("absolute inset-y-0 left-0 w-0.5", RAIL[severity])} />
           <span className='flex items-center gap-1'>
-            <ChevronRight
+            <CaretRightIcon
               className={cn(
                 "size-3 shrink-0 text-muted-foreground transition-transform",
                 expanded && "rotate-90"

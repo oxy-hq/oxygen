@@ -1,4 +1,4 @@
-import { Moon } from "lucide-react";
+import { MoonIcon } from "@phosphor-icons/react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { Input } from "@/components/ui/shadcn/input";
@@ -26,9 +26,9 @@ export function QuietHoursRow({ global, onChange }: QuietHoursRowProps) {
   return (
     <div className='flex flex-col gap-3 px-4 py-3' data-testid='notifications-quiet'>
       <div className='flex items-center gap-3'>
-        <Moon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
+        <MoonIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden />
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-          <span className='text-sm'>Quiet hours</span>
+          <span className='text-md'>Quiet hours</span>
           {quiet && global.timezone && (
             <span
               className='text-muted-foreground text-xs'
@@ -87,7 +87,7 @@ function QuietHoursEditor({
           className='h-8 w-32'
           data-testid='notifications-quiet-start'
         />
-        <span className='text-muted-foreground text-sm'>to</span>
+        <span className='text-muted-foreground text-md'>to</span>
         <Input
           type='time'
           value={end}
@@ -121,7 +121,7 @@ function QuietHoursEditor({
             key={day.value}
             value={String(day.value)}
             aria-label={day.label}
-            className='data-[state=on]:bg-primary data-[state=on]:text-primary-foreground'
+            className='data-[state=on]:border-link data-[state=on]:text-link'
             data-testid={`notifications-quiet-day-${day.value}`}
           >
             {day.short}
@@ -137,7 +137,7 @@ function QuietHoursEditor({
           }
           data-testid='notifications-quiet-allow'
         />
-        <Label htmlFor={allowId} className='font-normal text-sm'>
+        <Label htmlFor={allowId} className='font-normal text-md'>
           Let time-sensitive through
         </Label>
       </div>

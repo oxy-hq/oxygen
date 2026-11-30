@@ -9,7 +9,7 @@
  * still in flight (see `useAirwayCoverage`).
  */
 
-import { CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwiseIcon, CheckCircleIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import type React from "react";
 import { toast } from "sonner";
 
@@ -18,13 +18,13 @@ import { useAirwayCoverage, useResumeBackfill } from "@/hooks/api/airway/useAirw
 
 /** Status → swatch color + short label. Unknown statuses fall back to pending. */
 const STATUS_STYLE: Record<string, { dot: string; label: string }> = {
-  done: { dot: "bg-green-500", label: "done" },
-  running: { dot: "bg-blue-500 animate-pulse", label: "running" },
-  pending: { dot: "bg-muted-foreground/40", label: "pending" },
-  completed_with_errors: { dot: "bg-amber-500", label: "errors" },
-  failed: { dot: "bg-red-500", label: "failed" },
-  cancelled: { dot: "bg-red-500", label: "cancelled" },
-  timed_out: { dot: "bg-red-500", label: "timed out" }
+  done: { dot: "bg-dot-success", label: "done" },
+  running: { dot: "bg-dot-info animate-pulse", label: "running" },
+  pending: { dot: "bg-status-neutral-series", label: "pending" },
+  completed_with_errors: { dot: "bg-dot-warning", label: "errors" },
+  failed: { dot: "bg-dot-error", label: "failed" },
+  cancelled: { dot: "bg-status-neutral-series", label: "cancelled" },
+  timed_out: { dot: "bg-dot-error", label: "timed out" }
 };
 
 const styleFor = (status: string) => STATUS_STYLE[status] ?? STATUS_STYLE.pending;
@@ -57,13 +57,13 @@ const CoveragePanel: React.FC<{ rangeId: string; pipelineRef: string }> = ({
   };
 
   if (isLoading) {
-    return <div className='p-6 text-muted-foreground text-sm'>Loading coverage…</div>;
+    return <div className='p-6 text-muted-foreground text-md'>Loading coverage…</div>;
   }
   if (error) {
-    return <div className='p-6 text-destructive text-sm'>Failed to load coverage.</div>;
+    return <div className='p-6 text-destructive text-md'>Failed to load coverage.</div>;
   }
   if (!data || data.chunks.length === 0) {
-    return <div className='p-6 text-muted-foreground text-sm'>This range has no chunks.</div>;
+    return <div className='p-6 text-muted-foreground text-md'>This range has no chunks.</div>;
   }
 
   const { summary, chunks } = data;
@@ -72,7 +72,7 @@ const CoveragePanel: React.FC<{ rangeId: string; pipelineRef: string }> = ({
   return (
     <div className='flex flex-col gap-4 p-4'>
       {/* Rollup strip */}
-      <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-sm'>
+      <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-md'>
         <span className='font-medium'>
           {summary.done}/{summary.total} chunks done
         </span>
@@ -82,10 +82,10 @@ const CoveragePanel: React.FC<{ rangeId: string; pipelineRef: string }> = ({
           </span>
         )}
         {hasMissing ? (
-          <span className='text-amber-600'>{summary.missing} period(s) missing</span>
+          <span className='text-status-warning'>{summary.missing} period(s) missing</span>
         ) : (
-          <span className='flex items-center gap-1 text-green-600'>
-            <CheckCircle2 className='h-4 w-4' /> fully covered
+          <span className='flex items-center gap-1 text-status-success'>
+            <CheckCircleIcon className='h-4 w-4' /> fully covered
           </span>
         )}
         <div className='ml-auto'>
@@ -97,9 +97,9 @@ const CoveragePanel: React.FC<{ rangeId: string; pipelineRef: string }> = ({
             aria-label='Resume missing chunks'
           >
             {resumeBackfill.isPending ? (
-              <Loader2 className='h-4 w-4 animate-spin' />
+              <CircleNotchIcon className='h-4 w-4 animate-spin' />
             ) : (
-              <RefreshCw className='h-4 w-4' />
+              <ArrowsClockwiseIcon className='h-4 w-4' />
             )}
             Resume missing
           </Button>

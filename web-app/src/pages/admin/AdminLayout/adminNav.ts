@@ -7,25 +7,25 @@
  * file to get a predicate.
  */
 import {
-  Activity,
-  AppWindow,
-  Building2,
-  Database,
-  FileCheck,
-  Flag,
-  Gauge,
-  Handshake,
-  HeartPulse,
-  Inbox,
-  KeyRound,
-  ScrollText,
-  ShieldCheck,
-  Telescope,
-  Users,
-  Warehouse,
-  Waypoints,
-  Workflow
-} from "lucide-react";
+  AppWindowIcon,
+  BinocularsIcon,
+  BuildingsIcon,
+  DatabaseIcon,
+  FileTextIcon,
+  FlagIcon,
+  FlowArrowIcon,
+  GaugeIcon,
+  GraphIcon,
+  HandshakeIcon,
+  HeartbeatIcon,
+  KeyIcon,
+  PulseIcon,
+  ScrollIcon,
+  ShieldCheckIcon,
+  TrayIcon,
+  UsersIcon,
+  WarehouseIcon
+} from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 import ROUTES from "@/libs/utils/routes";
 import type { PlatformCapability } from "@/types/auth";
@@ -82,21 +82,21 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.WORKSPACE_HEALTH,
     label: "Workspace health",
-    icon: HeartPulse,
+    icon: HeartbeatIcon,
     capability: "operate_platform",
     group: "health"
   },
   {
     to: ROUTES.ADMIN.INTERNAL_JOBS,
     label: "Internal jobs",
-    icon: Activity,
+    icon: PulseIcon,
     capability: "operate_platform",
     group: "health"
   },
   {
     to: ROUTES.ADMIN.COMPILES,
     label: "Compile revisions",
-    icon: FileCheck,
+    icon: FileTextIcon,
     capability: "operate_platform",
     group: "health"
   },
@@ -120,7 +120,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.AIRWAY,
     label: "Airway",
-    icon: Waypoints,
+    icon: GraphIcon,
     capability: "operate_platform",
     group: "health"
   },
@@ -134,35 +134,35 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.TENANTS_OF("orgs"),
     label: "Organizations",
-    icon: Building2,
+    icon: BuildingsIcon,
     capability: "manage_org_settings",
     group: "tenants"
   },
   {
     to: ROUTES.ADMIN.TENANTS_OF("partners"),
     label: "Partners",
-    icon: Handshake,
+    icon: HandshakeIcon,
     capability: "manage_partners",
     group: "tenants"
   },
   {
     to: ROUTES.ADMIN.TENANTS_OF("users"),
     label: "Users",
-    icon: Users,
+    icon: UsersIcon,
     capability: "manage_members",
     group: "tenants"
   },
   {
     to: ROUTES.ADMIN.CUSTOMER_APPS,
     label: "Custom apps",
-    icon: AppWindow,
+    icon: AppWindowIcon,
     capability: "manage_apps",
     group: "tenants"
   },
   {
     to: ROUTES.ADMIN.OLTP,
     label: "OLTP databases",
-    icon: Database,
+    icon: DatabaseIcon,
     // Provisioning creates a billable project, so this matches the route gate
     // (`Action::PlatformOltp` → `operate_platform`) rather than `manage_apps`.
     capability: "operate_platform",
@@ -171,7 +171,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.AIRHOUSE,
     label: "Airhouse warehouses",
-    icon: Warehouse,
+    icon: WarehouseIcon,
     // Same gate as OLTP: both provision a tenant's data plane, and a grant that
     // could create one but not the other would need a story for why.
     capability: "operate_platform",
@@ -183,14 +183,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.DATA_FLOW,
     label: "Data flow",
-    icon: Workflow,
+    icon: FlowArrowIcon,
     capability: "operate_platform",
     group: "tenants"
   },
   {
     to: ROUTES.ADMIN.EXPLORER,
     label: "Explorer",
-    icon: Telescope,
+    icon: BinocularsIcon,
     capability: "view_tenants",
     group: "tenants"
   },
@@ -206,7 +206,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.OBSERVABILITY,
     label: "Observability",
-    icon: Gauge,
+    icon: GaugeIcon,
     capability: "operate_platform",
     group: "cost"
   },
@@ -215,7 +215,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.BILLING_QUEUE,
     label: "Billing queue",
-    icon: Inbox,
+    icon: TrayIcon,
     ownerOnly: true,
     group: "cost"
   },
@@ -229,7 +229,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     // one of the two roles the page administers, so the nav read as a different
     // surface from the one it opened.
     label: "Staff access",
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     capability: "manage_platform_grants",
     group: "access"
   },
@@ -242,21 +242,21 @@ export const ADMIN_NAV: AdminNavItem[] = [
   {
     to: ROUTES.ADMIN.TOKENS,
     label: "Tokens",
-    icon: KeyRound,
+    icon: KeyIcon,
     capability: "manage_apps",
     group: "access"
   },
   {
     to: ROUTES.ADMIN.FEATURE_FLAGS,
     label: "Feature flags",
-    icon: Flag,
+    icon: FlagIcon,
     capability: "operate_platform",
     group: "access"
   },
   {
     to: ROUTES.ADMIN.AUDIT,
     label: "Audit log",
-    icon: ScrollText,
+    icon: ScrollIcon,
     capability: "view_audit",
     group: "access"
   }

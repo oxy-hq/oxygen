@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import {
   SidebarContent,
@@ -68,7 +68,7 @@ const FieldsSelectionPanel = () => {
   return (
     <div className='flex w-72 flex-col overflow-hidden border-r bg-sidebar-background'>
       <SidebarGroupLabel className='flex h-auto min-h-12.5 items-center justify-between rounded-none border-sidebar-border border-b px-2 py-1'>
-        <span className='font-semibold text-sm'>{topicData.name}</span>
+        <span className='font-semibold text-md'>{topicData.name}</span>
       </SidebarGroupLabel>
 
       <SidebarContent className='h-full flex-1 overflow-y-auto'>
@@ -92,9 +92,9 @@ const FieldsSelectionPanel = () => {
                 <SidebarMenuItem key={view.viewName}>
                   <SidebarMenuButton onClick={() => toggleViewExpanded(view.viewName)}>
                     {isExpanded ? (
-                      <ChevronDown className='h-4 w-4' />
+                      <CaretDownIcon className='h-4 w-4' />
                     ) : (
-                      <ChevronRight className='h-4 w-4' />
+                      <CaretRightIcon className='h-4 w-4' />
                     )}
                     <span className='flex items-center gap-1'>
                       {view.viewName}

@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { Switch } from "@/components/ui/shadcn/switch";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
@@ -80,7 +80,7 @@ export function FlagRow({
           className='group flex w-full min-w-0 items-start gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
           data-testid={`admin-feature-flags-expand-${flag.key}`}
         >
-          <ChevronRight
+          <CaretRightIcon
             aria-hidden
             className={cn(
               "mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform duration-(--duration-fast) group-hover:text-foreground motion-reduce:transition-none",

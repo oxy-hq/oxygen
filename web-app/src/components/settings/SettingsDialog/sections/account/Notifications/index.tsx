@@ -7,7 +7,7 @@ import { PauseRow } from "./components/PauseRow";
 import { QuietHoursRow } from "./components/QuietHoursRow";
 import { SourceGroup } from "./components/SourceGroup";
 
-const NOTE = "text-muted-foreground text-sm";
+const NOTE = "text-muted-foreground text-md";
 
 /**
  * Account → Notifications: everything the signed-in person decides about what
@@ -29,7 +29,7 @@ export default function AccountNotifications() {
     schedule = <p className={NOTE}>Couldn't load your notification settings</p>;
   } else {
     schedule = (
-      <div className='divide-y rounded-lg border'>
+      <div className='divide-y rounded-lg border bg-card'>
         <PauseRow
           global={doc.global}
           onChange={(paused_until) => update.mutate({ global: { paused_until } })}

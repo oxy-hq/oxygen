@@ -1,4 +1,4 @@
-import { Plus, Share2, TriangleAlert } from "lucide-react";
+import { PlusIcon, ShareNetworkIcon, WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useShareSecret } from "@/hooks/api/secrets/useSharedSecrets";
 import type { Secret } from "@/types/secret";
@@ -32,8 +32,8 @@ export const AppsMissingSecrets = ({
       className='flex flex-col gap-3 rounded-lg border border-warning/30 bg-warning/5 p-3'
       data-testid='secrets-apps-missing'
     >
-      <h3 className='flex items-center gap-2 font-medium text-sm'>
-        <TriangleAlert className='size-4 text-status-warning-text' />
+      <h3 className='flex items-center gap-2 font-medium text-md'>
+        <WarningIcon className='size-4 text-status-warning-text' />
         {apps.length === 1
           ? "An app is missing secrets"
           : `${apps.length} apps are missing secrets`}
@@ -41,7 +41,7 @@ export const AppsMissingSecrets = ({
       <ul className='flex flex-col gap-2'>
         {apps.map((app) => (
           <li key={app.appId} className='flex flex-col gap-1.5'>
-            <span className='text-sm'>{app.appName}</span>
+            <span className='text-md'>{app.appName}</span>
             <div className='flex flex-wrap gap-1.5'>
               {app.keys.map((key) => {
                 const existing = key.workspaceSecret;
@@ -62,7 +62,7 @@ export const AppsMissingSecrets = ({
                       })
                     }
                   >
-                    <Share2 className='size-3' />
+                    <ShareNetworkIcon className='size-3' />
                     Share {key.key}
                   </Button>
                 ) : (
@@ -75,7 +75,7 @@ export const AppsMissingSecrets = ({
                     data-testid={`secrets-missing-create-${key.key}`}
                     onClick={() => onCreate(key.key, app.appId)}
                   >
-                    <Plus className='size-3' />
+                    <PlusIcon className='size-3' />
                     {key.key}
                     {key.required && <span className='text-status-warning-text'>required</span>}
                   </Button>

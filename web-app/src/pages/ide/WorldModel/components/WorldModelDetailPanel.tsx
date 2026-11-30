@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronRight, X } from "lucide-react";
+import { ArrowLeftIcon, XIcon } from "@phosphor-icons/react";
 import { useWmInstanceDetail } from "@/hooks/api/useWorldModel";
 import { cn } from "@/libs/shadcn/utils";
 import type {
@@ -19,6 +19,7 @@ import {
   SectionSpinner
 } from "../../components/semanticGraph";
 import { measureSymbol, measureSymbolColor } from "../worldModelLayout";
+import { DirectionArrow, DisclosureCaret, NonAdditiveMark, ObservedDot } from "./glyphs";
 import { WorldModelDriverTreeLive } from "./WorldModelDriverTree";
 import { WorldModelInstanceOpportunity } from "./WorldModelInstanceOpportunity";
 import { WorldModelMeasureAnalysis } from "./WorldModelMeasureAnalysis";
@@ -64,10 +65,10 @@ function PanelHeader({
           className='shrink-0 p-0.5 text-muted-foreground transition-colors hover:text-foreground'
           aria-label='Back'
         >
-          <ArrowLeft size={14} />
+          <ArrowLeftIcon size={14} />
         </button>
       )}
-      <span className='min-w-0 flex-1 truncate font-mono text-[10px] text-foreground uppercase tracking-wider'>
+      <span className='font-semibold min-w-0 flex-1 truncate font-mono text-xs text-foreground uppercase tracking-eyebrow'>
         {breadcrumb}
       </span>
       <button
@@ -76,7 +77,7 @@ function PanelHeader({
         className='flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground'
         aria-label='Close'
       >
-        <X size={14} />
+        <XIcon size={14} />
       </button>
     </div>
   );
@@ -117,14 +118,14 @@ function EntityBody({
     <div className='flex flex-col gap-3 p-3'>
       {/* Title */}
       <div className='min-w-0'>
-        <h2 className='truncate font-medium text-[16px] text-foreground'>{entity.label}</h2>
-        <div className='mt-0.5 flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-info uppercase tracking-wider'>
+        <h2 className='truncate font-medium text-base text-foreground'>{entity.label}</h2>
+        <div className='font-semibold mt-0.5 flex min-w-0 items-center gap-1.5 font-mono text-xs text-info uppercase tracking-eyebrow'>
           <span className='shrink-0'>depth {entity.depth}</span>
           <span className='shrink-0 opacity-50'>·</span>
           <span className='truncate'>{entity.view}</span>
         </div>
         {entity.description && (
-          <p className='mt-1.5 break-words text-[11px] text-muted-foreground leading-snug'>
+          <p className='mt-1.5 break-words text-2xs text-muted-foreground leading-snug'>
             {entity.description}
           </p>
         )}
@@ -186,7 +187,7 @@ function EntityBody({
             ))}
           </div>
         ) : (
-          <span className='font-mono text-[10px] text-muted-foreground'>— no dimensions</span>
+          <span className='font-mono text-3xs text-muted-foreground'>— no dimensions</span>
         )}
       </section>
 
@@ -198,7 +199,7 @@ function EntityBody({
           color='violet'
         />
         {entity.own_measures.length === 0 && entity.induced_measures.length === 0 ? (
-          <span className='font-mono text-[10px] text-muted-foreground'>
+          <span className='font-mono text-3xs text-muted-foreground'>
             — no calculated attributes
           </span>
         ) : (
@@ -253,11 +254,11 @@ function pLabel(from: string, to: string) {
 function FanoutWarning() {
   return (
     <div className='flex flex-col gap-1 border border-destructive/40 bg-destructive/5 px-3 py-2'>
-      <div className='flex items-center gap-1.5 font-mono text-[10px] text-destructive uppercase tracking-wider'>
+      <div className='font-semibold flex items-center gap-1.5 font-mono text-xs text-destructive uppercase tracking-eyebrow'>
         <span>⇉</span>
         <span>fan-out promotion</span>
       </div>
-      <p className='text-[11px] text-muted-foreground leading-snug'>
+      <p className='text-2xs text-muted-foreground leading-snug'>
         This promotion is not a function — one fine-grain instance can map to multiple coarse-grain
         instances. Σ_p through a fan-out inflates values: each child is counted once{" "}
         <em>per parent it belongs to</em>, not once globally. Use{" "}
@@ -299,10 +300,10 @@ function PromotionBody({
     <div className='flex flex-col gap-3 p-3'>
       {/* Title */}
       <div className='min-w-0'>
-        <h2 className='truncate font-medium text-[16px] text-foreground'>
+        <h2 className='truncate font-medium text-base text-foreground'>
           {fromId} → {toId}
         </h2>
-        <div className='mt-0.5 font-mono text-[10px] uppercase tracking-wider'>
+        <div className='font-semibold mt-0.5 font-mono text-xs uppercase tracking-eyebrow'>
           <span className={isFunctional ? "text-success" : "text-destructive"}>
             {isFunctional ? "functional" : "fan-out ⇉"}
           </span>
@@ -315,8 +316,9 @@ function PromotionBody({
       {/* Entity navigation */}
       <div className='flex flex-col gap-1'>
         {fromEntity && <EntityLink entity={fromEntity} onSelect={onSelect} />}
-        <div className='flex items-center justify-center py-0.5 font-mono text-[10px] text-muted-foreground'>
-          ↓ promotes to
+        <div className='flex items-center justify-center py-0.5 font-mono text-3xs text-muted-foreground'>
+          <DirectionArrow down className='mr-0.5 text-muted-foreground' />
+          promotes to
         </div>
         {toEntity && <EntityLink entity={toEntity} onSelect={onSelect} />}
       </div>
@@ -415,14 +417,14 @@ function PromotionBody({
               {shownSamples.map((label, i) => (
                 <div
                   key={fiberSample.sample_keys[i] ?? label}
-                  className='flex items-center gap-1.5 border border-border/60 bg-background/40 px-2 py-1 font-mono text-[10px]'
+                  className='flex items-center gap-1.5 border border-border/60 bg-background/40 px-2 py-1 font-mono text-3xs'
                 >
-                  <span className='text-info'>↓</span>
+                  <DirectionArrow down />
                   <span className='text-foreground'>{label}</span>
                 </div>
               ))}
               {remaining > 0 && (
-                <div className='pl-1 font-mono text-[9px] text-muted-foreground'>
+                <div className='pl-1 font-mono text-3xs text-muted-foreground'>
                   + {remaining} more
                 </div>
               )}
@@ -451,24 +453,22 @@ function DimensionBody({
     <div className='flex flex-col gap-3 p-3'>
       <div className='min-w-0'>
         <div className='flex items-baseline gap-2'>
-          <span className='shrink-0 font-mono text-[14px] text-success leading-none'>●</span>
-          <h2 className='truncate font-medium text-[16px] text-foreground'>
+          <ObservedDot className='size-2' />
+          <h2 className='truncate font-medium text-base text-foreground'>
             {dim.label ?? dim.name}
           </h2>
         </div>
-        <p className='mt-0.5 font-mono text-[10px] text-success uppercase tracking-wider'>
+        <p className='font-semibold mt-0.5 font-mono text-xs text-success uppercase tracking-eyebrow'>
           observed · {dim.dim_type}
         </p>
       </div>
 
-      <div className='border border-border bg-background/60 px-2 py-1.5 font-mono text-[11px] text-foreground'>
+      <div className='border border-border bg-background/60 px-2 py-1.5 font-mono text-2xs text-foreground'>
         {dim.name} : {entityId} → {dim.dim_type}
       </div>
 
       {dim.description && (
-        <p className='break-words text-[11px] text-muted-foreground leading-snug'>
-          {dim.description}
-        </p>
+        <p className='break-words text-2xs text-muted-foreground leading-snug'>{dim.description}</p>
       )}
 
       {entity && (
@@ -511,15 +511,15 @@ function MeasureBody({
         <div className='flex items-baseline gap-2'>
           <span
             className={cn(
-              "shrink-0 font-mono text-[16px] leading-none",
+              "shrink-0 font-mono text-base leading-none",
               measureSymbolColor(measureType)
             )}
           >
             {measureSymbol(measureType)}
           </span>
-          <h2 className='truncate font-medium text-[16px] text-foreground'>{measureName}</h2>
+          <h2 className='truncate font-medium text-base text-foreground'>{measureName}</h2>
         </div>
-        <p className='mt-0.5 font-mono text-[10px] text-[color:var(--vis-purple)] uppercase tracking-wider'>
+        <p className='font-semibold mt-0.5 font-mono text-xs text-foreground uppercase tracking-eyebrow'>
           {induced ? "induced · " : ""}
           {measureType} · {additivity.replace("_", "-")}
         </p>
@@ -561,7 +561,7 @@ function MeasureBody({
               </div>
             </div>
             {promotedFrom && (
-              <div className='font-mono text-[10px] text-muted-foreground'>
+              <div className='font-mono text-3xs text-muted-foreground'>
                 declared on <span className='text-foreground'>{promotedFrom}</span>, promoted to{" "}
                 <span className='text-foreground'>{entityId}</span>
               </div>
@@ -603,7 +603,7 @@ function MeasureBody({
       </section>
 
       {measure?.description && (
-        <p className='break-words text-[11px] text-muted-foreground leading-snug'>
+        <p className='break-words text-2xs text-muted-foreground leading-snug'>
           {measure.description}
         </p>
       )}
@@ -646,16 +646,16 @@ function PromotionRow({
     <button
       type='button'
       className={cn(
-        "flex w-full items-center gap-2 border bg-background/40 px-2 py-1 text-left text-[11px] hover:border-info/60",
+        "flex w-full items-center gap-2 border bg-background/40 px-2 py-1 text-left text-2xs hover:border-info/60",
         fanout ? "border-destructive/50" : "border-border"
       )}
       onClick={() => onSelect({ kind: "promotion", from: edge.from, to: edge.to })}
     >
-      <span className='shrink-0 text-info'>{direction === "in" ? "↓" : "↑"}</span>
+      <DirectionArrow down={direction === "in"} />
       <span className='min-w-0 flex-1 truncate text-foreground'>{label}</span>
       <span
         className={cn(
-          "ml-auto shrink-0 font-mono text-[9px]",
+          "ml-auto shrink-0 font-mono text-3xs",
           fanout ? "text-destructive" : "text-muted-foreground"
         )}
       >
@@ -669,12 +669,12 @@ function DimensionRow({ dim, onSelect }: { dim: WorldModelDimension; onSelect: (
   return (
     <button
       type='button'
-      className='flex w-full items-baseline gap-2 border border-border bg-background/40 px-2 py-1 text-left text-[11px] hover:border-success/60'
+      className='flex w-full items-baseline gap-2 border border-border bg-background/40 px-2 py-1 text-left text-2xs hover:border-success/60'
       onClick={onSelect}
     >
-      <span className='shrink-0 font-mono text-[12px] text-success leading-none'>●</span>
+      <ObservedDot />
       <span className='truncate text-foreground'>{dim.label ?? dim.name}</span>
-      <span className='shrink-0 font-mono text-[9px] text-muted-foreground'>: {dim.dim_type}</span>
+      <span className='shrink-0 font-mono text-3xs text-muted-foreground'>: {dim.dim_type}</span>
     </button>
   );
 }
@@ -712,7 +712,7 @@ function MeasureRow({
       type='button'
       className={cn(
         "flex w-full min-w-0 cursor-pointer flex-col bg-background/40 px-2 py-1.5 font-mono text-xs transition-colors hover:border-info/60",
-        induced ? "border border-l-2 border-l-[color:var(--vis-purple)]" : "border border-border",
+        induced ? "border border-l-2 border-l-chart-cat-2" : "border border-border",
         broken && "border-destructive/50"
       )}
       onClick={onSelect}
@@ -721,19 +721,19 @@ function MeasureRow({
       <div className='flex min-w-0 items-baseline gap-1.5'>
         <span
           className={cn(
-            "w-3 shrink-0 text-center font-mono text-[11px] leading-none",
+            "w-3 shrink-0 text-center font-mono text-2xs leading-none",
             measureSymbolColor(measure.measure_type)
           )}
         >
           {measureSymbol(measure.measure_type)}
         </span>
         <span className='truncate text-foreground'>{measure.label ?? measure.name}</span>
-        <span className='shrink-0 font-mono text-[9px] text-muted-foreground'>
+        <span className='shrink-0 font-mono text-3xs text-muted-foreground'>
           : {measure.measure_type}
         </span>
         {broken && (
           <span
-            className='shrink-0 font-mono text-[9px] text-destructive'
+            className='shrink-0 font-mono text-3xs text-destructive'
             title='fan-out promotion in path — Σ_p may double-count'
           >
             ⇉
@@ -741,7 +741,7 @@ function MeasureRow({
         )}
       </div>
       {/* Row 2: formula + promotion chain */}
-      <div className='mt-0.5 truncate pl-4.5 text-[9.5px] text-muted-foreground'>{formula}</div>
+      <div className='mt-0.5 truncate pl-4.5 text-3xs text-muted-foreground'>{formula}</div>
     </button>
   );
 }
@@ -801,12 +801,12 @@ function ComputedMeasureRow({
               data-testid={`wm-panel-measure-zoom-${entityId}-${m.name}`}
               onClick={() => onToggle?.(expanded ? null : m.name)}
             >
-              {expanded ? <ChevronDown className='size-3' /> : <ChevronRight className='size-3' />}
+              <DisclosureCaret open={expanded} />
             </button>
           ) : (
             <span
               className={cn(
-                "shrink-0 font-mono text-[11px] leading-none",
+                "shrink-0 font-mono text-2xs leading-none",
                 measureSymbolColor(m.measure_type)
               )}
             >
@@ -814,27 +814,27 @@ function ComputedMeasureRow({
             </span>
           )}
           <span className='truncate text-foreground'>{m.label ?? m.name}</span>
-          <span className='shrink-0 font-mono text-[9px] text-muted-foreground'>
+          <span className='shrink-0 font-mono text-3xs text-muted-foreground'>
             : {m.measure_type}
           </span>
           {isNonAdditive && (
             <span
-              className='shrink-0 font-mono text-[9px] text-status-warning'
+              className='shrink-0 font-mono text-3xs text-status-warning'
               title='non-additive: cannot be safely re-aggregated'
             >
-              ⚠
+              <NonAdditiveMark />
             </span>
           )}
         </div>
         {m.value === null ? (
           <span className='h-3 w-14 animate-pulse bg-muted' />
         ) : (
-          <span className='shrink-0 font-mono text-[12px] text-info tabular-nums' title={m.value}>
+          <span className='shrink-0 font-mono text-xs text-info tabular-nums' title={m.value}>
             {formatMeasureValue(m.value)}
           </span>
         )}
       </div>
-      <div className='mt-0.5 truncate pl-4 font-mono text-[9.5px] text-muted-foreground'>
+      <div className='mt-0.5 truncate pl-4 font-mono text-3xs text-muted-foreground'>
         {m.value === null ? (
           <span className='inline-block h-2 w-24 animate-pulse bg-muted' />
         ) : (
@@ -905,10 +905,8 @@ function InstanceBody({
     <div className='flex flex-col gap-3 p-3'>
       {/* Title */}
       <div className='min-w-0'>
-        <h2 className='truncate font-medium text-[16px] text-foreground'>
-          {data?.display ?? label}
-        </h2>
-        <p className='mt-0.5 font-mono text-[10px] text-info uppercase tracking-wider'>
+        <h2 className='truncate font-medium text-base text-foreground'>{data?.display ?? label}</h2>
+        <p className='font-semibold mt-0.5 font-mono text-xs text-info uppercase tracking-eyebrow'>
           in {entityId}
         </p>
       </div>
@@ -935,7 +933,7 @@ function InstanceBody({
                   key={attr.name}
                   className='flex items-baseline justify-between border-border/30 border-b px-2 py-1 font-mono text-xs last:border-0'
                 >
-                  <span className='text-[9px] text-muted-foreground uppercase tracking-wider'>
+                  <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
                     {attr.label ?? attr.name}
                   </span>
                   <span className='ml-4 truncate text-right text-foreground tabular-nums'>
@@ -961,12 +959,12 @@ function InstanceBody({
             <div className='flex flex-col gap-2'>
               {data?.promotes_to.map((parent) => (
                 <div key={parent.promotion} className='flex flex-col gap-1'>
-                  <span className='font-mono text-[10px] text-muted-foreground'>
+                  <span className='font-mono text-3xs text-muted-foreground'>
                     {parent.promotion}
                   </span>
                   <button
                     type='button'
-                    className='flex items-center gap-1.5 border border-info/30 bg-background/60 px-2 py-1 text-left font-mono text-[10.5px] transition-colors hover:border-info/70'
+                    className='flex items-center gap-1.5 border border-info/30 bg-background/60 px-2 py-1 text-left font-mono text-2xs transition-colors hover:border-info/70'
                     onClick={() =>
                       onSelect({
                         kind: "instance",
@@ -976,9 +974,9 @@ function InstanceBody({
                       })
                     }
                   >
-                    <span className='text-info'>↑</span>
+                    <DirectionArrow down={false} />
                     <span className='truncate text-foreground'>{parent.display}</span>
-                    <span className='ml-auto shrink-0 font-mono text-[9px] text-muted-foreground'>
+                    <span className='ml-auto shrink-0 font-mono text-3xs text-muted-foreground'>
                       {parent.key}
                     </span>
                   </button>
@@ -1002,7 +1000,7 @@ function InstanceBody({
             <div className='flex flex-col gap-3'>
               {data?.receives_from.map((child) => (
                 <div key={child.promotion} className='flex flex-col gap-1.5'>
-                  <div className='flex items-baseline justify-between font-mono text-[10px]'>
+                  <div className='flex items-baseline justify-between font-mono text-3xs'>
                     <span className='text-muted-foreground'>{child.promotion}</span>
                     <span className='text-muted-foreground'>|fiber|={child.fiber_count}</span>
                   </div>
@@ -1011,7 +1009,7 @@ function InstanceBody({
                       <button
                         key={child.sample_keys[i] ?? display}
                         type='button'
-                        className='flex items-center gap-1 border border-border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] transition-colors hover:border-info/60'
+                        className='flex items-center gap-1 border border-border bg-background/60 px-1.5 py-0.5 font-mono text-3xs transition-colors hover:border-info/60'
                         onClick={() =>
                           onSelect({
                             kind: "instance",
@@ -1021,7 +1019,7 @@ function InstanceBody({
                           })
                         }
                       >
-                        <span className='text-info'>↓</span>
+                        <DirectionArrow down />
                         <span className='text-foreground'>{display}</span>
                       </button>
                     ))}

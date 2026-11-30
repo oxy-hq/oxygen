@@ -78,7 +78,7 @@ export default function SemanticLayerPage() {
             <TabsTrigger value='anomalies' className='gap-1.5'>
               Anomalies
               {newCount > 0 && (
-                <span className='rounded-full bg-destructive px-1.5 py-0.5 font-medium text-[10px] text-destructive-foreground leading-none'>
+                <span className='rounded-full bg-destructive px-1.5 py-0.5 font-medium text-3xs text-destructive-foreground leading-none'>
                   {newCount}
                   {/* A page-derived count is a floor, not a total. */}
                   {countIsFloor && "+"}

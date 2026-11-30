@@ -17,7 +17,7 @@ export const CheckNote = ({
     className='flex flex-col gap-1 rounded-sm bg-muted/40 px-2 py-1.5 text-xs'
     data-testid={testId}
   >
-    <span className='text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
+    <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {note.author === "model" ? (note.model ?? "Model") : "Rule"} · informs
     </span>
     <p className='whitespace-pre-wrap break-words'>{note.text}</p>
@@ -30,14 +30,14 @@ export const CheckNote = ({
               href={ref.href}
               target='_blank'
               rel='noreferrer'
-              className='rounded-sm bg-background px-1 font-mono text-[10px] hover:underline'
+              className='rounded-sm bg-background px-1 font-mono text-3xs hover:underline'
             >
               {ref.label}
             </a>
           ) : (
             <span
               key={`${ref.kind}:${ref.label}`}
-              className='rounded-sm bg-background px-1 font-mono text-[10px]'
+              className='rounded-sm bg-background px-1 font-mono text-3xs'
             >
               {ref.label}
             </span>

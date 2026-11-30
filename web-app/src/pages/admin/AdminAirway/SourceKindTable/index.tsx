@@ -25,7 +25,7 @@ export function SourceKindTable({ kinds }: { kinds: AirwaySourceKindConfig[] }) 
         )}
         data-testid='admin-airway-source-kind-list'
       >
-        <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b px-3 py-1.5 font-medium text-[10px] text-muted-foreground uppercase tracking-wider'>
+        <div className='col-span-full grid grid-cols-subgrid border-border/60 border-b px-3 py-1.5 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
           <span className='pl-[1.125rem]'>Source kind</span>
           <Th info="What airway admits for this kind's resources, on every run. Permissive admits all; Forbid opaque rejects a confirmed opaque vendor contract; Require declared also rejects undeclared ones. A stricter policy halts every pipeline whose resources fail it.">
             Contract policy

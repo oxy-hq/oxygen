@@ -1,4 +1,4 @@
-import { Bot, User } from "lucide-react";
+import { RobotIcon, UserIcon } from "@phosphor-icons/react";
 
 import MessageInfo from "./MessageInfo";
 
@@ -16,8 +16,8 @@ interface MessageHeaderProps {
 const MessageHeader = ({ isHuman, createdAt, tokensUsage }: MessageHeaderProps) => {
   return (
     <div className='mb-2 flex items-center gap-2'>
-      {isHuman ? <User className='h-4 w-4' /> : <Bot className='h-4 w-4' />}
-      <span className='font-medium text-sm'>{isHuman ? "You" : "Agent"}</span>
+      {isHuman ? <UserIcon className='h-4 w-4' /> : <RobotIcon className='h-4 w-4' />}
+      <span className='font-medium text-md'>{isHuman ? "You" : "Agent"}</span>
       <MessageInfo createdAt={createdAt} tokensUsage={tokensUsage} />
     </div>
   );

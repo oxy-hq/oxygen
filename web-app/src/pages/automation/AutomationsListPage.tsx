@@ -7,7 +7,7 @@
  * here yet — that will come in a follow-up if it earns its weight.
  */
 
-import { Workflow as AutomationIcon, ChevronRight } from "lucide-react";
+import { CaretRightIcon, FlowArrowIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import PageHeader from "@/components/PageHeader";
 import ErrorAlert from "@/components/ui/ErrorAlert";
@@ -26,8 +26,8 @@ const AutomationsListPage = () => {
     <div className='flex h-full w-full flex-col' data-testid='automations-list-page'>
       <PageHeader className='items-center border-border border-b-1'>
         <div className='flex w-full items-center gap-2'>
-          <AutomationIcon className='size-4' />
-          <span className='font-medium text-sm'>Automations</span>
+          <FlowArrowIcon className='size-4' />
+          <span className='font-medium text-md'>Automations</span>
         </div>
       </PageHeader>
 
@@ -47,11 +47,11 @@ const AutomationsListPage = () => {
                   to={ROUTES.ORG(orgSlug).WORKSPACE().WORKFLOW(file.path_b64).ROOT}
                   className='flex items-center gap-3 rounded-md border bg-card px-3 py-2 transition-colors hover:bg-muted/50'
                 >
-                  <AutomationIcon className='size-4 text-muted-foreground' />
-                  <span className='flex-1 truncate font-medium text-sm'>
+                  <FlowArrowIcon className='size-4 text-muted-foreground' />
+                  <span className='flex-1 truncate font-medium text-md'>
                     {objectNameFromPath(file.path)}
                   </span>
-                  <ChevronRight className='size-4 text-muted-foreground' />
+                  <CaretRightIcon className='size-4 text-muted-foreground' />
                 </Link>
               </li>
             ))}

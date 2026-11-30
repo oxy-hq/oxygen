@@ -78,7 +78,7 @@ const EditAccessDialog: React.FC<Props> = ({ token, open, onOpenChange }) => {
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className='flex min-w-0 flex-col gap-3 text-sm'>
+        <form onSubmit={handleSubmit} className='flex min-w-0 flex-col gap-3 text-md'>
           <AccessFields
             draft={draft}
             dispatch={dispatch}

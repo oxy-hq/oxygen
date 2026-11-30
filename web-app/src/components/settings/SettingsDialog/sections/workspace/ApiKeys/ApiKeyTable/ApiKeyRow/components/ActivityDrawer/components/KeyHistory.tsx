@@ -1,4 +1,10 @@
-import { Ban, CalendarPlus, KeyRound, type LucideIcon, RefreshCw } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  CalendarPlusIcon,
+  KeyIcon,
+  type Icon as PhosphorIcon,
+  ProhibitIcon
+} from "@phosphor-icons/react";
 import type React from "react";
 import type { TokenNoun } from "@/hooks/api/tokens/extendMessages";
 import { cn } from "@/libs/shadcn/utils";
@@ -7,11 +13,11 @@ import type { ApiKeyActivityEvent } from "@/types/apiKey";
 import { type ExpiryChange, expiryChange, lifecycleLabel } from "../activity";
 import { RelativeTime } from "./RelativeTime";
 
-const ICONS: Record<string, LucideIcon> = {
-  "token.created": KeyRound,
-  "token.extended": CalendarPlus,
-  "token.regenerated": RefreshCw,
-  "token.revoked": Ban
+const ICONS: Record<string, PhosphorIcon> = {
+  "token.created": KeyIcon,
+  "token.extended": CalendarPlusIcon,
+  "token.regenerated": ArrowsClockwiseIcon,
+  "token.revoked": ProhibitIcon
 };
 
 const expiryText = (iso: string | null) => (iso ? TokenExpiry.formatDay(iso) : "no expiry");
@@ -29,7 +35,7 @@ const ExpiryDelta: React.FC<{ change: ExpiryChange }> = ({ change }) => (
 );
 
 const HistoryItem: React.FC<{ event: ApiKeyActivityEvent }> = ({ event }) => {
-  const Icon = ICONS[event.action] ?? KeyRound;
+  const Icon = ICONS[event.action] ?? KeyIcon;
   const change = event.action === "token.extended" ? expiryChange(event) : null;
   const failed = event.outcome !== "success";
   return (
