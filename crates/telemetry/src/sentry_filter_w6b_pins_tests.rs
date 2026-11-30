@@ -2,7 +2,8 @@
 //! context builders, which went down from `oxy-app` into
 //! `oxy-workspace-runtime` in decompose W6b (2026-11-23), and for the
 //! queued-run sequence, which went on down into `agentic_pipeline::queued_run`
-//! in depth E6 (2026-11-29). Beside
+//! in depth E6 (2026-11-29), and into `agentic_ports::queued_run` in depth
+//! agentic-4 B0 (2026-11-30). Beside
 //! `sentry_filter.rs` rather than inside it: that file is over its size
 //! budget, and these tests read only its public API.
 
@@ -48,6 +49,30 @@ fn moved_pairs() -> Vec<(String, String)> {
             format!("agentic_pipeline::queued_run::{sub}"),
         ));
     }
+    // Depth agentic-4 (B0, 2026-11-30) moved the sequence (`attempt`,
+    // `Settled`), admission and the heartbeat on into `agentic-ports`, over
+    // the `ExecutionStamp` port. All three log (`step_aside`'s `info!`, the
+    // interrupted run's `warn!`, the failed beat's `warn!`). Pipeline keeps
+    // `beside_the_pipeline` and the `attempt` wrapper under its old module,
+    // and the stamp's adapter beside them.
+    for sub in ["sequence", "admission", "heartbeat"] {
+        pairs.push((
+            format!("agentic_pipeline::queued_run::{sub}"),
+            format!("agentic_ports::queued_run::{sub}"),
+        ));
+    }
+    pairs.push((
+        "agentic_pipeline::queued_run".to_string(),
+        "agentic_ports::queued_run".to_string(),
+    ));
+    pairs.push((
+        "agentic_pipeline::queued_run".to_string(),
+        "agentic_ports::queued_run::stamp".to_string(),
+    ));
+    pairs.push((
+        "agentic_pipeline::queued_run".to_string(),
+        "agentic_pipeline::queued_run::stamp".to_string(),
+    ));
     pairs
 }
 

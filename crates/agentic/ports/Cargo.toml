@@ -24,6 +24,10 @@ chrono-tz = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# The queued-run sequence: its heartbeat ticker and the settled report's
+# channels (B0).
+tokio = { workspace = true, features = ["sync", "time"] }
+tokio-util = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }

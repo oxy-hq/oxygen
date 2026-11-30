@@ -29,41 +29,33 @@
 //! [`Settled`] report of an attempt that does not start one — is the
 //! `sequence` module (out of `oxy-workspace-runtime`'s `queued_analytics` in
 //! depth E6): the run's pipeline starts at most once.
+//!
+//! Since depth agentic-4 (B0) that sequence, and the queued chat's
+//! vocabulary, are `agentic_ports::queued_run`'s, re-exported here at their
+//! old paths. The stamp the sequence takes a run with is the analytics
+//! domain's, so ports takes it as the `ExecutionStamp` port and
+//! [`AnalyticsExecutionStamp`] is its implementation. [`attempt`] here is
+//! the same sequence with that stamp passed in, under its old signature.
 
-pub mod admission;
-pub mod heartbeat;
 #[path = "react_memory_merge_task.rs"]
 pub mod memory_merge;
 mod sequence;
+mod stamp;
 
-pub use admission::INTERRUPTED_MESSAGE;
-pub use sequence::{Settled, attempt, beside_the_pipeline};
+pub use agentic_ports::queued_run::{
+    CHAT_RUN_KIND, ChatStart, ExecutionStamp, INTERRUPTED_MESSAGE, QueuedAnalyticsRun,
+    RunExecution, Settled, admission, chat_run_spec, heartbeat, recorded_runtime,
+};
+pub use sequence::{attempt, beside_the_pipeline};
+pub use stamp::AnalyticsExecutionStamp;
 use std::sync::Arc;
 
-use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud;
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
-use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::platform::PlatformContext;
-use crate::{PipelineError, ThinkingMode, run_metadata};
-
-/// What [`seed_queued_analytics_run`] writes.
-#[derive(Debug, Clone)]
-pub struct QueuedAnalyticsRun {
-    pub run_id: String,
-    pub workspace_id: Uuid,
-    pub agent_id: String,
-    pub question: String,
-    pub thread_id: Option<Uuid>,
-    pub thinking_mode: ThinkingMode,
-    /// Host keys for the run's `metadata`, merged under the pipeline's own as
-    /// `PipelineBuilder::run_metadata` does — who asked, for instance.
-    pub metadata: Map<String, Value>,
-    /// The entry a driver claims. Its executor starts the pipeline on this run.
-    pub spec: TaskSpec,
-}
+use crate::{PipelineError, run_metadata};
 
 /// Write the run, its analytics extension row and its `queued` Global entry,
 /// atomically. Run row first: the extension row and the queue row both
@@ -244,92 +236,24 @@ pub async fn queue_chat(
     Ok(run.run_id)
 }
 
-/// `TaskSpec::Custom` discriminator of a queued chat run (`/analytics`).
-///
-/// Not the run's `source_type`: a chat run is `analytics`, which is what its
-/// stream, its thread history and a resume key on, and what the placement gate
-/// (`drive_policy_for`) matches.
-pub const CHAT_RUN_KIND: &str = "analytics_chat_run";
-
-/// The spec a queued chat run is enqueued with. The payload is empty: the run
-/// row is the payload ([`ChatStart::from_run`]).
-pub fn chat_run_spec() -> TaskSpec {
-    TaskSpec::Custom {
-        kind: CHAT_RUN_KIND.to_string(),
-        payload: serde_json::json!({}),
+/// The pipeline builder for a queued chat. The caller adds what differs
+/// between the two drives: the request names no run (the insert is the
+/// start's); a driver adds `existing_run`. `ChatStart` is `agentic-ports`'
+/// since depth agentic-4 (B0), so this is a function here rather than its
+/// method.
+pub fn chat_builder(
+    chat: &ChatStart,
+    platform: Arc<dyn PlatformContext>,
+) -> crate::PipelineBuilder {
+    let mut builder = crate::PipelineBuilder::new(platform)
+        .workspace_id(chat.workspace_id)
+        .question(&chat.question)
+        .thinking_mode(chat.thinking_mode)
+        .recorded_runtime(chat.recorded_runtime.clone());
+    if let Some(thread_id) = chat.thread_id {
+        builder = builder.thread(thread_id);
     }
-}
-
-/// What a chat run's pipeline is built from — one definition for the request
-/// that starts one and the driver that claims one, so a queued chat is driven
-/// the way the handler drives it: on its thread (a follow-up sees the earlier
-/// turns), at its thinking mode, and with no human-input provider over the
-/// default, so the agent can still stop to ask its user a question.
-///
-/// Only a plain chat is described here: an auto-accept chat stays with the
-/// request that starts it ([`ChatAdmission`]).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChatStart {
-    pub workspace_id: Uuid,
-    pub agent_id: String,
-    pub question: String,
-    pub thread_id: Option<Uuid>,
-    pub thinking_mode: ThinkingMode,
-    /// The `runtime` the run row records ([`recorded_runtime`]); `None` for a
-    /// chat a request is about to insert.
-    pub recorded_runtime: Option<String>,
-}
-
-/// The `runtime` key a run row's metadata records: `react` when the run's
-/// latest attempt ran react (stamped before any react row is written),
-/// `fsm` when an opted-in agent's attempt ran the FSM, else absent. A driver
-/// that read the row hands it to [`crate::PipelineBuilder::recorded_runtime`],
-/// so a start on a run that never ran react reads nothing more.
-pub fn recorded_runtime(metadata: Option<&serde_json::Value>) -> Option<String> {
-    let runtime = metadata?.get("runtime")?.as_str()?;
-    Some(runtime.to_string())
-}
-
-impl ChatStart {
-    /// The chat a run row describes, as [`seed_queued_analytics_run`] wrote it.
-    pub fn from_run(run: &agentic_runtime::entity::run::Model) -> Result<Self, String> {
-        let metadata = run.metadata.as_ref();
-        let agent_id = metadata
-            .and_then(|m| m.get("agent_id"))
-            .and_then(|v| v.as_str())
-            .filter(|id| !id.is_empty())
-            .ok_or_else(|| "the run names no agent".to_string())?;
-        let thinking_mode = match metadata
-            .and_then(|m| m.get("thinking_mode"))
-            .and_then(|v| v.as_str())
-        {
-            Some("extended_thinking") => ThinkingMode::ExtendedThinking,
-            _ => ThinkingMode::Auto,
-        };
-        Ok(Self {
-            workspace_id: run.workspace_id,
-            agent_id: agent_id.to_string(),
-            question: run.question.clone(),
-            thread_id: run.thread_id,
-            thinking_mode,
-            recorded_runtime: recorded_runtime(metadata),
-        })
-    }
-
-    /// The `PipelineBuilder` for this chat. The caller adds what differs
-    /// between the two drives: the request names no run (the insert is the
-    /// start's); a driver adds `existing_run`.
-    pub fn builder(&self, platform: Arc<dyn PlatformContext>) -> crate::PipelineBuilder {
-        let mut builder = crate::PipelineBuilder::new(platform)
-            .workspace_id(self.workspace_id)
-            .question(&self.question)
-            .thinking_mode(self.thinking_mode)
-            .recorded_runtime(self.recorded_runtime.clone());
-        if let Some(thread_id) = self.thread_id {
-            builder = builder.thread(thread_id);
-        }
-        builder.analytics(&self.agent_id)
-    }
+    builder.analytics(&chat.agent_id)
 }
 
 /// Close `run_id` as `cancelled` if it was put on the Global queue and no
@@ -402,6 +326,7 @@ pub async fn close_if_never_claimed(db: &DatabaseConnection, run_id: &str) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ThinkingMode;
 
     fn run(metadata: serde_json::Value) -> agentic_runtime::entity::run::Model {
         let now = agentic_runtime::crud::now();

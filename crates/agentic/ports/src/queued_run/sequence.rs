@@ -1,0 +1,161 @@
+//! An analytics run started from the queue: what every executor of one shares.
+//!
+//! Two kinds of run are seeded by a request and started by whichever driver
+//! claims them (see `agentic_pipeline::queued_run`): a custom-app ask (`oxy-api-custom-apps`'s
+//! `agent_ask::executor`) and a chat run (`oxy-workspace-runtime`'s
+//! `queued_analytics::chat`). They differ in who the run is for and what its
+//! pipeline is built with. They share the rule that makes a claim safe to hand
+//! on, and that rule lives here (moved down from `oxy-workspace-runtime`'s
+//! `queued_analytics` in depth E6):
+//!
+//! **An analytics run's pipeline starts at most once.** A run keeps no
+//! checkpoint until it suspends, so a second attempt would start it again from
+//! the top: a second copy of every `text_delta` on a stream the client is
+//! reading, a second LLM bill, and every automation the agent delegates to run
+//! twice. So a claimed attempt reads the run ([`admission::admit`]), builds
+//! what it needs, takes the run with one atomic stamp
+//! ([`admission::begin`]), and only then starts the pipeline, with a
+//! heartbeat of its own beside it ([`heartbeat`]). A run that is already
+//! begun, parked at a suspension, cancelled or ended is settled instead —
+//! **resume from a suspension checkpoint, otherwise close as interrupted,
+//! never re-run** — and the settlement is reported through the channels a
+//! running pipeline would use ([`Settled`]), since the coordinator owns the
+//! run's row and its event log. [`attempt`] is that sequence, once.
+//!
+//! Out of `agentic_pipeline::queued_run::sequence` (depth agentic-4, B0),
+//! re-exported there at its old path. The stamp the sequence takes the run
+//! with is the analytics domain's, so it arrives as the [`ExecutionStamp`]
+//! port. `beside_the_pipeline`, which hands a started pipeline to the worker,
+//! stays in pipeline with the pipeline.
+
+use std::future::Future;
+use std::sync::Arc;
+
+use agentic_core::delegation::TaskOutcome;
+use agentic_runtime::entity::run;
+use agentic_runtime::worker::ExecutingTask;
+use sea_orm::DatabaseConnection;
+use serde_json::Value as JsonValue;
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+use super::{ExecutionStamp, admission, heartbeat};
+
+/// One claimed attempt, start to report.
+///
+/// `prepare` turns the admitted run into whatever the pipeline is built from —
+/// the run's identity, re-established — or into this attempt's final report.
+/// `start` gets that and the heartbeat already beating, and must stop the
+/// heartbeat when the pipeline stops (or fails to start).
+///
+/// The stamp is taken between the two: after the context is built, so a
+/// driver that dies while building it leaves a run nothing has started, which
+/// the next attempt may run; immediately before the start, so nothing between
+/// the stamp and the pipeline can fail without being the pipeline's failure.
+pub async fn attempt<P, Prep, PrepFut, Start, StartFut>(
+    db: &DatabaseConnection,
+    stamp: Arc<dyn ExecutionStamp>,
+    run_id: &str,
+    prepare: Prep,
+    start: Start,
+) -> ExecutingTask
+where
+    Prep: FnOnce(run::Model) -> PrepFut,
+    PrepFut: Future<Output = Result<P, Settled>>,
+    Start: FnOnce(P, heartbeat::Beating) -> StartFut,
+    StartFut: Future<Output = ExecutingTask>,
+{
+    let run = match admission::admit(db, stamp.as_ref(), run_id).await {
+        Ok(run) => run,
+        Err(settled) => return settled.into_task(),
+    };
+    let prepared = match prepare(run).await {
+        Ok(prepared) => prepared,
+        Err(settled) => return settled.into_task(),
+    };
+    if let Err(settled) = admission::begin(db, stamp.as_ref(), run_id).await {
+        return settled.into_task();
+    }
+    let beating = heartbeat::spawn(db.clone(), stamp, run_id.to_string(), heartbeat::INTERVAL);
+    start(prepared, beating).await
+}
+
+/// The report of an attempt that does not start the pipeline: at most one
+/// event for the run's log, then one outcome.
+#[derive(Debug)]
+pub struct Settled {
+    pub event: Option<(String, JsonValue)>,
+    pub outcome: TaskOutcome,
+}
+
+impl Settled {
+    /// An outcome and nothing for the log.
+    pub fn only(outcome: TaskOutcome) -> Self {
+        Self {
+            event: None,
+            outcome,
+        }
+    }
+
+    /// The run ends here, failed, without its pipeline having run. A client
+    /// reads the run's event log, so the failure has to be on the log too: an
+    /// `error` event is what ends its stream.
+    pub fn failed(message: String) -> Self {
+        Self {
+            event: Some((
+                "error".to_string(),
+                serde_json::json!({ "message": message, "trace_id": "" }),
+            )),
+            outcome: TaskOutcome::Failed(message),
+        }
+    }
+
+    /// As the task a worker forwards: the event, then the outcome, then both
+    /// channels closed.
+    pub fn into_task(self) -> ExecutingTask {
+        let (event_tx, events) = mpsc::channel(1);
+        let (outcome_tx, outcomes) = mpsc::channel(1);
+        if let Some(event) = self.event {
+            // Capacity one, one send: cannot be full.
+            let _ = event_tx.try_send(event);
+        }
+        let _ = outcome_tx.try_send(self.outcome);
+        ExecutingTask {
+            events,
+            outcomes,
+            cancel: CancellationToken::new(),
+            answers: None,
+        }
+    }
+}
+
+/// A `running` analytics root carrying `metadata`, for tests that read a run
+/// row without a database.
+#[cfg(test)]
+pub(crate) fn run_for_test(metadata: Option<serde_json::Value>) -> run::Model {
+    let now = agentic_runtime::crud::now();
+    run::Model {
+        id: "run-1".into(),
+        question: "how did the stores do?".into(),
+        answer: None,
+        error_message: None,
+        thread_id: Some(uuid::Uuid::new_v4()),
+        source_type: Some("analytics".into()),
+        metadata,
+        parent_run_id: None,
+        schedule_id: None,
+        task_status: Some("running".into()),
+        task_metadata: None,
+        attempt: 0,
+        recovery_requested_at: None,
+        driver_id: None,
+        driver_heartbeat_at: None,
+        cancel_requested_at: None,
+        workspace_id: uuid::Uuid::new_v4(),
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+#[cfg(test)]
+mod tests;

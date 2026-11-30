@@ -325,8 +325,7 @@ impl TaskExecutor for ChatRun {
             .map_err(|e| e.to_string())?
             .ok_or("no run")?;
         let chat = ChatStart::from_run(&run)?;
-        let started = chat
-            .builder(self.host.clone())
+        let started = agentic_pipeline::queued_run::chat_builder(&chat, self.host.clone())
             .existing_run(assignment.run_id.clone())
             .start(&self.db)
             .await

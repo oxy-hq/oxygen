@@ -17,6 +17,8 @@
 //!   suspended run's answer, [`drive_policy`] decides which runs a node
 //!   drives, [`usage`] reads a run's token usage, and [`one_shot`] runs a
 //!   single model call.
+//! - [`queued_run`] (B0): a queued analytics attempt's claim-safe sequence,
+//!   over the required `ExecutionStamp` port, and a queued chat's vocabulary.
 //!
 //! Every item is re-exported by `agentic-pipeline` at its old path.
 
@@ -30,6 +32,7 @@ pub mod function_schedule;
 pub mod one_shot;
 pub mod platform;
 pub mod queued_answer;
+pub mod queued_run;
 pub mod run_metadata;
 pub mod source_types;
 pub mod thinking_mode;

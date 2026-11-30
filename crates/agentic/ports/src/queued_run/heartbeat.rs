@@ -11,7 +11,7 @@
 //! It beats from the stamp until this attempt's pipeline stops. That is a
 //! terminal outcome, or a suspension: a pipeline that suspends reports
 //! `Suspended` and its task ends, dropping the channels the executor's bridge
-//! is waiting on (`StartedPipeline::into_executing_task`'s join handle). If a
+//! is waiting on (`agentic_pipeline::StartedPipeline::into_executing_task`'s join handle). If a
 //! producer ever keeps a sender open past that point, the ticker simply runs
 //! on until the run ends, when the beat itself answers `false`.
 //!
@@ -23,7 +23,12 @@
 //! What it cannot do: tell a *stalled* driver from a dead one. An attempt
 //! whose writes have not landed for [`STALE_AFTER_SECS`] reads as dead, here as
 //! to the queue's reaper. It still never runs twice.
+//!
+//! Out of `agentic_pipeline::queued_run::heartbeat` (depth agentic-4, B0),
+//! re-exported there at its old path; the beat is the [`ExecutionStamp`]
+//! port's.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_core::hub_task::spawn_with_hub;
@@ -33,6 +38,8 @@ use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::{CancellationToken, DropGuard};
 use tracing::Instrument;
+
+use super::ExecutionStamp;
 
 /// How often the executing attempt re-stamps the row: the queue claim's own
 /// cadence (15 s), since both tick in one process over one pool and so stall
@@ -84,7 +91,12 @@ impl Beating {
 /// with the stamp. A refresh that fails is logged and retried on the next
 /// tick, never fatal to the ask — a database blip must not end a run that is
 /// otherwise fine.
-pub(crate) fn spawn(db: DatabaseConnection, run_id: String, every: Duration) -> Beating {
+pub(crate) fn spawn(
+    db: DatabaseConnection,
+    stamp: Arc<dyn ExecutionStamp>,
+    run_id: String,
+    every: Duration,
+) -> Beating {
     let stop = CancellationToken::new();
     let stopped = stop.clone();
     // Carries the claiming task's hub, as every spawn inside the agentic
@@ -101,7 +113,7 @@ pub(crate) fn spawn(db: DatabaseConnection, run_id: String, every: Duration) -> 
                     _ = stopped.cancelled() => break,
                     landed = async {
                         ticks.tick().await;
-                        crate::run_execution::beat_execution(&db, &run_id).await
+                        stamp.beat(&db, &run_id).await
                     } => landed,
                 };
                 match landed {

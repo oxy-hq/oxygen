@@ -94,7 +94,8 @@ impl ChatRunExecutor {
             chat,
             context,
         } = prepared;
-        let builder = chat.builder(Arc::new(context)).existing_run(run_id.clone());
+        let builder = agentic_pipeline::queued_run::chat_builder(&chat, Arc::new(context))
+            .existing_run(run_id.clone());
         // Boxed: the start's future is a large one, and this runs on a driver
         // task's stack beside the claim loop's.
         match Box::pin(builder.start(&self.db)).await {

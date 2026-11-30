@@ -10,20 +10,23 @@
 //! find is somebody else's:
 //!
 //! * a run with a suspension is continued from it by recovery
-//!   (`crate::recovery`, which holds this entry back so a fresh
+//!   (`agentic_pipeline::recovery`, which holds this entry back so a fresh
 //!   recovery never hands it out) — [`ClaimStep::Parked`];
 //! * a run another attempt began and is still executing is that attempt's —
 //!   [`ClaimStep::Live`];
 //! * a run another attempt began and died in has no checkpoint to resume from
 //!   and must not be started again — [`ClaimStep::Interrupted`].
+//!
+//! Out of `agentic_pipeline::queued_run::admission` (depth agentic-4, B0),
+//! re-exported there at its old path; the stamp's reads and writes arrive as
+//! the [`ExecutionStamp`] port.
 
-use crate::run_execution::RunExecution;
 use agentic_core::delegation::TaskOutcome;
 use agentic_runtime::entity::run;
 use chrono::{DateTime, Utc};
 use sea_orm::DatabaseConnection;
 
-use super::{Settled, heartbeat};
+use super::{ExecutionStamp, RunExecution, Settled, heartbeat};
 
 /// The message a run carries when a later attempt found an earlier one had
 /// begun it and died, and declined to run it again. A client's stream ends on
@@ -150,6 +153,7 @@ pub fn step_aside(run_id: &str, reason: String) -> Settled {
 /// rows may be fine and the lookup a blip, and another attempt may be driving.
 async fn read(
     db: &DatabaseConnection,
+    stamp: &dyn ExecutionStamp,
     run_id: &str,
 ) -> Result<(Option<run::Model>, ClaimStep), Settled> {
     let lookup_failed = |what: &str, e: sea_orm::DbErr| {
@@ -158,7 +162,8 @@ async fn read(
     let run = agentic_runtime::crud::get_run(db, run_id)
         .await
         .map_err(|e| lookup_failed("run", e))?;
-    let execution = crate::run_execution::get_run_execution(db, run_id)
+    let execution = stamp
+        .get(db, run_id)
         .await
         .map_err(|e| lookup_failed("execution", e))?;
     let suspended = agentic_runtime::crud::get_suspension(db, run_id)
@@ -172,8 +177,12 @@ async fn read(
 /// May this attempt start the run at all? `Ok` is the run to drive; `Err` is the
 /// attempt's final report. Does not take the run — that is [`begin`], once
 /// there is a pipeline to start.
-pub(crate) async fn admit(db: &DatabaseConnection, run_id: &str) -> Result<run::Model, Settled> {
-    match read(db, run_id).await? {
+pub(crate) async fn admit(
+    db: &DatabaseConnection,
+    stamp: &dyn ExecutionStamp,
+    run_id: &str,
+) -> Result<run::Model, Settled> {
+    match read(db, stamp, run_id).await? {
         (Some(run), ClaimStep::Run) => Ok(run),
         (_, step) => Err(resolve(run_id, step)),
     }
@@ -187,10 +196,14 @@ pub(crate) async fn admit(db: &DatabaseConnection, run_id: &str) -> Result<run::
 /// After the context is built rather than before it, so a driver that dies
 /// while building it leaves a run nothing has started, which the next attempt
 /// may run.
-pub(crate) async fn begin(db: &DatabaseConnection, run_id: &str) -> Result<(), Settled> {
-    match crate::run_execution::begin_execution(db, run_id).await {
+pub(crate) async fn begin(
+    db: &DatabaseConnection,
+    stamp: &dyn ExecutionStamp,
+    run_id: &str,
+) -> Result<(), Settled> {
+    match stamp.begin(db, run_id).await {
         Ok(true) => Ok(()),
-        Ok(false) => Err(refused(db, run_id).await),
+        Ok(false) => Err(refused(db, stamp, run_id).await),
         // The stamp may or may not have landed; the next claimant reads which.
         Err(e) => Err(step_aside(
             run_id,
@@ -202,8 +215,8 @@ pub(crate) async fn begin(db: &DatabaseConnection, run_id: &str) -> Result<(), S
 /// Settle an attempt whose stamp was refused, by the same rule as admission.
 /// The usual reading is [`ClaimStep::Live`] — the attempt that took the run
 /// wrote its heartbeat with the stamp, moments ago.
-async fn refused(db: &DatabaseConnection, run_id: &str) -> Settled {
-    match read(db, run_id).await {
+async fn refused(db: &DatabaseConnection, stamp: &dyn ExecutionStamp, run_id: &str) -> Settled {
+    match read(db, stamp, run_id).await {
         // Reads as runnable although the stamp just said otherwise, which no
         // writer of these rows produces. Not this attempt's to settle either.
         Ok((_, ClaimStep::Run)) => step_aside(
