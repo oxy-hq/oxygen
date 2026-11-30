@@ -1988,18 +1988,6 @@ value = 2144.0
 
 [[entry]]
 path = "crates/agentic/pipeline/src/scheduler.rs"
-qualified = "enqueue_app_function_job"
-metric = "nargs"
-value = 8.0
-
-[[entry]]
-path = "crates/agentic/pipeline/src/scheduler.rs"
-qualified = "enqueue_app_function_job_in"
-metric = "nargs"
-value = 9.0
-
-[[entry]]
-path = "crates/agentic/pipeline/src/scheduler.rs"
 qualified = "fire_schedule"
 metric = "abc"
 value = 45.18849411078001
@@ -2069,6 +2057,18 @@ path = "crates/agentic/pipeline/tests/integration/starting_run_recovery_test.rs"
 qualified = "the_startup_pass_leaves_a_run_that_is_still_starting_alone"
 metric = "abc"
 value = 44.395945760846224
+
+[[entry]]
+path = "crates/agentic/ports/src/app_function_queue.rs"
+qualified = "enqueue_app_function_job"
+metric = "nargs"
+value = 8.0
+
+[[entry]]
+path = "crates/agentic/ports/src/app_function_queue.rs"
+qualified = "enqueue_app_function_job_in"
+metric = "nargs"
+value = 9.0
 
 [[entry]]
 path = "crates/agentic/ports/src/automation_seed.rs"
@@ -2401,7 +2401,7 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/schedules.rs"
+path = "crates/agentic/runtime/src/schedules/mod.rs"
 qualified = "start_preagg_cycle_run"
 metric = "nargs"
 value = 6.0

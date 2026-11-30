@@ -67,6 +67,21 @@ fn moved_modules() -> Vec<(&'static str, &'static str)> {
             "agentic_pipeline::automation_run",
             "agentic_ports::automation_request",
         ),
+        // A2's scheduler half. These log: the workspace-removal cleanup's
+        // `info!`/`warn!` (no target, so the module path is what barrier 2
+        // reads) and the fire bookkeeping's `warn!(target: "scheduler")`.
+        (
+            "agentic_pipeline::scheduler",
+            "agentic_runtime::schedules::crud",
+        ),
+        (
+            "agentic_pipeline::scheduler",
+            "agentic_runtime::schedules::enqueue",
+        ),
+        (
+            "agentic_pipeline::scheduler",
+            "agentic_ports::app_function_queue",
+        ),
     ]);
     moved
 }

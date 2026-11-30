@@ -23,10 +23,9 @@ use agentic_runtime::entity::schedule;
 use agentic_runtime::lifecycle::crud::runs::{
     insert_run_with_schedule, update_run_done, update_run_failed,
 };
-use sea_orm::ActiveValue::Set;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
-    QueryOrder, QuerySelect, Statement, TransactionTrait,
+    QueryOrder, QuerySelect, Statement,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -40,12 +39,26 @@ use crate::platform::PlatformContext;
 // preagg-cycle seed, live in `agentic_runtime::schedules` so
 // `oxy-compile-runtime` reaches them without this facade. Re-exported here so
 // every `agentic_pipeline::scheduler::…` path keeps working.
+use agentic_runtime::schedules::start_preagg_cycle_run;
 pub use agentic_runtime::schedules::{
     HEALTH_SCHEDULE_NAME, PREAGG_SCHEDULE_NAME, ScheduleError, ScheduleInput, create_schedule,
     enqueue_preagg_cycle_for_promote, health_interval_cron, next_after, reconcile_health_schedule,
     reconcile_preagg_schedule, stamp_trigger_metadata,
 };
-use agentic_runtime::schedules::{preagg_schedule_id, start_preagg_cycle_run, validate_input};
+
+// The HTTP layer's CRUD and the daemons' seeds (`agentic_runtime::schedules`)
+// and the custom-app function queue (`agentic_ports::app_function_queue`),
+// since depth agentic-4 (A2). Re-exported here at their old paths.
+pub use agentic_ports::app_function_queue::{
+    enqueue_app_function_job, enqueue_app_function_job_in, enqueue_app_function_task,
+    enqueue_app_function_task_at,
+};
+use agentic_runtime::schedules::start_health_eval_run;
+pub use agentic_runtime::schedules::{
+    cleanup_workspace_schedules, delete_schedule, delete_workspace_schedules, enqueue_health_eval,
+    enqueue_health_eval_run_now, enqueue_preagg_cycle, get_schedule, list_schedules, next_run_for,
+    record_fire_success, set_schedule_last_error, update_schedule,
+};
 
 /// Max `health_eval` rows a single [`tick_health_schedules`] pass will fire.
 /// Bounds the enqueue burst after a long outage: when every workspace's
@@ -56,151 +69,7 @@ use agentic_runtime::schedules::{preagg_schedule_id, start_preagg_cycle_run, val
 /// pass), so it never throttles normal operation.
 const MAX_HEALTH_FIRES_PER_TICK: u64 = 256;
 
-/// Compute the next fire time for a schedule row. Convenience wrapper over
-/// [`next_after`] for the tick, which already holds the row.
-pub fn next_run_for(
-    s: &schedule::Model,
-    after: chrono::DateTime<chrono::Utc>,
-) -> Result<chrono::DateTime<chrono::FixedOffset>, String> {
-    next_after(&s.cron_expr, &s.timezone, after)
-}
-
-// ── CRUD (workspace-scoped) ─────────────────────────────────────────────────
-//
-// All CRUD operations are scoped by `workspace_id` (§12 FU4b): list filters,
-// get/update/delete return `NotFound` on cross-workspace access, create
-// stamps the row. The handler supplies `workspace_id` from the
-// `/{workspace_id}/...` path; clients never set it via the body.
-
-pub async fn list_schedules(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-) -> Result<Vec<schedule::Model>, ScheduleError> {
-    Ok(schedule::Entity::find()
-        .filter(schedule::Column::WorkspaceId.eq(workspace_id))
-        .all(db)
-        .await?)
-}
-
-pub async fn get_schedule(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    id: &str,
-) -> Result<schedule::Model, ScheduleError> {
-    schedule::Entity::find_by_id(id.to_string())
-        .filter(schedule::Column::WorkspaceId.eq(workspace_id))
-        .one(db)
-        .await?
-        .ok_or(ScheduleError::NotFound)
-}
-
-pub async fn update_schedule(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    id: &str,
-    input: ScheduleInput,
-) -> Result<schedule::Model, ScheduleError> {
-    validate_input(&input)?;
-    // Cross-workspace updates surface as NotFound (not Forbidden), so the
-    // existence of a schedule in another workspace is not probeable.
-    let existing = get_schedule(db, workspace_id, id).await?;
-    let cadence_changed =
-        existing.cron_expr != input.cron_expr || existing.timezone != input.timezone;
-    let next = if cadence_changed {
-        next_after(&input.cron_expr, &input.timezone, chrono::Utc::now())
-            .map_err(ScheduleError::Invalid)?
-    } else {
-        existing.next_run_at
-    };
-    let question = if input.target_kind == "agent" {
-        input.question.as_deref().map(|q| q.trim().to_string())
-    } else {
-        None
-    };
-    let model = schedule::ActiveModel {
-        id: Set(existing.id),
-        workspace_id: Set(existing.workspace_id),
-        project_id: Set(existing.project_id),
-        branch_id: Set(existing.branch_id),
-        name: Set(input.name),
-        target_kind: Set(input.target_kind),
-        target_ref: Set(input.target_ref),
-        question: Set(question),
-        variables: Set(input.variables),
-        cron_expr: Set(input.cron_expr),
-        timezone: Set(input.timezone),
-        enabled: Set(input.enabled),
-        next_run_at: Set(next),
-        last_fired_at: Set(existing.last_fired_at),
-        last_run_id: Set(existing.last_run_id),
-        last_error: Set(existing.last_error),
-        // Carry the audit fields across — an edit isn't a reset, and
-        // dropping them would erase visible "you missed N runs" state.
-        missed_runs: Set(existing.missed_runs),
-        last_missed_at: Set(existing.last_missed_at),
-        created_at: Set(existing.created_at),
-        updated_at: Set(agentic_runtime::crud::now()),
-    };
-    Ok(schedule::Entity::update(model).exec(db).await?)
-}
-
-pub async fn delete_schedule(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    id: &str,
-) -> Result<(), ScheduleError> {
-    let res = schedule::Entity::delete_many()
-        .filter(schedule::Column::Id.eq(id.to_string()))
-        .filter(schedule::Column::WorkspaceId.eq(workspace_id))
-        .exec(db)
-        .await?;
-    if res.rows_affected == 0 {
-        return Err(ScheduleError::NotFound);
-    }
-    Ok(())
-}
-
-/// Delete every schedule row belonging to a workspace. Called when a workspace
-/// is deleted: schedules carry a plain `workspace_id` column with no FK, so the
-/// database will not clean them up. An orphaned `health_eval` row in particular
-/// keeps being selected by [`tick_health_schedules`] and enqueues health-eval
-/// tasks for a workspace that no longer exists, piling up in the dead-letter
-/// queue. Returns the number of rows removed.
-pub async fn delete_workspace_schedules(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-) -> Result<u64, ScheduleError> {
-    let res = schedule::Entity::delete_many()
-        .filter(schedule::Column::WorkspaceId.eq(workspace_id))
-        .exec(db)
-        .await?;
-    Ok(res.rows_affected)
-}
-
-/// Best-effort removal of a workspace's schedule rows, to be called *after* the
-/// workspace has been deleted. Schedules carry a plain `workspace_id` with no FK,
-/// so nothing cascades — an orphaned `health_eval` row keeps firing health-eval
-/// tasks for the deleted workspace and piles them up in the dead-letter queue
-/// (`monitor_scan` rows do the same). Shared by every workspace-removal path
-/// (the workspace delete, the admin delete, and org deletion) so they stay in
-/// sync. Logged, never fatal.
-///
-/// Lowered here from `oxy-app`'s `api::workspaces` (2026-11-16): two surfaces
-/// that may not import each other (`oxy-api-workspaces`, `oxy-api-tenancy`)
-/// both delete workspaces, and the scheduler owns the rows.
-pub async fn cleanup_workspace_schedules(db: &DatabaseConnection, workspace_id: uuid::Uuid) {
-    match delete_workspace_schedules(db, workspace_id).await {
-        Ok(n) if n > 0 => {
-            tracing::info!("Removed {} schedule(s) for workspace {}", n, workspace_id)
-        }
-        Ok(_) => {}
-        Err(e) => tracing::warn!(
-            "Failed to delete schedules for workspace {}: {}",
-            workspace_id,
-            e
-        ),
-    }
-}
+// ── Run now ─────────────────────────────────────────────────────────────────
 
 /// Fire a schedule out-of-band, now, without touching `next_run_at` (the
 /// recurring cadence is unaffected). Returns the seeded run id.
@@ -236,180 +105,6 @@ pub async fn run_schedule_now(
             Err(ScheduleError::Invalid(e))
         }
     }
-}
-
-/// Seed + enqueue a one-off background run of a custom-app Oxy Function,
-/// outside any schedule — the "run this function as a job now" path (manual or
-/// API trigger). Mirrors the scheduled `"function"` fire arm but carries no
-/// `schedule_id`. Entity/oxy-free: the host resolves the app + its retry policy
-/// (from the manifest) and passes plain values here. Returns the seeded
-/// `run_id`, which the caller watches over the coordinator SSE like any run.
-#[allow(clippy::too_many_arguments)]
-pub async fn enqueue_app_function_job(
-    db: &DatabaseConnection,
-    app_id: &str,
-    function_name: &str,
-    workspace_id: uuid::Uuid,
-    policy: Option<agentic_core::delegation::TaskPolicy>,
-    trigger: &str,
-    // Optional input params (JSON) handed to the isolate as its request body.
-    // `None` → empty body. Carried on the task so the worker replays it.
-    input: Option<serde_json::Value>,
-    // W3C `traceparent` of the caller's span, when the enqueue happens inside
-    // a traced request (a run-now click). The executor links the worker's run
-    // to it — a *link*, not a parent, because the run is caused by the
-    // request but is not part of its latency. `None` from a cron tick.
-    traceparent: Option<String>,
-) -> Result<String, ScheduleError> {
-    enqueue_app_function_job_in(
-        db,
-        app_id,
-        function_name,
-        workspace_id,
-        policy,
-        trigger,
-        input,
-        traceparent,
-        None,
-    )
-    .await
-}
-
-/// [`enqueue_app_function_job`] for a run in a named app environment
-/// (`app_environments.name`: `staging`, `dev-<handle>`). `None` is production
-/// and writes exactly what the entry point above always wrote.
-///
-/// The name is carried twice. On the task payload
-/// ([`AppFunctionTask::environment`](crate::app_function_task::AppFunctionTask))
-/// it is what the worker runs the function in, and a worker never drops it:
-/// the host refuses a task whose environment it cannot run rather than run it
-/// on production. On the run's metadata
-/// (`agentic_runtime::crud::RUN_ENVIRONMENT_KEY`) it is what the staff run
-/// detail reports while the run is still queued — and what keeps the run out
-/// of the workspace's own run feed and by-id reads, which are the customer's.
-///
-/// Entity/oxy-free like its sibling: the host has already decided that the
-/// caller may run in that environment and that the function is one it runs
-/// there; nothing here checks either.
-#[allow(clippy::too_many_arguments)]
-pub async fn enqueue_app_function_job_in(
-    db: &DatabaseConnection,
-    app_id: &str,
-    function_name: &str,
-    workspace_id: uuid::Uuid,
-    policy: Option<agentic_core::delegation::TaskPolicy>,
-    trigger: &str,
-    input: Option<serde_json::Value>,
-    traceparent: Option<String>,
-    environment: Option<&str>,
-) -> Result<String, ScheduleError> {
-    // Carry the trigger so the executor records the invocation `mode` to match
-    // (`manual` here) — the invocation history then agrees with the run's
-    // stamped `metadata.trigger` — and the input params (if any) so the worker
-    // replays them as the function's request body.
-    let mut task = crate::app_function_task::AppFunctionTask::new(app_id, function_name);
-    task.trigger = Some(trigger.to_string());
-    task.input = input.filter(|v| !v.is_null());
-    task.traceparent = traceparent;
-    task.environment = environment.map(str::to_string);
-    // The run row and its queue row commit together: a run committed alone is
-    // "never started" to a booting server's cleanup, which fails it.
-    let txn = db.begin().await.map_err(ScheduleError::Db)?;
-    let run_id = enqueue_app_function_task(&txn, workspace_id, policy, task).await?;
-    txn.commit().await.map_err(ScheduleError::Db)?;
-    Ok(run_id)
-}
-
-/// Seed a run for `task` and queue it: the body of
-/// [`enqueue_app_function_job_in`], for a host that builds the payload itself
-/// because it sets a field that entry point has no argument for
-/// ([`AppFunctionTask::credential_token_id`](crate::app_function_task::AppFunctionTask)).
-/// The run's metadata is stamped from the task's own `trigger` and
-/// `environment`, so the two never disagree.
-///
-/// Takes any connection, so a caller can queue the run inside its own
-/// transaction (the app events relay queues one per delivery with the rows
-/// that record it).
-pub async fn enqueue_app_function_task(
-    db: &impl ConnectionTrait,
-    workspace_id: uuid::Uuid,
-    policy: Option<agentic_core::delegation::TaskPolicy>,
-    task: crate::app_function_task::AppFunctionTask,
-) -> Result<String, ScheduleError> {
-    seed_app_function_task(db, workspace_id, policy, task, None).await
-}
-
-/// [`enqueue_app_function_task`] for a run not claimable before
-/// `available_at`: a published event's `delaySeconds`.
-pub async fn enqueue_app_function_task_at(
-    db: &impl ConnectionTrait,
-    workspace_id: uuid::Uuid,
-    policy: Option<agentic_core::delegation::TaskPolicy>,
-    task: crate::app_function_task::AppFunctionTask,
-    available_at: sea_orm::prelude::DateTimeWithTimeZone,
-) -> Result<String, ScheduleError> {
-    seed_app_function_task(db, workspace_id, policy, task, Some(available_at)).await
-}
-
-async fn seed_app_function_task(
-    db: &impl ConnectionTrait,
-    workspace_id: uuid::Uuid,
-    policy: Option<agentic_core::delegation::TaskPolicy>,
-    task: crate::app_function_task::AppFunctionTask,
-    available_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
-) -> Result<String, ScheduleError> {
-    let run_id = uuid::Uuid::new_v4().to_string();
-    let mut metadata = serde_json::json!({});
-    stamp_trigger_metadata(&mut metadata, &task.trigger, &None, &None);
-    if let Some(name) = task.environment.as_deref() {
-        metadata[agentic_runtime::crud::RUN_ENVIRONMENT_KEY] =
-            serde_json::Value::String(name.to_string());
-    }
-    agentic_runtime::crud::insert_run(
-        db,
-        &run_id,
-        &format!("fn:{}/{}", task.app_id, task.function_name),
-        None,
-        "app_function",
-        Some(metadata),
-        workspace_id,
-    )
-    .await
-    .map_err(ScheduleError::Db)?;
-    let spec = agentic_core::delegation::TaskSpec::Custom {
-        kind: crate::app_function_task::APP_FUNCTION_KIND.into(),
-        payload: task.to_payload(),
-    };
-    let scope = agentic_runtime::crud::TaskScope::Global;
-    let queued = match available_at {
-        None => {
-            agentic_runtime::crud::enqueue_task(
-                db,
-                &run_id,
-                &run_id,
-                None,
-                &spec,
-                policy.as_ref(),
-                scope,
-            )
-            .await
-        }
-        Some(at) => {
-            agentic_runtime::crud::queue::enqueue_task_at(
-                db,
-                &run_id,
-                &run_id,
-                None,
-                &spec,
-                policy.as_ref(),
-                scope,
-                at,
-            )
-            .await
-        }
-    };
-    queued.map_err(ScheduleError::Db)?;
-    Ok(run_id)
 }
 
 // ── Tick ────────────────────────────────────────────────────────────────────
@@ -858,166 +553,8 @@ async fn cas_advance_next_run(
     .unwrap_or(false)
 }
 
-/// Seed a `TaskScope::Global` run carrying the per-workspace health-eval Custom
-/// task. The fleet's `HealthEvalTaskExecutor` (registered via the host's
-/// `CustomTaskRegistry`) drains it and runs `run_eval_pass_single`.
-///
-/// The root task_id **must** equal the run_id, exactly like every other Global
-/// seed (`start_automation_run` / `start_agent_run` / `start_airway_run` all do
-/// `enqueue_task(db, &run_id, &run_id, …)`). The latency worker's pickup query
-/// (`find_pending_global_runs`) and the run-scoped `DurableTransport::with_router`
-/// both key the root off `task_id = run_id`; a root task with any other id is
-/// invisible to both, so the run sits `running` forever (the original bug here,
-/// where the id was `health_eval:{ws}:{fire_slot}`). Per-fire dedup is already
-/// guaranteed upstream by `cas_advance_next_run`, and each fire mints a fresh
-/// `run_id`, so no deterministic task_id is needed.
-///
-/// The run row is stamped with `schedule_id` (via `insert_run_with_schedule`,
-/// like every other scheduled kind) so the per-job run-history query
-/// (`WHERE schedule_id = $1`) surfaces scheduled fires under the job's "Recent
-/// runs"; a plain `insert_run` leaves `schedule_id` NULL and the fire is
-/// invisible on the job page even though it ran.
-async fn start_health_eval_run(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    schedule_id: Option<&str>,
-    force_smoke: bool,
-    metadata: Option<serde_json::Value>,
-) -> Result<String, String> {
-    use agentic_core::delegation::TaskSpec;
-    use agentic_runtime::crud::{TaskScope, enqueue_task};
-    use agentic_runtime::lifecycle::crud::runs::insert_run;
-
-    let run_id = uuid::Uuid::new_v4().to_string();
-    // The run row and its queue row commit together: a run committed alone is
-    // "never started" to a booting server's cleanup, which fails it.
-    let txn = db.begin().await.map_err(|e| e.to_string())?;
-    // Scheduled fires stamp `schedule_id` so they surface under the job's run
-    // history; an on-demand fire before the workspace's health row exists has no
-    // schedule to attribute to and uses the plain insert.
-    match schedule_id {
-        Some(schedule_id) => insert_run_with_schedule(
-            &txn,
-            &run_id,
-            HEALTH_SCHEDULE_NAME,
-            None,
-            "health_eval_workspace",
-            metadata,
-            schedule_id,
-            workspace_id,
-        )
-        .await
-        .map_err(|e| e.to_string())?,
-        None => insert_run(
-            &txn,
-            &run_id,
-            HEALTH_SCHEDULE_NAME,
-            None,
-            "health_eval_workspace",
-            metadata,
-            workspace_id,
-        )
-        .await
-        .map_err(|e| e.to_string())?,
-    }
-
-    // `force_smoke` rides in the payload rather than a separate task kind: the
-    // work is the same eval pass, and the executor is the only thing that needs
-    // to know the probes were asked for out of cadence. Absent → false, so a task
-    // enqueued by an older instance mid-deploy still deserializes.
-    let spec = TaskSpec::Custom {
-        kind: "health_eval_workspace".into(),
-        payload: serde_json::json!({
-            "workspace_id": workspace_id.to_string(),
-            "force_smoke": force_smoke,
-        }),
-    };
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global)
-        .await
-        .map_err(|e| e.to_string())?;
-    txn.commit().await.map_err(|e| e.to_string())?;
-    Ok(run_id)
-}
-
-/// Enqueue an on-demand (operator-triggered) health eval for one workspace and
-/// return its `run_id` for status polling.
-///
-/// Mirrors the scheduled fire path — seeds a `TaskScope::Global`
-/// `health_eval_workspace` Custom task drained by the worker fleet's
-/// `HealthEvalTaskExecutor` — so the heavy eval (Postgres signals + live Toast
-/// reconciliation) runs off the HTTP handler and survives instance death, rather
-/// than blocking the request inline. Stamps the run with the workspace's health
-/// `schedule_id` when one exists so manual runs surface under the job's run
-/// history alongside scheduled fires; before the workspace's first compile there
-/// is no row to attribute to and the run is inserted unattributed.
-///
-/// `force_smoke` asks the eval to run the workspace's smoke probes even if their
-/// (default 6h) cadence has not elapsed — the admin Health tab's "Run smoke test"
-/// button. It cannot switch the probes *on*: a workspace with
-/// `smoke_test: { enabled: false }` still runs none.
-pub async fn enqueue_health_eval(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    force_smoke: bool,
-) -> Result<String, String> {
-    let schedule_id = schedule::Entity::find()
-        .filter(schedule::Column::TargetKind.eq("health_eval"))
-        .filter(schedule::Column::TargetRef.eq(workspace_id.to_string()))
-        .filter(schedule::Column::WorkspaceId.eq(workspace_id))
-        .one(db)
-        .await
-        .map_err(|e| e.to_string())?
-        .map(|r| r.id);
-    start_health_eval_run(db, workspace_id, schedule_id.as_deref(), force_smoke, None).await
-}
-
-/// "Run now" on a workspace's `health_eval` schedule row: the same queued
-/// `health_eval_workspace` task a scheduled fire enqueues, attributed to that
-/// row and stamped `trigger: manual` so the run history tells the two apart.
-/// It honours the workspace's smoke cadence like any fire of the schedule;
-/// forcing the probes is the Health tab's "Run smoke test"
-/// ([`enqueue_health_eval`] with `force_smoke`).
-pub async fn enqueue_health_eval_run_now(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    schedule_id: &str,
-) -> Result<String, String> {
-    let mut metadata = serde_json::json!({});
-    stamp_trigger_metadata(&mut metadata, &Some("manual".into()), &None, &None);
-    start_health_eval_run(db, workspace_id, Some(schedule_id), false, Some(metadata)).await
-}
-
 /// Max `preagg_cycle` rows a single [`tick_preagg_schedules`] pass will fire.
 const MAX_PREAGG_FIRES_PER_TICK: u64 = 256;
-
-/// Enqueue an on-demand (operator-triggered) preagg cycle for one workspace and
-/// return its `run_id` for status polling — the IDE's "Rebuild" / "Rebuild all"
-/// buttons. Always `force: true`: pressing the button is the operator's answer
-/// to "is it stale", so the cycle rebuilds `target` (or everything, if `target`
-/// is `None`) regardless of what the refresh key says.
-///
-/// Mirrors [`enqueue_health_eval`]'s shape — attributes the run to the
-/// workspace's `preagg_cycle` schedule row when one exists (so a manual click
-/// surfaces under the same run history as a scheduled fire), unattributed
-/// otherwise (before the workspace's first compile, or when pre-aggregation is
-/// disabled entirely, there is no row to attribute to — an operator can still
-/// force one rollup ad hoc).
-pub async fn enqueue_preagg_cycle(
-    db: &DatabaseConnection,
-    workspace_id: uuid::Uuid,
-    target: Option<(String, String)>,
-) -> Result<String, String> {
-    let schedule_id = preagg_schedule_id(db, workspace_id).await?;
-    start_preagg_cycle_run(
-        db,
-        workspace_id,
-        schedule_id.as_deref(),
-        true,
-        target,
-        "manual",
-    )
-    .await
-}
 
 /// Fire due per-workspace `preagg_cycle` schedule rows. Mirrors
 /// [`tick_health_schedules`] exactly: CAS-advances each due row's
@@ -1272,22 +809,6 @@ async fn fire_schedule(
     }
 }
 
-/// Record a successful fire: link the run and clear any prior error, in
-/// one UPDATE. Best-effort — the run is already seeded, so a failure here
-/// doesn't lose work.
-pub async fn record_fire_success(db: &DatabaseConnection, schedule_id: &str, run_id: &str) {
-    if let Err(e) = db
-        .execute_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "UPDATE agentic_schedules SET last_run_id = $1, last_error = NULL WHERE id = $2",
-            [run_id.into(), schedule_id.into()],
-        ))
-        .await
-    {
-        tracing::warn!(target: "scheduler", %schedule_id, error = %e, "record fire success failed");
-    }
-}
-
 // ── Backfill ────────────────────────────────────────────────────────────────
 //
 // Fill in runs for cron slots the operator wants to replay — typically
@@ -1524,26 +1045,6 @@ async fn seed_backfill_occurrence(
         // (`monitor_scan`, `health_eval`, `preagg_cycle`) before it gets here,
         // so what remains really is unrecognised.
         other => Err(format!("unknown target_kind {other:?}")),
-    }
-}
-
-/// Record the most recent fire/seed/cron failure for UI surfacing.
-/// Best-effort observability — never blocks the loop.
-pub async fn set_schedule_last_error(
-    db: &DatabaseConnection,
-    schedule_id: &str,
-    msg: Option<&str>,
-) {
-    let msg: Option<String> = msg.map(str::to_string);
-    if let Err(e) = db
-        .execute_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "UPDATE agentic_schedules SET last_error = $1 WHERE id = $2",
-            [msg.into(), schedule_id.into()],
-        ))
-        .await
-    {
-        tracing::warn!(target: "scheduler", %schedule_id, error = %e, "set last_error failed");
     }
 }
 

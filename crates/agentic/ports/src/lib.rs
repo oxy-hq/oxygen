@@ -12,14 +12,15 @@
 //!   [`platform::RunPlatformResolver`] (A1).
 //! - Run vocabulary (A2): [`thinking_mode`], [`errors`], [`source_types`],
 //!   [`run_metadata`], [`automation_request`], [`app_function_task`].
-//! - Domain-free run behaviour (A2): [`automation_seed`] and
-//!   [`function_schedule`] seed queued runs, [`queued_answer`] queues a
+//! - Domain-free run behaviour (A2): [`automation_seed`],
+//!   [`function_schedule`] and [`app_function_queue`] seed queued runs, [`queued_answer`] queues a
 //!   suspended run's answer, [`drive_policy`] decides which runs a node
 //!   drives, [`usage`] reads a run's token usage, and [`one_shot`] runs a
 //!   single model call.
 //!
 //! Every item is re-exported by `agentic-pipeline` at its old path.
 
+pub mod app_function_queue;
 pub mod app_function_task;
 pub mod automation_request;
 pub mod automation_seed;

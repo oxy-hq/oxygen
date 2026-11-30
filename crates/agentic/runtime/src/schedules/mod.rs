@@ -5,9 +5,23 @@
 //! here at its old path, so `oxy-compile-runtime` can reconcile a workspace's
 //! `health_eval` / `preagg_cycle` rows and nudge a promote's cycle without
 //! depending on the facade (crate-tiers stage C). Everything here needs only
-//! this crate's schedule entity, cron engine and run/queue CRUD. The tick, the
-//! CRUD that the HTTP layer drives, and the seeds that start workflow, airway
-//! and agent runs stay in the pipeline.
+//! this crate's schedule entity, cron engine and run/queue CRUD.
+//!
+//! Since depth agentic-4 (A2) the HTTP layer's CRUD (`crud`) and the
+//! health-eval and preagg-cycle seeds (`enqueue`) are here too, re-exported
+//! at `agentic_pipeline::scheduler`. The ticks and the seeds that start
+//! workflow, airway and agent runs stay in the pipeline.
+
+mod crud;
+mod enqueue;
+
+pub use crud::{
+    cleanup_workspace_schedules, delete_schedule, delete_workspace_schedules, get_schedule,
+    list_schedules, next_run_for, record_fire_success, set_schedule_last_error, update_schedule,
+};
+pub use enqueue::{
+    enqueue_health_eval, enqueue_health_eval_run_now, enqueue_preagg_cycle, start_health_eval_run,
+};
 
 use sea_orm::ActiveValue::Set;
 use sea_orm::{
