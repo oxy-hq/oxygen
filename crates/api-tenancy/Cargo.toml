@@ -19,9 +19,9 @@ oxy-custom-apps = { workspace = true }  # publish_authz (consent_enabled), the c
 oxy-server-authz = { workspace = true } # partner_authz, partner_allows, assume_liveness, enforce_for
 oxy-billing = { workspace = true }      # billing_service (seat sync after a member joins or leaves)
 oxy-compile-runtime = { workspace = true } # enqueue_import_compile (GitHub import)
-oxy-workspace-runtime = { workspace = true } # WorkspacePath, WorkspaceManagerReadOnly, workspace_middleware
+oxy-workspace-runtime = { workspace = true } # WorkspacePath, workspace_middleware
 oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access checks)
-oxy = { workspace = true }
+oxy = { workspace = true }              # incl. adapters::workspace::extract::WorkspaceManagerReadOnly
 oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 oxy-project = { workspace = true }

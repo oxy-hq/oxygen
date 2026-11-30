@@ -1,6 +1,11 @@
 use super::*;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+// The extractors moved to `oxy` in depth G4b; their resolution tests stay here,
+// beside the middleware that publishes the extensions they read.
+use oxy::adapters::workspace::extract::{WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy};
+use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy::config::{ReadOnly, WorkingCopy};
 
 /// A stale label is a conflict with the workspace's state; a value that is not
 /// a label at all is still a bad request. (Moved from
@@ -18,48 +23,6 @@ fn only_a_well_formed_label_is_a_conflict() {
             "{value:?}"
         );
     }
-}
-
-/// The boundary-miss 503 has to speak the protocol the frontend listens on.
-///
-/// `shouldRetryWorkspaceQuery` keys the 24-retry spinner off
-/// `x-oxy-unavailable: workspace-materializing`. This response carried only
-/// `x-oxy-needs-recompile`, which nothing in the frontend reads, so it took
-/// the three-retry path and surfaced as a generic load failure — for a
-/// workspace whose compile had already been enqueued.
-#[test]
-fn the_boundary_miss_503_asks_the_frontend_to_wait() {
-    let workspace_id = Uuid::new_v4();
-    let response = WorkspaceManagerMissing {
-        needs_recompile: Some(workspace_id),
-    }
-    .into_response();
-
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(
-        response.headers().get("x-oxy-unavailable").unwrap(),
-        "workspace-materializing"
-    );
-    assert_eq!(response.headers().get("retry-after").unwrap(), "5");
-    assert_eq!(
-        response.headers().get("x-oxy-needs-recompile").unwrap(),
-        &workspace_id.to_string()
-    );
-}
-
-/// The other flavour is not transient — the workspace path or config.yml is
-/// unreachable and retrying changes nothing. Asking for a spinner there
-/// would hide a real fault behind two minutes of polling.
-#[test]
-fn the_unreachable_workspace_503_does_not_ask_the_frontend_to_wait() {
-    let response = WorkspaceManagerMissing {
-        needs_recompile: None,
-    }
-    .into_response();
-
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert!(response.headers().get("x-oxy-unavailable").is_none());
-    assert!(response.headers().get("retry-after").is_none());
 }
 
 /// EVERY middleware that publishes a workspace manager must publish BOTH
@@ -236,39 +199,6 @@ fn access_error_assume_required_advertises_org_to_assume() {
         org_id.to_string(),
         "header must name the org to assume, not the workspace"
     );
-}
-
-/// Generic 503 — no header, no workspace_id in the body — so legacy
-/// behavior is preserved when the workspace genuinely has no path.
-#[test]
-fn rejection_not_available_has_no_recompile_header() {
-    let response = WorkspaceManagerMissing {
-        needs_recompile: None,
-    }
-    .into_response();
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert!(
-        response.headers().get("x-oxy-needs-recompile").is_none(),
-        "legacy NotAvailable must not carry the recompile header"
-    );
-}
-
-/// Serve-mode short-circuit carries the `X-Oxy-Needs-Recompile`
-/// header keyed by workspace_id so the FE can route the toast and
-/// reload-after-compile UX accordingly.
-#[test]
-fn rejection_needs_recompile_carries_workspace_header() {
-    let workspace_id = Uuid::new_v4();
-    let response = WorkspaceManagerMissing {
-        needs_recompile: Some(workspace_id),
-    }
-    .into_response();
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    let header = response
-        .headers()
-        .get("x-oxy-needs-recompile")
-        .expect("NeedsRecompile rejection must set the header");
-    assert_eq!(header.to_str().unwrap(), workspace_id.to_string());
 }
 
 /// Collapse whitespace, and close the gap after an opening paren, so an

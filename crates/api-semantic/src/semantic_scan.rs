@@ -14,7 +14,7 @@ use axum::http::StatusCode;
 use serde::Serialize;
 use std::path::Path;
 
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 
 /// One view or topic: its name (the file stem) and workspace-relative path,
 /// which is what `/semantic/view/{b64}` and `/semantic/topic/{b64}` take.

@@ -15,7 +15,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 
 #[derive(Debug, Deserialize)]
 pub struct ListPipelinesQuery {

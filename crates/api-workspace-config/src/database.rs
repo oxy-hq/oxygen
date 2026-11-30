@@ -3,6 +3,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, sse::Sse},
 };
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::config::ResolveWorkspaceFile;
 use oxy::config::model::SemanticModels;
 use oxy::semantic::SemanticManager;
@@ -13,7 +14,7 @@ use oxy::semantic::inspector::{
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy_workspace_runtime::request::workspace_context::{WorkspaceManagerReadOnly, WorkspacePath};
+use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::mpsc;

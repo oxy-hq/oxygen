@@ -8,10 +8,10 @@
 //!   (2026-11-21).
 
 use axum::{extract::Path, http::StatusCode, response::Json};
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::config::model::IntegrationType;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
 use serde::Serialize;
 use tracing::{error, instrument};
 use uuid::Uuid;

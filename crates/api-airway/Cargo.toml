@@ -12,12 +12,13 @@ edition.workspace = true
 
 [dependencies]
 # No oxy-app in the shipped graph (decompose R1, 2026-11-23): the guards come
-# from oxy-server-authz, the workspace extractor from oxy-workspace-runtime, and
+# from oxy-server-authz, the workspace extractor from oxy, and
 # the AdminSection seam and pod roles from oxy-app-core. Its route-role test
 # moved up to oxy-server (decompose TR), so not even a dev-dependency remains.
 oxy-app-core = { workspace = true }  # AppState (the router state type), seams::AdminSection, pods::role_manifest
 oxy-server-authz = { workspace = true }  # Action, role_guards, staff::{scope, org_filter}, workspace_role
-oxy-workspace-runtime = { workspace = true }  # request::workspace_context::WorkspaceManagerReadOnly
+# adapters::workspace::extract::WorkspaceManagerReadOnly (it left
+# oxy-workspace-runtime in depth G4b, the crate's only use of that dependency).
 oxy = { workspace = true }
 oxy-shared = { workspace = true }
 # Report validation runs the real airway source over the bytes, and the upload

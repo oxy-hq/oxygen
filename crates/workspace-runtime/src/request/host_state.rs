@@ -15,9 +15,9 @@ use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::ReadOnly;
 use oxy_compile::CompileHost;
 
-use super::workspace_context::{WorkspaceManagerMissing, WorkspaceManagerReadOnly};
 use crate::project_ctx::OxyProjectContext;
 use crate::runtime_host::RuntimeHost;
+use oxy::adapters::workspace::extract::{WorkspaceManagerMissing, WorkspaceManagerReadOnly};
 
 /// What [`super::workspace_context::workspace_middleware`] is mounted with
 /// (`from_fn_with_state`): the request state below, the runtime's own host

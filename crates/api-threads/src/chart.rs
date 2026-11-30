@@ -1,6 +1,6 @@
 use axum::extract::{self, Path};
 use axum::http::StatusCode;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_workspace_runtime::runtime_artifact;
 use uuid::Uuid;
 

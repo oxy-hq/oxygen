@@ -5,11 +5,11 @@
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::config::test_config::TestFileConfig;
 use oxy::config::{ArtifactError, ConfigManager, DiskSlot, EvalTest, EvalTests};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
 use serde::Serialize;
 use uuid::Uuid;

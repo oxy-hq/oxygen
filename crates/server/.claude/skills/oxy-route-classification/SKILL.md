@@ -27,7 +27,7 @@ Oxy runs as a split fleet (see `internal-docs/multi-instance-fleet.md`):
 
 **A route states its role where it is mounted.** `RoleRouter` (`crates/app-core/src/pods/role_router.rs`) has no plain `.route()`: every mount goes through `route_ide` or `route_fleet`, and the declaration it records is what `role_manifest::classify` reads at runtime. `enforce_role` then reverse-proxies an `IdeOnly` request that lands on a serve replica.
 
-The two doors take differently-typed handlers, and that is the real guard. `WorkspaceManagerWorkingCopy` resolves only from `IdeState`, so a handler that asks for a working copy produces a `MethodRouter<IdeState>` and **will not compile** through `route_fleet`:
+The two doors take differently-typed handlers, and that is the real guard. `WorkspaceManagerWorkingCopy` (`crates/core/src/adapters/workspace/extract.rs`, `oxy::adapters::workspace::extract`; moved from `oxy-workspace-runtime`'s `request/workspace_context.rs` in depth G4b) resolves only from `IdeState`, so a handler that asks for a working copy produces a `MethodRouter<IdeState>` and **will not compile** through `route_fleet`:
 
 ```
 error[E0308]: expected `MethodRouter<FleetState>`, found `MethodRouter<IdeState>`

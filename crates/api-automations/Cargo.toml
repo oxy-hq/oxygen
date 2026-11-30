@@ -14,8 +14,9 @@ edition.workspace = true
 # No oxy-app: everything comes from the crates below it (R1, 2026-11-23).
 oxy-server-authz = { workspace = true }  # the `WorkspaceAdmin` guard
 # The `WorkspaceManagerReadOnly` extractor (the automation listing reads the
-# compile boundary through it), and the tests' `OxyProjectContext`.
-oxy-workspace-runtime = { workspace = true }
+# compile boundary through it): `oxy`'s since depth G4b, so oxy-workspace-runtime
+# is a dev-dependency now (the tests' `OxyProjectContext`).
+oxy = { workspace = true }
 oxy-app-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
@@ -58,7 +59,7 @@ migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
-oxy = { workspace = true }               # the run-now test's PlatformContext workspace
+oxy-workspace-runtime = { workspace = true }  # the tests' `OxyProjectContext` and `RuntimeHost`
 entity = { workspace = true }
 async-trait = { workspace = true }
 url = { workspace = true }

@@ -9469,7 +9469,6 @@ dependencies = [
  "oxy-server-authz",
  "oxy-shared",
  "oxy-test-utils",
- "oxy-workspace-runtime",
  "sea-orm",
  "serde",
  "serde_json",

@@ -12,131 +12,13 @@ use entity::workspace_members::WorkspaceRole;
 use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::effective_workspace_path;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{ReadOnly, WorkingCopy};
 use oxy::service::secret_manager::SecretManagerService;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use oxy_shared::fleet_role::IdeRouterState;
+use oxy_shared::fleet_role::NeedsRecompileMarker;
 use sea_orm::EntityTrait;
 use std::future::Future;
 use uuid::Uuid;
-
-#[derive(Clone)]
-pub struct WorkspaceManagerWorkingCopy(pub WorkspaceManager<WorkingCopy>);
-
-/// The same workspace manager with the filesystem capability dropped.
-///
-/// A handler that only reads data the compile boundary carries takes this
-/// instead, and the compiler then refuses `workspace_path()`, `resolve_state_dir()`
-/// and the workspace-file walks. The point is not that the value differs — it is
-/// the same manager — but that the handler's signature now states what it needs,
-/// and a later edit that reaches for the disk fails to build instead of failing
-/// on three pods out of four.
-///
-/// It reads its own extension rather than downgrading the `WorkingCopy` one, so that a
-/// pod which stops publishing `WorkspaceManager<WorkingCopy>` keeps serving every handler
-/// that never needed a disk.
-pub struct WorkspaceManagerReadOnly(pub WorkspaceManager<ReadOnly>);
-
-impl<S> FromRequestParts<S> for WorkspaceManagerReadOnly
-where
-    S: Send + Sync,
-{
-    type Rejection = WorkspaceManagerMissing;
-
-    fn from_request_parts(
-        parts: &mut Parts,
-        _state: &S,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        let result = parts
-            .extensions
-            .get::<WorkspaceManager<ReadOnly>>()
-            .cloned()
-            .map(WorkspaceManagerReadOnly)
-            .ok_or_else(|| WorkspaceManagerMissing {
-                needs_recompile: parts
-                    .extensions
-                    .get::<NeedsRecompileMarker>()
-                    .map(|m| m.workspace_id),
-            });
-
-        async move { result }
-    }
-}
-
-/// Why the workspace manager wasn't attached to this request. The two
-/// flavors carry different operator + UX semantics:
-///
-/// - `NotAvailable`: the workspace path / config.yml is unreachable. The
-///   user needs to fix their setup or the operator needs to debug a real
-///   FS problem.
-/// - `NeedsRecompile`: a serve replica refused to fall through to the
-///   workspace FS (which it doesn't have) because the compile boundary
-///   couldn't produce a usable config. The middleware has already
-///   lazy-enqueued a Compile TaskSpec; the FE should retry shortly.
-///   Triggered by either an absent / stale revision, or a compile-blob
-///   deserialise failure (e.g. workspace `5ce5c011` with a schema-
-///   drifted `DuckDBOptions`). Response carries the
-///   `X-Oxy-Needs-Recompile` header so the FE can distinguish this from
-///   a generic 503.
-pub struct WorkspaceManagerMissing {
-    pub needs_recompile: Option<Uuid>,
-}
-
-impl IntoResponse for WorkspaceManagerMissing {
-    fn into_response(self) -> Response {
-        match self.needs_recompile {
-            Some(workspace_id) => {
-                let mut response = (
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    axum::Json(serde_json::json!({
-                        "error": "Workspace has no current compiled revision on this replica. A compile has been enqueued; please retry shortly.",
-                        "workspace_id": workspace_id,
-                        "needs_recompile": true,
-                    })),
-                )
-                    .into_response();
-                // Correlation only — the workspace_id, for an interceptor and
-                // for the logs. Nothing in the frontend branches on it.
-                if let Ok(value) = axum::http::HeaderValue::from_str(&workspace_id.to_string()) {
-                    response
-                        .headers_mut()
-                        .insert("x-oxy-needs-recompile", value);
-                }
-                // What the frontend actually branches on. `shouldRetryWorkspaceQuery`
-                // gives a materialising workspace 24 retries at `Retry-After`
-                // (~2 minutes) behind a spinner, and everything else three.
-                // Without these two headers this 503 took the three-retry path
-                // and surfaced as a generic load failure — for a workspace whose
-                // compile had already been enqueued one line above and would have
-                // landed well inside the long leash.
-                //
-                // Same state as `workspaces::handlers`' producer from the caller's
-                // side: the workspace's data is not ready on this instance yet,
-                // and waiting is the correct response. That the ide is missing a
-                // working copy and a replica is missing a revision is a difference
-                // the frontend has no use for.
-                response.headers_mut().insert(
-                    oxy_shared::fleet_role::HEADER_UNAVAILABLE,
-                    axum::http::HeaderValue::from_static("workspace-materializing"),
-                );
-                response.headers_mut().insert(
-                    axum::http::header::RETRY_AFTER,
-                    axum::http::HeaderValue::from_static("5"),
-                );
-                response
-            }
-            None => (
-                StatusCode::SERVICE_UNAVAILABLE,
-                axum::Json(serde_json::json!({
-                    "error": "Workspace configuration is not available. Check that the workspace path is accessible and config.yml is valid."
-                })),
-            )
-                .into_response(),
-        }
-    }
-}
 
 /// Why a workspace request was refused, in a shape the caller can act on.
 ///
@@ -204,41 +86,6 @@ impl IntoResponse for WorkspaceAccessError {
                 response
             }
         }
-    }
-}
-
-/// Marker inserted by the workspace middleware when a serve replica
-/// refuses to fall through to FS. The `WorkspaceManagerWorkingCopy`
-/// promotes it to a structured rejection so handlers don't have to
-/// know about role-aware short-circuiting.
-#[derive(Clone)]
-struct NeedsRecompileMarker {
-    workspace_id: Uuid,
-}
-
-impl<S: IdeRouterState + Send + Sync> FromRequestParts<S> for WorkspaceManagerWorkingCopy {
-    type Rejection = WorkspaceManagerMissing;
-
-    fn from_request_parts(
-        parts: &mut Parts,
-        _state: &S,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        let result = parts
-            .extensions
-            .get::<WorkspaceManager<WorkingCopy>>()
-            .cloned()
-            .map(WorkspaceManagerWorkingCopy)
-            .ok_or_else(|| {
-                // A serve replica that short-circuited the FS fallback left
-                // this marker behind; promote it to a structured rejection.
-                let needs_recompile = parts
-                    .extensions
-                    .get::<NeedsRecompileMarker>()
-                    .map(|m| m.workspace_id);
-                WorkspaceManagerMissing { needs_recompile }
-            });
-
-        async move { result }
     }
 }
 

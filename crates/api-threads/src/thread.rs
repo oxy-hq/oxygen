@@ -6,13 +6,13 @@ use entity::logs;
 use entity::prelude::Logs;
 use entity::prelude::Threads;
 use entity::threads;
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::service::task_manager::TASK_MANAGER;
 use oxy::{
     database::client::establish_connection,
     exec_types::{ReferenceKind, event::SandboxInfo},
 };
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
 use oxy_workspace_runtime::request::workspace_extractor::WorkspaceExtractor;
 use sea_orm::ExprTrait;
 use sea_orm::{

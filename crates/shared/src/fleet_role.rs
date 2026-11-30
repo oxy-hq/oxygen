@@ -28,13 +28,26 @@ use std::sync::OnceLock;
 /// The router state of routes that run only on a pod with a working copy.
 ///
 /// `oxy_app_core::pods::IdeState` implements it and `FleetState` does not, so an
-/// extractor that reaches for the working copy (`oxy_workspace_runtime`'s
+/// extractor that reaches for the working copy (`oxy::adapters::workspace::extract`'s
 /// `WorkspaceManagerWorkingCopy`) is implemented for `S: IdeRouterState` and a
 /// handler that asks for one cannot be mounted on a fleet route: the router does
 /// not compile. A marker trait rather than a generic `IdeState<S>` wrapper,
 /// because the wrapper would make `oxy-app-core`'s `FromRef` impls for its
 /// wrapped state foreign on both sides (the orphan rule).
 pub trait IdeRouterState {}
+
+/// Marker inserted by the workspace middleware when a serve replica
+/// refuses to fall through to FS. The workspace-manager extractors
+/// (`oxy::adapters::workspace::extract`) promote it to a structured rejection
+/// so handlers don't have to know about role-aware short-circuiting.
+///
+/// Kernel vocabulary since depth G4b (wave G): `oxy-workspace-runtime`'s
+/// middleware inserts it and `oxy`'s extractors read it, so it lives below
+/// both. It was a private type of the middleware's module before.
+#[derive(Clone)]
+pub struct NeedsRecompileMarker {
+    pub workspace_id: uuid::Uuid,
+}
 
 /// Which workspace capability is unavailable, for the one case the status code
 /// cannot express on its own. Exactly one value is emitted:

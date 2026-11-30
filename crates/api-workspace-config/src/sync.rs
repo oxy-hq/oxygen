@@ -34,11 +34,11 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::semantic::render::{RenderedFile, is_syncable, render_databases};
 use oxy::service::sync::SyncFilter;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use oxy_shared::errors::OxyError;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceManagerReadOnly;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

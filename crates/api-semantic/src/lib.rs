@@ -62,9 +62,9 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 // The workspace-context extractors the handler modules take, imported once
 // here so each module names them as `crate::…`.
+use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_workspace_runtime::request::workspace_context::{
-    ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly,
-    WorkspacePath,
+    ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspacePath,
 };
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`, where

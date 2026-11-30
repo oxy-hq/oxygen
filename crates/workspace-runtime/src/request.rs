@@ -6,7 +6,9 @@
 //!
 //! * [`workspace_context`] — the workspace middleware: it authorizes the
 //!   caller, pins the revision the request reads, and builds the
-//!   `OxyProjectContext` the handler is handed.
+//!   `OxyProjectContext` the handler is handed. The workspace-manager
+//!   extractors it feeds (`WorkspaceManagerReadOnly`/`WorkingCopy`/`Missing`)
+//!   moved to `oxy::adapters::workspace::extract` in depth G4b.
 //! * [`workspace_extractor`] — the workspace row it leaves behind, as a handler
 //!   takes it.
 //! * [`factory_access`] — the Factory's route lists and the gate the
