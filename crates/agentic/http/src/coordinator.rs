@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use agentic_pipeline::WorkflowWorkspaceContext;
-use agentic_pipeline::platform::PlatformContext;
+use agentic_pipeline::platform::{PlatformContext, workspace_of};
 use agentic_pipeline::retry::{RetryError, retry_run as pipeline_retry_run};
 use agentic_pipeline::usage::{LlmUsageReport, usage_report_for_run, usage_reports_for_runs};
 use axum::{
@@ -758,7 +758,7 @@ pub async fn retry_run(
     Extension(state): Extension<Arc<AgenticState>>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
 ) -> Response {
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = platform.clone();
+    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
     match pipeline_retry_run(&state.db, workspace_id, workspace.as_ref(), &run_id).await {
         Ok(new_run_id) => Json(RetryRunResponse { run_id: new_run_id }).into_response(),
         Err(RetryError::NotFound) => (StatusCode::NOT_FOUND, "run not found").into_response(),

@@ -15,43 +15,17 @@
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
-
 use super::PlatformContext;
 
 /// What an automation's `airway` step does inside a preview run, and the
 /// preview a platform is driving: `agentic-runtime`'s since depth E6,
 /// re-exported here at their old path.
-pub use agentic_runtime::preview_scope::{AirwayStepMode, PreviewScope};
+pub use agentic_ports::platform::{AirwayStepMode, PreviewScope};
 
-/// Picks the platform a root run is driven with.
-#[async_trait]
-pub trait RunPlatformResolver: Send + Sync {
-    /// `Ok(base)` for an ordinary run, a preview platform for a preview-owned
-    /// one. `Err` means "could not tell": the root is **not driven this tick**,
-    /// so a transient lookup failure can never drive a preview run as
-    /// production.
-    async fn platform_for(
-        &self,
-        root: &agentic_runtime::entity::run::Model,
-        base: Arc<dyn PlatformContext>,
-    ) -> Result<Arc<dyn PlatformContext>, String>;
-}
-
-/// Every root runs on the base platform. For tests, the CLI, and any host with
-/// no previews.
-pub struct IdentityResolver;
-
-#[async_trait]
-impl RunPlatformResolver for IdentityResolver {
-    async fn platform_for(
-        &self,
-        _root: &agentic_runtime::entity::run::Model,
-        base: Arc<dyn PlatformContext>,
-    ) -> Result<Arc<dyn PlatformContext>, String> {
-        Ok(base)
-    }
-}
+/// Picks the platform a root run is driven with, and the resolver for hosts
+/// with no previews: `agentic-ports`' since depth agentic-4 (A1), re-exported
+/// here at their old path.
+pub use agentic_ports::platform::{IdentityResolver, RunPlatformResolver};
 
 /// The platform `root` is driven with, or `None` when the resolver could not
 /// say — logged here so each recovery loop skips the root the same way.
@@ -114,7 +88,7 @@ pub fn automation_subrun_runner(
         );
         return None;
     }
-    let workspace: Arc<dyn agentic_automation::WorkspaceContext> = platform.clone();
+    let workspace = super::workspace_of(platform);
     let runner = agentic_automation::OxyAutomationRunner::new(workspace)
         .with_automation_files(automation_files);
     Some(Arc::new(runner))

@@ -183,18 +183,25 @@ impl agentic_pipeline::platform::ProjectContext for PreviewOf {
 }
 
 #[async_trait::async_trait]
-impl agentic_automation::WorkspaceContext for PreviewOf {
-    fn workspace_path(&self) -> Option<&std::path::Path> {
-        None
-    }
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        vec![]
-    }
+impl agentic_pipeline::platform::ConnectorProvider for PreviewOf {
     async fn get_connector(
         &self,
         name: &str,
     ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
         Err(format!("no connector {name}"))
+    }
+}
+
+impl agentic_pipeline::platform::SemanticWorkspace for PreviewOf {
+    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+        vec![]
+    }
+}
+
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::WorkspaceHost for PreviewOf {
+    fn workspace_path(&self) -> Option<&std::path::Path> {
+        None
     }
     async fn get_integration(
         &self,

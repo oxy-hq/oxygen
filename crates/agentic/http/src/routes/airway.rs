@@ -59,7 +59,7 @@ use agentic_pipeline::backfill::{
     load_range_coverage,
 };
 use agentic_pipeline::backfill_task::{BackfillRangeTask, enqueue_backfill_range};
-use agentic_pipeline::platform::PlatformContext;
+use agentic_pipeline::platform::{PlatformContext, workspace_of};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
@@ -174,8 +174,8 @@ async fn start_and_drive(
     request: StartAirwayRequest,
     started_by: uuid::Uuid,
 ) -> Response {
-    // `PlatformContext: WorkflowWorkspaceContext`, so this coercion is free —
-    // `start_airway_run` only needs the workspace surface. `workspace_id`
+    // `start_airway_run` only needs the workspace surface, which
+    // `workspace_of` views the handle as (its three workspace pieces). `workspace_id`
     // routes the row back to its workspace, which is what lets an
     // out-of-process driver rebuild the right `PlatformContext` for the run;
     // with the direct-drive gone it is the only thing that does.
@@ -183,7 +183,7 @@ async fn start_and_drive(
     // Read before the move rather than cloning the Arc: the clone was only
     // there because `spawn_airway_run_drive` consumed `platform`.
     let workspace_id = platform.workspace_id();
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = platform;
+    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
     // `submit_airway_run` is `start_airway_run` at `TaskScope::Global`, plus
     // the one thing only an interactive submit does: ask for a compile when the
     // promoted revision does not serve the ref.

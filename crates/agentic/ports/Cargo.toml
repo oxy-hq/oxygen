@@ -1,0 +1,28 @@
+[package]
+name = "agentic-ports"
+description = "The agentic platform handle and the ports callers name, below the agentic-pipeline composition"
+version.workspace = true
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+# Exactly agentic-analytics' internal dependencies, and on purpose: this crate
+# is never higher than the domains agentic-pipeline sits on, so pipeline's
+# dependency on it lengthens no chain (depth agentic-4, A1).
+[dependencies]
+agentic-connector = { workspace = true }      # ProjectConnectors, ConnectorProvider
+agentic-core = { workspace = true }           # react::Engine
+agentic-llm = { workspace = true }            # ModelResolver, ResolvedModelInfo, providers
+agentic-runtime = { workspace = true }        # ProjectHost, WorkspaceHost, run vocabulary
+agentic-semantic = { workspace = true }       # MetricWorkspace, SemanticWorkspace
+oxy-airlayer-compat = { workspace = true }    # MetricTreeRunner, anomaly_store
+oxy-shared = { workspace = true }
+async-trait = { workspace = true }
+chrono-tz = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

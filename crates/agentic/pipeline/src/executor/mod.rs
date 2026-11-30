@@ -995,7 +995,7 @@ impl PipelineTaskExecutor {
         // `airway_request`, which asks for a compile when the promoted
         // revision does not serve the ref.
         let yaml = match crate::airway_request::load_pipeline_yaml_for_request(
-            self.platform.as_ref(),
+            &self.workspace(),
             pipeline_ref,
         )
         .await
@@ -2250,19 +2250,26 @@ mod tests {
         }
     }
 
-    #[async_trait]
-    impl agentic_automation::WorkspaceContext for OneSecretPlatform {
-        fn workspace_path(&self) -> Option<&std::path::Path> {
-            None
-        }
-        fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-            vec![]
-        }
+    #[async_trait::async_trait]
+    impl crate::platform::ConnectorProvider for OneSecretPlatform {
         async fn get_connector(
             &self,
             _name: &str,
         ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
             Err("unused".into())
+        }
+    }
+
+    impl crate::platform::SemanticWorkspace for OneSecretPlatform {
+        fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+            vec![]
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl crate::platform::WorkspaceHost for OneSecretPlatform {
+        fn workspace_path(&self) -> Option<&std::path::Path> {
+            None
         }
         async fn get_integration(
             &self,

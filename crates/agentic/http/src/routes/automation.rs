@@ -37,7 +37,7 @@ use agentic_pipeline::automation_run::{
     AutomationRunError, StartAutomationRequest, get_automation_snapshot, list_automation_runs,
     spawn_automation_run_drive, start_automation_run_as,
 };
-use agentic_pipeline::platform::PlatformContext;
+use agentic_pipeline::platform::{PlatformContext, workspace_of};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
@@ -378,7 +378,7 @@ pub async fn cancel_automation_run(
 pub async fn list_automation_files(
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
 ) -> Response {
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = platform.clone();
+    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
     let paths = match workspace.list_automation_files().await {
         Ok(p) => p,
         Err(e) => {
@@ -453,7 +453,7 @@ pub async fn get_automation_file(
         Err(_) => return (StatusCode::BAD_REQUEST, "path_b64 not utf-8").into_response(),
     };
 
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = platform.clone();
+    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
     match workspace.resolve_automation_yaml(&path).await {
         Ok(content) => Json(AutomationFileContent { path, content }).into_response(),
         // Present and unparseable. Permanent, and the caller's to fix — so

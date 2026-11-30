@@ -127,7 +127,8 @@ async fn run_off_task(platform: Arc<dyn PlatformContext>, yaml: &str) -> String 
     let config: agentic_automation::AutomationConfig =
         serde_yaml::from_str(yaml).expect("the procedure parses");
     tokio::spawn(async move {
-        let workspace: Arc<dyn agentic_automation::WorkspaceContext> = platform;
+        let workspace: Arc<dyn agentic_automation::WorkspaceContext> =
+            agentic_pipeline::platform::workspace_of(&platform);
         agentic_pipeline::automation_run::run_inline_automation(workspace.as_ref(), config, None)
             .await
             .map_or_else(|e| e.to_string(), |_| "ok".to_string())

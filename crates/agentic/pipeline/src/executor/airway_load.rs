@@ -44,7 +44,12 @@ pub(super) async fn load_pipeline_yaml_at_current_revision(
     platform: &Arc<dyn PlatformContext>,
     pipeline_ref: &str,
 ) -> Result<LoadedPipeline, PipelineRefError> {
-    let first = match load_pipeline_yaml(platform.as_ref(), pipeline_ref).await {
+    let first = match load_pipeline_yaml(
+        &crate::platform::PlatformAsWorkspace(platform.as_ref()),
+        pipeline_ref,
+    )
+    .await
+    {
         Ok(yaml) => {
             return Ok(LoadedPipeline {
                 yaml,
@@ -62,7 +67,11 @@ pub(super) async fn load_pipeline_yaml_at_current_revision(
         "airway: pinned revision does not serve the pipeline; retrying once at the \
          workspace's current promoted revision"
     );
-    let yaml = load_pipeline_yaml(fresh.as_ref(), pipeline_ref).await?;
+    let yaml = load_pipeline_yaml(
+        &crate::platform::PlatformAsWorkspace(fresh.as_ref()),
+        pipeline_ref,
+    )
+    .await?;
     Ok(LoadedPipeline {
         yaml,
         refreshed: Some(fresh),
@@ -125,18 +134,25 @@ mod tests {
     }
 
     #[async_trait::async_trait]
-    impl agentic_automation::WorkspaceContext for Pinned {
-        fn workspace_path(&self) -> Option<&Path> {
-            None
-        }
-        fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-            vec![]
-        }
+    impl crate::platform::ConnectorProvider for Pinned {
         async fn get_connector(
             &self,
             name: &str,
         ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
             Err(format!("no connector {name}"))
+        }
+    }
+
+    impl crate::platform::SemanticWorkspace for Pinned {
+        fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+            vec![]
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl crate::platform::WorkspaceHost for Pinned {
+        fn workspace_path(&self) -> Option<&Path> {
+            None
         }
         async fn get_integration(
             &self,

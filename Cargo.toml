@@ -77,6 +77,7 @@ members = [
   "crates/agentic/connector",
   "crates/agentic/http",
   "crates/agentic/pipeline",
+  "crates/agentic/ports",
   "crates/agentic/runtime",
   "crates/agentic/semantic",
   "crates/agentic/automation",
@@ -114,6 +115,7 @@ agentic-core = { path = "crates/agentic/core" }
 agentic-http = { path = "crates/agentic/http" }
 agentic-llm = { path = "crates/agentic/llm" }
 agentic-pipeline = { path = "crates/agentic/pipeline" }
+agentic-ports = { path = "crates/agentic/ports" }
 agentic-runtime = { path = "crates/agentic/runtime" }
 agentic-semantic = { path = "crates/agentic/semantic" }
 agentic-automation = { path = "crates/agentic/automation" }

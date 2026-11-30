@@ -73,19 +73,26 @@ impl crate::platform::ProjectContext for PreviewAirwayPlatform {
     }
 }
 
-#[async_trait]
-impl agentic_automation::WorkspaceContext for PreviewAirwayPlatform {
-    fn workspace_path(&self) -> Option<&std::path::Path> {
-        None
-    }
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        vec![]
-    }
+#[async_trait::async_trait]
+impl crate::platform::ConnectorProvider for PreviewAirwayPlatform {
     async fn get_connector(
         &self,
         _name: &str,
     ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
         Err("unused".into())
+    }
+}
+
+impl crate::platform::SemanticWorkspace for PreviewAirwayPlatform {
+    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+        vec![]
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::platform::WorkspaceHost for PreviewAirwayPlatform {
+    fn workspace_path(&self) -> Option<&std::path::Path> {
+        None
     }
     async fn get_integration(
         &self,

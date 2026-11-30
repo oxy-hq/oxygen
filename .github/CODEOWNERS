@@ -398,6 +398,7 @@ evals/                                             @hotay @luong-komorebi
 crates/agentic/runtime/                            @hotay @luong-komorebi
 crates/agentic/core/                               @hotay @luong-komorebi
 crates/agentic/pipeline/                           @hotay @luong-komorebi
+crates/agentic/ports/                              @hotay @luong-komorebi
 crates/agentic/http/                               @hotay @luong-komorebi
 internal-docs/worker-fleet.md                      @hotay @luong-komorebi
 internal-docs/adr-postgres-as-worker-queue.md      @hotay @luong-komorebi

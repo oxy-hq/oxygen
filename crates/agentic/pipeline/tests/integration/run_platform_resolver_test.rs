@@ -42,19 +42,26 @@ impl agentic_pipeline::platform::ProjectContext for Marked {
     }
 }
 
-#[async_trait]
-impl agentic_automation::WorkspaceContext for Marked {
-    fn workspace_path(&self) -> Option<&std::path::Path> {
-        None
-    }
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        vec![]
-    }
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::ConnectorProvider for Marked {
     async fn get_connector(
         &self,
         name: &str,
     ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
         Err(format!("marked: {name}"))
+    }
+}
+
+impl agentic_pipeline::platform::SemanticWorkspace for Marked {
+    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+        vec![]
+    }
+}
+
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::WorkspaceHost for Marked {
+    fn workspace_path(&self) -> Option<&std::path::Path> {
+        None
     }
     async fn get_integration(
         &self,

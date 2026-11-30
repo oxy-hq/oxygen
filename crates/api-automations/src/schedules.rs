@@ -30,7 +30,7 @@ use uuid::Uuid;
 
 use agentic_pipeline::WorkflowWorkspaceContext;
 use agentic_pipeline::function_schedule::FunctionScheduleRef;
-use agentic_pipeline::platform::PlatformContext;
+use agentic_pipeline::platform::{PlatformContext, workspace_of};
 use agentic_pipeline::scheduler::{
     BackfillRequest, BackfillResult, ScheduleError, ScheduleInput, backfill_schedule,
     create_schedule, delete_schedule, get_schedule, list_schedules, record_fire_success,
@@ -319,7 +319,7 @@ pub async fn run_now(
             }
         }
     } else {
-        let workspace: Arc<dyn WorkflowWorkspaceContext> = platform.clone();
+        let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
         match run_schedule_now(&state.db, workspace_id, workspace.as_ref(), &id).await {
             Ok(run_id) => Json(RunNowResponse { run_id }).into_response(),
             Err(e) => map_err(e),
@@ -356,7 +356,7 @@ pub async fn backfill(
     if let Err(e) = tenant_schedule(&state.db, workspace_id, &id).await {
         return map_err(e);
     }
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = platform.clone();
+    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
     match backfill_schedule(&state.db, workspace_id, workspace.as_ref(), &id, body).await {
         Ok(result) => Json(BackfillResponse::from(result)).into_response(),
         Err(e) => map_err(e),

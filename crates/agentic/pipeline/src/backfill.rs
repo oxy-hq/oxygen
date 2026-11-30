@@ -38,7 +38,7 @@ use crate::airway_run::{
     AirwayRunError, StartAirwayRequest, spawn_airway_run_drive, start_airway_run,
 };
 use crate::platform::PlatformContext;
-use crate::{AIRWAY_SOURCE_TYPE, TaskScope, WorkflowWorkspaceContext, airway_event_handler};
+use crate::{AIRWAY_SOURCE_TYPE, TaskScope, airway_event_handler};
 
 /// Granularity of a backfill chunk. Pick the coarsest that keeps a single chunk
 /// a tractable unit of work + a useful resume/coverage granularity — month is a
@@ -503,7 +503,7 @@ async fn run_airway_window(
                 backfill_from: Some(backfill_from),
                 backfill_to: Some(backfill_to),
             };
-            let workspace: Arc<dyn WorkflowWorkspaceContext> = platform.clone();
+            let workspace = crate::platform::workspace_of(&platform);
             let workspace_id = platform.workspace_id();
             let rid = start_airway_run(
                 db,

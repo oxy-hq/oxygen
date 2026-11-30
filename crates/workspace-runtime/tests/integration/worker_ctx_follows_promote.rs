@@ -184,9 +184,12 @@ async fn a_held_context_re_resolves_to_the_promoted_revision() {
         .at_current_promoted_revision()
         .await
         .expect("a held driver context must re-resolve after a promote");
-    load_pipeline_yaml(fresh.as_ref(), PIPELINE)
-        .await
-        .unwrap_or_else(|e| panic!("the re-resolved context must serve R2 ({r2}): {e}"));
+    load_pipeline_yaml(
+        &agentic_pipeline::platform::PlatformAsWorkspace(fresh.as_ref()),
+        PIPELINE,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("the re-resolved context must serve R2 ({r2}): {e}"));
     assert_eq!(fresh.compiled_revision(), Some(r2));
     assert!(
         fresh.at_current_promoted_revision().await.is_none(),

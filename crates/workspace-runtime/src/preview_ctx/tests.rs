@@ -449,7 +449,7 @@ fn every_trait_method_is_overridden() {
         "WorkspaceContext and its three pieces differ"
     );
     let mut whole = fn_names(&block_after(
-        &read_crate_file("../agentic/pipeline/src/platform/mod.rs"),
+        &read_crate_file("../agentic/ports/src/platform/project_context.rs"),
         "pub trait ProjectContext",
     ));
     assert!(whole.len() >= 26, "ProjectContext scan: {whole:?}");

@@ -65,6 +65,17 @@ pub(super) fn check_launch_name(mode: LaunchMode, name: &str) -> Result<(), Stri
     }
 }
 
+/// The view the airway and automation reads take (depth agentic-4, A1), here
+/// so `executor/mod.rs` keeps its size and its main block its method count.
+impl PipelineTaskExecutor {
+    /// This executor's platform as automation's `WorkspaceContext`.
+    pub(super) fn workspace(
+        &self,
+    ) -> crate::platform::PlatformAsWorkspace<&dyn crate::platform::PlatformContext> {
+        crate::platform::PlatformAsWorkspace(self.platform.as_ref())
+    }
+}
+
 impl PipelineTaskExecutor {
     /// Start a workspace preview's sample of `pipeline_ref` (module doc).
     ///
@@ -89,9 +100,7 @@ impl PipelineTaskExecutor {
             ));
         }
         let yaml =
-            match crate::pipeline_ref::load_pipeline_yaml(self.platform.as_ref(), pipeline_ref)
-                .await
-            {
+            match crate::pipeline_ref::load_pipeline_yaml(&self.workspace(), pipeline_ref).await {
                 Ok(yaml) => yaml,
                 Err(e) => match action_for_load_failure(e) {
                     LoadFailureAction::Defer {

@@ -1825,19 +1825,26 @@ impl agentic_pipeline::platform::ProjectContext for FakePlatform {
     }
 }
 
-#[async_trait]
-impl agentic_automation::WorkspaceContext for FakePlatform {
-    fn workspace_path(&self) -> Option<&std::path::Path> {
-        Some(std::path::Path::new(""))
-    }
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        vec![]
-    }
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::ConnectorProvider for FakePlatform {
     async fn get_connector(
         &self,
         name: &str,
     ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
         Err(format!("fake platform: connector '{name}' unavailable"))
+    }
+}
+
+impl agentic_pipeline::platform::SemanticWorkspace for FakePlatform {
+    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+        vec![]
+    }
+}
+
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::WorkspaceHost for FakePlatform {
+    fn workspace_path(&self) -> Option<&std::path::Path> {
+        Some(std::path::Path::new(""))
     }
     async fn get_integration(
         &self,

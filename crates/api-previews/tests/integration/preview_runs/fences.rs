@@ -75,10 +75,14 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
         scoped(&run_id, "QB_REFRESH_TOKEN")
     );
 
-    let held =
-        agentic_automation::run_automation_step(preview.as_ref(), step, json!({}), json!({}))
-            .await
-            .expect("the preview platform holds it");
+    let held = agentic_automation::run_automation_step(
+        &agentic_pipeline::platform::PlatformAsWorkspace(preview.as_ref()),
+        step,
+        json!({}),
+        json!({}),
+    )
+    .await
+    .expect("the preview platform holds it");
     let held: Value = serde_json::from_str(&held).unwrap();
     assert_eq!(held["preview"]["held"], true);
     assert_eq!(held["preview"]["method"], "POST");

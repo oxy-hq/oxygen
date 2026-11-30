@@ -279,12 +279,10 @@ impl PipelineTaskExecutor {
         &self,
         pipeline_ref: &str,
     ) -> Result<agentic_airway::AirwayPipelineSpec, ResetCursorsError> {
-        let yaml = crate::airway_request::load_pipeline_yaml_for_request(
-            self.platform.as_ref(),
-            pipeline_ref,
-        )
-        .await
-        .map_err(cursor_error_for_load_failure)?;
+        let yaml =
+            crate::airway_request::load_pipeline_yaml_for_request(&self.workspace(), pipeline_ref)
+                .await
+                .map_err(cursor_error_for_load_failure)?;
         parse_cursor_spec(pipeline_ref, &yaml)
     }
 
@@ -301,7 +299,7 @@ impl PipelineTaskExecutor {
         &self,
         pipeline_ref: &str,
     ) -> Result<agentic_airway::AirwayPipelineSpec, ResetCursorsError> {
-        let yaml = crate::pipeline_ref::load_pipeline_yaml(self.platform.as_ref(), pipeline_ref)
+        let yaml = crate::pipeline_ref::load_pipeline_yaml(&self.workspace(), pipeline_ref)
             .await
             .map_err(cursor_error_for_load_failure)?;
         parse_cursor_spec(pipeline_ref, &yaml)

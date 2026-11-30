@@ -1,7 +1,5 @@
 //! Automation-related executor methods + the automation decision runner.
 
-use std::sync::Arc;
-
 use agentic_core::delegation::{TaskOutcome, TaskSpec};
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_runtime::worker::ExecutingTask;
@@ -22,7 +20,7 @@ impl PipelineTaskExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel::<TaskOutcome>(4);
         let cancel = CancellationToken::new();
 
-        let workspace: Arc<dyn agentic_automation::WorkspaceContext> = self.platform.clone();
+        let workspace = crate::platform::workspace_of(&self.platform);
         spawn_with_hub(async move {
             let result = agentic_automation::run_automation_step(
                 workspace.as_ref(),
@@ -75,7 +73,7 @@ impl PipelineTaskExecutor {
         body: Option<Value>,
         initial_render_context: Option<Value>,
     ) -> Result<ExecutingTask, String> {
-        let workspace: Arc<dyn agentic_automation::WorkspaceContext> = self.platform.clone();
+        let workspace = crate::platform::workspace_of(&self.platform);
         let workflow_context = serde_json::json!({
             // A template value, not a file handle. A node with no files says
             // so rather than rendering a path that resolves to nothing.
@@ -271,8 +269,7 @@ impl PipelineTaskExecutor {
             None
         };
 
-        let workspace: std::sync::Arc<dyn agentic_automation::WorkspaceContext> =
-            self.platform.clone();
+        let workspace = crate::platform::workspace_of(&self.platform);
         // An airway step inside this automation queues the same
         // `TaskSpec::Airway` a schedule does, so it must be admitted under the
         // same `airway_source_config` policy. The domain crate has neither a

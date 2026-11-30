@@ -21,6 +21,7 @@ Three-layer design — each layer has strict dependency rules:
 | **Infrastructure** | `agentic-connector`, `agentic-llm` | `core`, `oxy-shared` (the bottom platform crate: `oxy_shared::http` is the one `reqwest` client) | analytics, workflow, runtime, pipeline, http |
 | **Domains** | `agentic-analytics`, `agentic-automation` | `core`, `runtime`, `connector`, `llm` | Each other, pipeline, http |
 | **Pipeline** | `agentic-pipeline` | All agentic crates, `oxy` | `http` |
+| **Ports** (with the facade) | `agentic-ports` | `core`, `runtime`, `connector`, `llm`, `semantic`, `oxy-shared`, `oxy-airlayer-compat` | analytics, automation, airway, pipeline, http |
 | **HTTP** | `agentic-http` | `pipeline`, `runtime`, `oxy`, `oxy-auth` | analytics, workflow, connector, llm, core, entity |
 
 `agentic-automation` is a sibling domain alongside analytics — no
@@ -38,7 +39,8 @@ the analytics solver.
 | ------- | ------------- | ----------- |
 | `core` | FSM framework + cross-domain subrun contract | `Domain`, `DomainSolver`, `Orchestrator`, `ProblemState`, `CoreEvent`, `UiBlock`, `SubrunRunner`, `SubrunStep`, `OxyCommentBlock` |
 | `runtime` | Two sub-layers: [`lifecycle`] (run row, events, suspensions, SSE plumbing — `RuntimeState`, `PipelineHandle`, `EventRegistry`) and [`orchestrator`] (durable task queue, coordinator, worker pool, transports). Top-level re-exports keep legacy flat paths working. Also the routes' shared state (`agentic_state::AgenticState`, `ThreadOwnerLookup`) and `airway_request::StartAirwayRequest`, which the platform state names. | `agentic_state::AgenticState`, `lifecycle::state::RuntimeState`, `lifecycle::handle::PipelineHandle`, `lifecycle::event_registry::EventRegistry`, `orchestrator::coordinator::Coordinator`, `orchestrator::worker::Worker` |
-| `pipeline` | Pipeline setup, config resolution, type erasure; builds the routes' shared state | `PipelineBuilder`, `StartedPipeline`, `ThinkingMode`, `new_agentic_state` |
+| `pipeline` | Pipeline setup, config resolution, type erasure; builds the routes' shared state | `PipelineBuilder`, `StartedPipeline`, `ThinkingMode`, `new_agentic_state`, `PlatformAsWorkspace` |
+| `ports` | The platform handle callers name, made of the T1 pieces only (depth agentic-4; re-exported at `agentic_pipeline::platform`) | `ProjectContext`, `PlatformContext`, `RunPlatformResolver` |
 | `analytics` | Analytics solver, semantic model, extension table | `AnalyticsSolver`, `AnalyticsEvent`, `SchemaCatalog`, `AnalyticsMigrator` |
 | `connector` | Database backends | `DatabaseConnector`, `ConnectorConfig`, `SchemaInfo` |
 | `llm` | LLM provider abstraction | `LlmClient`, `LlmProvider`, `ThinkingConfig` |

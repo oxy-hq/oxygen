@@ -9,9 +9,9 @@ port traits, all of which sit below the facade:
   `agentic_runtime::workspace_host::WorkspaceHost`; depth E7), which
   automation's blanket impl turns into a `WorkspaceContext`, so `src/` never
   names agentic-automation;
-- the four pieces of `agentic_pipeline::platform::ProjectContext`
+- the four pieces of `agentic_pipeline::platform::ProjectContext` (`agentic-ports`' since depth agentic-4 A1, re-exported there)
   (`ProjectConnectors`, `ModelResolver`, `MetricWorkspace`, `ProjectHost`;
-  depth E6 2/5), which pipeline's blanket impl turns into a `ProjectContext`.
+  depth E6 2/5), which the ports crate's blanket impl turns into a `ProjectContext`.
   This crate states every piece method.
 
 `src/` does not depend on `agentic-pipeline` since depth E6 (5/5); only the

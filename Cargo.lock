@@ -416,6 +416,7 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-llm",
+ "agentic-ports",
  "agentic-runtime",
  "agentic-semantic",
  "airway",
@@ -441,6 +442,24 @@ dependencies = [
  "tracing",
  "uuid",
  "wiremock",
+ "workspace-hack",
+]
+
+[[package]]
+name = "agentic-ports"
+version = "0.5.162"
+dependencies = [
+ "agentic-connector",
+ "agentic-core",
+ "agentic-llm",
+ "agentic-runtime",
+ "agentic-semantic",
+ "async-trait",
+ "chrono-tz 0.10.4",
+ "oxy-airlayer-compat",
+ "oxy-shared",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 

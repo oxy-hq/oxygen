@@ -139,15 +139,22 @@ impl crate::platform::ProjectContext for Org {
 }
 
 #[async_trait::async_trait]
-impl agentic_automation::WorkspaceContext for Org {
-    fn workspace_path(&self) -> Option<&Path> {
-        Some(self.dir.path())
+impl crate::platform::ConnectorProvider for Org {
+    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
+        Err(format!("no connector {name}"))
     }
+}
+
+impl crate::platform::SemanticWorkspace for Org {
     fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
         vec![]
     }
-    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
-        Err(format!("no connector {name}"))
+}
+
+#[async_trait::async_trait]
+impl crate::platform::WorkspaceHost for Org {
+    fn workspace_path(&self) -> Option<&Path> {
+        Some(self.dir.path())
     }
     async fn get_integration(
         &self,

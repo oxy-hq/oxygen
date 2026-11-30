@@ -43,15 +43,22 @@ impl crate::platform::ProjectContext for WithSink {
 }
 
 #[async_trait::async_trait]
-impl agentic_automation::WorkspaceContext for WithSink {
-    fn workspace_path(&self) -> Option<&std::path::Path> {
-        None
+impl crate::platform::ConnectorProvider for WithSink {
+    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
+        Err(format!("no connector {name}"))
     }
+}
+
+impl crate::platform::SemanticWorkspace for WithSink {
     fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
         vec![]
     }
-    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
-        Err(format!("no connector {name}"))
+}
+
+#[async_trait::async_trait]
+impl crate::platform::WorkspaceHost for WithSink {
+    fn workspace_path(&self) -> Option<&std::path::Path> {
+        None
     }
     async fn get_integration(
         &self,

@@ -86,19 +86,26 @@ impl agentic_pipeline::platform::ProjectContext for TmpWorkspace {
     }
 }
 
-#[async_trait]
-impl agentic_automation::WorkspaceContext for TmpWorkspace {
-    fn workspace_path(&self) -> Option<&Path> {
-        Some(&self.root)
-    }
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        vec![]
-    }
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::ConnectorProvider for TmpWorkspace {
     async fn get_connector(
         &self,
         name: &str,
     ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
         Err(format!("tmp workspace: connector '{name}' unavailable"))
+    }
+}
+
+impl agentic_pipeline::platform::SemanticWorkspace for TmpWorkspace {
+    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+        vec![]
+    }
+}
+
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::WorkspaceHost for TmpWorkspace {
+    fn workspace_path(&self) -> Option<&Path> {
+        Some(&self.root)
     }
     async fn get_integration(
         &self,

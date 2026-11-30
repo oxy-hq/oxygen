@@ -60,6 +60,7 @@ agentic = [
   "agentic-http",
   "agentic-llm",
   "agentic-pipeline",
+  "agentic-ports",
   "agentic-runtime",
   "agentic-semantic",
 ]
@@ -91,6 +92,7 @@ t1 = [
 # own driven ports live in its `ports` module.
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-pipeline",
+  "agentic-ports",
   "oxy-airform", "oxy-app-core", "oxy-billing", "oxy-cameras", "oxy-compile-runtime",
   "oxy-custom-apps", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
@@ -126,6 +128,11 @@ allowed = [
   "agentic-pipeline -> agentic-airway",
   "agentic-pipeline -> agentic-analytics",
   "agentic-pipeline -> agentic-automation",
+  # Temporary, A1 to C1 (depth agentic-4; user decision 2026-11-30): pipeline
+  # re-exports the platform handle from agentic-ports while both sit at T2.
+  # Deleted when C1 moves agentic-pipeline to T3. F2's deletion of
+  # `oxy-workspace-health -> oxy-usage-report` paid for it, so the count held.
+  "agentic-pipeline -> agentic-ports",
   "agentic-semantic -> oxy-airlayer-compat",
   "airhouse -> agentic-connector",
   "oxy -> oxy-airlayer-compat",
@@ -184,7 +191,10 @@ agentic_infra = ["agentic-connector", "agentic-llm", "agentic-semantic"]
 agentic_domain = ["agentic-analytics", "agentic-automation", "agentic-airway"]
 
 # Facade / composition. May depend on every agentic crate and on oxy.
-agentic_facade = ["agentic-pipeline"]
+# agentic-ports holds what the facade's callers name without a domain (the
+# platform handle, from depth agentic-4 A1). It is placed with the facade so a
+# domain still may not import it and the transport still may not skip it.
+agentic_facade = ["agentic-pipeline", "agentic-ports"]
 
 # Transport. Enters agentic only through the facade.
 agentic_transport = ["agentic-http"]

@@ -21,10 +21,16 @@ agentic-core = { workspace = true }
 oxy-shared = { workspace = true }
 agentic-llm = { workspace = true }
 agentic-runtime = { workspace = true }
+# The platform handle (`ProjectContext`, `PlatformContext`), re-exported at
+# `platform::*` (depth agentic-4, A1).
+agentic-ports = { workspace = true }
 # `MetricWorkspace`, the metric piece the `ProjectContext` blanket impl
 # forwards to (depth E6).
 agentic-semantic = { workspace = true }
 agentic-automation = { workspace = true }
+# `DatabaseConfig` and the engine cache, in `PlatformAsWorkspace`'s forwarding
+# of the semantic piece.
+oxy-airlayer-compat = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
@@ -58,7 +64,6 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 # here names it, so it is not a direct dependency.
 oxy-test-utils = { workspace = true }
 tempfile = { workspace = true }
-oxy-airlayer-compat = { workspace = true }
 # Engine types (StateStore trait, PipelineState/Schema) for the run-scoped store
 # e2e — `AirwayRunScopedStateStore` implements `airway::StateStore`.
 airway = { workspace = true }

@@ -60,18 +60,25 @@ impl ProjectContext for HeldStart {
 }
 
 #[async_trait::async_trait]
-impl agentic_automation::WorkspaceContext for HeldStart {
-    fn workspace_path(&self) -> Option<&Path> {
-        Some(Path::new(""))
-    }
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        vec![]
-    }
+impl agentic_pipeline::platform::ConnectorProvider for HeldStart {
     async fn get_connector(
         &self,
         name: &str,
     ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
         Err(format!("no connector {name}"))
+    }
+}
+
+impl agentic_pipeline::platform::SemanticWorkspace for HeldStart {
+    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
+        vec![]
+    }
+}
+
+#[async_trait::async_trait]
+impl agentic_pipeline::platform::WorkspaceHost for HeldStart {
+    fn workspace_path(&self) -> Option<&Path> {
+        Some(Path::new(""))
     }
     async fn get_integration(
         &self,

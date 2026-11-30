@@ -297,7 +297,8 @@ async fn a_sandbox_row_fires_into_the_sandbox_and_is_not_activity() {
     .await;
 
     let (platform, _dir) = crate::custom_app_functions_manual_run::platform().await;
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = platform.clone();
+    let workspace: Arc<dyn WorkflowWorkspaceContext> =
+        agentic_pipeline::platform::workspace_of(&platform);
     let fired =
         agentic_pipeline::scheduler::tick_schedules(&t.db, demo_workspace_id(), workspace.as_ref())
             .await;
