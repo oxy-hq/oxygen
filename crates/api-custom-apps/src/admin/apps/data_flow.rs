@@ -28,6 +28,12 @@
 //! The app-to-app edges are [`messaging`]'s; a declaration the platform would
 //! refuse is drawn with its reason in `problems`.
 //!
+//! **Sync.** Each `ships` edge also says how its org's change stream relay is
+//! doing ([`sync`]): a state (`off`, `held`, `failing`, `stale`, `waiting`,
+//! `idle`), the org's interval, its last pass, its wait and backoff, and the
+//! holds on what the edge carries. That is the relay's mark and holds in the
+//! platform DB, never the store, so drawing the page wakes no compute.
+//!
 //! Edges point the way the data moves. The live build is production's, else
 //! staging's for an app never promoted; each app node says which.
 //!
@@ -43,13 +49,17 @@
 //! `404`, never `403`, so ids cannot be probed. A publish token is refused:
 //! this reads beyond the custom-apps surface.
 //!
-//! **Bounds.** After the grant check, eight statements, each scoped to the one
-//! org and none of them per row. DB-only (FleetOk).
+//! **Bounds.** After the grant check, ten statements, each scoped to the one
+//! org and none of them per row: the eight the graph reads, then the relay's
+//! mark and holds. DB-only (FleetOk).
 
 mod assemble;
 mod load;
 mod messaging;
 mod shape;
+mod sync;
+
+pub use sync::{ShipsSync, SyncHold, SyncState};
 
 use std::collections::BTreeSet;
 
@@ -218,6 +228,9 @@ pub struct FlowEdge {
     /// `never_published`. Empty for an edge that would run.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub problems: BTreeSet<String>,
+    /// On a `ships` edge, how its org's relay is shipping it ([`sync`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sync: Option<ShipsSync>,
 }
 
 /// The query, checked.
@@ -298,12 +311,18 @@ pub async fn get_data_flow(
     if !in_scope {
         return Err(not_found("org_not_found", "no such organization"));
     }
-    let load::Loaded { org, inputs } = load::inputs(&db, &params).await?;
-    let graph = assemble::assemble(&inputs);
+    let load::Loaded {
+        org,
+        inputs,
+        sync: relay,
+    } = load::inputs(&db, &params).await?;
+    let now = Utc::now();
+    let mut graph = assemble::assemble(&inputs);
+    sync::attach(&mut graph, &relay, now);
     let shaped = shape::shape(graph, params.focus.as_deref(), params.depth, MAX_NODES)
         .ok_or_else(|| not_found("focus_not_found", "the focus is not a node of this graph"))?;
     Ok(Json(DataFlow {
-        generated_at: Utc::now(),
+        generated_at: now,
         org,
         workspaces: inputs
             .workspaces

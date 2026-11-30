@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DataFlowEdge, DataFlowNode } from "@/types/dataFlow";
+import type { DataFlowEdge, DataFlowNode, DataFlowShipsSync } from "@/types/dataFlow";
 import {
   captionFor,
   FOLD_ABOVE,
@@ -111,6 +111,35 @@ describe("viewFlow folding", () => {
     ]);
     const writes = v.edges.find((e) => e.from === "group:pipeline:w");
     expect(writes?.tables).toEqual(range(BIG).map((i) => `t${i}`));
+  });
+
+  it("folds the change stream's sync to the worst state and every hold", () => {
+    const sync = (state: DataFlowShipsSync["state"], held?: string): DataFlowShipsSync => ({
+      state,
+      intervalSecs: 240,
+      lastPassAt: "2026-11-30T11:58:00Z",
+      pendingSince: null,
+      failures: 0,
+      retryAfter: null,
+      holds: held ? [{ table: held, reason: "renamed column", since: "2026-11-30T09:00:00Z" }] : []
+    });
+    const shipped = {
+      nodes: [
+        ...nodes,
+        ...range(BIG).map((i) => node(`oltp:app_x.t${i}`, "table", { plane: "oltp" }))
+      ],
+      edges: range(BIG).map((i) =>
+        edge(`oltp:app_x.t${i}`, `schema:w:s${i}`, "ships", {
+          via: ["oltpChanges"],
+          sync: i === 1 ? sync("held", "t1") : i === 2 ? sync("held", "t1") : sync("waiting")
+        })
+      )
+    };
+    const bundle = viewFlow(shipped, opts()).edges.find((e) => e.kind === "ships");
+    expect(bundle).toMatchObject({ from: "group:oltp", to: "group:db:w:airhouse", count: BIG });
+    expect(bundle?.sync?.state).toBe("held");
+    expect(bundle?.sync?.intervalSecs).toBe(240);
+    expect(bundle?.sync?.holds).toEqual([sync("held", "t1").holds[0]]);
   });
 
   it("keeps an unapproved edge unapproved through a fold", () => {

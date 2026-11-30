@@ -92,23 +92,49 @@ pub async fn holds(
     environment: &str,
     writer: &str,
 ) -> Result<Vec<HoldStatus>, DbErr> {
+    let holds = read_holds(db, org_id, environment, Some(writer)).await?;
+    Ok(holds.into_iter().map(|(_, hold)| hold).collect())
+}
+
+/// Every hold in `org_id`'s `environment`, each with its writer, by writer
+/// and then table: one read for a page that shows every app of the org.
+pub async fn holds_by_writer(
+    db: &impl ConnectionTrait,
+    org_id: Uuid,
+    environment: &str,
+) -> Result<Vec<(String, HoldStatus)>, DbErr> {
+    read_holds(db, org_id, environment, None).await
+}
+
+/// The holds of one writer, or of every writer with `None`.
+async fn read_holds(
+    db: &impl ConnectionTrait,
+    org_id: Uuid,
+    environment: &str,
+    writer: Option<&str>,
+) -> Result<Vec<(String, HoldStatus)>, DbErr> {
     let rows = db
         .query_all_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
-            "SELECT table_name, reason, held_at FROM oltp_change_holds \
-              WHERE org_id = $1 AND environment = $2 AND writer = $3 \
-              ORDER BY table_name",
-            [org_id.into(), environment.into(), writer.into()],
+            "SELECT writer, table_name, reason, held_at FROM oltp_change_holds \
+              WHERE org_id = $1 AND environment = $2 AND ($3::text IS NULL OR writer = $3) \
+              ORDER BY writer, table_name",
+            [
+                org_id.into(),
+                environment.into(),
+                writer.map(str::to_owned).into(),
+            ],
         ))
         .await?;
     rows.iter()
         .map(|row| {
             let table: String = row.try_get("", "table_name")?;
-            Ok(HoldStatus {
+            let hold = HoldStatus {
                 table: (!table.is_empty()).then_some(table),
                 reason: row.try_get("", "reason")?,
                 since: row.try_get("", "held_at")?,
-            })
+            };
+            Ok((row.try_get("", "writer")?, hold))
         })
         .collect()
 }

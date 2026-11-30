@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::assemble::Graph;
-use super::{FlowEdge, FlowNode, NodeKind};
+use super::{FlowEdge, FlowNode, NodeKind, sync};
 
 #[derive(Debug)]
 pub(crate) struct Shaped {
@@ -117,6 +117,8 @@ fn merge(graph: &mut Graph, edge: FlowEdge) {
                 (Some(a), Some(b)) => Some(a && b),
                 (a, b) => a.or(b),
             };
+            // The worse sync state, and every hold of both.
+            seen.sync = sync::merge(seen.sync.take(), edge.sync);
         }
     }
 }

@@ -9,7 +9,10 @@ import type {
   DataFlowEdgeKind,
   DataFlowEdgeProblem,
   DataFlowNode,
-  DataFlowNodeType
+  DataFlowNodeType,
+  DataFlowShipsSync,
+  DataFlowSyncHold,
+  DataFlowSyncState
 } from "@/types/dataFlow";
 
 /** Left to right: where data enters, what moves it, where it rests, who uses it. */
@@ -194,12 +197,29 @@ const STROKE: Partial<Record<DataFlowEdgeKind, string>> = {
   publishes: "var(--foreground)"
 };
 
+/** A `ships` line's colour by how it is syncing; idle and waiting keep the brand colour. */
+const SYNC_STROKE: Partial<Record<DataFlowSyncState, string>> = {
+  stale: "var(--destructive)",
+  failing: "var(--destructive)",
+  held: "var(--warning)"
+};
+
 export function linkStyle(link: FlowLink): LinkStyle {
   if (!link.edge) return { stroke: "var(--border)", dash: "2 3", arrow: false, moving: false };
-  const { kind, approved, problems } = link.edge;
+  const { kind, approved, problems, sync } = link.edge;
   // Refused as declared: an unapproved upload, a call or event the platform would not run.
   if (approved === false || problems?.length) {
     return { stroke: "var(--warning)", dash: "6 4", arrow: true, moving: false };
+  }
+  // The change stream is off for the org, or the app was never promoted: drawn,
+  // muted, and still.
+  if (sync?.state === "off" || sync?.state === "notLive") {
+    return { stroke: "var(--muted-foreground)", dash: "4 4", arrow: true, moving: false };
+  }
+  const syncStroke = sync && SYNC_STROKE[sync.state];
+  if (syncStroke) {
+    // Held rows do not move; a stale or failing stream is still trying.
+    return { stroke: syncStroke, dash: DASH[kind], arrow: true, moving: sync.state !== "held" };
   }
   return {
     stroke: STROKE[kind] ?? "var(--muted-foreground)",
@@ -255,8 +275,80 @@ const FUNCTION_SIDE_WORDS: Partial<Record<DataFlowEdgeKind, [string, string]>> =
   triggers: ["triggered from", "functions run"]
 };
 
+/** `secs` as a person says it: `45s`, `4 min`, `2 h`, `3 d`. */
+export function spanWords(secs: number): string {
+  const s = Math.max(0, Math.round(secs));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.round(s / 60)} min`;
+  if (s < 86_400) return `${Math.round(s / 3600)} h`;
+  return `${Math.round(s / 86_400)} d`;
+}
+
+const secondsSince = (at: string, now: number) => (now - Date.parse(at)) / 1000;
+
+const holdWords = (h: DataFlowSyncHold) => `${h.table ?? "the whole writer"} (${h.reason})`;
+
+/**
+ * A `ships` edge's sync in words: its cadence, its last pass, and what is wrong
+ * if anything is, e.g. `syncs every 4 min · last pass 2 min ago · held: leases
+ * (renamed column)`. `now` is the reader's clock, in milliseconds.
+ */
+export function describeSync(sync: DataFlowShipsSync, now: number = Date.now()): string {
+  if (sync.state === "notLive") return "not promoted — nothing ships yet";
+  if (sync.state === "off") return "sync off (flag)";
+  const parts = [
+    sync.intervalSecs ? `syncs every ${spanWords(sync.intervalSecs)}` : "near real time",
+    sync.lastPassAt
+      ? `last pass ${spanWords(secondsSince(sync.lastPassAt, now))} ago`
+      : "no pass yet"
+  ];
+  const waited = sync.pendingSince && spanWords(secondsSince(sync.pendingSince, now));
+  if (sync.state === "waiting" && waited) parts.push(`waiting ${waited}`);
+  if (sync.state === "stale" && waited) parts.push(`stale: waiting ${waited}`);
+  if (sync.state === "failing") {
+    const retry = sync.retryAfter && spanWords(-secondsSince(sync.retryAfter, now));
+    parts.push(`failing: ${sync.failures} in a row${retry ? `, retry in ${retry}` : ""}`);
+  }
+  if (sync.holds.length) parts.push(`held: ${sync.holds.map(holdWords).join(", ")}`);
+  return parts.join(" · ");
+}
+
+/** Best first, so the worse of two folded edges' states is the one drawn. */
+const SYNC_RANK: Record<DataFlowSyncState, number> = {
+  notLive: -1,
+  idle: 0,
+  waiting: 1,
+  stale: 2,
+  failing: 3,
+  held: 4,
+  off: 5
+};
+
+/**
+ * Two edges' sync folded into one, as the server folds them: the worse state, every
+ * hold of both once. The mark's fields are the org's, so either live side's serve. An
+ * unpromoted app's side (`notLive`) gives way to a live one whole, so a fold of live
+ * and unpromoted apps reads as the live stream; unpromoted alone stays `notLive`.
+ */
+export function mergeSync(
+  a?: DataFlowShipsSync,
+  b?: DataFlowShipsSync
+): DataFlowShipsSync | undefined {
+  if (!a || !b) return a ?? b;
+  if (a.state === "notLive") return b;
+  if (b.state === "notLive") return a;
+  const holds = new Map<string, DataFlowSyncHold>();
+  for (const h of [...a.holds, ...b.holds])
+    holds.set(JSON.stringify([h.table, h.reason, h.since]), h);
+  return {
+    ...a,
+    state: SYNC_RANK[b.state] > SYNC_RANK[a.state] ? b.state : a.state,
+    holds: [...holds.values()]
+  };
+}
+
 /** One edge in words, for the details list: what declared it and what it names. */
-export function describeEdge(edge: DataFlowEdge): string {
+export function describeEdge(edge: DataFlowEdge, now: number = Date.now()): string {
   const parts = [`via ${edge.via.join(", ")}`];
   if (edge.kind === "calls") parts.push("call (now) or send (queued)");
   const [fromWord, toWord] = FUNCTION_SIDE_WORDS[edge.kind] ?? FUNCTION_SIDE_DEFAULT;
@@ -272,6 +364,7 @@ export function describeEdge(edge: DataFlowEdge): string {
   }
   if (edge.approved === false) parts.push("not approved by an org admin");
   for (const p of edge.problems ?? []) parts.push(`refused: ${PROBLEM_WORDS[p]}`);
+  if (edge.sync) parts.push(describeSync(edge.sync, now));
   return parts.join(" · ");
 }
 

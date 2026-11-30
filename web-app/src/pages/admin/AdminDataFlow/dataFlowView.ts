@@ -5,7 +5,7 @@
  * folding rules are tested without a canvas.
  */
 import type { DataFlow, DataFlowEdge, DataFlowNode, DataFlowNodeType } from "@/types/dataFlow";
-import { captionOf, type Flow, flagsOf, type NodeFlag } from "./dataFlowModel";
+import { captionOf, type Flow, flagsOf, mergeSync, type NodeFlag } from "./dataFlowModel";
 
 /** A group with this many members or fewer is never folded: one card saves nothing. */
 export const FOLD_ABOVE = 3;
@@ -181,6 +181,8 @@ function mergeEdges(edges: DataFlowEdge[]): ViewEdge[] {
             events: union(prev.events, e.events),
             problems: union(prev.problems, e.problems),
             approved: bothApproved(prev.approved, e.approved),
+            // The worse sync state, and every hold of both.
+            sync: mergeSync(prev.sync, e.sync),
             count: (prev.count ?? 1) + 1
           }
         : { ...e }

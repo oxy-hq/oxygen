@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DataFlowEdge, DataFlowNode } from "@/types/dataFlow";
+import type { DataFlowEdge, DataFlowNode, DataFlowShipsSync } from "@/types/dataFlow";
 import {
   buildLinks,
   captionOf,
@@ -7,11 +7,14 @@ import {
   columnPlacement,
   countFlow,
   describeEdge,
+  describeSync,
   EDGE_KIND_WORDS,
   flagsOf,
   layoutEdges,
   linkStyle,
-  neighboursOf
+  mergeSync,
+  neighboursOf,
+  spanWords
 } from "./dataFlowModel";
 
 const node = (
@@ -280,5 +283,125 @@ describe("columnPlacement", () => {
     expect(stores).toEqual([0, 60, 120]);
     const spots = [...placed.values()].map((p) => `${p.x},${p.y}`);
     expect(new Set(spots).size).toBe(spots.length);
+  });
+});
+
+describe("the change stream's sync", () => {
+  const NOW = Date.parse("2026-11-30T12:00:00Z");
+  const sync = (o: Partial<DataFlowShipsSync> = {}): DataFlowShipsSync => ({
+    state: "idle",
+    intervalSecs: 240,
+    lastPassAt: "2026-11-30T11:58:00Z",
+    pendingSince: null,
+    failures: 0,
+    retryAfter: null,
+    holds: [],
+    ...o
+  });
+  const ships = (s: DataFlowShipsSync) =>
+    edge("oltp:app_x", "schema:w:oltp_x", "ships", { via: ["oltpChanges"], sync: s });
+  const styleOf = (s: DataFlowShipsSync) =>
+    linkStyle({
+      id: "x",
+      source: "oltp:app_x",
+      target: "schema:w:oltp_x",
+      edge: ships(s),
+      backward: false
+    });
+
+  it("says spans the way a person does", () => {
+    expect([45, 240, 7200, 172_800].map(spanWords)).toEqual(["45s", "4 min", "2 h", "2 d"]);
+  });
+
+  it("names the cadence, the last pass and a hold", () => {
+    const held = sync({
+      state: "held",
+      holds: [{ table: "leases", reason: "shape", since: "2026-11-30T09:00:00Z" }]
+    });
+    expect(describeSync(held, NOW)).toBe(
+      "syncs every 4 min · last pass 2 min ago · held: leases (shape)"
+    );
+    const writer = sync({
+      state: "held",
+      holds: [{ table: null, reason: "no airhouse", since: "2026-11-30T09:00:00Z" }]
+    });
+    expect(describeSync(writer, NOW)).toContain("held: the whole writer (no airhouse)");
+  });
+
+  it("says near real time with no interval, and no pass yet before the first", () => {
+    expect(describeSync(sync({ intervalSecs: null, lastPassAt: null }), NOW)).toBe(
+      "near real time · no pass yet"
+    );
+  });
+
+  it("says how long changes waited, and when they are stale", () => {
+    expect(
+      describeSync(sync({ state: "waiting", pendingSince: "2026-11-30T11:59:00Z" }), NOW)
+    ).toBe("syncs every 4 min · last pass 2 min ago · waiting 1 min");
+    expect(
+      describeSync(sync({ state: "stale", pendingSince: "2026-11-30T11:50:00Z" }), NOW)
+    ).toContain("stale: waiting 10 min");
+  });
+
+  it("says a failing relay's failures and when it retries", () => {
+    const failing = sync({ state: "failing", failures: 3, retryAfter: "2026-11-30T12:00:40Z" });
+    expect(describeSync(failing, NOW)).toContain("failing: 3 in a row, retry in 40s");
+  });
+
+  it("says an unpromoted app ships nothing yet, drawn like a stream that is off", () => {
+    const draft = sync({ state: "notLive", intervalSecs: null, lastPassAt: null });
+    expect(describeSync(draft, NOW)).toBe("not promoted — nothing ships yet");
+    expect(styleOf(draft)).toMatchObject({
+      stroke: "var(--muted-foreground)",
+      dash: "4 4",
+      moving: false
+    });
+  });
+
+  it("lets a live edge speak for a fold with an unpromoted one", () => {
+    const draft = sync({ state: "notLive", intervalSecs: null, lastPassAt: null });
+    const live = sync({ state: "waiting" });
+    expect(mergeSync(draft, live)).toBe(live);
+    expect(mergeSync(live, draft)).toBe(live);
+    expect(mergeSync(draft, draft)?.state).toBe("notLive");
+  });
+
+  it("says only that the sync is off while the flag is", () => {
+    expect(describeSync(sync({ state: "off" }), NOW)).toBe("sync off (flag)");
+  });
+
+  it("puts the sync at the end of a ships edge's description", () => {
+    expect(describeEdge(ships(sync({ state: "off" })), NOW)).toBe(
+      "via oltpChanges · sync off (flag)"
+    );
+  });
+
+  it("draws a ships line by its state", () => {
+    expect(styleOf(sync({ state: "idle" }))).toMatchObject({
+      stroke: "var(--primary)",
+      moving: true
+    });
+    expect(styleOf(sync({ state: "waiting" })).stroke).toBe("var(--primary)");
+    expect(styleOf(sync({ state: "stale" })).stroke).toBe("var(--destructive)");
+    expect(styleOf(sync({ state: "failing" })).stroke).toBe("var(--destructive)");
+    expect(styleOf(sync({ state: "held" }))).toMatchObject({
+      stroke: "var(--warning)",
+      moving: false
+    });
+    expect(styleOf(sync({ state: "off" }))).toMatchObject({
+      stroke: "var(--muted-foreground)",
+      dash: "4 4",
+      moving: false
+    });
+  });
+
+  it("folds two syncs to the worse state and each hold once", () => {
+    const hold = { table: "leases", reason: "shape", since: "2026-11-30T09:00:00Z" };
+    const held = sync({ state: "held", holds: [hold] });
+    const waiting = sync({ state: "waiting" });
+    expect(mergeSync(waiting, held)).toMatchObject({ state: "held", holds: [hold] });
+    expect(mergeSync(held, held)?.holds).toEqual([hold]);
+    expect(mergeSync(undefined, waiting)).toBe(waiting);
+    expect(mergeSync(undefined, undefined)).toBeUndefined();
   });
 });

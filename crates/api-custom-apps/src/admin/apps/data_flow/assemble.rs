@@ -116,6 +116,7 @@ impl Graph {
                 approved: None,
                 events: BTreeSet::new(),
                 problems: BTreeSet::new(),
+                sync: None,
             });
         edge.via.insert(via.to_string());
         edge

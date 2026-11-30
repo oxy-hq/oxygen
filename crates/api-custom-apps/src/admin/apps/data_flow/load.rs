@@ -1,7 +1,8 @@
 //! The reads behind one answer, all of them the platform DB and all scoped to
 //! the one org: its workspaces, the pipelines compiled under each one's
 //! promoted revision, its apps, the build each app serves, those builds'
-//! manifests and functions, and the upload approvals that stand.
+//! manifests and functions, the upload approvals that stand, and its change
+//! stream relay's production mark and holds.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -18,9 +19,12 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::assemble::{AppIn, FunctionIn, Inputs, PipelineIn, WorkspaceIn};
+use super::sync::OrgSync;
 use super::{OrgRef, Params, not_found};
 use crate::admin::apps::environment_scope::ScopeError;
 use crate::custom_apps_env_resolve::load_environment_builds_batch;
+use crate::oltp_changes::relay::PRODUCTION;
+use crate::oltp_changes::status;
 
 fn failed(context: &'static str) -> impl FnOnce(DbErr) -> ScopeError {
     move |e| ScopeError::internal(context, e)
@@ -30,6 +34,8 @@ fn failed(context: &'static str) -> impl FnOnce(DbErr) -> ScopeError {
 pub(crate) struct Loaded {
     pub org: OrgRef,
     pub inputs: Inputs,
+    /// What the `ships` edges say about the org's relay.
+    pub sync: OrgSync,
 }
 
 /// Everything one answer for `params` reads.
@@ -55,6 +61,7 @@ pub(crate) async fn inputs(db: &DatabaseConnection, params: &Params) -> Result<L
     }
     let pipelines = load_pipelines(db, &workspaces).await?;
     let apps = load_apps(db, params).await?;
+    let sync = load_sync(db, params.org_id).await?;
     let inputs = Inputs {
         level: params.level,
         workspace_filter: params.workspace_id,
@@ -75,6 +82,23 @@ pub(crate) async fn inputs(db: &DatabaseConnection, params: &Params) -> Result<L
             slug: org.slug,
         },
         inputs,
+        sync,
+    })
+}
+
+/// The org's production relay mark and every production hold, two reads of
+/// the platform DB whatever the number of apps; the store is never opened.
+async fn load_sync(db: &DatabaseConnection, org_id: Uuid) -> Result<OrgSync, ScopeError> {
+    let mark = status::mark(db, org_id, PRODUCTION)
+        .await
+        .map_err(failed("data-flow relay mark read failed"))?;
+    let holds = status::holds_by_writer(db, org_id, PRODUCTION)
+        .await
+        .map_err(failed("data-flow relay hold read failed"))?;
+    Ok(OrgSync {
+        enabled: crate::oltp_changes::enabled_for(org_id),
+        mark,
+        holds,
     })
 }
 

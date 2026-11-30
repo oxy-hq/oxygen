@@ -1,7 +1,9 @@
 //! `customer-apps/examples/lease-desk` on the map: its own manifest, as a
 //! promote records it, draws what the example's README says lands where.
 
+use super::super::sync::{OrgSync, SyncState, attach};
 use super::*;
+use crate::oltp_changes::status::HoldStatus;
 
 /// `customer-apps/examples/lease-desk/oxy-app.json`, the example the relay's
 /// end-to-end tests publish.
@@ -69,4 +71,58 @@ fn the_lease_desk_example_draws_its_writes_and_what_ships_to_airhouse() {
     );
     assert_eq!(ships.excluded, set(&["leases.tenant_email"]));
     edge(&graph, &changes, &view, EdgeKind::Reads);
+}
+
+/// The example's `ships` edges say how its relay is doing: `off` while the
+/// org's flag is, and with it on, `held` with the reason on the edge that
+/// carries a held table, at either level.
+#[test]
+fn the_lease_desk_example_ships_edges_carry_their_sync() {
+    let now = chrono::Utc::now();
+    let store = "oltp:app_lease_desk".to_string();
+    let shipped = format!("schema:{WS}:oltp_lease_desk");
+    let mut graph = assemble(&example_inputs(Level::Schema));
+    assert_eq!(edge(&graph, &store, &shipped, EdgeKind::Ships).sync, None);
+    attach(&mut graph, &OrgSync::default(), now);
+    let sync = edge(&graph, &store, &shipped, EdgeKind::Ships)
+        .sync
+        .clone()
+        .expect("a ships edge has its sync");
+    assert_eq!(sync.state, SyncState::Off);
+    assert_eq!(
+        edge(&graph, &app_id(), &store, EdgeKind::Writes).sync,
+        None,
+        "only ships edges"
+    );
+
+    let held = OrgSync {
+        enabled: true,
+        mark: None,
+        holds: vec![(
+            "lease_desk".into(),
+            HoldStatus {
+                table: Some("leases".into()),
+                reason: "a renamed column".into(),
+                since: now,
+            },
+        )],
+    };
+    for (level, from, to) in [
+        (Level::Schema, store.clone(), shipped.clone()),
+        (
+            Level::Table,
+            "oltp:app_lease_desk.leases".to_string(),
+            format!("table:{WS}:oltp_lease_desk.leases__changes"),
+        ),
+    ] {
+        let mut graph = assemble(&example_inputs(level));
+        attach(&mut graph, &held, now);
+        let sync = edge(&graph, &from, &to, EdgeKind::Ships)
+            .sync
+            .clone()
+            .expect("a ships edge has its sync");
+        assert_eq!(sync.state, SyncState::Held, "{level:?}");
+        assert_eq!(sync.holds.len(), 1);
+        assert_eq!(sync.holds[0].reason, "a renamed column");
+    }
 }
