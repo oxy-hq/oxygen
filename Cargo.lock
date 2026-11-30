@@ -9785,6 +9785,7 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
+ "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10027,6 +10028,7 @@ dependencies = [
  "agentic-core",
  "agentic-http",
  "agentic-pipeline",
+ "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10208,7 +10210,6 @@ name = "oxy-api-semantic"
 version = "0.5.162"
 dependencies = [
  "agentic-core",
- "agentic-pipeline",
  "agentic-runtime",
  "agentic-semantic",
  "async-trait",
@@ -10534,6 +10535,7 @@ dependencies = [
  "agentic-core",
  "agentic-llm",
  "agentic-pipeline",
+ "agentic-ports",
  "agentic-runtime",
  "agentic-semantic",
  "airhouse",

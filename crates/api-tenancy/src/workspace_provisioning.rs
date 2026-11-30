@@ -17,7 +17,7 @@
 //!
 //! Lives in this surface crate (it came from `oxy-app`) rather than
 //! `oxy-project`: registering a workspace seeds its health schedule through
-//! `agentic_pipeline`, and a platform crate may never import an agentic one.
+//! `agentic_runtime::schedules`, and a platform crate may never import an agentic one.
 //!
 //! Everything here writes node-local disk, so every route that reaches it is
 //! IdeOnly.
@@ -326,7 +326,7 @@ pub async fn seed_health_schedule(workspace_id: Uuid) {
             return;
         }
     };
-    if let Err(e) = agentic_pipeline::scheduler::reconcile_health_schedule(
+    if let Err(e) = agentic_runtime::schedules::reconcile_health_schedule(
         &db,
         workspace_id,
         oxy::config::health_check::resolve_interval(None),

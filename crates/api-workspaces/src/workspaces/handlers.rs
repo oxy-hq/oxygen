@@ -761,7 +761,7 @@ pub async fn delete_workspace(
     // the delete above had failed we'd have stripped a still-live workspace of
     // its workflow/monitor schedules (which, unlike `health_eval`, startup
     // reconcile never recreates).
-    agentic_pipeline::scheduler::cleanup_workspace_schedules(&db, workspace_id).await;
+    agentic_runtime::schedules::cleanup_workspace_schedules(&db, workspace_id).await;
 
     // Files only on request, and only where they are: without the flag the
     // directory stays so an accidental delete can be recovered.

@@ -11,6 +11,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+agentic-runtime = { workspace = true }  # reconcile_health_schedule, cleanup_workspace_schedules (`schedules`)
 oxy-app-core = { workspace = true }     # AppState (router state), the admin seam (AdminSection) + the audit reader
 oxy-workspace-health = { workspace = true } # the partner console's health rollup
 oxy-tenancy = { workspace = true }      # org teams / app-access grants
@@ -41,7 +42,6 @@ tracing = { workspace = true }
 airhouse = { workspace = true, features = ["import"] }
 # Scratch files for uploads and the demo dataset on their way into Airhouse.
 tempfile = { workspace = true }
-agentic-pipeline = { workspace = true }
 oxy-oltp = { workspace = true }
 email_address = { workspace = true }
 handlebars = { workspace = true }
@@ -54,6 +54,10 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The shared test harness (`oxy-test-utils/harness`, `#[path]`-included) runs
+# the domain migrators through `agentic_pipeline` (depth agentic-4 A3: dev-only
+# since).
+agentic-pipeline = { workspace = true }
 wiremock = { workspace = true }        # `llm_key_validation`'s probes (from oxy-llm, depth G1)
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
@@ -68,7 +72,6 @@ tower = { workspace = true, features = ["util"] }
 # from crates/test-utils/harness), which clones a per-run template database and
 # needs every migrator `Schema::All` can apply — same list as oxy-api-frontline.
 migration = { workspace = true }
-agentic-runtime = { workspace = true }
 oxy-cameras = { workspace = true }
 url = { workspace = true }
 # In-process stand-in for the tenant in `onboarding/airhouse_tests.rs`.

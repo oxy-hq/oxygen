@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use agentic_core::tools::ToolDef;
 use agentic_llm::{AnthropicProvider, Chunk, LlmProvider, ThinkingConfig};
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::platform::PlatformContext;
 
 // ── LLM proxy ────────────────────────────────────────────────────────────────
 //

@@ -32,7 +32,7 @@ agentic-connector = { workspace = true }  # `WorkspaceWarehouse` holds the platf
 async-trait = { workspace = true }
 sentry = { workspace = true }            # the cohort twin carries the request's hub onto the blocking pool
 agentic-llm = { workspace = true }
-agentic-pipeline = { workspace = true }
+agentic-ports = { workspace = true }      # PlatformContext, the LLM proxy's handle
 async-stream = { workspace = true }
 axum = { workspace = true }
 # The Toast webhook's signature check (`toast_webhook`, out of oxy-app 2026-11-15).
@@ -52,6 +52,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The shared test harness (`oxy-test-utils/harness`, `#[path]`-included) runs
+# the domain migrators through `agentic_pipeline` (depth agentic-4 A3: dev-only
+# since).
+agentic-pipeline = { workspace = true }
 # The shared harness installs the platform port (`ProcessPlatformDb::install`)
 # per test database, as oxy-server does at boot.
 oxy-platform = { workspace = true }

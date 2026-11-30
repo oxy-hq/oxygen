@@ -5,9 +5,10 @@
 
 use std::collections::HashSet;
 
-use agentic_pipeline::TaskScope;
-use agentic_pipeline::automation_run::{AutomationRunError, StartAutomationRequest};
-use agentic_pipeline::automation_seed::seed_automation_run;
+use agentic_ports::automation_request::StartAutomationRequest;
+use agentic_ports::automation_seed::seed_automation_run;
+use agentic_runtime::automation_run::AutomationRunError;
+use agentic_runtime::crud::TaskScope;
 use entity::experiment_flips;
 use oxy_experiment::run::LeverState;
 use oxy_experiment::timeline::moment_utc;

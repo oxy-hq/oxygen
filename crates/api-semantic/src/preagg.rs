@@ -1121,7 +1121,7 @@ pub struct PreaggRebuildResponse {
 /// not the authority right now.
 ///
 /// Enqueues a durable `TaskSpec::Custom { kind: "preagg_cycle" }`
-/// (`agentic_pipeline::scheduler::enqueue_preagg_cycle`) — the same shape the
+/// (`agentic_runtime::schedules::enqueue_preagg_cycle`) — the same shape the
 /// scheduled cycle uses, drained by `PreaggTaskExecutor` on the worker fleet.
 /// Not pinned to this node: the executor rebuilds `WorkspaceManager` fresh from
 /// `workspace_id`, so any fleet node can pick up the task, and the built
@@ -1193,7 +1193,7 @@ pub async fn rebuild_preagg(
         )
     })?;
     let run_id =
-        agentic_pipeline::scheduler::enqueue_preagg_cycle(&agentic.db, workspace_id, target)
+        agentic_runtime::schedules::enqueue_preagg_cycle(&agentic.db, workspace_id, target)
             .await
             .map_err(|e| semantic_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
 

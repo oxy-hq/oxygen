@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_pipeline::platform::ProjectContext;
+use agentic_ports::platform::ProjectContext;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};

@@ -11,6 +11,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+agentic-runtime = { workspace = true }  # cleanup_workspace_schedules (`schedules`)
 # No oxy-app: the guards, extractors and middlewares come from the crates
 # below it (R1, 2026-11-23).
 # The workspace-context and workspace extractors and the Factory-access
@@ -25,8 +26,6 @@ oxy = { workspace = true }
 oxy-git = { workspace = true }           # git mode, HEAD, the detached label
 # The lockdown flushes the custom-app access cache it feeds.
 oxy-custom-apps = { workspace = true }
-# A deleted workspace's schedules (`scheduler::cleanup_workspace_schedules`).
-agentic-pipeline = { workspace = true }
 # A deleted workspace's Airhouse tenant record, and a member's broker grants.
 airhouse = { workspace = true, features = ["admin"] }
 entity = { workspace = true }
@@ -47,6 +46,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The shared test harness (`oxy-test-utils/harness`, `#[path]`-included) runs
+# the domain migrators through `agentic_pipeline` (depth agentic-4 A3: dev-only
+# since).
+agentic-pipeline = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }
@@ -61,7 +64,6 @@ oxy-platform = { workspace = true }
 migration = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
-agentic-runtime = { workspace = true }
 async-trait = { workspace = true }
 url = { workspace = true }
 tempfile = { workspace = true }

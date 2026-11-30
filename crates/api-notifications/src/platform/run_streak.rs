@@ -172,7 +172,7 @@ async fn failures(
 /// `idx_agentic_runs_root_source_file` (`RUN_SOURCE_FILE_INDEX_SQL`): with a
 /// bound parameter in its place the planner could not match the index.
 fn file_sql(alias: &str) -> String {
-    use agentic_pipeline::{AIRWAY_SOURCE_TYPE, WORKFLOW_SOURCE_TYPE};
+    use agentic_ports::source_types::{AIRWAY_SOURCE_TYPE, WORKFLOW_SOURCE_TYPE};
     format!(
         "CASE {alias}source_type WHEN '{AIRWAY_SOURCE_TYPE}' THEN {alias}metadata->>'pipeline_ref' \
          WHEN '{WORKFLOW_SOURCE_TYPE}' THEN {alias}metadata->>'workflow_ref' END"
@@ -182,7 +182,7 @@ fn file_sql(alias: &str) -> String {
 /// The index's predicate, restated so the planner can prove the history read
 /// implies it: the join's `r.source_type = s.source_type` does not.
 fn root_source_sql(alias: &str) -> String {
-    use agentic_pipeline::{AIRWAY_SOURCE_TYPE, WORKFLOW_SOURCE_TYPE};
+    use agentic_ports::source_types::{AIRWAY_SOURCE_TYPE, WORKFLOW_SOURCE_TYPE};
     format!(
         "{alias}parent_run_id IS NULL \
          AND {alias}source_type IN ('{AIRWAY_SOURCE_TYPE}', '{WORKFLOW_SOURCE_TYPE}')"
@@ -264,13 +264,13 @@ mod tests {
     #[test]
     fn a_source_is_the_file_its_kind_of_run_names() {
         let airway = Source::of(&row(
-            agentic_pipeline::AIRWAY_SOURCE_TYPE,
+            agentic_ports::source_types::AIRWAY_SOURCE_TYPE,
             serde_json::json!({ "pipeline_ref": "p.airway.yml", "workflow_ref": "x" }),
         ))
         .unwrap();
         assert_eq!(airway.file, "p.airway.yml");
         let automation = Source::of(&row(
-            agentic_pipeline::WORKFLOW_SOURCE_TYPE,
+            agentic_ports::source_types::WORKFLOW_SOURCE_TYPE,
             serde_json::json!({ "workflow_ref": "a.automation.yml" }),
         ))
         .unwrap();
@@ -284,7 +284,10 @@ mod tests {
 
     #[test]
     fn a_run_naming_no_file_has_no_source() {
-        let no_ref = row(agentic_pipeline::AIRWAY_SOURCE_TYPE, serde_json::json!({}));
+        let no_ref = row(
+            agentic_ports::source_types::AIRWAY_SOURCE_TYPE,
+            serde_json::json!({}),
+        );
         assert_eq!(Source::of(&no_ref), None);
         let analytics = row("analytics", serde_json::json!({ "workflow_ref": "a" }));
         assert_eq!(Source::of(&analytics), None);

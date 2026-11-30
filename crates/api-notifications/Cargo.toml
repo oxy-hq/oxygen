@@ -29,7 +29,7 @@ oxy-shared = { workspace = true }          # http builder, fleet_role::RouteRole
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }     # the task executors, the run observers
-agentic-pipeline = { workspace = true }    # run source types
+agentic-ports = { workspace = true }       # run source types, STARTED_BY_KEY
 
 async-trait = { workspace = true }
 axum = { workspace = true }
@@ -52,6 +52,9 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `platform_notices::ask_finished`'s fake platform implements its handle at
+# `agentic_pipeline::platform` (depth agentic-4 A3: dev-only since).
+agentic-pipeline = { workspace = true }
 # The shared harness installs the platform port (`ProcessPlatformDb::install`)
 # per test database, as oxy-server does at boot.
 oxy-platform = { workspace = true }
