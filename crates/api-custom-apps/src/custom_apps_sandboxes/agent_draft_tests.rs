@@ -394,6 +394,7 @@ fn a_draft_is_told_not_yours_as_no_such_environment() {
         PublishError::OxyAccessDenied {
             org: "acme".into(),
             project: Uuid::nil(),
+            why: crate::custom_apps_publish::AccessRefusal::NotAllowed,
         },
         PublishError::SandboxRefused,
     ];

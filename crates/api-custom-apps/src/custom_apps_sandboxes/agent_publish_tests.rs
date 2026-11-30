@@ -97,6 +97,7 @@ fn a_token_is_told_not_yours_as_not_found() {
         PublishError::OxyAccessDenied {
             org: "acme".into(),
             project: Uuid::nil(),
+            why: crate::custom_apps_publish::AccessRefusal::NotAllowed,
         },
         PublishError::SandboxRefused,
     ];

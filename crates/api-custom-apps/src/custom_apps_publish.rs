@@ -54,6 +54,7 @@ use super::{
 };
 use oxy_app_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 
+mod access;
 mod admit;
 mod calls;
 mod gc;
@@ -62,6 +63,8 @@ mod limits;
 mod orphan;
 mod pipeline;
 mod production_gate;
+
+pub use access::AccessRefusal;
 
 use gc::gc_builds;
 
@@ -279,10 +282,14 @@ pub enum PublishError {
     EventListenersBroken(Vec<String>),
     #[error("project {0} is not part of org {1:?}")]
     UnknownProject(Uuid, String),
-    #[error(
-        "org {org:?} has not granted Oxy access for workspace {project} — an org owner must enable it (workspace settings → Oxy access)"
-    )]
-    OxyAccessDenied { org: String, project: Uuid },
+    /// `why` names the setting or grant that refused it, so the message sends
+    /// whoever reads it to the switch that matters (`access.rs`).
+    #[error("org {org:?} refused this publish into workspace {project}: {why}")]
+    OxyAccessDenied {
+        org: String,
+        project: Uuid,
+        why: access::AccessRefusal,
+    },
     #[error("invalid bundle: {0}")]
     BadTarball(String),
     /// A build with this `build_id` already exists for the app. Surfaced as 409
@@ -778,21 +785,17 @@ async fn authorize_publish(
     // exchange verified IS the assignment, and consent is re-checked here so a
     // revoke denies the next publish.
     if let Some(machine_app_id) = input.machine_app_id {
-        let target =
-            find_app(db, org.id, &input.app_slug)
-                .await?
-                .ok_or(PublishError::OxyAccessDenied {
-                    org: org.slug.clone(),
-                    project: input.project_id,
-                })?;
+        let target = find_app(db, org.id, &input.app_slug).await?;
+        let right_app = target.is_some_and(|t| t.id == machine_app_id);
         let consent = crate::custom_apps_publish_authz::consent_enabled(db, org.id).await;
-        if target.id == machine_app_id && consent {
-            return Ok(());
-        }
-        return Err(PublishError::OxyAccessDenied {
-            org: org.slug.clone(),
-            project: input.project_id,
-        });
+        return match access::for_ci_publisher(right_app, consent) {
+            None => Ok(()),
+            Some(why) => Err(PublishError::OxyAccessDenied {
+                org: org.slug.clone(),
+                project: input.project_id,
+                why,
+            }),
+        };
     }
 
     // An API token holding `app_publish` grants (API-tokens design §3.2): it
@@ -801,6 +804,7 @@ async fn authorize_publish(
         let deny = || PublishError::OxyAccessDenied {
             org: org.slug.clone(),
             project: input.project_id,
+            why: access::AccessRefusal::CredentialForAnotherApp,
         };
         let target = find_app(db, org.id, &input.app_slug)
             .await?
@@ -831,9 +835,10 @@ async fn authorize_publish(
     // exactly how an outsider could publish into another tenant — so resolve the
     // actor once and let the policy decide, never a bare `!locked ⇒ Ok`.
     use crate::custom_apps_publish_authz as authz;
-    let deny = || PublishError::OxyAccessDenied {
+    let deny = |why: access::AccessRefusal| PublishError::OxyAccessDenied {
         org: org.slug.clone(),
         project: input.project_id,
+        why,
     };
     // Both the recorded identity and the caller: a publisher with no address has
     // no path here, and authority is resolved for the caller's credential.
@@ -842,7 +847,7 @@ async fn authorize_publish(
         input.published_by_email.as_deref(),
         input.publisher.as_ref(),
     ) else {
-        return Err(deny());
+        return Err(deny(access::AccessRefusal::NotAllowed));
     };
     let actor = authz::resolve_actor(db, caller, org.id).await;
 
@@ -858,7 +863,7 @@ async fn authorize_publish(
     let consent = matches!(actor, authz::PublishActor::Partner { .. })
         && authz::consent_enabled(db, org.id).await;
 
-    authz::publish_decision(&actor, staff_locked_out, consent).map_err(|_| deny())
+    authz::publish_decision(&actor, staff_locked_out, consent).map_err(|denied| deny(denied.into()))
 }
 
 async fn find_app(
@@ -2208,9 +2213,12 @@ mod tests {
         let e = PublishError::OxyAccessDenied {
             org: "acme".to_string(),
             project: Uuid::nil(),
+            why: access::AccessRefusal::PartnerPublishingOff,
         };
         assert_eq!(e.status(), StatusCode::FORBIDDEN);
-        assert!(e.to_string().contains("has not granted Oxy access"));
+        let said = e.to_string();
+        assert!(said.contains("refused this publish"), "{said}");
+        assert!(said.contains("Partner app publishing"), "{said}");
     }
 
     /// A malformed id is the bundle-is-fine-but-your-input-isn't case: 422,
