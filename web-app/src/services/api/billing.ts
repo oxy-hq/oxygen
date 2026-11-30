@@ -73,8 +73,6 @@ export interface AdminOrgRow {
   status: BillingStatusId;
   created_at: string;
   stripe_subscription_id: string | null;
-  /** Whether the org has an uploaded logo: `false` means don't ask for it. */
-  has_logo?: boolean;
 }
 
 export interface AdminSubscriptionItem {

@@ -126,17 +126,15 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/** The org's uploaded logo as a `data:` URL, or `null` if none. Pass
- *  `hasLogo: false` when the caller already knows there is none (a list row
- *  carrying `has_logo`), and no request is made. */
-export const useAdminOrgLogo = (orgId: string | undefined, hasLogo?: boolean) =>
+/** The org's uploaded logo as a `data:` URL, or `null` if none. */
+export const useAdminOrgLogo = (orgId: string | undefined) =>
   useQuery({
     queryKey: queryKeys.adminOrgs.logo(orgId ?? ""),
     queryFn: async () => {
       const blob = await AdminOrgsService.getLogo(orgId as string);
       return blob ? await blobToDataUrl(blob) : null;
     },
-    enabled: !!orgId && hasLogo !== false,
+    enabled: !!orgId,
     staleTime: 5 * 60_000
   });
 

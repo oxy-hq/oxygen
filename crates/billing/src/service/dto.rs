@@ -84,9 +84,6 @@ pub struct AdminOrgRow {
     pub status: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub stripe_subscription_id: Option<String>,
-    /// Whether the org has an uploaded logo, so the queue asks
-    /// `/admin/orgs/{id}/logo` only for the rows that have one.
-    pub has_logo: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
