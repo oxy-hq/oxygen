@@ -18,7 +18,9 @@ port traits, all of which sit below the facade:
 tests do. When the platform refactor changes those types, the churn lands
 here.
 
-It sits below `oxy-server` and the `api-*` surfaces, a sibling of `oxy-app-core`:
+It is a T2 crate (depth E12; `scripts/ci/crate-layers.toml`): it depends on T0
+and T1 crates only, and no T2 crate depends on it. It sits below `oxy-server`
+and the `api-*` surfaces, a sibling of `oxy-app-core`:
 since depth E11 `src/` names nothing of it (a dev-dependency for the tests
 only). The middleware reads its own `WorkspaceRequestState`, which `oxy-server`
 builds from `AppState` (`crates/server/src/workspace_request_state.rs`).

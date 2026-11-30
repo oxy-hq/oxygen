@@ -97,7 +97,7 @@ t2 = [
   "oxy-custom-apps", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report", "oxy-workspace-health",
-  "oxy-world-model",
+  "oxy-workspace-runtime", "oxy-world-model",
 ]
 # T3 adapters: a domain's driving adapters (the oxy-api-* HTTP crates) and its
 # driven adapters (its adapters/ crate, implementing the core's ports).
@@ -110,7 +110,7 @@ t3 = [
   "oxy-api-observability", "oxy-api-operating-graph", "oxy-api-previews",
   "oxy-api-semantic", "oxy-api-slack", "oxy-api-tenancy", "oxy-api-threads",
   "oxy-api-workspace-config", "oxy-api-workspace-health", "oxy-api-workspaces",
-  "oxy-api-world-model", "oxy-guards", "oxy-workspace-runtime",
+  "oxy-api-world-model", "oxy-guards",
 ]
 # T4 the binary: the composition root, which wires every adapter.
 t4 = ["oxy-server"]
@@ -141,22 +141,6 @@ allowed = [
   "oxy -> oxy-llm",
   "oxy -> oxy-platform",
   "oxy -> oxy-semantic",
-  "oxy-api-airway -> oxy-workspace-runtime",
-  "oxy-api-automations -> oxy-workspace-runtime",
-  "oxy-api-custom-apps -> oxy-workspace-runtime",
-  "oxy-api-documents -> oxy-workspace-runtime",
-  "oxy-api-eval -> oxy-workspace-runtime",
-  "oxy-api-experiment -> oxy-workspace-runtime",
-  "oxy-api-metric-monitoring -> oxy-workspace-runtime",
-  "oxy-api-previews -> oxy-workspace-runtime",
-  "oxy-api-semantic -> oxy-workspace-runtime",
-  "oxy-api-slack -> oxy-workspace-runtime",
-  "oxy-api-tenancy -> oxy-workspace-runtime",
-  "oxy-api-threads -> oxy-workspace-runtime",
-  "oxy-api-workspace-config -> oxy-workspace-runtime",
-  "oxy-api-workspace-health -> oxy-workspace-runtime",
-  "oxy-api-workspaces -> oxy-workspace-runtime",
-  "oxy-api-world-model -> oxy-workspace-runtime",
   "oxy-preagg -> agentic-automation",
   "oxy-semantic -> oxy-airlayer-compat",
   "oxy-test-utils -> migration",
