@@ -290,7 +290,7 @@ fn the_composition_carries_the_notifications_surface() {
 #[test]
 fn the_composition_leaves_the_driver_kinds_to_the_registry() {
     let kinds: Vec<&str> = surface_seams().tasks.iter().map(|t| t.kind).collect();
-    for kind in ["health_eval_workspace", "eval_run"] {
+    for kind in crate::drivers::driver_tasks::KINDS {
         assert!(!kinds.contains(&kind), "seam has {kind}: {kinds:?}");
     }
 }

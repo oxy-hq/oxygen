@@ -41,6 +41,12 @@ fn documents_routes() -> Router<oxy_app_core::AppState> {
     oxy_api_documents::routes(&oxy_server::agentic_surface::detached_drivers())
 }
 
+/// `oxy-api-custom-apps`' public tree, over detached driver ports: its ask
+/// starts through them (`oxy_server::driver_seams`, depth agentic-4 B3).
+fn custom_apps_public_routes() -> Router<oxy_app_core::AppState> {
+    oxy_api_custom_apps::public_routes(&oxy_server::agentic_surface::detached_drivers())
+}
+
 /// The flat tree as `oxy-server` serves it: `oxy-app`'s global routes plus the
 /// surfaces its `api` and `public` seams merge in and its staff-console sections
 /// — the same crates, in the same order, as `api_seam_routes` and
@@ -79,7 +85,7 @@ pub(crate) fn flat_api() -> Router {
         );
     let public_seam = oxy_api_frontline::public_routes()
         .merge(oxy_api_identity::public_routes())
-        .merge(oxy_api_custom_apps::public_routes())
+        .merge(custom_apps_public_routes())
         // Stripe's webhook, `oxy-api-billing`'s since the admin split's PR 9
         // (was `build_public_routes`, which `flat_api_surface` still builds).
         .merge(oxy_api_billing::public_routes());

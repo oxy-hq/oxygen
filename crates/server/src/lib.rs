@@ -163,8 +163,8 @@ fn public_seam_routes() -> SeamRouter {
     core_routes::public_routes()
         .merge(oxy_api_frontline::public_routes())
         .merge(oxy_api_identity::public_routes())
-        .merge(oxy_api_custom_apps::public_routes())
-        // Slack's webhooks need the driver ports: `driver_seams`.
+        // The custom-app public tree (its one-shot ask) and Slack's webhooks
+        // need the driver ports: `driver_seams`.
         .merge(oxy_api_world_model::public_routes())
         .merge(oxy_api_github::public_routes())
         // Stripe's webhook (`POST /webhooks/stripe`), `oxy-api-billing`'s since

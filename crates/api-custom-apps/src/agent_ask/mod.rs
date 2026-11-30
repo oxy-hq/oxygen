@@ -16,16 +16,21 @@
 //! an ask that settles within it answers `200` with its outcome, one that does
 //! not answers the same `202` and goes on streaming. See `wait`.
 //!
-//! Pipeline integration: both paths build from `pipeline::ask_pipeline`, on
+//! Pipeline integration: both paths build from `pipeline::ask_pipeline`, the
+//! start the analytics driver port takes (`agentic_ports::drivers::
+//! AnalyticsRuns::start`, depth agentic-4 B3), which is
 //! `agentic_pipeline::PipelineBuilder` — the SAME entry point the workspace
 //! `/runs` route uses for the IDE's analytics surface. So verified-query
 //! routing, clarification suspension, knowledge cards, tool selection are all
-//! live in custom-app land too.
+//! live in custom-app land too. The handler takes the port from
+//! [`start_ask_with`], a closure `oxy-server` mounts with it, never an
+//! `Extension`.
 
 use std::future::Future;
 use std::sync::Arc;
 
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::drivers::AnalyticsRuns;
+use agentic_ports::platform::PlatformContext;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -54,7 +59,7 @@ mod start;
 pub mod task;
 pub mod wait;
 
-use start::{drive_here, queue_ask};
+use start::{HereDrive, drive_here, queue_ask};
 
 pub use cancel::cancel_ask;
 
@@ -203,9 +208,30 @@ pub struct AskStartResponse {
     pub outcome: Option<wait::AskOutcome>,
 }
 
+/// What [`start_ask_with`]'s handler returns: [`start_ask`]'s future, boxed.
+type StartAskFuture = std::pin::Pin<Box<dyn Future<Output = Response> + Send>>;
+
 /// `POST /api/projects/{project_id}/agents/{agent_id}/asks`
+// The handler over `analytics`, the driver port `oxy-server` hands
+// `crate::public_routes` (depth agentic-4, B3): a closure, not an `Extension`,
+// so a route mounted without the port does not compile. The body is
+// [`start_ask`].
+pub fn start_ask_with(
+    analytics: Arc<dyn AnalyticsRuns>,
+) -> impl Fn(State<AppState>, Path<(Uuid, String)>, HeaderMap, axum::body::Bytes) -> StartAskFuture
++ Clone
++ Send
++ Sync
++ 'static {
+    move |state, path, headers, body| {
+        Box::pin(start_ask(analytics.clone(), state, path, headers, body))
+    }
+}
+
+/// [`start_ask_with`]'s body, over `analytics`.
 #[instrument(skip_all, fields(project_id = %project_id, agent_id = %agent_id))]
 pub async fn start_ask(
+    analytics: Arc<dyn AnalyticsRuns>,
     State(app_state): State<AppState>,
     Path((project_id, agent_id)): Path<(Uuid, String)>,
     headers: HeaderMap,
@@ -369,7 +395,7 @@ pub async fn start_ask(
         None => {
             match boxed(|| {
                 queue_ask(
-                    &agentic_state.db,
+                    analytics.as_ref(),
                     &platform,
                     &gates_ctx,
                     &req,
@@ -386,7 +412,10 @@ pub async fn start_ask(
         Some(hold) => {
             match boxed(|| {
                 drive_here(
-                    &agentic_state,
+                    HereDrive {
+                        state: &agentic_state,
+                        analytics: analytics.as_ref(),
+                    },
                     platform,
                     &gates_ctx,
                     &req,

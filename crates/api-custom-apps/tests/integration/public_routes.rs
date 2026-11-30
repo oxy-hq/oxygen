@@ -10,13 +10,15 @@ use oxy_app_core::app_state::bare_app_state;
 use tower::ServiceExt;
 
 fn app() -> axum::Router {
-    public_routes().with_state(bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
-    ))
+    public_routes(&agentic_pipeline::drivers::PipelineDrivers::detached()).with_state(
+        bare_app_state(
+            oxy_server_authz::enforcer(),
+            oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            crate::no_compiles::factory(),
+            crate::no_monitoring::adapters(),
+            oxy_app_core::app_state::compiled_revisions(),
+        ),
+    )
 }
 
 #[tokio::test]

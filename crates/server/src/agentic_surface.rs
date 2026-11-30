@@ -21,8 +21,8 @@
 //!   its executor from `oxy_app_core::seams::TaskDeps`, which must not name
 //!   `agentic-ports`, so an executor that needs the drivers is registered by
 //!   this root instead (`drivers::driver_tasks`: the health eval and the eval
-//!   run since B2; the chat run, the memory merge, the custom-app ask and the
-//!   preview sample as B3–B4 move them).
+//!   run since B2; the chat run, the memory merge and the custom-app ask since
+//!   B3; the preview sample as B4 moves it).
 
 use std::sync::Arc;
 

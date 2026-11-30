@@ -26,10 +26,11 @@ oxy = { workspace = true }
 # Deleting a thread refuses while a run is live on it (`thread_has_live_run`).
 agentic-runtime = { workspace = true }
 # The queue executors (`chat_run`, `memory_merge`, up from
-# oxy-workspace-runtime in depth E6 4/5): the queued-run sequence and the
-# memory merge they drive (`queued_run`), and the task vocabulary
+# oxy-workspace-runtime in depth E6 4/5): the queued-run sequence
+# (`queued_run::attempt`) and the analytics driver port they start and merge
+# through (depth agentic-4 B3; no agentic-pipeline), and the task vocabulary
 # (`TaskAssignment`, `TaskSpec`, `TaskOutcome`).
-agentic-pipeline = { workspace = true }
+agentic-ports = { workspace = true }
 agentic-core = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
@@ -76,6 +77,10 @@ oxy-test-utils = { workspace = true }    # the harness takes its Postgres from h
 # the agentic routes it drives, the fakes it builds a platform from, and
 # oxy-server's compile dispatcher, `#[path]`-included as the other groups do.
 agentic-automation = { workspace = true }
+# The executors' driver port over the pipeline (`PipelineDrivers`), the seed
+# and the run-execution reads the fixture makes, and the latency pass a test
+# drives a chat through. Dev-only since depth agentic-4 B3.
+agentic-pipeline = { workspace = true }
 agentic-connector = { workspace = true }
 agentic-http = { workspace = true }
 agentic-llm = { workspace = true }

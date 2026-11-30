@@ -1,8 +1,10 @@
 //! `MemoryMergeExecutor`: runs `react_memory_merge` tasks
-//! (`agentic_pipeline::queued_run::memory_merge`) on the worker fleet.
+//! (`agentic_ports::queued_run::memory_merge`) on the worker fleet.
 //!
-//! One executor per process, holding only a `db` handle, like the preagg and
-//! health-eval executors. Each task rebuilds the context its triggering run
+//! One executor per process, holding a `db` handle and the analytics driver
+//! port the merge runs through (`AnalyticsRuns::memory_merge`, depth
+//! agentic-4 B3), like the health-eval executor; `oxy-server`'s
+//! `drivers::driver_tasks` registers it. Each task rebuilds the context its triggering run
 //! was requested in ([`requester_platform`]), so the merge reads the agent and
 //! its model key as that user, and the note owner is that user.
 //!
@@ -10,8 +12,11 @@
 //! (4/5), beside the chat run's executor ([`crate::chat_run`]).
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_pipeline::queued_run::memory_merge::{
-    MEMORY_MERGE_KIND, MemoryMergeRequest, MergeOutcome, run_memory_merge,
+use std::sync::Arc;
+
+use agentic_ports::drivers::AnalyticsRuns;
+use agentic_ports::queued_run::memory_merge::{
+    MEMORY_MERGE_KIND, MemoryMergeRequest, MergeOutcome,
 };
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
@@ -32,6 +37,8 @@ pub struct MemoryMergeExecutor {
     pub db: DatabaseConnection,
     /// The host ports the requester's context is built with (depth E3).
     pub host: RuntimeHost,
+    /// The analytics driver port the merge runs through (depth agentic-4, B3).
+    pub analytics: Arc<dyn AnalyticsRuns>,
 }
 
 #[async_trait]
@@ -42,8 +49,9 @@ impl TaskExecutor for MemoryMergeExecutor {
         let (outcome_tx, outcomes) = mpsc::channel(1);
         let db = self.db.clone();
         let host = self.host.clone();
+        let analytics = self.analytics.clone();
         agentic_core::hub_task::spawn_with_hub(async move {
-            let outcome = merge(&db, &host, &request).await;
+            let outcome = merge(&db, &host, analytics.as_ref(), &request).await;
             if outcome_tx.send(outcome).await.is_err() {
                 tracing::warn!("react memory merge: outcome dropped");
             }
@@ -72,6 +80,7 @@ fn request_of(spec: &TaskSpec) -> Result<MemoryMergeRequest, String> {
 async fn merge(
     db: &DatabaseConnection,
     host: &RuntimeHost,
+    analytics: &dyn AnalyticsRuns,
     request: &MemoryMergeRequest,
 ) -> TaskOutcome {
     let done = |answer: serde_json::Value| TaskOutcome::Done {
@@ -90,7 +99,7 @@ async fn merge(
         Err(e) if e.is_transient() => return retry(e.to_string()),
         Err(e) => return TaskOutcome::Failed(format!("requester context: {e}")),
     };
-    match run_memory_merge(&platform, db, request).await {
+    match analytics.memory_merge(&platform, request).await {
         Ok(outcome) => {
             if let MergeOutcome::Merged(r) = &outcome {
                 tracing::info!(before = r.before, after = r.after, "react memory merged");

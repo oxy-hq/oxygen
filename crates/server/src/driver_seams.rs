@@ -33,8 +33,13 @@ pub struct DriverSeams {
 pub const DRIVER_SEAMS: DriverSeams = DriverSeams {
     // `/documents/ask` answers through `AnalyticsRuns::headless`.
     api: &[oxy_api_documents::routes],
-    // Slack's webhooks start agent runs.
-    public: &[oxy_api_slack::public_routes],
+    // Slack's webhooks start agent runs; the custom-app public tree's
+    // one-shot ask (`/projects/{project_id}/agents/{agent_id}/asks`) starts
+    // one (depth agentic-4 B3). Its roles stay in `public_route_roles()`.
+    public: &[
+        oxy_api_slack::public_routes,
+        oxy_api_custom_apps::public_routes,
+    ],
 };
 
 /// [`DRIVER_SEAMS`]' routers, built.

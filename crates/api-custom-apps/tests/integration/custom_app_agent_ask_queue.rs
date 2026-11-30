@@ -113,6 +113,17 @@ fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
                 .airhouse_pool
                 .ceiling(),
         ),
+        // Production's port over `db`, as `oxy-server` builds it over its
+        // `AgenticState` (depth agentic-4 B3): the attempt starts the real
+        // pipeline through it.
+        analytics: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+            agentic_pipeline::drivers::PipelineDeps {
+                db: db.clone(),
+                runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                router: agentic_runtime::router::noop_router(),
+            },
+        )
+        .analytics,
     }
 }
 

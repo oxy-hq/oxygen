@@ -153,6 +153,154 @@ async fn a_second_claim_closes_a_chat_whose_attempt_went_quiet() {
     assert_eq!(events[0].1["message"], json!(INTERRUPTED_MESSAGE));
 }
 
+/// A start that fails through the analytics driver port (depth agentic-4 B3)
+/// still ends the chat: the attempt took the run, so the failure is reported
+/// on the channels a running pipeline uses, with the start's own error text,
+/// unchanged; a re-claim does not start it again; and a latency pass closes
+/// the run's row `failed` with that text and a terminal `error` on its log.
+///
+/// The fixture's agent names no usable model, so every start here fails after
+/// the stamp: the failure is the pipeline's, reached through the port.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queued_chat_whose_start_fails_through_the_port_closes_with_a_terminal_error() {
+    let f = fixture().await;
+    let db = &f.db;
+
+    // The attempt, as a worker that claimed it would hand it over.
+    let run_id = queued_chat(&f, Some(&requester(&f, Some("member")))).await;
+    let (events, outcome) = report(claim(db, &run_id).await).await;
+    let TaskOutcome::Failed(message) = &outcome else {
+        panic!("the start fails through the port: {outcome:?}");
+    };
+    assert_ne!(message, INTERRUPTED_MESSAGE, "the start's own error");
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0].0, "error", "a terminal event");
+    assert_eq!(
+        events[0].1["message"],
+        json!(message),
+        "the text, unchanged"
+    );
+    assert!(began(db, &run_id).await, "the attempt took the run first");
+
+    // A re-claim finds the run begun: it never starts the pipeline again.
+    let (_, again) = report(claim(db, &run_id).await).await;
+    assert!(
+        !matches!(&again, TaskOutcome::Failed(m) if m == message),
+        "a second claim started the chat again: {again:?}"
+    );
+
+    // Through the queue, on a chat of its own: the row closes.
+    let queued = queued_chat(&f, Some(&requester(&f, Some("member")))).await;
+    let run = drive_by_latency_passes(&f, &queued).await;
+    assert_eq!(run.task_status.as_deref(), Some("failed"));
+    assert!(
+        run.error_message
+            .as_deref()
+            .is_some_and(|m| m.contains(message.as_str())),
+        "the row carries the start's error: {:?}",
+        run.error_message
+    );
+    assert!(began(db, &queued).await);
+    let log = crud::get_all_events(db, &queued).await.unwrap();
+    assert!(
+        log.iter().any(|e| e.event_type == "error"),
+        "no terminal event on the log: {:?}",
+        log.iter().map(|e| &e.event_type).collect::<Vec<_>>()
+    );
+}
+
+/// Latency-worker passes over `f`'s workspace, with production's chat
+/// executor over the port, until `run_id` is no longer `running`; its row.
+async fn drive_by_latency_passes(f: &Fixture, run_id: &str) -> agentic_runtime::entity::run::Model {
+    use agentic_pipeline::platform::IdentityResolver;
+    use agentic_ports::queued_run::CHAT_RUN_KIND;
+    use agentic_runtime::state::RuntimeState;
+    use agentic_runtime::worker::CustomTaskRegistry;
+
+    let db = &f.db;
+    let mut registry = CustomTaskRegistry::new();
+    registry.register(CHAT_RUN_KIND, Arc::new(chat_fixture::executor(db)));
+    let registry = Arc::new(registry);
+    let state = Arc::new(RuntimeState::new());
+    let base: Arc<dyn PlatformContext> = Arc::new(
+        oxy_workspace_runtime::queued_analytics::requester::requester_context(
+            db,
+            f.workspace_id,
+            &requester(f, Some("member")),
+            &HOST,
+        )
+        .await
+        .expect("the member's context"),
+    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    loop {
+        agentic_pipeline::recovery::recover_pending_global_runs(
+            db.clone(),
+            state.clone(),
+            base.clone(),
+            Arc::new(IdentityResolver),
+            agentic_runtime::router::noop_router(),
+            Some(f.workspace_id),
+            Some(registry.clone()),
+            agentic_pipeline::recovery::DrivePolicy::ALL,
+        )
+        .await;
+        let run = crud::get_run(db, run_id).await.unwrap().unwrap();
+        if run.task_status.as_deref() != Some("running") {
+            return run;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the queued chat was never driven"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+}
+
+/// [`chat_start`] is the builder a claimed chat was driven with before the
+/// port (`agentic_pipeline::queued_run::chat_builder` plus `existing_run`),
+/// field for field: the thread, the thinking mode and the recorded runtime
+/// travel, the run is the existing one, and nothing is installed over the
+/// default human-input provider.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_claimed_chat_starts_with_what_the_handler_started_it_with() {
+    use agentic_ports::drivers::RecordedRuntime;
+    use agentic_ports::queued_run::ChatStart;
+    use agentic_ports::thinking_mode::ThinkingMode;
+    use oxy_api_threads::chat_run::chat_start;
+
+    let workspace_id = Uuid::new_v4();
+    let thread_id = Uuid::new_v4();
+    for (mode, runtime) in [
+        (ThinkingMode::Auto, None),
+        (ThinkingMode::ExtendedThinking, Some("react".to_string())),
+    ] {
+        let chat = ChatStart {
+            workspace_id,
+            agent_id: AGENT.into(),
+            question: "how did the stores do?".into(),
+            thread_id: Some(thread_id),
+            thinking_mode: mode,
+            recorded_runtime: runtime.clone(),
+        };
+        let start = chat_start(
+            &chat,
+            Arc::new(fakes::Platform { workspace_id }),
+            "run-1".into(),
+        );
+        assert_eq!(start.agent_id, AGENT);
+        assert_eq!(start.question, chat.question);
+        assert_eq!(start.workspace_id, workspace_id);
+        assert_eq!(start.thread_id, Some(thread_id));
+        assert_eq!(start.thinking_mode, mode);
+        assert_eq!(start.recorded_runtime, RecordedRuntime::Read(runtime));
+        assert_eq!(start.existing_run.as_deref(), Some("run-1"));
+        assert!(start.human_input.is_none());
+        assert!(start.run_metadata.is_empty());
+        assert!(!start.analytics_sql_mode);
+    }
+}
+
 /// A member's context, wrapped to answer as a workspace preview's does.
 struct PreviewOf(oxy_workspace_runtime::project_ctx::OxyProjectContext);
 

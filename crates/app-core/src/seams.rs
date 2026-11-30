@@ -573,19 +573,18 @@ pub struct SurfaceSeams {
 /// (`task_kinds_are_the_six_the_fleet_knew`) holds each constant to its string,
 /// and `oxy-server`'s `the_task_kinds_are_exactly_these_ten` the list handed in.
 ///
-/// `custom_app_agent_ask` is queued by every live ask's start, which moved to
-/// `oxy-api-custom-apps` with its executor (2026-11-14). It is listed so a
-/// process whose seams lack the executor refuses to start, rather than fail
-/// every ask as an unknown kind; `agentic-pipeline`'s recovery and the chat
-/// executor name the same string.
-pub const CUSTOM_APP_TASK_KINDS: [&str; 13] = [
+/// `custom_app_agent_ask`, queued by every live ask's start, is not listed
+/// since depth agentic-4 B3: its executor starts agents through the driver
+/// ports, which a seam cannot carry, so `oxy-server` registers it on every
+/// driver itself (`drivers::driver_tasks`), unconditionally, and a composition
+/// cannot leave it out (as the health eval since B2, [`HEALTH_TASK_KINDS`]).
+pub const CUSTOM_APP_TASK_KINDS: [&str; 12] = [
     "app_function",
     "custom_app_staging_migrations",
     "custom_app_sandbox_teardown",
     "custom_app_sandbox_migrations",
     "custom_app_sandbox_oltp",
     "custom_app_env_oltp_branch",
-    "custom_app_agent_ask",
     // The automation run's queued executor, `oxy-api-custom-apps`' since
     // 2026-11-14 (in-tree before).
     "custom_app_procedure_run",
@@ -838,7 +837,6 @@ mod tests {
                 "custom_app_sandbox_migrations",
                 "custom_app_sandbox_oltp",
                 "custom_app_env_oltp_branch",
-                "custom_app_agent_ask",
                 "custom_app_procedure_run",
                 "app_events_relay",
                 "app_table_watch",
@@ -943,6 +941,17 @@ mod tests {
         seams.tasks.retain(|t| t.kind != "notification_deliver");
         let err = require_task_kinds(&seams.tasks).unwrap_err();
         assert!(err.contains("notification_deliver"), "{err}");
+    }
+
+    /// The custom-app ask left the seams in depth agentic-4 B3, as the health
+    /// eval did in B2: `oxy-server` registers it on every driver itself
+    /// (`drivers::driver_tasks`), so a composition without it starts.
+    #[test]
+    fn the_ask_kind_is_not_asked_of_the_seams() {
+        let mut seams = complete();
+        seams.tasks.retain(|t| t.kind != "custom_app_agent_ask");
+        assert_eq!(require_task_kinds(&seams.tasks), Ok(()));
+        assert!(!CUSTOM_APP_TASK_KINDS.contains(&"custom_app_agent_ask"));
     }
 
     /// The health eval left the seams in depth agentic-4 B2: `oxy-server`

@@ -47,27 +47,10 @@ use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Pr
 /// runs it.
 pub(crate) fn tasks() -> Vec<TaskSeam> {
     vec![
-        // A custom app's ask: every live one is queued by its start
-        // (`agent_ask::start`). It builds its own context from the caller the
-        // request authenticated — read off the run row — never from this
-        // driver's subject-less platform.
-        TaskSeam {
-            kind: oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND,
-            build: |deps| {
-                Arc::new(oxy_api_custom_apps::agent_ask::executor::AgentAskExecutor {
-                    db: deps.db.clone(),
-                    host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                        deps.compile_host.clone(),
-                        deps.compile_dispatcher.clone(),
-                        deps.monitoring.clone(),
-                        deps.compiled_revisions.clone(),
-                        oxy_app_core::config::BootConfig::current()
-                            .airhouse_pool
-                            .ceiling(),
-                    ),
-                })
-            },
-        },
+        // A custom app's ask is not here: its executor starts agents through
+        // the driver ports, which a seam cannot carry, so `oxy-server`
+        // registers it on every driver itself (`drivers::driver_tasks`,
+        // depth agentic-4 B3).
         // A custom app's automation run, queued by its start
         // (`automation_run::start_automation_run`). Like the ask it builds its
         // own context from the caller the request authenticated, never from
@@ -573,11 +556,13 @@ mod tests {
     /// in `oxy-app` until their executors moved to `oxy-api-custom-apps`,
     /// 2026-11-14), the app events relay, the OLTP change stream relay, a
     /// build's promote checks (2026-11-20), what follows a failed production
-    /// check and the checks' advisory notes (both 2026-11-22). A kind added
+    /// check and the checks' advisory notes (both 2026-11-22), less the queued
+    /// ask, which needs the driver ports and so is registered by
+    /// `drivers::driver_tasks` (depth agentic-4 B3). A kind added
     /// here, or dropped, is a change to what a worker can run, so it is spelled
     /// out rather than derived from the constants it is built from.
     #[test]
-    fn the_task_kinds_are_exactly_these_sixteen() {
+    fn the_task_kinds_are_exactly_these_fifteen() {
         let mut kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
         kinds.sort_unstable();
         assert_eq!(
@@ -586,7 +571,6 @@ mod tests {
                 "app_events_relay",
                 "app_function",
                 "app_table_watch",
-                "custom_app_agent_ask",
                 "custom_app_build_checks",
                 "custom_app_build_checks_ai",
                 "custom_app_env_oltp_branch",

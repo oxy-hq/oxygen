@@ -410,9 +410,11 @@ pub(crate) async fn invocations(
 /// `oxy-app`: the `api` seam (the admin console and the lists) behind the auth
 /// stack, the `workspace` seam inside `/{workspace_id}`, and the `public` seam
 /// (health, logs, errors, webhooks, publish OIDC, debug,
-/// shell-context, threads) outside it. Each route is in exactly one of them, so a
-/// router built from this value mounts it once; merging `public_routes()` again
-/// beside it makes axum panic on `Overlapping method route`.
+/// shell-context, threads) outside it. The public seam carries the roles only:
+/// its routes need the driver ports, so `api_router` merges them from
+/// `driver_seams` (depth agentic-4 B3), and [`flat_api_router`] does the same.
+/// Each route is mounted once; merging `public_routes(..)` onto the seam as
+/// well makes `api_router` panic on `Overlapping method route`.
 ///
 /// The jobs, task kinds, outer mount and function runtime `serve` also requires
 /// are not here: no test that routes a request through `oxy-app` reads them.
@@ -427,8 +429,12 @@ pub(crate) fn surface_seams() -> oxy_app_core::seams::SurfaceSeams {
             routes: oxy_api_custom_apps::workspace_routes(),
             decls: oxy_api_custom_apps::workspace_route_roles().to_vec(),
         },
+        // The public tree's routes are not on the seam: since depth agentic-4
+        // B3 they are built over the driver ports and merged by `api_router`
+        // itself (`oxy_server::driver_seams`). Its roles stay here, as in
+        // `oxy_server::surface_seams()`.
         public: SurfaceSeam {
-            routes: oxy_api_custom_apps::public_routes(),
+            routes: Router::new(),
             decls: oxy_api_custom_apps::public_route_roles().to_vec(),
         },
         admin: oxy_api_custom_apps::admin_sections(),
@@ -443,7 +449,15 @@ pub(crate) fn flat_api_router() -> Router {
     let seams = surface_seams();
     oxy_server::router::flat_api_surface(
         seams.api.routes,
-        seams.public.routes,
+        // The public tree, as `api_router` merges it from the driver seams.
+        // Detached ports: no test that routes through this tree starts an ask
+        // (the one that posts one is refused at the gate).
+        seams
+            .public
+            .routes
+            .merge(oxy_api_custom_apps::public_routes(
+                &agentic_pipeline::drivers::PipelineDrivers::detached(),
+            )),
         seams.admin,
         seams.admin_nests,
     )

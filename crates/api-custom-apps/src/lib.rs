@@ -555,7 +555,11 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 /// retrying against whichever instance it reaches has no idea which one owns a
 /// workspace, and a webhook that only works on the singleton silently drops
 /// events.
-pub fn public_routes() -> Router<AppState> {
+///
+/// `drivers` starts the one-shot ask (`agent_ask::start_ask_with`): `oxy-server`
+/// builds this router once it has them (its `driver_seams`, depth agentic-4
+/// B3), on the same public seam, with the same roles ([`public_route_roles`]).
+pub fn public_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
     Router::new()
         .route(
             "/customer-apps/{org_slug}/{app_slug}/health",
@@ -690,15 +694,7 @@ pub fn public_routes() -> Router<AppState> {
             "/projects/{project_id}/semantic/metric-tree/projection",
             post(data_plane::metric_tree_projection::post_projection),
         )
-        // The one-shot ask (`agent_ask`): the start queues an analytics run
-        // and answers 202 (or 200, settled within `wait_seconds`); the bundle
-        // reads its events from `…/agents/runs/{run_id}/events`. No poll
-        // endpoint: the SDK consolidated on that SSE stream. The executor
-        // that drives a queued ask is handed in through `SurfaceSeams::tasks`.
-        .route(
-            "/projects/{project_id}/agents/{agent_id}/asks",
-            post(agent_ask::start_ask),
-        )
+        .merge(ask_routes(drivers))
         .route(
             "/projects/{project_id}/agents/asks/{run_id}/cancel",
             post(agent_ask::cancel_ask),
@@ -811,6 +807,22 @@ pub fn public_routes() -> Router<AppState> {
         .route(
             "/customer-apps/{org_slug}/{app_slug}/environments/{environment}/events",
             put(app_events::api::handlers::set_events_switch),
+        )
+}
+
+/// The one-shot ask's start, over the analytics driver port, for
+/// [`public_routes`] (depth agentic-4 B3).
+fn ask_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
+    Router::new()
+        // The one-shot ask (`agent_ask`): the start queues an analytics run
+        // and answers 202 (or 200, settled within `wait_seconds`); the bundle
+        // reads its events from `…/agents/runs/{run_id}/events`. No poll
+        // endpoint: the SDK consolidated on that SSE stream. The executor
+        // that drives a queued ask is registered by `oxy-server` with the
+        // driver ports (`drivers::driver_tasks`).
+        .route(
+            "/projects/{project_id}/agents/{agent_id}/asks",
+            post(agent_ask::start_ask_with(drivers.analytics.clone())),
         )
 }
 

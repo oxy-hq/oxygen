@@ -1,8 +1,9 @@
 //! `AgentAskExecutor`: drives a queued custom-app ask
 //! (`TaskSpec::Custom { kind: "custom_app_agent_ask" }`) on whichever process
-//! claimed it. Handed to every driver's `CustomTaskRegistry` through
-//! `SurfaceSeams::tasks` (`oxy-server`'s `custom_apps_seams`), and required
-//! there at boot (`CUSTOM_APP_TASK_KINDS`); `PipelineTaskExecutor` delegates
+//! claimed it. Registered on every driver's `CustomTaskRegistry` by
+//! `oxy-server`'s `drivers::driver_tasks`, unconditionally, with the analytics
+//! driver port it starts the ask on (depth agentic-4 B3; a `SurfaceSeams::tasks`
+//! seam before, which cannot carry the port); `PipelineTaskExecutor` delegates
 //! the kind here.
 //!
 //! Every live ask reaches it: the start queues the kind (`super::start`). See
@@ -46,15 +47,19 @@ use tracing::Instrument;
 use super::caller::CallerContextError;
 use super::pipeline::ask_pipeline;
 use super::task::{self, QueuedAsk};
-use agentic_pipeline::queued_run::{self as queued_analytics, Settled, admission, heartbeat};
+use agentic_ports::drivers::{AnalyticsRuns, RecordedRuntime};
+use agentic_ports::queued_run::{self as queued_analytics, Settled, admission, heartbeat};
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
-pub use agentic_pipeline::queued_run::INTERRUPTED_MESSAGE;
+pub use agentic_ports::queued_run::INTERRUPTED_MESSAGE;
 
 pub struct AgentAskExecutor {
     pub db: DatabaseConnection,
     /// The host ports the caller's context is built with (depth E3).
     pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// The analytics driver port the ask is started on, and whose execution
+    /// stamp the attempt takes the run with (depth agentic-4, B3).
+    pub analytics: Arc<dyn AnalyticsRuns>,
 }
 
 #[async_trait]
@@ -82,6 +87,7 @@ impl AgentAskExecutor {
     async fn claim(&self, run_id: &str) -> ExecutingTask {
         queued_analytics::attempt(
             &self.db,
+            self.analytics.execution_stamp(),
             run_id,
             |run| async move {
                 prepare(&self.db, &run, &self.host)
@@ -97,19 +103,20 @@ impl AgentAskExecutor {
     /// the pipeline stops — at a terminal outcome or at a suspension.
     async fn start(&self, prepared: PreparedAsk, beating: heartbeat::Beating) -> ExecutingTask {
         let PreparedAsk { ask, context } = prepared;
-        let builder = ask_pipeline(
+        let mut start = ask_pipeline(
             Arc::new(context),
             ask.workspace_id,
             &ask.question,
             ask.thread_id,
             &ask.agent_id,
-        )
-        .existing_run(ask.run_id.clone())
-        .recorded_runtime(ask.recorded_runtime.clone());
-        // Boxed: the start's future is a large one, and this runs on a driver
-        // task's stack beside the claim loop's.
-        match Box::pin(builder.start(&self.db)).await {
-            Ok(started) => queued_analytics::beside_the_pipeline(started, beating),
+        );
+        start.existing_run = Some(ask.run_id.clone());
+        start.recorded_runtime = RecordedRuntime::Read(ask.recorded_runtime.clone());
+        // Awaited here, in this attempt's future: the port spawns nothing
+        // before it returns. Boxed: the start's future is a large one, and
+        // this runs on a driver task's stack beside the claim loop's.
+        match Box::pin(self.analytics.start(start)).await {
+            Ok(started) => started.beside_the_pipeline(beating),
             Err(e) => {
                 beating.stop().await;
                 tracing::warn!(run_id = %ask.run_id, error = %e, "agent ask: pipeline start failed");

@@ -98,7 +98,7 @@ impl QueuedAsk {
             question: run.question.clone(),
             thread_id: run.thread_id,
             caller,
-            recorded_runtime: agentic_pipeline::queued_run::recorded_runtime(run.metadata.as_ref()),
+            recorded_runtime: agentic_ports::queued_run::recorded_runtime(run.metadata.as_ref()),
         })
     }
 }

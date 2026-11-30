@@ -9,31 +9,35 @@
 //! human-input provider is installed over the default, so the agent can still
 //! stop to ask its user a question.
 //!
-//! Analytics domain only — the builder is workspace-scoped and not exposed to
+//! Analytics domain only — the start is workspace-scoped and not exposed to
 //! bundles.
+//!
+//! Since depth agentic-4 (B3) the definition is an
+//! `agentic_ports::drivers::StartAnalytics`, the start the analytics driver
+//! port takes, rather than an `agentic_pipeline::PipelineBuilder`: the same
+//! setters as fields, so this crate starts an ask without naming the pipeline.
 
 use std::sync::Arc;
 
-use agentic_pipeline::PipelineBuilder;
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::drivers::StartAnalytics;
+use agentic_ports::platform::PlatformContext;
 use uuid::Uuid;
 
-/// The builder for one ask. The caller adds the one thing that differs between
+/// The start of one ask. The caller adds the one thing that differs between
 /// the two drives: the handler records the caller on the run it is about to
 /// insert (`run_metadata`), a queued attempt names the run that already exists
-/// (`existing_run`).
+/// (`existing_run`) and the runtime its row records (`recorded_runtime`).
+/// Nothing else is set: the thinking mode is the default, and no human-input
+/// provider is installed over the default.
 pub(super) fn ask_pipeline(
     platform: Arc<dyn PlatformContext>,
     project_id: Uuid,
     question: &str,
     thread_id: Option<Uuid>,
     agent_id: &str,
-) -> PipelineBuilder {
-    let mut builder = PipelineBuilder::new(platform)
-        .workspace_id(project_id)
-        .question(question);
-    if let Some(thread_id) = thread_id {
-        builder = builder.thread(thread_id);
-    }
-    builder.analytics(agent_id)
+) -> StartAnalytics {
+    let mut start = StartAnalytics::new(platform, agent_id, question);
+    start.workspace_id = project_id;
+    start.thread_id = thread_id;
+    start
 }

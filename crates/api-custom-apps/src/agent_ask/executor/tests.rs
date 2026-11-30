@@ -22,6 +22,8 @@ async fn a_spec_of_another_kind_is_refused_before_any_read() {
                 .airhouse_pool
                 .ceiling(),
         ),
+        // Detached: a start would fail the test with a different error.
+        analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
     };
     let refused = executor
         .execute(TaskAssignment {

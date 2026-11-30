@@ -21,7 +21,25 @@ pub(crate) fn executor(db: &DatabaseConnection) -> ChatRunExecutor {
                 .airhouse_pool
                 .ceiling(),
         ),
+        analytics: analytics(db),
     }
+}
+
+/// The analytics driver port over `db`, as `oxy-server` builds it over its
+/// `AgenticState` (`agentic_surface::drivers_for`): production's
+/// `PipelineDrivers`, never a fake, so an attempt here starts the real
+/// pipeline through the port.
+pub(crate) fn analytics(
+    db: &DatabaseConnection,
+) -> std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns> {
+    agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+        agentic_pipeline::drivers::PipelineDeps {
+            db: db.clone(),
+            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::new()),
+            router: agentic_runtime::router::noop_router(),
+        },
+    )
+    .analytics
 }
 
 /// Hand `run_id`'s claim to the executor, as a worker that claimed it would.

@@ -14,7 +14,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
 use axum::routing::post;
-use oxy_api_custom_apps::agent_ask::start_ask;
+use oxy_api_custom_apps::agent_ask::start_ask_with;
 use oxy_api_custom_apps::custom_apps_gates::{CustomAppContext, check_custom_app_gates};
 use oxy_app_core::app_state::bare_app_state;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
@@ -36,13 +36,24 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         crate::no_monitoring::adapters(),
         oxy_app_core::app_state::compiled_revisions(),
     );
-    state.agentic_state = Some(Arc::new(agentic_http::new_agentic_state(
+    let agentic = Arc::new(agentic_http::new_agentic_state(
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
-    )));
+    ));
+    // The driver ports over this replica's own `AgenticState`, as `oxy-server`
+    // builds them (`agentic_surface::drivers_for`): one database, runtime
+    // state and task router for the start, its drive and its registration.
+    let drivers = agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+        agentic_pipeline::drivers::PipelineDeps {
+            db: agentic.db.clone(),
+            runtime: agentic.runtime.clone(),
+            router: agentic.router.clone(),
+        },
+    );
+    state.agentic_state = Some(agentic);
     Router::new()
-        .route(START_ROUTE, post(start_ask))
+        .route(START_ROUTE, post(start_ask_with(drivers.analytics)))
         .with_state(state)
 }
 

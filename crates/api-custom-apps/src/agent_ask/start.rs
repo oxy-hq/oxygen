@@ -16,6 +16,11 @@
 //! retires a run carrying the preview stamp at its stamp check, before any
 //! executor. Moving it would mean rebuilding the hold on the driver.
 //!
+//! Both go through the analytics driver port (`agentic_ports::drivers::
+//! AnalyticsRuns`, depth agentic-4 B3): the queue's check and seed, and the
+//! staging start, awaited in the request's future (so a dropped request drops
+//! the start, and its guard fails the run), then driven on a spawn as before.
+//!
 //! What a bundle sees differ between the two only where the queued one is
 //! better or later: its first event about one latency-worker poll (1 s) later;
 //! a failure after the run exists (no model, a bad connector) as a terminal
@@ -25,11 +30,10 @@
 
 use std::sync::Arc;
 
-use agentic_pipeline::PipelineError;
-use agentic_pipeline::platform::PlatformContext;
-use agentic_pipeline::queued_run::{
-    QueuedAnalyticsRun, check_analytics_agent, seed_queued_analytics_run,
-};
+use agentic_ports::drivers::{AnalyticsRuns, DriveArgs};
+use agentic_ports::errors::PipelineError;
+use agentic_ports::platform::PlatformContext;
+use agentic_ports::queued_run::QueuedAnalyticsRun;
 use axum::http::StatusCode;
 use axum::response::Response;
 use sentry::SentryFutureExt;
@@ -42,17 +46,17 @@ use oxy_custom_apps::gate::CustomAppContext;
 use oxy_workspace_runtime::write_hold::{HoldScope, scope_if};
 
 /// Queue a live ask: check its agent can start, then seed the run and its
-/// entry. Returns the run id. Registers nothing in this process — see
-/// `agentic_pipeline::queued_run` for why the submitter must not.
+/// entry, through `analytics`. Returns the run id. Registers nothing in this
+/// process — see `agentic_pipeline::queued_run` for why the submitter must not.
 pub(super) async fn queue_ask(
-    db: &sea_orm::DatabaseConnection,
+    analytics: &dyn AnalyticsRuns,
     platform: &Arc<dyn PlatformContext>,
     gates_ctx: &CustomAppContext,
     req: &AskRequest,
     thread_id: Uuid,
     agent_id: &str,
 ) -> Result<String, Response> {
-    if let Err(e) = check_analytics_agent(platform, agent_id).await {
+    if let Err(e) = analytics.check_agent(platform, agent_id).await {
         warn!(%agent_id, error = %e, "custom-app ask: the agent cannot start");
         return Err(start_failed(agent_id, &e));
     }
@@ -71,7 +75,7 @@ pub(super) async fn queue_ask(
         .collect(),
         spec: task::spec(),
     };
-    if let Err(e) = seed_queued_analytics_run(db, &run).await {
+    if let Err(e) = analytics.seed_queued(&run).await {
         error!(error = %e, "custom-app ask: could not queue the run");
         return Err(err(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -81,10 +85,20 @@ pub(super) async fn queue_ask(
     Ok(run.run_id)
 }
 
+/// What a staging ask is driven with in this process: the process's
+/// `AgenticState`, where its answer and cancel channels are registered, and
+/// the analytics driver port it is started and driven on. The port's drive
+/// runs on the database, runtime state and task router `oxy-server` built
+/// that same `AgenticState` with (`agentic_surface::drivers_for`).
+pub(super) struct HereDrive<'a> {
+    pub(super) state: &'a Arc<agentic_runtime::agentic_state::AgenticState>,
+    pub(super) analytics: &'a dyn AnalyticsRuns,
+}
+
 /// Drive a staging ask in this process, inside its hold, as every ask was
 /// driven before asks were queued. Returns the run id.
 pub(super) async fn drive_here(
-    agentic_state: &Arc<agentic_runtime::agentic_state::AgenticState>,
+    here: HereDrive<'_>,
     platform: Arc<dyn PlatformContext>,
     gates_ctx: &CustomAppContext,
     req: &AskRequest,
@@ -96,27 +110,28 @@ pub(super) async fn drive_here(
     // whatever drives this run later without this request rebuilds the
     // context from that record instead of running it on its own subject-less
     // platform — see `caller`.
-    let builder = pipeline::ask_pipeline(
+    let mut start = pipeline::ask_pipeline(
         platform.clone(),
         gates_ctx.workspace.id,
         &req.question,
         Some(thread_id),
         agent_id,
-    )
-    .run_metadata(
-        caller::RUN_CALLER_KEY,
+    );
+    start.run_metadata.insert(
+        caller::RUN_CALLER_KEY.to_string(),
         caller::RunCaller::of(&gates_ctx.gated()).to_metadata(),
     );
 
-    // Inside the hold, so the run row is stamped.
-    let started = match boxed(|| scope_if(Some(hold), builder.start(&agentic_state.db))).await {
+    // Inside the hold, so the run row is stamped. Awaited in this request's
+    // future: the port spawns nothing before it returns.
+    let started = match boxed(|| scope_if(Some(hold), here.analytics.start(start))).await {
         Ok(s) => s,
         Err(e) => {
             warn!(%agent_id, error = %e, "custom-app ask: pipeline start failed");
             return Err(start_failed(agent_id, &e.source));
         }
     };
-    let run_id = started.run_id.clone();
+    let run_id = started.run_id().to_string();
 
     // `cancel_tx` is the live wire — `cancel::cancel_ask` signals through this
     // watch channel (`RuntimeState::cancel`) to abort the coordinator's drive
@@ -130,25 +145,20 @@ pub(super) async fn drive_here(
     // receiver, so the channel must exist.
     let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
     let (cancel_tx, cancel_rx) = watch::channel(false);
-    agentic_state.register(&run_id, answer_tx, cancel_tx);
+    here.state.register(&run_id, answer_tx, cancel_tx);
 
-    let db = agentic_state.db.clone();
-    let runtime_state = agentic_state.runtime.clone();
-    let router = agentic_state.router.clone();
+    // `agentic_pipeline::drive_with_coordinator`, on the drivers' own
+    // database, runtime state and task router.
+    let drive = started.drive(DriveArgs {
+        answer_rx,
+        cancel_rx,
+        platform,
+    });
     let run_id_for_drive = run_id.clone();
     // Built in `boxed`'s frame too: the drive's future is a large one.
     tokio::spawn(boxed(|| {
         async move {
-            agentic_pipeline::drive_with_coordinator(
-                started,
-                db,
-                runtime_state,
-                answer_rx,
-                cancel_rx,
-                platform,
-                router,
-            )
-            .await;
+            drive.await;
             tracing::debug!(run_id = %run_id_for_drive, "custom-app ask: drive finished");
         }
         // The drive outlives the 202 this handler returns, so the request's hub

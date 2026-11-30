@@ -58,13 +58,14 @@ fn the_in_tree_kinds_are_registered_without_the_seam() {
     assert!(reg.get("preagg_cycle").is_some());
 }
 
-/// The health eval and the eval run need the driver ports, which a seam cannot
-/// carry, so this root registers them itself (`driver_tasks`, depth agentic-4
-/// B2): present with no seam at all.
+/// The health eval and the eval run (depth agentic-4 B2), and the queued chat
+/// run, the memory merge and the custom-app ask (B3), need the driver ports,
+/// which a seam cannot carry, so this root registers them itself
+/// (`driver_tasks`): present with no seam at all.
 #[test]
 fn the_kinds_that_need_the_drivers_are_registered_without_a_seam() {
     let reg = registry(&[]);
-    for kind in ["health_eval_workspace", "eval_run"] {
+    for kind in crate::drivers::driver_tasks::KINDS {
         assert!(reg.get(kind).is_some(), "`{kind}` is not registered");
     }
 }

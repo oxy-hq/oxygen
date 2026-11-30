@@ -1314,17 +1314,10 @@ pub(super) fn build_custom_task_registry(
     // A custom app's procedure run (`custom_app_procedure_run`) is
     // `oxy-api-custom-apps`' and arrives through `tasks` below; a process whose
     // seams lack it refuses to start (`require_task_kinds`).
-    // A chat run (`/analytics`): every plain chat is queued by its start. It
-    // runs as the requester the run records, never as this driver. (A custom
-    // app's ask, its sibling, is `oxy-api-custom-apps`'s and arrives through
-    // `tasks` below.)
-    reg.register(
-        agentic_pipeline::queued_run::CHAT_RUN_KIND,
-        Arc::new(oxy_api_threads::chat_run::ChatRunExecutor {
-            db: db.clone(),
-            host: crate::runtime_host::runtime_host(),
-        }),
-    );
+    // A chat run (`/analytics`) and a served chat's memory merge run as the
+    // requester the run records, never as this driver; with the custom app's
+    // ask, their sibling, they start agents through the driver ports, so they
+    // are registered with them below (`driver_tasks`, depth agentic-4 B3).
     // Same shape as health eval: one executor instance, workspace context
     // rebuilt fresh per task from `workspace_id` in the payload. See
     // `preagg_executor`'s module doc for why this replaced a single
@@ -1336,20 +1329,12 @@ pub(super) fn build_custom_task_registry(
             host: crate::runtime_host::runtime_host(),
         }),
     );
-    // A served chat's memory merge, as the run's requester (same shape).
-    reg.register(
-        agentic_pipeline::queued_run::memory_merge::MEMORY_MERGE_KIND,
-        Arc::new(oxy_api_threads::memory_merge::MemoryMergeExecutor {
-            db: db.clone(),
-            host: crate::runtime_host::runtime_host(),
-        }),
-    );
     // Workspace previews' four kinds (the change check, the TTL drop, the
     // transform compare, the Airway sample) are `oxy-api-previews`' since
     // 2026-11-14, handed in with the surfaces' kinds below
     // (`PREVIEW_TASK_KINDS`).
     // The surfaces' kinds, handed in by the composition root
-    // (`SurfaceSeams::tasks`): the custom-app kinds (a queued ask among them), the experiment and
+    // (`SurfaceSeams::tasks`): the custom-app kinds, the experiment and
     // simulation kinds (`oxy-api-experiment`: a simulation run, the price job,
     // read-back, the estimate, the interim reading), and the notification kinds
     // (`oxy-api-notifications`: a send's push, email and Slack delivery —
@@ -1378,7 +1363,8 @@ pub(super) fn build_custom_task_registry(
         reg.register(seam.kind, (seam.build)(&deps));
     }
     // The kinds whose executors need the driver ports (the health eval, the
-    // eval run) are this root's to build: `driver_tasks`.
+    // eval run, the chat run, the memory merge, the custom-app ask) are this
+    // root's to build: `driver_tasks`.
     super::driver_tasks::register(&mut reg, &deps, &tasks.drivers);
     Arc::new(reg)
 }

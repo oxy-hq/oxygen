@@ -84,6 +84,13 @@ airhouse = { workspace = true, features = ["connector", "admin", "sql-rules", "p
 sqlparser = { workspace = true, features = ["visitor"] }
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
+# The agentic driver ports (depth agentic-4 B3): the ask's start, check, seed
+# and drive (`AnalyticsRuns`), the queued-run sequence its executor runs
+# (`queued_run::attempt`), and the platform and resolver traits it names.
+agentic-ports = { workspace = true }
+# Still a normal dependency until B4: the inline automation run, the airway
+# start, the app-function and schedule seams, the one-shot completer, and the
+# ask's staging stamp (`platform::preview_stamp`).
 agentic-pipeline = { workspace = true }
 agentic-automation = { workspace = true }
 # `AirwayPipelineSpec`: the admin data-flow view reads each compiled pipeline

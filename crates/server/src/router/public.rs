@@ -85,9 +85,10 @@ pub(super) fn build_public_routes(app_state: &AppState) -> RoleRouter {
     // The one-shot ask's start and cancel
     // (`/projects/{project_id}/agents/{agent_id}/asks`,
     // `/projects/{project_id}/agents/asks/{run_id}/cancel`) are
-    // `oxy-api-custom-apps`'s (`agent_ask`), merged beside this tree
-    // through `SurfaceSeams::public`; its queued executor arrives through
-    // `SurfaceSeams::tasks`. So does the agent-run SSE stream
+    // `oxy-api-custom-apps`'s (`agent_ask`), merged beside this tree on
+    // the public seam, built over the driver ports (`driver_seams`, depth
+    // agentic-4 B3); its queued executor is registered with the ports by
+    // `drivers::driver_tasks`. So does the agent-run SSE stream
     // (`/projects/{project_id}/agents/runs/{run_id}/events`,
     // `agent_run_stream`), and the automation run's start, poll and cancel
     // (`/projects/{project_id}/procedures/…`, `automation_run`), whose

@@ -1,7 +1,14 @@
 //! `ChatRunExecutor`: drives a queued chat run
 //! (`TaskSpec::Custom { kind: "analytics_chat_run" }`) on whichever process
-//! claimed it. Registered into the `CustomTaskRegistry` by
-//! `drivers::recovery`; `PipelineTaskExecutor` delegates the kind here.
+//! claimed it. Registered into the `CustomTaskRegistry` by `oxy-server`'s
+//! `drivers::driver_tasks`; `PipelineTaskExecutor` delegates the kind here.
+//!
+//! Since depth agentic-4 (B3) it starts the chat through the analytics driver
+//! port (`agentic_ports::drivers::AnalyticsRuns`), a required field, instead
+//! of `agentic-pipeline`: the claim-safe sequence is
+//! `agentic_ports::queued_run::attempt` on the port's execution stamp, the
+//! start is awaited in this attempt's future, and a started run is handed to
+//! the worker by `StartedRun::beside_the_pipeline`.
 //!
 //! Up from `oxy-workspace-runtime`'s `queued_analytics::chat` in depth E6
 //! (4/5): it composes that crate's requester context with a pipeline start,
@@ -15,8 +22,8 @@
 //! It is the handler's drive by construction where it can be, and says where
 //! it cannot:
 //!
-//! * **The pipeline is the handler's.** `agentic_pipeline::queued_run::ChatStart`
-//!   is the one description both build from: the thread travels, the thinking
+//! * **The pipeline is the handler's.** `agentic_ports::queued_run::ChatStart`
+//!   is the one description both build from ([`chat_start`]): the thread travels, the thinking
 //!   mode travels, and no human-input provider is installed over the default,
 //!   so the agent can still stop to ask its user a question. (`TaskSpec::Agent`,
 //!   what the scheduler seeds, does neither.) Only a plain chat is queued:
@@ -35,9 +42,9 @@
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
-use agentic_pipeline::queued_run::{
-    CHAT_RUN_KIND, ChatStart, Settled, admission, attempt, beside_the_pipeline, heartbeat,
-};
+use agentic_ports::drivers::{AnalyticsRuns, RecordedRuntime, StartAnalytics};
+use agentic_ports::platform::PlatformContext;
+use agentic_ports::queued_run::{CHAT_RUN_KIND, ChatStart, Settled, admission, attempt, heartbeat};
 use agentic_runtime::entity::run;
 use agentic_runtime::requester::Requester;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
@@ -55,6 +62,9 @@ pub struct ChatRunExecutor {
     pub db: DatabaseConnection,
     /// The host ports the requester's context is built with (depth E3).
     pub host: RuntimeHost,
+    /// The analytics driver port the chat is started on, and whose execution
+    /// stamp the attempt takes the run with (depth agentic-4, B3).
+    pub analytics: Arc<dyn AnalyticsRuns>,
 }
 
 /// Refuse any spec that is not a queued chat, rather than guess at it.
@@ -74,6 +84,7 @@ impl TaskExecutor for ChatRunExecutor {
         let run_id = assignment.run_id.as_str();
         Ok(attempt(
             &self.db,
+            self.analytics.execution_stamp(),
             run_id,
             |run| async move {
                 prepare(&self.db, &run, &self.host)
@@ -94,12 +105,12 @@ impl ChatRunExecutor {
             chat,
             context,
         } = prepared;
-        let builder = agentic_pipeline::queued_run::chat_builder(&chat, Arc::new(context))
-            .existing_run(run_id.clone());
-        // Boxed: the start's future is a large one, and this runs on a driver
-        // task's stack beside the claim loop's.
-        match Box::pin(builder.start(&self.db)).await {
-            Ok(started) => beside_the_pipeline(started, beating),
+        let start = chat_start(&chat, Arc::new(context), run_id.clone());
+        // Awaited here, in this attempt's future: the port spawns nothing
+        // before it returns. Boxed: the start's future is a large one, and
+        // this runs on a driver task's stack beside the claim loop's.
+        match Box::pin(self.analytics.start(start)).await {
+            Ok(started) => started.beside_the_pipeline(beating),
             Err(e) => {
                 beating.stop().await;
                 tracing::warn!(%run_id, error = %e, "chat run: pipeline start failed");
@@ -107,6 +118,26 @@ impl ChatRunExecutor {
             }
         }
     }
+}
+
+/// The start a claimed chat is driven with: what
+/// `agentic_pipeline::queued_run::chat_builder` builds, on the run that
+/// already exists. Every field the builder sets is set here, the recorded
+/// runtime included (read off the row, so `Read` even when it is absent), and
+/// nothing else: no human-input provider over the default, no run metadata
+/// (the row is the run).
+pub fn chat_start(
+    chat: &ChatStart,
+    platform: Arc<dyn PlatformContext>,
+    run_id: String,
+) -> StartAnalytics {
+    let mut start = StartAnalytics::new(platform, &chat.agent_id, &chat.question);
+    start.workspace_id = chat.workspace_id;
+    start.thread_id = chat.thread_id;
+    start.thinking_mode = chat.thinking_mode;
+    start.recorded_runtime = RecordedRuntime::Read(chat.recorded_runtime.clone());
+    start.existing_run = Some(run_id);
+    start
 }
 
 /// Everything a chat run needs once its identity has been re-established.
@@ -171,7 +202,7 @@ mod tests {
 
     #[test]
     fn only_a_queued_chat_is_accepted() {
-        assert!(accept(&agentic_pipeline::queued_run::chat_run_spec()).is_ok());
+        assert!(accept(&agentic_ports::queued_run::chat_run_spec()).is_ok());
         let ask = TaskSpec::Custom {
             kind: "custom_app_agent_ask".into(),
             payload: serde_json::json!({}),

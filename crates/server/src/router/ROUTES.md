@@ -51,7 +51,8 @@ depends on them. Its GitHub App webhook receiver (`POST /webhooks/github`) left
 through `SurfaceSeams::public` (role in its `public_route_roles()`).
 
 A surface whose handlers start or read agentic runs (`oxy-api-documents`'
-`/documents/ask`, Slack's webhooks) hands its router in as a **builder** instead,
+`/documents/ask`, Slack's webhooks, and since depth agentic-4 B3 the custom-app
+public tree with its one-shot ask) hands its router in as a **builder** instead,
 `fn(&AgenticDrivers) -> Router` in `oxy-server`'s `driver_seams` (depth
 agentic-4 B2): the router assembly calls it once the agentic driver ports
 exist and merges the result into the same `api` / `public` seam, so the path,

@@ -2,10 +2,10 @@
 //!
 //! Every live ask is queued (`oxy-api-custom-apps`'s `agent_ask::start`), so
 //! every driver must take the kind and none may decline it for ever. The
-//! executor is that crate's, registered through `SurfaceSeams::tasks`; that the
-//! seams carry it is `require_task_kinds`'s check (`CUSTOM_APP_TASK_KINDS`), so
-//! a process without it refuses to start. These pin placement: no role
-//! declines a queued ask for ever.
+//! executor is that crate's; since depth agentic-4 B3 it starts agents through
+//! the driver ports, so this root registers it on every driver itself
+//! (`drivers::driver_tasks`), which `seam_tests` pins. These pin placement: no
+//! role declines a queued ask for ever.
 
 use agentic_pipeline::recovery::{STRANDED_GRACE_SECS, may_drive};
 
@@ -59,7 +59,7 @@ fn the_driver_registry_executes_queued_chat_runs() {
             &crate::router::test_agentic_state(),
         ),
     );
-    let kind = agentic_pipeline::queued_run::CHAT_RUN_KIND;
+    let kind = agentic_ports::queued_run::CHAT_RUN_KIND;
     assert!(
         registry.get(kind).is_some(),
         "`build_custom_task_registry` does not register {kind}"

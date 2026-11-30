@@ -7,6 +7,9 @@
 //! (`agentic_surface::CustomTasks`). Each kind is therefore registered on every
 //! driver unconditionally: it cannot be left out of a composition, so it no
 //! longer needs `require_task_kinds`' check.
+//!
+//! The kinds: the health eval and the eval run (B2); the queued chat run, the
+//! memory merge and the custom-app ask (B3).
 
 use std::sync::Arc;
 
@@ -14,6 +17,18 @@ use agentic_ports::drivers::AgenticDrivers;
 use agentic_runtime::worker::CustomTaskRegistry;
 use oxy_app_core::seams::TaskDeps;
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
+
+/// The kinds [`register`] registers, as the strings stored in
+/// `agentic_task_queue` rows. The composition's seams must not carry any of
+/// them (`served_router_tests`), and the registry holds every one with no seam
+/// at all (`recovery`'s `seam_tests`).
+pub(crate) const KINDS: [&str; 5] = [
+    "health_eval_workspace",
+    "eval_run",
+    "analytics_chat_run",
+    "react_memory_merge",
+    "custom_app_agent_ask",
+];
 
 /// The host ports an executor's contexts are built with, from `deps`, as a
 /// seam's `build` makes them.
@@ -55,4 +70,55 @@ pub(super) fn register(
             analytics: drivers.analytics.clone(),
         }),
     );
+    // A queued chat run (`/analytics`, depth agentic-4 B3): started through
+    // the analytics port, as the requester the run records, never as this
+    // driver, and at most once (`agentic_ports::queued_run::attempt` on the
+    // port's execution stamp).
+    reg.register(
+        agentic_ports::queued_run::CHAT_RUN_KIND,
+        Arc::new(oxy_api_threads::chat_run::ChatRunExecutor {
+            db: deps.db.clone(),
+            host: host(deps),
+            analytics: drivers.analytics.clone(),
+        }),
+    );
+    // A served chat's memory merge, as the run's requester (B3).
+    reg.register(
+        agentic_ports::queued_run::memory_merge::MEMORY_MERGE_KIND,
+        Arc::new(oxy_api_threads::memory_merge::MemoryMergeExecutor {
+            db: deps.db.clone(),
+            host: host(deps),
+            analytics: drivers.analytics.clone(),
+        }),
+    );
+    // A custom app's ask: every live one is queued by its start
+    // (`agent_ask::start`). It builds its own context from the caller the
+    // request authenticated, read off the run row, never from this driver's
+    // subject-less platform (B3; a `TaskSeam` in `custom_apps_seams` before).
+    reg.register(
+        oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND,
+        Arc::new(oxy_api_custom_apps::agent_ask::executor::AgentAskExecutor {
+            db: deps.db.clone(),
+            host: host(deps),
+            analytics: drivers.analytics.clone(),
+        }),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    /// [`super::KINDS`] is the executors' own constants, in that order.
+    #[test]
+    fn the_kinds_are_the_executors_constants() {
+        assert_eq!(
+            super::KINDS,
+            [
+                oxy_api_workspace_health::executor::HEALTH_EVAL_KIND,
+                oxy_api_eval::runs::executor::EVAL_RUN_KIND,
+                agentic_ports::queued_run::CHAT_RUN_KIND,
+                agentic_ports::queued_run::memory_merge::MEMORY_MERGE_KIND,
+                oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND,
+            ]
+        );
+    }
 }

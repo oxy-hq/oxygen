@@ -66,6 +66,21 @@ fn state(t: &Tenant) -> AppState {
     }
 }
 
+/// The analytics driver port over `state`'s own `AgenticState`, as
+/// `oxy-server` builds it (`agentic_surface::drivers_for`): the start, its
+/// drive and the run's registration share one database and runtime state.
+fn analytics_of(state: &AppState) -> Arc<dyn agentic_ports::drivers::AnalyticsRuns> {
+    let agentic = state.agentic_state.clone().expect("agentic state");
+    agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+        agentic_pipeline::drivers::PipelineDeps {
+            db: agentic.db.clone(),
+            runtime: agentic.runtime.clone(),
+            router: agentic.router.clone(),
+        },
+    )
+    .analytics
+}
+
 /// No session cookie: the zero-config guest is the caller.
 fn on_host(host: &str) -> HeaderMap {
     let mut h = HeaderMap::new();
@@ -102,9 +117,11 @@ async fn ask_on(
     if let Some(tid) = thread {
         body["thread_id"] = json!(tid.to_string());
     }
+    let state = state(t);
     // Boxed, as axum boxes a handler's future.
     let resp = Box::pin(start_ask(
-        State(state(t)),
+        analytics_of(&state),
+        State(state),
         Path((demo_workspace_id(), agent.to_string())),
         on_host(host),
         Bytes::from(body.to_string()),
@@ -202,6 +219,7 @@ fn a_production_ask_is_queued_for_a_driver_not_driven_here() {
         let body = json!({ "v": 1, "question": "how many orders?" });
 
         let resp = Box::pin(start_ask(
+            analytics_of(&st),
             State(st),
             Path((demo_workspace_id(), "analytics".to_string())),
             on_host(&production_host(&t, slug)),

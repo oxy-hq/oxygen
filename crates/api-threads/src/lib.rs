@@ -37,8 +37,10 @@
 //! [`chat_run`] and [`memory_merge`] are the queue executors for a queued chat
 //! run and a served chat's memory merge, up from `oxy-workspace-runtime` in
 //! depth E6 (4/5). Each rebuilds the requester's context through that crate and
-//! drives the facade (`agentic_pipeline::queued_run`). They mount no routes:
-//! `oxy-server`'s `drivers::recovery` registers them on every driver.
+//! runs on the analytics driver port (`agentic_ports::drivers::AnalyticsRuns`,
+//! depth agentic-4 B3), so this crate does not depend on `agentic-pipeline`.
+//! They mount no routes: `oxy-server`'s `drivers::driver_tasks` registers them
+//! on every driver, with the port.
 
 // The same headroom every surface crate takes (see
 // `crates/server/src/recursion_limit_guard.rs`): an async handler's future can
