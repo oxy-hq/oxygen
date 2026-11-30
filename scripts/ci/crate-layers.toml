@@ -87,19 +87,23 @@ t1 = [
   "airhouse", "contracts-authz", "migration", "omni", "oxy",
   "oxy-auth", "oxy-compile", "oxy-feature-flags", "oxy-git",
   "oxy-host-dispatch", "oxy-llm", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
-  "oxy-semantic", "oxy-slack-client", "oxy-telemetry", "oxy-test-utils",
+  "oxy-semantic", "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi", "oxy-workspace-fs",
 ]
 # T2 domains: never depend on another domain; a domain calls another through
 # its driver port (contracts-*, T1) or a queued task (no event bus). A domain's
 # own driven ports live in its `ports` module.
+# oxy-test-utils is not a domain: it sits here (depth F4) because it names
+# `migration` (T1) and every crate that uses it does so as a dev-dependency,
+# which the tiers exempt. A normal dependency on it is a tier line like any other.
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-pipeline",
   "agentic-ports",
   "oxy-airform", "oxy-app-core", "oxy-billing", "oxy-cameras", "oxy-compile-runtime",
   "oxy-custom-apps", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
-  "oxy-slack", "oxy-tenancy", "oxy-usage-report", "oxy-workspace-health",
+  "oxy-slack", "oxy-tenancy", "oxy-test-utils", "oxy-usage-report",
+  "oxy-workspace-health",
   "oxy-workspace-runtime", "oxy-world-model",
 ]
 # T3 adapters: a domain's driving adapters (the oxy-api-* HTTP crates) and its
@@ -143,7 +147,6 @@ allowed = [
   "oxy -> oxy-platform",
   "oxy -> oxy-semantic",
   "oxy-preagg -> agentic-automation",
-  "oxy-test-utils -> migration",
 ]
 
 [layers]
