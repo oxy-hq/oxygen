@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use agentic_connector::{DatabaseConnector, PostgresConnector};
-use agentic_pipeline::airway_run::StartAirwayRequest;
+use agentic_runtime::airway_request::StartAirwayRequest;
 use agentic_semantic::compile::{CompiledQuery, resolve_and_compile};
 use agentic_semantic::config::SemanticQueryConfig;
 use sea_orm::DatabaseConnection;

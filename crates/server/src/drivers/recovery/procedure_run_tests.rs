@@ -8,16 +8,14 @@
 //! to be reverted (`54355b198`); these are the three ways that could happen
 //! again.
 //!
-//! The procedure run's executor is `oxy-api-custom-apps`' and reaches the
-//! registry through `SurfaceSeams::tasks`; the kind is a required one
-//! (`CUSTOM_APP_TASK_KINDS`), so a process without it does not boot. What is
-//! left to decide here is the driver's: these tests hand the kind in as a stub
-//! seam. The real executor's drive, through `recover_pending_global_runs`, is
+//! The procedure run's executor is `oxy-api-custom-apps`'; since depth
+//! agentic-4 B4 it runs on the automation driver port, so this root registers
+//! it on every driver itself (`drivers::driver_tasks`). What is left to decide
+//! here is the driver's: these tests swap a stub in for that executor through
+//! the explicit test hook (`CustomTasks::replacing`). The real executor's drive, through `recover_pending_global_runs`, is
 //! `oxy-api-custom-apps`' `custom_app_procedure_run_queue`.
 
 use std::time::{Duration, Instant};
-
-use oxy_app_core::seams::TaskSeam;
 
 use agentic_pipeline::recovery::{DrivePolicy, STRANDED_GRACE_SECS, may_drive};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -126,15 +124,26 @@ fn no_role_declines_a_procedure_run_for_ever() {
 }
 
 /// The registry `drive_pending` injects must know the kind, or the pod that
-/// claims a procedure run fails it as an unknown `Custom` task. The executor
-/// arrives through the seams, and the kind being required is what makes a
-/// process without it refuse to start rather than drain runs into failures.
+/// claims a procedure run fails it as an unknown `Custom` task. Since depth
+/// agentic-4 B4 the executor runs on the automation driver port, so this root
+/// registers it on every driver itself (`driver_tasks`), with no seam at all,
+/// rather than requiring a seam to carry it.
 #[test]
-fn a_process_without_the_procedure_run_executor_does_not_start() {
+fn every_driver_registers_the_procedure_run_executor() {
     assert!(
-        CUSTOM_APP_TASK_KINDS.contains(&PROCEDURE_RUN_KIND),
-        "{PROCEDURE_RUN_KIND} must stay a required custom-app task kind"
+        crate::drivers::driver_tasks::KINDS.contains(&PROCEDURE_RUN_KIND),
+        "{PROCEDURE_RUN_KIND} must stay a kind every driver registers"
     );
+    assert!(!CUSTOM_APP_TASK_KINDS.contains(&PROCEDURE_RUN_KIND));
+    let registry = build_custom_task_registry(
+        &sea_orm::DatabaseConnection::default(),
+        &PreaggCacheCtx::default(),
+        &crate::agentic_surface::CustomTasks::new(
+            Arc::from(Vec::new()),
+            &crate::router::test_agentic_state(),
+        ),
+    );
+    assert!(registry.get(PROCEDURE_RUN_KIND).is_some());
 }
 
 /// Set by [`Stub`] when the driver hands it a task. One test uses it.
@@ -154,16 +163,15 @@ impl TaskExecutor for Stub {
     }
 }
 
-/// The procedure kind's seam, with the driver ports riding along unread: the
-/// stub executor does not take them.
+/// Production's registry with the stub swapped in for the procedure kind
+/// through the explicit test hook (`CustomTasks::replacing`): the kind is
+/// registered once, by `driver_tasks`, and the stub replaces that executor.
 fn procedure_tasks() -> crate::agentic_surface::CustomTasks {
     crate::agentic_surface::CustomTasks::new(
-        Arc::from(vec![TaskSeam {
-            kind: PROCEDURE_RUN_KIND,
-            build: |_| Arc::new(Stub),
-        }]),
+        Arc::from(Vec::new()),
         &crate::router::test_agentic_state(),
     )
+    .replacing(PROCEDURE_RUN_KIND, Arc::new(Stub))
 }
 
 /// `OXY_ROLE=all`: one process, no worker fleet. The node that accepted the

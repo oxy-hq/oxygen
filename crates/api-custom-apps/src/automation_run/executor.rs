@@ -1,10 +1,12 @@
 //! `ProcedureRunExecutor`: runs a queued custom-app procedure run
 //! (`TaskSpec::Custom { kind: "custom_app_procedure_run" }`) on whichever
 //! process claimed it. Registered into the `CustomTaskRegistry` by
-//! `drivers::recovery`; `PipelineTaskExecutor` delegates the kind here.
+//! `oxy-server`'s `drivers::driver_tasks`, with the automation driver port it
+//! runs on (depth agentic-4 B4); `PipelineTaskExecutor` delegates the kind here.
 //!
 //! The work itself is unchanged — the same
-//! `run_inline_automation_with_render_context` the handler used to spawn. What
+//! `run_inline_automation_with_render_context` the handler used to spawn,
+//! reached through `AutomationRuns::run_inline` on the queued config. What
 //! changed is who does it and what they know:
 //!
 //! * **Identity is rebuilt, not inherited.** An executor is handed an
@@ -36,7 +38,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_pipeline::automation_run::AutomationRunError;
+use agentic_ports::drivers::{AutomationRuns, InlineAutomation};
+use agentic_ports::platform::PlatformContext;
+use agentic_runtime::automation_run::AutomationRunError;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use entity::customer_app_procedure_runs as proc_run;
@@ -66,6 +70,9 @@ pub struct ProcedureRunExecutor {
     pub db: DatabaseConnection,
     /// The host ports the caller's context is built with (depth E3).
     pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// The automation driver port the run's steps execute on (depth
+    /// agentic-4, B4).
+    pub automation: Arc<dyn AutomationRuns>,
 }
 
 #[async_trait]
@@ -85,6 +92,7 @@ impl TaskExecutor for ProcedureRunExecutor {
         let job = Job {
             db: self.db.clone(),
             host: self.host.clone(),
+            automation: self.automation.clone(),
             task,
             // The worker trips the token it gets back on `ExecutingTask`; this
             // clone is the end that watches it.
@@ -115,6 +123,7 @@ impl TaskExecutor for ProcedureRunExecutor {
 struct Job {
     db: DatabaseConnection,
     host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    automation: Arc<dyn AutomationRuns>,
     task: ProcedureRunTask,
     cancel: CancellationToken,
     event_tx: mpsc::Sender<(String, JsonValue)>,
@@ -168,6 +177,7 @@ async fn run_job(job: Job) -> TaskOutcome {
     let Job {
         db,
         host,
+        automation,
         task,
         cancel,
         event_tx,
@@ -192,14 +202,17 @@ async fn run_job(job: Job) -> TaskOutcome {
     }
     let _ = event_tx.send(started_event(&task, &prepared.context)).await;
 
-    let workspace: Arc<dyn agentic_automation::WorkspaceContext> = Arc::new(prepared.context);
-    let steps = agentic_pipeline::automation_run::run_inline_automation_with_render_context(
-        workspace.as_ref(),
-        prepared.automation,
-        None,
-        prepared.render_context,
-        None,
-    );
+    // The queued config itself, which `prepare` has already read back
+    // (`automation_config`): the port reads the same value, so it runs the
+    // config `prepare` checked, and a config that does not read back never
+    // gets here.
+    let platform: Arc<dyn PlatformContext> = Arc::new(prepared.context);
+    let steps = automation.run_inline(InlineAutomation {
+        platform,
+        automation: task.automation.clone(),
+        variables: None,
+        render_context: prepared.render_context,
+    });
     execute_begun(&db, run_id, &cancel, heartbeat::INTERVAL, steps).await
 }
 

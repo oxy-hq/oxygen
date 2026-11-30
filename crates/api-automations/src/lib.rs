@@ -43,8 +43,11 @@ use axum::routing::{get, post};
 use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
-/// The workspace seam's share: merged inside `/api/{workspace_id}`.
-pub fn workspace_routes() -> Router<AppState> {
+/// The workspace seam's share: merged inside `/api/{workspace_id}`. `drivers`
+/// fires a schedule now or over a backfill window (`ScheduleFire`):
+/// `oxy-server` builds this router once it has them (its `driver_seams`, depth
+/// agentic-4 B4), on the same workspace seam, with the same roles.
+pub fn workspace_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
     Router::new()
         // From the compile boundary, so the customer-nav sidebar renders on a
         // stateless serve replica with no working copy (`/agentic-workflows`
@@ -56,10 +59,10 @@ pub fn workspace_routes() -> Router<AppState> {
         .route("/automations/{path_b64}", get(automation::get_automation))
         // Nested, as `oxy-app` nested it, so the prefix answers exactly what
         // it did (the list and create are its `/`).
-        .nest("/agentic-schedules", schedule_routes())
+        .nest("/agentic-schedules", schedule_routes(drivers))
 }
 
-fn schedule_routes() -> Router<AppState> {
+fn schedule_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
     Router::new()
         .route("/", get(schedules::list).post(schedules::create))
         .route(
@@ -68,8 +71,14 @@ fn schedule_routes() -> Router<AppState> {
                 .patch(schedules::update)
                 .delete(schedules::delete),
         )
-        .route("/{id}/run-now", post(schedules::run_now))
-        .route("/{id}/backfill", post(schedules::backfill))
+        .route(
+            "/{id}/run-now",
+            post(schedules::run_now_with(drivers.schedules.clone())),
+        )
+        .route(
+            "/{id}/backfill",
+            post(schedules::backfill_with(drivers.schedules.clone())),
+        )
 }
 
 const fn fleet(path: &'static str) -> RouteRoleDecl {
@@ -184,13 +193,14 @@ mod tests {
     /// one, without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-        ));
+        let router = workspace_routes(&agentic_pipeline::drivers::PipelineDrivers::detached())
+            .with_state(oxy_app_core::app_state::bare_app_state(
+                oxy_server_authz::enforcer(),
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                crate::no_compiles::factory(),
+                crate::no_monitoring::adapters(),
+                oxy_app_core::app_state::compiled_revisions(),
+            ));
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,

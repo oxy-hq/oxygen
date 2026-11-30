@@ -77,7 +77,7 @@ async fn registered(
     db: &DatabaseConnection,
     app: &apps::Model,
 ) -> Result<BTreeMap<String, Cadence>, PromoteError> {
-    let rows = agentic_pipeline::scheduler::list_schedules(db, app.project_id)
+    let rows = agentic_runtime::schedules::list_schedules(db, app.project_id)
         .await
         .map_err(|e| PromoteError::internal("read the registered schedules", e))?;
     let prefix = format!("{}/", app.id);

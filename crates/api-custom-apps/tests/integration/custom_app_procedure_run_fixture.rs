@@ -285,6 +285,16 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
                     .airhouse_pool
                     .ceiling(),
             ),
+            // Production's port over `db`, as `oxy-server` builds it over its
+            // `AgenticState` (depth agentic-4 B4).
+            automation: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+                agentic_pipeline::drivers::PipelineDeps {
+                    db: db.clone(),
+                    runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                    router: agentic_runtime::router::noop_router(),
+                },
+            )
+            .automation,
         }),
     );
     Arc::new(registry)

@@ -19,11 +19,13 @@ oxy-workspace-runtime = { workspace = true }
 oxy-app-core = { workspace = true }      # AppState
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
-# The scheduler itself and the run rows a manual fire writes. The schedule
+# The schedule CRUD and the run rows a manual fire writes (`agentic-runtime`),
+# and the schedule-fire driver port a run-now or a backfill seeds through
+# (`agentic-ports`, depth agentic-4 B4; no agentic-pipeline). The schedule
 # handlers left `agentic-http` for oxy-app because they need `WorkspaceAdmin`;
 # they still take the `AgenticState` extension oxy-server layers over the
 # workspace seam, which they name through `agentic-runtime`.
-agentic-pipeline = { workspace = true }
+agentic-ports = { workspace = true }
 agentic-runtime = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }
@@ -37,6 +39,9 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The run-now tests' driver port over the pipeline (`PipelineDrivers`), as
+# `oxy-server` builds it. Dev-only since depth agentic-4 B4.
+agentic-pipeline = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

@@ -11,7 +11,7 @@
 //!
 //! **A custom app's non-production function schedules are not the tenant's.**
 //! A `function` row whose ref names an environment (`<app_id>/<env>/<fn>`,
-//! `agentic_pipeline::function_schedule`) belongs to staff's switch on that
+//! `agentic_ports::function_schedule`) belongs to staff's switch on that
 //! environment (environments design §4.5): `list` leaves it out, a read,
 //! update, delete, run-now or backfill by its id answers `404` as an id in
 //! another workspace does, and create and update refuse a `function` ref
@@ -28,18 +28,18 @@ use axum::{
 use serde::Serialize;
 use uuid::Uuid;
 
-use agentic_pipeline::WorkflowWorkspaceContext;
-use agentic_pipeline::function_schedule::FunctionScheduleRef;
-use agentic_pipeline::platform::{PlatformContext, workspace_of};
-use agentic_pipeline::scheduler::{
-    BackfillRequest, BackfillResult, ScheduleError, ScheduleInput, backfill_schedule,
-    create_schedule, delete_schedule, get_schedule, list_schedules, record_fire_success,
-    run_schedule_now, update_schedule,
-};
+use agentic_ports::drivers::ScheduleFire;
+use agentic_ports::function_schedule::FunctionScheduleRef;
+use agentic_ports::platform::PlatformContext;
+use agentic_ports::schedule_fire::{BackfillRequest, BackfillResult};
 use agentic_runtime::agentic_state::AgenticState;
 use agentic_runtime::entity::schedule;
 use agentic_runtime::lifecycle::crud::runs::{
     insert_run_with_schedule, update_run_done, update_run_failed,
+};
+use agentic_runtime::schedules::{
+    ScheduleError, ScheduleInput, create_schedule, delete_schedule, get_schedule, list_schedules,
+    record_fire_success, update_schedule,
 };
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use tokio::sync::{mpsc, watch};
@@ -179,13 +179,67 @@ pub struct RunNowResponse {
     pub run_id: String,
 }
 
+/// What a fire handler runs over: the schedule-fire driver port `oxy-server`
+/// hands [`crate::workspace_routes`] (depth agentic-4 B4), and the two request
+/// extensions the handler took before, the process's `AgenticState` and the
+/// request's platform.
+pub struct Fire {
+    pub schedules: Arc<dyn ScheduleFire>,
+    pub state: Arc<AgenticState>,
+    pub platform: Arc<dyn PlatformContext>,
+}
+
+/// The two extensions a fire handler reads, taken as one extractor.
+pub type FireExtensions = (
+    Extension<Arc<AgenticState>>,
+    Extension<Arc<dyn PlatformContext>>,
+);
+
+/// What a fire handler returns: its body's future, boxed.
+type FireFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Response> + Send>>;
+
+impl Fire {
+    fn of(schedules: &Arc<dyn ScheduleFire>, (state, platform): FireExtensions) -> Self {
+        Self {
+            schedules: schedules.clone(),
+            state: state.0,
+            platform: platform.0,
+        }
+    }
+}
+
+// The handler over `schedules`, the driver port: a closure, not an
+// `Extension`, so a route mounted without the port does not compile. The
+// body is [`run_now`].
+pub fn run_now_with(
+    schedules: Arc<dyn ScheduleFire>,
+) -> impl Fn(
+    WorkspaceAdmin,
+    FireExtensions,
+    AuthenticatedUserExtractor,
+    Path<(Uuid, String)>,
+) -> FireFuture
++ Clone
++ Send
++ Sync
++ 'static {
+    move |admin, extensions, user, path| {
+        Box::pin(run_now(Fire::of(&schedules, extensions), admin, user, path))
+    }
+}
+
+/// [`run_now_with`]'s body, over `fire`.
 pub async fn run_now(
+    fire: Fire,
     _: WorkspaceAdmin,
-    Extension(state): Extension<Arc<AgenticState>>,
-    Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Path((workspace_id, id)): Path<(Uuid, String)>,
 ) -> Response {
+    let Fire {
+        schedules,
+        state,
+        platform,
+    } = fire;
     // Fetch once to inspect target_kind before routing.
     let schedule = match tenant_schedule(&state.db, workspace_id, &id).await {
         Ok(s) => s,
@@ -212,7 +266,7 @@ pub async fn run_now(
 
         let run_id = Uuid::new_v4().to_string();
         let mut meta = serde_json::json!({ "granularity": granularity });
-        agentic_pipeline::scheduler::stamp_trigger_metadata(
+        agentic_runtime::schedules::stamp_trigger_metadata(
             &mut meta,
             &Some("manual".into()),
             &None,
@@ -279,7 +333,7 @@ pub async fn run_now(
                     if let Err(db_err) = update_run_failed(&db, &run_id_bg, &e).await {
                         tracing::error!(error = %db_err, run_id = %run_id_bg, "failed to mark scan run failed");
                     }
-                    agentic_pipeline::scheduler::set_schedule_last_error(
+                    agentic_runtime::schedules::set_schedule_last_error(
                         &db,
                         &schedule_id_bg,
                         Some(&e),
@@ -302,7 +356,7 @@ pub async fn run_now(
         // the same `health_eval_workspace` task the scheduled fire does, so the
         // eval runs on the worker fleet and survives this instance; the runtime
         // marks the run done or failed. `target_ref` is the workspace id.
-        match agentic_pipeline::scheduler::enqueue_health_eval_run_now(
+        match agentic_runtime::schedules::enqueue_health_eval_run_now(
             &state.db,
             workspace_id,
             &schedule.id,
@@ -319,8 +373,7 @@ pub async fn run_now(
             }
         }
     } else {
-        let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
-        match run_schedule_now(&state.db, workspace_id, workspace.as_ref(), &id).await {
+        match schedules.run_now(platform, workspace_id, &id).await {
             Ok(run_id) => Json(RunNowResponse { run_id }).into_response(),
             Err(e) => map_err(e),
         }
@@ -345,19 +398,48 @@ impl From<BackfillResult> for BackfillResponse {
 /// Seed one run per cron occurrence in the requested window, tagged as
 /// backfill. Workspace-admin only — like `run_now`, this fires runs
 /// out-of-band of the normal cadence.
+// The handler over `schedules`, as [`run_now_with`]. The body is
+// [`backfill`].
+pub fn backfill_with(
+    schedules: Arc<dyn ScheduleFire>,
+) -> impl Fn(
+    WorkspaceAdmin,
+    FireExtensions,
+    AuthenticatedUserExtractor,
+    Path<(Uuid, String)>,
+    Json<BackfillRequest>,
+) -> FireFuture
++ Clone
++ Send
++ Sync
++ 'static {
+    move |admin, extensions, user, path, body| {
+        Box::pin(backfill(
+            Fire::of(&schedules, extensions),
+            admin,
+            user,
+            path,
+            body,
+        ))
+    }
+}
+
+/// [`backfill_with`]'s body, over `fire`.
 pub async fn backfill(
+    fire: Fire,
     _: WorkspaceAdmin,
-    Extension(state): Extension<Arc<AgenticState>>,
-    Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Path((workspace_id, id)): Path<(Uuid, String)>,
     Json(body): Json<BackfillRequest>,
 ) -> Response {
-    if let Err(e) = tenant_schedule(&state.db, workspace_id, &id).await {
+    if let Err(e) = tenant_schedule(&fire.state.db, workspace_id, &id).await {
         return map_err(e);
     }
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
-    match backfill_schedule(&state.db, workspace_id, workspace.as_ref(), &id, body).await {
+    match fire
+        .schedules
+        .backfill(fire.platform, workspace_id, &id, body)
+        .await
+    {
         Ok(result) => Json(BackfillResponse::from(result)).into_response(),
         Err(e) => map_err(e),
     }

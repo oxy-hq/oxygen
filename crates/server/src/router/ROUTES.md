@@ -51,11 +51,14 @@ depends on them. Its GitHub App webhook receiver (`POST /webhooks/github`) left
 through `SurfaceSeams::public` (role in its `public_route_roles()`).
 
 A surface whose handlers start or read agentic runs (`oxy-api-documents`'
-`/documents/ask`, Slack's webhooks, and since depth agentic-4 B3 the custom-app
-public tree with its one-shot ask) hands its router in as a **builder** instead,
-`fn(&AgenticDrivers) -> Router` in `oxy-server`'s `driver_seams` (depth
-agentic-4 B2): the router assembly calls it once the agentic driver ports
-exist and merges the result into the same `api` / `public` seam, so the path,
+`/documents/ask`, Slack's webhooks, since depth agentic-4 B3 the custom-app
+public tree with its one-shot ask, and since B4 Airway's leases and the
+schedules' run-now and backfill on the workspace seam) hands its router in as a
+**builder** instead, `fn(&AgenticDrivers) -> Router` in `oxy-server`'s
+`driver_seams` (depth agentic-4 B2): the router assembly calls it once the
+agentic driver ports exist and merges the result into the same `api` /
+`workspace` / `public` seam (the workspace one before the workspace middleware
+is applied), so the path,
 the middleware order and the role declaration (still in `SurfaceSeams`) are
 unchanged. The handler takes the port in a closure, never an `Extension`.
 

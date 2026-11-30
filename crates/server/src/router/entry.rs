@@ -23,6 +23,7 @@ use tower_http::timeout::TimeoutLayer;
 use agentic_http::{AgenticState, cleanup_stale_runs};
 
 use crate::agentic_surface::AgenticSurface;
+use crate::driver_seams::DriverRouters;
 use oxy_auth::middleware::internal_auth_middleware;
 use oxy_shared::errors::OxyError;
 use tokio_util::sync::CancellationToken;
@@ -155,8 +156,16 @@ pub async fn api_router_with_state(
     // The process's `AgenticState`, with the driver ports built over it.
     let agentic = new_agentic_state(shutdown_token, !disable_inprocess_workers).await?;
     // The driver seams' routers join their seams now that the drivers exist.
-    let (extra_api_routes, extra_public_routes) =
-        with_driver_routes(extra_api_routes, extra_public_routes, &agentic);
+    let DriverRouters {
+        api: extra_api_routes,
+        workspace: extra_workspace_routes,
+        public: extra_public_routes,
+    } = with_driver_routes(
+        extra_api_routes,
+        extra_workspace_routes,
+        extra_public_routes,
+        &agentic,
+    );
 
     // Layer-1 (per-query) preagg refresh-key cache, shared with every request
     // via `AppState` → `PreaggCacheCtx`. Node-local and workspace-agnostic (a
@@ -418,8 +427,16 @@ pub async fn internal_api_router(
     // skips both to avoid racing with the primary recovery task on the same
     // runs. Its shutdown hook is `serve`'s to spawn, from the state returned.
     let agentic = new_agentic_state(shutdown_token, false).await?;
-    let (extra_api_routes, extra_public_routes) =
-        with_driver_routes(extra_api_routes, extra_public_routes, &agentic);
+    let DriverRouters {
+        api: extra_api_routes,
+        workspace: extra_workspace_routes,
+        public: extra_public_routes,
+    } = with_driver_routes(
+        extra_api_routes,
+        extra_workspace_routes,
+        extra_public_routes,
+        &agentic,
+    );
 
     // The internal API is an internal-auth MIRROR of the main app, so it mounts
     // the SAME extracted surface crates (via the seams) that `api_router` does.
@@ -494,16 +511,23 @@ fn layer1_preagg_cache(
     )
 }
 
-/// `api` and `public` with the driver seams' routers merged in
+/// `api`, `workspace` and `public` with the driver seams' routers merged in
 /// (`crate::driver_seams`), built over `agentic`'s drivers: the routes of the
-/// surfaces whose handlers need them, on the seam they always arrived on.
+/// surfaces whose handlers need them, on the seam they always arrived on. The
+/// workspace seam's are merged here, before the tree is nested and the
+/// workspace middleware applied, as the seam's own routes are.
 fn with_driver_routes(
     api: Router<AppState>,
+    workspace: Router<AppState>,
     public: Router<AppState>,
     agentic: &AgenticSurface,
-) -> (Router<AppState>, Router<AppState>) {
+) -> DriverRouters {
     let built = crate::driver_seams::DRIVER_SEAMS.build(&agentic.drivers);
-    (api.merge(built.api), public.merge(built.public))
+    DriverRouters {
+        api: api.merge(built.api),
+        workspace: workspace.merge(built.workspace),
+        public: public.merge(built.public),
+    }
 }
 
 async fn new_agentic_state(

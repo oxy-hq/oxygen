@@ -9,26 +9,67 @@
 //! longer needs `require_task_kinds`' check.
 //!
 //! The kinds: the health eval and the eval run (B2); the queued chat run, the
-//! memory merge and the custom-app ask (B3).
+//! memory merge and the custom-app ask (B3); the custom-app procedure run and
+//! the workspace preview's Airway sample (B4).
 
 use std::sync::Arc;
 
 use agentic_ports::drivers::AgenticDrivers;
 use agentic_runtime::worker::CustomTaskRegistry;
-use oxy_app_core::seams::TaskDeps;
+use oxy_app_core::seams::{SurfaceSeams, TaskDeps, TaskSeam};
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
 /// The kinds [`register`] registers, as the strings stored in
 /// `agentic_task_queue` rows. The composition's seams must not carry any of
-/// them (`served_router_tests`), and the registry holds every one with no seam
-/// at all (`recovery`'s `seam_tests`).
-pub(crate) const KINDS: [&str; 5] = [
+/// them ([`require_task_kinds`] refuses to start), and the registry holds
+/// every one with no seam at all (`recovery`'s `seam_tests`).
+pub(crate) const KINDS: [&str; 7] = [
     "health_eval_workspace",
     "eval_run",
     "analytics_chat_run",
     "react_memory_merge",
     "custom_app_agent_ask",
+    "custom_app_procedure_run",
+    "preview_airway_sample",
 ];
+
+/// The rollup cycle's kind, which `build_custom_task_registry` registers
+/// itself (`PreaggTaskExecutor`).
+pub(crate) const PREAGG_CYCLE_KIND: &str = "preagg_cycle";
+
+/// Every kind this root registers itself, whatever the seams hand in.
+pub(crate) fn root_kinds() -> impl Iterator<Item = &'static str> {
+    KINDS.into_iter().chain([PREAGG_CYCLE_KIND])
+}
+
+/// The startup check on the seams' task kinds, run by `oxy worker` and (through
+/// [`require_custom_apps`]) `oxy serve` before anything is built.
+///
+/// First, no seam hands in a kind this root registers itself (`root_kinds`):
+/// `build_custom_task_registry` is rebuilt on every drive, in background loops
+/// that start after serving does, so its duplicate refusal
+/// (`CustomTaskRegistry::register`) would panic one of those loops instead of
+/// refusing the boot. Then `oxy-app-core`'s check: every kind `oxy-app` queues
+/// is handed in, and none twice. A composition that passes both registers
+/// every kind exactly once, so the registry's panic is a backstop that cannot
+/// fire.
+pub fn require_task_kinds(tasks: &[TaskSeam]) -> Result<(), String> {
+    if let Some(t) = tasks.iter().find(|t| root_kinds().any(|k| k == t.kind)) {
+        return Err(format!(
+            "task kind `{}` is registered twice: a surface seam hands it in, and \
+             `oxy-server` registers it itself",
+            t.kind
+        ));
+    }
+    oxy_app_core::seams::require_task_kinds(tasks)
+}
+
+/// `oxy serve`'s startup check: `SurfaceSeams::require_custom_apps`, and no
+/// seam claims a kind this root registers ([`require_task_kinds`]).
+pub fn require_custom_apps(seams: &SurfaceSeams) -> Result<(), String> {
+    require_task_kinds(&seams.tasks)?;
+    seams.require_custom_apps()
+}
 
 /// The host ports an executor's contexts are built with, from `deps`, as a
 /// seam's `build` makes them.
@@ -103,6 +144,34 @@ pub(super) fn register(
             analytics: drivers.analytics.clone(),
         }),
     );
+    // A custom app's automation run, queued by its start
+    // (`automation_run::start_automation_run`). It builds its own context from
+    // the caller the request authenticated, never from this driver's platform,
+    // and runs its steps on the automation port (B4; a `TaskSeam` before).
+    reg.register(
+        oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
+        Arc::new(
+            oxy_api_custom_apps::automation_run::executor::ProcedureRunExecutor {
+                db: deps.db.clone(),
+                host: host(deps),
+                automation: drivers.automation.clone(),
+            },
+        ),
+    );
+    // A workspace preview's Airway sample, queued by the run queue's step.
+    // Builds its own preview platform from the run row; destination only in
+    // the preview's schemas on a confined Writer. Started on the airway port
+    // (B4; a `TaskSeam` in `oxy-api-previews` before).
+    reg.register(
+        oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
+        Arc::new(
+            oxy_api_previews::sample::PreviewAirwaySampleExecutor::airhouse(
+                deps.db.clone(),
+                host(deps),
+                drivers.airway.clone(),
+            ),
+        ),
+    );
 }
 
 #[cfg(test)]
@@ -118,6 +187,8 @@ mod tests {
                 agentic_ports::queued_run::CHAT_RUN_KIND,
                 agentic_ports::queued_run::memory_merge::MEMORY_MERGE_KIND,
                 oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND,
+                oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
+                oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
             ]
         );
     }

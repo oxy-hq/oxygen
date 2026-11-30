@@ -37,7 +37,8 @@
 //! `oxy-compile-runtime`.
 //! Nothing below may name this crate; `oxy-app` refuses to start without its
 //! task kinds and its maintenance job (`PREVIEW_TASK_KINDS`,
-//! `PREVIEW_BACKGROUND_JOBS`).
+//! `PREVIEW_BACKGROUND_JOBS`); the Airway sample's executor needs the driver
+//! ports, so `oxy-server` registers it on every driver itself (B4).
 //!
 //! Every route is FleetOk: creating and refreshing ask GitHub where the branch
 //! is and queue a compile of that commit, and the rest touch only Postgres.
@@ -177,7 +178,8 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
     ROLES
 }
 
-/// The four task kinds previews queue, with their executors. Each was
+/// Three of the four task kinds previews queue, with their executors (the
+/// Airway sample is `oxy-server`'s `drivers::driver_tasks`'). Each was
 /// registered in `oxy-app`'s driver registry until 2026-11-14; a node without
 /// one fails the task as an unknown kind rather than running anything as
 /// production.
@@ -202,26 +204,10 @@ pub fn tasks() -> Vec<TaskSeam> {
             kind: compare::PREVIEW_COMPARE_KIND,
             build: |deps| Arc::new(compare::PreviewCompareExecutor::airhouse(deps.db.clone())),
         },
-        // An Airway sample, queued by the run queue's step. Builds its own
-        // preview platform from the run row; destination only in the
-        // preview's schemas on a confined Writer.
-        TaskSeam {
-            kind: sample::PREVIEW_AIRWAY_SAMPLE_KIND,
-            build: |deps| {
-                Arc::new(sample::PreviewAirwaySampleExecutor::airhouse(
-                    deps.db.clone(),
-                    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                        deps.compile_host.clone(),
-                        deps.compile_dispatcher.clone(),
-                        deps.monitoring.clone(),
-                        deps.compiled_revisions.clone(),
-                        oxy_app_core::config::BootConfig::current()
-                            .airhouse_pool
-                            .ceiling(),
-                    ),
-                ))
-            },
-        },
+        // An Airway sample, queued by the run queue's step, is not here: its
+        // executor starts the sample through the airway driver port, which a
+        // seam cannot carry, so `oxy-server` registers it on every driver
+        // itself (`drivers::driver_tasks`, depth agentic-4 B4).
     ]
 }
 
@@ -256,17 +242,16 @@ mod tests {
 
     /// Persisted contract: these strings are in `agentic_task_queue` rows.
     #[test]
-    fn the_task_kinds_are_the_four_the_fleet_knew() {
+    /// Less the Airway sample since depth agentic-4 B4, which `oxy-server`
+    /// registers with the driver ports; its string is held by
+    /// `sample::PREVIEW_AIRWAY_SAMPLE_KIND` below.
+    fn the_task_kinds_are_the_three_the_fleet_knew_on_the_seam() {
         let kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
         assert_eq!(
             kinds,
-            [
-                "preview_analyze",
-                "preview_schema_drop",
-                "preview_compare",
-                "preview_airway_sample"
-            ]
+            ["preview_analyze", "preview_schema_drop", "preview_compare"]
         );
+        assert_eq!(sample::PREVIEW_AIRWAY_SAMPLE_KIND, "preview_airway_sample");
     }
 
     /// Moved from `oxy-app`'s `role_manifest_tests` with the routes. Asked of

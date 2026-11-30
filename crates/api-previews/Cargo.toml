@@ -34,7 +34,9 @@ agentic-airway = { workspace = true }
 agentic-automation = { workspace = true }
 agentic-connector = { workspace = true }
 agentic-core = { workspace = true }
-agentic-pipeline = { workspace = true }
+# The airway driver port the Airway sample starts on and the platform and
+# resolver traits (depth agentic-4 B4; no agentic-pipeline).
+agentic-ports = { workspace = true }
 agentic-runtime = { workspace = true }
 async-trait = { workspace = true }
 axum = { workspace = true }
@@ -59,6 +61,9 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# The sample executor's driver port over the pipeline (`PipelineDrivers`), as
+# `oxy-server` builds it. Dev-only since depth agentic-4 B4.
+agentic-pipeline = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

@@ -9450,6 +9450,7 @@ version = "0.5.162"
 dependencies = [
  "agentic-airway",
  "agentic-pipeline",
+ "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -9493,6 +9494,7 @@ version = "0.5.162"
 dependencies = [
  "agentic-http",
  "agentic-pipeline",
+ "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",
@@ -10165,6 +10167,7 @@ dependencies = [
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
+ "agentic-ports",
  "agentic-runtime",
  "airhouse",
  "async-trait",

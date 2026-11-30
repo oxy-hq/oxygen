@@ -101,7 +101,11 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
     ]
 }
 
-pub fn routes() -> Router<AppState> {
+/// The workspace seam's routes. `drivers` reads and releases the single-flight
+/// leases (`AirwayRuns`): `oxy-server` builds this router once it has them (its
+/// `driver_seams`, depth agentic-4 B4), on the same workspace seam, with the
+/// same roles ([`route_roles`]).
+pub fn routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
     Router::new()
         .route("/airway-pipelines", get(pipelines::list_pipelines))
         // Static connector metadata for the New Pipeline wizard's marketplace
@@ -113,10 +117,13 @@ pub fn routes() -> Router<AppState> {
         )
         // The single-flight leases, beside `agentic-http`'s `/agentic-airway`
         // nest (whose routes axum flattens, so distinct paths do not collide).
-        .route("/agentic-airway/leases", get(leases::list_leases))
+        .route(
+            "/agentic-airway/leases",
+            get(leases::list_leases_with(drivers.airway.clone())),
+        )
         .route(
             "/agentic-airway/leases/{pipeline_name_b64}",
-            delete(leases::release_lease),
+            delete(leases::release_lease_with(drivers.airway.clone())),
         )
         .merge(upload_routes())
 }
@@ -260,6 +267,8 @@ mod tests {
         let _: Router<AppState> = Router::new()
             .route("/details", get(h))
             .nest("/agentic-airway", airway)
-            .merge(routes());
+            .merge(routes(
+                &agentic_pipeline::drivers::PipelineDrivers::detached(),
+            ));
     }
 }

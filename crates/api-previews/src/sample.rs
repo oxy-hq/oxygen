@@ -42,7 +42,7 @@ mod view;
 
 use std::time::Duration;
 
-pub use agentic_pipeline::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND;
+pub use agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND;
 pub use executor::PreviewAirwaySampleExecutor;
 pub use oxy_previews::queue::sample_seed::{RUN_KIND, SampleSeed, seed};
 pub use record::{Recorded, SampleReport, record_sample};

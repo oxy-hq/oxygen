@@ -87,6 +87,15 @@ async fn an_app_scoped_rotator_registered_behind_the_save_never_runs() {
                 .airhouse_pool
                 .ceiling(),
         ),
+        // Production's port over the fixture's database (depth agentic-4 B4).
+        airway: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+            agentic_pipeline::drivers::PipelineDeps {
+                db: fx.db.clone(),
+                runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                router: agentic_runtime::router::noop_router(),
+            },
+        )
+        .airway,
     };
     let started = executor
         .execute(TaskAssignment {

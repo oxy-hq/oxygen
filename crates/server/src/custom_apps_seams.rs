@@ -51,30 +51,9 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
         // the driver ports, which a seam cannot carry, so `oxy-server`
         // registers it on every driver itself (`drivers::driver_tasks`,
         // depth agentic-4 B3).
-        // A custom app's automation run, queued by its start
-        // (`automation_run::start_automation_run`). Like the ask it builds its
-        // own context from the caller the request authenticated, never from
-        // this driver's platform. A pod without it would fail the task as an
-        // unknown kind; the kind is required, so such a pod does not boot.
-        TaskSeam {
-            kind: oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
-            build: |deps| {
-                Arc::new(
-                    oxy_api_custom_apps::automation_run::executor::ProcedureRunExecutor {
-                        db: deps.db.clone(),
-                        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                            deps.compile_host.clone(),
-                            deps.compile_dispatcher.clone(),
-                            deps.monitoring.clone(),
-                            deps.compiled_revisions.clone(),
-                            oxy_app_core::config::BootConfig::current()
-                                .airhouse_pool
-                                .ceiling(),
-                        ),
-                    },
-                )
-            },
-        },
+        // A custom app's automation run is not here either: its executor runs
+        // its steps on the automation driver port, so `oxy-server` registers
+        // it on every driver itself (`drivers::driver_tasks`, B4).
         // A scheduled or manual Oxy Function run. Its `ctx.semantic` resolves
         // rollups on the node draining the queue, the same way its
         // HTTP-invoked twin does.
@@ -557,12 +536,12 @@ mod tests {
     /// 2026-11-14), the app events relay, the OLTP change stream relay, a
     /// build's promote checks (2026-11-20), what follows a failed production
     /// check and the checks' advisory notes (both 2026-11-22), less the queued
-    /// ask, which needs the driver ports and so is registered by
-    /// `drivers::driver_tasks` (depth agentic-4 B3). A kind added
+    /// ask (B3) and the automation run (B4), which need the driver ports and so
+    /// are registered by `drivers::driver_tasks` (depth agentic-4). A kind added
     /// here, or dropped, is a change to what a worker can run, so it is spelled
     /// out rather than derived from the constants it is built from.
     #[test]
-    fn the_task_kinds_are_exactly_these_fifteen() {
+    fn the_task_kinds_are_exactly_these_fourteen() {
         let mut kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
         kinds.sort_unstable();
         assert_eq!(
@@ -574,7 +553,6 @@ mod tests {
                 "custom_app_build_checks",
                 "custom_app_build_checks_ai",
                 "custom_app_env_oltp_branch",
-                "custom_app_procedure_run",
                 "custom_app_production_check_failed",
                 "custom_app_sandbox_migrations",
                 "custom_app_sandbox_oltp",

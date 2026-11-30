@@ -10,7 +10,7 @@
 //! records each attempt on the delivery it answers for.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_pipeline::app_function_task::AppFunctionTask;
+use agentic_ports::app_function_task::AppFunctionTask;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use oxy_app_core::custom_app_environment::AppEnvironment;
@@ -23,7 +23,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 /// The `kind` discriminator for a scheduled custom-app function Custom task.
-pub use agentic_pipeline::app_function_task::APP_FUNCTION_KIND;
+pub use agentic_ports::app_function_task::APP_FUNCTION_KIND;
 
 mod delivery;
 #[cfg(feature = "custom-app-functions")]

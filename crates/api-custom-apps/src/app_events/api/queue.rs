@@ -12,8 +12,9 @@
 use std::collections::HashMap;
 
 use agentic_core::delegation::TaskPolicy;
-use agentic_pipeline::app_function_task::AppFunctionTask;
-use agentic_pipeline::scheduler::{ScheduleError, enqueue_app_function_task_at};
+use agentic_ports::app_function_queue::enqueue_app_function_task_at;
+use agentic_ports::app_function_task::AppFunctionTask;
+use agentic_runtime::schedules::ScheduleError;
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_event_deliveries as deliveries, app_functions, apps};
 use oxy_app_core::custom_app_environment::AppEnvironment;

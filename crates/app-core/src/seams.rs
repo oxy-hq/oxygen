@@ -578,16 +578,15 @@ pub struct SurfaceSeams {
 /// ports, which a seam cannot carry, so `oxy-server` registers it on every
 /// driver itself (`drivers::driver_tasks`), unconditionally, and a composition
 /// cannot leave it out (as the health eval since B2, [`HEALTH_TASK_KINDS`]).
-pub const CUSTOM_APP_TASK_KINDS: [&str; 12] = [
+/// The same holds for `custom_app_procedure_run` since B4: its executor runs
+/// its steps on the automation driver port.
+pub const CUSTOM_APP_TASK_KINDS: [&str; 11] = [
     "app_function",
     "custom_app_staging_migrations",
     "custom_app_sandbox_teardown",
     "custom_app_sandbox_migrations",
     "custom_app_sandbox_oltp",
     "custom_app_env_oltp_branch",
-    // The automation run's queued executor, `oxy-api-custom-apps`' since
-    // 2026-11-14 (in-tree before).
-    "custom_app_procedure_run",
     // The app events relay: queued by a publish's nudge and by the relay
     // sweep, so a process without its executor would leave every org's
     // published events in the outbox.
@@ -643,16 +642,14 @@ pub const ANOMALY_TASK_KINDS: [&str; 1] = ["anomaly_notify"];
 
 /// The `TaskSpec::Custom` kinds workspace previews queue: the change check
 /// (queued by the compile worker through `previews::queue`), the TTL schema
-/// drop, the transform compare and the Airway sample (queued by the run
-/// queue's step). Their executors are `oxy-api-previews`'s since 2026-11-14,
-/// handed in through [`SurfaceSeams::tasks`]; a test there holds its
-/// constants to these strings.
-pub const PREVIEW_TASK_KINDS: [&str; 4] = [
-    "preview_analyze",
-    "preview_schema_drop",
-    "preview_compare",
-    "preview_airway_sample",
-];
+/// drop and the transform compare. Their executors are `oxy-api-previews`'s
+/// since 2026-11-14, handed in through [`SurfaceSeams::tasks`]; a test there
+/// holds its constants to these strings. The Airway sample
+/// (`preview_airway_sample`, queued by the run queue's step) is not listed
+/// since depth agentic-4 B4: its executor starts on the airway driver port, so
+/// `oxy-server` registers it on every driver itself.
+pub const PREVIEW_TASK_KINDS: [&str; 3] =
+    ["preview_analyze", "preview_schema_drop", "preview_compare"];
 
 /// The background job a serve process needs for previews: the TTL sweep that
 /// queues schema drops and compares (`oxy-api-previews`, 2026-11-14).
@@ -837,7 +834,6 @@ mod tests {
                 "custom_app_sandbox_migrations",
                 "custom_app_sandbox_oltp",
                 "custom_app_env_oltp_branch",
-                "custom_app_procedure_run",
                 "app_events_relay",
                 "app_table_watch",
                 "custom_app_build_checks",
@@ -941,6 +937,21 @@ mod tests {
         seams.tasks.retain(|t| t.kind != "notification_deliver");
         let err = require_task_kinds(&seams.tasks).unwrap_err();
         assert!(err.contains("notification_deliver"), "{err}");
+    }
+
+    /// The procedure run (custom apps) and the Airway sample (previews) left
+    /// the seams in depth agentic-4 B4, as the ask did in B3: `oxy-server`
+    /// registers them on every driver itself, so a composition without them
+    /// starts.
+    #[test]
+    fn the_procedure_run_and_sample_kinds_are_not_asked_of_the_seams() {
+        let mut seams = complete();
+        seams
+            .tasks
+            .retain(|t| t.kind != "custom_app_procedure_run" && t.kind != "preview_airway_sample");
+        assert_eq!(require_task_kinds(&seams.tasks), Ok(()));
+        assert!(!CUSTOM_APP_TASK_KINDS.contains(&"custom_app_procedure_run"));
+        assert!(!PREVIEW_TASK_KINDS.contains(&"preview_airway_sample"));
     }
 
     /// The custom-app ask left the seams in depth agentic-4 B3, as the health

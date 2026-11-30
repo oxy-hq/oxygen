@@ -86,3 +86,49 @@ fn the_anomaly_notify_kind_comes_only_from_the_seam() {
             .is_some()
     );
 }
+
+/// The registry's backstop: a kind registered twice panics at build, naming
+/// it, whichever registered first; here a seam hands in a kind `driver_tasks`
+/// also registers. Without the refusal the later one would silently win. The
+/// startup check below refuses this composition first.
+#[test]
+#[should_panic(expected = "task kind `custom_app_procedure_run` is registered twice")]
+fn a_seam_that_hands_in_a_driver_kind_panics_naming_it() {
+    let _ = registry(&[seam("custom_app_procedure_run")]);
+}
+
+/// `oxy worker` and `oxy serve` refuse to start, naming the kind, when a seam
+/// hands in a kind this root registers itself: the registry is rebuilt on
+/// every drive, in background loops, so its panic must never be the refusal.
+#[test]
+fn a_seam_that_hands_in_a_root_kind_fails_the_startup_check_naming_it() {
+    use crate::drivers::driver_tasks::root_kinds;
+    for kind in root_kinds() {
+        let tasks = [seam(kind)];
+        for err in [
+            crate::router::require_task_kinds(&tasks).unwrap_err(),
+            crate::router::require_custom_apps(&oxy_app_core::seams::SurfaceSeams {
+                tasks: tasks.to_vec(),
+                ..oxy_app_core::seams::SurfaceSeams::empty()
+            })
+            .unwrap_err(),
+        ] {
+            assert!(
+                err.contains(&format!("task kind `{kind}` is registered twice")),
+                "{err}"
+            );
+        }
+    }
+}
+
+/// The startup check covers exactly what the registry registers with no seam,
+/// so a composition that passes it can never reach the registry's panic.
+#[test]
+fn the_startup_check_names_every_kind_this_root_registers() {
+    let reg = registry(&[]);
+    let mut registered: Vec<&str> = reg.kinds().collect();
+    registered.sort_unstable();
+    let mut checked: Vec<&str> = crate::drivers::driver_tasks::root_kinds().collect();
+    checked.sort_unstable();
+    assert_eq!(registered, checked);
+}

@@ -1312,8 +1312,8 @@ pub(super) fn build_custom_task_registry(
     // since 2026-11-21 and arrives through `tasks` below; a process whose seams
     // lack it refuses to start (`require_task_kinds`, `ANOMALY_TASK_KINDS`).
     // A custom app's procedure run (`custom_app_procedure_run`) is
-    // `oxy-api-custom-apps`' and arrives through `tasks` below; a process whose
-    // seams lack it refuses to start (`require_task_kinds`).
+    // `oxy-api-custom-apps`'; it runs on the automation driver port, so it is
+    // registered with the ports below (`driver_tasks`, depth agentic-4 B4).
     // A chat run (`/analytics`) and a served chat's memory merge run as the
     // requester the run records, never as this driver; with the custom app's
     // ask, their sibling, they start agents through the driver ports, so they
@@ -1323,16 +1323,16 @@ pub(super) fn build_custom_task_registry(
     // `preagg_executor`'s module doc for why this replaced a single
     // startup-bound worker.
     reg.register(
-        "preagg_cycle",
+        super::driver_tasks::PREAGG_CYCLE_KIND,
         Arc::new(PreaggTaskExecutor {
             db: db.clone(),
             host: crate::runtime_host::runtime_host(),
         }),
     );
-    // Workspace previews' four kinds (the change check, the TTL drop, the
-    // transform compare, the Airway sample) are `oxy-api-previews`' since
-    // 2026-11-14, handed in with the surfaces' kinds below
-    // (`PREVIEW_TASK_KINDS`).
+    // Workspace previews' kinds (the change check, the TTL drop, the
+    // transform compare) are `oxy-api-previews`' since 2026-11-14, handed in
+    // with the surfaces' kinds below (`PREVIEW_TASK_KINDS`); its Airway sample
+    // runs on the airway driver port, so `driver_tasks` registers it (B4).
     // The surfaces' kinds, handed in by the composition root
     // (`SurfaceSeams::tasks`): the custom-app kinds, the experiment and
     // simulation kinds (`oxy-api-experiment`: a simulation run, the price job,
@@ -1363,9 +1363,14 @@ pub(super) fn build_custom_task_registry(
         reg.register(seam.kind, (seam.build)(&deps));
     }
     // The kinds whose executors need the driver ports (the health eval, the
-    // eval run, the chat run, the memory merge, the custom-app ask) are this
-    // root's to build: `driver_tasks`.
+    // eval run, the chat run, the memory merge, the custom-app ask, the
+    // procedure run, the preview sample) are this root's to build:
+    // `driver_tasks`. A seam that also hands in one of those kinds, or the
+    // preagg cycle's, is refused at startup (`driver_tasks::require_task_kinds`),
+    // so `CustomTaskRegistry::register`'s duplicate panic is only a backstop.
     super::driver_tasks::register(&mut reg, &deps, &tasks.drivers);
+    #[cfg(test)]
+    tasks.apply_test_replacements(&mut reg);
     Arc::new(reg)
 }
 

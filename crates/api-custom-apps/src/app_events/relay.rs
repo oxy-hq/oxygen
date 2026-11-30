@@ -117,8 +117,8 @@ use std::time::Duration;
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy, TaskSpec,
 };
-use agentic_pipeline::app_function_task::AppFunctionTask;
-use agentic_pipeline::scheduler::{ScheduleError, enqueue_app_function_task_at};
+use agentic_ports::app_function_queue::enqueue_app_function_task_at;
+use agentic_ports::app_function_task::AppFunctionTask;
 use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
@@ -784,7 +784,7 @@ async fn deliver(
         )
         .await
         .map_err(|e| match e {
-            ScheduleError::Db(e) => e,
+            agentic_runtime::schedules::ScheduleError::Db(e) => e,
             other => DbErr::Custom(other.to_string()),
         })?;
         Some(run_id)

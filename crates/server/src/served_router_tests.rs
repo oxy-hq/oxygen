@@ -1941,7 +1941,7 @@ fn the_composition_starts_the_chat_delivery_listener() {
     for name in crate::router::CHAT_BACKGROUND_JOBS {
         assert!(names.contains(&name), "no job `{name}`: {names:?}");
     }
-    assert_eq!(seams.require_custom_apps(), Ok(()));
+    assert_eq!(crate::router::require_custom_apps(&seams), Ok(()));
 }
 
 /// `oxy-api-workspaces`' workspace routes under `/{workspace_id}`, probed with

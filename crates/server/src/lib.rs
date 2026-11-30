@@ -181,13 +181,13 @@ fn public_seam_routes() -> SeamRouter {
 fn workspace_seam_routes() -> SeamRouter {
     oxy_api_tenancy::onboarding::workspace_routes()
         .merge(oxy_api_tenancy::workspace_routes())
-        .merge(oxy_api_airway::routes())
+        // Airway's leases and the schedules' fires need the driver ports:
+        // `driver_seams`.
         .merge(oxy_api_custom_apps::workspace_routes())
         .merge(oxy_api_experiment::workspace_routes())
         .merge(oxy_api_world_model::workspace_routes())
         .merge(oxy_api_metric_monitoring::workspace_routes())
         .merge(oxy_api_observability::workspace_routes())
-        .merge(oxy_api_automations::workspace_routes())
         .merge(oxy_api_workspace_config::workspace_routes())
         .merge(oxy_api_previews::workspace_routes())
         .merge(oxy_api_identity::workspace_routes())

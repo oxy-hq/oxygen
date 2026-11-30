@@ -45,10 +45,9 @@ pub async fn start_server_and_web_app(
 
     // Before anything is built: a composition that dropped a custom-app task
     // kind, background job or the outer mount would otherwise boot and fail
-    // later, as tasks that never run or a custom app that 404s.
-    seams
-        .require_custom_apps()
-        .map_err(OxyError::RuntimeError)?;
+    // later, as tasks that never run or a custom app that 404s; one whose seam
+    // hands in a kind this root registers would panic a background loop.
+    crate::router::require_custom_apps(&seams).map_err(OxyError::RuntimeError)?;
 
     if std::env::var("OXY_DATABASE_URL").is_err() {
         return Err(OxyError::RuntimeError(

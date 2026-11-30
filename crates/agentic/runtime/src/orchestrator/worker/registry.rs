@@ -1,0 +1,69 @@
+//! [`CustomTaskRegistry`]: `TaskSpec::Custom { kind }` to its executor.
+
+use std::sync::Arc;
+
+use super::TaskExecutor;
+
+/// Maps `TaskSpec::Custom { kind }` → executor. Built by the host (which owns
+/// the concrete executors, e.g. `oxy-app`'s `HealthEvalTaskExecutor`) and
+/// injected into the global-run driver. The pipeline layer's
+/// `PipelineTaskExecutor` consults it in its `Custom` arm, so a new Custom kind
+/// gets a durable fleet execution path without the pipeline crate importing the
+/// host. See `internal-docs/agentic-runtime-integration.md` ("One-shot queue
+/// work: `TaskSpec::Custom` + `CustomTaskRegistry`").
+#[derive(Default, Clone)]
+pub struct CustomTaskRegistry {
+    handlers: std::collections::HashMap<String, Arc<dyn TaskExecutor>>,
+}
+
+impl CustomTaskRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Register `exec` for `kind`.
+    ///
+    /// # Panics
+    ///
+    /// When `kind` already has an executor, naming the kind, whichever
+    /// registered first. A host builds its registry from several sources (its
+    /// own kinds, the surfaces' seams), so two of them claiming one kind is a
+    /// composition bug: silently keeping the later one would run whichever
+    /// executor happened to register last. This is a backstop: a host refuses
+    /// such a composition at startup, before it builds any registry
+    /// (`oxy-server`'s `require_task_kinds`), so the panic never fires there.
+    pub fn register(&mut self, kind: impl Into<String>, exec: Arc<dyn TaskExecutor>) {
+        let kind = kind.into();
+        assert!(
+            !self.handlers.contains_key(&kind),
+            "task kind `{kind}` is registered twice"
+        );
+        self.handlers.insert(kind, exec);
+    }
+
+    /// Swap the executor already registered for `kind`, returning the one it
+    /// replaced; `None` (and nothing registered) when `kind` has none. The
+    /// explicit door for a test that stands a stub in for one production kind,
+    /// so it never has to register a kind twice.
+    pub fn replace(
+        &mut self,
+        kind: &str,
+        exec: Arc<dyn TaskExecutor>,
+    ) -> Option<Arc<dyn TaskExecutor>> {
+        let slot = self.handlers.get_mut(kind)?;
+        Some(std::mem::replace(slot, exec))
+    }
+
+    pub fn get(&self, kind: &str) -> Option<Arc<dyn TaskExecutor>> {
+        self.handlers.get(kind).cloned()
+    }
+
+    /// Every registered kind, in no order.
+    pub fn kinds(&self) -> impl Iterator<Item = &str> + '_ {
+        self.handlers.keys().map(String::as_str)
+    }
+}
+
+#[cfg(test)]
+#[path = "registry_tests.rs"]
+mod tests;

@@ -45,12 +45,25 @@ async fn hold(db: &DatabaseConnection, ws: Uuid, pipeline: &str, run_id: &str, t
 }
 
 async fn holders(db: &DatabaseConnection, ws: Uuid) -> Vec<(String, String)> {
-    leases::list(db, ws, Utc::now())
+    leases::list(airway(db).as_ref(), ws, Utc::now())
         .await
         .expect("list")
         .into_iter()
         .map(|l| (l.pipeline_name, l.run_id))
         .collect()
+}
+
+/// The airway driver port over `db`, as `oxy-server` builds it over its
+/// `AgenticState` (depth agentic-4 B4): production's `PipelineDrivers`.
+fn airway(db: &DatabaseConnection) -> std::sync::Arc<dyn agentic_ports::drivers::AirwayRuns> {
+    agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+        agentic_pipeline::drivers::PipelineDeps {
+            db: db.clone(),
+            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::new()),
+            router: agentic_runtime::router::noop_router(),
+        },
+    )
+    .airway
 }
 
 fn scoped(run_id: &str) -> ReleaseMode {
@@ -67,7 +80,9 @@ async fn the_listing_is_the_workspaces_own_and_flags_lapsed_rows() {
     hold(&db, ws, "stale", "r-stale", Duration::hours(-1)).await;
     hold(&db, other, "theirs", "r-theirs", Duration::hours(6)).await;
 
-    let listed: Vec<LeaseView> = leases::list(&db, ws, Utc::now()).await.expect("list");
+    let listed: Vec<LeaseView> = leases::list(airway(&db).as_ref(), ws, Utc::now())
+        .await
+        .expect("list");
     let by_name = |n: &str| listed.iter().find(|l| l.pipeline_name == n);
     assert_eq!(listed.len(), 2, "only this workspace's: {listed:?}");
     assert!(!by_name("live").expect("live").lapsed);
@@ -82,7 +97,7 @@ async fn a_scoped_release_frees_the_reviewed_run() {
     let ws = Uuid::new_v4();
     hold(&db, ws, "toast", "r1", Duration::hours(6)).await;
 
-    let outcome = leases::release(&db, ws, "toast", &scoped("r1"), Utc::now())
+    let outcome = leases::release(airway(&db).as_ref(), ws, "toast", &scoped("r1"), Utc::now())
         .await
         .expect("release");
     assert_eq!(outcome, ReleaseOutcome::Released { removed: 1 });
@@ -97,7 +112,7 @@ async fn a_scoped_release_never_frees_a_successor() {
     let ws = Uuid::new_v4();
     hold(&db, ws, "toast", "r2", Duration::hours(6)).await;
 
-    let outcome = leases::release(&db, ws, "toast", &scoped("r1"), Utc::now())
+    let outcome = leases::release(airway(&db).as_ref(), ws, "toast", &scoped("r1"), Utc::now())
         .await
         .expect("release");
     match outcome {
@@ -122,7 +137,7 @@ async fn the_reviewed_run_reacquiring_is_reported_as_reheld() {
         .expect("first release");
     assert_eq!(removed, 1);
     hold(&db, ws, "toast", "r1", Duration::hours(6)).await;
-    let holder_now = leases::list(&db, ws, Utc::now())
+    let holder_now = leases::list(airway(&db).as_ref(), ws, Utc::now())
         .await
         .expect("list")
         .into_iter()
@@ -138,7 +153,7 @@ async fn nothing_to_release_is_already_free_on_both_paths() {
     let db = test_db_with(Schema::All).await;
     let ws = Uuid::new_v4();
     for mode in [scoped("r1"), ReleaseMode::Force] {
-        let outcome = leases::release(&db, ws, "toast", &mode, Utc::now())
+        let outcome = leases::release(airway(&db).as_ref(), ws, "toast", &mode, Utc::now())
             .await
             .expect("release");
         assert_eq!(outcome, ReleaseOutcome::AlreadyFree, "{mode:?}");
@@ -154,9 +169,15 @@ async fn force_releases_the_named_workspaces_lease_and_no_other() {
     hold(&db, other, "toast", "r9", Duration::hours(6)).await;
     hold(&db, Uuid::nil(), "toast", "r0", Duration::hours(6)).await;
 
-    let outcome = leases::release(&db, ws, "toast", &ReleaseMode::Force, Utc::now())
-        .await
-        .expect("release");
+    let outcome = leases::release(
+        airway(&db).as_ref(),
+        ws,
+        "toast",
+        &ReleaseMode::Force,
+        Utc::now(),
+    )
+    .await
+    .expect("release");
     assert_eq!(outcome, ReleaseOutcome::Released { removed: 1 });
     assert!(holders(&db, ws).await.is_empty());
     assert_eq!(holders(&db, other).await.len(), 1, "another tenant's lease");
@@ -180,7 +201,11 @@ fn with_role(role: WorkspaceRole) -> Router {
         }
     };
     Router::new()
-        .nest("/{workspace_id}", oxy_api_airway::routes())
+        .nest(
+            "/{workspace_id}",
+            // Detached ports: the guard refuses before the handler reads.
+            oxy_api_airway::routes(&agentic_pipeline::drivers::PipelineDrivers::detached()),
+        )
         .layer(middleware::from_fn(inject))
         .with_state(oxy_app_core::app_state::bare_app_state(
             oxy_server_authz::enforcer(),

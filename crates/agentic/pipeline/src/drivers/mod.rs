@@ -62,8 +62,10 @@ impl PipelineDrivers {
     ///
     /// For the callers that use only the headless runs and `merge_eval_notes`,
     /// which read none of the three: `oxy dev test` and tests that build a
-    /// surface without running a stack. Anything that reads the database fails
-    /// with its `DbErr`; nothing here fails silently.
+    /// surface without running a stack. Anything that reads the database
+    /// panics (sea-orm's `Disconnected` handle), so it fails loudly, never
+    /// silently; a test that needs a database *error* builds a pool that cannot
+    /// connect instead.
     pub fn detached() -> AgenticDrivers {
         Self::agentic_drivers(PipelineDeps {
             db: DatabaseConnection::default(),

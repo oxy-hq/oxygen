@@ -24,6 +24,9 @@ pub type DriverRoutes = fn(&AgenticDrivers) -> axum::Router<AppState>;
 pub struct DriverSeams {
     /// Merged with `SurfaceSeams::api`, at the protected-tree root.
     pub api: &'static [DriverRoutes],
+    /// Merged with `SurfaceSeams::workspace`, inside `/{workspace_id}`, before
+    /// the workspace middleware (depth agentic-4 B4).
+    pub workspace: &'static [DriverRoutes],
     /// Merged with `SurfaceSeams::public`, beside the public tree.
     pub public: &'static [DriverRoutes],
 }
@@ -40,11 +43,19 @@ pub const DRIVER_SEAMS: DriverSeams = DriverSeams {
         oxy_api_slack::public_routes,
         oxy_api_custom_apps::public_routes,
     ],
+    // Airway's lease reads and releases (`AirwayRuns`), and a schedule's
+    // run-now and backfill (`ScheduleFire`) (depth agentic-4 B4). Their roles
+    // stay in `SurfaceSeams::workspace`.
+    workspace: &[
+        oxy_api_airway::routes,
+        oxy_api_automations::workspace_routes,
+    ],
 };
 
 /// [`DRIVER_SEAMS`]' routers, built.
 pub struct DriverRouters {
     pub api: axum::Router<AppState>,
+    pub workspace: axum::Router<AppState>,
     pub public: axum::Router<AppState>,
 }
 
@@ -58,6 +69,7 @@ impl DriverSeams {
         };
         DriverRouters {
             api: merged(self.api),
+            workspace: merged(self.workspace),
             public: merged(self.public),
         }
     }

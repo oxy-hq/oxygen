@@ -22,7 +22,7 @@
 //!   `agentic-ports`, so an executor that needs the drivers is registered by
 //!   this root instead (`drivers::driver_tasks`: the health eval and the eval
 //!   run since B2; the chat run, the memory merge and the custom-app ask since
-//!   B3; the preview sample as B4 moves it).
+//!   B3; the custom-app procedure run and the preview sample since B4).
 
 use std::sync::Arc;
 
@@ -69,6 +69,10 @@ impl AgenticSurface {
 pub struct CustomTasks {
     pub seams: Arc<[TaskSeam]>,
     pub drivers: AgenticDrivers,
+    /// Test only: executors swapped in for production kinds once the registry
+    /// is built ([`Self::replacing`]).
+    #[cfg(test)]
+    replacements: Vec<(&'static str, Arc<dyn agentic_runtime::worker::TaskExecutor>)>,
 }
 
 impl CustomTasks {
@@ -77,6 +81,38 @@ impl CustomTasks {
         Self {
             seams,
             drivers: drivers_for(state),
+            #[cfg(test)]
+            replacements: Vec::new(),
+        }
+    }
+
+    /// Test only: once the registry is built, run `exec` for `kind` in place
+    /// of the executor production registered for it
+    /// (`CustomTaskRegistry::replace`). The explicit hook for a test that
+    /// stands a stub in for one kind, which would otherwise have to register
+    /// the kind twice (refused).
+    #[cfg(test)]
+    pub fn replacing(
+        mut self,
+        kind: &'static str,
+        exec: Arc<dyn agentic_runtime::worker::TaskExecutor>,
+    ) -> Self {
+        self.replacements.push((kind, exec));
+        self
+    }
+
+    /// Apply [`Self::replacing`]'s swaps. A swap for a kind production does
+    /// not register is a test bug, so it panics naming the kind.
+    #[cfg(test)]
+    pub(crate) fn apply_test_replacements(
+        &self,
+        registry: &mut agentic_runtime::worker::CustomTaskRegistry,
+    ) {
+        for (kind, exec) in &self.replacements {
+            assert!(
+                registry.replace(kind, exec.clone()).is_some(),
+                "no production executor for `{kind}` to replace"
+            );
         }
     }
 }

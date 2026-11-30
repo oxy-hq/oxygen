@@ -20,7 +20,8 @@
 //! **Here, not in `agentic-http`.** Both take `WorkspaceAdmin`, which lives
 //! above `agentic-http` (the schedule routes moved to `oxy-api-automations` for
 //! the same reason). Mounted beside the `/agentic-airway` nest through the
-//! workspace seam, and declared FleetOk in [`crate::route_roles`]: one SELECT
+//! workspace seam (built over the airway driver port, `oxy-server`'s
+//! `driver_seams`, depth agentic-4 B4), and declared FleetOk in [`crate::route_roles`]: one SELECT
 //! and one DELETE on `airway_pipeline_leases`, nothing on disk, nothing left
 //! running.
 //!
@@ -30,6 +31,8 @@
 //! cron tick started) or `force=true` (whatever holds it). When nothing was
 //! removed, the answer says why — see [`ReleaseOutcome`].
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
@@ -37,16 +40,13 @@ use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
-use sea_orm::{DatabaseConnection, DbErr};
+use sea_orm::DbErr;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use agentic_airway::extension::pipeline_lease::Model as Lease;
-use agentic_pipeline::airway_run::{
-    force_release_airway_lease, list_airway_leases, release_airway_lease_scoped,
-};
-use oxy_app_core::admin_db::connect;
+use agentic_ports::airway::AirwayLease as Lease;
+use agentic_ports::drivers::AirwayRuns;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 
 /// One lease as the routes answer it.
@@ -127,11 +127,12 @@ pub fn classify_release(
 /// Every lease in `workspace_id`, newest first, lapsed ones included (a lapsed
 /// row is still what the table holds).
 pub async fn list(
-    db: &DatabaseConnection,
+    airway: &dyn AirwayRuns,
     workspace_id: Uuid,
     now: DateTime<Utc>,
 ) -> Result<Vec<LeaseView>, DbErr> {
-    Ok(list_airway_leases(db, workspace_id)
+    Ok(airway
+        .list_leases(workspace_id)
         .await?
         .iter()
         .map(|l| LeaseView::of(l, now))
@@ -141,7 +142,7 @@ pub async fn list(
 /// Delete as `mode` says, then classify. Workspace-scoped on both the delete and
 /// the re-read: the nil workspace is never substituted for the one named.
 pub async fn release(
-    db: &DatabaseConnection,
+    airway: &dyn AirwayRuns,
     workspace_id: Uuid,
     pipeline_name: &str,
     mode: &ReleaseMode,
@@ -149,12 +150,14 @@ pub async fn release(
 ) -> Result<ReleaseOutcome, DbErr> {
     let removed = match mode {
         ReleaseMode::Scoped { run_id } => {
-            release_airway_lease_scoped(db, workspace_id, pipeline_name, run_id).await?
+            airway
+                .release_scoped(workspace_id, pipeline_name, run_id)
+                .await?
         }
-        ReleaseMode::Force => force_release_airway_lease(db, workspace_id, pipeline_name).await?,
+        ReleaseMode::Force => airway.force_release(workspace_id, pipeline_name).await?,
     };
     let holder_now = if removed == 0 {
-        list(db, workspace_id, now)
+        list(airway, workspace_id, now)
             .await?
             .into_iter()
             .find(|l| l.pipeline_name == pipeline_name)
@@ -204,7 +207,21 @@ fn bad_request(message: &str) -> Response {
         .into_response()
 }
 
+/// A database failure. One that is the connection itself answers what the
+/// routes answered when they opened their own connection per request
+/// (`oxy_app_core::admin_db::connect`): `503 db_unavailable`. Through the
+/// airway driver port (depth agentic-4 B4) the connection is the process's
+/// pool, so its failure arrives here as a `DbErr` instead; anything else is the
+/// table that could not be read, `500 db_error`, as before.
 fn db_failure(e: DbErr) -> Response {
+    if matches!(e, DbErr::Conn(_) | DbErr::ConnectionAcquire(_)) {
+        tracing::error!(%e, "airway leases: DB connect failed");
+        return oxy_app_core::admin_db::error_body(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "db_unavailable",
+            Some("Database connection failed".into()),
+        );
+    }
     tracing::error!(%e, "airway leases: database error");
     (
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -253,20 +270,47 @@ pub fn outcome_response(pipeline_name: &str, outcome: ReleaseOutcome) -> Respons
     }
 }
 
+/// What a lease handler returns: its body's future, boxed.
+type LeaseFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Response> + Send>>;
+
 /// `GET /{workspace_id}/agentic-airway/leases`.
-pub async fn list_leases(_: WorkspaceAdmin, Path(workspace_id): Path<Uuid>) -> Response {
-    let db = match connect().await {
-        Ok(db) => db,
-        Err(resp) => return resp,
-    };
-    match list(&db, workspace_id, Utc::now()).await {
+// The handler over `airway`, the driver port `oxy-server` hands
+// `crate::routes` (depth agentic-4, B4): a closure, not an `Extension`, so a
+// route mounted without the port does not compile. The body is [`list_leases`].
+pub fn list_leases_with(
+    airway: Arc<dyn AirwayRuns>,
+) -> impl Fn(WorkspaceAdmin, Path<Uuid>) -> LeaseFuture + Clone + Send + Sync + 'static {
+    move |admin, path| Box::pin(list_leases(airway.clone(), admin, path))
+}
+
+/// [`list_leases_with`]'s body, over `airway`.
+pub async fn list_leases(
+    airway: Arc<dyn AirwayRuns>,
+    _: WorkspaceAdmin,
+    Path(workspace_id): Path<Uuid>,
+) -> Response {
+    match list(airway.as_ref(), workspace_id, Utc::now()).await {
         Ok(leases) => Json(leases).into_response(),
         Err(e) => db_failure(e),
     }
 }
 
 /// `DELETE /{workspace_id}/agentic-airway/leases/{pipeline_name_b64}`.
+// The handler over `airway`, as [`list_leases_with`]. The body is
+// [`release_lease`].
+pub fn release_lease_with(
+    airway: Arc<dyn AirwayRuns>,
+) -> impl Fn(WorkspaceAdmin, Path<(Uuid, String)>, Query<ReleaseQuery>) -> LeaseFuture
++ Clone
++ Send
++ Sync
++ 'static {
+    move |admin, path, query| Box::pin(release_lease(airway.clone(), admin, path, query))
+}
+
+/// [`release_lease_with`]'s body, over `airway`.
 pub async fn release_lease(
+    airway: Arc<dyn AirwayRuns>,
     _: WorkspaceAdmin,
     Path((workspace_id, name_b64)): Path<(Uuid, String)>,
     Query(q): Query<ReleaseQuery>,
@@ -278,11 +322,15 @@ pub async fn release_lease(
         Ok(mode) => mode,
         Err(message) => return bad_request(message),
     };
-    let db = match connect().await {
-        Ok(db) => db,
-        Err(resp) => return resp,
-    };
-    match release(&db, workspace_id, &pipeline_name, &mode, Utc::now()).await {
+    match release(
+        airway.as_ref(),
+        workspace_id,
+        &pipeline_name,
+        &mode,
+        Utc::now(),
+    )
+    .await
+    {
         Ok(outcome) => outcome_response(&pipeline_name, outcome),
         Err(e) => db_failure(e),
     }

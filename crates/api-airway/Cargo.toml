@@ -23,9 +23,9 @@ oxy-shared = { workspace = true }
 # Report validation runs the real airway source over the bytes, and the upload
 # zone is derived by the same function the pipeline run uses.
 agentic-airway = { workspace = true }
-# The single-flight lease reads and releases (`leases`), through the pipeline
-# facade.
-agentic-pipeline = { workspace = true }
+# The single-flight lease reads and releases (`leases`), through the airway
+# driver port (depth agentic-4 B4; no agentic-pipeline).
+agentic-ports = { workspace = true }
 entity = { workspace = true }
 oxy-auth = { workspace = true }
 sea-orm = { workspace = true }
@@ -45,6 +45,9 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The lease tests' driver port over the pipeline (`PipelineDrivers`), as
+# `oxy-server` builds it. Dev-only since depth agentic-4 B4.
+agentic-pipeline = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

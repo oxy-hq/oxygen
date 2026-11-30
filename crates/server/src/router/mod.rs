@@ -41,11 +41,13 @@ pub use oxy_app_core::seams::{
     GlobalTickSeam, HEALTH_TASK_KINDS, MigrateReport, NOTIFICATION_TASK_KINDS, NotificationsSeam,
     OuterMount, PREVIEW_BACKGROUND_JOBS, PREVIEW_TASK_KINDS, SurfaceSeam, SurfaceSeams, TaskDeps,
     TaskSeam, TickPass, global_ticks, install_global_ticks, require_notifications,
-    require_task_kinds,
 };
 pub use oxy_app_core::seams::{
     CUSTOM_APP_FLEET_JOBS, FleetJobDeps, FleetJobSeam, require_fleet_jobs,
 };
+// `oxy-app-core`'s task-kind check plus this root's own kinds: a seam that
+// hands one in refuses the boot, naming it.
+pub use crate::drivers::driver_tasks::{require_custom_apps, require_task_kinds};
 pub use protected::{api_auth_layers, external_auth_layers};
 
 // `AppState` moved to `oxy-app-core` so the router and future per-surface crates

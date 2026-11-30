@@ -45,7 +45,7 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use crate::staging_held::{HeldActor, HeldRow, record_held};
-use agentic_pipeline::platform::preview_stamp::RUN_STAMP;
+use agentic_runtime::crud::PREVIEW_STAMP_KEY as RUN_STAMP;
 use oxy_custom_apps::planes::WorkspaceActionsMode;
 use oxy_custom_apps::thread_source::{
     PRODUCTION_THREAD_SOURCE, sandbox_thread_source, staging_thread_source,

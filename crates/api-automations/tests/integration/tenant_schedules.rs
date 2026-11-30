@@ -135,6 +135,21 @@ async fn the_tenant_schedules_api_never_sees_an_environments_row() {
         })
     };
     let admin = || WorkspaceAdmin(WorkspaceRole::Admin);
+    // The schedule-fire port over `db`, as `oxy-server` builds it (depth
+    // agentic-4 B4): production's `PipelineDrivers`. Neither fire reaches it
+    // here, an environment's row is refused first.
+    let fire = || schedules::Fire {
+        schedules: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+            agentic_pipeline::drivers::PipelineDeps {
+                db: db.clone(),
+                runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                router: agentic_runtime::router::noop_router(),
+            },
+        )
+        .schedules,
+        state: state.0.clone(),
+        platform: platform.clone(),
+    };
 
     let (status, listed) = answer(schedules::list(state.clone(), user(), Path(ws)).await).await;
     assert_eq!(status, StatusCode::OK);
@@ -162,18 +177,10 @@ async fn the_tenant_schedules_api_never_sees_an_environments_row() {
         )
         .await,
         schedules::delete(admin(), state.clone(), user(), by_id()).await,
-        schedules::run_now(
-            admin(),
-            state.clone(),
-            Extension(platform.clone()),
-            user(),
-            by_id(),
-        )
-        .await,
+        schedules::run_now(fire(), admin(), user(), by_id()).await,
         schedules::backfill(
+            fire(),
             admin(),
-            state.clone(),
-            Extension(platform.clone()),
             user(),
             by_id(),
             Json(BackfillRequest {

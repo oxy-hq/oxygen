@@ -4,7 +4,7 @@
 //! **Each reconcile touches its own rows and no others.** Production's — at a
 //! promoting publish — are the two-segment refs `<app_id>/<function>`; an
 //! environment's are `<app_id>/<env>/<function>`
-//! (`agentic_pipeline::function_schedule`). Production's used to retire
+//! (`agentic_ports::function_schedule`). Production's used to retire
 //! everything under `<app_id>/`, which would erase every environment's rows
 //! on each promote; it now reads the ref and leaves a three-segment one alone.
 //!
@@ -18,9 +18,9 @@
 
 use std::collections::HashSet;
 
-use agentic_pipeline::function_schedule::FunctionScheduleRef;
-use agentic_pipeline::scheduler::{self, ScheduleInput};
+use agentic_ports::function_schedule::FunctionScheduleRef;
 use agentic_runtime::entity::schedule;
+use agentic_runtime::schedules::{self as scheduler, ScheduleInput};
 use entity::{app_environments, app_functions, apps};
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};

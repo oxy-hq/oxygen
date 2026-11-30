@@ -163,3 +163,56 @@ async fn each_outcome_has_its_own_status_and_shape() {
     assert_eq!(b["holder"]["run_id"], "r2");
     assert_eq!(b["pipeline_name"], "p");
 }
+
+/// The failure branch through the airway driver port (depth agentic-4 B4): a
+/// port whose database connection fails hands its `DbErr` back unchanged, and
+/// both routes answer `503 db_unavailable`, the answer they gave when their own
+/// per-request connect failed (`admin_db::connect`).
+///
+/// The port's pool points at a port nothing listens on and connects lazily,
+/// so every read fails acquiring a connection. (Not the detached drivers:
+/// sea-orm panics building a query on a `Disconnected` handle rather than
+/// answering an error.)
+#[tokio::test]
+async fn a_lease_table_the_port_cannot_read_is_a_db_failure_on_both_routes() {
+    let mut options = sea_orm::ConnectOptions::new("postgres://oxy:oxy@127.0.0.1:1/oxy");
+    options
+        .connect_lazy(true)
+        .connect_timeout(std::time::Duration::from_secs(1))
+        .acquire_timeout(std::time::Duration::from_secs(2));
+    let db = sea_orm::Database::connect(options)
+        .await
+        .expect("a lazy pool connects nothing");
+    let airway = agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+        agentic_pipeline::drivers::PipelineDeps {
+            db,
+            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::new()),
+            router: agentic_runtime::router::noop_router(),
+        },
+    )
+    .airway;
+    let admin = || WorkspaceAdmin(entity::workspace_members::WorkspaceRole::Admin);
+    let workspace = Uuid::new_v4();
+    let unavailable = |s: StatusCode, b: &Value| {
+        assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{b}");
+        assert_eq!(b["code"], "db_unavailable", "{b}");
+        assert_eq!(b["message"], "Database connection failed", "{b}");
+    };
+
+    let (s, b) = body(list_leases(airway.clone(), admin(), Path(workspace)).await).await;
+    unavailable(s, &b);
+
+    for q in [query(None, true), query(Some("r1"), false)] {
+        let (s, b) = body(
+            release_lease(
+                airway.clone(),
+                admin(),
+                Path((workspace, URL_SAFE_NO_PAD.encode(b"toast"))),
+                Query(q),
+            )
+            .await,
+        )
+        .await;
+        unavailable(s, &b);
+    }
+}

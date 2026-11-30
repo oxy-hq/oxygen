@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use agentic_airway::preview::PreviewSample;
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
-use agentic_pipeline::executor::PipelineTaskExecutor;
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::airway::preview::{PreviewSampleRequest, SampleWindow};
+use agentic_ports::drivers::AirwayRuns;
+use agentic_ports::platform::PlatformContext;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, EntityTrait};
@@ -17,14 +17,18 @@ use crate::airhouse_ports::WorkspaceAirhouse;
 use oxy_workspace_runtime::preview_airhouse::PreviewAirhousePorts;
 use oxy_workspace_runtime::preview_ctx::PreviewPlatformContext;
 
-/// Runs a `preview_airway_sample` task. Registered in
-/// `drivers::recovery::build_custom_task_registry`; a pod without it fails the
-/// task (unknown kind) rather than running anything.
+/// Runs a `preview_airway_sample` task. Registered on every driver by
+/// `oxy-server`'s `drivers::driver_tasks`, with the airway driver port the
+/// sample starts on (depth agentic-4 B4; a `TaskSeam` before, which cannot
+/// carry the port).
 pub struct PreviewAirwaySampleExecutor {
     pub db: DatabaseConnection,
     pub airhouse: Arc<dyn PreviewAirhousePorts>,
     /// The host ports the preview platform's context is built with.
     pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// The airway driver port: `AirwayRuns::preview_sample`, on the preview's
+    /// own platform.
+    pub airway: Arc<dyn AirwayRuns>,
 }
 
 impl PreviewAirwaySampleExecutor {
@@ -32,11 +36,13 @@ impl PreviewAirwaySampleExecutor {
     pub fn airhouse(
         db: DatabaseConnection,
         host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+        airway: Arc<dyn AirwayRuns>,
     ) -> Self {
         Self {
             db,
             airhouse: WorkspaceAirhouse::shared(),
             host,
+            airway,
         }
     }
 }
@@ -61,17 +67,20 @@ impl TaskExecutor for PreviewAirwaySampleExecutor {
         .await
         .map_err(|e| e.to_string())?;
         let platform = Arc::new(platform);
-        let sample = PreviewSample {
+        let sample = PreviewSampleRequest {
             preview_key: row.preview_key.clone(),
-            window: options.window,
+            window: options.window.map(|w| SampleWindow {
+                from: w.from,
+                to: w.to,
+            }),
             resources: options.resources.clone(),
             sandbox: platform.sample().and_then(|s| s.sandbox()).cloned(),
         };
         let as_platform: Arc<dyn PlatformContext> = platform.clone();
-        let executor = PipelineTaskExecutor::bare(as_platform, self.db.clone());
         let target = row.target_ref.clone().unwrap_or_default();
-        let started = executor
-            .execute_airway_preview_sample(&run_id, &target, &sample)
+        let started = self
+            .airway
+            .preview_sample(as_platform, &run_id, &target, &sample)
             .await;
         let inner = match started {
             Ok(inner) => inner,
