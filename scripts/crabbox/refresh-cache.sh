@@ -22,6 +22,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/crabbox/lib.sh
 . scripts/crabbox/lib.sh
+keep_laptop_awake
 
 commit=$(git rev-parse HEAD)
 if [ "${CACHE_ANY_REF:-}" != 1 ]; then
@@ -45,8 +46,9 @@ for archive in $CRABBOX_CACHE_ARCHIVES; do
   urls+=("$(scripts/crabbox/presign.py PUT "$CRABBOX_CACHE_BUCKET" "$prefix/$archive.tar.zst" --expires 1800)")
 done
 rust=$(rust_key) private_git=$(private_git_key) cargo_lock=$(cargo_lock_key)
+# 2>&1: Crabbox prints the command line, upload URLs included, on stderr. They must not reach the terminal.
 crabbox run --id "$slug" --no-hydrate --no-sync --script scripts/crabbox/pack-cache.sh -- \
-  "$commit" "$rust" "$private_git" "$cargo_lock" "${urls[@]}" | grep -v 'X-Amz-Signature'
+  "$commit" "$rust" "$private_git" "$cargo_lock" "${urls[@]}" 2>&1 | grep -v 'X-Amz-Signature'
 
 for archive in $CRABBOX_CACHE_ARCHIVES; do
   aws s3api head-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$prefix/$archive.tar.zst" >/dev/null ||

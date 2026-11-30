@@ -12,6 +12,14 @@ CRABBOX_CACHE_ARCHIVES="target-build target-incremental cargo-home"
 
 sha256_stdin() { shasum -a 256 | cut -d' ' -f1; }
 
+# On macOS, hold the laptop awake until the calling script exits. A laptop that sleeps drops the SSH
+# connection, the script fails with "Network is unreachable", and the command on the box is left half
+# done (2026-11-30: up.sh failed 10 minutes in). -s only has an effect on AC power.
+keep_laptop_awake() {
+  command -v caffeinate >/dev/null 2>&1 || return 0
+  caffeinate -i -s -w $$ >/dev/null 2>&1 &
+}
+
 # The keys below say what a cache was built from. refresh-cache.sh stores them in latest.json and in the
 # cache itself (target/.crabbox-cache.json); up.sh compares them with the tree being synced.
 

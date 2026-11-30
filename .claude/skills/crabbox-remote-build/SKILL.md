@@ -114,6 +114,7 @@ Whoever sees the NOTE runs `refresh-cache.sh`; an agent may. Nothing runs it on 
 - Always run `scripts/crabbox/down.sh <slug>` when done. A forgotten box keeps costing money until its ttl (4h) or idle timeout (60m) ends.
 - Never copy credentials, `~/.config/gh`, or `.env` files with real keys to the box. The sync sends tracked files and untracked files that git does not ignore; gitignored files such as `.env` stay on the laptop (checked 2026-11-30 with `crabbox sync-plan`). An untracked secrets file that is not gitignored would be sent, so check `git status` before the first sync.
 - `down.sh` also runs `crabbox cleanup`, which covers the whole account but skips running boxes (checked 2026-11-30 with `--dry-run` while another agent's box was up), so it does not stop another agent's live box.
+- The laptop has to stay awake while a command runs on the box. `up.sh` and `refresh-cache.sh` hold it awake themselves on macOS (`caffeinate`); the edit-loop commands do not. If it sleeps mid-command, the command fails with "Network is unreachable" and the box keeps running: stop it with `down.sh` and start again.
 - The box is disposable. Everything on it is lost on stop.
 - Let each `crabbox run` finish, and never run two against one lease at the same time. If the local crabbox process is killed mid-command, the next command on that lease waits about 3 minutes ("waiting for reusable workspace owner") before it runs.
 
@@ -142,6 +143,10 @@ Both columns were measured on the tree before `main`'s crate refactors were merg
 After that merge, on m8gd.2xlarge and against the real bucket: `up.sh` with the cache took 192 s (sync 51 s, cargo 16 s for the same one-line `crates/core` edit, 38 crates), and `refresh-cache.sh` took 858 s to build everything without it (cargo 575 s) plus 47 s to pack and upload.
 
 Edit loop on a box restored from the cache: a one-line edit in `crates/server`, synced and rebuilt through `cargo.sh`, took 43 s on the laptop's clock (sync 16 s, compile 2.7 s, the rest is Crabbox's per-run overhead).
+
+A whole session from `main` (ec3a7a729), 2026-11-30, on a fresh box right after `refresh-cache.sh`, with nothing changed on the tree: `up.sh` 183 s (warmup 33 s, `prepare-workdir.sh` 26 s, sync, setup, build and start 120 s, of which cargo 6 s). Then a one-line edit in `crates/server`: sync and rebuild 48 s on the laptop's clock, `stop-app.sh` and `run-app.sh` 26 s each, and `/api/version` returned the edited text through the tunnel that was already open. `down.sh` took 10 s. `refresh-cache.sh` itself took 15 minutes (cargo 592 s).
+
+The same day, with a cache built six hours earlier and `main` 14 commits further on (21 of the 74 workspace crates touched, no third-party version changed): `up.sh` 511 s, of which cargo 254 s.
 
 Other cargo numbers, m8g.2xlarge: a one-line edit in `crates/core` at another workspace path, 202 s; all 82 workspace crates with every dependency cached, 311 s. On 2026-11-29, before the cache existed, an 8 vCPU box built cold in 10m41s and a 16 vCPU box (m8g.4xlarge) in about 9 minutes.
 

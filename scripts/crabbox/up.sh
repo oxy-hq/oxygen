@@ -13,6 +13,7 @@ slug=${1:?usage: up.sh <slug>}
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/crabbox/lib.sh
 . scripts/crabbox/lib.sh
+keep_laptop_awake
 
 stop_cmd="AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh $slug"
 log=$(mktemp "${TMPDIR:-/tmp}/crabbox-up.XXXXXX")
@@ -70,8 +71,9 @@ prepare=$(mktemp "${TMPDIR:-/tmp}/crabbox-prepare.XXXXXX")
   echo 'CRABBOX_SETUP_BOX_EOF'
   cat scripts/crabbox/prepare-workdir.sh
 } >"$prepare"
-# The URLs are not echoed.
-step prepare-workdir crabbox run --id "$slug" --no-hydrate --no-sync --script "$prepare" -- ${urls[@]+"${urls[@]}"} |
+# The URLs must not reach the terminal. Crabbox prints the command line, URLs included, on stderr
+# ("running on <ip> --script=..."), so stderr goes through the filter as well.
+step prepare-workdir crabbox run --id "$slug" --no-hydrate --no-sync --script "$prepare" -- ${urls[@]+"${urls[@]}"} 2>&1 |
   grep -v 'X-Amz-Signature' | tee "$log"
 rm -f "$prepare"
 state=$(sed -n 's/^CRABBOX_BOX_STATE //p' "$log" | tail -1)
