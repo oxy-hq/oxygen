@@ -73,6 +73,7 @@ pub mod outcome;
 pub mod preagg_blob;
 pub mod preagg_ledger;
 pub mod semantic_gate;
+pub mod servability;
 pub mod walker;
 pub mod workspace_path;
 pub mod writer;

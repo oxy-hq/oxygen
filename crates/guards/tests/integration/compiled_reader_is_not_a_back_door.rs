@@ -492,7 +492,8 @@ fn the_revision_pin_scope_still_exists() {
 }
 
 /// The servability check's validity cache is one instance, in
-/// `oxy::config::servability`, and the resolver here reads it through
+/// `oxy_compile::servability` (since depth G0b; `oxy::config::servability`
+/// keeps non-generic wrappers over it), and the resolver here reads it through
 /// `revision_config_loads`. A second memo in `compiled_reader` would let the
 /// promoted-revision pin and the preview pin disagree about one revision.
 #[test]
@@ -503,21 +504,32 @@ fn the_resolver_shares_the_one_validity_cache() {
     assert!(
         body.contains("oxy::config::servability::{load_config_value, revision_config_loads}"),
         "`compiled_reader` should take `revision_config_loads` from \
-         `oxy::config::servability`, the one home of the validity cache"
+         `oxy::config::servability`, whose wrappers read the one validity cache \
+         in `oxy_compile::servability`"
     );
     assert!(
         !body.contains("fn config_validity_cache")
             && !body.contains("OnceLock<Mutex<HashMap<Uuid, bool>>>"),
         "`compiled_reader` must not keep its own validity cache: the one instance \
-         lives in `oxy::config::servability`"
+         lives in `oxy_compile::servability`"
     );
-    let home = crate::guards_root().join("../core/src/config/servability.rs");
+    let home = crate::guards_root().join("../oxy-compile/src/servability.rs");
     let home =
         std::fs::read_to_string(&home).unwrap_or_else(|e| panic!("read {}: {e}", home.display()));
     assert_eq!(
         home.matches("fn config_validity_cache").count(),
         1,
-        "exactly one validity cache, in `oxy::config::servability`"
+        "exactly one validity cache, in `oxy_compile::servability`"
+    );
+    // The old home keeps only wrappers over that one cache (depth G0b): a
+    // second memo there would let the wrappers and the generic check disagree.
+    let wrappers = crate::guards_root().join("../core/src/config/servability.rs");
+    let wrappers = std::fs::read_to_string(&wrappers)
+        .unwrap_or_else(|e| panic!("read {}: {e}", wrappers.display()));
+    assert!(
+        !wrappers.contains("fn config_validity_cache") && !wrappers.contains("OnceLock"),
+        "`oxy::config::servability` must only wrap `oxy_compile::servability`, \
+         never keep its own validity cache"
     );
     // The pin rule left the walk above with it (`crates/core` is not walked:
     // it is `ConfigManager`'s home), so the moved file is checked here. `oxy`
@@ -525,7 +537,7 @@ fn the_resolver_shares_the_one_validity_cache() {
     // a re-export or a doc from naming it without a reason either.
     assert!(
         !mentions_compiled_reader(&home),
-        "`oxy::config::servability` should not name `compiled_reader`: it was \
+        "`oxy_compile::servability` should not name `compiled_reader`: it was \
          `../app-core/src/revision_pin.rs`, whose allowlist entry went with the move"
     );
 }
