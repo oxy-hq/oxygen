@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
-use agentic_connector::{ConnectorError, DatabaseConnector};
+use agentic_connector::{AirhouseConnector, ConnectorError, DatabaseConnector};
+use airhouse::UserRole;
 use airhouse::preview_sql::PreviewNamespace;
-use airhouse::{AirhouseConnector, UserRole};
 use async_trait::async_trait;
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;

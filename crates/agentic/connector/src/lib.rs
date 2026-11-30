@@ -6,6 +6,7 @@
 //! |--------------|-------------------------|------------------------|
 //! | `duckdb`     | [`DuckDbConnector`]     | `duckdb`               |
 //! | `postgres`   | [`PostgresConnector`]   | `tokio-postgres`       |
+//! | `airhouse`   | [`AirhouseConnector`]   | `tokio-postgres`       |
 //! | `clickhouse` | [`ClickHouseConnector`] | `reqwest` (HTTP API)   |
 //! | `snowflake`  | [`SnowflakeConnector`]  | `snowflake-api`        |
 //! | `bigquery`   | [`BigQueryConnector`]   | `gcp-bigquery-client`  |
@@ -49,6 +50,12 @@ mod pg_error;
 /// io error, shared by BOTH Postgres paths. See the module docs.
 #[cfg(feature = "postgres")]
 mod pg_connect;
+
+/// Airhouse: pgwire transport, DuckDB dialect, the simple query protocol.
+/// Was `airhouse::connector` until depth agentic-4 P2 (2026-11-30); a
+/// Sentry data-plane prefix at both paths (`oxy_telemetry::sentry_filter`).
+#[cfg(feature = "airhouse")]
+pub mod airhouse;
 
 #[cfg(feature = "mysql")]
 pub mod mysql;
@@ -111,6 +118,9 @@ pub use duckdb::{DuckDbConnection, DuckDbConnector, LoadStrategy, TableInfo, Tab
 
 #[cfg(feature = "postgres")]
 pub use postgres::PostgresConnector;
+
+#[cfg(feature = "airhouse")]
+pub use airhouse::AirhouseConnector;
 
 #[cfg(feature = "mysql")]
 pub use mysql::MysqlConnector;

@@ -111,7 +111,7 @@ async fn connect(
         // the ceiling rather than have one of its own.
         let conn =
             super::airhouse_pool::ceiling::connect_within_budget(&pool_key, ceiling, || async {
-                airhouse::AirhouseConnector::new(
+                agentic_connector::AirhouseConnector::new(
                     &endpoint.host,
                     endpoint.port,
                     &cred.username,

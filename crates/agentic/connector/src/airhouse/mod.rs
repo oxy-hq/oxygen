@@ -35,7 +35,7 @@ use async_trait::async_trait;
 use futures::StreamExt;
 use tokio_postgres::{Client, NoTls, SimpleQueryMessage};
 
-use agentic_connector::{
+use crate::{
     ColumnStats, ConnectorError, DatabaseConnector, ExecutionResult, QueryFailedDetails,
     ResultSummary, SchemaColumnInfo, SchemaInfo, SchemaTableInfo, SqlDialect, normalize_sql,
 };
@@ -294,11 +294,11 @@ impl DatabaseConnector for AirhouseConnector {
         skip_all,
         err(level = "info", Display),
         fields(
-            otel.name = %agentic_connector::telemetry::span_name(sql, "airhouse"),
+            otel.name = %crate::telemetry::span_name(sql, "airhouse"),
             otel.kind = "client",
             db.system.name = "airhouse",
-            db.operation.name = %agentic_connector::telemetry::operation_name(sql),
-            db.query.text = %agentic_connector::telemetry::query_text(sql),
+            db.operation.name = %crate::telemetry::operation_name(sql),
+            db.query.text = %crate::telemetry::query_text(sql),
             oxy.db.method = "execute_query",
             oxy.db.sample_limit = sample_limit,
         )
@@ -525,11 +525,11 @@ impl DatabaseConnector for AirhouseConnector {
         skip_all,
         err(level = "info", Display),
         fields(
-            otel.name = %agentic_connector::telemetry::span_name(sql, "airhouse"),
+            otel.name = %crate::telemetry::span_name(sql, "airhouse"),
             otel.kind = "client",
             db.system.name = "airhouse",
-            db.operation.name = %agentic_connector::telemetry::operation_name(sql),
-            db.query.text = %agentic_connector::telemetry::query_text(sql),
+            db.operation.name = %crate::telemetry::operation_name(sql),
+            db.query.text = %crate::telemetry::query_text(sql),
             oxy.db.method = "execute_query_full",
         )
     )]
@@ -658,11 +658,11 @@ impl DatabaseConnector for AirhouseConnector {
         skip_all,
         err(level = "info", Display),
         fields(
-            otel.name = %agentic_connector::telemetry::span_name(sql, "airhouse"),
+            otel.name = %crate::telemetry::span_name(sql, "airhouse"),
             otel.kind = "client",
             db.system.name = "airhouse",
-            db.operation.name = %agentic_connector::telemetry::operation_name(sql),
-            db.query.text = %agentic_connector::telemetry::query_text(sql),
+            db.operation.name = %crate::telemetry::operation_name(sql),
+            db.query.text = %crate::telemetry::query_text(sql),
             oxy.db.method = "execute_query_full_untyped",
         )
     )]
@@ -708,11 +708,11 @@ impl DatabaseConnector for AirhouseConnector {
         skip_all,
         err(level = "info", Display),
         fields(
-            otel.name = %agentic_connector::telemetry::span_name(sql, "airhouse"),
+            otel.name = %crate::telemetry::span_name(sql, "airhouse"),
             otel.kind = "client",
             db.system.name = "airhouse",
-            db.operation.name = %agentic_connector::telemetry::operation_name(sql),
-            db.query.text = %agentic_connector::telemetry::query_text(sql),
+            db.operation.name = %crate::telemetry::operation_name(sql),
+            db.query.text = %crate::telemetry::query_text(sql),
             oxy.db.method = "execute_query_first_row",
         )
     )]
@@ -722,8 +722,7 @@ impl DatabaseConnector for AirhouseConnector {
     ) -> Result<Option<Vec<TypedValue>>, ConnectorError> {
         self.refuse_session_state(sql)?;
         let Some(probe) = first_row_statement(sql) else {
-            return agentic_connector::first_row_of(self.execute_query_full_untyped(sql).await?)
-                .await;
+            return crate::first_row_of(self.execute_query_full_untyped(sql).await?).await;
         };
         let messages = self
             .client
@@ -732,7 +731,7 @@ impl DatabaseConnector for AirhouseConnector {
             .simple_query(&probe)
             .await
             .map_err(|e| ConnectorError::QueryFailed(airhouse_query_failed(sql, &e)))?;
-        agentic_connector::first_row_of(typed_row_stream_from_messages(&messages)).await
+        crate::first_row_of(typed_row_stream_from_messages(&messages)).await
     }
 
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
@@ -744,8 +743,7 @@ impl DatabaseConnector for AirhouseConnector {
 /// subquery and cannot be wrapped.
 fn first_row_statement(sql: &str) -> Option<String> {
     let sql = normalize_sql(sql);
-    (classify(sql) == StatementKind::Subquery)
-        .then(|| agentic_connector::first_row_probe_sql(sql, " AS _q"))
+    (classify(sql) == StatementKind::Subquery).then(|| crate::first_row_probe_sql(sql, " AS _q"))
 }
 
 /// Decode one row of the Airhouse simple-query result into [`TypedValue`]s.
@@ -884,7 +882,7 @@ fn typed_row_stream_from_messages(messages: &[SimpleQueryMessage]) -> TypedRowSt
 /// Query `information_schema.columns` via the simple query protocol and build a
 /// [`SchemaInfo`]. Filters out internal DuckLake / pg_catalog tables, our own
 /// `_agentic_%` temp tables, and custom apps' non-production sibling schemas
-/// (`crate::app_schema`).
+/// (`oxy_shared::app_schema`).
 async fn fetch_schema(client: &Client) -> Result<SchemaInfo, ConnectorError> {
     let schema_sql = "\
         SELECT table_schema, table_name, column_name, data_type \
@@ -925,7 +923,7 @@ async fn fetch_schema(client: &Client) -> Result<SchemaInfo, ConnectorError> {
         // A custom app's non-production sibling (`app_<writer>__staging`)
         // never lists beside production's schemas: not to the analytics agent,
         // not in the IDE's schema tree, not to a semantic-model builder.
-        if crate::app_schema::is_environment_schema(&schema) {
+        if oxy_shared::app_schema::is_environment_schema(&schema) {
             continue;
         }
         let qualified = format!("{}.{}", quote_ident(&schema), quote_ident(&table));

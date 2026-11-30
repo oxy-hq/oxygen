@@ -144,7 +144,6 @@ allowed = [
   # Deleted when C1 moves agentic-pipeline to T3. F2's deletion of
   # `oxy-workspace-health -> oxy-usage-report` paid for it, so the count held.
   "agentic-pipeline -> agentic-ports",
-  "airhouse -> agentic-connector",
   "oxy -> oxy-compile",
   # Temporary, G1 to G6 (depth wave G; user decision 2026-11-30, F1): `oxy`
   # took its config types from `oxy-config` while both sit at T1. It replaced

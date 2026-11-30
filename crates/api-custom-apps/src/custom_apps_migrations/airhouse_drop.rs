@@ -272,7 +272,7 @@ impl Relation {
 /// the table from under it is refused where dependencies are tracked.
 ///
 /// Read over the simple query protocol, by column name — the only shape
-/// Airhouse's wire answers reliably (`airhouse::connector`). `schema` is a
+/// Airhouse's wire answers reliably (`agentic_connector::airhouse`). `schema` is a
 /// validated sibling name, so it is safe as a literal.
 async fn relations_of(
     client: &tokio_postgres::Client,

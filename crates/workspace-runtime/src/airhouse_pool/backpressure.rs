@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn the_sqlstate_is_recognised_in_both_framings() {
-        // What `format_pg_error` in crates/airhouse/src/connector produces.
+        // What `format_pg_error` in crates/agentic/connector/src/airhouse produces.
         assert!(is_backpressure(
             "error connecting to server [SQLSTATE 53300] too many connections for tenant"
         ));

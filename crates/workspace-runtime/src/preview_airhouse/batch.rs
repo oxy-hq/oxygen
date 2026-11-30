@@ -152,7 +152,7 @@ fn unsent(statement: &Verified, is_result: bool) -> bool {
 /// Whether `sql` is shaped so DuckDB accepts it wrapped — in `EXPLAIN`,
 /// `DESCRIBE (…)`, or `SELECT * FROM (…)` — the same `SELECT`/`WITH`/`FROM`/
 /// `TABLE`/`VALUES` leading keywords the airhouse connector's `classify`
-/// (`crates/airhouse/src/connector/mod.rs`) treats as `StatementKind::Subquery`.
+/// (`crates/agentic/connector/src/airhouse/mod.rs`) treats as `StatementKind::Subquery`.
 /// Everything else `is_read_only` also allows as a read — `SHOW`, `DESCRIBE`,
 /// `EXPLAIN` itself, `SUMMARIZE`, `PIVOT`, `UNPIVOT` — is a top-level
 /// statement DuckDB errors on wrapping (`EXPLAIN DESCRIBE t` fails), so

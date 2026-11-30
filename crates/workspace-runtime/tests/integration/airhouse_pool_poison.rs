@@ -12,7 +12,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use airhouse::AirhouseConnector;
+use agentic_connector::AirhouseConnector;
 use oxy_shared::errors::OxyError;
 use oxy_workspace_runtime::airhouse_pool::{ExclusiveLease, checkout_exclusive};
 use tokio_postgres::config::Host;

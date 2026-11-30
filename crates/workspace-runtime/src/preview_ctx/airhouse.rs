@@ -28,7 +28,7 @@ pub(super) async fn reader_connector(
         )
         .await
         .map_err(|e| format!("minting a Reader credential: {e}"))?;
-    let conn = airhouse::AirhouseConnector::new(
+    let conn = agentic_connector::AirhouseConnector::new(
         &endpoint.host,
         endpoint.port,
         &cred.username,

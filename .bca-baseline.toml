@@ -2653,67 +2653,67 @@ metric = "abc"
 value = 79.01898506055365
 
 [[entry]]
-path = "crates/airhouse/src/connector/mod.rs"
+path = "crates/agentic/connector/src/airhouse/mod.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 793.0
 
 [[entry]]
-path = "crates/airhouse/src/connector/mod.rs"
+path = "crates/agentic/connector/src/airhouse/mod.rs"
 qualified = "AirhouseConnector"
 metric = "nom"
 value = 45.0
 
 [[entry]]
-path = "crates/airhouse/src/connector/mod.rs"
+path = "crates/agentic/connector/src/airhouse/mod.rs"
 qualified = "AirhouseConnector"
 metric = "wmc"
 value = 64.0
 
 [[entry]]
-path = "crates/airhouse/src/connector/mod.rs"
+path = "crates/agentic/connector/src/airhouse/mod.rs"
 qualified = "AirhouseConnector::execute_query"
 metric = "abc"
 value = 67.23094525588644
 
 [[entry]]
-path = "crates/airhouse/src/connector/mod.rs"
+path = "crates/agentic/connector/src/airhouse/mod.rs"
 qualified = "AirhouseConnector::execute_query_full"
 metric = "abc"
 value = 45.4972526643093
 
 [[entry]]
-path = "crates/airhouse/src/connector/session_state.rs"
+path = "crates/agentic/connector/src/airhouse/session_state.rs"
 qualified = "lex"
 metric = "abc"
 value = 69.45502141674135
 
 [[entry]]
-path = "crates/airhouse/src/connector/session_state.rs"
+path = "crates/agentic/connector/src/airhouse/session_state.rs"
 qualified = "lex"
 metric = "cognitive"
 value = 23.0
 
 [[entry]]
-path = "crates/airhouse/src/connector/session_state.rs"
+path = "crates/agentic/connector/src/airhouse/session_state.rs"
 qualified = "lex"
 metric = "cyclomatic"
 value = 29.0
 
 [[entry]]
-path = "crates/airhouse/src/connector/session_state.rs"
+path = "crates/agentic/connector/src/airhouse/session_state.rs"
 qualified = "wrapped_reason"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/airhouse/src/connector/session_state.rs"
+path = "crates/agentic/connector/src/airhouse/session_state.rs"
 qualified = "wrapped_reason"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/airhouse/src/connector/typed.rs"
+path = "crates/agentic/connector/src/airhouse/typed.rs"
 qualified = "parse_cell"
 metric = "abc"
 value = 41.10960958218893

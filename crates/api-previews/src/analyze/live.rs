@@ -80,7 +80,7 @@ impl AirhouseLiveTables {
             .password(&cred.password)
             .dbname(&cred.tenant);
         // Plaintext on the private network, as every Airhouse wire client is
-        // (see `airhouse::connector`).
+        // (see `agentic_connector::airhouse`).
         let (client, connection) = config
             .connect(tokio_postgres::NoTls)
             .await
@@ -103,7 +103,7 @@ impl LiveTables for AirhouseLiveTables {
             .await
             .as_ref()
             .map_err(Clone::clone)?;
-        // Simple protocol, as `airhouse::connector` uses: Airhouse's extended
+        // Simple protocol, as `agentic_connector::airhouse` uses: Airhouse's extended
         // protocol metadata does not round-trip through tokio-postgres. The
         // dataset is a spec field, so it is quoted as a literal, never spliced.
         let sql = format!(

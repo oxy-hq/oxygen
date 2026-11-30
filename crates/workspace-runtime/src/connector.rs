@@ -763,7 +763,7 @@ pub(crate) async fn build_airhouse_connector(
             &pool_key,
             ceiling,
             || async {
-                airhouse::AirhouseConnector::new(&host, port, &user, &password, &database)
+                agentic_connector::AirhouseConnector::new(&host, port, &user, &password, &database)
                     .await
                     .map_err(|e| {
                         OxyError::DBError(format!(

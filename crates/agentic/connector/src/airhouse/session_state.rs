@@ -30,7 +30,7 @@
 //! rather than parsing, because the analytics path sends DuckDB SQL that
 //! sqlparser does not always accept.
 
-use agentic_connector::ConnectorError;
+use crate::ConnectorError;
 
 /// Leading keywords of statements that only read.
 const READ_KEYWORDS: &[&str] = &[

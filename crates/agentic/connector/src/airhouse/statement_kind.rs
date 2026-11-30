@@ -1,7 +1,7 @@
 //! Which execution path a statement takes: wrapped and typed, run as-is with
 //! its rows, or run for its effect alone.
 
-use agentic_connector::strip_leading_noise;
+use crate::strip_leading_noise;
 
 /// What shape of statement is this — for picking the right execution path?
 ///
@@ -61,7 +61,7 @@ mod tests {
     fn a_verified_query_file_with_its_header_is_a_subquery() {
         assert_eq!(classify(VERIFIED_QUERY_FILE), StatementKind::Subquery);
         // `execute_query` classifies after `normalize_sql` drops the `;`.
-        let normalized = agentic_connector::normalize_sql(VERIFIED_QUERY_FILE);
+        let normalized = crate::normalize_sql(VERIFIED_QUERY_FILE);
         assert_eq!(classify(normalized), StatementKind::Subquery);
         assert!(super::super::first_row_statement(VERIFIED_QUERY_FILE).is_some());
     }

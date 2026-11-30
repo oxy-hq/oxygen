@@ -43,6 +43,13 @@ postgres = [
     "transactions",
 ]
 
+# Airhouse (`airhouse`, `AirhouseConnector`): pgwire over `tokio-postgres`,
+# DuckDB dialect. `dep:serde_json` decodes JSON cells (`airhouse::typed`). Was
+# the `connector` feature of the `airhouse` crate until depth agentic-4 P2.
+# No TLS on purpose (see the module docs), so not the `postgres` feature's
+# rustls stack.
+airhouse = ["dep:tokio-postgres", "dep:serde_json"]
+
 clickhouse = ["dep:reqwest", "dep:serde_json", "dep:serde"]
 # MySQL via sqlx-mysql. `chrono` + `serde_json` decode DATE / DATETIME /
 # JSON columns into owned Rust types inside `execute_query_full`.

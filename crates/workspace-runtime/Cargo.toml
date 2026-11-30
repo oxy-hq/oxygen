@@ -13,7 +13,10 @@ edition.workspace = true
 # agentic-semantic and `WorkspaceHost` in agentic-runtime). This crate fills
 # the pieces and gets `WorkspaceContext` from automation's blanket impl, so it
 # does not depend on agentic-automation (depth E7).
-agentic-connector = { workspace = true }
+# `airhouse`: the pooled `AirhouseConnector` (`airhouse_pool`, `app_airhouse`,
+# `preview_airhouse`, `preview_ctx`), `agentic_connector::airhouse` since depth
+# agentic-4 P2 (it was the `airhouse` crate's `connector` feature).
+agentic-connector = { workspace = true, features = ["airhouse"] }
 agentic-core = { workspace = true }
 # `project_ctx`: `ResolvedModelInfo` and `LlmVendor`, the project model it
 # resolves for the agents.
@@ -24,12 +27,12 @@ agentic-llm = { workspace = true }
 # `MonitorScanPort`, `is_preview_stamped`, `rotates_on_use`, and the
 # `ThreadOwnerLookup` and `CompileDispatcher` ports at their own paths.
 agentic-runtime = { workspace = true }
-# `connector`: the pooled `AirhouseConnector`. `admin`: the token broker, the
+# `admin`: the token broker, the
 # wire endpoint and `UserRole`, which `ctx.airhouse` mints its credential with.
 # `preview-sql`: the preview namespace, its rewrite and verifier
 # (`preview_airhouse`). `preview-registry`: the shadow map a preview run
 # loads and records each step in (`preview_ctx::airhouse_writes`).
-airhouse = { workspace = true, features = ["connector", "admin", "preview-sql", "preview-registry"] }
+airhouse = { workspace = true, features = ["admin", "preview-sql", "preview-registry"] }
 # `sql_kind` (depth E10, from `oxy-app-core`): the workspace-preview statement
 # classifier. The same sqlparser version as airhouse's `sql-rules` (in through
 # `preview-sql`), so both read one AST; `visitor` walks it.

@@ -1344,6 +1344,22 @@ fn every_agentic_spawn_carries_a_hub() {
                   driver error as that custom app's. (`postgres_tx`'s driver is \
                   transaction-scoped and stays wrapped.)",
         },
+        Unhubbed {
+            file: "connector/src/airhouse/mod.rs",
+            site: "airhouse connection driver error",
+            why: "the pgwire connection driver of an `AirhouseConnector`, spawned in \
+                  `AirhouseConnector::new`. It lives as long as the connection, not a \
+                  request. A pooled one (`oxy_workspace_runtime::airhouse_pool`) outlives \
+                  the request that opened it, as the Postgres driver above. Others are \
+                  not pooled: `ctx.airhouse` (`app_airhouse`, under the shared budget) and \
+                  the preview run's one-off Reader (`preview_ctx::airhouse:: \
+                  reader_connector`), whose driver drops that caller's hub. That is \
+                  accepted: the driver only logs a `warn!` under this data-plane module, \
+                  whose Sentry Logs body is withheld for every caller. Bare since before \
+                  the walk reached it: the connector was `crates/airhouse/src/connector/` \
+                  until depth agentic-4 P2 (2026-11-30), outside `crates/agentic`, and the \
+                  move keeps its behaviour.",
+        },
     ];
 
     let agentic_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../agentic");

@@ -12,7 +12,7 @@ use oxy_config::workspace_source::WorkspaceSource;
 use super::{CredentialUse, build_airhouse_connector};
 use crate::airhouse_pool::ceiling::PoolCeiling;
 
-/// Pre-build an `airhouse::AirhouseConnector` for `airhouse` /
+/// Pre-build an `agentic_connector::AirhouseConnector` for `airhouse` /
 /// `airhouse_managed` databases. Errors are swallowed into a warn log and
 /// returned as `None` because this is the agentic-pipeline path: a single
 /// failing database shouldn't kill batch resolution. Non-agentic callers

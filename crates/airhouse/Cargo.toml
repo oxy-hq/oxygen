@@ -9,27 +9,15 @@ authors.workspace = true
 
 [features]
 default = []
-# Pgwire connector (DuckDB dialect over Postgres wire protocol). Pulls in only
-# the agentic-connector trait + tokio-postgres — NO platform deps. Safe for
-# `agentic-pipeline` to depend on.
-connector = [
-    "dep:agentic-core",
-    "dep:agentic-connector",
-    "dep:tokio-postgres",
-    "dep:async-stream",
-    "dep:async-trait",
-    "dep:futures",
-    "dep:serde_json",
-    "dep:tokio",
-    "dep:tracing",
-]
+# No `connector` feature: the pgwire query connector (`AirhouseConnector`) is
+# `agentic_connector::airhouse` since depth agentic-4 P2 (2026-11-30), behind
+# that crate's `airhouse` feature.
 # Minimal: the airhouse-owned entity for `airhouse_tenants` (Sea-ORM
 # `Serialize`/`Deserialize` derives → `serde`) plus the airhouse migrator.
 # Pulled in by `oxy` core to run airhouse migrations on startup; the legacy
 # `airhouse_managed` credential resolver was removed in Phase 6 of the SA
 # migration.
 credentials = [
-    "dep:oxy-shared",
     "dep:entity",
     "dep:sea-orm",
     "dep:sea-orm-migration",
@@ -70,7 +58,9 @@ tenant = [
 ]
 # Load a CSV or Parquet file into a table in a workspace's tenant (`import`):
 # DuckDB reads the file in-process, the rows go over the pgwire connection.
-import = ["admin", "connector", "dep:duckdb", "dep:slugify"]
+# `dep:tokio-postgres`: the COPY over the simple query protocol (it came in
+# through the `connector` feature until depth agentic-4 P2).
+import = ["admin", "dep:tokio-postgres", "dep:duckdb", "dep:slugify"]
 # The SQL a custom app may send to its own Airhouse schema (`sql_rules`).
 sql-rules = ["dep:sqlparser", "dep:thiserror"]
 # The rewrite and verifier that keep a workspace preview's Airhouse writes in
@@ -81,9 +71,12 @@ preview-sql = ["sql-rules", "dep:uuid", "dep:sha2", "dep:hex"]
 preview-registry = ["preview-sql", "dep:sea-orm"]
 
 [dependencies]
-# Connector feature deps
-agentic-core = { workspace = true, optional = true }
-agentic-connector = { workspace = true, optional = true }
+# `app_schema` (re-exported from `oxy_shared::app_schema`, depth agentic-4
+# P2) is in every build, so the kernel is not optional. The `credentials`
+# feature uses it too.
+oxy-shared = { workspace = true }
+
+# `tenant` and `import` feature deps (the pgwire client)
 tokio-postgres = { workspace = true, optional = true, features = [
     "with-chrono-0_4",
     "with-serde_json-1",
@@ -92,13 +85,10 @@ tokio-postgres-rustls = { workspace = true, optional = true }
 rustls = { workspace = true, optional = true }
 webpki-roots = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
-async-stream = { workspace = true, optional = true }
-futures = { workspace = true, optional = true }
 
 # Admin feature deps. The platform database and master key come in through
 # the kernel `entity::platform_db::PlatformDb` port (`src/platform.rs`), not a
 # dependency on oxy-platform.
-oxy-shared = { workspace = true, optional = true }
 entity = { workspace = true, optional = true }
 sea-orm = { workspace = true, optional = true }
 sea-orm-migration = { workspace = true, optional = true }
@@ -119,7 +109,7 @@ sqlparser = { workspace = true, optional = true, features = ["visitor"] }
 sha2 = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 
-# Shared by both connector and admin
+# Shared by several features
 tokio = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 chrono = { workspace = true, optional = true }

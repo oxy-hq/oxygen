@@ -38,7 +38,7 @@ use std::future::Future;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use airhouse::AirhouseConnector;
+use agentic_connector::AirhouseConnector;
 use oxy_shared::errors::OxyError;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 

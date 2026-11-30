@@ -153,7 +153,7 @@ agentic-pipeline = { workspace = true }
 agentic-ports = { workspace = true }
 # `import`: `oxy dev seed` loads the demo workspace's data files into its
 # tenant (`src/dev/seed/seed_airhouse.rs`; oxy-app's until decompose SD).
-airhouse = { workspace = true, features = ["connector", "sql-rules", "preview-sql", "import"] }
+airhouse = { workspace = true, features = ["sql-rules", "preview-sql", "import"] }
 # `cli::commands::prepare` installs `ProcessPlatformDb` as the platform port airhouse's broker
 # and provisioner, and oltp's sealed credentials, forward to (`ProcessPlatformDb::install`),
 # and the platform port every `oxy_auth::ports::AuthPlatform` is built on.

@@ -87,8 +87,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use agentic_connector::AirhouseConnector;
 use agentic_connector::DatabaseConnector;
-use airhouse::AirhouseConnector;
 use oxy_shared::errors::OxyError;
 use tokio::sync::{Mutex, OwnedMutexGuard, RwLock};
 

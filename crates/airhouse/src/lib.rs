@@ -4,10 +4,10 @@
 //! protocol but executes SQL in the DuckDB dialect. This crate owns everything
 //! Oxy needs to talk to Airhouse:
 //!
-//! - **`connector`** feature — `AirhouseConnector` (pgwire transport, DuckDB
-//!   dialect). Implements `agentic_connector::DatabaseConnector`. Pulls in
-//!   only the trait crate + `tokio-postgres` so it is safe to enable from
-//!   `agentic-pipeline` without breaking that crate's no-platform-deps rule.
+//! - The query connector, `AirhouseConnector` (pgwire transport, DuckDB
+//!   dialect), is not here: it is `agentic_connector::airhouse`, beside every
+//!   other backend, since depth agentic-4 P2 (2026-11-30; it was this crate's
+//!   `connector` feature, and the `airhouse -> agentic-connector` tier line).
 //! - **`credentials`** feature — Sea-ORM entity for `airhouse_tenants` plus
 //!   the airhouse migrator. Pulled in by `oxy` core to surface
 //!   `DatabaseType::AirhouseManaged` config errors and run airhouse
@@ -21,7 +21,7 @@
 //! is `oxy-server`'s, so this client does not depend on `oxy-auth`.
 //! - **`sql-rules`** feature — what SQL a custom app may send to its own
 //!   schema (`sql_rules`).
-//! - **`import`** feature — implies `admin` and `connector`. Loads a CSV or
+//! - **`import`** feature — implies `admin`. Loads a CSV or
 //!   Parquet file into a table in a workspace's tenant (`import`), reading it
 //!   with DuckDB in this process.
 //! - **`preview-sql`** feature — implies `sql-rules`. The AST rewrite and the
@@ -35,12 +35,11 @@
 // `async_trait` future, whose layout exceeds the default query depth.
 #![recursion_limit = "256"]
 
-#[cfg(feature = "connector")]
-pub mod connector;
-
 /// The schemas a custom app owns, and how a non-production environment's
 /// sibling of one is named — pure, so every feature can hide the siblings.
-pub mod app_schema;
+/// In `oxy-shared` since depth agentic-4 P2, so the Airhouse connector in
+/// `agentic-connector` reads the same rule; re-exported at its old path.
+pub use oxy_shared::app_schema;
 
 /// The SQL a custom app may send to its own Airhouse schema.
 #[cfg(feature = "sql-rules")]
@@ -108,9 +107,6 @@ pub mod tenant;
 pub mod import;
 
 // ── Re-exports ────────────────────────────────────────────────────────────────
-
-#[cfg(feature = "connector")]
-pub use connector::AirhouseConnector;
 
 #[cfg(feature = "admin")]
 pub use admin::{

@@ -56,7 +56,7 @@ impl AirhousePreviewDdl {
         }
     }
 
-    /// Simple protocol, as `airhouse::connector` uses: Airhouse's extended
+    /// Simple protocol, as `agentic_connector::airhouse` uses: Airhouse's extended
     /// protocol metadata does not round-trip through tokio-postgres.
     ///
     /// A statement that times out may still be running on the server, so its

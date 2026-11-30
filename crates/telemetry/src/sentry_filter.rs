@@ -148,7 +148,7 @@ fn is_custom_app_namespace(name: &str) -> bool {
 /// execute nothing, so they are not listed; `oxy::database` is Oxy's own
 /// Postgres, not a tenant warehouse. Prefixes, matched a path segment at a time
 /// by [`is_data_plane_module`].
-const DATA_PLANE_MODULE_PREFIXES: [&str; 10] = [
+const DATA_PLANE_MODULE_PREFIXES: [&str; 11] = [
     // The automation run's row state machine (`settle`), which stayed when its
     // handlers left, and the semantic boundary the twins enter by. (`/query`,
     // `/semantic-query` and the metric tree's twins moved to
@@ -189,8 +189,9 @@ const DATA_PLANE_MODULE_PREFIXES: [&str; 10] = [
     // Core's own connectors: duckdb, clickhouse, snowflake, connectorx/bigquery,
     // motherduck, domo.
     "oxy::connector",
-    // The Airhouse warehouse connector.
+    // The Airhouse connector: old path, and its own since agentic-4 P2 (2026-11-30).
     "airhouse::connector",
+    "agentic_connector::airhouse",
 ];
 
 /// Whether a Rust module path is one of [`DATA_PLANE_MODULE_PREFIXES`] or
@@ -1625,7 +1626,6 @@ mod tests {
             "agentic_connector::duckdb",
             "agentic_semantic::preagg",
             "oxy::connector::snowflake",
-            "airhouse::connector",
             // The Dev Portal's SQL execution, at its path since W1b
             // (2026-11-22, down from `oxy_app::agentic_wiring::sql_exec`).
             "oxy_workspace_runtime::sql_exec",
@@ -1862,8 +1862,8 @@ mod tests {
             "oxy_api_tenancy::admin::partners::people",
             "oxy_api_custom_apps::admin::app_publish_tokens",
             // The admin split (PR 4): the OLTP and Airhouse consoles' shims.
-            // `airhouse::connector` is prefix-anchored, so a module merely
-            // NAMED `airhouse` elsewhere does not match it.
+            // The Airhouse prefixes (`agentic_connector::airhouse`, the old
+            // `airhouse::connector`) are anchored: a module NAMED `airhouse` is not.
             "oxy_api_tenancy::admin::oltp",
             "oxy_api_tenancy::admin::airhouse",
             // The admin split (PR 5): the user directory.

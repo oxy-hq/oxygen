@@ -17,7 +17,8 @@
 //! - [`escape`] — SQL-literal formatting for the simple-query path (DuckLake
 //!   speaks no `$N` placeholders).
 //!
-//! Not under `airhouse::connector`: that path is a Sentry data-plane prefix
+//! Not under the query connector (`agentic_connector::airhouse`, formerly
+//! `airhouse::connector`): both paths are Sentry data-plane prefixes
 //! (`oxy_telemetry::sentry_filter`), and these lines are Oxy's own writes, not
 //! a tenant's warehouse queries.
 
@@ -85,7 +86,7 @@ const PG_ERROR_TEXT_MAX_BYTES: usize = 2048;
 /// A transport failure carries no `DbError`; for those the source chain is
 /// appended so the io error survives. Same format as the DDL path used first.
 ///
-/// (`crates/airhouse/src/connector/mod.rs` has a sibling of this for the
+/// (`crates/agentic/connector/src/airhouse/mod.rs` has a sibling of this for the
 /// connector's own errors. They are deliberately not one function: that one is
 /// an internal diagnostic and keeps the error KIND prefix to say whether the
 /// failure was a connect or a query, which is noise in a client body, and it has

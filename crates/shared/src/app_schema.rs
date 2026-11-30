@@ -1,6 +1,10 @@
 //! The schemas a custom app owns in its workspace's Airhouse, and how a
 //! non-production environment's copy of one is named.
 //!
+//! In the kernel since depth agentic-4 P2 (2026-11-30), so the Airhouse
+//! connector (`agentic_connector::airhouse`) hides the siblings without a
+//! dependency on the `airhouse` crate; `airhouse::app_schema` re-exports it.
+//!
 //! An app writes its facts to `app_<writer>`, the writer derived from its slug
 //! (`oxy_oltp::schema::app_writer_name`). A non-production environment writes
 //! to a **sibling** of that schema, `app_<writer>__<label>` — staging's is
@@ -79,10 +83,10 @@ fn is_schema_label(label: &str) -> bool {
 const STAGING_LABEL: &str = "staging";
 const DEV_LABEL_PREFIX: &str = "dev_";
 
-/// The longest sandbox handle (`oxy_app_core::custom_app_environment::
-/// DEV_HANDLE_MAX_LEN`; this crate does not depend on that one, and a test in
-/// `oxy-app` pins the two rules together).
-const DEV_HANDLE_MAX_LEN: usize = 12;
+// The longest sandbox handle, the environment model's own: this module sits
+// beside it since depth agentic-4 P2 (it was `airhouse::app_schema`, which
+// kept a copy of the number because that crate did not depend on this one).
+use crate::custom_app_environment::DEV_HANDLE_MAX_LEN;
 
 /// Whether `label` is one an environment that has a sibling carries:
 /// `staging`, or `dev_<handle>` where the handle, with each underscore read

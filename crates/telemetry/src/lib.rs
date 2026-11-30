@@ -132,6 +132,11 @@ mod sentry_filter_f2_pins_tests;
 #[cfg(test)]
 mod sentry_filter_agentic4_pins_tests;
 
+// Sentry pins for depth agentic-4 P2's move (`airhouse::connector` into
+// `agentic_connector::airhouse`): the data plane at both paths.
+#[cfg(test)]
+mod sentry_filter_agentic4_p2_pins_tests;
+
 // Sentry pins for decompose R0's move (the router seams into `oxy-app-core`),
 // kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]

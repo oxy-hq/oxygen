@@ -689,15 +689,11 @@ dependencies = [
 name = "airhouse"
 version = "0.5.162"
 dependencies = [
- "agentic-connector",
- "agentic-core",
- "async-stream",
  "async-trait",
  "base64 0.23.1",
  "chrono",
  "duckdb",
  "entity",
- "futures",
  "hex",
  "oxy-migration-tolerance",
  "oxy-shared",
