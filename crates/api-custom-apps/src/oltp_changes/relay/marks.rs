@@ -16,10 +16,16 @@
 //! - `wake_at`: when a pass that left a store baseline backing off should run
 //!   again ([`wake`]); cleared by a pass with no failure ([`succeeded`]), and
 //!   kept past a failed pass's backoff ([`failed`]).
+//! - `min_interval_secs`: the least time staff want between the org's passes
+//!   ([`set_interval`]); `NULL` for the relay's own redrain interval.
 //!
 //! A mark is **due** while a nudge is not covered by a drain that began a
-//! margin after it, and not before the redrain interval has passed since that
-//! drain began ([`due`]); nor, after a failed pass, before its `retry_after`,
+//! margin after it, and not before the redrain interval, or the mark's own
+//! longer interval, has passed since that drain began ([`due`]). So a write
+//! after the store sat idle past its interval ships at the next sweep, a busy
+//! store ships once per interval, and the last write of a burst still ships:
+//! the mark stays due until a drain begins a margin after it. Nor is a mark
+//! due, after a failed pass, before its `retry_after`,
 //! unless nudged since the failure. It is due as well once its `wake_at` has
 //! passed, with no change waiting ([`Due::waiting`]). The sweep reads only due
 //! marks, so it never connects to a store with nothing to do.
@@ -34,6 +40,8 @@ use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DbErr, Statement};
 use uuid::Uuid;
 
+use super::STALE_AFTER;
+
 /// A due mark: an (org, environment) whose store may have changes waiting,
 /// or a baseline to retry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +53,26 @@ pub struct Due {
     /// Whether changes may wait: due by a nudge, not only by its `wake_at`.
     /// Only such a mark can be stale.
     pub waiting: bool,
+    /// The mark's `min_interval_secs`: `None` paces it to the redrain
+    /// interval alone.
+    pub min_interval: Option<Duration>,
+}
+
+/// How long a mark's work may wait before it reads as stale: [`STALE_AFTER`]
+/// past its interval, or past nothing for a mark with none. A change on a
+/// paced mark waits out the whole interval by design, and the pass that
+/// ships it still has to be queued, claimed, wake a store idle all that
+/// interval and run its budget; so a paced mark gets the same headroom past
+/// its interval that an unpaced one gets past the 10 s redrain.
+pub fn stale_bound(min_interval: Option<Duration>) -> Duration {
+    STALE_AFTER + min_interval.unwrap_or_default()
+}
+
+/// `min_interval_secs` as read: a negative value, which the staff route never
+/// writes, reads as none.
+fn interval_of(secs: Option<i32>) -> Option<Duration> {
+    secs.and_then(|s| u64::try_from(s).ok())
+        .map(Duration::from_secs)
 }
 
 /// A held lease on (org, environment). The `epoch` fences a holder whose lease
@@ -83,7 +111,9 @@ pub async fn nudge(
 /// `retry_after`, unless it was nudged since that failure: a fresh write
 /// means the store's compute is awake anyway. A mark whose `wake_at` has
 /// passed ([`wake`]) is due whatever else it says, but has no change waiting
-/// for that alone ([`Due::waiting`]).
+/// for that alone ([`Due::waiting`]). `every` is the redrain interval; a
+/// mark with a longer `min_interval_secs` waits that long after its drain
+/// began instead, while the margin's window stays the same.
 pub async fn due(
     db: &impl ConnectionTrait,
     margin: Duration,
@@ -92,13 +122,14 @@ pub async fn due(
     let rows = db
         .query_all_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
-            "SELECT org_id, environment, pending_since, waiting FROM ( \
-               SELECT org_id, environment, \
+            "SELECT org_id, environment, pending_since, waiting, min_interval_secs FROM ( \
+               SELECT org_id, environment, min_interval_secs, \
                       COALESCE(pending_since, nudged_at, wake_at) AS pending_since, \
                       COALESCE(nudged_at IS NOT NULL \
                         AND (drain_started_at IS NULL \
                              OR (drain_started_at < nudged_at + make_interval(secs => $1) \
-                                 AND drain_started_at < now() - make_interval(secs => $2))) \
+                                 AND drain_started_at < now() - make_interval(secs => \
+                                     GREATEST($2::float8, COALESCE(min_interval_secs, 0)::float8)))) \
                         AND (retry_after IS NULL OR retry_after <= now() \
                              OR nudged_at > failed_at), false) AS waiting, \
                       COALESCE(wake_at <= now(), false) AS woken \
@@ -115,9 +146,59 @@ pub async fn due(
                 environment: row.try_get("", "environment")?,
                 pending_since: row.try_get("", "pending_since")?,
                 waiting: row.try_get("", "waiting")?,
+                min_interval: interval_of(row.try_get("", "min_interval_secs")?),
             })
         })
         .collect()
+}
+
+/// The longest interval staff may set: a day, past which the stream would
+/// read as stopped. The staff route refuses anything outside
+/// 0..=`MAX_INTERVAL_SECS`; the column itself has no `CHECK`, which the
+/// migration rollback gate counts as a removal.
+pub const MAX_INTERVAL_SECS: i32 = 86_400;
+
+/// Pace `org_id`'s `environment` passes to at least `seconds` apart, or,
+/// with `None`, to the relay's own redrain interval again ([`due`]). The mark
+/// is made when missing, with no nudge, so an interval can be set before the
+/// org's first write. It writes `seconds` as given: the caller bounds it to
+/// 0..=[`MAX_INTERVAL_SECS`].
+pub async fn set_interval(
+    db: &impl ConnectionTrait,
+    org_id: Uuid,
+    environment: &str,
+    seconds: Option<i32>,
+) -> Result<(), DbErr> {
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO oltp_change_relays (org_id, environment, min_interval_secs) \
+         VALUES ($1, $2, $3) \
+         ON CONFLICT (org_id, environment) DO UPDATE \
+            SET min_interval_secs = EXCLUDED.min_interval_secs",
+        [org_id.into(), environment.into(), seconds.into()],
+    ))
+    .await
+    .map(|_| ())
+}
+
+/// The mark's `min_interval_secs`, if it has a mark and an interval.
+pub async fn interval(
+    db: &impl ConnectionTrait,
+    org_id: Uuid,
+    environment: &str,
+) -> Result<Option<Duration>, DbErr> {
+    let row = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT min_interval_secs FROM oltp_change_relays \
+              WHERE org_id = $1 AND environment = $2",
+            [org_id.into(), environment.into()],
+        ))
+        .await?;
+    match row {
+        Some(row) => Ok(interval_of(row.try_get("", "min_interval_secs")?)),
+        None => Ok(None),
+    }
 }
 
 /// A drain pass that began at `started` (the platform's clock) left nothing

@@ -162,6 +162,16 @@ fn fixed_state_writes() -> Vec<Write> {
             post(oltp_changes::resync),
         ),
         write(
+            "PUT",
+            "/customer-apps/{id}/oltp-changes/interval",
+            put(oltp_changes::set_interval),
+        ),
+        write(
+            "POST",
+            "/customer-apps/{id}/oltp-changes/sync",
+            post(oltp_changes::sync),
+        ),
+        write(
             "POST",
             "/customer-apps/{id}/publishers",
             post(register_publisher),
@@ -233,6 +243,7 @@ fn fixed_body(path: &str) -> Option<Value> {
         "/customer-apps/{id}/environments/{name}/rollback" => json!({}),
         "/customer-apps/{id}/storage/delete" => json!({ "keys": ["uploads/x"] }),
         "/customer-apps/{id}/oltp-changes/resync" => json!({}),
+        "/customer-apps/{id}/oltp-changes/interval" => json!({ "seconds": 300 }),
         "/customer-apps/{id}/publishers" => json!({
             "repo_owner": "acme", "repo_owner_id": 1, "repo_name": "app",
             "workflow_ref": ".github/workflows/oxy-publish.yml", "environment": "production",
@@ -289,8 +300,8 @@ fn request(
 }
 
 /// What the writes above would change: the app's row, its builds, the fixed
-/// environments, its promotion rule, and how many apps, publishers, publish tokens, notification
-/// sends and custom domains there are.
+/// environments, its promotion rule, its org's change-stream mark, and how many apps,
+/// publishers, publish tokens, notification sends and custom domains there are.
 async fn fixed_state(agent: &Agent) -> Value {
     let db = &agent.t.db;
     let app = app_model(db, agent.app.id).await;
@@ -331,6 +342,9 @@ async fn fixed_state(agent: &Agent) -> Value {
         .count(db)
         .await
         .expect("custom domains");
+    let oltp_mark = oxy_api_custom_apps::oltp_changes::status::mark(db, app.org_id, "production")
+        .await
+        .expect("read the change-stream mark");
     json!({
         "name": app.name, "slug": app.slug, "visibility": app.visibility, "status": app.status,
         "published": serving.production, "draft": serving.staging,
@@ -340,6 +354,7 @@ async fn fixed_state(agent: &Agent) -> Value {
         "builds": builds, "environments": environments, "apps": apps,
         "publishers": publishers, "publish_tokens": publish_tokens,
         "notification_sends": notification_sends, "custom_domains": custom_domains,
+        "oltp_mark": oltp_mark,
     })
 }
 

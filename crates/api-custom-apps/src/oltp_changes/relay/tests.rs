@@ -3,11 +3,12 @@
 use std::time::Duration;
 
 use super::baseline::Baselines;
+use super::marks::stale_bound;
 use super::pass::WriterPass;
 use super::{
     BASELINE_STATEMENT_TIMEOUT, BATCH_CEILING, BATCH_ROWS, BATCHES_PER_WRITER, BEGIN_LOCK_TIMEOUT,
     BUMP_LOCK_TIMEOUT, COPY_BACKLOG, COPY_CHUNK_ROWS, INSERT_ROWS, LEASE_TTL, Limits, PASS_BUDGET,
-    RELAY_KIND, RESTAMP_CHUNK_ROWS, RelayStats, SINK_TIMEOUT, STALE_AFTER,
+    REDRAIN_MARGIN, RELAY_KIND, RESTAMP_CHUNK_ROWS, RelayStats, SINK_TIMEOUT, STALE_AFTER,
 };
 
 #[test]
@@ -42,6 +43,23 @@ fn the_default_limits_are_the_constants() {
             copy_backlog: COPY_BACKLOG,
         }
     );
+}
+
+/// A mark with no interval alarms at [`STALE_AFTER`]; a paced one gets the
+/// same [`STALE_AFTER`] past its interval, so a slow pass after a whole
+/// interval's wait (queue, a cold store, its budget) does not alarm, and
+/// never less than a margin past the interval.
+#[test]
+fn the_stale_bound_covers_a_paced_interval() {
+    let secs = Duration::from_secs;
+    assert_eq!(stale_bound(None), STALE_AFTER);
+    assert_eq!(stale_bound(Some(secs(0))), STALE_AFTER);
+    assert_eq!(stale_bound(Some(secs(60))), secs(60) + STALE_AFTER);
+    assert_eq!(stale_bound(Some(secs(300))), secs(300) + STALE_AFTER);
+    assert_eq!(stale_bound(Some(secs(3600))), secs(3600) + STALE_AFTER);
+    for every in [0, 60, 300, 3600, 86_400] {
+        assert!(stale_bound(Some(secs(every))) > secs(every) + REDRAIN_MARGIN);
+    }
 }
 
 #[test]

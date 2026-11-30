@@ -107,8 +107,9 @@
 //!    nothing declared.
 //! 5. **Plan**, table by table. A table that cannot ship is held, its rows
 //!    left in the log; the others ship. Each row's MAC decides its actor. A
-//!    batch whose oldest change waited past [`STALE_AFTER`] logs
-//!    `oltp_changes_stale`, once per writer.
+//!    batch whose oldest change waited past [`STALE_AFTER`], counted from
+//!    the end of the org's interval when it is paced to one
+//!    ([`marks::stale_bound`]), logs `oltp_changes_stale`, once per writer.
 //! 6. **DDL**, as Admin, after renewing the lease: the schema, `_progress`,
 //!    and each change table made or given its new columns.
 //! 7. **Write**, after renewing the lease again: one DuckLake transaction of
@@ -226,7 +227,9 @@ pub const REDRAIN_MARGIN: Duration = Duration::from_secs(30);
 /// How often the fleet sweep looks at the platform's marks.
 pub const SWEEP_INTERVAL: Duration = Duration::from_secs(5);
 
-/// How long after its last drain began a mark is due again, for the sweep.
+/// How long after its last drain began a mark is due again, for the sweep;
+/// a mark paced to a longer `min_interval_secs` waits that instead
+/// ([`marks::set_interval`]).
 pub const REDRAIN_EVERY: Duration = Duration::from_secs(10);
 
 /// How often the weekly sweep nudges every mark, so each store is drained

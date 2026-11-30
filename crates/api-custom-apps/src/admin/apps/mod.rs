@@ -39,7 +39,8 @@ mod invocation_read;
 pub mod invocations;
 /// An app's failures grouped per `(function, fingerprint)` — the pager's key.
 pub mod issues;
-/// `POST …/oltp-changes/resync`: re-baseline an app's captured tables.
+/// The staff routes over an app's OLTP change stream: resync, interval, sync
+/// now and status.
 pub mod oltp_changes;
 mod ops;
 /// Which promote checks hold the app's promote to production.

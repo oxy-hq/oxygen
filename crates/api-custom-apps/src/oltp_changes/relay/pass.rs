@@ -9,7 +9,7 @@
 //!   an earlier render left pending.
 
 use std::ops::ControlFlow;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use oxy_oltp::changes::LogRow;
@@ -23,7 +23,7 @@ use super::holds::{self, HoldKey, HoldKind, Holds, Release};
 use super::marks::{self, Lease};
 use super::sink::ChangeSink;
 use super::store::{self, Next, Read, Waiting};
-use super::{LEASE_TTL, Limits, STALE_AFTER};
+use super::{LEASE_TTL, Limits};
 use crate::oltp_changes::provenance::{self, ChangeSigner};
 
 mod airhouse;
@@ -51,6 +51,10 @@ pub(super) struct Pass<'a> {
     pub generation: i64,
     pub holds: &'a Holds,
     pub sink: &'a dyn ChangeSink,
+    /// How long a change may wait before the batch logs it stale:
+    /// [`STALE_AFTER`](super::STALE_AFTER), past the org's interval when it
+    /// is paced to one ([`marks::stale_bound`]).
+    pub stale_after: Duration,
 }
 
 /// Why a writer stopped short.
@@ -331,13 +335,13 @@ async fn read_next(
 }
 
 /// `oltp_changes_stale`, once per writer and pass, when the batch's oldest
-/// change has waited past [`STALE_AFTER`].
+/// change has waited past the pass's bound ([`Pass::stale_after`]).
 fn log_stale(pass: &Pass<'_>, target: &mut Target, rows: &[LogRow]) {
     let Some(oldest) = rows.iter().map(|row| row.changed_at).min() else {
         return;
     };
     let waited = (Utc::now() - oldest).to_std().unwrap_or_default();
-    if target.stale_logged || waited <= STALE_AFTER {
+    if target.stale_logged || waited <= pass.stale_after {
         return;
     }
     target.stale_logged = true;

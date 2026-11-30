@@ -30,7 +30,8 @@
 //!
 //! **Grant (method-aware):**
 //!   - `GET`/`HEAD` on `/customer-apps/…` — read-only inspection (list, get,
-//!     builds, activity).
+//!     builds, activity), except the routes that list people and the change
+//!     stream's staff routes (`/{id}/oltp-changes/…`).
 //!   - `POST /customer-apps/publish` — the CLI tarball upload.
 //!   - `POST /customer-apps/{id}/publish` — promote draft → live.
 //!   - `POST /customer-apps/{id}/functions/{name}/runs` — run one of the app's
@@ -162,8 +163,9 @@ fn is_allowed(method: &Method, path: &str) -> bool {
     match *method {
         // Read-only inspection — no mutation, no credential mint. Not the three
         // routes that list people: they moved here from `/admin/apps`, which a
-        // publish token never reached, and keep that answer.
-        Method::GET | Method::HEAD => !is_people_route(path),
+        // publish token never reached, and keep that answer. Nor the change
+        // stream's staff status, which can wake the org's store.
+        Method::GET | Method::HEAD => !is_people_route(path) && !is_change_stream_route(path),
         // The two mutating actions a publish token needs: shipping a build,
         // and running the app's own declared checks against what it shipped.
         // The second is narrowed twice over — this matcher admits only the
@@ -215,6 +217,21 @@ fn is_people_route(path: &str) -> bool {
     matches!(
         (segs.next(), segs.next(), segs.next()),
         (Some(id), Some("access" | "teams" | "members"), None) if !id.is_empty()
+    )
+}
+
+/// `/customer-apps/{id}/oltp-changes/…`: the change stream's staff routes. Its
+/// status reads the org's relay mark and, asked for its backlog, opens the
+/// org's store, which wakes a suspended compute: an operator's call, not a
+/// build inspection, so no token reaches it, read or write.
+fn is_change_stream_route(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/customer-apps/") else {
+        return false;
+    };
+    let mut segs = rest.split('/');
+    matches!(
+        (segs.next(), segs.next()),
+        (Some(id), Some("oltp-changes")) if !id.is_empty()
     )
 }
 
@@ -322,6 +339,21 @@ mod tests {
         // Their neighbours stay readable.
         assert!(is_allowed(&Method::GET, "/customer-apps/3f2504e0/issues"));
         assert!(is_allowed(&Method::GET, "/customer-apps/3f2504e0/builds"));
+    }
+
+    #[test]
+    fn refuses_the_change_stream_routes_read_or_write() {
+        for (method, tail) in [
+            (Method::GET, "status"),
+            (Method::HEAD, "status"),
+            (Method::PUT, "interval"),
+            (Method::POST, "sync"),
+            (Method::POST, "resync"),
+        ] {
+            let path = format!("/customer-apps/3f2504e0/oltp-changes/{tail}");
+            assert!(!is_allowed(&method, &path), "{method} {path}");
+        }
+        assert!(is_allowed(&Method::GET, "/customer-apps/3f2504e0/issues"));
     }
 
     #[test]

@@ -699,6 +699,9 @@ oxyc oltp audit --org <slug|uuid|url> [--json]
 oxyc oltp rotate --org <slug|uuid|url> --role app:<slug>|pipeline:<source> --yes [--json]
 oxyc oltp apply --org <slug|uuid|url> [--workspace <id>] --yes [--json]
 oxyc oltp changes resync <org-slug>/<app-slug> [--table <name>] [--app-env production] --yes [--json]
+oxyc oltp changes interval <org-slug>/<app-slug> --seconds <n> | --clear [--json]
+oxyc oltp changes sync <org-slug>/<app-slug> [--json]
+oxyc oltp changes status <org-slug>/<app-slug> [--backlog] [--json]
 ```
 
 `status` lists every org, with a database or without; with `--org` it shows
@@ -760,6 +763,20 @@ held past the relay's ceiling is baselined whole, whichever table is named. It
 exits `8` without `--yes` and sends nothing. Only production has a change
 stream (`--app-env production`, the default); a `409` means the org's
 `oltp_changes` flag is off or a generation bump is re-stamping.
+
+`changes interval` paces the app's org's change-stream passes to at least
+`--seconds` apart (0 to 86400), so a busy store ships fewer, larger commits;
+`--clear` goes back to the relay's own cadence (a pass about every 10 seconds
+while the store is written). The interval is the org's, for every app it has.
+A write after the store sat idle past the interval still ships at the next
+sweep. One of `--seconds` and `--clear` is required (exit `2`, nothing sent).
+It can be set before the org's `oltp_changes` flag is on. `changes sync`
+queues a pass now, whatever the interval; a `409` means the flag is off.
+`changes status` prints the org's relay mark (its interval, last change, last
+drain, how long work has waited, failures) and the app's holds; `--backlog`
+also counts the rows waiting in the org's store by table, which opens the store
+and so wakes a suspended compute. All three are staff only; `interval` and
+`sync` are audited on the server.
 
 `provision` prints what it will create and asks first, because it calls a paid
 provider; without a terminal it refuses unless `--yes`. It is idempotent — an

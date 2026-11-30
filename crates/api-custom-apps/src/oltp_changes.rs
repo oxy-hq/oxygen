@@ -13,6 +13,9 @@
 //!   verifies the MAC each log row carries.
 //! - [`relay`]: the log, shipped to typed change tables in the app's
 //!   workspace Airhouse (§5.3, §5.4).
+//! - [`resync`]: an operator re-baselines an app's captured tables.
+//! - [`status`]: what staff see of an app's stream: its mark, its holds and,
+//!   when asked, the rows waiting in its store.
 
 use uuid::Uuid;
 
@@ -21,6 +24,7 @@ mod owner;
 pub mod provenance;
 pub mod relay;
 pub mod resync;
+pub mod status;
 
 /// Whether `oltp_changes` is on for `org_id`. Off, a production promote
 /// installs and removes no capture and opens no store connection for it,

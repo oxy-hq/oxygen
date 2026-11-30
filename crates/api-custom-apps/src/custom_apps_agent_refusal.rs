@@ -49,6 +49,10 @@ pub const REFUSED_WRITES: &[(&str, &str)] = &[
     ("POST", "/customer-apps/{id}/environments/{name}/promote"),
     ("POST", "/customer-apps/{id}/environments/{name}/rollback"),
     ("POST", "/customer-apps/{id}/oltp-changes/resync"),
+    // The org's change-stream cadence, and a pass queued now: staff's, not
+    // the sandbox loop's.
+    ("PUT", "/customer-apps/{id}/oltp-changes/interval"),
+    ("POST", "/customer-apps/{id}/oltp-changes/sync"),
     ("POST", "/customer-apps/batch/publish"),
     ("POST", "/customer-apps/batch/promote-latest"),
     ("POST", "/customer-apps/batch/unpublish"),

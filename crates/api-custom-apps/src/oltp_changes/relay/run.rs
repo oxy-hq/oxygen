@@ -57,6 +57,9 @@ pub(super) async fn run(
     let holds = holds::read(db, org_id, environment)
         .await
         .map_err(|e| format!("read the relay's holds: {e}"))?;
+    let interval = marks::interval(db, org_id, environment)
+        .await
+        .map_err(|e| format!("read the mark's interval: {e}"))?;
     let sink = sink::Bounded::new(sink::sink(), SINK_TIMEOUT);
     let pass = Pass {
         db,
@@ -69,6 +72,7 @@ pub(super) async fn run(
         generation: stream.generation,
         holds: &holds,
         sink: &sink,
+        stale_after: marks::stale_bound(interval),
     };
     check_drift(&pass, &mut owner, &stream).await;
     let requests_failed = request_baselines(&owner, org_id, environment, &database).await;

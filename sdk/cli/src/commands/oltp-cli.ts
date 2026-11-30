@@ -1,5 +1,6 @@
 /**
- * Wires `oxyc oltp audit | rotate | apply | changes resync` onto the `oltp` group, split out of
+ * Wires `oxyc oltp audit | rotate | apply | changes resync | interval | sync | status` onto the
+ * `oltp` group, split out of
  * `main.ts` for the reason `airway-cli.ts` is. These are the three verbs that
  * run as the tenant's owner, over the routes that replaced the Rust
  * `oxy oltp audit | rotate | apply` (`internal-docs/oxy-cli-to-oxyc.md`, step 12).
@@ -10,7 +11,12 @@ import { createContext } from "../context/resolve.js";
 import type { Wiring } from "./flags-cli.js";
 import { runOltpApply } from "./oltp-apply.js";
 import { runOltpAudit, runOltpRotate } from "./oltp-audit.js";
-import { runOltpChangesResync } from "./oltp-changes.js";
+import {
+  runOltpChangesInterval,
+  runOltpChangesResync,
+  runOltpChangesStatus,
+  runOltpChangesSync
+} from "./oltp-changes.js";
 
 type Opts = Record<string, unknown>;
 
@@ -67,6 +73,14 @@ export function registerOltpOwnerVerbs(
     });
   });
 
+  registerOltpChangesVerbs(oltp, { withGlobals, globals });
+}
+
+/** `oxyc oltp changes …`: staff's hands on an app's change stream. */
+function registerOltpChangesVerbs(
+  oltp: Command,
+  { withGlobals, globals }: Pick<Wiring, "withGlobals" | "globals">
+): void {
   const changes = oltp.command("changes").description("an app's OLTP change stream, for staff");
   withGlobals(
     changes
@@ -83,6 +97,49 @@ export function registerOltpOwnerVerbs(
       table: opts.table as string | undefined,
       env: opts.appEnv as string | undefined,
       yes: opts.yes as boolean | undefined,
+      json: opts.json as boolean | undefined
+    });
+  });
+
+  withGlobals(
+    changes
+      .command("interval <app>")
+      .description(
+        "pace the app's org's change-stream passes to at least --seconds apart, or back to the relay's own cadence (--clear)"
+      )
+      .option("--seconds <n>", "the least time between passes, 0 to 86400")
+      .option("--clear", "back to the relay's own cadence")
+      .option("--json", "emit the server's response: {orgId, seconds}")
+  ).action(async (app: string, opts: Opts) => {
+    await runOltpChangesInterval(createContext(globals(opts)), app, {
+      seconds: opts.seconds as string | undefined,
+      clear: opts.clear as boolean | undefined,
+      json: opts.json as boolean | undefined
+    });
+  });
+
+  withGlobals(
+    changes
+      .command("sync <app>")
+      .description("queue a change-stream pass for the app's org now, whatever its interval")
+      .option("--json", "emit the server's response: {queued}")
+  ).action(async (app: string, opts: Opts) => {
+    await runOltpChangesSync(createContext(globals(opts)), app, {
+      json: opts.json as boolean | undefined
+    });
+  });
+
+  withGlobals(
+    changes
+      .command("status <app>")
+      .description(
+        "the app's org's relay mark and the app's holds; --backlog also counts the rows waiting in the store (wakes it)"
+      )
+      .option("--backlog", "count the rows waiting in the org's store, by table")
+      .option("--json", "emit the server's status")
+  ).action(async (app: string, opts: Opts) => {
+    await runOltpChangesStatus(createContext(globals(opts)), app, {
+      backlog: opts.backlog as boolean | undefined,
       json: opts.json as boolean | undefined
     });
   });

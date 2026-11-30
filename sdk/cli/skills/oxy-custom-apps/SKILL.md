@@ -247,6 +247,29 @@ async function completeChecklist(ctx, runId: string, storeGuid: string) {
 }
 ```
 
+**Records in Airhouse, with their history (`oltpChanges`).** Declare tables
+at the app level, beside `migrations`:
+
+```jsonc
+"oltpChanges": { "tables": { "leases": {}, "landlords": { "exclude": ["contact_email"] } } }
+```
+
+Every committed change to a declared table lands in the workspace's Airhouse
+as `oltp_<writer>.<table>__changes` (`_op`, `_changed_at`, `_actor`, `_seq`
+beside the row's columns), with the current state in the view
+`oltp_<writer>.<table>`; `jsonb` and arrays land as JSON text. Your app code
+does not change: capture runs in the same transaction as the write.
+
+- A declared table needs a primary key. `exclude` columns never leave
+  Postgres, and nothing in Airhouse is purged, so personal data and free
+  text belong in `exclude`.
+- Only ever add columns to a captured table. A rename or retype holds that
+  table until staff resync it.
+- Only production ships, and only once staff turn `oltp_changes` on for the
+  org. The cadence is near real time unless staff pace the org
+  (`oxyc oltp changes interval`); staff also have `sync` (a pass now),
+  `status` (lag and holds) and `resync`.
+
 ## Asking another app
 
 To use another app's data or rule, call its function (`ctx.apps.call`) instead of copying its tables; both manifests declare it. See [references/app-calls.md](references/app-calls.md).

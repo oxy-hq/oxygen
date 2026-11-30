@@ -1,29 +1,48 @@
-//! `POST /api/customer-apps/{id}/oltp-changes/resync`: re-baseline an app's
-//! captured tables (`oxyc oltp changes resync`), over
-//! [`crate::oltp_changes::resync`]. Staff only: it is not on a publish
-//! token's allow-list, and it is audited before and after.
+//! The staff routes over an app's OLTP change stream (`oxyc oltp changes`):
+//!
+//! - `POST /api/customer-apps/{id}/oltp-changes/resync`: re-baseline an app's
+//!   captured tables, over [`crate::oltp_changes::resync`].
+//! - `PUT …/oltp-changes/interval`: pace the app's org's production passes to
+//!   at least `seconds` apart, or back to the relay's own cadence with `null`
+//!   ([`marks::set_interval`]).
+//! - `POST …/oltp-changes/sync`: nudge the org's production mark and queue a
+//!   pass now. A queued pass runs whatever the interval says: the interval
+//!   paces only what the sweep queues.
+//! - `GET …/oltp-changes/status`: the org's mark, the app's holds and, with
+//!   `?backlog=true`, the rows waiting in its store
+//!   ([`crate::oltp_changes::status`]).
+//!
+//! The org is always the app's, so every route is keyed the same way. Staff
+//! only: none is on a publish token's allow-list, the writes refuse a sandbox
+//! agent token in the handler, and each write is audited (the resync and the
+//! interval before and after).
 
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use entity::prelude::Apps;
 use oxy::database::client::establish_connection;
 use oxy_app_core::audit::{self, RequestActor};
-use sea_orm::EntityTrait;
+use oxy_oltp::schema::app_writer_name;
+use sea_orm::{DatabaseConnection, EntityTrait};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::oltp_changes::relay::PRODUCTION;
+use crate::oltp_changes::relay::{PRODUCTION, enqueue_relay, marks};
 use crate::oltp_changes::resync::{self, ResyncError, ResyncReport, ResyncRequest};
+use crate::oltp_changes::status::{self, Status};
 
-fn internal<E>(_: E) -> (StatusCode, String) {
+type Refusal = (StatusCode, String);
+
+fn internal<E>(_: E) -> Refusal {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         "internal error".to_owned(),
     )
 }
 
-fn status(e: &ResyncError) -> StatusCode {
+fn status_of(e: &ResyncError) -> StatusCode {
     match e {
         ResyncError::Off | ResyncError::Restamping | ResyncError::Bumped => StatusCode::CONFLICT,
         ResyncError::NotProduction(_) => StatusCode::BAD_REQUEST,
@@ -34,7 +53,7 @@ fn status(e: &ResyncError) -> StatusCode {
     }
 }
 
-/// One audit row of a resync: `actor` on `app`, `ok` or failed.
+/// One audit row of a staff action: `actor` on `app`, `ok` or failed.
 struct Audit<'a> {
     actor: &'a RequestActor,
     app: &'a entity::apps::Model,
@@ -44,7 +63,7 @@ struct Audit<'a> {
 impl Audit<'_> {
     async fn record(
         &self,
-        db: &sea_orm::DatabaseConnection,
+        db: &DatabaseConnection,
         action: &'static str,
         metadata: serde_json::Value,
     ) {
@@ -55,15 +74,40 @@ impl Audit<'_> {
         let entry = if self.ok {
             entry
         } else {
-            entry.failure("the resync was refused or failed")
+            entry.failure(format!("{action} was refused or failed"))
         };
         audit::record_best_effort(db, entry).await;
     }
 }
 
-/// The route, merged into the app admin router (and so behind its guards).
+/// The app `id`, if the caller's staff grant reaches its org; a not-found
+/// either way, so an operator out of scope learns nothing.
+async fn app_in_scope(
+    db: &DatabaseConnection,
+    actor: &RequestActor,
+    id: Uuid,
+) -> Result<entity::apps::Model, Refusal> {
+    let app = Apps::find_by_id(id)
+        .one(db)
+        .await
+        .map_err(internal)?
+        .ok_or((StatusCode::NOT_FOUND, "not found".to_owned()))?;
+    oxy_server_authz::staff::scope::deny_out_of_scope(db, &actor.user, app.org_id)
+        .await
+        .map_err(|s| (s, "not found".to_owned()))?;
+    Ok(app)
+}
+
+/// The routes, merged into the app admin router (and so behind its guards).
 pub fn routes() -> axum::Router<oxy_app_core::AppState> {
-    axum::Router::new().route("/{id}/oltp-changes/resync", axum::routing::post(resync))
+    axum::Router::new()
+        .route("/{id}/oltp-changes/resync", axum::routing::post(resync))
+        .route(
+            "/{id}/oltp-changes/interval",
+            axum::routing::put(set_interval),
+        )
+        .route("/{id}/oltp-changes/sync", axum::routing::post(sync))
+        .route("/{id}/oltp-changes/status", axum::routing::get(get_status))
 }
 
 pub async fn resync(
@@ -71,16 +115,9 @@ pub async fn resync(
     actor: RequestActor,
     Path(id): Path<Uuid>,
     Json(body): Json<ResyncRequest>,
-) -> Result<Json<ResyncReport>, (StatusCode, String)> {
+) -> Result<Json<ResyncReport>, Refusal> {
     let db = establish_connection().await.map_err(internal)?;
-    let app = Apps::find_by_id(id)
-        .one(&db)
-        .await
-        .map_err(internal)?
-        .ok_or((StatusCode::NOT_FOUND, "not found".to_owned()))?;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &actor.user, app.org_id)
-        .await
-        .map_err(|s| (s, "not found".to_owned()))?;
+    let app = app_in_scope(&db, &actor, id).await?;
     let table = body.table.as_deref();
     let started = json!({ "app": app.slug, "table": table });
     Audit {
@@ -115,5 +152,162 @@ pub async fn resync(
     }
     .record(&db, "oltp.changes.resynced", metadata)
     .await;
-    out.map(Json).map_err(|e| (status(&e), e.to_string()))
+    out.map(Json).map_err(|e| (status_of(&e), e.to_string()))
+}
+
+/// The body of `PUT …/oltp-changes/interval`: `null` clears the interval.
+#[derive(Debug, Default, Deserialize)]
+pub struct IntervalRequest {
+    #[serde(default)]
+    pub seconds: Option<i32>,
+}
+
+/// The interval the org's production mark now has.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct IntervalSet {
+    pub org_id: Uuid,
+    pub seconds: Option<i32>,
+}
+
+/// Pace the app's org's production passes to `seconds`, or clear the pace.
+/// Not gated on `oltp_changes`: staff set it before turning the flag on, so
+/// the org's first pass is already paced.
+pub async fn set_interval(
+    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    actor: RequestActor,
+    Path(id): Path<Uuid>,
+    Json(body): Json<IntervalRequest>,
+) -> Result<Json<IntervalSet>, Refusal> {
+    if body
+        .seconds
+        .is_some_and(|s| !(0..=marks::MAX_INTERVAL_SECS).contains(&s))
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            format!(
+                "seconds must be between 0 and {}, or null to clear",
+                marks::MAX_INTERVAL_SECS
+            ),
+        ));
+    }
+    let db = establish_connection().await.map_err(internal)?;
+    let app = app_in_scope(&db, &actor, id).await?;
+    let previous = marks::interval(&db, app.org_id, PRODUCTION)
+        .await
+        .map_err(internal)?;
+    let metadata = |error: Option<String>| {
+        json!({
+            "app": app.slug,
+            "seconds": body.seconds,
+            "previous": previous.map(|d| d.as_secs()),
+            "error": error,
+        })
+    };
+    let audit = |ok| Audit {
+        actor: &actor,
+        app: &app,
+        ok,
+    };
+    audit(true)
+        .record(&db, "oltp.changes.interval_started", metadata(None))
+        .await;
+    let out = marks::set_interval(&db, app.org_id, PRODUCTION, body.seconds).await;
+    let error = out.as_ref().err().map(ToString::to_string);
+    audit(out.is_ok())
+        .record(&db, "oltp.changes.interval_set", metadata(error))
+        .await;
+    out.map_err(internal)?;
+    Ok(Json(IntervalSet {
+        org_id: app.org_id,
+        seconds: body.seconds,
+    }))
+}
+
+/// Whether `sync` queued a pass: `false` when the org has no app to queue a
+/// run under, so nothing could be relayed.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct SyncQueued {
+    pub queued: bool,
+}
+
+/// Nudge the app's org's production mark and queue a pass now, whatever its
+/// interval. `409` while `oltp_changes` is off for the org, since a pass
+/// would relay nothing.
+pub async fn sync(
+    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    actor: RequestActor,
+    Path(id): Path<Uuid>,
+) -> Result<Json<SyncQueued>, Refusal> {
+    let db = establish_connection().await.map_err(internal)?;
+    let app = app_in_scope(&db, &actor, id).await?;
+    if !crate::oltp_changes::enabled_for(app.org_id) {
+        return Err((
+            StatusCode::CONFLICT,
+            "the org's oltp_changes flag is off".to_owned(),
+        ));
+    }
+    let out = match marks::nudge(&db, app.org_id, PRODUCTION).await {
+        Ok(()) => enqueue_relay(&db, app.org_id, PRODUCTION).await,
+        Err(e) => Err(e),
+    };
+    let metadata = match &out {
+        Ok(queued) => json!({ "app": app.slug, "queued": queued }),
+        Err(e) => json!({ "app": app.slug, "error": e.to_string() }),
+    };
+    Audit {
+        actor: &actor,
+        app: &app,
+        ok: out.is_ok(),
+    }
+    .record(&db, "oltp.changes.synced", metadata)
+    .await;
+    let queued = out.map_err(internal)?;
+    Ok(Json(SyncQueued { queued }))
+}
+
+/// `GET …/oltp-changes/status`: `backlog` reads the store.
+#[derive(Debug, Default, Deserialize)]
+pub struct StatusQuery {
+    #[serde(default)]
+    pub backlog: bool,
+}
+
+/// The app's org's production mark, its writer's holds and, with
+/// `?backlog=true` only, its rows waiting in the store: the one part that
+/// opens the store, and so wakes a suspended compute.
+pub async fn get_status(
+    actor: RequestActor,
+    Path(id): Path<Uuid>,
+    Query(query): Query<StatusQuery>,
+) -> Result<Json<Status>, Refusal> {
+    let db = establish_connection().await.map_err(internal)?;
+    let app = app_in_scope(&db, &actor, id).await?;
+    let mark = status::mark(&db, app.org_id, PRODUCTION)
+        .await
+        .map_err(internal)?;
+    let Some(writer) = app_writer_name(&app.slug) else {
+        // A slug no writer can be named for has no stream to hold or log.
+        return Ok(Json(Status {
+            mark,
+            holds: Vec::new(),
+            backlog: query.backlog.then(Default::default),
+        }));
+    };
+    let holds = status::holds(&db, app.org_id, PRODUCTION, &writer)
+        .await
+        .map_err(internal)?;
+    let backlog = if query.backlog {
+        let rows = status::backlog(&db, app.org_id, &writer)
+            .await
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        Some(rows)
+    } else {
+        None
+    };
+    Ok(Json(Status {
+        mark,
+        holds,
+        backlog,
+    }))
 }
