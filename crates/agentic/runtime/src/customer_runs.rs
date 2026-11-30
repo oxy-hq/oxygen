@@ -2,6 +2,10 @@
 //!
 //! Workspace Health and `ctx.platform.facts()` count runs with
 //! [`exclude_daemon_runs`], so the two cannot disagree on what a customer run is.
+//!
+//! Here, beside [`crate::crud::customer_run_sql`], since depth F2 (out of
+//! `oxy-usage-report`, which re-exports it at its old path), so
+//! `oxy-workspace-health` reads it without depending on another domain.
 
 /// Run `source_type`s the health signal must ignore: platform daemon runs the
 /// workspace never asked for.
@@ -28,7 +32,7 @@
 ///   `notify:` block and a scan found something to announce, and fails on the
 ///   block's channel or the org's Slack connection.
 ///
-/// Deliberately kept local instead of folded into `agentic_runtime`'s
+/// Deliberately kept a separate list instead of folded into this crate's
 /// `SYSTEM_SOURCE_TYPES`: that list also drives the coordinator run feed and the
 /// per-job "Recent runs" history, where scheduled health fires are meant to stay
 /// visible (see `start_health_eval_run`'s `schedule_id` stamping). A new daemon
@@ -115,6 +119,6 @@ pub fn exclude_daemon_runs(alias: &str) -> String {
         .join(", ");
     format!(
         " AND ({col} IS NULL OR {col} NOT IN ({list})) AND {}",
-        agentic_runtime::crud::customer_run_sql(alias)
+        crate::crud::customer_run_sql(alias)
     )
 }

@@ -13,12 +13,12 @@ edition.workspace = true
 # No oxy-app-core either: the compiled config read is `ports::CompiledConfigReader`,
 # and the admin base URL comes in with the runners (`eval_pass::EvalRunners`).
 oxy = { workspace = true }                   # health_check config, Toast integration model
-oxy-usage-report = { workspace = true }      # customer_runs, the customer-run predicate
 oxy-airlayer-compat = { workspace = true }   # semantic query requests
 oxy-observability = { workspace = true }     # custom-app availability burn rate
 oxy-shared = { workspace = true }
 oxy-slack-client = { workspace = true }
 agentic-core = { workspace = true }          # query result cells
+agentic-runtime = { workspace = true }       # customer_runs, the customer-run predicate
 entity = { workspace = true }
 
 async-trait = { workspace = true }
@@ -39,9 +39,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 # The in-source DB tests share the harness in `oxy_test_utils::db`, which runs
 # the central and runtime migrators against `OXY_DATABASE_URL`; the runtime
-# migrator comes from here.
+# migrator comes from here (agentic-runtime, a normal dependency).
 oxy-test-utils = { workspace = true }
-agentic-runtime = { workspace = true }
 serde_yaml = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 

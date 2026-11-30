@@ -153,7 +153,6 @@ allowed = [
   "oxy-preagg -> agentic-automation",
   "oxy-semantic -> oxy-airlayer-compat",
   "oxy-test-utils -> migration",
-  "oxy-workspace-health -> oxy-usage-report",
 ]
 
 [layers]

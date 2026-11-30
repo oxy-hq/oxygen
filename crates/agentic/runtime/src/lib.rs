@@ -41,6 +41,9 @@ pub mod airway_request;
 pub mod automation_run;
 pub mod compile_dispatch;
 pub mod cron;
+/// [`customer_runs::exclude_daemon_runs`], which `agentic_runs` rows are a
+/// customer's own work, as a SQL predicate (depth F2, from `oxy-usage-report`).
+pub mod customer_runs;
 pub mod lifecycle;
 pub mod migration;
 /// [`monitor_scan::MonitorScanPort`], the host port a workspace anomaly scan runs through.

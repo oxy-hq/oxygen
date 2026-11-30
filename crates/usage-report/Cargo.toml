@@ -12,7 +12,8 @@ entity = { workspace = true }
 oxy-authz = { workspace = true }              # `Scope`, the reader's reach a report is narrowed to
 oxy-shared = { workspace = true }
 
-# `customer_runs` and `llm_usage`: the customer-run predicate and the token rate table.
+# `customer_runs` (re-exported from agentic-runtime) and `llm_usage`: the
+# customer-run predicate and the token rate table.
 agentic-llm = { workspace = true }
 agentic-runtime = { workspace = true }
 

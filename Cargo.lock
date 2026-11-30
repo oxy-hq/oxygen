@@ -11549,7 +11549,6 @@ dependencies = [
  "oxy-shared",
  "oxy-slack-client",
  "oxy-test-utils",
- "oxy-usage-report",
  "reqwest 0.13.5",
  "sea-orm",
  "serde",

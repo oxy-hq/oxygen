@@ -19,11 +19,12 @@
 //! And two readers' shared rules, out of `oxy-app-core`'s charter backlog:
 //!
 //! - [`customer_runs`]: which `agentic_runs` rows are a customer's own work,
-//!   for workspace health and `ctx.platform.facts()`.
+//!   for workspace health and `ctx.platform.facts()`. `agentic-runtime`'s since
+//!   depth F2, re-exported here at its old path.
 //! - [`llm_usage`]: a run's token columns and the rate table that prices them,
 //!   for Admin → Metrics and `ctx.platform.facts()`.
 
-pub mod customer_runs;
+pub use agentic_runtime::customer_runs;
 pub mod email;
 pub mod highlights;
 pub mod llm_usage;

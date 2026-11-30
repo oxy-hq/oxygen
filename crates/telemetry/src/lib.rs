@@ -113,6 +113,12 @@ mod sentry_filter_e6_pins_tests;
 #[cfg(test)]
 mod sentry_filter_e10_pins_tests;
 
+// Sentry pins for depth F2's move (the customer-run predicate out of
+// `oxy-usage-report` into `agentic-runtime`), kept out of the over-budget
+// `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_f2_pins_tests;
+
 // Sentry pins for decompose R0's move (the router seams into `oxy-app-core`),
 // kept out of the over-budget `sentry_filter.rs`.
 #[cfg(test)]
