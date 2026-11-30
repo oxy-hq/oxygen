@@ -46,9 +46,9 @@
 //!   `build_public_routes` with **no** auth layer. Each handler authenticates
 //!   inline (a session cookie, a bearer token, or an HMAC), and does so before it
 //!   looks the app up, so an anonymous caller cannot tell whether an app exists;
-//! - [`serve::serve_dispatch`] on `SurfaceSeams::outer`, the top-level
-//!   `/customer-apps/{*path}` route (its layers and its required
-//!   [`serve::ServeState`] are built by the composition root), with [`serve::serve_dispatch_roles`] as `SurfaceSeams::outer_decls`;
+//! - [`serve::serve_dispatch`] on the top-level `/customer-apps/{*path}` route
+//!   `oxy-server`'s `serve` builds over its driver ports (its layers and its
+//!   required [`serve::ServeState`] are built by the composition root), with [`serve::serve_dispatch_roles`] as `SurfaceSeams::outer_decls`;
 //! - [`admin_sections`] on `SurfaceSeams::admin`, inside `/api/admin`;
 //! - the task executors, background jobs, [`function_runtime`], the `oxy migrate`
 //!   report and the demo seed's half, which `oxy-server`'s `custom_apps_seams`

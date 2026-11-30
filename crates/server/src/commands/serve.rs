@@ -44,9 +44,10 @@ pub async fn start_server_and_web_app(
     .map_err(OxyError::RuntimeError)?;
 
     // Before anything is built: a composition that dropped a custom-app task
-    // kind, background job or the outer mount would otherwise boot and fail
-    // later, as tasks that never run or a custom app that 404s; one whose seam
-    // hands in a kind this root registers would panic a background loop.
+    // kind or background job would otherwise boot and fail later, as tasks
+    // that never run; one whose seam hands in a kind this root registers would
+    // panic a background loop. (The outer mount is built below, over the driver
+    // ports, and cannot be left out.)
     crate::router::require_custom_apps(&seams).map_err(OxyError::RuntimeError)?;
 
     if std::env::var("OXY_DATABASE_URL").is_err() {
@@ -430,10 +431,7 @@ async fn create_web_application(
 ) -> Result<Router, OxyError> {
     // Taken before `api_router` consumes the seams: the document is assembled below.
     let surface_openapi = seams.openapi.clone();
-    let outer = seams.outer.ok_or_else(|| {
-        OxyError::RuntimeError("the surface seams hand in no outer mount".to_string())
-    })?;
-    let (api_router, external_api_router, preagg_ctx) =
+    let (api_router, external_api_router, preagg_ctx, drivers) =
         super::serve_background::api_router_and_boot(crate::router::ApiRouterArgs {
             mode,
             enterprise,
@@ -457,12 +455,14 @@ async fn create_web_application(
     let main = Router::new()
         .nest("/api", api_router)
         // The outer `/customer-apps/{*path}` route, built by the composition root
-        // (`SurfaceSeams::outer`) with the layers its requests need. Mounted at
-        // the top level, NOT under /api: the URL is browser-facing and must
+        // (`custom_apps_seams::outer`) with the layers its requests need. Mounted
+        // at the top level, NOT under /api: the URL is browser-facing and must
         // redirect to /login on auth failure rather than return 401. It is given
         // the Layer-1 preagg cache the API router owns, because this route has no
-        // `AppState` to read it from.
-        .merge(outer(preagg_ctx))
+        // `AppState` to read it from, and the process's driver ports, which a
+        // function's `ctx.airway` seeds through (depth agentic-4 B4b; a
+        // `SurfaceSeams::outer` function before).
+        .merge(crate::custom_apps_seams::outer(preagg_ctx, &drivers))
         .merge(
             SwaggerUi::new("/apidoc")
                 .url("/apidoc/openapi.json", openapi_doc)

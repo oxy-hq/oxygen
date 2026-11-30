@@ -38,6 +38,8 @@ fn function_surface() -> Router {
             Arc::new(
                 oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
                     oxy_server::runtime_host::runtime_host(),
+                    // Detached driver ports: nothing here seeds an Airway run.
+                    oxy_server::agentic_surface::detached_drivers().airway,
                 ),
             ),
             PreaggCacheCtx::default(),

@@ -88,15 +88,9 @@ agentic-core = { workspace = true }
 # and drive (`AnalyticsRuns`), the queued-run sequence its executor runs
 # (`queued_run::attempt`), and the platform and resolver traits it names.
 agentic-ports = { workspace = true }
-# Still a normal dependency for one call: an Oxy Function's `ctx.airway` seed
-# (`data_plane::function_context`, `airway_run::start_airway_run`). Its context
-# is built for the function runtime, the app-function executor and the
-# `/customer-apps` mount, all composed before the driver ports exist; moving it
-# onto `AirwayRuns::start` is a follow-up (depth agentic-4 B4 report).
-agentic-pipeline = { workspace = true }
 agentic-automation = { workspace = true }
 # `AirwayPipelineSpec`: the admin data-flow view reads each compiled pipeline
-# the way the worker does. Already in the graph through agentic-pipeline.
+# the way the worker does.
 agentic-airway = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-semantic = { workspace = true }
@@ -141,6 +135,10 @@ dirs = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests' driver ports over the pipeline (`PipelineDrivers`), as `oxy-server`
+# builds them. Dev-only since depth agentic-4 B4b: an Oxy Function's
+# `ctx.airway` seeds through `AirwayRuns::start`.
+agentic-pipeline = { workspace = true }
 brotli = { workspace = true }
 # The sandbox teardown tests configure Airhouse, so the process-wide broker is
 # live; they install the platform port it forwards to (`oxy_platform::

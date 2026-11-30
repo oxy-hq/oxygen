@@ -217,7 +217,11 @@ impl Workspace {
     }
 
     pub(crate) fn ctx(&self) -> Arc<dyn FunctionProjectContext> {
-        Arc::new(OxyFunctionContext(self.project.clone())) as Arc<dyn FunctionProjectContext>
+        Arc::new(OxyFunctionContext(
+            self.project.clone(),
+            // Detached driver ports: nothing here seeds an Airway run.
+            agentic_pipeline::drivers::PipelineDrivers::detached().airway,
+        )) as Arc<dyn FunctionProjectContext>
     }
 }
 

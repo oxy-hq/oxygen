@@ -64,7 +64,19 @@ pub(super) async fn host(
         ),
     ));
     into_arc(ProjectFunctionHost::new(
-        Arc::new(OxyFunctionContext(project)) as Arc<dyn FunctionProjectContext>,
+        Arc::new(OxyFunctionContext(
+            project,
+            // Production's airway port over `db`, as `oxy-server` builds it
+            // (depth agentic-4 B4b): the seed goes through it.
+            agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+                agentic_pipeline::drivers::PipelineDeps {
+                    db: db.clone(),
+                    runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                    router: agentic_runtime::router::noop_router(),
+                },
+            )
+            .airway,
+        )) as Arc<dyn FunctionProjectContext>,
         Arc::new(NoQueries),
         db.clone(),
         vec![],

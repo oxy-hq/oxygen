@@ -10,7 +10,7 @@ use oxy_app_core::function_seam::{
 /// Runs a `/fn/<name>` request through the runtime with `executor` as the
 /// data-plane query executor.
 ///
-/// Handed to `oxy-app` as `SurfaceSeams::function_runtime`, for the handlers
+/// Built by `oxy-server`'s router assembly over its driver ports, for the handlers
 /// there that run a function on a person's behalf (a notification's function
 /// action); this crate's own serve route calls the runtime directly.
 pub struct Runtime {

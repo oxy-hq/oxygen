@@ -525,9 +525,7 @@ pub fn surface_seams() -> SurfaceSeams {
             // driver (`TickPass::EveryLoop`), where `oxy-app` called it inline.
             .chain(oxy_api_billing::global_ticks())
             .collect(),
-        outer: Some(custom_apps_seams::outer),
         outer_decls: oxy_api_custom_apps::serve::serve_dispatch_roles().to_vec(),
-        function_runtime: Some(custom_apps_seams::function_runtime()),
         // The functions preflight needs the V8 runtime; a V8-off build skips it.
         #[cfg(feature = "custom-app-functions")]
         post_migrate: Some(custom_apps_seams::post_migrate()),

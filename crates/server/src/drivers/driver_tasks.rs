@@ -10,12 +10,14 @@
 //!
 //! The kinds: the health eval and the eval run (B2); the queued chat run, the
 //! memory merge and the custom-app ask (B3); the custom-app procedure run and
-//! the workspace preview's Airway sample (B4).
+//! the workspace preview's Airway sample (B4); a scheduled or manual Oxy
+//! Function run (B4b).
 
 use std::sync::Arc;
 
 use agentic_ports::drivers::AgenticDrivers;
 use agentic_runtime::worker::CustomTaskRegistry;
+use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_app_core::seams::{SurfaceSeams, TaskDeps, TaskSeam};
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
@@ -23,7 +25,7 @@ use oxy_workspace_runtime::runtime_host::RuntimeHost;
 /// `agentic_task_queue` rows. The composition's seams must not carry any of
 /// them ([`require_task_kinds`] refuses to start), and the registry holds
 /// every one with no seam at all (`recovery`'s `seam_tests`).
-pub(crate) const KINDS: [&str; 7] = [
+pub(crate) const KINDS: [&str; 8] = [
     "health_eval_workspace",
     "eval_run",
     "analytics_chat_run",
@@ -31,6 +33,7 @@ pub(crate) const KINDS: [&str; 7] = [
     "custom_app_agent_ask",
     "custom_app_procedure_run",
     "preview_airway_sample",
+    "app_function",
 ];
 
 /// The rollup cycle's kind, which `build_custom_task_registry` registers
@@ -85,8 +88,62 @@ fn host(deps: &TaskDeps<'_>) -> RuntimeHost {
     )
 }
 
-/// Register the executors that run agents through `drivers`.
+/// Register the executors that run agents through `drivers`: the analytics
+/// ones ([`register_agent_runs`]), then the automation, airway and function
+/// ones.
 pub(super) fn register(
+    reg: &mut CustomTaskRegistry,
+    deps: &TaskDeps<'_>,
+    drivers: &AgenticDrivers,
+) {
+    register_agent_runs(reg, deps, drivers);
+    // A custom app's automation run, queued by its start
+    // (`automation_run::start_automation_run`). It builds its own context from
+    // the caller the request authenticated, never from this driver's platform,
+    // and runs its steps on the automation port (B4; a `TaskSeam` before).
+    reg.register(
+        oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
+        Arc::new(
+            oxy_api_custom_apps::automation_run::executor::ProcedureRunExecutor {
+                db: deps.db.clone(),
+                host: host(deps),
+                automation: drivers.automation.clone(),
+            },
+        ),
+    );
+    // A scheduled or manual Oxy Function run. Its `ctx.semantic` resolves
+    // rollups on the node draining the queue, the same way its HTTP-invoked
+    // twin does, and its `ctx.airway` seeds through the airway port (B4b; a
+    // `TaskSeam` in `custom_apps_seams` before).
+    reg.register(
+        APP_FUNCTION_KIND,
+        Arc::new(AppFunctionTaskExecutor {
+            db: deps.db.clone(),
+            preagg: deps.preagg.clone(),
+            // The shared data-plane query executor, as a trait object, so the
+            // function module never imports `data_plane::query`.
+            executor: crate::custom_apps_seams::query_executor(drivers),
+        }),
+    );
+    // A workspace preview's Airway sample, queued by the run queue's step.
+    // Builds its own preview platform from the run row; destination only in
+    // the preview's schemas on a confined Writer. Started on the airway port
+    // (B4; a `TaskSeam` in `oxy-api-previews` before).
+    reg.register(
+        oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
+        Arc::new(
+            oxy_api_previews::sample::PreviewAirwaySampleExecutor::airhouse(
+                deps.db.clone(),
+                host(deps),
+                drivers.airway.clone(),
+            ),
+        ),
+    );
+}
+
+/// The executors that run analytics agents: the health eval and the eval run
+/// (B2), the queued chat run, the memory merge and the custom-app ask (B3).
+fn register_agent_runs(
     reg: &mut CustomTaskRegistry,
     deps: &TaskDeps<'_>,
     drivers: &AgenticDrivers,
@@ -144,34 +201,6 @@ pub(super) fn register(
             analytics: drivers.analytics.clone(),
         }),
     );
-    // A custom app's automation run, queued by its start
-    // (`automation_run::start_automation_run`). It builds its own context from
-    // the caller the request authenticated, never from this driver's platform,
-    // and runs its steps on the automation port (B4; a `TaskSeam` before).
-    reg.register(
-        oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
-        Arc::new(
-            oxy_api_custom_apps::automation_run::executor::ProcedureRunExecutor {
-                db: deps.db.clone(),
-                host: host(deps),
-                automation: drivers.automation.clone(),
-            },
-        ),
-    );
-    // A workspace preview's Airway sample, queued by the run queue's step.
-    // Builds its own preview platform from the run row; destination only in
-    // the preview's schemas on a confined Writer. Started on the airway port
-    // (B4; a `TaskSeam` in `oxy-api-previews` before).
-    reg.register(
-        oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
-        Arc::new(
-            oxy_api_previews::sample::PreviewAirwaySampleExecutor::airhouse(
-                deps.db.clone(),
-                host(deps),
-                drivers.airway.clone(),
-            ),
-        ),
-    );
 }
 
 #[cfg(test)]
@@ -189,6 +218,7 @@ mod tests {
                 oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND,
                 oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
                 oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
+                oxy_api_custom_apps::app_function_executor::APP_FUNCTION_KIND,
             ]
         );
     }

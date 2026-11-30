@@ -92,8 +92,9 @@ pub trait FunctionQueryExecutor: Send + Sync {
 /// The runtime lives in `oxy-api-custom-apps`, above `oxy-app`; the one
 /// `oxy-app` handler that runs a function on a person's behalf (a
 /// notification's function action) reaches it through this object, which the
-/// composition root hands in (`SurfaceSeams::function_runtime`) and the router
-/// layers onto the API tree as an `Extension`.
+/// composition root builds over its driver ports (`oxy-server`'s
+/// `custom_apps_seams::function_runtime`; a `SurfaceSeams` field before depth
+/// agentic-4 B4b) and the router layers onto the API tree as an `Extension`.
 pub trait FunctionRuntime: Send + Sync {
     /// Run one request exactly as `POST /customer-apps/<org>/<app>/fn/<name>`
     /// would: authentication, app access, the environment gate, the

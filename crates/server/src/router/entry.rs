@@ -137,10 +137,7 @@ pub async fn api_router_with_state(
         background: _,
         fleet_jobs: _,
         global_ticks: _,
-        // Merged by `serve`, which takes it before handing the seams here.
-        outer: _,
         outer_decls,
-        function_runtime,
         // Run by `oxy migrate` and `oxy dev seed`, which never build this router.
         post_migrate: _,
         example_apps: _,
@@ -309,13 +306,14 @@ pub async fn api_router_with_state(
     //     so it sits behind workspace_middleware + auth_middleware and
     //     trusts the URL's workspace_id.
     let camera_routes = oxy_cameras::routes::router::<AppState>(agentic.state.db.clone());
-    // The function runtime, for the handlers in this crate that run a function
-    // on a person's behalf (a notification's function action). Handed in by the
-    // composition root; absent, those answer that no runtime is available. And
-    // billing's answers, for the subscription guard.
+    // The function runtime, for the handlers that run a function on a
+    // person's behalf (a notification's function action), built here over the
+    // process's driver ports, since a function's `ctx.airway` seeds through
+    // them (depth agentic-4 B4b; a `SurfaceSeams` field before). And billing's
+    // answers, for the subscription guard.
     let app_routes = layer_seam_extensions(
         public_router.merge(protected_routes).merge(camera_routes),
-        function_runtime,
+        crate::custom_apps_seams::function_runtime(&agentic.drivers),
         subscription_gate,
     );
 
@@ -393,9 +391,7 @@ pub async fn internal_api_router(
         background: _,
         fleet_jobs: _,
         global_ticks: _,
-        outer: _,
         outer_decls: _,
-        function_runtime: _,
         post_migrate: _,
         example_apps: _,
         // Documentation only — `build_openapi_doc` merges it, not the router.
@@ -476,19 +472,17 @@ pub async fn internal_api_router(
     Ok((finalize_router(app_routes, app_state), agentic.state))
 }
 
-/// The seams' request extensions on the API tree: the function runtime when one
-/// is handed in, and billing's answers for the subscription guard every org- and
-/// workspace-scoped tree re-applies (`SurfaceSeams::subscription_gate`).
+/// The request extensions on the API tree: the function runtime, and billing's
+/// answers for the subscription guard every org- and workspace-scoped tree
+/// re-applies (`SurfaceSeams::subscription_gate`).
 fn layer_seam_extensions(
     routes: Router<AppState>,
-    function_runtime: Option<Arc<dyn FunctionRuntime>>,
+    function_runtime: Arc<dyn FunctionRuntime>,
     subscription_gate: SubscriptionGate,
 ) -> Router<AppState> {
-    let routes = match function_runtime {
-        Some(runtime) => routes.layer(axum::Extension(runtime)),
-        None => routes,
-    };
-    routes.layer(axum::Extension(subscription_gate))
+    routes
+        .layer(axum::Extension(function_runtime))
+        .layer(axum::Extension(subscription_gate))
 }
 
 /// The node's Layer-1 (per-query) preagg refresh-key cache: one when the

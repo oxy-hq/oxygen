@@ -498,7 +498,7 @@ const SEEDS: &[Seed] = &[
     // the public tree. `SurfaceSeams::api`: the staff console at `/customer-apps`,
     // `/apps/mine` and `/me/apps`. `SurfaceSeams::workspace`: the workspace's own
     // `/custom-apps`. (Its `/customer-apps/{*path}` route rides
-    // `SurfaceSeams::outer`, beside `/api`, and is not a catalog route.)
+    // the outer mount `serve` builds, beside `/api`, and is not a catalog route.)
     Seed {
         surface: "public",
         prefix: "/api",

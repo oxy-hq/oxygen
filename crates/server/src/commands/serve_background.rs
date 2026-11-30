@@ -30,6 +30,7 @@ use crate::router::{
     internal_api_router,
 };
 use agentic_http::AgenticState;
+use agentic_ports::drivers::AgenticDrivers;
 use axum::Router;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_app_core::seams::BackgroundSeam;
@@ -66,12 +67,15 @@ impl SeamJobs {
 /// `api_router` as it was before BL-W, boot included.
 pub(crate) async fn api_router_and_boot(
     mut args: ApiRouterArgs,
-) -> Result<(Router, Router, PreaggCacheCtx), OxyError> {
+) -> Result<(Router, Router, PreaggCacheCtx, AgenticDrivers), OxyError> {
     let jobs = SeamJobs::take(&mut args.seams);
     let (mode, disable_inprocess_workers) = (args.mode, args.disable_inprocess_workers);
     let (router, external_router, preagg, agentic_state) = api_router_with_state(args)
         .await
         .map_err(|e| OxyError::RuntimeError(format!("Failed to create API router: {}", e)))?;
+    // The driver ports over the router's own `AgenticState`, for the outer
+    // `/customer-apps` mount `serve` builds beside it (depth agentic-4 B4b).
+    let drivers = crate::agentic_surface::drivers_for(&agentic_state);
     let boot = ServeBoot {
         agentic_state,
         mode,
@@ -79,7 +83,7 @@ pub(crate) async fn api_router_and_boot(
         disable_inprocess_workers,
     };
     boot.start(jobs);
-    Ok((router, external_router, preagg))
+    Ok((router, external_router, preagg, drivers))
 }
 
 /// Build the internal API router, then spawn its shutdown hook, which

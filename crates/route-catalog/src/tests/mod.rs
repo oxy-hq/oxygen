@@ -236,8 +236,8 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // Mounts the SwaggerUI tree at the top level, outside `/api` —
     // deliberately out of scope (see module docs).
     "crates/server/src/commands/serve.rs",
-    // The same `/customer-apps/{*path}` mount, built here since `SurfaceSeams::outer`
-    // moved it out of `serve.rs`: outside `/api`, deliberately out of scope.
+    // The same `/customer-apps/{*path}` mount, built here (`outer`, which
+    // `serve.rs` calls): outside `/api`, deliberately out of scope.
     "crates/server/src/custom_apps_seams.rs",
     // The `oxy worker --health-port` surface: /healthz, /readyz, /metrics.
     "crates/server/src/worker_health.rs",

@@ -6,10 +6,11 @@
 //! `create_web_application`, so they restate them:
 //!
 //! - **The executor registry.** Production registers `AppFunctionTaskExecutor`
-//!   under `APP_FUNCTION_KIND` in `crates/server/src/custom_apps_seams.rs`, hands
-//!   it to `oxy-app` as `SurfaceSeams::tasks`, `build_custom_task_registry`
-//!   registers every seam it is given, and `drive_pending` hands that registry to
-//!   `recover_pending_global_runs`. The manual-run test registers its own. Delete
+//!   under `APP_FUNCTION_KIND` in `crates/server/src/drivers/driver_tasks.rs`
+//!   (over the driver ports since depth agentic-4 B4b; a `SurfaceSeams::tasks`
+//!   seam in `custom_apps_seams.rs` before), `build_custom_task_registry` calls
+//!   that registration and registers every seam it is given, and `drive_pending`
+//!   hands that registry to `recover_pending_global_runs`. The manual-run test registers its own. Delete
 //!   the production registration and every Run now, scheduled function and
 //!   webhook job stays queued forever, while the end-to-end test stays green.
 //! - **The admin layers and routes.** `admin::router()` is `pub(crate)`, so the
@@ -17,7 +18,7 @@
 //!   guards.
 //! - **The serve mount.** `custom_app_functions_fixture::serve_router` restates
 //!   the `/customer-apps/{*path}` route that `crates/server/src/custom_apps_seams.rs`
-//!   builds and `serve.rs` merges, with only the query-executor extension. Drop that extension in production and every
+//!   builds (`outer`, over the driver ports) and `serve.rs` calls and merges, with only the query-executor extension. Drop that extension in production and every
 //!   function 500s while every end-to-end test stays green; add a layer a
 //!   function needs and they never see it.
 //!
@@ -81,15 +82,27 @@ fn between<'a>(src: &'a str, start: &str, end: &str) -> &'a str {
 
 #[test]
 fn the_production_registry_registers_the_app_function_executor_and_the_driver_uses_it() {
-    let server = code("crates/server/src/custom_apps_seams.rs");
+    // Registered by `driver_tasks` since depth agentic-4 B4b: the executor's
+    // `ctx.airway` seeds through the driver ports, which a seam cannot carry.
+    let driver_tasks = code("crates/server/src/drivers/driver_tasks.rs");
+    let registration = fn_body(&driver_tasks, "register");
     assert!(
-        fn_body(&server, "tasks").contains(
-            "TaskSeam{kind:APP_FUNCTION_KIND,build:|deps|{Arc::new(AppFunctionTaskExecutor{"
-        ),
-        "`custom_apps_seams::tasks` no longer hands in `AppFunctionTaskExecutor` under \
+        registration.contains("reg.register(APP_FUNCTION_KIND,Arc::new(AppFunctionTaskExecutor{"),
+        "`driver_tasks::register` no longer registers `AppFunctionTaskExecutor` under \
          `APP_FUNCTION_KIND`. Every queued `app_function` task (Run now, scheduled functions, \
          webhook jobs) would stay queued, and `custom_app_functions_manual_run` would not \
          notice: it registers its own executor."
+    );
+    assert!(
+        registration.contains("executor:crate::custom_apps_seams::query_executor(drivers)"),
+        "`driver_tasks::register` no longer builds the function job's executor over \
+         `custom_apps_seams::query_executor` and the driver ports"
+    );
+    let server = code("crates/server/src/custom_apps_seams.rs");
+    assert!(
+        !fn_body(&server, "tasks").contains("APP_FUNCTION_KIND"),
+        "`custom_apps_seams::tasks` hands in `APP_FUNCTION_KIND` again, beside `driver_tasks`: \
+         the registry refuses a kind registered twice"
     );
     let main = code("crates/server/src/lib.rs");
     assert!(
@@ -98,12 +111,18 @@ fn the_production_registry_registers_the_app_function_executor_and_the_driver_us
     );
 
     let src = code("crates/server/src/drivers/recovery.rs");
+    let registry = fn_body(&src, "build_custom_task_registry");
     assert!(
-        fn_body(&src, "build_custom_task_registry")
-            // `tasks` is `CustomTasks { seams, drivers }` since depth agentic-4 B1.
+        // `tasks` is `CustomTasks { seams, drivers }` since depth agentic-4 B1.
+        registry
             .contains("forseamintasks.seams.iter(){reg.register(seam.kind,(seam.build)(&deps));}"),
         "`build_custom_task_registry` no longer registers every executor `SurfaceSeams::tasks` \
          hands in, under its kind"
+    );
+    assert!(
+        registry.contains("super::driver_tasks::register(&mutreg,&deps,&tasks.drivers);"),
+        "`build_custom_task_registry` no longer registers the executors that need the driver \
+         ports (`driver_tasks::register`), the function job's among them"
     );
     let driver = fn_body(&src, "drive_pending");
     assert!(
@@ -198,28 +217,41 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "outer").contains(
-            ".with_state(custom_apps_serve::ServeState::new(query_executor(),preagg_ctx))"
+            ".with_state(custom_apps_serve::ServeState::new(query_executor(drivers),preagg_ctx))"
         ),
         "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
-         `DataPlaneQueryExecutor` (`query_executor()`) and the API router's Layer-1 preagg cache \
-         (`preagg_ctx`)"
+         `DataPlaneQueryExecutor` (`query_executor(drivers)`) and the API router's Layer-1 \
+         preagg cache (`preagg_ctx`)"
     );
     assert!(
-        fn_body(&server, "query_executor")
-            .contains("DataPlaneQueryExecutor::new(crate::runtime_host::runtime_host())"),
+        fn_body(&server, "query_executor").contains(
+            "DataPlaneQueryExecutor::new(crate::runtime_host::runtime_host(),drivers.airway.clone())"
+        ),
         "`custom_apps_seams::query_executor` no longer builds the `DataPlaneQueryExecutor` over \
-         the binary's own `RuntimeHost` (depth E3)"
+         the binary's own `RuntimeHost` (depth E3) and the airway driver port (depth agentic-4 B4b)"
     );
-    let main = code("crates/server/src/lib.rs");
-    assert!(
-        fn_body(&main, "surface_seams").contains("outer:Some(custom_apps_seams::outer)"),
-        "`surface_seams` no longer hands `custom_apps_seams::outer` to `SurfaceSeams::outer`"
-    );
-    // `serve` mounts whatever it is handed, and nothing of its own beside it.
+    // `serve` mounts the outer route `custom_apps_seams::outer` builds, over the
+    // driver ports of its own router (`SurfaceSeams::outer` before depth
+    // agentic-4 B4b), and nothing of its own beside it.
     let serve = code("crates/server/src/commands/serve.rs");
     assert!(
-        serve.contains(".merge(outer(preagg_ctx))"),
-        "`serve.rs` no longer merges the outer mount `SurfaceSeams::outer` hands in"
+        serve.contains(".merge(crate::custom_apps_seams::outer(preagg_ctx,&drivers))"),
+        "`serve.rs` no longer merges the outer mount `custom_apps_seams::outer` builds"
+    );
+    assert!(
+        fn_body(&serve, "create_web_application")
+            .contains("let(api_router,external_api_router,preagg_ctx,drivers)=super::serve_background::api_router_and_boot("),
+        "`serve.rs` no longer takes the outer mount's driver ports from `api_router_and_boot`, \
+         the ones its API router was built with"
+    );
+    // The function runtime a notification's function action runs on: built over
+    // the router's own driver ports (`SurfaceSeams::function_runtime` before
+    // depth agentic-4 B4b), and layered onto the API tree.
+    let entry = code("crates/server/src/router/entry.rs");
+    assert!(
+        fn_body(&entry, "api_router_with_state")
+            .contains("crate::custom_apps_seams::function_runtime(&agentic.drivers)"),
+        "`api_router_with_state` no longer builds the function runtime over its driver ports"
     );
     assert!(
         !serve.contains("\"/customer-apps/{*path}\""),

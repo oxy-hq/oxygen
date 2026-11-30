@@ -209,7 +209,11 @@ async fn workspace(databases: &str, destinations: &[&str]) -> Workspace {
 
 /// The project context as a function sees it (the data plane's newtype).
 fn function_ctx(project: &Arc<OxyProjectContext>) -> Arc<dyn FunctionProjectContext> {
-    Arc::new(OxyFunctionContext(project.clone()))
+    Arc::new(OxyFunctionContext(
+        project.clone(),
+        // Detached driver ports: nothing here seeds an Airway run.
+        agentic_pipeline::drivers::PipelineDrivers::detached().airway,
+    ))
 }
 
 /// [`workspace`], choosing whether the destinations carry a

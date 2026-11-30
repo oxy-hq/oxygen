@@ -1,8 +1,10 @@
 //! The custom-app work this composition root hands `oxy-app` through
 //! [`SurfaceSeams`](crate::router::SurfaceSeams): the task kinds
-//! the worker fleet runs, the process-lifetime background jobs, the outer
-//! `/customer-apps/{*path}` mount, the function runtime for the `oxy-app`
-//! handlers that run a function, and the `oxy migrate` and `oxy dev seed` halves.
+//! the worker fleet runs, the process-lifetime background jobs, and the
+//! `oxy migrate` and `oxy dev seed` halves. The outer `/customer-apps/{*path}`
+//! mount and the function runtime for the `oxy-app` handlers that run a
+//! function are built here over the driver ports instead, and called by
+//! `serve` and the router assembly directly (depth agentic-4 B4b).
 //!
 //! The executors, the mount, the runtime and the seed are `oxy-api-custom-apps`'s;
 //! the usage-retention and usage-drain jobs and the storage sweeps are in
@@ -16,12 +18,12 @@
 use std::sync::Arc;
 
 use crate::router::{BackgroundSeam, FleetJobSeam, TaskSeam};
+use agentic_ports::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::any;
 use oxy_api_custom_apps::app_events::relay as app_events_relay;
 use oxy_api_custom_apps::app_events::retention as app_events_retention;
 use oxy_api_custom_apps::app_events::table_watch as app_table_watch;
-use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_api_custom_apps::custom_apps_env_branch::task as env_branch_task;
 use oxy_api_custom_apps::custom_apps_nonproduction::{staging_task, staging_task_executor};
 use oxy_api_custom_apps::custom_apps_sandboxes::{
@@ -54,22 +56,9 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
         // A custom app's automation run is not here either: its executor runs
         // its steps on the automation driver port, so `oxy-server` registers
         // it on every driver itself (`drivers::driver_tasks`, B4).
-        // A scheduled or manual Oxy Function run. Its `ctx.semantic` resolves
-        // rollups on the node draining the queue, the same way its
-        // HTTP-invoked twin does.
-        TaskSeam {
-            kind: APP_FUNCTION_KIND,
-            build: |deps| {
-                Arc::new(AppFunctionTaskExecutor {
-                    db: deps.db.clone(),
-                    preagg: deps.preagg.clone(),
-                    // The worker's own composition root: the shared data-plane
-                    // query executor, as a trait object, so the function module
-                    // never imports `data_plane::query`.
-                    executor: query_executor(),
-                })
-            },
-        },
+        // A scheduled or manual Oxy Function run is not here either: its
+        // `ctx.airway` seeds through the airway driver port, so `oxy-server`
+        // registers it on every driver itself (`drivers::driver_tasks`, B4b).
         // An org's published events relayed out of its OLTP outbox into
         // `app_events`, one delivery and `app_function` run per listener;
         // queued by a publish's nudge and by the relay sweep below.
@@ -222,18 +211,22 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
 }
 
 /// Runs a function request for the `oxy-app` handlers that do on a person's
-/// behalf (a notification's function action).
-pub(crate) fn function_runtime() -> Arc<dyn FunctionRuntime> {
+/// behalf (a notification's function action). Built by the router assembly
+/// over the process's driver ports (`router::entry`, depth agentic-4 B4b),
+/// and layered onto the API tree as an `Extension` there.
+pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRuntime> {
     Arc::new(oxy_api_custom_apps::function_runtime::Runtime::new(
-        query_executor(),
+        query_executor(drivers),
     ))
 }
 
 /// The shared data-plane query executor, as the trait object the function
-/// module takes, its contexts carrying this binary's host ports (depth E3).
-fn query_executor() -> Arc<dyn FunctionQueryExecutor> {
+/// module takes, its contexts carrying this binary's host ports (depth E3) and
+/// the airway driver port a function's `ctx.airway` seeds through (B4b).
+pub(crate) fn query_executor(drivers: &AgenticDrivers) -> Arc<dyn FunctionQueryExecutor> {
     Arc::new(DataPlaneQueryExecutor::new(
         crate::runtime_host::runtime_host(),
+        drivers.airway.clone(),
     ))
 }
 
@@ -427,8 +420,13 @@ pub(crate) fn custom_app_compression() -> CompressionLayer<impl Predicate> {
 /// top level of the outer router, with the layers a custom app's requests need.
 ///
 /// `preagg_ctx` is the Layer-1 preagg cache the API router owns: this route is
-/// mounted outside it and so has no `AppState` to read it from.
-pub(crate) fn outer(preagg_ctx: PreaggCacheCtx) -> Router {
+/// mounted outside it and so has no `AppState` to read it from. `drivers` are
+/// the process's driver ports, which a function's `ctx.airway` seeds through
+/// (`query_executor`). Called by `serve` itself since depth agentic-4 B4b (a
+/// `SurfaceSeams::outer` function before, built before the drivers existed),
+/// so a serve process cannot start without it; the route, its layers and its
+/// state are otherwise unchanged.
+pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Router {
     Router::new()
         // Customer-app subpath bundle serving. Mounted at the top level (NOT
         // under /api) because the URL is browser-facing and must redirect to
@@ -471,7 +469,7 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx) -> Router {
         // and a function's `ctx.semantic` compiles through the same rollup-aware
         // path as `/api/projects/{id}/semantic-query`.
         .with_state(custom_apps_serve::ServeState::new(
-            query_executor(),
+            query_executor(drivers),
             preagg_ctx,
         ))
 }
@@ -536,19 +534,19 @@ mod tests {
     /// 2026-11-14), the app events relay, the OLTP change stream relay, a
     /// build's promote checks (2026-11-20), what follows a failed production
     /// check and the checks' advisory notes (both 2026-11-22), less the queued
-    /// ask (B3) and the automation run (B4), which need the driver ports and so
-    /// are registered by `drivers::driver_tasks` (depth agentic-4). A kind added
+    /// ask (B3), the automation run (B4) and the function job (B4b), which need
+    /// the driver ports and so are registered by `drivers::driver_tasks` (depth
+    /// agentic-4). A kind added
     /// here, or dropped, is a change to what a worker can run, so it is spelled
     /// out rather than derived from the constants it is built from.
     #[test]
-    fn the_task_kinds_are_exactly_these_fourteen() {
+    fn the_task_kinds_are_exactly_these_thirteen() {
         let mut kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
         kinds.sort_unstable();
         assert_eq!(
             kinds,
             [
                 "app_events_relay",
-                "app_function",
                 "app_table_watch",
                 "custom_app_build_checks",
                 "custom_app_build_checks_ai",

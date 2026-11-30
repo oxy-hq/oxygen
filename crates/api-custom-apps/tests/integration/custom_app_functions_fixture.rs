@@ -496,7 +496,10 @@ pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
 }
 
 /// The data-plane query executor the functions tests mount, over a test host
-/// that drives no compiles (depth E3: the executor takes its host as a field).
+/// that drives no compiles (depth E3: the executor takes its host as a field)
+/// and detached driver ports (depth agentic-4 B4b): no test that mounts it
+/// seeds an Airway run through `ctx.airway` (the staging-pin case that does
+/// builds its own host over its database, `custom_app_staging_pin/airway_host`).
 pub(crate) fn query_executor()
 -> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor> {
     std::sync::Arc::new(
@@ -510,6 +513,7 @@ pub(crate) fn query_executor()
                     .airhouse_pool
                     .ceiling(),
             ),
+            agentic_pipeline::drivers::PipelineDrivers::detached().airway,
         ),
     )
 }

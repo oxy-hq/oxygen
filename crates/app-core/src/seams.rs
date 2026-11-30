@@ -27,7 +27,6 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::AppState;
-use crate::function_seam::FunctionRuntime;
 use crate::preagg_cache_ctx::PreaggCacheCtx;
 
 mod subscription_gate;
@@ -382,12 +381,6 @@ pub fn require_notifications(seam: Option<&NotificationsSeam>) -> Result<(), Str
     }
 }
 
-/// Builds the router `serve` mounts at the top level of the outer router,
-/// beside `/api`. It is given the Layer-1 preagg cache the API router owns,
-/// because a route mounted outside the API router has no `AppState` to read it
-/// from.
-pub type OuterMount = fn(PreaggCacheCtx) -> Router;
-
 /// What `oxy migrate` prints after the migrations: a report the custom-app
 /// surface produces (the functions preflight). Given the build's label.
 pub type MigrateReport =
@@ -538,19 +531,15 @@ pub struct SurfaceSeams {
     /// `oxy worker` through [`install_global_ticks`]; the driver reads them
     /// beside its own schedule ticks.
     pub global_ticks: Vec<GlobalTickSeam>,
-    /// The outer `/customer-apps/{*path}` mount, merged by `serve` beside
-    /// `/api`. `None` mounts nothing; `serve` refuses to start without it.
-    pub outer: Option<OuterMount>,
-    /// Pod-placement declarations for [`outer`](Self::outer). Absolute paths, as
+    /// Pod-placement declarations for the outer `/customer-apps/{*path}`
+    /// mount. The mount itself is not a seam since depth agentic-4 B4b: its
+    /// data plane starts Airway runs through the driver ports, so `serve`
+    /// builds it with them (`oxy-server`'s `custom_apps_seams::outer`), and a
+    /// process cannot start without it. Absolute paths, as
     /// the outer router sits beside `/api` and not under it, so unlike the
     /// declarations of the seams above they do not get the `/api` prefix.
     /// Installed with the others in cloud mode.
     pub outer_decls: Vec<RouteRoleDecl>,
-    /// Runs a function request on a person's behalf for the `oxy-app` handlers
-    /// that do (a notification's function action). Layered onto the API tree as
-    /// an `Extension`; `None` leaves such an action answering that no runtime
-    /// is available.
-    pub function_runtime: Option<Arc<dyn FunctionRuntime>>,
     /// The report `oxy migrate` prints after the migrations.
     pub post_migrate: Option<MigrateReport>,
     /// The demo seed's custom-app half; `None` seeds the rows only.
@@ -578,10 +567,10 @@ pub struct SurfaceSeams {
 /// ports, which a seam cannot carry, so `oxy-server` registers it on every
 /// driver itself (`drivers::driver_tasks`), unconditionally, and a composition
 /// cannot leave it out (as the health eval since B2, [`HEALTH_TASK_KINDS`]).
-/// The same holds for `custom_app_procedure_run` since B4: its executor runs
-/// its steps on the automation driver port.
-pub const CUSTOM_APP_TASK_KINDS: [&str; 11] = [
-    "app_function",
+/// The same holds for `custom_app_procedure_run` since B4 (its executor runs
+/// its steps on the automation driver port) and for `app_function` since B4b
+/// (a function's `ctx.airway` seeds through the airway driver port).
+pub const CUSTOM_APP_TASK_KINDS: [&str; 10] = [
     "custom_app_staging_migrations",
     "custom_app_sandbox_teardown",
     "custom_app_sandbox_migrations",
@@ -719,9 +708,7 @@ impl SurfaceSeams {
             background: Vec::new(),
             fleet_jobs: Vec::new(),
             global_ticks: Vec::new(),
-            outer: None,
             outer_decls: Vec::new(),
-            function_runtime: None,
             post_migrate: None,
             example_apps: None,
             notifications: None,
@@ -747,13 +734,6 @@ impl SurfaceSeams {
             return Err(format!(
                 "the surface seams start none of the custom-app background job(s) {missing:?}"
             ));
-        }
-        if self.outer.is_none() {
-            return Err(
-                "the surface seams hand in no `/customer-apps/{*path}` mount; without it the \
-                 static fallback would answer for every custom app"
-                    .to_string(),
-            );
         }
         Ok(())
     }
@@ -816,7 +796,6 @@ mod tests {
                     start: |_| {},
                 })
                 .collect(),
-            outer: Some(|_| Router::new()),
             ..SurfaceSeams::empty()
         }
     }
@@ -828,7 +807,6 @@ mod tests {
         assert_eq!(
             CUSTOM_APP_TASK_KINDS,
             [
-                "app_function",
                 "custom_app_staging_migrations",
                 "custom_app_sandbox_teardown",
                 "custom_app_sandbox_migrations",
@@ -919,7 +897,7 @@ mod tests {
     #[test]
     fn an_empty_composition_is_refused() {
         let err = SurfaceSeams::empty().require_custom_apps().unwrap_err();
-        assert!(err.contains("app_function"), "{err}");
+        assert!(err.contains("custom_app_staging_migrations"), "{err}");
     }
 
     #[test]
@@ -1042,7 +1020,7 @@ mod tests {
     #[test]
     fn a_task_kind_registered_twice_is_refused() {
         let mut seams = complete();
-        seams.tasks.push(task("app_function"));
+        seams.tasks.push(task("custom_app_staging_migrations"));
         let err = seams.require_custom_apps().unwrap_err();
         assert!(err.contains("registered twice"), "{err}");
     }
@@ -1058,18 +1036,16 @@ mod tests {
         assert!(err.contains("custom_app_storage_sweeper"), "{err}");
     }
 
+    /// The outer mount is not a seam since depth agentic-4 B4b (`serve`
+    /// builds it over the driver ports and cannot start without it), so only
+    /// the background job is asked of the seams here.
     #[test]
-    fn a_missing_background_job_or_outer_mount_is_a_startup_error() {
+    fn a_missing_background_job_is_a_startup_error() {
         let mut seams = complete();
         seams
             .background
             .retain(|b| b.name != "custom_app_usage_drain");
         let err = seams.require_custom_apps().unwrap_err();
         assert!(err.contains("custom_app_usage_drain"), "{err}");
-
-        let mut seams = complete();
-        seams.outer = None;
-        let err = seams.require_custom_apps().unwrap_err();
-        assert!(err.contains("/customer-apps/"), "{err}");
     }
 }
