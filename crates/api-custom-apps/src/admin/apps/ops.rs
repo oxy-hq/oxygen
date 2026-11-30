@@ -209,6 +209,17 @@ pub(super) async fn icon_art_by_app(
     org_slugs: &std::collections::HashMap<Uuid, String>,
     environments: &EnvironmentsByApp,
 ) -> std::collections::HashMap<Uuid, (Option<String>, Option<String>)> {
+    // Pictures name the build they come from, which for an install is its
+    // catalog app's. The page's badges keep reading `environments` as given.
+    let environments =
+        &oxy_custom_apps::catalog::with_installs_serving(db, rows, environments.clone())
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(
+                    "catalog installs' builds unreadable (their pictures unpinned): {e}"
+                );
+                environments.clone()
+            });
     let manifests =
         crate::custom_apps_manifest::resolve_manifests_batch(db, rows, environments).await;
     rows.iter()
@@ -630,6 +641,21 @@ pub(super) async fn delete_one(
             "refused app delete: a provisioned OLTP store would be orphaned and its slug freed"
         );
         return Err(AppOpError::has_oltp_store(row.org_id, &writer));
+    }
+
+    // A listed catalog app serves its installs' pages: deleting it would leave
+    // every install serving nothing. `catalog_apps` restricts the delete
+    // anyway; this says why, before anything is reclaimed.
+    if oxy_custom_apps::catalog::listing(db, id)
+        .await
+        .map_err(|_| AppOpError::internal())?
+        .is_some()
+    {
+        return Err(AppOpError::of(
+            StatusCode::CONFLICT,
+            "This app is listed in the catalog and its installs serve its builds. \
+             Delete its installs and unlist it (DELETE /api/customer-apps/{id}/catalog) first.",
+        ));
     }
 
     if let Err(e) = crate::custom_apps_build_store::delete_app(id).await {

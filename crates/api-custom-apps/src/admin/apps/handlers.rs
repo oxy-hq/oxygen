@@ -20,8 +20,10 @@ use sea_orm::QuerySelect;
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
 
+use super::catalog::catalog_refusal;
 use super::dto::*;
 use super::ops::*;
+use crate::custom_apps_source::SourceSpec;
 
 pub(crate) use super::dto::{CreateAppRequest, ListAppsQuery};
 pub(crate) use super::ops::validate_display_name;
@@ -201,8 +203,67 @@ pub async fn create_app(
     oxy_server_authz::staff::scope::deny_out_of_scope(&db, &user, req.org_id)
         .await
         .map_err(|s| api_err(s, "Organization not found."))?;
+    // An install serves another app's builds, so the grant must reach that
+    // app's org too: otherwise a grant bounded to org A could serve org B's
+    // app into A. Answered as the app not existing, as scope hides it.
+    if let SourceSpec::Catalog { catalog_app_id } = &req.source {
+        let target = Apps::find_by_id(*catalog_app_id)
+            .one(&db)
+            .await
+            .map_err(internal)?;
+        let missing = || {
+            api_err(
+                StatusCode::NOT_FOUND,
+                format!("Catalog app {catalog_app_id} not found."),
+            )
+        };
+        let target = target.ok_or_else(missing)?;
+        oxy_server_authz::staff::scope::deny_out_of_scope(&db, &user, target.org_id)
+            .await
+            .map_err(|s| {
+                if s == StatusCode::NOT_FOUND {
+                    missing()
+                } else {
+                    api_err(s, "Could not verify access to the catalog app.")
+                }
+            })?;
+    }
 
     create_app_unscoped(Json(req)).await
+}
+
+/// The workspace a new row names belongs to its org; and an install
+/// (`oxy_custom_apps::catalog`) names a listed app and asks for no scaffold.
+async fn ensure_valid_target(
+    db: &sea_orm::DatabaseConnection,
+    req: &CreateAppRequest,
+) -> Result<(), ApiErr> {
+    ensure_workspace_in_org(db, req.project_id, req.org_id).await?;
+    refuse_bad_install(db, req).await
+}
+
+/// An install (`oxy_custom_apps::catalog`) serves a listed app's builds and
+/// has no source of its own to scaffold. Nothing to check for any other
+/// source.
+async fn refuse_bad_install(
+    db: &sea_orm::DatabaseConnection,
+    req: &CreateAppRequest,
+) -> Result<(), ApiErr> {
+    let SourceSpec::Catalog { catalog_app_id } = &req.source else {
+        return Ok(());
+    };
+    if req.scaffold_pr || req.template_id.is_some() {
+        return Err(api_err(
+            StatusCode::BAD_REQUEST,
+            "An install of a catalog app serves that app's builds: it takes no \
+             scaffold PR and no template.",
+        ));
+    }
+    oxy_custom_apps::catalog::install_target(db, *catalog_app_id)
+        .await
+        .map_err(internal)?
+        .map_err(catalog_refusal)?;
+    Ok(())
 }
 
 /// Registration, once [`create_app`] has checked scope. Private so the handler
@@ -245,7 +306,7 @@ async fn create_app_unscoped(
     // against whatever workspace `project_id` names. Same rule `update_app` holds a
     // move to, checked with the rest of the validation so a refusal inserts no row
     // and opens no scaffold PR.
-    ensure_workspace_in_org(&db, req.project_id, req.org_id).await?;
+    ensure_valid_target(&db, &req).await?;
 
     // Slug: caller-supplied wins, but we still validate + collision-check.
     // No caller slug? Auto-derive from name and dedupe with `-2`, `-3`, …
@@ -674,8 +735,7 @@ pub async fn get_app(
     // is the `staging_url` link (`AppResponse::staging_url` / `staging_url_for`).
     // Degrades rather than failing the whole detail page: an optional link and
     // a picture aren't worth a 500 on an otherwise-loadable app.
-    let env_builds = match crate::custom_apps_env_resolve::load_environment_builds(&db, &row).await
-    {
+    let env_builds = match served_environment_builds(&db, &row).await {
         Ok(env_builds) => Some(env_builds),
         Err(e) => {
             tracing::warn!(app_id = %row.id, "couldn't load app_environments: {e}");
@@ -705,6 +765,19 @@ pub async fn get_app(
     Ok(Json(resp))
 }
 
+/// The builds `row` serves: its own pointers, or for a catalog install its
+/// catalog app's (`oxy_custom_apps::catalog`), so an install's detail pins its
+/// pictures and links its draft the way its served page does.
+async fn served_environment_builds(
+    db: &sea_orm::DatabaseConnection,
+    row: &apps::Model,
+) -> Result<crate::custom_apps_env_resolve::EnvironmentBuilds, sea_orm::DbErr> {
+    let own = crate::custom_apps_env_resolve::load_environment_builds(db, row).await?;
+    Ok(oxy_custom_apps::catalog::serving_builds(db, row, &own)
+        .await?
+        .environments)
+}
+
 /// The error the rename guard returns when an app has a provisioned OLTP store.
 /// Carries a body (via [`ApiErr`]) so the operator sees the actual instruction —
 /// a bare 409 is indistinguishable from "slug already taken", and the action it
@@ -717,23 +790,21 @@ fn oltp_store_blocks(action: &str, org_id: Uuid, writer: &oxy_oltp::schema::Writ
     )
 }
 
-pub async fn update_app(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
-    Path(id): Path<Uuid>,
-    Json(req): Json<UpdateAppRequest>,
-) -> Result<Json<AppResponse>, ApiErr> {
-    let db = establish_connection().await.map_err(internal)?;
+/// The app `id`, when this grant's scope reaches its org. Status-aware, so a
+/// 500 (unreadable grant) doesn't read as "App not found."; the 404 IS the
+/// intended scope-hiding answer for out-of-scope.
+async fn app_in_scope(
+    db: &sea_orm::DatabaseConnection,
+    user: &oxy_auth::types::AuthenticatedUser,
+    id: Uuid,
+) -> Result<apps::Model, ApiErr> {
     let existing = Apps::find_by_id(id)
-        .one(&db)
+        .one(db)
         .await
         .map_err(internal)?
         .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "App not found."))?;
-    let org_id = existing.org_id;
-    oxy_server_authz::staff::scope::deny_out_of_scope(&db, &user, org_id)
+    oxy_server_authz::staff::scope::deny_out_of_scope(db, user, existing.org_id)
         .await
-        // Status-aware so a 500 (unreadable grant) doesn't read as "App not
-        // found." The 404 IS the intended scope-hiding answer for out-of-scope.
         .map_err(|s| {
             let msg = if s == StatusCode::NOT_FOUND {
                 "App not found."
@@ -742,6 +813,41 @@ pub async fn update_app(
             };
             api_err(s, msg)
         })?;
+    Ok(existing)
+}
+
+/// The `(source_type, source_config)` a `PATCH` writes, refusing a change to
+/// or from a catalog install: an install is made by `create_app` and stays
+/// one, because turning an app with builds and data into an install, or an
+/// install into an empty app, is a delete and a create, each with its own
+/// checks.
+fn source_columns(
+    existing: &apps::ActiveModel,
+    source: SourceSpec,
+) -> Result<(String, serde_json::Value), ApiErr> {
+    let is_install = existing
+        .source_type
+        .try_as_ref()
+        .is_some_and(|t| t == oxy_custom_apps::source::CATALOG_SOURCE_TYPE);
+    if matches!(source, SourceSpec::Catalog { .. }) || is_install {
+        return Err(api_err(
+            StatusCode::BAD_REQUEST,
+            "An app's source cannot change to or from a catalog install. \
+             Create the install with POST /api/customer-apps instead.",
+        ));
+    }
+    Ok(source.into_columns())
+}
+
+pub async fn update_app(
+    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateAppRequest>,
+) -> Result<Json<AppResponse>, ApiErr> {
+    let db = establish_connection().await.map_err(internal)?;
+    let existing = app_in_scope(&db, &user, id).await?;
+    let org_id = existing.org_id;
 
     if let Some(slug) = req.slug.as_deref() {
         let slug = slug.trim();
@@ -812,7 +918,7 @@ pub async fn update_app(
         active.status = ActiveValue::Set(s);
     }
     if let Some(source) = req.source {
-        let (source_type, source_config) = source.into_columns();
+        let (source_type, source_config) = source_columns(&active, source)?;
         active.source_type = ActiveValue::Set(source_type);
         active.source_config = ActiveValue::Set(source_config);
     }

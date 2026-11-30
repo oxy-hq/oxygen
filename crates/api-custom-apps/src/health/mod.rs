@@ -90,9 +90,7 @@ use uuid::Uuid;
 
 use crate::custom_apps_auth::authenticate_and_authorize;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_custom_apps::env_resolve::{
-    ResolvedEnvironment, may_open_non_production, resolve_environment,
-};
+use oxy_custom_apps::env_resolve::{ResolvedEnvironment, may_open_non_production};
 use oxy_custom_apps::source::AppSource;
 
 mod report;
@@ -176,21 +174,26 @@ async fn health_for(
     {
         return error_response(StatusCode::FORBIDDEN, reason(StatusCode::FORBIDDEN));
     }
-    let resolved = match resolve_environment(&db, &outcome.app, environment).await {
-        Ok(resolved) => resolved,
-        Err(_) => {
-            return error_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "the app's environments could not be read",
-            );
-        }
-    };
+    // A catalog install is healthy when its catalog app's build is: it serves
+    // that build, from that app's stored objects (`oxy_custom_apps::catalog`).
+    let (builds_from, resolved) =
+        match oxy_custom_apps::catalog::resolve_serving_environment(&db, &outcome.app, environment)
+            .await
+        {
+            Ok(found) => found,
+            Err(_) => {
+                return error_response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "the app's environments could not be read",
+                );
+            }
+        };
     let app_ref = AppRef {
         id: outcome.app.id,
         org_slug: org_slug.to_string(),
         slug: app_slug.to_string(),
     };
-    let (build, checks) = evaluate(&outcome.app, &resolved).await;
+    let (build, checks) = evaluate(&outcome.app, &resolved, builds_from).await;
     respond(app_ref, build, checks)
 }
 
@@ -250,9 +253,13 @@ fn publication_check(state: PublicationState) -> Check {
 /// that is the **published** channel — a draft build is what staff see behind a
 /// cookie, and an external monitor is asking what a real visitor gets; a
 /// staging host asks about staging's build.
+///
+/// `builds_from` is the app the build's objects are stored under: `app` itself,
+/// or for a catalog install its catalog app.
 async fn evaluate(
     app: &apps::Model,
     resolved: &ResolvedEnvironment,
+    builds_from: Uuid,
 ) -> (Option<BuildRef>, Vec<Check>) {
     let mut checks = vec![Check::pass("registered")];
 
@@ -310,7 +317,7 @@ async fn evaluate(
         build_id: build.build_id.clone(),
         published_at: app.published_at.map(|t| t.to_rfc3339()),
     };
-    checks.push(check_entrypoint(app.id, &build.build_id).await);
+    checks.push(check_entrypoint(builds_from, &build.build_id).await);
     (Some(build_ref), checks)
 }
 

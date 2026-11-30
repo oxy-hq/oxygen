@@ -217,6 +217,9 @@ pub async fn resolve_function_environment_cached<C: ConnectionTrait>(
     cached: &EnvironmentBuilds,
     environment: &AppEnvironment,
 ) -> Result<ResolvedEnvironment, DbErr> {
+    if crate::source::is_catalog_install(app) {
+        return Ok(runs_nothing(environment));
+    }
     if *environment == AppEnvironment::Production {
         return cached.resolve_for_functions(db, environment).await;
     }
@@ -230,6 +233,9 @@ pub async fn resolve_function_environment<C: ConnectionTrait>(
     app: &apps::Model,
     environment: &AppEnvironment,
 ) -> Result<ResolvedEnvironment, DbErr> {
+    if crate::source::is_catalog_install(app) {
+        return Ok(runs_nothing(environment));
+    }
     if matches!(environment, AppEnvironment::Dev { .. }) {
         // No fallback: a sandbox with no build runs nothing, never staging's
         // or production's functions.
@@ -241,6 +247,18 @@ pub async fn resolve_function_environment<C: ConnectionTrait>(
         .await?
         .resolve_for_functions(db, environment)
         .await
+}
+
+/// What a catalog install's functions run: nothing, in every environment
+/// (`crate::catalog`). Its own pointers are empty anyway, since nobody
+/// publishes to an install, but the function readers say so by the row's
+/// type rather than by the absence of a pointer, so a pointer written by hand
+/// still runs nothing.
+fn runs_nothing(environment: &AppEnvironment) -> ResolvedEnvironment {
+    ResolvedEnvironment {
+        environment: environment.clone(),
+        build_id: None,
+    }
 }
 
 /// The row of the sandbox `environment` of `app_id`: `None` when there is no

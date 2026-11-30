@@ -314,3 +314,91 @@ describe("the dev project lookup", () => {
     expect(fetchMock).toHaveBeenCalledWith(`${TARGET}/api/apps/local/storefront/build-config`);
   });
 });
+
+// A catalog app's one build is served by every install under its own base
+// (`internal-docs/catalog-apps.md`). The server rewrites the HTML document;
+// nothing rewrites a script or a stylesheet, so neither may name an asset by
+// the base the build baked. This builds a real app — a lazy route with its own
+// stylesheet, a font that stylesheet loads and an image a script imports — and
+// reads every emitted file.
+describe("a catalog build", () => {
+  let dir = "";
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "oxy-vite-catalog-"));
+  });
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const BAKED = "/customer-apps/oxy/hr/";
+
+  async function buildApp(catalog: boolean): Promise<Record<string, string>> {
+    const { build } = await import("vite");
+    const { mkdirSync, readdirSync, readFileSync, statSync } = await import("node:fs");
+    writeFileSync(
+      join(dir, "oxy-app.json"),
+      JSON.stringify({ schemaVersion: 2, slug: "hr", orgSlug: "oxy" })
+    );
+    writeFileSync(
+      join(dir, "index.html"),
+      '<!doctype html><html><head><title>t</title></head><body><script type="module" src="/main.js"></script></body></html>'
+    );
+    writeFileSync(join(dir, "main.js"), 'import("./lazy.js").then((m) => m.show());\n');
+    writeFileSync(
+      join(dir, "lazy.js"),
+      'import "./lazy.css";\nimport logo from "./logo.png";\nexport function show() { document.body.dataset.logo = logo; }\n'
+    );
+    writeFileSync(
+      join(dir, "lazy.css"),
+      '@font-face { font-family: x; src: url("./font.woff2"); }\nbody { font-family: x; }\n'
+    );
+    // Bigger than the inline limit, so each is emitted as a file with a URL.
+    writeFileSync(join(dir, "font.woff2"), Buffer.alloc(8192, 1));
+    writeFileSync(join(dir, "logo.png"), Buffer.alloc(8192, 2));
+    mkdirSync(join(dir, "public"), { recursive: true });
+
+    await build({
+      root: dir,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [oxyApp({ catalog, injectDevShim: false })]
+    });
+
+    const out = join(dir, "out");
+    const files: Record<string, string> = {};
+    const walk = (at: string) => {
+      for (const name of readdirSync(at)) {
+        const full = join(at, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(js|css|html)$/.test(name)) files[full.slice(out.length + 1)] = readFileSync(full, "utf8");
+      }
+    };
+    walk(out);
+    return files;
+  }
+
+  test("names no asset by the baked base outside the document", async () => {
+    const files = await buildApp(true);
+    const scripts = Object.entries(files).filter(([name]) => name.endsWith(".js"));
+    const sheets = Object.entries(files).filter(([name]) => name.endsWith(".css"));
+    expect(scripts.length).toBeGreaterThan(1);
+    expect(sheets.length).toBe(1);
+
+    for (const [name, body] of [...scripts, ...sheets]) {
+      expect(body, `${name} names the baked base`).not.toContain(BAKED);
+    }
+    // A script names its assets from the page's runtime identity...
+    expect(scripts.some(([, body]) => body.includes("window.__OXY_APP__.basePath"))).toBe(true);
+    // ...and the stylesheet its font relative to itself.
+    expect(sheets[0][1]).toMatch(/url\("?\.\/font-[^)]*\.woff2"?\)/);
+    // The document keeps the baked base: the server rewrites it per install.
+    expect(files["index.html"]).toContain(`${BAKED}assets/`);
+  });
+
+  test("leaves an ordinary build as it was", async () => {
+    const files = await buildApp(false);
+    const scripts = Object.entries(files).filter(([name]) => name.endsWith(".js"));
+    expect(scripts.some(([, body]) => body.includes("window.__OXY_APP__"))).toBe(false);
+    expect(Object.values(files).some((body) => body.includes(BAKED))).toBe(true);
+  });
+});

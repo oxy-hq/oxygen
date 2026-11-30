@@ -420,9 +420,12 @@ pub async fn resolve_manifest(
         Channel::Draft => AppEnvironment::Staging,
         Channel::Published => AppEnvironment::Production,
     };
-    let build_pk = crate::env_resolve::resolve_environment(db, app, &environment)
+    // A catalog install has no builds of its own: its manifest is its catalog
+    // app's (`crate::catalog`), under the install's own override above.
+    let build_pk = crate::catalog::resolve_serving_environment(db, app, &environment)
         .await
         .map_err(|e| ManifestError::Io(e.to_string()))?
+        .1
         .build_id
         .ok_or(ManifestError::NotFound)?;
     let build = app_builds::Entity::find_by_id(build_pk)
@@ -449,6 +452,29 @@ pub async fn resolve_manifests_batch(
     environments: &std::collections::HashMap<uuid::Uuid, crate::env_resolve::EnvironmentBuilds>,
 ) -> std::collections::HashMap<uuid::Uuid, OxyAppManifest> {
     use std::collections::{HashMap, HashSet};
+    // 0. A catalog install reads its catalog app's builds, not its own (it has
+    //    none): `crate::catalog`. Only the installs the caller has not already
+    //    given their served builds (`catalog::with_installs_serving`, as the
+    //    launcher and the console do) are read here, so a page pays for them
+    //    once. Metadata, so a failed read leaves the installs without a
+    //    manifest rather than failing the page.
+    let unresolved: Vec<apps::Model> = apps
+        .iter()
+        .filter(|app| app.manifest_override.is_none())
+        .filter(|app| {
+            environments
+                .get(&app.id)
+                .is_none_or(|env| env.production.is_none() && env.staging.is_none())
+        })
+        .cloned()
+        .collect();
+    let serving = crate::catalog::serving_environments_batch(db, &unresolved)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("catalog installs' builds unreadable for their manifests: {e}");
+            HashMap::new()
+        });
+    let builds_of = |id: &uuid::Uuid| serving.get(id).or_else(|| environments.get(id));
     // 1. Collect the build ids we might read (production's, staging's as the
     //    fallback), skipping apps that carry an inline override (no build
     //    lookup needed).
@@ -457,7 +483,7 @@ pub async fn resolve_manifests_batch(
         if app.manifest_override.is_some() {
             continue;
         }
-        if let Some(env) = environments.get(&app.id) {
+        if let Some(env) = builds_of(&app.id) {
             build_ids.extend(env.production);
             build_ids.extend(env.staging);
         }
@@ -479,7 +505,7 @@ pub async fn resolve_manifests_batch(
     let none = crate::env_resolve::EnvironmentBuilds::default();
     apps.iter()
         .filter_map(|app| {
-            let env = environments.get(&app.id).unwrap_or(&none);
+            let env = builds_of(&app.id).unwrap_or(&none);
             Some((app.id, manifest_from_prefetched(app, env, &builds)?))
         })
         .collect()

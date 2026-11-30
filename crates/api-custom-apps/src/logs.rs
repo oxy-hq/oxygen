@@ -302,11 +302,15 @@ pub async fn get_errors(
     // groups — with the frame URLs client-supplied, so an authenticated viewer
     // controlled the multiplier.
     let base_path = format!("/customer-apps/{org_slug}/{app_slug}/");
+    // Maps are stored with the build, under the app that published it: the
+    // catalog app, for an install (`oxy_custom_apps::catalog`).
+    let builds_owner = oxy_custom_apps::source::AppSource::from_model(&outcome.app)
+        .map_or(outcome.app.id, |source| source.builds_from(outcome.app.id));
     let mut maps = crate::sourcemap::MapCache::new();
     let mut errors = Vec::with_capacity(groups.len());
     for g in groups {
         let resolved = crate::sourcemap::resolve_stack(
-            outcome.app.id,
+            builds_owner,
             &g.build_id,
             &base_path,
             &g.stack,

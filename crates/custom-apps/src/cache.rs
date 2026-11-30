@@ -212,6 +212,11 @@ pub struct ResolvedApp {
     pub org: entity::organizations::Model,
     pub app: entity::apps::Model,
     pub environments: crate::env_resolve::EnvironmentBuilds,
+    /// The builds the page serves: [`Self::environments`] for an `s3` app, the
+    /// catalog app's for an install (`crate::catalog`). Kept apart from
+    /// `environments`, which stay the row's own, because the function runtime
+    /// reads those and must find nothing for an install.
+    pub serving: crate::catalog::ServingBuilds,
 }
 
 type AppResolutionKey = (String, String);
@@ -246,8 +251,11 @@ pub fn invalidate_app_resolution_cache_for(org_slug: &str, app_slug: &str) {
 /// publish, a visibility write. The entry is found by value, so a rename
 /// that changed the app's slug is dropped too (the row inside still carries
 /// the id).
+///
+/// Installs of the app, which serve its builds, are dropped with it.
 pub fn invalidate_app_resolution_cache_for_app(app_id: Uuid) {
-    app_resolution_cache().retain(|_, resolved| resolved.app.id != app_id);
+    app_resolution_cache()
+        .retain(|_, resolved| resolved.app.id != app_id && resolved.serving.app_id != app_id);
 }
 
 /// Drop the cached resolution of **every** app of one org, by its slug.
@@ -365,8 +373,13 @@ mod tests {
 
     fn resolved(org_slug: &str) -> ResolvedApp {
         let org = org(org_slug);
+        let app = app(Uuid::new_v4(), org.id, Uuid::new_v4());
         ResolvedApp {
-            app: app(Uuid::new_v4(), org.id, Uuid::new_v4()),
+            serving: crate::catalog::ServingBuilds {
+                app_id: app.id,
+                environments: Default::default(),
+            },
+            app,
             org,
             environments: Default::default(),
         }

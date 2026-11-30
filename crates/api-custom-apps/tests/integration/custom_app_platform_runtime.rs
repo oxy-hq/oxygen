@@ -99,7 +99,7 @@ pub(super) fn header_of(sent: &Sent, name: &str) -> Option<String> {
 /// Make the guest a member of `org_id` — the serve path authenticates as the
 /// guest and `user_can_access_app` requires membership, which the seed does not
 /// grant.
-async fn add_guest_to_org(db: &DatabaseConnection, org_id: Uuid) -> Uuid {
+pub(super) async fn add_guest_to_org(db: &DatabaseConnection, org_id: Uuid) -> Uuid {
     let guest = UserService::get_or_create_user(
         crate::oltp_changes_fixture::auth_db(db),
         &Identity {

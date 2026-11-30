@@ -4,9 +4,15 @@
 //! payload. At request time the bundle-serve handler parses the model into an
 //! [`AppSource`] and dispatches on it.
 //!
-//! There is one source today: [`AppSource::S3`], the build-store pipeline. The
-//! store itself picks S3 or the filesystem from `OXY_CUSTOMER_APPS_S3_BUCKET`, so
-//! "s3" names the pipeline, not the bucket.
+//! There are two sources:
+//!
+//! - [`AppSource::S3`], the build-store pipeline. The store itself picks S3 or
+//!   the filesystem from `OXY_CUSTOMER_APPS_S3_BUCKET`, so "s3" names the
+//!   pipeline, not the bucket.
+//! - [`AppSource::Catalog`], an install of a catalog app
+//!   (`internal-docs/catalog-apps.md`): the row has no builds of its own and
+//!   serves the builds of the app it names, an `s3` app its publisher listed
+//!   in `catalog_apps`. Nobody publishes to an install.
 //!
 //! ## Removed sources (2026-09-17)
 //!
@@ -32,12 +38,20 @@
 use entity::apps;
 use serde::{Deserialize, Serialize};
 
+use uuid::Uuid;
+
+/// The `source_type` of a catalog app install.
+pub const CATALOG_SOURCE_TYPE: &str = "catalog";
+
 /// The runtime sources oxy knows how to render.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppSource {
     /// Bundle served from the build store — the published or draft build the
     /// app's channel points at.
     S3,
+    /// An install of the catalog app `catalog_app_id`: served from that app's
+    /// builds, under this row's identity (org, workspace, slug, access).
+    Catalog { catalog_app_id: Uuid },
 }
 
 /// Wire representation of `source_config` per variant. Kept as a tagged
@@ -47,6 +61,17 @@ pub enum AppSource {
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum SourceSpec {
     S3,
+    /// An install of a catalog app. Only `create_app` accepts it, and only for
+    /// an app listed in `catalog_apps` (`crate::catalog`).
+    Catalog {
+        catalog_app_id: Uuid,
+    },
+}
+
+/// The `source_config` of an install, as stored.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct CatalogConfig {
+    catalog_app_id: Uuid,
 }
 
 impl SourceSpec {
@@ -55,6 +80,10 @@ impl SourceSpec {
     pub fn into_columns(self) -> (String, serde_json::Value) {
         match self {
             SourceSpec::S3 => ("s3".to_string(), serde_json::json!({})),
+            SourceSpec::Catalog { catalog_app_id } => (
+                CATALOG_SOURCE_TYPE.to_string(),
+                serde_json::json!({ "catalog_app_id": catalog_app_id }),
+            ),
         }
     }
 }
@@ -64,12 +93,21 @@ pub enum ParseError {
     /// `source_type` is not one of the known variants — including the removed
     /// `v0` and `local`.
     UnknownType(String),
+    /// `source_type` is known, `source_config` does not fit it.
+    BadConfig { source_type: String, reason: String },
 }
 
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ParseError::UnknownType(t) => write!(f, "unknown source_type {t:?}"),
+            ParseError::BadConfig {
+                source_type,
+                reason,
+            } => write!(
+                f,
+                "bad source_config for source_type {source_type:?}: {reason}"
+            ),
         }
     }
 }
@@ -83,9 +121,42 @@ impl AppSource {
     pub fn from_model(app: &apps::Model) -> Result<Self, ParseError> {
         match app.source_type.as_str() {
             "s3" => Ok(AppSource::S3),
+            CATALOG_SOURCE_TYPE => {
+                let config: CatalogConfig = serde_json::from_value(app.source_config.clone())
+                    .map_err(|e| ParseError::BadConfig {
+                        source_type: CATALOG_SOURCE_TYPE.to_string(),
+                        reason: e.to_string(),
+                    })?;
+                if config.catalog_app_id == app.id {
+                    return Err(ParseError::BadConfig {
+                        source_type: CATALOG_SOURCE_TYPE.to_string(),
+                        reason: "an install cannot name itself".to_string(),
+                    });
+                }
+                Ok(AppSource::Catalog {
+                    catalog_app_id: config.catalog_app_id,
+                })
+            }
             other => Err(ParseError::UnknownType(other.to_string())),
         }
     }
+
+    /// The app whose builds this row serves: its own id, or for an install the
+    /// catalog app's. Builds, their objects and the environment pointers are
+    /// all keyed by this id.
+    pub fn builds_from(&self, app_id: Uuid) -> Uuid {
+        match self {
+            AppSource::S3 => app_id,
+            AppSource::Catalog { catalog_app_id } => *catalog_app_id,
+        }
+    }
+}
+
+/// Whether `app` is a catalog app install — by its `source_type` alone, so a
+/// row whose config fails to parse still counts as one, and is refused as one
+/// (never published to, never running functions).
+pub fn is_catalog_install(app: &apps::Model) -> bool {
+    app.source_type == CATALOG_SOURCE_TYPE
 }
 
 #[cfg(test)]
@@ -166,6 +237,69 @@ mod tests {
             serde_json::from_value::<SourceSpec>(json!({ "type": "s3" })).unwrap(),
             SourceSpec::S3
         );
+    }
+
+    #[test]
+    fn an_install_names_the_app_whose_builds_it_serves() {
+        let catalog = uuid::Uuid::new_v4();
+        let (ty, cfg) = SourceSpec::Catalog {
+            catalog_app_id: catalog,
+        }
+        .into_columns();
+        let mut app = fake_app(&ty, cfg);
+        app.id = uuid::Uuid::new_v4();
+        let source = AppSource::from_model(&app).unwrap();
+        assert_eq!(
+            source,
+            AppSource::Catalog {
+                catalog_app_id: catalog
+            }
+        );
+        assert_eq!(source.builds_from(app.id), catalog);
+        assert!(is_catalog_install(&app));
+        assert_eq!(AppSource::S3.builds_from(app.id), app.id);
+    }
+
+    /// A broken config is refused, not served as the row's own (empty) builds:
+    /// serving turns the error into a recorded 500 for that one app.
+    #[test]
+    fn an_install_with_a_bad_config_does_not_parse() {
+        for cfg in [json!({}), json!({ "catalog_app_id": "not-a-uuid" })] {
+            let app = fake_app("catalog", cfg.clone());
+            assert!(
+                matches!(
+                    AppSource::from_model(&app),
+                    Err(ParseError::BadConfig { .. })
+                ),
+                "{cfg}"
+            );
+            // Still an install for every refusal that asks.
+            assert!(is_catalog_install(&app));
+        }
+    }
+
+    #[test]
+    fn an_install_cannot_name_itself() {
+        let mut app = fake_app("catalog", json!({}));
+        app.id = uuid::Uuid::new_v4();
+        app.source_config = json!({ "catalog_app_id": app.id });
+        assert!(matches!(
+            AppSource::from_model(&app),
+            Err(ParseError::BadConfig { .. })
+        ));
+    }
+
+    #[test]
+    fn a_catalog_create_request_deserializes() {
+        let id = uuid::Uuid::new_v4();
+        assert_eq!(
+            serde_json::from_value::<SourceSpec>(
+                json!({ "type": "catalog", "catalog_app_id": id })
+            )
+            .unwrap(),
+            SourceSpec::Catalog { catalog_app_id: id }
+        );
+        assert!(serde_json::from_value::<SourceSpec>(json!({ "type": "catalog" })).is_err());
     }
 
     #[test]

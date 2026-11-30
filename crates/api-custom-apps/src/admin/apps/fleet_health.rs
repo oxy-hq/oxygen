@@ -222,10 +222,21 @@ async fn attach_open_builds(
             tracing::warn!("fleet health: production pointers lookup failed: {e}");
             Default::default()
         });
+    // A catalog install's live build is its catalog app's
+    // (`oxy_custom_apps::catalog`); it has no pointer of its own.
+    let installs = oxy_custom_apps::catalog::serving_environments_batch(db, rows)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("fleet health: catalog installs' builds lookup failed: {e}");
+            Default::default()
+        });
     let targets: Vec<open_builds::OpenBuildsTarget> = rows
         .iter()
         .map(|a| {
-            let live = pointers.get(&a.id).and_then(|p| p.production);
+            let live = match installs.get(&a.id) {
+                Some(serving) => serving.production,
+                None => pointers.get(&a.id).and_then(|p| p.production),
+            };
             (a.org_id, a.id, live)
         })
         .collect();

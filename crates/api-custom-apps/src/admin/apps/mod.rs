@@ -15,6 +15,8 @@ pub mod access;
 /// A sandbox agent token on the verify and read-back routes: an own sandbox
 /// is required, everything else is a not-found.
 pub(crate) mod agent_scope;
+/// Whether the app is offered for other orgs to install, and its installs.
+pub mod catalog;
 /// A read-only browser of an app's own OLTP data, in one environment.
 pub mod data;
 /// The org's declared data flow: sources, pipelines, stores and apps.
@@ -118,6 +120,7 @@ pub(crate) fn router() -> Router<AppState> {
         // Staff only, and off a publish token's allow-list.
         .merge(oltp_changes::routes())
         .merge(data_flow_routes())
+        .merge(catalog::routes())
 }
 
 /// The org's declared data flow, across its apps and Airway pipelines: the

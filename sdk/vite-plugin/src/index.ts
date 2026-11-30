@@ -1,5 +1,5 @@
 /**
- * @oxy-hq/vite-plugin — one plugin, six behaviors.
+ * @oxy-hq/vite-plugin — one plugin, seven behaviors.
  *
  * Drop this into a custom-app's vite.config.ts and the ~50 lines of
  * base-path / outDir / dev-proxy / manifest-copy boilerplate that
@@ -44,6 +44,9 @@
  *   6. Defaults `server.proxy["/api"]` to OXY_TARGET (or OXY_BASE_URL,
  *      default http://localhost:3000) and, when OXY_TOKEN is set,
  *      attaches it as a bearer on proxied calls (node-side only).
+ *   7. With `catalog: true`, builds a catalog app: one build every install
+ *      serves under its own base, so scripts name assets from
+ *      `window.__OXY_APP__.basePath` at run time (`catalogBuiltUrl`).
  *
  * Everything else (react plugin, tailwind plugin, custom Vite
  * options) coexists — we mergeConfig rather than overwrite.
@@ -54,7 +57,7 @@ import { promises as fs } from "node:fs";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { loadEnv } from "vite";
-import type { Plugin, ProxyOptions, ResolvedConfig, UserConfig } from "vite";
+import type { ConfigEnv, Plugin, ProxyOptions, ResolvedConfig, UserConfig } from "vite";
 
 const PLUGIN_NAME = "oxy-app";
 const DEFAULT_MANIFEST = "oxy-app.json";
@@ -95,6 +98,52 @@ export interface OxyAppPluginOptions {
    * raw bundle output.
    */
   injectDevShim?: boolean;
+
+  /**
+   * Build a **catalog app**: one build, served by every org that installs it,
+   * each under its own `/customer-apps/<org>/<slug>/`. Default: false.
+   *
+   * A build otherwise bakes one base path into every URL it emits. The server
+   * rewrites the HTML document's to the install's, but a script or stylesheet
+   * that names an asset by the baked path would ask the publisher's org for it
+   * and be refused. So in a catalog build an asset a script loads (a lazy
+   * chunk, its stylesheet, an imported image) is named from
+   * `window.__OXY_APP__.basePath` at run time, and one a stylesheet names
+   * (`url()`) is relative to the stylesheet. The document keeps the baked base
+   * for the server to rewrite.
+   *
+   * Route with `window.__OXY_APP__.basePath`, not `import.meta.env.BASE_URL`,
+   * which is still the baked one.
+   */
+  catalog?: boolean;
+}
+
+/**
+ * The config a catalog build adds: its asset URLs ({@link catalogBuiltUrl}),
+ * for `vite build` only — `pnpm dev` serves one app at one base.
+ */
+function catalogBuild(catalog: boolean | undefined, command: ConfigEnv["command"]): UserConfig {
+  if (!catalog || command !== "build") return {};
+  return { experimental: { renderBuiltUrl: catalogBuiltUrl } };
+}
+
+/**
+ * The asset URLs of a catalog build ({@link OxyAppPluginOptions.catalog}):
+ * a script's from the served page's runtime identity, a stylesheet's relative
+ * to itself, the document's left to the server's base-path rewrite.
+ */
+export function catalogBuiltUrl(
+  filename: string,
+  { hostType }: { hostType: "js" | "css" | "html" }
+): { runtime: string } | { relative: true } | undefined {
+  switch (hostType) {
+    case "js":
+      return { runtime: `window.__OXY_APP__.basePath+${JSON.stringify(filename)}` };
+    case "css":
+      return { relative: true };
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -260,6 +309,7 @@ export default function oxyApp(opts: OxyAppPluginOptions = {}): Plugin {
 
       const contribution: UserConfig = {
         base,
+        ...catalogBuild(opts.catalog, env.command),
         build: {
           outDir: userOutDir ?? outDir,
           // emptyOutDir defaults to true when outDir is inside root,

@@ -69,6 +69,9 @@ pub struct AppRequest {
     pub app: apps::Model,
     /// The builds the app's environments serve, read with the app row.
     pub environments: EnvironmentBuilds,
+    /// The builds the page serves and whose they are: `environments` and the
+    /// app itself, except for a catalog install (`crate::catalog`).
+    pub serving: crate::catalog::ServingBuilds,
     /// The connection the resolver opened — reused by the caller so a request
     /// pays for one pool checkout, not two.
     pub db: DatabaseConnection,
@@ -210,6 +213,7 @@ async fn resolve(
         org,
         app,
         environments,
+        serving,
     } = resolve_rows(&db, org_slug, app_slug).await?;
 
     // An API token with no grant on the app's workspace answers exactly as an
@@ -245,6 +249,7 @@ async fn resolve(
         org,
         app,
         environments,
+        serving,
         db,
         is_staff,
     })
@@ -359,10 +364,23 @@ async fn resolve_rows(
             );
             Refusal::internal(Some(&app), None)
         })?;
+    let serving = crate::catalog::serving_builds(db, &app, &environments)
+        .instrument(tracing::info_span!(
+            target: "custom_apps_serve",
+            "custom_app_resolve_serving"
+        ))
+        .await
+        .map_err(|e| {
+            tracing::error!(
+                "Failed to read the builds custom app {org_slug}/{app_slug} serves: {e}"
+            );
+            Refusal::internal(Some(&app), None)
+        })?;
     let resolved = ResolvedApp {
         org,
         app,
         environments,
+        serving,
     };
     set_cached_app_resolution(org_slug, app_slug, resolved.clone());
     Ok(resolved)

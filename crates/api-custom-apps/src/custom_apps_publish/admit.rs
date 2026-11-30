@@ -30,7 +30,30 @@ pub(super) async fn authorize(
 ) -> Result<organizations::Model, PublishError> {
     let org = resolve_publish_org(db, input).await?;
     authorize_publish(db, &org, input).await?;
+    refuse_catalog_install(db, &org, input).await?;
     Ok(org)
+}
+
+/// A catalog app install has no builds of its own: it serves its catalog
+/// app's (`oxy_custom_apps::catalog`), so a publish to it is refused whoever
+/// sends it, the installing org's own Admin included.
+///
+/// After [`authorize_publish`], not before, so a caller with no standing in
+/// the org learns nothing from the answer about which of its apps are
+/// installs. Either way nothing is written: this is still admit.
+async fn refuse_catalog_install(
+    db: &DatabaseConnection,
+    org: &organizations::Model,
+    input: &PublishInput,
+) -> Result<(), PublishError> {
+    match find_app(db, org.id, &input.app_slug).await? {
+        Some(app) if oxy_custom_apps::source::is_catalog_install(&app) => {
+            Err(PublishError::CatalogInstall {
+                app_slug: input.app_slug.clone(),
+            })
+        }
+        _ => Ok(()),
+    }
 }
 
 /// The rest of admit, for a caller [`authorize`] let through.

@@ -80,6 +80,7 @@ pub mod cache;
 pub mod call_trace;
 pub mod call_trace_store;
 pub mod calls;
+pub mod catalog;
 pub mod custom_domains;
 pub mod env_resolve;
 pub mod environments;

@@ -534,7 +534,7 @@ pub(super) fn render_html(
             m.client.auto_update,
         );
     }
-    let rewritten = rewrite_bundle_base_path(bytes, &runtime.base_path, app_id);
+    let rewritten = rewrite_served_base_path(bytes, &runtime.base_path, runtime.app_id, app_id);
     let body = Bytes::from(inject_app_config(&rewritten, &runtime, resolved_path));
     let etag = etag_for(&body);
     let link = manifest.and_then(|m| asset_manifest::preload_link_header(&m, &runtime.base_path));

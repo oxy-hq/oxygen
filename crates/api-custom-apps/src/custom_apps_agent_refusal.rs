@@ -22,6 +22,10 @@ pub const REFUSED_WRITES: &[(&str, &str)] = &[
     ("POST", "/customer-apps/{id}/publish"),
     ("DELETE", "/customer-apps/{id}/publish"),
     ("PUT", "/customer-apps/{id}/promotion-rule"),
+    // Whether the app is offered for other orgs to install
+    // (`admin::apps::catalog`).
+    ("PUT", "/customer-apps/{id}/catalog"),
+    ("DELETE", "/customer-apps/{id}/catalog"),
     ("PUT", "/customer-apps/{id}/promotion-checks"),
     ("POST", "/customer-apps/{id}/rollback"),
     // A build's promote checks, run again (`custom_apps_build_checks::handlers`).

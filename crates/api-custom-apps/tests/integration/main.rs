@@ -174,6 +174,7 @@ mod appearance;
 mod ask_wait;
 mod build_checks;
 mod canary_coverage;
+mod catalog_installs;
 mod custom_app_access_control;
 mod custom_app_activity_roles;
 mod custom_app_agent_ask_caller;

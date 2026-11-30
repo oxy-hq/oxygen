@@ -78,6 +78,16 @@ fn fixed_state_writes() -> Vec<Write> {
         ),
         write(
             "PUT",
+            "/customer-apps/{id}/catalog",
+            put(oxy_api_custom_apps::admin::apps::catalog::list_app),
+        ),
+        write(
+            "DELETE",
+            "/customer-apps/{id}/catalog",
+            delete(oxy_api_custom_apps::admin::apps::catalog::unlist_app),
+        ),
+        write(
+            "PUT",
             "/customer-apps/{id}/promotion-checks",
             put(set_promotion_checks),
         ),
@@ -300,8 +310,8 @@ fn request(
 }
 
 /// What the writes above would change: the app's row, its builds, the fixed
-/// environments, its promotion rule, its org's change-stream mark, and how many apps,
-/// publishers, publish tokens, notification sends and custom domains there are.
+/// environments, its promotion rule, its org's change-stream mark, and the
+/// [`row_counts`].
 async fn fixed_state(agent: &Agent) -> Value {
     let db = &agent.t.db;
     let app = app_model(db, agent.app.id).await;
@@ -325,6 +335,23 @@ async fn fixed_state(agent: &Agent) -> Value {
             .map(|row| (row.name, row.build_id, row.schedules_enabled))
             .collect();
     environments.sort();
+    let oltp_mark = oxy_api_custom_apps::oltp_changes::status::mark(db, app.org_id, "production")
+        .await
+        .expect("read the change-stream mark");
+    json!({
+        "name": app.name, "slug": app.slug, "visibility": app.visibility, "status": app.status,
+        "published": serving.production, "draft": serving.staging,
+        "published_at": app.published_at.map(|at| at.to_rfc3339()),
+        "require_second_person_to_promote": app.require_second_person_to_promote,
+        "promotion_checks": app.promotion_checks,
+        "builds": builds, "environments": environments,
+        "oltp_mark": oltp_mark, "counts": row_counts(db).await,
+    })
+}
+
+/// How many apps, publishers, publish tokens, notification sends, custom
+/// domains and catalog listings there are.
+async fn row_counts(db: &sea_orm::DatabaseConnection) -> Value {
     let apps = entity::apps::Entity::find().count(db).await.expect("apps");
     let publishers = entity::app_publishers::Entity::find()
         .count(db)
@@ -342,19 +369,14 @@ async fn fixed_state(agent: &Agent) -> Value {
         .count(db)
         .await
         .expect("custom domains");
-    let oltp_mark = oxy_api_custom_apps::oltp_changes::status::mark(db, app.org_id, "production")
+    let catalog_listings = entity::catalog_apps::Entity::find()
+        .count(db)
         .await
-        .expect("read the change-stream mark");
+        .expect("catalog listings");
     json!({
-        "name": app.name, "slug": app.slug, "visibility": app.visibility, "status": app.status,
-        "published": serving.production, "draft": serving.staging,
-        "published_at": app.published_at.map(|at| at.to_rfc3339()),
-        "require_second_person_to_promote": app.require_second_person_to_promote,
-        "promotion_checks": app.promotion_checks,
-        "builds": builds, "environments": environments, "apps": apps,
-        "publishers": publishers, "publish_tokens": publish_tokens,
+        "apps": apps, "publishers": publishers, "publish_tokens": publish_tokens,
         "notification_sends": notification_sends, "custom_domains": custom_domains,
-        "oltp_mark": oltp_mark,
+        "catalog_listings": catalog_listings,
     })
 }
 

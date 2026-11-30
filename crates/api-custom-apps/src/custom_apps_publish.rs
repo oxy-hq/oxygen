@@ -409,6 +409,13 @@ pub enum PublishError {
     /// landed, staging included (`custom_apps_publish::production_gate`).
     #[error("{}", production_gate::refused_message(.0))]
     ProductionBlocked(Vec<super::custom_apps_promote::Blocker>),
+    /// The publish names a catalog app install, which serves its catalog app's
+    /// builds and has none of its own (`oxy_custom_apps::catalog`). Surfaced as
+    /// 409 with code `catalog_install`.
+    #[error(
+        "app {app_slug:?} is an install of a catalog app and serves that app's builds: nobody publishes to an install. Publish to the catalog app instead, and every install serves the new build"
+    )]
+    CatalogInstall { app_slug: String },
     #[error("database error: {0}")]
     Db(String),
     #[error("storage error: {0}")]
@@ -519,7 +526,8 @@ impl PublishError {
             PublishError::DuplicateBuild { .. }
             | PublishError::ProjectMismatch { .. }
             | PublishError::EventListenersBroken(_)
-            | PublishError::AppLimit { .. } => StatusCode::CONFLICT,
+            | PublishError::AppLimit { .. }
+            | PublishError::CatalogInstall { .. } => StatusCode::CONFLICT,
             PublishError::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
             PublishError::InvalidBuildId(_)
             | PublishError::InvalidSlug(_)
@@ -569,6 +577,7 @@ impl PublishError {
     pub fn code(&self) -> Option<&'static str> {
         match self {
             PublishError::SandboxTokenRefused => Some("sandbox_token_refused"),
+            PublishError::CatalogInstall { .. } => Some(CATALOG_INSTALL_CODE),
             PublishError::AgentDraft(refused) => Some(refused.code()),
             // The first blocker's code, as a refused `oxyc promote` answers.
             PublishError::ProductionBlocked(blockers) => blockers.first().map(|b| b.code),
@@ -581,6 +590,9 @@ impl PublishError {
         }
     }
 }
+
+/// The code of [`PublishError::CatalogInstall`].
+pub const CATALOG_INSTALL_CODE: &str = "catalog_install";
 
 /// Decompression ceilings. The request body is capped at 64 MiB **compressed**
 /// (`router/global.rs`), but gzip ratios turn that into tens of GB decompressed,

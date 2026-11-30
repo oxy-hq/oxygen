@@ -400,8 +400,13 @@ pub(crate) async fn launcher_apps(
 
     // One read of every card's environments: production's build pins the icon
     // and art URLs, and both builds resolve the manifests.
-    let environments =
-        crate::custom_apps_env_resolve::load_environment_builds_batch(db, &rows).await?;
+    // An install's are its catalog app's builds, so its art is pinned too.
+    let environments = oxy_custom_apps::catalog::with_installs_serving(
+        db,
+        &rows,
+        crate::custom_apps_env_resolve::load_environment_builds_batch(db, &rows).await?,
+    )
+    .await?;
     let manifests =
         crate::custom_apps_manifest::resolve_manifests_batch(db, &rows, &environments).await;
     let mut out = Vec::with_capacity(rows.len());

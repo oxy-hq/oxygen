@@ -56,7 +56,7 @@ async fn evaluate_reports_the_whole_ladder_in_order_on_a_bail_out() {
         environment: super::AppEnvironment::Production,
         build_id: None,
     };
-    let (build, checks) = evaluate(&app, &production).await;
+    let (build, checks) = evaluate(&app, &production, app.id).await;
 
     assert!(build.is_none());
     assert!(

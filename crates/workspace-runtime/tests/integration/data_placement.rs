@@ -305,6 +305,13 @@ const TABLES: &[(&str, Placement)] = &[
     ("camera_rollout_plans", Control("edge canary rollouts")),
     ("cameras", Control("camera fleet inventory")),
     (
+        "catalog_apps",
+        Control(
+            "which apps their publisher offers for other orgs to install: an app id, who \
+             listed it and when, read before the install is served",
+        ),
+    ),
+    (
         "chat_channel_members",
         Backlog {
             holds: "chat channel membership",

@@ -405,7 +405,7 @@ impl ServeContext {
         }
         let runtime = AppRuntimeConfig::from_app(
             &request.app,
-            request.environments.production,
+            request.serving.environments.production,
             &request.org.slug,
             &environment,
         );
@@ -465,7 +465,7 @@ impl ServeContext {
                     &self.request.db,
                     app,
                     &self.environment,
-                    &self.request.environments,
+                    &self.request.serving.environments,
                 )
                 .await
             }
@@ -503,17 +503,26 @@ impl ServeContext {
         let app = &self.request.app;
         let span = tracing::Span::current();
         span.record("app_id", tracing::field::display(app.id));
-        span.record("source", "s3");
+        span.record(
+            "source",
+            if oxy_custom_apps::source::is_catalog_install(app) {
+                oxy_custom_apps::source::CATALOG_SOURCE_TYPE
+            } else {
+                "s3"
+            },
+        );
         let dispatch_span = tracing::info_span!(
             target: "custom_apps_serve",
             "custom_app_dispatch"
         );
         async {
+            // A catalog install serves its catalog app's builds
+            // (`oxy_custom_apps::catalog`); every other app, its own.
             let (build_pk, label) = build_to_serve(
                 &self.request.db,
                 app,
                 &self.environment,
-                &self.request.environments,
+                &self.request.serving.environments,
             )
             .await;
             match build_pk {
@@ -550,9 +559,11 @@ impl ServeContext {
         // `?v=` enters the cache decision here. The query never reaches
         // `rest` (a path capture), so it is read off the URI and compared
         // downstream against the build row actually loaded for this request.
+        // The build's objects are stored under the app that published it: the
+        // catalog app, for an install.
         serve_from_s3_build(
             &self.request.db,
-            self.request.app.id,
+            self.request.serving.app_id,
             build_pk,
             &self.rest,
             requested_build_version(self.uri.query()),

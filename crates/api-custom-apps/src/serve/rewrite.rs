@@ -32,6 +32,24 @@ pub(super) fn rewrite_bundle_base_path(
     expected_prefix: &str,
     app_id: Uuid,
 ) -> Vec<u8> {
+    rewrite_base_path(bytes, expected_prefix, app_id, true)
+}
+
+/// The rewrite for a document of `app_id`'s build served by the row
+/// `served_app_id`. They differ only for a catalog install, which serves its
+/// catalog app's build under its own base by design
+/// (`oxy_custom_apps::catalog`): there the rewrite is the steady state, not a
+/// rescue, so it is not logged.
+pub(super) fn rewrite_served_base_path(
+    bytes: &[u8],
+    expected_prefix: &str,
+    served_app_id: Uuid,
+    app_id: Uuid,
+) -> Vec<u8> {
+    rewrite_base_path(bytes, expected_prefix, app_id, served_app_id == app_id)
+}
+
+fn rewrite_base_path(bytes: &[u8], expected_prefix: &str, app_id: Uuid, warn: bool) -> Vec<u8> {
     let Ok(html) = std::str::from_utf8(bytes) else {
         // Binary content claiming to be HTML — leave it alone.
         return bytes.to_vec();
@@ -45,6 +63,9 @@ pub(super) fn rewrite_bundle_base_path(
     if let Some(baked) = first_custom_apps_prefix(html) {
         if baked == expected_prefix {
             return bytes.to_vec();
+        }
+        if !warn {
+            return html.replace(&baked, expected_prefix).into_bytes();
         }
         tracing::warn!(
             app_id = %app_id,
@@ -68,6 +89,9 @@ pub(super) fn rewrite_bundle_base_path(
     // `/customer-apps/`). Catches Vite, Astro, Rsbuild, Next-export
     // default output.
     let rewritten = prefix_bare_absolute_paths(html, expected_prefix);
+    if rewritten.len() != html.len() && !warn {
+        return rewritten.into_bytes();
+    }
     if rewritten.len() != html.len() {
         tracing::warn!(
             app_id = %app_id,
@@ -461,6 +485,22 @@ mod tests {
         let out = rewrite_bundle_base_path(html, "/customer-apps/acme/x/", Uuid::nil());
         let s = std::str::from_utf8(&out).unwrap();
         assert!(s.contains("src=\"/customer-apps/acme/x/assets/main-XYZ.js\""));
+    }
+
+    /// A catalog app's build carries its publisher's base; every install
+    /// serves it under its own, and gets the same bytes the rescue would give.
+    #[test]
+    fn a_shared_build_is_rewritten_to_the_install_base() {
+        let html = br#"<html><head><script src="/customer-apps/oxy/hr/assets/main-XYZ.js"></script></head></html>"#;
+        let out =
+            rewrite_served_base_path(html, "/customer-apps/acme/hr/", Uuid::new_v4(), Uuid::nil());
+        assert_eq!(
+            out,
+            rewrite_bundle_base_path(html, "/customer-apps/acme/hr/", Uuid::nil())
+        );
+        let s = std::str::from_utf8(&out).unwrap();
+        assert!(s.contains("src=\"/customer-apps/acme/hr/assets/main-XYZ.js\""));
+        assert!(!s.contains("/customer-apps/oxy/hr/"));
     }
 
     #[test]
