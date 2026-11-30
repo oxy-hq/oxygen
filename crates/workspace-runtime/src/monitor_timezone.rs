@@ -21,7 +21,7 @@
 //! name such as `America/LosAngeles` must never reach the warehouse, where it
 //! would fail every query instead of bucketing in UTC.
 
-use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy_config::workspace_source::CompiledDefinitions;
 use serde::Deserialize;
 
 /// Only the key this reader owns. No `deny_unknown_fields`: that is the
@@ -71,10 +71,8 @@ pub fn monitor_timezone_of<E: std::fmt::Debug>(
 }
 
 /// The workspace's declared timezone, read through the compile boundary.
-pub async fn monitor_timezone<S: oxy::config::DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
-) -> Option<String> {
-    monitor_timezone_of(&workspace_manager.config_manager.monitor_config().await)
+pub async fn monitor_timezone(workspace_manager: &dyn CompiledDefinitions) -> Option<String> {
+    monitor_timezone_of(&workspace_manager.monitor_config().await)
 }
 
 #[cfg(test)]

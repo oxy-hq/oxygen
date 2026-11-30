@@ -11674,6 +11674,7 @@ dependencies = [
  "oxy-cameras",
  "oxy-compile",
  "oxy-compile-runtime",
+ "oxy-config",
  "oxy-feature-flags",
  "oxy-git",
  "oxy-host-dispatch",

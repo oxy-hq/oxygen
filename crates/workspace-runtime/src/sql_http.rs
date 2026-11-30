@@ -14,8 +14,7 @@
 
 use axum::extract;
 use axum::http::StatusCode;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
+use oxy_config::workspace_source::WorkspaceSource;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -31,16 +30,13 @@ use super::sql_exec::{
 /// /{workspace_id}/sql/query` do, and answer as they answer: the rows, or the
 /// status and structured body [`agentic_error_response`] shapes the failure
 /// into. The handlers are this call plus their extractors.
-pub async fn execute_sql_response<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn execute_sql_response(
+    workspace_manager: &dyn WorkspaceSource,
     user_id: Uuid,
     role: WorkspaceRole,
     payload: &SQLParams,
     ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
-) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {
     run_via_agentic_connector(workspace_manager, user_id, role, payload, ceiling)
         .await
         .map(extract::Json)

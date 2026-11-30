@@ -34,7 +34,7 @@ use uuid::Uuid;
 use super::builder::WorkspaceBuilder;
 use super::manager::WorkspaceManager;
 use crate::adapters::secrets::SecretsManager;
-use crate::config::{ConfigManager, DiskSlot, ReadOnly, ResolveWorkspaceFile, WorkingCopy, scan};
+use crate::config::{DiskSlot, ReadOnly, WorkingCopy, scan};
 use crate::service::secret_manager::SecretManagerService;
 
 impl<S: Send + Sync> WorkspaceIdentity for WorkspaceManager<S> {
@@ -138,14 +138,11 @@ impl<S: DiskSlot + Send + Sync> WorkspaceScan for WorkspaceManager<S> {
 /// The probes, for each capability. `working_copy_root`, `can_read_disk`,
 /// `semantics_scan_dir` and `results_dir` are the generic
 /// `impl<S: DiskSlot> ConfigManager<S>` reads, the same on both;
-/// `try_resolve_file` is that capability's `ResolveWorkspaceFile`, which for
+/// `try_resolve_file` is that capability's `ResolveWorkspaceFile` (through
+/// `DiskSlot::try_resolve_file_in`, so any `S: DiskSlot` qualifies), which for
 /// `ReadOnly` only reads a file when this node's root is a directory.
 #[async_trait]
-impl<S> DiskProbe for WorkspaceManager<S>
-where
-    S: DiskSlot + Send + Sync,
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+impl<S: DiskSlot> DiskProbe for WorkspaceManager<S> {
     fn working_copy_root(&self) -> Option<&Path> {
         self.config_manager.working_copy().map(|wc| wc.root())
     }
@@ -163,7 +160,7 @@ where
     }
 
     async fn try_resolve_file(&self, file_ref: &str) -> Result<String, OxyError> {
-        self.config_manager.try_resolve_file(file_ref).await
+        S::try_resolve_file_in(&self.config_manager, file_ref).await
     }
 }
 

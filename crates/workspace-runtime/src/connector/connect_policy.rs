@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 
 use super::build_connector_for_db;
@@ -32,16 +31,13 @@ impl ConnectPolicy {
 
     /// [`build_connector_for_db`] under this policy's ceiling. The caller
     /// still applies the hold (`write_hold::hold_if`), as it did before.
-    pub async fn build_connector_for_db<S: DiskSlot>(
+    pub async fn build_connector_for_db(
         &self,
-        workspace_manager: &WorkspaceManager<S>,
+        workspace_manager: &dyn WorkspaceSource,
         db_name: &str,
         subject: Option<uuid::Uuid>,
         role: Option<WorkspaceRole>,
-    ) -> Result<Arc<dyn DatabaseConnector>, OxyError>
-    where
-        ConfigManager<S>: ResolveWorkspaceFile,
-    {
+    ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
         build_connector_for_db(workspace_manager, db_name, subject, role, self.ceiling).await
     }
 }

@@ -6,9 +6,8 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy::config::model::DatabaseType;
+use oxy_config::workspace_source::WorkspaceSource;
 
 use super::{CredentialUse, build_airhouse_connector};
 use crate::airhouse_pool::ceiling::PoolCeiling;
@@ -25,15 +24,12 @@ use crate::airhouse_pool::ceiling::PoolCeiling;
 /// to `project_ctx` inside the crate by `unheld_callers_guard`.
 pub(crate) async fn resolve_pre_built_airhouse(
     db_name: &str,
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace_manager: &dyn WorkspaceSource,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
     ceiling: PoolCeiling,
 ) -> Option<Arc<dyn DatabaseConnector>> {
-    let db = workspace_manager
-        .config_manager
-        .resolve_database(db_name)
-        .ok()?;
+    let db = workspace_manager.resolve_database(db_name).ok()?;
     if !matches!(
         db.database_type,
         DatabaseType::Airhouse(_) | DatabaseType::AirhouseManaged(_)

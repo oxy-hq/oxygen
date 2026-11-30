@@ -7,9 +7,8 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy::config::model::DatabaseType;
+use oxy_config::workspace_source::WorkspaceSource;
 
 use super::{CredentialUse, build_airhouse_connector};
 
@@ -20,15 +19,12 @@ use super::{CredentialUse, build_airhouse_connector};
 /// the credential is a Reader for the workspace whoever asks.
 pub(crate) async fn resolve_read_only_airhouse(
     db_name: &str,
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace_manager: &dyn WorkspaceSource,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
     ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
 ) -> Option<Arc<dyn DatabaseConnector>> {
-    let db = workspace_manager
-        .config_manager
-        .resolve_database(db_name)
-        .ok()?;
+    let db = workspace_manager.resolve_database(db_name).ok()?;
     if !matches!(db.database_type, DatabaseType::AirhouseManaged(_)) {
         return None;
     }

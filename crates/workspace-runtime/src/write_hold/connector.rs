@@ -69,7 +69,7 @@ impl Session {
 
     /// The session for `database` in `config`; [`Session::ReadOnly`] when it
     /// does not resolve (a non-Postgres connector ignores it).
-    pub fn of<S>(config: &oxy::config::ConfigManager<S>, database: &str) -> Self {
+    pub fn of(config: &dyn oxy_config::workspace_source::WorkspaceConfig, database: &str) -> Self {
         config
             .resolve_database(database)
             .map(|db| Self::for_type(&db.database_type))

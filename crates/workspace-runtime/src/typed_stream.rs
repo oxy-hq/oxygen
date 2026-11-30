@@ -22,8 +22,7 @@ use arrow::array::{
 };
 use arrow::datatypes::{DataType, Field, Schema, TimeUnit};
 use futures::StreamExt;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::DiskSlot;
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 use parquet::arrow::ArrowWriter;
 use parquet::basic::Compression;
@@ -63,9 +62,19 @@ const BATCH_SIZE: usize = 10_000;
 /// attempting to read a Parquet file — DuckDB WASM rejects schema-less files.
 pub const EMPTY_RESULT_SENTINEL: &str = "__empty__";
 
-pub async fn typed_stream_to_parquet<S: DiskSlot>(
+/// Mirror one result parquet to S3 (best-effort; a no-op without a bucket).
+/// Out of [`typed_stream_to_parquet`] in depth G5a, unchanged.
+async fn mirror_result(results_dir: &std::path::Path, file_name: &str, workspace_id: uuid::Uuid) {
+    let mirror_path = results_dir.join(file_name);
+    if let Ok(bytes) = tokio::fs::read(&mirror_path).await {
+        let key = crate::runtime_artifact::result_key(workspace_id, file_name);
+        crate::runtime_artifact::mirror(&key, bytes, "application/vnd.apache.parquet").await;
+    }
+}
+
+pub async fn typed_stream_to_parquet(
     stream: TypedRowStream,
-    workspace_manager: &WorkspaceManager<S>,
+    workspace_manager: &dyn WorkspaceSource,
 ) -> Result<(String, usize, bool), OxyError> {
     let TypedRowStream {
         columns,
@@ -88,7 +97,7 @@ pub async fn typed_stream_to_parquet<S: DiskSlot>(
     // artifact mirrored to S3 and read back through that mirror, so it must be
     // writable on a replica too. The `WorkingCopy` accessor routes through the storage
     // layer and is unreachable without a working copy.
-    let results_dir = workspace_manager.config_manager.results_dir();
+    let results_dir = workspace_manager.results_dir();
     tokio::fs::create_dir_all(&results_dir)
         .await
         .map_err(|e| OxyError::IOError(format!("mkdir results dir: {e}")))?;
@@ -172,11 +181,7 @@ pub async fn typed_stream_to_parquet<S: DiskSlot>(
     // Mirror to S3 so any serve replica can serve this via
     // GET /{ws}/results/files/{id} on the round-robin fleet (best-effort;
     // no-op without a bucket). See crate::runtime_artifact.
-    let mirror_path = results_dir.join(&file_name);
-    if let Ok(bytes) = tokio::fs::read(&mirror_path).await {
-        let key = crate::runtime_artifact::result_key(workspace_manager.workspace_id, &file_name);
-        crate::runtime_artifact::mirror(&key, bytes, "application/vnd.apache.parquet").await;
-    }
+    mirror_result(&results_dir, &file_name, workspace_manager.workspace_id()).await;
 
     // Read the producer truncation flag now that the row stream is fully
     // drained: streaming connectors only set it once they hit the cap mid-drain.

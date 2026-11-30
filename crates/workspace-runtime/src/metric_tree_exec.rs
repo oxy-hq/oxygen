@@ -24,6 +24,7 @@ use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use entity::workspace_members::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
+use oxy_config::workspace_source::{WorkspaceConfig, WorkspaceSource};
 
 use crate::metric_tree_runner::{OxyMetricTreeRunner, RunnerPreagg, build_query_executor};
 use crate::preagg_context::RollupFreshness;
@@ -89,8 +90,8 @@ impl IntoResponse for MetricTreeError {
 /// Resolve the scan root for this request: compile boundary first, working copy
 /// second — the same resolution `execute_semantic_query` performs.
 ///
-pub async fn resolve_scan<S: oxy::config::DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn resolve_scan(
+    workspace_manager: &dyn WorkspaceSource,
     compile: &oxy_compile::CompileHost,
 ) -> Result<QueryScanSource, MetricTreeError> {
     resolve_query_scan_source(workspace_manager, compile)
@@ -106,8 +107,8 @@ pub fn load_layer_at(
 }
 
 /// The airlayer database configs for the workspace.
-pub fn workspace_databases<S: oxy::config::DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub fn workspace_databases(
+    workspace_manager: &dyn WorkspaceConfig,
 ) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
     OxyMetricTreeRunner::list_databases_sync(workspace_manager)
 }

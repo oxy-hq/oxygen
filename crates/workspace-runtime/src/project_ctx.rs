@@ -16,12 +16,14 @@ use oxy::adapters::header_value::HeaderValueExt;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::WorkingCopy;
 use oxy::config::model::Model;
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 
 // The three big trait impls live in sibling child modules; as `impl` blocks
 // they need no re-export — the trait impls are visible wherever the trait and
 // `OxyProjectContext` are in scope.
 mod agent_lookup;
+mod api_key;
 mod compile_cooldown;
 mod context_documents;
 mod context_root;
@@ -631,17 +633,17 @@ mod tests {
 async fn resolve_model_impl(
     model_ref: Option<&str>,
     has_explicit_model: bool,
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace_manager: &dyn WorkspaceSource,
 ) -> Option<ResolvedModelInfo> {
     let name = if let Some(ref_name) = model_ref {
         ref_name
     } else if !has_explicit_model {
-        workspace_manager.config_manager.default_model()?
+        workspace_manager.default_model()?
     } else {
         return None;
     };
 
-    match workspace_manager.config_manager.resolve_model(name) {
+    match workspace_manager.resolve_model(name) {
         Ok(model) => {
             let model_name = model.model_name().to_string();
             let key_var = model.key_var().map(|s| s.to_string());
@@ -703,19 +705,12 @@ async fn resolve_model_impl(
 
             // Resolve api_key via secrets_manager first, env fallback. Ollama
             // carries its key inline via the config — honor that.
-            let api_key = if let Some(inline) = extra_api_key {
-                Some(inline)
-            } else if let Some(kv) = key_var.as_deref() {
-                workspace_manager
-                    .secrets_manager
-                    .resolve_secret(kv)
-                    .await
-                    .ok()
-                    .flatten()
-                    .or_else(|| env_fallback(&workspace_manager.secrets_manager, kv))
-            } else {
-                None
-            };
+            let api_key = api_key::resolve_api_key(
+                workspace_manager.secrets(),
+                extra_api_key,
+                key_var.as_deref(),
+            )
+            .await;
 
             // Custom headers, resolved here rather than in the agentic crate:
             // a `{ env_var: … }` entry needs the secret store, which lives on
@@ -725,7 +720,7 @@ async fn resolve_model_impl(
                 Some(map) if !map.is_empty() => {
                     let mut resolved = HashMap::with_capacity(map.len());
                     for (header_name, value) in map {
-                        match value.resolve(&workspace_manager.secrets_manager).await {
+                        match value.resolve(workspace_manager.secrets()).await {
                             Ok(v) => {
                                 resolved.insert(header_name.clone(), v);
                             }

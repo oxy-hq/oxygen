@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use agentic_connector::{ConnectorError, DatabaseConnector, is_wrappable_select};
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::{session_filters::SessionFilters, workspace::manager::WorkspaceManager};
+use oxy::adapters::session_filters::SessionFilters;
 use oxy::config::model::ConnectionOverrides;
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -157,16 +157,13 @@ fn cap_ide_result_rows(sql: &str) -> (String, bool) {
 /// according to the requested `result_format`. Every `DatabaseType` in
 /// `oxy::config::model` has a landing spot in `OxyProjectContext`, so this
 /// is now the single path for every Dev Portal query.
-pub async fn run_via_agentic_connector<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn run_via_agentic_connector(
+    workspace_manager: &dyn WorkspaceSource,
     user_id: Uuid,
     role: WorkspaceRole,
     payload: &SQLParams,
     ceiling: PoolCeiling,
-) -> Result<SemanticQueryResponse, SqlExecuteError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+) -> Result<SemanticQueryResponse, SqlExecuteError> {
     let connector = crate::connector::build_connector_for_db(
         workspace_manager,
         &payload.database,
@@ -276,16 +273,13 @@ pub async fn run_with_connector(
 /// On either capability: what `OxyProjectContext::build_connector_for` does
 /// with a subject and a role, without needing a `WorkingCopy` manager to
 /// build the context from — same builder, same preview hold.
-pub async fn build_connector<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn build_connector(
+    workspace_manager: &dyn WorkspaceSource,
     user_id: Uuid,
     role: WorkspaceRole,
     database: &str,
     ceiling: PoolCeiling,
-) -> Result<Arc<dyn DatabaseConnector>, OxyError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     crate::connector::build_connector_for_db(
         workspace_manager,
         database,

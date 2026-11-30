@@ -19,8 +19,8 @@
 //! self-heal and the reconcile check; wired by `oxy-server`, depth E3).
 
 use axum::{extract, http::StatusCode};
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::scan::{self, ScanDir};
+use oxy::config::scan::ScanDir;
+use oxy_config::workspace_source::{WorkspaceIdentity, WorkspaceSource};
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -58,10 +58,7 @@ impl QueryScanSource {
     }
 
     /// The revision this scan actually READ, or `None` for the working copy.
-    pub fn source_revision<S: oxy::config::DiskSlot>(
-        &self,
-        workspace_manager: &WorkspaceManager<S>,
-    ) -> Option<Uuid> {
+    pub fn source_revision(&self, workspace_manager: &dyn WorkspaceIdentity) -> Option<Uuid> {
         scan_source_revision(&Some(self.scan.clone()), workspace_manager)
     }
 }
@@ -77,12 +74,12 @@ impl QueryScanSource {
 /// they return different shapes: `resolve_query_scan_source` wraps its guard in
 /// [`QueryScanSource`], `oxy-api-semantic`'s `semantic::resolve_semantic_source` hands the
 /// `Option<ScanDir>` back bare. One rule, one place.
-pub fn scan_source_revision<S: oxy::config::DiskSlot>(
+pub fn scan_source_revision(
     guard: &Option<ScanDir>,
-    workspace_manager: &WorkspaceManager<S>,
+    workspace_manager: &dyn WorkspaceIdentity,
 ) -> Option<Uuid> {
     match guard {
-        Some(scan) if scan.is_compiled() => workspace_manager.config_manager.revision_id(),
+        Some(scan) if scan.is_compiled() => workspace_manager.revision_id(),
         _ => None,
     }
 }
@@ -141,14 +138,14 @@ impl ScanUnavailable {
 /// `None` for a non-default branch on a node that HAS a working copy. The IDE
 /// previewing uncommitted edits on a feature branch therefore still reads the
 /// FS, exactly as before.
-pub async fn resolve_query_scan_source<S: oxy::config::DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn resolve_query_scan_source(
+    workspace_manager: &dyn WorkspaceSource,
     compile: &oxy_compile::CompileHost,
 ) -> Result<QueryScanSource, ScanUnavailable> {
-    let workspace_id = workspace_manager.workspace_id;
+    let workspace_id = workspace_manager.workspace_id();
     // `scan_dir` covers both arms — the working copy's own path, or the compiled
     // rows written out — so it only fails when neither is available.
-    match scan::scan_dir(&workspace_manager.config_manager).await {
+    match workspace_manager.scan_dir().await {
         Ok(scan) => return Ok(QueryScanSource { scan }),
         Err(e) => tracing::warn!(
             workspace_id = %workspace_id,
@@ -173,7 +170,7 @@ pub async fn resolve_query_scan_source<S: oxy::config::DiskSlot>(
     // "Topic not found. Available: []" this guard exists to prevent — and the
     // `ScanUnavailable` arm below, the one that enqueues the compile, could
     // never run.
-    let Ok(scan_path) = workspace_manager.config_manager.semantics_scan_dir() else {
+    let Ok(scan_path) = workspace_manager.semantics_scan_dir() else {
         if let Ok(db) = oxy_platform::db::establish_connection().await {
             compile.request_lazy_compile(&db, workspace_id).await;
         }
@@ -202,12 +199,12 @@ pub async fn resolve_query_scan_source<S: oxy::config::DiskSlot>(
 /// next pass succeeds without operator action. A workspace with no promoted
 /// config has no health schedule row at all, so in practice this is the manual
 /// `POST /workspace-health/{id}/eval` and the mid-deploy window.
-pub async fn resolve_compiled_scan_source<S: oxy::config::DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn resolve_compiled_scan_source(
+    workspace_manager: &dyn WorkspaceSource,
     compile: &oxy_compile::CompileHost,
 ) -> Result<QueryScanSource, ScanUnavailable> {
-    let workspace_id = workspace_manager.workspace_id;
-    match oxy::config::scan::compiled_scan_dir(&workspace_manager.config_manager).await {
+    let workspace_id = workspace_manager.workspace_id();
+    match workspace_manager.compiled_scan_dir().await {
         Ok(scan) => Ok(QueryScanSource { scan }),
         Err(e) => {
             tracing::warn!(

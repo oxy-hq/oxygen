@@ -3,7 +3,7 @@
 //! `connector.rs`, which kept the callers.
 
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy_config::workspace_source::WorkspaceIdentity;
 use oxy_shared::errors::OxyError;
 
 use super::AirhouseWireParams;
@@ -48,13 +48,13 @@ pub enum CredentialUse {
 /// say.** It is not a detail of this function: it follows from what the caller
 /// does with the result, so getting it wrong writes a false audit row. See
 /// [`CredentialUse`].
-pub(super) async fn mint_airhouse_managed_creds<S>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(super) async fn mint_airhouse_managed_creds(
+    workspace_manager: &dyn WorkspaceIdentity,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
     sharing: CredentialUse,
 ) -> Result<AirhouseWireParams, OxyError> {
-    let workspace_id = workspace_manager.workspace_id;
+    let workspace_id = workspace_manager.workspace_id();
     let endpoint = airhouse::wire_endpoint().ok_or_else(|| {
         OxyError::ConfigurationError(
             "airhouse_managed: AIRHOUSE_WIRE_HOST is not configured; the airhouse \

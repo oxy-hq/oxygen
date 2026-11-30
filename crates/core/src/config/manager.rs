@@ -57,11 +57,34 @@ mod sealed {
 /// (depth G4c).
 pub trait DiskSlot: sealed::Sealed + std::fmt::Debug + Clone + Send + Sync {
     fn as_working_copy(&self) -> Option<&WorkingCopy>;
+
+    /// This slot's [`ResolveWorkspaceFile::try_resolve_file`], reachable from a
+    /// generic `S: DiskSlot` (depth G5a), so a `WorkspaceManager<S>` is a
+    /// `DiskProbe` without its caller proving `ConfigManager<S>:
+    /// ResolveWorkspaceFile`. Each impl is that capability's own
+    /// `ResolveWorkspaceFile`, unchanged.
+    fn try_resolve_file_in<'a>(
+        manager: &'a ConfigManager<Self>,
+        file_ref: &'a str,
+    ) -> SlotFileFuture<'a>
+    where
+        Self: Sized;
 }
+
+/// What [`DiskSlot::try_resolve_file_in`] returns.
+pub type SlotFileFuture<'a> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, OxyError>> + Send + 'a>>;
 
 impl DiskSlot for WorkingCopy {
     fn as_working_copy(&self) -> Option<&WorkingCopy> {
         Some(self)
+    }
+
+    fn try_resolve_file_in<'a>(
+        manager: &'a ConfigManager<Self>,
+        file_ref: &'a str,
+    ) -> SlotFileFuture<'a> {
+        Box::pin(ResolveWorkspaceFile::try_resolve_file(manager, file_ref))
     }
 }
 
@@ -81,6 +104,13 @@ impl ReadOnly {
 impl DiskSlot for ReadOnly {
     fn as_working_copy(&self) -> Option<&WorkingCopy> {
         self.0.as_ref()
+    }
+
+    fn try_resolve_file_in<'a>(
+        manager: &'a ConfigManager<Self>,
+        file_ref: &'a str,
+    ) -> SlotFileFuture<'a> {
+        Box::pin(ResolveWorkspaceFile::try_resolve_file(manager, file_ref))
     }
 }
 

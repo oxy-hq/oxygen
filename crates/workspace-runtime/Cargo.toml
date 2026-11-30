@@ -41,6 +41,8 @@ agentic-semantic = { workspace = true }
 entity = { workspace = true }
 # `WorkspaceManager`, `DiskSlot` and `DatabaseType`.
 oxy = { workspace = true }
+# The workspace ports wr's consumers take (depth G5a).
+oxy-config = { workspace = true }
 # The platform DB pool (`oxy_platform::db`), named at its home since depth G0a
 # rather than through `oxy::database::client`'s re-export. The tests also hand
 # the broker and provisioner the production platform port

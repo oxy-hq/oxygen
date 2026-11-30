@@ -1,25 +1,26 @@
 //! Resolve a `{ env_var: … }` header reference into a literal value.
 //!
 //! Small extension trait over [`HeaderValue`]: a `Direct` value passes through,
-//! an `EnvVar` is looked up in the workspace secret store. Used by the agentic
+//! an `EnvVar` is looked up in the workspace secret store (the read port,
+//! `SecretResolver`, since depth G5a). Used by the agentic
 //! wiring to resolve a model's `headers:` block. (Previously lived in the
 //! now-removed `adapters::openai`, alongside the OpenAI client factory that
 //! moved to the agentic LLM stack.)
 
-use crate::adapters::secrets::SecretsManager;
 use crate::config::model::HeaderValue;
 use oxy_shared::errors::OxyError;
+use oxy_shared::secret_resolver::SecretResolver;
 
 /// Extension trait for resolving secrets in a [`HeaderValue`].
 pub trait HeaderValueExt {
     fn resolve(
         &self,
-        secrets_manager: &SecretsManager,
+        secrets_manager: &dyn SecretResolver,
     ) -> impl std::future::Future<Output = Result<String, OxyError>> + std::marker::Send;
 }
 
 impl HeaderValueExt for HeaderValue {
-    async fn resolve(&self, secrets_manager: &SecretsManager) -> Result<String, OxyError> {
+    async fn resolve(&self, secrets_manager: &dyn SecretResolver) -> Result<String, OxyError> {
         match self {
             HeaderValue::Direct(value) => Ok(value.clone()),
             HeaderValue::EnvVar { env_var } => {

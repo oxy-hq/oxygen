@@ -38,6 +38,7 @@ use crate::write_hold::hold_if;
 use oxy::config::{ReadOnly, ScanDir, WorkingCopy};
 use oxy_airlayer_compat::metric_tree_runner::OPPORTUNITY_MIN_SUPPORT;
 use oxy_airlayer_compat::metric_tree_series::{build_time_series_query_request, trim_to_window};
+use oxy_config::workspace_source::WorkspaceConfig;
 
 /// Adapter that exposes Oxy's semantic-model + connector pool as a
 /// [`MetricTreeRunner`].
@@ -289,11 +290,8 @@ impl OxyMetricTreeRunner {
 
     /// List configured databases as airlayer `DatabaseConfig`s. The
     /// `DatasourceDialectMap` is built from these by the caller.
-    pub fn list_databases_sync<S: oxy::config::DiskSlot>(
-        workspace_manager: &WorkspaceManager<S>,
-    ) -> Vec<DatabaseConfig> {
+    pub fn list_databases_sync(workspace_manager: &dyn WorkspaceConfig) -> Vec<DatabaseConfig> {
         workspace_manager
-            .config_manager
             .list_databases()
             .iter()
             .map(|db| DatabaseConfig {

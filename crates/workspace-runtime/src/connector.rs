@@ -17,10 +17,8 @@ use agentic_connector::{
     SnowflakeAuth, SnowflakeConfig,
 };
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy::config::model::{BigQueryKey, DatabaseType, DuckDBOptions, SnowflakeAuthType};
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 
 use crate::airhouse_pool::ceiling::PoolCeiling;
@@ -50,20 +48,16 @@ pub(crate) use pre_built::resolve_pre_built_airhouse;
 ///
 /// `ceiling` is the process's Airhouse connection budget (depth E10), drawn on
 /// when the database is Airhouse.
-pub async fn build_connector_for_db<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn build_connector_for_db(
+    workspace_manager: &dyn WorkspaceSource,
     db_name: &str,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
     ceiling: PoolCeiling,
-) -> Result<Arc<dyn DatabaseConnector>, OxyError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let conn = build_unheld_connector(workspace_manager, db_name, subject, role, ceiling).await?;
     let held = crate::write_hold::active();
-    let session =
-        crate::write_hold::connector::Session::of(&workspace_manager.config_manager, db_name);
+    let session = crate::write_hold::connector::Session::of(workspace_manager, db_name);
     Ok(crate::write_hold::hold_if(held, conn, db_name, session))
 }
 
@@ -73,24 +67,16 @@ where
 ///
 /// [`build_connector_for_db`] without the preview hold: never handed out
 /// without asking whether the caller is a preview request.
-pub(crate) async fn build_unheld_connector<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(crate) async fn build_unheld_connector(
+    workspace_manager: &dyn WorkspaceSource,
     db_name: &str,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
     ceiling: PoolCeiling,
-) -> Result<Arc<dyn DatabaseConnector>, OxyError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
-    let db = workspace_manager
-        .config_manager
-        .resolve_database(db_name)
-        .map_err(|e| {
-            OxyError::ConfigurationError(format!(
-                "database '{db_name}' not found in config.yml: {e}"
-            ))
-        })?;
+) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
+    let db = workspace_manager.resolve_database(db_name).map_err(|e| {
+        OxyError::ConfigurationError(format!("database '{db_name}' not found in config.yml: {e}"))
+    })?;
 
     // Airhouse types live outside `agentic-connector`'s vendor-neutral
     // dispatcher; the helper builds them directly with full error
@@ -126,7 +112,6 @@ where
                 unreachable!()
             };
             let resolved = workspace_manager
-                .config_manager
                 .try_resolve_file(file_search_path)
                 .await
                 .map_err(|e| {
@@ -272,14 +257,63 @@ fn connection_port(
     })
 }
 
+/// `postgres_managed`'s connector config, from the org's `oltp_tenants` row
+/// (always the read-only analyst; see `oxy_oltp::resolver`). Out of
+/// [`try_database_to_connector_config`]'s match in depth G5a, unchanged.
+async fn postgres_managed_config(
+    db: &oxy::config::model::Database,
+    workspace_id: uuid::Uuid,
+) -> Result<Option<ConnectorConfig>, OxyError> {
+    let Ok(db_conn) = oxy_platform::db::establish_connection().await else {
+        return Ok(None);
+    };
+    match oxy_oltp::resolver::resolve_analyst_connection(&db_conn, workspace_id).await {
+        // TLS posture is carried, not dropped. The resolver computes it
+        // per provider precisely so a managed tenant cannot fall back to
+        // plaintext, and this struct was where that decision used to die
+        // — leaving `postgres_managed` at `prefer`, i.e. TLS only if the
+        // server insists.
+        //
+        // `require` alone only ENCRYPTS: the connector maps it to
+        // `verify_tls = false` (a no-op cert verifier), so an active MITM
+        // could present any certificate and harvest the analyst password
+        // and every row. When the tenant demands verification we hand the
+        // connector `verify-full` instead, which checks the chain against
+        // `webpki_roots` — Neon's public cert is covered. Local stays on
+        // `disable` (loopback, no certificate). The DSN string keeps
+        // `c.sslmode` (`require`/`disable`), the only spellings libpq's
+        // parser accepts; this stronger mode lives only on the connector.
+        Ok(c) => Ok(Some(ConnectorConfig::Postgres(PostgresConfig {
+            host: c.host,
+            port: c.port,
+            user: c.user,
+            password: c.password,
+            database: c.database,
+            sslmode: Some(if c.verify_tls {
+                "verify-full".to_string()
+            } else {
+                c.sslmode
+            }),
+        }))),
+        Err(e) => {
+            tracing::warn!(
+                db = %db.name,
+                workspace_id = %workspace_id,
+                "postgres_managed resolve failed: {e}"
+            );
+            Ok(None)
+        }
+    }
+}
+
 /// Internal: bypasses the preview write hold; only `OxyProjectContext` may call.
 /// Crate-private again since W4 moved the context down beside it, and pinned
 /// to `project_ctx` inside the crate by `unheld_callers_guard`.
 pub(crate) async fn resolve_connector_impl(
     db_name: &str,
-    workspace_manager: &WorkspaceManager<WorkingCopy>,
+    workspace_manager: &dyn WorkspaceSource,
 ) -> Option<ConnectorConfig> {
-    let db = match workspace_manager.config_manager.resolve_database(db_name) {
+    let db = match workspace_manager.resolve_database(db_name) {
         Ok(d) => d,
         Err(e) => {
             tracing::warn!(
@@ -311,13 +345,10 @@ pub(crate) async fn resolve_connector_impl(
 /// A caller that can report a failure should use
 /// [`try_database_to_connector_config`], which says WHY a database could not
 /// be translated (a `*_var` that names no secret) instead of returning `None`.
-pub async fn database_to_connector_config<S: DiskSlot>(
+pub async fn database_to_connector_config(
     db: &oxy::config::model::Database,
-    workspace_manager: &WorkspaceManager<S>,
-) -> Option<ConnectorConfig>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+    workspace_manager: &dyn WorkspaceSource,
+) -> Option<ConnectorConfig> {
     match try_database_to_connector_config(db, workspace_manager).await {
         Ok(config) => config,
         Err(e) => {
@@ -338,14 +369,11 @@ where
 /// queued-run builders and the preagg cycle all hand the manager a
 /// `SecretsManager::from_database_with_env_fallback` for the workspace — so a
 /// value that resolves on one role resolves on every role.
-pub async fn try_database_to_connector_config<S: DiskSlot>(
+pub async fn try_database_to_connector_config(
     db: &oxy::config::model::Database,
-    workspace_manager: &WorkspaceManager<S>,
-) -> Result<Option<ConnectorConfig>, OxyError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
-    let sm = &workspace_manager.secrets_manager;
+    workspace_manager: &dyn WorkspaceSource,
+) -> Result<Option<ConnectorConfig>, OxyError> {
+    let sm = workspace_manager.secrets();
     match &db.database_type {
         // Stateless fleet only (Serve/Worker): the local DuckDB data file is
         // absent here. The compile worker mirrored this local-file warehouse to
@@ -382,11 +410,7 @@ where
         }
         DatabaseType::DuckDB(duck) => match &duck.options {
             DuckDBOptions::Local { file_search_path } => {
-                let path = match workspace_manager
-                    .config_manager
-                    .try_resolve_file(file_search_path)
-                    .await
-                {
+                let path = match workspace_manager.try_resolve_file(file_search_path).await {
                     Ok(p) => std::path::PathBuf::from(p),
                     Err(e) => {
                         tracing::warn!(db = %db.name, "DuckDB: cannot resolve path: {e}");
@@ -400,11 +424,7 @@ where
                 })))
             }
             DuckDBOptions::File { path } => {
-                let resolved = match workspace_manager
-                    .config_manager
-                    .try_resolve_file(path)
-                    .await
-                {
+                let resolved = match workspace_manager.try_resolve_file(path).await {
                     Ok(p) => p,
                     Err(e) => {
                         tracing::warn!(db = %db.name, "DuckDB file: cannot resolve path: {e}");
@@ -419,7 +439,7 @@ where
             }
             DuckDBOptions::DuckLake(ducklake_config) => {
                 let attach = match ducklake_config
-                    .to_duckdb_attach_stmt(&workspace_manager.secrets_manager)
+                    .to_duckdb_attach_stmt(workspace_manager.secrets())
                     .await
                 {
                     Ok(s) => s,
@@ -469,7 +489,7 @@ where
 
         // `postgres_managed` carries no connection details in config.yml —
         // they come from the org's `oltp_tenants` row, reached through
-        // `workspace_manager.workspace_id`.
+        // `workspace_manager.workspace_id()`.
         //
         // Returning `None` here does NOT fall through to another builder, as
         // an earlier comment claimed: the caller turns `None` into
@@ -479,51 +499,7 @@ where
         //
         // Always the read-only analyst — see `oxy_oltp::resolver`.
         DatabaseType::PostgresManaged(_) => {
-            let Ok(db_conn) = oxy_platform::db::establish_connection().await else {
-                return Ok(None);
-            };
-            match oxy_oltp::resolver::resolve_analyst_connection(
-                &db_conn,
-                workspace_manager.workspace_id,
-            )
-            .await
-            {
-                // TLS posture is carried, not dropped. The resolver computes it
-                // per provider precisely so a managed tenant cannot fall back to
-                // plaintext, and this struct was where that decision used to die
-                // — leaving `postgres_managed` at `prefer`, i.e. TLS only if the
-                // server insists.
-                //
-                // `require` alone only ENCRYPTS: the connector maps it to
-                // `verify_tls = false` (a no-op cert verifier), so an active MITM
-                // could present any certificate and harvest the analyst password
-                // and every row. When the tenant demands verification we hand the
-                // connector `verify-full` instead, which checks the chain against
-                // `webpki_roots` — Neon's public cert is covered. Local stays on
-                // `disable` (loopback, no certificate). The DSN string keeps
-                // `c.sslmode` (`require`/`disable`), the only spellings libpq's
-                // parser accepts; this stronger mode lives only on the connector.
-                Ok(c) => Ok(Some(ConnectorConfig::Postgres(PostgresConfig {
-                    host: c.host,
-                    port: c.port,
-                    user: c.user,
-                    password: c.password,
-                    database: c.database,
-                    sslmode: Some(if c.verify_tls {
-                        "verify-full".to_string()
-                    } else {
-                        c.sslmode
-                    }),
-                }))),
-                Err(e) => {
-                    tracing::warn!(
-                        db = %db.name,
-                        workspace_id = %workspace_manager.workspace_id,
-                        "postgres_managed resolve failed: {e}"
-                    );
-                    Ok(None)
-                }
-            }
+            postgres_managed_config(db, workspace_manager.workspace_id()).await
         }
 
         DatabaseType::Redshift(rds) => {
@@ -628,7 +604,6 @@ where
                 BigQueryKey::Json(json) => (String::new(), Some(json)),
                 BigQueryKey::Path(key_path) => {
                     let key_path = workspace_manager
-                        .config_manager
                         .try_resolve_file(&key_path)
                         .await
                         .unwrap_or(key_path);
@@ -721,9 +696,9 @@ where
 /// (and a fresh server-side DuckLake session) per warehouse query. On a warm
 /// hit no credential is minted and no connection is opened; the closure below
 /// runs only on a miss or dead-connection rebuild.
-pub(crate) async fn build_airhouse_connector<S: DiskSlot>(
+pub(crate) async fn build_airhouse_connector(
     db: &oxy::config::model::Database,
-    workspace_manager: &WorkspaceManager<S>,
+    workspace_manager: &dyn WorkspaceSource,
     (subject, role): (Option<uuid::Uuid>, Option<WorkspaceRole>),
     credential: CredentialUse,
     ceiling: PoolCeiling,
@@ -738,10 +713,10 @@ pub(crate) async fn build_airhouse_connector<S: DiskSlot>(
     }
     let key = match read_only {
         // Its own pool: a read-only connection never serves a role's queries.
-        true => format!("mgd:{}:read-only", workspace_manager.workspace_id),
+        true => format!("mgd:{}:read-only", workspace_manager.workspace_id()),
         false => airhouse_pool_key(
             is_managed,
-            workspace_manager.workspace_id,
+            workspace_manager.workspace_id(),
             subject,
             role.as_ref(),
             &db.name,
@@ -910,9 +885,9 @@ pub struct AirhouseWireParams {
 /// `OxyProjectContext` may call. Crate-private again since W4 moved the
 /// context down beside it, and pinned to `project_ctx` inside the crate by
 /// `unheld_callers_guard`.
-pub(crate) async fn airhouse_wire_params<S>(
+pub(crate) async fn airhouse_wire_params(
     db: &oxy::config::model::Database,
-    workspace_manager: &WorkspaceManager<S>,
+    workspace_manager: &dyn WorkspaceSource,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
     sharing: CredentialUse,
@@ -922,7 +897,7 @@ pub(crate) async fn airhouse_wire_params<S>(
             // The local-airhouse defaults apply only to fields the author left
             // unset; a declared `*_var` with no secret is an error, as for every
             // other warehouse — see [`connection_field`].
-            let sm = &workspace_manager.secrets_manager;
+            let sm = workspace_manager.secrets();
             let host = connection_field(db, "host", ah.get_host(sm).await, "localhost")?;
             let port = connection_port(db, ah.get_port(sm).await, 5445)?;
             let user = connection_field(db, "user", ah.get_user(sm).await, "admin")?;
