@@ -1,6 +1,6 @@
 # agentic-pipeline
 
-High-level facade for starting and driving agentic pipelines. This is the **composition layer** — the only crate that knows about all domains. Both `agentic-http` and the CLI depend on this crate instead of importing domain crates directly.
+Starting and driving agentic pipelines. This is the **composition** (T3 since depth agentic-4 C1) — the only crate that knows about all domains, and **only `oxy-server` depends on it** (tests may dev-depend). It holds the executor dispatch, recovery, the schedule ticks, the event registry and `drivers::PipelineDrivers`, the one implementation of the driver ports in `agentic-ports`. Surfaces (`agentic-http`, the `oxy-api-*` crates) never import it: they take `AgenticDrivers` as a required argument. The layering rule: `internal-docs/backend-architecture.md`, "Dependency Direction".
 
 ## Key Types
 
@@ -119,8 +119,9 @@ dependency to this crate.
   touches `src/`. The helper is generic precisely so that `oxy-test-utils`, a
   platform crate that `oxy` and `oxy-server` also dev-depend on, needs no
   `agentic-*` dependency of its own.
-- Consumers (`http`, `app/cli`) should import `agentic-pipeline`, NOT domain crates.
-- Re-exports the domain types consumers need (the `pub use` block in `src/lib.rs`: `AnalyticsRunMeta`, `AnalyticsMigrator`, `AnalyticsMetricSink`, `SharedMetricSink`, the automation migrator), and defines `ThinkingMode`.
+- Only `oxy-server` imports `agentic-pipeline`; a surface names a driver port in `agentic-ports` (the tier check refuses a T3 → T3 edge).
+- Re-exports the domain types `oxy-server` needs (the `pub use` block in `src/lib.rs`: `AnalyticsRunMeta`, `AnalyticsMigrator`, `AnalyticsMetricSink`, `SharedMetricSink`, the automation migrator). `ThinkingMode` is `agentic-ports`'.
+- **Old-path re-exports of what moved to `agentic-ports` (depth agentic-4 A1–B1)** stay only where a crate in the workspace still names them (mostly this crate's and the surfaces' integration tests, and `oxy-server`); C1 deleted the rest or narrowed them to this crate's own imports. Name a moved item at its `agentic_ports` path in new code.
 
 ## Testing
 

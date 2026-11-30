@@ -9487,7 +9487,6 @@ dependencies = [
 name = "oxy-api-automations"
 version = "0.5.162"
 dependencies = [
- "agentic-http",
  "agentic-pipeline",
  "agentic-ports",
  "agentic-runtime",

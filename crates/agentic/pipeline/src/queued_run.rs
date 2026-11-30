@@ -42,9 +42,9 @@ pub mod memory_merge;
 mod sequence;
 mod stamp;
 
+pub(crate) use agentic_ports::queued_run::recorded_runtime;
 pub use agentic_ports::queued_run::{
-    CHAT_RUN_KIND, ChatStart, ExecutionStamp, INTERRUPTED_MESSAGE, QueuedAnalyticsRun,
-    RunExecution, Settled, admission, chat_run_spec, heartbeat, recorded_runtime,
+    CHAT_RUN_KIND, ChatStart, INTERRUPTED_MESSAGE, QueuedAnalyticsRun, chat_run_spec,
 };
 pub use sequence::{attempt, beside_the_pipeline};
 pub use stamp::AnalyticsExecutionStamp;
@@ -121,7 +121,6 @@ pub async fn check_analytics_agent(
 /// paths. They read the runtime's queue and run rows only.
 pub use agentic_ports::queued_run::{
     AutomationAdmission, ChatAdmission, QueueChatError, close_if_never_claimed, held_by_the_queue,
-    started_on_the_queue,
 };
 
 /// Queue a chat: check its agent can start ([`check_analytics_agent`]), then

@@ -321,8 +321,8 @@ def _self_test_rules() -> int:
          _edge("agentic-runtime", "agentic-analytics"), "runtime-above-core-only")
     case("airlayer outside its owner", _edge("oxy", "airlayer"),
          "airlayer-has-one-owner")
-    # The only allowed upward dependency is pipeline/http -> oxy. Without a rule
-    # for it, any other agentic crate could take `oxy` and the step stayed green.
+    # Core, runtime, infrastructure and the domains may never take `oxy`. Without
+    # a rule for it, any of them could take `oxy` and the step stayed green.
     case("core importing oxy", _edge("agentic-core", "oxy"),
          "one-upward-dependency")
     case("runtime importing oxy-project", _edge("agentic-runtime", "oxy-project"),

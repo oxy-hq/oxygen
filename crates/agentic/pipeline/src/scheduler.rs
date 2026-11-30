@@ -47,17 +47,18 @@ pub use agentic_runtime::schedules::{
 
 // The HTTP layer's CRUD and the daemons' seeds (`agentic_runtime::schedules`)
 // and the custom-app function queue (`agentic_ports::app_function_queue`),
-// since depth agentic-4 (A2). Re-exported here at their old paths.
+// since depth agentic-4 (A2). The ones a crate in the workspace still names
+// here stay re-exported at their old paths; the rest are this module's own
+// imports (C1).
 pub use agentic_ports::app_function_queue::{
-    enqueue_app_function_job, enqueue_app_function_job_in, enqueue_app_function_task,
-    enqueue_app_function_task_at,
+    enqueue_app_function_job, enqueue_app_function_job_in,
 };
 use agentic_runtime::schedules::start_health_eval_run;
 pub use agentic_runtime::schedules::{
-    cleanup_workspace_schedules, delete_schedule, delete_workspace_schedules, enqueue_health_eval,
-    enqueue_health_eval_run_now, enqueue_preagg_cycle, get_schedule, list_schedules, next_run_for,
-    record_fire_success, set_schedule_last_error, update_schedule,
+    delete_schedule, delete_workspace_schedules, enqueue_health_eval, enqueue_health_eval_run_now,
+    enqueue_preagg_cycle, get_schedule, list_schedules, update_schedule,
 };
+use agentic_runtime::schedules::{next_run_for, record_fire_success, set_schedule_last_error};
 
 /// Max `health_eval` rows a single [`tick_health_schedules`] pass will fire.
 /// Bounds the enqueue burst after a long outage: when every workspace's
@@ -820,9 +821,10 @@ async fn fire_schedule(
 //     so date-aware downstream logic can use the intended fire time
 //     rather than `now()`.
 
-/// A schedule backfill's request and result: `agentic-ports`' since depth
-/// agentic-4 (B1), re-exported at their old paths.
-pub use agentic_ports::schedule_fire::{BackfillRequest, BackfillResult};
+// A schedule backfill's request and result: `agentic-ports`' since depth
+// agentic-4 (B1). The request stays re-exported at its old path.
+pub use agentic_ports::schedule_fire::BackfillRequest;
+use agentic_ports::schedule_fire::BackfillResult;
 
 /// Maximum number of slots a single backfill request may seed. Bounds the
 /// blast radius — if an operator requested a year of a 1-minute cron we'd

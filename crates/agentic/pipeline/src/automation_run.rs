@@ -39,15 +39,13 @@ use crate::platform::PlatformContext;
 /// path; the validator is used by `agentic_ports::automation_request`.
 pub use agentic_runtime::automation_run::AutomationRunError;
 
-/// The request, its validation and its caps: `agentic-ports`' since depth
-/// agentic-4 (A2), re-exported here at their old path.
-pub use agentic_ports::automation_request::{
-    MAX_INVALIDATE_ITERATION_ENTRIES, MAX_INVALIDATE_STEPS, StartAutomationRequest,
-};
+/// The request: `agentic-ports`' since depth agentic-4 (A2), re-exported here
+/// at its old path.
+pub use agentic_ports::automation_request::StartAutomationRequest;
 
-/// A run's snapshot and its history row: `agentic-ports`' since depth
-/// agentic-4 (B1), re-exported at their old paths.
-pub use agentic_ports::automation_runs::{AutomationRunSnapshot, AutomationRunSummary};
+// A run's snapshot and its history row: `agentic-ports`' since depth
+// agentic-4 (B1).
+use agentic_ports::automation_runs::{AutomationRunSnapshot, AutomationRunSummary};
 
 /// Host-side adapter for executing a single agent invocation
 /// synchronously inside the inline automation runner.
@@ -807,6 +805,9 @@ async fn run_delegated_step(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agentic_ports::automation_request::{
+        MAX_INVALIDATE_ITERATION_ENTRIES, MAX_INVALIDATE_STEPS,
+    };
 
     fn base_request(workflow_ref: &str) -> StartAutomationRequest {
         StartAutomationRequest {

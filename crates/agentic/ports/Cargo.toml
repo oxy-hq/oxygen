@@ -9,7 +9,8 @@ authors.workspace = true
 
 # Exactly agentic-analytics' internal dependencies, and on purpose: this crate
 # is never higher than the domains agentic-pipeline sits on, so pipeline's
-# dependency on it lengthens no chain (depth agentic-4, A1).
+# dependency on it lengthens no chain (depth agentic-4, A1), and every surface
+# that names it stays at height 3 under oxy-server (C1).
 [dependencies]
 agentic-connector = { workspace = true }      # ProjectConnectors, ConnectorProvider
 agentic-core = { workspace = true }           # react::Engine

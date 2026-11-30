@@ -21,8 +21,8 @@
 #
 # Every workspace crate sits in one of five tiers, and a dependency may only
 # point to a LOWER tier. With no sideways edges, the longest chain from
-# oxy-server to a leaf with no agentic crate in it is at most 4 edges; one
-# through the agentic stack may reach 5 (`[depth]` below). The rule and the reasons are in
+# oxy-server to a leaf is at most 4 edges, through the agentic stack too
+# (`[depth]` below). The rule and the reasons are in
 # internal-docs/crate-tiers.md (the plan) and backend-architecture.md ("Crate
 # tiers and depth").
 #
@@ -38,10 +38,13 @@
 # Longest chain of internal normal + build dependencies, counted in edges.
 # Dev-dependencies are exempt, as for the rules below.
 max = 5
-# Where the ratchet ends for a chain through the agentic stack. The agentic
-# layers are five deep by rule (backend-architecture.md, "Dependency
-# Direction"), so 4 for them is revisited after stage E.
-target = 5
+# Where the ratchet ends for a chain through the agentic stack: 4, like every
+# other chain, since depth agentic-4 C1. The one agentic-specific edge was the
+# facade (agentic-pipeline) sitting sideways on its domains at T2; it is the T3
+# composition now, under oxy-server alone, and its callers name the driver
+# ports in agentic-ports (T2). `max` follows once the non-agentic chains reach
+# 4 too (wave G), since it measures every chain.
+target = 4
 # The same ratchet over the chains that contain NO agentic crate: the graph with
 # every crate in `agentic` below removed. A chain with any agentic crate in it
 # is held to `max` only; a non-agentic crate below one still counts here from
@@ -97,8 +100,7 @@ t1 = [
 # `migration` (T1) and every crate that uses it does so as a dev-dependency,
 # which the tiers exempt. A normal dependency on it is a tier line like any other.
 t2 = [
-  "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-pipeline",
-  "agentic-ports",
+  "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-ports",
   "oxy-app-core", "oxy-billing", "oxy-cameras", "oxy-compile-runtime",
   "oxy-custom-apps", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
@@ -108,12 +110,16 @@ t2 = [
 ]
 # T3 adapters: a domain's driving adapters (the oxy-api-* HTTP crates) and its
 # driven adapters (its adapters/ crate, implementing the core's ports).
+# agentic-pipeline sits here since depth agentic-4 C1: it is the agentic
+# composition (executor dispatch, recovery, ticks, the event registry, the
+# driver ports' one implementation), and only oxy-server depends on it. Its
+# callers name the driver ports in agentic-ports (T2) instead.
 t3 = [
   # oxy-airform (Airform, dbt-style modeling) sits here since depth G2e: it is
   # an adapter over `oxy`'s loader (a ConfigManager working copy, the secrets
   # manager, the DuckDB pool) and nothing depends on it, so it takes the tier
   # of what it adapts rather than a port. Kept, not deleted (user, 2026-11-30).
-  "agentic-http", "oxy-airform", "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
+  "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
   "oxy-api-billing", "oxy-api-custom-apps", "oxy-api-data-plane",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
@@ -136,14 +142,6 @@ t4 = ["oxy-server"]
 #   so they never conflict or race.
 # It is empty when the tiers hold.
 allowed = [
-  "agentic-pipeline -> agentic-airway",
-  "agentic-pipeline -> agentic-analytics",
-  "agentic-pipeline -> agentic-automation",
-  # Temporary, A1 to C1 (depth agentic-4; user decision 2026-11-30): pipeline
-  # re-exports the platform handle from agentic-ports while both sit at T2.
-  # Deleted when C1 moves agentic-pipeline to T3. F2's deletion of
-  # `oxy-workspace-health -> oxy-usage-report` paid for it, so the count held.
-  "agentic-pipeline -> agentic-ports",
   "oxy -> oxy-compile",
   # Temporary, G1 to G6 (depth wave G; user decision 2026-11-30, F1): `oxy`
   # took its config types from `oxy-config` while both sit at T1. It replaced
@@ -211,8 +209,9 @@ oxy-airlayer-compat = ["airlayer", "lru", "sea-orm"]
 # everything may depend on it.
 platform = ["oxy", "oxy-config", "oxy-project", "oxy-shared"]
 
-# The platform crates that only the facade and the transport may import, as the
-# "only allowed upward dependency" rule in backend-architecture.md has it.
+# The platform crates that core, runtime, infrastructure and the domains may
+# not import (the "one-upward-dependency" rule). agentic-pipeline and
+# agentic-http used to be allowed `oxy`; no agentic crate imports it today.
 # Deliberately overlaps `platform` above, and deliberately leaves out
 # oxy-shared: that one is below everything and every layer may depend on it, so
 # forbidding the `platform` layer wholesale would fail on correct code.
@@ -234,13 +233,15 @@ agentic_infra = ["agentic-connector", "agentic-llm", "agentic-semantic"]
 # its dependencies (core + runtime), for the same reason as agentic-semantic.
 agentic_domain = ["agentic-analytics", "agentic-automation", "agentic-airway"]
 
-# Facade / composition. May depend on every agentic crate and on oxy.
-# agentic-ports holds what the facade's callers name without a domain (the
-# platform handle, from depth agentic-4 A1). It is placed with the facade so a
-# domain still may not import it and the transport still may not skip it.
+# Composition and its ports. agentic-pipeline is the composition (T3, used by
+# oxy-server alone) and may depend on every agentic crate. agentic-ports (T2)
+# holds what its callers name: the platform handle, the driver ports
+# (AgenticDrivers) and the domain-free run vocabulary (depth agentic-4). Both
+# sit in one layer so a domain may import neither, and the transport may not
+# skip past them to a domain.
 agentic_facade = ["agentic-pipeline", "agentic-ports"]
 
-# Transport. Enters agentic only through the facade.
+# Transport. Enters agentic only through the driver ports in agentic-ports.
 agentic_transport = ["agentic-http"]
 
 # The one crate allowed to declare the `airlayer` dependency.
@@ -274,19 +275,19 @@ why = "Infrastructure may depend on core and oxy-shared, never on a domain or ab
 name = "domains-are-siblings"
 from = "agentic_domain"
 forbid = ["agentic_domain", "agentic_facade", "agentic_transport"]
-why = "Sibling domains must never import each other; delegation goes through agentic-core::subrun."
+why = "Sibling domains must never import each other; a call between them takes a shape from backend-architecture.md, 'Calls between domains'."
 
 [[rules]]
 name = "transport-enters-through-the-facade"
 from = "agentic_transport"
 forbid = ["agentic_domain", "agentic_infra", "agentic_core"]
-why = "HTTP handlers enter agentic only through agentic-pipeline."
+why = "HTTP handlers enter agentic only through the driver ports in agentic-ports, never a domain, infrastructure or core; oxy-server wires the one implementation (agentic-pipeline)."
 
 [[rules]]
 name = "one-upward-dependency"
 from = ["agentic_core", "agentic_runtime", "agentic_infra", "agentic_domain"]
 forbid = ["platform_upper"]
-why = "agentic-pipeline and agentic-http may import oxy — that is the only allowed upward dependency."
+why = "Core, runtime, infrastructure and the domains must never import oxy or oxy-project; what they need from the platform comes in through a port oxy-server wires."
 
 [[rules]]
 name = "airlayer-has-one-owner"

@@ -34,8 +34,8 @@ pub struct PipelineTaskExecutor {
     pub custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
 }
 
-/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
-pub use agentic_ports::airway::reset::ResetSchemaError;
+// `agentic-ports`' since depth agentic-4 (B1).
+use agentic_ports::airway::reset::ResetSchemaError;
 
 /// How long a contended airway task waits before trying for the lease again.
 ///
@@ -58,8 +58,8 @@ const AIRWAY_LEASE_RETRY_SECS: u64 = 30;
 const AIRWAY_LEASE_MAX_WAIT_SECS: u64 =
     2 * agentic_airway::extension::pipeline_lease::LEASE_TTL_SECS as u64;
 
-/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
-pub use agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS;
+// `agentic-ports`' since depth agentic-4 (B1).
+use agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS;
 
 /// Dead-letter ceiling passed with an unavailable-deferral.
 ///

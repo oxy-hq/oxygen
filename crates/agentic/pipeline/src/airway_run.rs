@@ -34,10 +34,11 @@ use crate::platform::PlatformContext;
 // stage B); re-exported here at its old path.
 pub use agentic_runtime::airway_request::StartAirwayRequest;
 
-/// The run-history row and the start's error: `agentic-ports`' since depth
-/// agentic-4 (B1), re-exported at their old paths. `AirwayRunError::Airway`
-/// carries the domain error's text, not the error.
-pub use agentic_ports::airway::{AirwayRunError, AirwayRunSummary};
+// The run-history row and the start's error: `agentic-ports`' since depth
+// agentic-4 (B1). `AirwayRunError::Airway` carries the domain error's text,
+// not the error.
+pub(crate) use agentic_ports::airway::AirwayRunError;
+use agentic_ports::airway::AirwayRunSummary;
 
 /// The airway domain error as [`AirwayRunError::Airway`], which carries its
 /// text (depth agentic-4, B1): what `#[from]` did before the error moved to

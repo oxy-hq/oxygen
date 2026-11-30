@@ -29,11 +29,11 @@ use uuid::Uuid;
 
 use crate::platform::PlatformContext;
 
-/// The kind, the request and the outcome: `agentic-ports`' since depth
-/// agentic-4 (B1), re-exported at their old paths.
-pub use agentic_ports::queued_run::memory_merge::{
-    MEMORY_MERGE_KIND, MemoryMergeRequest, MergeOutcome,
-};
+// The kind, the request and the outcome: `agentic-ports`' since depth
+// agentic-4 (B1). The request and the outcome stay re-exported at their old
+// paths, which this crate's integration tests name.
+use agentic_ports::queued_run::memory_merge::MEMORY_MERGE_KIND;
+pub use agentic_ports::queued_run::memory_merge::{MemoryMergeRequest, MergeOutcome};
 
 /// Set on a served run that may write notes ([`crate::react_served`]).
 #[derive(Clone)]

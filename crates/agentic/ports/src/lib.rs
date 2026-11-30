@@ -2,7 +2,7 @@
 //! `agentic-pipeline`.
 //!
 //! `agentic-pipeline` composes the domains (analytics, automation, airway) and
-//! is headed for tier 3, used only by `oxy-server`. What its callers name
+//! sits at tier 3 since depth agentic-4 C1, used only by `oxy-server`. What its callers name
 //! without needing a domain moves here, a tier-2 crate on the same tier-1
 //! pieces the domains use, so a caller can depend on this crate instead of the
 //! composition (`internal-docs/crate-tiers.md`, depth agentic-4).
@@ -25,8 +25,9 @@
 //!   [`airway`], [`automation_runs`], [`retry`], [`schedule_fire`],
 //!   [`eval_memory`].
 //!
-//! Every item moved out of `agentic-pipeline` is re-exported there at its old
-//! path; the driver ports are new, and pipeline implements them (`drivers`).
+//! An item moved out of `agentic-pipeline` stays re-exported there at its old
+//! path only while a crate in the workspace still names it there (C1); the
+//! driver ports are new, and pipeline implements them (`drivers`).
 
 pub mod airway;
 pub mod app_function_queue;

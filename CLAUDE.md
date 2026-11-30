@@ -61,7 +61,7 @@ crates/
   guards/                   # (oxy-guards) Workspace-wide source/manifest guard tests; test-only
   agentic/
     core/ runtime/ pipeline/ analytics/ automation/ airway/
-    connector/ http/ llm/ semantic/    # see crates/agentic/CLAUDE.md for layering
+    connector/ http/ llm/ semantic/ ports/   # see crates/agentic/CLAUDE.md for layering
   infrastructure/semantic/  # (oxy-airlayer-compat) airlayer compatibility shim
   integration/{looker,unifi,omni}
 web-app/                    # Frontend (see web-app/CLAUDE.md)

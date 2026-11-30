@@ -10,21 +10,22 @@ pub mod airway_config;
 mod airway_recovery;
 pub mod airway_request;
 pub mod airway_run;
-// `agentic-ports`' modules since depth agentic-4 (A2), re-exported at their
-// old paths.
+// `agentic-ports`' modules since depth agentic-4 (A2). The ones a crate in
+// the workspace still names here stay re-exported at their old paths; the
+// rest are imported for this crate's own use only (C1).
 /// The typed payload of a queued custom-app function run.
 pub use agentic_ports::app_function_task;
 pub mod automation_run;
-pub use agentic_ports::automation_seed;
+use agentic_ports::automation_seed;
 pub mod backfill;
 pub mod backfill_task;
 mod context_documents;
 mod db_transient;
 pub mod drivers;
-pub use agentic_ports::drive_policy;
+use agentic_ports::drive_policy;
 pub mod executor;
 mod fsm_fallback;
-pub use agentic_ports::function_schedule;
+use agentic_ports::function_schedule;
 mod headless;
 mod legacy_builder;
 pub use agentic_ports::one_shot;
@@ -46,7 +47,6 @@ mod source_types_tests;
 mod start_guard;
 pub mod state;
 mod thread_history;
-pub use agentic_ports::usage;
 
 use std::sync::Arc;
 
@@ -68,10 +68,9 @@ use crate::platform::PlatformContext;
 /// enters `agentic-airway` through this facade, not directly).
 pub use crate::executor::PREVIEW_AIRWAY_SAMPLE;
 pub use crate::headless::{
-    CLARIFYING_QUESTION_PREFIX, EvalMemory, HeadlessError, merge_eval_notes, run_agentic_answer,
-    run_agentic_eval, run_agentic_streaming, run_agentic_streaming_with_states,
+    merge_eval_notes, run_agentic_answer, run_agentic_eval, run_agentic_streaming,
+    run_agentic_streaming_with_states,
 };
-pub use crate::run_metadata::{STARTED_BY_KEY, stamp_started_by};
 pub use crate::start_guard::START_INTERRUPTED;
 pub use agentic_airway::preview as airway_preview;
 pub use agentic_airway::{
@@ -94,11 +93,9 @@ pub use agentic_llm::{AnthropicProvider, OpenAiProvider};
 /// The seed-function ownership arg, re-exported for older callers. A host
 /// names it at `agentic_runtime::crud::TaskScope` (`crates/agentic/CLAUDE.md`).
 pub use agentic_runtime::crud::TaskScope;
-pub use one_shot::{OneShotCompleter, prepare_one_shot};
 
-/// Thinking mode preset for a run: `agentic-ports`' since depth agentic-4 (A2),
-/// re-exported here at its old path.
-pub use agentic_ports::thinking_mode::ThinkingMode;
+// Thinking mode preset for a run: `agentic-ports`' since depth agentic-4 (A2).
+use agentic_ports::thinking_mode::ThinkingMode;
 
 // ── PipelineBuilder ─────────────────────────────────────────────────────────
 
@@ -146,9 +143,8 @@ enum Domain {
     Analytics { agent_id: String },
 }
 
-/// A pipeline start's errors: `agentic-ports`' since depth agentic-4 (A2),
-/// re-exported here at their old path.
-pub use agentic_ports::errors::{PipelineError, PipelineStartError};
+// A pipeline start's errors: `agentic-ports`' since depth agentic-4 (A2).
+use agentic_ports::errors::{PipelineError, PipelineStartError};
 
 /// Transition a run row to `failed` on a start/resume error, recording the
 /// cause in `error_message`. Best-effort: a DB failure here (including the
@@ -1393,8 +1389,8 @@ pub async fn get_analytics_extension(
     agentic_analytics::get_run_meta(db, run_id).await
 }
 
-/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
-pub use agentic_ports::drivers::ThreadHistoryTurn;
+// `agentic-ports`' since depth agentic-4 (B1).
+use agentic_ports::drivers::ThreadHistoryTurn;
 
 /// Return completed runs for a thread with spec_hint (analytics-specific).
 pub async fn get_thread_history(

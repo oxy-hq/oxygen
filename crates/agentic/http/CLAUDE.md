@@ -34,6 +34,7 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
 
 - **Never import domain crates or `agentic-pipeline`.** A start, resume, retry, drive or
   analytics/automation/airway read goes through a driver port (`agentic_ports::drivers::AgenticDrivers`).
+  Both this crate and the pipeline are T3, so the tier check refuses the edge.
 - **The drivers are a required router argument**: `router(state, drivers)`,
   `automation_router(state, drivers)`, `airway_router(state, drivers)`. A handler that needs them
   takes `State<AgenticRoutes>` (`state.rs`), never an `Extension` and never an `Option`, so an
@@ -49,7 +50,7 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
 - `db.rs` is pure re-exports from runtime — no custom logic.
 - `sse.rs` is domain-agnostic — `UiEvent`, `squash_deltas`, `is_terminal` only.
 - `state.rs` re-exports `AgenticState` (defined in `agentic_runtime::agentic_state`, so
-  `oxy-app-core`'s `AppState` can hold it without depending on this crate or the facade) and
+  `oxy-app-core`'s `AppState` can hold it without depending on this crate or the pipeline) and
   defines `AgenticRoutes { state, drivers }`, the routers' axum state.
 - `routes/run.rs` starts and resumes through `AnalyticsRuns` (`StartAnalytics`, `ResumeAnalytics`,
   `StartedRun::drive`) — no inline config/solver setup.

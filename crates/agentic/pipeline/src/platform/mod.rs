@@ -29,8 +29,7 @@ pub use as_workspace::{PlatformAsWorkspace, workspace_of};
 pub use preview::{AirwayStepMode, IdentityResolver, PreviewScope, RunPlatformResolver};
 
 pub use agentic_ports::platform::{
-    CompileDispatcher, ConnectorProvider, MetricWorkspace, ModelResolver, MonitorScanPort,
-    PlatformContext, ProjectConnectors, ProjectContext, ProjectHost, Requester, ResolvedConnectors,
-    ResolvedPipelineDestination, SemanticWorkspace, ThreadOwnerLookup, ThreadScope, WorkspaceHost,
-    build_llm_client, resolve_connectors,
+    CompileDispatcher, ConnectorProvider, PlatformContext, ProjectContext, Requester,
+    ResolvedPipelineDestination, SemanticWorkspace, ThreadOwnerLookup, WorkspaceHost,
 };
+pub(crate) use agentic_ports::platform::{build_llm_client, resolve_connectors};
