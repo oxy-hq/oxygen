@@ -66,7 +66,7 @@ pub fn previews_locally() -> bool {
 
 /// Send one token mail, or preview it. See the module docs.
 pub async fn deliver(to: &str, message: EmailMessage) -> Result<(), OxyError> {
-    let config = oxy::config::oxy::get_oxy_config()
+    let config = oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|c| c.authentication)
         .and_then(|a| a.magic_link);

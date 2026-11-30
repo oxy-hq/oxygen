@@ -52,7 +52,10 @@ mod sealed {
 /// ReadOnly    + Compiled   a replica, serving the boundary
 /// ReadOnly(None) + Disk    REFUSED — "read the files" with no files to read
 /// ```
-pub trait DiskSlot: sealed::Sealed + std::fmt::Debug + Clone {
+/// `Send + Sync` because both inhabitants are, and the workspace ports
+/// (`oxy_config::workspace_source`) need it of any `WorkspaceManager<S>`
+/// (depth G4c).
+pub trait DiskSlot: sealed::Sealed + std::fmt::Debug + Clone + Send + Sync {
     fn as_working_copy(&self) -> Option<&WorkingCopy>;
 }
 

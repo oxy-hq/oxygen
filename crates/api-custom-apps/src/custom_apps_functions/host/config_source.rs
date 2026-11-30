@@ -25,9 +25,9 @@ impl ProjectFunctionHost {
     /// working copy but sits beside one (a standalone `oxy worker` on a dev
     /// box) did read the real `config.yml`, and its databases are known.
     pub(super) fn databases_unknown_here(&self) -> Option<String> {
-        let cm = &self.proj_ctx.workspace_manager().config_manager;
+        let cm = self.proj_ctx.workspace();
         let compiled = cm.revision_id().is_some();
-        let on_disk = !compiled && cm.working_copy().is_some_and(|w| w.root().is_dir());
+        let on_disk = !compiled && cm.working_copy_root().is_some_and(|root| root.is_dir());
         unknown_here(compiled, on_disk)
     }
 }

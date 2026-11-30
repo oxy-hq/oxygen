@@ -47,8 +47,8 @@ fn mode_for(sender_configured: bool, previews_locally: bool) -> DeliveryMode {
     }
 }
 
-fn sender() -> Option<oxy::config::auth::MagicLinkAuth> {
-    oxy::config::oxy::get_oxy_config()
+fn sender() -> Option<oxy_config::auth::MagicLinkAuth> {
+    oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|c| c.authentication)
         .and_then(|a| a.magic_link)

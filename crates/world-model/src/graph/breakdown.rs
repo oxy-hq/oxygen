@@ -4,8 +4,7 @@
 use agentic_semantic::config::SemanticQueryConfig;
 use futures::stream::{FuturesUnordered, StreamExt as _};
 use http::StatusCode;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::DiskSlot;
+use oxy_config::workspace_source::WorkspaceConfig;
 
 use super::GraphError;
 use super::query::*;
@@ -29,8 +28,8 @@ use super::warehouse::GraphWarehouse;
 /// handler enters through `enter_semantic_boundary`, which is headers-driven
 /// and has no `AppState` to carry a cache. `None` falls back to building one
 /// for this request, which is what both callers did before.
-pub async fn measure_breakdown_core<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn measure_breakdown_core(
+    workspace: &(dyn WorkspaceConfig + Sync),
     warehouse: &dyn GraphWarehouse,
     layer: &oxy_airlayer_compat::SemanticLayer,
     engine: Option<std::sync::Arc<oxy_airlayer_compat::SemanticEngine>>,
@@ -73,7 +72,7 @@ pub async fn measure_breakdown_core<S: DiskSlot>(
 
     // Compile all view-group SQLs up front (pure, blocking).
     let layer_clone = layer.clone();
-    let databases = database_configs(workspace_manager);
+    let databases = database_configs(workspace);
     let cfgs: Vec<SemanticQueryConfig> = plan.groups.iter().map(|(_, _, c)| c.clone()).collect();
     let compiled: Vec<Option<String>> = tokio::task::spawn_blocking(move || {
         // The caller's cached engine when it had one; otherwise build for this

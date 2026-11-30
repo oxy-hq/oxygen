@@ -608,7 +608,7 @@ impl ProjectFunctionHost {
     /// configured default, else the first listed database. Mirrors the
     /// fallback in `data_plane::query::run_query`.
     fn default_database(&self) -> Result<String, String> {
-        let cm = &self.proj_ctx.workspace_manager().config_manager;
+        let cm = self.proj_ctx.workspace();
         if let Some(default) = cm.default_database_ref() {
             Ok(default.clone())
         } else if let Some(first) = cm.list_databases().first() {
@@ -778,7 +778,7 @@ impl ProjectFunctionHost {
                  `destinations` allowlist (declare it in oxy-app.json to permit writes)"
             ));
         }
-        let cm = &self.proj_ctx.workspace_manager().config_manager;
+        let cm = self.proj_ctx.workspace();
         let databases = cm.list_databases();
         let Some(db) = databases.iter().find(|db| db.name == database) else {
             return Err(self.databases_unknown_here().unwrap_or_else(|| {
@@ -1151,11 +1151,7 @@ impl FunctionHost for ProjectFunctionHost {
         // revision — and must not start production ELT (previews S9, I9).
         // The policy decides that too, so the refusal is classified, never a
         // failure that pages. Checked before anything is seeded.
-        let revision = self
-            .proj_ctx
-            .workspace_manager()
-            .config_manager
-            .revision_id();
+        let revision = self.proj_ctx.workspace().revision_id();
         if let Some(reason) =
             super::staged_invocation::staged_reason(&self.db, self.policy.semantic_pin(), revision)
                 .await

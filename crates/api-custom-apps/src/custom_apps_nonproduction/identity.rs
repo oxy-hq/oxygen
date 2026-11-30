@@ -11,8 +11,8 @@
 //! is a refusal instead ([`Unresolved::Refuse`]): the host fails closed rather
 //! than send a write it could not tell apart from production's.
 
-use oxy::adapters::secrets::SecretsManager;
 use oxy::config::model::{Database, DatabaseType, DuckDBOptions};
+use oxy_shared::secret_resolver::SecretResolver;
 
 /// A database's host and user, normalized for comparison.
 #[derive(Debug, Clone)]
@@ -58,7 +58,7 @@ impl Field {
 
     /// The value the connector would use, or `var:<NAME>` — unconfirmed —
     /// when the secret does not resolve here.
-    async fn resolve(self, secrets: &SecretsManager) -> (String, bool) {
+    async fn resolve(self, secrets: &dyn SecretResolver) -> (String, bool) {
         match self {
             Field::Literal(v) => (v, true),
             Field::Var(name) => match secrets.resolve_secret(&name).await {
@@ -82,7 +82,7 @@ impl Field {
 pub async fn mapping_refusal(
     production: &Database,
     staging: &Database,
-    secrets: &SecretsManager,
+    secrets: &dyn SecretResolver,
     unresolved: Unresolved,
 ) -> Option<String> {
     let (from, to) = (&production.name, &staging.name);
@@ -140,7 +140,7 @@ pub async fn mapping_refusal(
 
 /// Whether both configs name one database (without case), by value or by the
 /// variable each reads it from. Two configs that name none are not compared.
-async fn same_database(a: &Database, b: &Database, secrets: &SecretsManager) -> bool {
+async fn same_database(a: &Database, b: &Database, secrets: &dyn SecretResolver) -> bool {
     let (a, _) = database_field(a).resolve(secrets).await;
     let (b, _) = database_field(b).resolve(secrets).await;
     !a.trim().is_empty() && a.trim().eq_ignore_ascii_case(b.trim())
@@ -148,7 +148,7 @@ async fn same_database(a: &Database, b: &Database, secrets: &SecretsManager) -> 
 
 /// `db`'s identity. Host is lowercased with any URL scheme and trailing `/`
 /// dropped, so `https://ch.example.com/` and `ch.example.com` match.
-pub async fn identity(db: &Database, secrets: &SecretsManager) -> Identity {
+pub async fn identity(db: &Database, secrets: &dyn SecretResolver) -> Identity {
     let (host, user) = fields(&db.database_type);
     let (host, host_confirmed) = host.resolve(secrets).await;
     let (user, user_confirmed) = user.resolve(secrets).await;
@@ -223,7 +223,7 @@ fn fields(database_type: &DatabaseType) -> (Field, Field) {
 /// secret that does not resolve, which the host treats as a refusal.
 pub async fn configured_database(
     db: &Database,
-    secrets: &SecretsManager,
+    secrets: &dyn SecretResolver,
 ) -> Result<Option<String>, String> {
     match database_field(db).resolve(secrets).await {
         (value, true) if value.trim().is_empty() => Ok(None),
@@ -240,7 +240,7 @@ pub async fn configured_database(
 /// of `datasets`), since a dataset is what `dataset.table` names there.
 pub async fn configured_names(
     db: &Database,
-    secrets: &SecretsManager,
+    secrets: &dyn SecretResolver,
 ) -> Result<Vec<String>, String> {
     if let DatabaseType::Bigquery(c) = &db.database_type {
         return Ok(c.dataset.iter().chain(c.datasets.keys()).cloned().collect());

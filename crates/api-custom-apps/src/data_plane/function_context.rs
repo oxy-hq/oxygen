@@ -27,8 +27,6 @@ use agentic_pipeline::airway_run::start_airway_run;
 use agentic_runtime::airway_request::StartAirwayRequest;
 use agentic_runtime::crud::TaskScope;
 use agentic_runtime::project_host::ProjectHost;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy_app_core::function_seam::FunctionProjectContext;
 use oxy_shared::errors::OxyError;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
@@ -45,7 +43,7 @@ impl OxyFunctionContext {
 
 #[async_trait::async_trait]
 impl FunctionProjectContext for OxyFunctionContext {
-    fn workspace_manager(&self) -> &WorkspaceManager<WorkingCopy> {
+    fn workspace(&self) -> &dyn oxy_config::workspace_source::WorkspaceSource {
         OxyProjectContext::workspace_manager(&self.0)
     }
 

@@ -130,11 +130,21 @@ async fn resolve_revision(
 }
 
 /// Whether `revision_id` can be pinned for a request, and the check behind it.
-/// They live in `oxy::config::servability` with the one validity cache, which
+/// They live in `oxy_compile::servability` with the one validity cache, which
 /// this resolver shares (the promoted-revision pin above and the
-/// last-known-good walk below); re-exported here at the old path.
-pub use oxy::config::servability::revision_is_servable;
-use oxy::config::servability::{load_config_value, revision_config_loads};
+/// last-known-good walk below), over `oxy_config`'s `Config` (depth G4c).
+pub async fn revision_is_servable(db: &DatabaseConnection, revision_id: Uuid) -> bool {
+    oxy_compile::servability::revision_is_servable::<oxy_config::model::Config>(db, revision_id)
+        .await
+}
+use oxy_compile::servability::load_config_value;
+
+/// [`oxy_compile::servability::revision_config_loads`] over `oxy_config`'s
+/// `Config`, the one validity cache.
+async fn revision_config_loads(db: &DatabaseConnection, revision_id: Uuid) -> bool {
+    oxy_compile::servability::revision_config_loads::<oxy_config::model::Config>(db, revision_id)
+        .await
+}
 
 /// Walk recent `ready` `main` revisions newest-first and return the first whose
 /// compiled config deserialises. Bounded scan so a long broken history can't

@@ -6,8 +6,7 @@ use agentic_semantic::config::{
     ScalarFilter, SemanticFilter, SemanticFilterType, SemanticOrder, SemanticQueryConfig,
 };
 use http::StatusCode;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
+use oxy_config::workspace_source::WorkspaceSource;
 
 use super::GraphError;
 use super::query::*;
@@ -34,25 +33,22 @@ use super::warehouse::GraphWarehouse;
 /// one, which a filter applied after the scan cannot promise. The customer-app
 /// route builds them from the viewer's reach (after [`instances_view`] has
 /// accepted the entity, so its refusals come first); the IDE passes none.
-pub async fn instances_core<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub async fn instances_core(
+    workspace: &dyn WorkspaceSource,
     warehouse: &dyn GraphWarehouse,
     layer: &oxy_airlayer_compat::SemanticLayer,
-    scan: oxy::config::ScanDir,
+    scan: oxy_config::scan_dir::ScanDir,
     engine: Option<CachedEngine>,
     q: &WmInstancesQuery,
     scope_filters: Vec<SemanticFilter>,
-) -> Result<WmInstancesResponse, GraphError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+) -> Result<WmInstancesResponse, GraphError> {
     let is_search = q.search.as_deref().is_some_and(|s| !s.is_empty());
     let view = instances_view(layer, &q.entity)?;
 
     // Look up display_field from .world-model.yml (silently ignore load errors here —
     // the instances endpoint is a picker convenience, not security-critical).
     // Compile boundary first (serve replicas have no working copy), FS fallback.
-    let display_field = crate::WorldModelConfig::resolve(&workspace_manager.config_manager)
+    let display_field = crate::WorldModelConfig::resolve(workspace)
         .await
         .ok()
         .flatten()
@@ -63,7 +59,7 @@ where
     // Build the semantic query: PK dimension(s) + optional display label dimension.
     // resolve_and_compile handles table aliasing, dialect, and database routing.
     // `scan_path` is caller-supplied (FS or compile-boundary tempdir).
-    let databases = database_configs(&workspace_manager);
+    let databases = database_configs(workspace);
 
     let order_by = disp.dims.first().cloned().unwrap_or_default();
 

@@ -24,7 +24,7 @@
 //! `oxy-api-custom-apps`), which refuses or replays a custom-app function call
 //! only when nothing is compiled.
 
-use oxy::config::model::{Database, DatabaseType, DuckDBOptions, SnowflakeAuthType};
+use oxy_config::model::{Database, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 use uuid::Uuid;
 
 /// True when querying `db` needs no workspace working copy on the serving node.
@@ -125,7 +125,7 @@ pub async fn servability(workspace_id: Uuid) -> Servability {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy::config::model::DuckDB;
+    use oxy_config::model::DuckDB;
 
     fn database(entry: serde_json::Value) -> Database {
         serde_json::from_value(entry).expect("a database entry")

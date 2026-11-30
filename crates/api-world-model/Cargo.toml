@@ -25,6 +25,8 @@ oxy-auth = { workspace = true }
 agentic-semantic = { workspace = true }
 oxy-cameras = { workspace = true }      # the camera-domain event sink
 oxy = { workspace = true }
+# The workspace ports the world-model cores take (depth G4c).
+oxy-config = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-core = { workspace = true }

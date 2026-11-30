@@ -6,7 +6,6 @@ use agentic_semantic::compile::{CompiledQuery, resolve_and_compile_cached};
 use agentic_semantic::config::{
     ArrayFilter, ScalarFilter, SemanticFilter, SemanticFilterType, SemanticQueryConfig,
 };
-use oxy::adapters::workspace::manager::WorkspaceManager;
 
 use super::types::*;
 use super::warehouse::GraphWarehouse;
@@ -35,11 +34,10 @@ pub struct CachedEngine {
 /// on `oxy_airlayer_compat::database_config`, which this defers to. What this
 /// adds is the LIST: it was transcribed at six call sites in this module, each
 /// its own chance to forget one.
-pub fn database_configs<S: oxy::config::DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub fn database_configs(
+    workspace: &dyn oxy_config::workspace_source::WorkspaceConfig,
 ) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-    workspace_manager
-        .config_manager
+    workspace
         .list_databases()
         .iter()
         .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
@@ -1269,7 +1267,7 @@ pub fn build_entity_metas(
 pub struct WmExecCtx {
     /// The caller's warehouse, scoped to who is asking.
     pub warehouse: std::sync::Arc<dyn GraphWarehouse>,
-    pub scan: oxy::config::ScanDir,
+    pub scan: oxy_config::scan_dir::ScanDir,
     pub databases: Vec<oxy_airlayer_compat::DatabaseConfig>,
     pub layer: oxy_airlayer_compat::SemanticLayer,
     pub engine_cache: std::sync::Arc<oxy_airlayer_compat::SemanticEngineCache>,

@@ -59,7 +59,7 @@ impl ProjectFunctionHost {
 
     /// The environment's shadow-registry key, and the workspace it is in.
     pub(super) fn overlay_registry_key(&self) -> (Uuid, String) {
-        let workspace = self.proj_ctx.workspace_manager().workspace_id;
+        let workspace = self.proj_ctx.workspace().workspace_id();
         (
             workspace,
             overlay_key(self.app_id, self.policy.environment()),

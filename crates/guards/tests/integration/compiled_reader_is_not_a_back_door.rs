@@ -502,7 +502,8 @@ fn the_revision_pin_scope_still_exists() {
 /// The servability check's validity cache is one instance, in
 /// `oxy_compile::servability` (since depth G0b; `oxy::config::servability`
 /// keeps non-generic wrappers over it), and the resolver here reads it through
-/// `revision_config_loads`. A second memo in `compiled_reader` would let the
+/// `revision_config_loads`, over `oxy_config`'s `Config` (since depth G4c,
+/// when `oxy-app-core` stopped depending on `oxy`). A second memo in `compiled_reader` would let the
 /// promoted-revision pin and the preview pin disagree about one revision.
 #[test]
 fn the_resolver_shares_the_one_validity_cache() {
@@ -510,10 +511,12 @@ fn the_resolver_shares_the_one_validity_cache() {
     let body =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert!(
-        body.contains("oxy::config::servability::{load_config_value, revision_config_loads}"),
+        body.contains(
+            "oxy_compile::servability::revision_config_loads::<oxy_config::model::Config>"
+        ),
         "`compiled_reader` should take `revision_config_loads` from \
-         `oxy::config::servability`, whose wrappers read the one validity cache \
-         in `oxy_compile::servability`"
+         `oxy_compile::servability`, over `oxy_config`'s `Config`: the one \
+         validity cache, keyed by the config type, which `oxy`'s wrappers share"
     );
     assert!(
         !body.contains("fn config_validity_cache")
@@ -539,8 +542,8 @@ fn the_resolver_shares_the_one_validity_cache() {
         "`oxy::config::servability` must only wrap `oxy_compile::servability`, \
          never keep its own validity cache"
     );
-    // The pin rule left the walk above with it (`crates/core` is not walked:
-    // it is `ConfigManager`'s home), so the moved file is checked here. `oxy`
+    // The pin rule left the walk above with it (`crates/core` is walked since
+    // depth G4a, but `oxy-compile` is not), so the moved file is checked here. `oxy`
     // sits below `oxy-app-core` and cannot call `compiled_reader`; this keeps
     // a re-export or a doc from naming it without a reason either.
     assert!(

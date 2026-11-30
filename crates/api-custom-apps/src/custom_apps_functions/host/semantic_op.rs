@@ -19,12 +19,12 @@ impl ProjectFunctionHost {
         let mut query: SemanticQueryConfig = serde_json::from_value(spec)
             .map_err(|e| format!("invalid semantic query spec: {e}"))?;
 
-        let cm = &self.proj_ctx.workspace_manager().config_manager;
+        let cm = self.proj_ctx.workspace();
         // The compiled revision this invocation reads — the same `scan_dir` the
         // `/semantic-query` route uses. This read `semantics_scan_path()`, the
         // raw working copy: an IDE node answered from whatever was on disk, and
         // a diskless replica from a directory that is not there.
-        let scan = oxy::config::scan::scan_dir(cm).await.map_err(|e| {
+        let scan = cm.scan_dir().await.map_err(|e| {
             format!("ctx.semantic.query: no compiled semantic model available: {e}")
         })?;
         let pre_loaded_layer = if scoped {
@@ -92,8 +92,8 @@ impl ProjectFunctionHost {
     /// `pre_aggregations.refresh_worker.renewal_threshold` when the process
     /// publishes no global value — the same key the rebuild cycle reads.
     fn rollup_context(&self) -> Option<PreaggContext> {
-        let cm = &self.proj_ctx.workspace_manager().config_manager;
-        let workspace_id = self.proj_ctx.workspace_manager().workspace_id;
+        let cm = self.proj_ctx.workspace();
+        let workspace_id = self.proj_ctx.workspace().workspace_id();
         let renewal_threshold_secs = self.preagg.renewal_threshold_secs_or(cm);
         oxy_workspace_runtime::preagg_context::preagg_context(
             workspace_id,

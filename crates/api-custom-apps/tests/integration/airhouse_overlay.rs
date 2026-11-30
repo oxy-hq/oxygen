@@ -18,8 +18,7 @@ use agentic_connector::{DatabaseConnector, DuckDbConnector};
 use airhouse::preview_sql::{ShadowState, registry};
 use chrono::{TimeZone, Utc};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{OnMissing, WorkingCopy};
+use oxy::config::OnMissing;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::EnvPolicy;
 use oxy_api_custom_apps::custom_apps_functions::env_policy::airhouse_overlay::overlay_key;
 use oxy_api_custom_apps::custom_apps_functions::runtime::FunctionHost;
@@ -79,7 +78,7 @@ impl Lake {
 
 #[async_trait::async_trait]
 impl FunctionProjectContext for Lake {
-    fn workspace_manager(&self) -> &WorkspaceManager<WorkingCopy> {
+    fn workspace(&self) -> &dyn oxy_config::workspace_source::WorkspaceSource {
         OxyProjectContext::workspace_manager(&self.inner)
     }
 

@@ -9,7 +9,7 @@ use std::future::Future;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
-use oxy::config::ConfigManager;
+use oxy_config::workspace_source::WorkspaceConfig;
 
 /// Layer-1 preagg cache + renewal threshold, attached by the workspace
 /// middleware so handlers can compile semantic queries through the same
@@ -48,12 +48,12 @@ impl PreaggCacheCtx {
     /// them, and the symptom — a rollup considered fresh that the rebuild
     /// considers due, or the reverse — surfaces only as tier flapping.
     ///
-    /// Generic over the manager's disk slot: a read-only manager answers this
-    /// as well as a working copy, and the anomaly surfaces hold one of each.
-    pub fn renewal_threshold_secs_or<S>(&self, config_manager: &ConfigManager<S>) -> u64 {
+    /// Takes the config port (depth G4c): a read-only manager answers this as
+    /// well as a working copy, and the anomaly surfaces hold one of each.
+    pub fn renewal_threshold_secs_or(&self, config: &dyn WorkspaceConfig) -> u64 {
         self.renewal_threshold_secs.unwrap_or_else(|| {
-            oxy::config::preagg_check::resolve_renewal_threshold(
-                config_manager.get_config().pre_aggregations.as_ref(),
+            oxy_config::preagg_check::resolve_renewal_threshold(
+                config.config().pre_aggregations.as_ref(),
             )
             .as_secs()
         })

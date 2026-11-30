@@ -113,11 +113,12 @@ pub trait FunctionRuntime: Send + Sync {
 /// `WorkspaceContext` requirement stays behind the impl, off the boundary.
 #[async_trait::async_trait]
 pub trait FunctionProjectContext: Send + Sync {
-    /// The workspace manager — read `config_manager` for the configured
-    /// databases, the default database, and the semantics scan path.
-    fn workspace_manager(
-        &self,
-    ) -> &oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy>;
+    /// The workspace, through its read ports (depth G4c): the configured
+    /// databases and the default one, the revision, the semantic scan, the
+    /// disk probes and the secrets. `WorkspaceSource` rather than the
+    /// working-copy extension, because no function reads a working-copy-only
+    /// path.
+    fn workspace(&self) -> &dyn oxy_config::workspace_source::WorkspaceSource;
 
     /// Build a warehouse connector for `db_name`.
     async fn build_connector_for(

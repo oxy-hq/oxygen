@@ -101,9 +101,9 @@ impl ProjectFunctionHost {
         mapped: &str,
         target: HeldTarget<'_>,
     ) -> Result<MappedWrite, String> {
-        let workspace = self.proj_ctx.workspace_manager();
-        let databases = workspace.config_manager.list_databases();
-        let secrets = &workspace.secrets_manager;
+        let workspace = self.proj_ctx.workspace();
+        let databases = workspace.list_databases();
+        let secrets = workspace.secrets();
         let refusal = chain_refusal(
             self.policy.destinations(),
             database,
@@ -176,7 +176,7 @@ async fn fence_databases<'a>(
     databases: &[oxy::config::model::Database],
     production_keys: impl Iterator<Item = &'a String>,
     mapped: &str,
-    secrets: &oxy::adapters::secrets::SecretsManager,
+    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
 ) -> Result<MappedWrite, String> {
     let find = |name: &str| {
         databases

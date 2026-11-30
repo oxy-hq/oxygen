@@ -70,10 +70,10 @@ impl WorldModelConfig {
     /// allowlist, so answering "no config" for a source that could not be read
     /// draws the entities it hides; that is `Unavailable`, and a caller answers
     /// it as it answers a model it cannot read yet.
-    pub async fn resolve<S: oxy::config::DiskSlot>(
-        config_manager: &oxy::config::ConfigManager<S>,
+    pub async fn resolve(
+        definitions: &dyn oxy_config::workspace_source::CompiledDefinitions,
     ) -> Result<Option<Self>, WorldModelConfigError> {
-        match config_manager.world_model_config().await {
+        match definitions.world_model_config().await {
             Ok(Some(value)) => serde_json::from_value::<Self>(value)
                 .map(Some)
                 .map_err(|e| {

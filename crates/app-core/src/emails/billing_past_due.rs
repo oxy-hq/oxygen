@@ -35,7 +35,7 @@ pub struct PastDueEmail<'a> {
 }
 
 pub async fn send_past_due_email(args: PastDueEmail<'_>) -> Result<(), OxyError> {
-    let Some(config) = oxy::config::oxy::get_oxy_config()
+    let Some(config) = oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|c| c.authentication)
         .and_then(|a| a.magic_link)

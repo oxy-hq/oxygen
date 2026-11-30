@@ -11,8 +11,6 @@
 use std::sync::{Arc, Mutex};
 
 use agentic_connector::{DatabaseConnector, DuckDbConnector};
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionProjectContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use serde_json::json;
@@ -42,7 +40,7 @@ impl Lake {
 
 #[async_trait::async_trait]
 impl FunctionProjectContext for Lake {
-    fn workspace_manager(&self) -> &WorkspaceManager<WorkingCopy> {
+    fn workspace(&self) -> &dyn oxy_config::workspace_source::WorkspaceSource {
         OxyProjectContext::workspace_manager(&self.inner)
     }
 

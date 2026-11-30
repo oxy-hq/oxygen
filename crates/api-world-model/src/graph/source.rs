@@ -222,7 +222,7 @@ pub(super) fn config_unavailable(e: oxy_world_model::WorldModelConfigError) -> W
 pub(super) async fn display_config<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
 ) -> Result<Option<oxy_world_model::WorldModelConfig>, WmError> {
-    oxy_world_model::WorldModelConfig::resolve(&workspace_manager.config_manager)
+    oxy_world_model::WorldModelConfig::resolve(workspace_manager)
         .await
         .map_err(|e| {
             if e.retryable() {
@@ -250,7 +250,7 @@ pub(super) async fn resolve_world_model_config<S: DiskSlot>(
     use oxy_world_model::WorldModelConfigError::{Invalid, Unavailable};
     // By variant, not `retryable()`: a third kind of failure must be given an
     // answer here before it compiles, not fall into the one that degrades.
-    match oxy_world_model::WorldModelConfig::resolve(&workspace_manager.config_manager).await {
+    match oxy_world_model::WorldModelConfig::resolve(workspace_manager).await {
         Ok(config) => Ok(config),
         Err(e @ Unavailable(_)) => Err(config_unavailable(e)),
         Err(Invalid(_)) => Ok(None),

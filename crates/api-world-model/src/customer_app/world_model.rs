@@ -52,8 +52,7 @@ pub async fn get_world_model(
         Ok(l) => l,
         Err(resp) => return resp,
     };
-    let config_manager = &boundary.proj_ctx.workspace_manager().config_manager;
-    let config = match display_config(config_manager, project_id).await {
+    let config = match display_config(boundary.proj_ctx.workspace_manager(), project_id).await {
         Ok(config) => config,
         Err(resp) => return resp,
     };
@@ -79,12 +78,12 @@ const CONFIG_UNAVAILABLE: &str =
 /// replica the pinned revision is the only source: no row there is "no
 /// display overrides", and a read that failed is a retryable 503 — never the
 /// unfiltered graph.
-async fn display_config<S: oxy::config::DiskSlot>(
-    config_manager: &oxy::config::ConfigManager<S>,
+async fn display_config(
+    definitions: &dyn oxy_config::workspace_source::CompiledDefinitions,
     project_id: Uuid,
 ) -> Result<Option<oxy_world_model::WorldModelConfig>, Response> {
     use oxy_world_model::WorldModelConfigError::{Invalid, Unavailable};
-    match oxy_world_model::WorldModelConfig::resolve(config_manager).await {
+    match oxy_world_model::WorldModelConfig::resolve(definitions).await {
         Ok(config) => Ok(config),
         Err(Unavailable(e)) => {
             tracing::warn!(%project_id, error = %e, "world-model display config could not be read");
@@ -331,7 +330,7 @@ mod tests {
             .await
             .expect("manager");
 
-        let refusal = display_config(&manager.config_manager, id)
+        let refusal = display_config(&manager, id)
             .await
             .expect_err("a read that failed is not `None`");
 

@@ -222,7 +222,7 @@ pub async fn chain_refusal(
     from: &str,
     to: &str,
     databases: &[Database],
-    secrets: &oxy::adapters::secrets::SecretsManager,
+    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
     unresolved: Unresolved,
 ) -> Option<String> {
     if let Some(chain) = chain_message(mapping, from, to) {
