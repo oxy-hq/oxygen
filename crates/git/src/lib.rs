@@ -10,6 +10,7 @@
 
 pub mod cli;
 pub mod client;
+pub mod github;
 pub mod types;
 
 pub use cli::head::{

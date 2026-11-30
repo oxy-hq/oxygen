@@ -1,10 +1,8 @@
-pub mod app_auth;
+// The GitHub REST client moved to `oxy_git::github` in depth G0d (wave G,
+// G-DESIGN F7); its modules are re-exported here at their old paths for one
+// release. Token resolution (below) and `GitHubEnv` stay here.
+pub use oxy_git::github::{app_auth, branch_head, client, default_branch, tarball, types};
 pub mod auth;
-pub mod branch_head;
-pub mod client;
-pub mod default_branch;
-pub mod tarball;
-pub mod types;
 
 pub use app_auth::*;
 pub use auth::*;

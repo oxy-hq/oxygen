@@ -1,6 +1,6 @@
 use crate::github::{
     app_auth::{GitHubInstallation, GitHubInstallationResponse},
-    auth::GitHubEnv,
+    github_api_url,
     types::*,
 };
 use oxy_shared::errors::OxyError;
@@ -88,7 +88,7 @@ impl GitHubClient {
 
         Ok(Self {
             client,
-            base_url: GitHubEnv::github_api_url(),
+            base_url: github_api_url(),
         })
     }
 
