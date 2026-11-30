@@ -24,7 +24,7 @@
 
 use std::collections::BTreeSet;
 
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 

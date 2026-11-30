@@ -7,7 +7,7 @@
 //! * here — read a build's pin ([`pinned_revision_for`]) and validate one at
 //!   publish ([`validate_pin_for_publish`]); the rule it applies, and
 //!   [`check_pinnable`] for a workspace preview header, are
-//!   `oxy::config::servability`'s, re-exported here;
+//!   `oxy_compile::servability`'s, re-exported here;
 //! * [`environment`] — an environment's own pin
 //!   ([`environment::environment_pin`]) and how it combines with a build's
 //!   ([`effective_pin`]); a branch with no ready compile is refused;
@@ -35,11 +35,28 @@ use uuid::Uuid;
 
 pub use drift::{SemanticPinNotice, pin_drift};
 pub use environment::{EnvironmentPin, NotReadyCause, PinNotReady, effective_pin, environment_pin};
-// The pin rule itself is `oxy::config::servability`'s, since a workspace
-// preview (`oxy-previews`) applies it too; re-exported under its old names
-// for one release (`internal-docs/crate-tiers.md`, stage C follow-ups).
-use oxy::config::servability::check_revision;
-pub use oxy::config::servability::{PinRefusal, check_pinnable};
+// The pin rule itself is `oxy_compile::servability`'s (since depth G0b), as a
+// workspace preview (`oxy-previews`) applies it too; re-exported under its old
+// names for one release (`internal-docs/crate-tiers.md`, stage C follow-ups).
+pub use oxy_compile::servability::PinRefusal;
+use oxy_compile::servability::check_revision;
+
+/// [`oxy_compile::servability::check_pinnable`] over this binary's config type,
+/// the non-generic form this module has always exported (depth G2d). It reads
+/// the one validity cache `oxy::config::servability`'s wrappers read, since the
+/// cache is keyed by the config type and both name `oxy_config::model::Config`.
+pub async fn check_pinnable(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    revision_id: Uuid,
+) -> Result<entity::revisions::Model, PinRefusal> {
+    oxy_compile::servability::check_pinnable::<oxy_config::model::Config>(
+        db,
+        workspace_id,
+        revision_id,
+    )
+    .await
+}
 
 /// The semantic revision `build_id` (an `app_builds.id`) pins, if any.
 ///
