@@ -4,15 +4,14 @@
 //! `rebuild_rollup` orchestrates them in sequence.
 
 use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use tokio::sync::Mutex as TokioMutex;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use agentic_connector::{ConnectorProvider, DatabaseConnector, SqlDialect};
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
-
-use crate::retract::{Retraction, retract_under_publish_lock};
-use oxy_compile::preagg_ledger;
 
 // ── Shared context for a single rollup rebuild within a cycle ─────────────────
 
@@ -44,17 +43,45 @@ pub struct RebuildContext {
     /// node's artifact is the current builder's rather than infer it from a
     /// manifest the fleet shares — see `preagg_ledger`.
     pub builder_generation: u32,
+    /// The cycle's token. It stops a rebuild only in its droppable phase,
+    /// before anything is published (see `bounded`).
+    pub cancel: CancellationToken,
+    /// How long the two droppable phases (CTAS, pull) may run between them
+    /// (`cycle::REBUILD_TIMEOUT` in a cycle), not counting the waits for a
+    /// permit or the publish lock. The publish is never bounded.
+    pub pull_timeout: Duration,
+    /// The permits a droppable phase runs under: the process's, in a cycle
+    /// (`bounded::process_rebuild_permits`). Held only while a phase runs.
+    pub permits: Arc<tokio::sync::Semaphore>,
+}
+
+/// How a rebuild ended.
+pub enum RebuildOutcome {
+    /// It reached an answer. `Ok(true)`: built and published. `Ok(false)`:
+    /// empty, and retracted. `Err`: it failed; a pull past its time limit is
+    /// one way, and fails before anything is published.
+    Done(Result<bool, String>),
+    /// The cycle was cancelled during the droppable phase, so nothing was
+    /// published and the rollup's artifact is exactly as it was.
+    CancelledBeforePublish,
 }
 
 // ── Orchestrator ──────────────────────────────────────────────────────────────
 
 /// Orchestrate a full rebuild for one stale rollup: CTAS → pull → manifest + cache.
 ///
-/// `Ok(true)` means the manifest was committed — a new Parquet is on disk and
-/// the entry points at it. `Ok(false)` is the zero-row case: the rollup is
-/// genuinely empty now, so the entry and its Parquet are RETRACTED rather than
-/// left behind. Either way the caller can rely on nothing older still being
-/// served for this hash (see `PREAGG_BUILDER_GENERATION`).
+/// Permit → connector + CTAS → release → workspace publish lock → permit →
+/// pull into a staging file → release → publish under the lock → release →
+/// mirrors (see `bounded`). The CTAS and the pull share one time budget,
+/// `rebuild_ctx.pull_timeout`, and stop when `rebuild_ctx.cancel` fires. The
+/// waits can be cancelled but are not counted. The publish always runs to
+/// the end.
+///
+/// `Done(Ok(true))` means the manifest was committed — a new Parquet is on disk
+/// and the entry points at it. `Done(Ok(false))` is the zero-row case: the
+/// rollup is genuinely empty now, so the entry and its Parquet are RETRACTED
+/// rather than left behind. Either way the caller can rely on nothing older
+/// still being served for this hash (see `PREAGG_BUILDER_GENERATION`).
 pub async fn rebuild_rollup(
     view: oxy_airlayer_compat::View,
     rollup: oxy_airlayer_compat::preagg::RollupSpec,
@@ -63,129 +90,85 @@ pub async fn rebuild_rollup(
     ctx: Arc<dyn ConnectorProvider>,
     rebuild_ctx: RebuildContext,
     cache: Arc<RwLock<RefreshKeyCache>>,
-) -> Result<bool, String> {
-    let connector = ctx
-        .get_connector(&rebuild_ctx.database_name)
-        .await
-        .map_err(|e| format!("get_connector failed: {e}"))?;
-
-    let entry = build_warehouse_table(
-        &view,
-        &rollup,
-        &current_refresh_key_value,
-        &date_str,
-        &connector,
-        &rebuild_ctx,
-    )
-    .await?;
-
-    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(rebuild_ctx.workspace_id);
-    tokio::fs::create_dir_all(&cache_dir)
-        .await
-        .map_err(|e| e.to_string())?;
-
-    // The per-workspace lock covers the hot-swap AND the manifest write, not
-    // just the manifest write. They are one publish: a concurrent cycle for
-    // the same workspace that renamed its Parquet into place between our
-    // rename and our manifest write would leave the manifest describing one
-    // build and the file on disk another — the read path trusts the manifest's
-    // `refresh_key_value` for freshness, so the mismatch is silent. Taking the
-    // lock first makes "file replaced, manifest updated" indivisible.
-    let publish = rebuild_ctx.manifest_write_lock.lock().await;
-
-    let file_written = materialize_parquet(&entry, &connector, &cache_dir, &rebuild_ctx).await?;
-
-    // Empty rollups (zero-row warehouse result) write no Parquet file. Committing
-    // a manifest entry that points to a non-existent file poisons the read path:
-    // the next semantic query would match the entry, resolve to `LocalParquet`,
-    // and then fail with "Parquet cache file not found" — with no warehouse
-    // fallback. Skip the commit until a future rebuild produces real rows.
-    if !file_written {
-        // Retract rather than leave the last good build in place. Zero rows is
-        // the rollup's CURRENT answer, so an entry pointing at the previous
-        // build serves last period's numbers under the Pre-aggregated badge —
-        // a freshness lie with no generation bump involved. With the entry
-        // gone the query falls back to the warehouse, which is right, and the
-        // hash stops being something a builder-generation sweep waits on
-        // forever (see `PREAGG_BUILDER_GENERATION`).
-        //
-        // What is retracted is the ROLLUP, not `rollup.hash`. Nothing was
-        // committed for that hash — `file_written` is false, so this returns
-        // before `commit_manifest_and_cache`, the only place that reaps an
-        // entry under a DIFFERENT hash. Retracting by hash alone held only
-        // while a hash was stable across rebuilds of an unchanged definition:
-        // folding `definition_fingerprint` into `compute_rollup_hash` moves
-        // every rollup's hash once, and from then on the hash being built
-        // matches nothing while the entry actually being served survives under
-        // the old one — exactly the freshness lie above. `Retraction::Empty`
-        // carries the `(view, rollup)` identity so the retraction reaches it,
-        // through the same `same_rollup_identity` predicate the reap uses.
-        //
-        // `Retraction::Empty`, not `Wrong`: the artifact goes, but the ATTEMPT
-        // stays on record. It is the only surviving evidence that this rollup
-        // was evaluated — the manifest's `build_date` and `refresh_key_value`
-        // are what the retraction just deleted — and without it a legitimately
-        // empty rollup reads as never-built and rebuilds on every cadence tick
-        // for as long as it stays empty. The record is keyed on `rollup.hash`,
-        // the hash the NEXT cycle will resolve and check staleness for, and
-        // `insert_replacing_same_rollup` drops the superseded hash's record in
-        // the same write the manifest entry goes in.
-        let retracted = retract_under_publish_lock(
-            &rollup.hash,
-            &cache_dir,
-            rebuild_ctx.builder_generation,
-            Retraction::Empty {
-                view: view.name.clone(),
-                rollup: rollup.name.clone(),
-                refresh_key_value: current_refresh_key_value.clone(),
-            },
-            &cache,
+) -> RebuildOutcome {
+    let mut budget = rebuild_ctx.pull_timeout;
+    let (permits, cancel) = (&rebuild_ctx.permits, &rebuild_ctx.cancel);
+    let prepare = async {
+        let connector = ctx
+            .get_connector(&rebuild_ctx.database_name)
+            .await
+            .map_err(|e| format!("get_connector failed: {e}"))?;
+        let entry = build_warehouse_table(
+            &view,
+            &rollup,
+            &current_refresh_key_value,
+            &date_str,
+            &connector,
+            &rebuild_ctx,
         )
-        .await;
-        drop(publish);
-        if retracted? {
-            mirror_manifest_to_s3(&cache_dir).await;
-        }
-        tracing::info!(
-            view = %view.name,
-            rollup = %rollup.name,
-            "preagg: rebuild produced zero rows; retracted every build still serving this \
-             rollup and recorded the empty result so the refresh key still gates the next cycle"
-        );
-        return Ok(false);
-    }
+        .await?;
+        let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(rebuild_ctx.workspace_id);
+        tokio::fs::create_dir_all(&cache_dir)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok::<_, String>((connector, entry, cache_dir))
+    };
+    let (connector, entry, cache_dir) =
+        match bounded::run_phase(permits, &mut budget, cancel, prepare).await {
+            Ok(prepared) => prepared,
+            Err(halt) => return halted(halt),
+        };
 
-    commit_manifest_and_cache(
-        &entry,
-        &rollup.hash,
-        &current_refresh_key_value,
-        &cache_dir,
-        &rebuild_ctx.database_name,
-        &cache,
-    )
-    .await?;
-    // Inside the publish lock with the manifest write: the ledger entry and the
-    // manifest entry are one publish, and a sweep reading a half-published pair
-    // would draw the wrong conclusion about whose artifact is on disk.
-    preagg_ledger::record_built(
-        &cache_dir,
-        &rollup.hash,
-        rebuild_ctx.builder_generation,
-        &view.name,
-        &rollup.name,
+    // The per-workspace lock spans pull → hot-swap → manifest → ledger. A
+    // workspace's pulls and publishes therefore run one at a time, and each
+    // publish is of the pull just made, so publishes follow pull order. The
+    // CTAS runs before the lock, so this does not order the CTAS snapshots
+    // themselves; the next cycle's refresh-key probe catches an older snapshot
+    // that published last. It also keeps a concurrent rename between our
+    // hot-swap and our manifest write from leaving the manifest describing one
+    // build and the file on disk another. It is waited for holding no permit
+    // (see `bounded`).
+    let guard =
+        match bounded::lock_unless_cancelled(Arc::clone(&rebuild_ctx.manifest_write_lock), cancel)
+            .await
+        {
+            Ok(guard) => guard,
+            Err(halt) => return halted(halt),
+        };
+    // On a timeout or cancel the guard drops with this function and the
+    // staging file with the pull.
+    let pull = pull_to_staging(&entry, &connector, &cache_dir, &rebuild_ctx);
+    let staged = match bounded::run_phase(permits, &mut budget, cancel, pull).await {
+        Ok(staged) => staged,
+        Err(halt) => return halted(halt),
+    };
+
+    // From here the rebuild publishes: no time limit, no cancel.
+    let published = publish::publish_and_mirror(
+        publish::Publish {
+            staged,
+            entry,
+            view_name: view.name,
+            rollup_name: rollup.name,
+            rollup_hash: rollup.hash,
+            current_refresh_key_value,
+            cache_dir,
+            database_name: rebuild_ctx.database_name,
+            builder_generation: rebuild_ctx.builder_generation,
+            cache,
+        },
+        guard,
     )
     .await;
-    drop(publish);
+    RebuildOutcome::Done(published)
+}
 
-    // Mirroring is outside the lock: it is best-effort network I/O against a
-    // manifest already committed locally, and holding a per-workspace lock
-    // across an S3 round-trip would serialize every rollup in the workspace
-    // behind the slowest upload.
-    mirror_parquet_to_s3(&entry, &cache_dir).await;
-    mirror_manifest_to_s3(&cache_dir).await;
-
-    tracing::info!(rollup = %rollup.name, "preagg: rebuild complete");
-    Ok(true)
+/// The outcome of a rebuild stopped before it published.
+fn halted(halt: bounded::Halt) -> RebuildOutcome {
+    match halt {
+        bounded::Halt::Failed(e) => RebuildOutcome::Done(Err(e)),
+        bounded::Halt::Cancelled => RebuildOutcome::CancelledBeforePublish,
+    }
 }
 
 /// Best-effort S3 mirror of a rollup's just-written Parquet file, so a query
@@ -349,16 +332,16 @@ fn next_build_seq() -> u64 {
     SEQ.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Pull the warehouse rollup table into a local Parquet file via hot-swap rename.
+/// Pull the warehouse rollup table into a run-scoped temp Parquet file. The
+/// publish step hot-swaps it into place (see `publish`).
 ///
-/// Returns `true` if a Parquet file was written and renamed into place,
-/// `false` if `pull_rollup` produced zero rows (no file on disk).
-async fn materialize_parquet(
+/// Returns `None` if `pull_rollup` produced zero rows (no file on disk).
+async fn pull_to_staging(
     entry: &oxy_airlayer_compat::preagg::ManifestEntry,
     connector: &Arc<dyn DatabaseConnector>,
     cache_dir: &std::path::Path,
     rebuild_ctx: &RebuildContext,
-) -> Result<bool, String> {
+) -> Result<Option<publish::Staged>, String> {
     let dialect = connector_to_airlayer_dialect(connector.dialect());
 
     let parquet_filename = format!("{}__{}.parquet", entry.view_name, entry.rollup_hash);
@@ -381,16 +364,17 @@ async fn materialize_parquet(
         dialect.qualify_table(&rebuild_ctx.schema, &entry.table_name)
     };
 
-    let file_written = crate::warehouse::pull_rollup(connector, &fq_table, &temp_path)
+    // Armed before the pull starts, so a pull that fails, or is dropped by a
+    // rebuild timeout or cancel, takes its partial file with it.
+    let staging = staging::StagingFile::new(temp_path);
+    let file_written = crate::warehouse::pull_rollup(connector, &fq_table, staging.path())
         .await
         .map_err(|e| e.to_string())?;
 
-    if file_written {
-        agentic_semantic::preagg::hot_swap_parquet(&temp_path, &final_path)
-            .map_err(|e| e.to_string())?;
-    }
-
-    Ok(file_written)
+    Ok(file_written.then_some(publish::Staged {
+        staging,
+        final_path,
+    }))
 }
 
 // ── Phase 3: manifest + cache ─────────────────────────────────────────────────
@@ -641,6 +625,10 @@ pub fn connector_to_airlayer_dialect(dialect: SqlDialect) -> oxy_airlayer_compat
         }
     }
 }
+
+pub(crate) mod bounded;
+mod publish;
+mod staging;
 
 #[cfg(test)]
 mod tests;

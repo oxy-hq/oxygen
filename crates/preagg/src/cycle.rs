@@ -30,6 +30,56 @@ use crate::rebuild::{
 use crate::worker_config::PreaggWorkerConfig;
 use oxy_compile::preagg_ledger;
 
+mod rebuild_queue;
+mod settle;
+use rebuild_queue::RebuildQueue;
+use settle::{FinishedRebuild, RebuildTally};
+
+/// Bounds concurrent CTAS and pull phases per worker process, across every
+/// cycle it runs. A rebuild waiting on its workspace's lock holds no permit.
+///
+/// A rebuild takes one of the process's permits for its connector + CTAS
+/// phase, gives it back, takes its workspace's publish lock, then takes a
+/// permit again for its pull (see `rebuild::bounded`). Those are the phases
+/// that use memory. A builder-generation change makes every built rollup stale
+/// at once: on staging that started ~30 rebuilds within ~30 ms, and the worker
+/// was OOMKilled at 2Gi about a second later, during the concurrent
+/// connector/CTAS phase. The workspace lock already ran each workspace's pulls
+/// one at a time, and each pull can buffer up to
+/// `warehouse::PULL_ROLLUP_ROW_LIMIT` rows. Capping these phases bounds the
+/// peak instead of raising the memory limit.
+///
+/// The cap is per process, not per cycle, because one worker runs many cycles
+/// at once: one per workspace, all made stale by the same generation bump. A
+/// capped cycle also takes longer, so it can still be running when the
+/// schedule fires the next one for the same workspace. That overlap cannot
+/// raise concurrency past this cap. It can only make both cycles rebuild the
+/// same rollups. Skipping a scheduled fire while that workspace's cycle is
+/// still in flight is a follow-up in the scheduler.
+pub const MAX_CONCURRENT_REBUILDS: usize = 2;
+
+/// How long a rebuild's pull may run. It bounds the pull, not the publish.
+///
+/// Precisely: it bounds the droppable phase of `rebuild_rollup` (connector,
+/// CTAS, and the pull into a staging file). Past it, the rebuild fails before
+/// publishing, with the old artifact untouched. The publish (hot-swap,
+/// manifest, ledger, mirrors) is never bounded. Stopping it would report a
+/// served rollup as failed, and the failure path could then retract the build
+/// just published. The CTAS and the pull share this one budget. Waiting for a
+/// permit or for the workspace's publish lock is not counted (a cancel still
+/// stops it): every holder's phase is bounded and a publish is short.
+///
+/// The permits are process-wide, so a pull stuck on a warehouse that stops
+/// answering would otherwise stall every workspace's rebuilds on the worker,
+/// and nothing upstream bounds it: the cycle's run lease is renewed by
+/// heartbeat for as long as the worker lives, and not every warehouse
+/// connector sets a query timeout of its own. There is no cycle deadline to
+/// derive this from, so it is a generous fixed bound: far longer than a
+/// healthy CTAS plus a pull of at most `warehouse::PULL_ROLLUP_ROW_LIMIT`
+/// rows, and short enough that a hung warehouse gives its permit back within
+/// a couple of default 10-minute cadence ticks.
+pub const REBUILD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
 /// What a cycle asks of its workspace beyond [`ConnectorProvider`]'s
 /// `get_connector`: whether a database is configured at all, and the declared
 /// views with the database each one runs against.
@@ -108,8 +158,6 @@ pub async fn run_preagg_task(
     outcome_tx: mpsc::Sender<TaskOutcome>,
     cancel: CancellationToken,
 ) {
-    use tokio::task::JoinSet;
-
     // Evict stale entries for rollups that may no longer exist in views.
     // Use 2× the renewal_threshold as max_age so entries older than that
     // are certainly from prior cycles and won't be re-validated this tick.
@@ -448,12 +496,10 @@ pub async fn run_preagg_task(
         engines.insert(work.database_name.clone(), engine);
     }
 
-    let mut succeeded = 0usize;
-    let mut failed = 0usize;
-    // A rollup that rebuilt to zero rows. Its own count because it is neither
-    // outcome: the cycle did its job, and the rollup stopped being served.
-    let mut retracted = 0usize;
-    let mut set: JoinSet<(String, String, String, Result<bool, String>)> = JoinSet::new();
+    let mut tally = RebuildTally::default();
+    // At most `MAX_CONCURRENT_REBUILDS` rebuilds run at once in this process,
+    // and a cancel stops the ones still waiting for a permit.
+    let mut set: RebuildQueue<FinishedRebuild> = RebuildQueue::new(&cancel);
 
     for work in stale_work {
         if cancel.is_cancelled() {
@@ -461,7 +507,7 @@ pub async fn run_preagg_task(
         }
 
         if let Some(error) = database_errors.get(&work.database_name) {
-            failed += 1;
+            tally.failed += 1;
             // The identical `get_connector` failure `rebuild_rollup` would have
             // returned as `Err` had the pre-loop happened to succeed, so it
             // resolves identically: same sweep bookkeeping, same decision about
@@ -507,27 +553,35 @@ pub async fn run_preagg_task(
             manifest_write_lock: Arc::clone(&config.manifest_write_lock),
             engine: Arc::clone(engine),
             builder_generation: PREAGG_BUILDER_GENERATION,
+            cancel: cancel.clone(),
+            pull_timeout: REBUILD_TIMEOUT,
+            permits: Arc::clone(crate::rebuild::bounded::process_rebuild_permits()),
         };
         let ctx_clone: Arc<dyn ConnectorProvider> = Arc::clone(&host.ctx);
         let cache_clone = Arc::clone(&cache);
         let event_tx_clone = event_tx.clone();
-        let view_name = work.view.name.clone();
-        let rollup_name = work.rollup.name.clone();
-        let rollup_hash = work.rollup.hash.clone();
+        let names = (
+            work.view.name.clone(),
+            work.rollup.name.clone(),
+            work.rollup.hash.clone(),
+        );
         let today_clone = today.clone();
 
-        let _ = event_tx_clone
-            .send(
-                PreaggEvent::RollupStarted {
-                    view: view_name.clone(),
-                    rollup: rollup_name.clone(),
-                }
-                .to_wire(),
-            )
-            .await;
-
         set.spawn(async move {
-            let result = rebuild_rollup(
+            // Sent when the rebuild starts. A rollup the cycle's cancel skips
+            // before then never shows as started. Every started one gets a
+            // terminal event (see `RebuildTally::settle`), including one
+            // cancelled while it waits for a permit or its workspace's lock.
+            let _ = event_tx_clone
+                .send(
+                    PreaggEvent::RollupStarted {
+                        view: work.view.name.clone(),
+                        rollup: work.rollup.name.clone(),
+                    }
+                    .to_wire(),
+                )
+                .await;
+            let outcome = rebuild_rollup(
                 work.view,
                 work.rollup,
                 work.current_value,
@@ -537,67 +591,24 @@ pub async fn run_preagg_task(
                 cache_clone,
             )
             .await;
-            (view_name, rollup_name, rollup_hash, result)
+            (names, outcome)
         });
     }
 
     while let Some(join_result) = set.join_next().await {
         match join_result {
-            Ok((view_name, rollup_name, rollup_hash, result)) => {
-                // Every outcome goes through the same mapping: both `Ok`s
-                // discharge the hash, an `Err` leaves it pending for the
-                // retraction below.
-                sweep.record(&rollup_hash, &result);
-                let event = match result {
-                    Ok(true) => {
-                        succeeded += 1;
-                        PreaggEvent::RollupDone {
-                            view: view_name,
-                            rollup: rollup_name,
-                        }
-                    }
-                    // Counted apart from `succeeded`, and reported as its own
-                    // event, because the artifact was DELETED: answering
-                    // "rebuilt N of M" for a rollup that went from Cached to
-                    // Not built is the run row disagreeing with the table. The
-                    // tab reads this to clear the row with an explanation
-                    // instead of spinning until its deadline.
-                    Ok(false) => {
-                        retracted += 1;
-                        PreaggEvent::RollupRetracted {
-                            view: view_name,
-                            rollup: rollup_name,
-                        }
-                    }
-                    Err(e) => {
-                        failed += 1;
-                        tracing::warn!(
-                            view = %view_name,
-                            rollup = %rollup_name,
-                            error = %e,
-                            "preagg rollup rebuild failed"
-                        );
-                        resolve_failed_rollup(
-                            &mut sweep,
-                            &rollup_hash,
-                            &view_name,
-                            &rollup_name,
-                            &cache_dir,
-                            &config,
-                            &cache,
-                        )
-                        .await;
-                        PreaggEvent::RollupFailed {
-                            view: view_name,
-                            rollup: rollup_name,
-                            error: e,
-                        }
-                    }
-                };
+            // Cancelled before it started: it sent no `RollupStarted`, built
+            // and retracted nothing, and is counted in no outcome. Its hash
+            // stays pending in the sweep for the next cycle.
+            Ok(None) => {}
+            Ok(Some(finished)) => {
+                let event = tally
+                    .settle(finished, &mut sweep, &cache_dir, &config, &cache)
+                    .await;
                 let _ = event_tx.send(event.to_wire()).await;
             }
             Err(join_err) => {
-                failed += 1;
+                tally.failed += 1;
                 tracing::warn!(error = %join_err, "preagg rollup task panicked");
             }
         }
@@ -617,6 +628,11 @@ pub async fn run_preagg_task(
     // Named, not folded into `succeeded`: a run row reading "rebuilt 3 of 3"
     // for a rollup whose artifact was deleted is the run disagreeing with the
     // table the reader is looking at.
+    let RebuildTally {
+        succeeded,
+        failed,
+        retracted,
+    } = tally;
     let retracted_suffix = if retracted > 0 {
         format!(", {retracted} retracted as empty")
     } else {

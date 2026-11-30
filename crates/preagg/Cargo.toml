@@ -34,6 +34,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 serde_yaml = { workspace = true }
 tempfile = { workspace = true }
+# `start_paused` tests: rebuild time budgets checked on an exact clock.
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true
