@@ -658,9 +658,12 @@ jobs:
             "prod_why=\(.prod.why)",
             "notify_ready=\(.notifyReady)",
             "stuck=\(.stuck.alert)",
-            "stuck_why=\(.stuck.why)"
+            "stuck_why=\(.stuck.why)",
+            "soak_add=\(.soak.add // [] | join(","))",
+            "soak_remove=\(.soak.remove // [] | join(","))",
+            "soak_why=\(.soak.why // "")"
           ' plan2.json >> "$GITHUB_OUTPUT"
-          jq '{dispatchChecks, dispatchChecksWhy, markSoak, prod}' plan2.json
+          jq '{dispatchChecks, dispatchChecksWhy, markSoak, prod, soak}' plan2.json
 
       # When the soak started, written where a stateless reconciler can read it
       # back. Not inferred from "a comment mentioning the sha": on a PASSING run
@@ -721,6 +724,49 @@ jobs:
           Staging checks were dispatched for this digest (${WHY})."
           fi
           echo "::notice::dispatched staging checks for main-${CANDIDATE} (${WHY})"
+
+      # The soak verdict, where the infra merge check can read it.
+      # `release-checks-gate.yaml` (oxy-hq/infrastructure) reads labels and
+      # nothing else, so before this a person could merge the moment
+      # `release-checks-passed` appeared: the soak and the Sentry count only
+      # decided whether Slack said "ready". Each pass leaves the PR carrying
+      # exactly one of `release-soak-pending` / `release-soak-passed`
+      # (`soakLabelEdit` in promote.ts, self-tested), so a verdict that turns —
+      # a Sentry issue first seen after the soak — is taken back.
+      #
+      # Runs only when the labels are wrong, so a settled PR costs nothing.
+      # `continue-on-error`: a failed edit is said, and must not stop the ready
+      # message or the merge step; the merge check then reads whatever labels
+      # the last good pass left.
+      - name: Record the soak verdict on the bump PR
+        if: >-
+          vars.PROMOTE_ENABLED == 'true' && inputs.rollback != true &&
+          steps.plan2.outputs.pr != '' &&
+          (steps.plan2.outputs.soak_add != '' || steps.plan2.outputs.soak_remove != '') &&
+          (inputs.target == '' || inputs.target == 'all' || inputs.target == 'prod')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.infra-token.outputs.token }}
+          PR: ${{ steps.plan2.outputs.pr }}
+          ADD: ${{ steps.plan2.outputs.soak_add }}
+          REMOVE: ${{ steps.plan2.outputs.soak_remove }}
+          WHY: ${{ steps.plan2.outputs.soak_why }}
+        run: |
+          set -euo pipefail
+          # `gh pr edit --add-label` refuses a label the repository does not
+          # have, so the first pass to need one creates it.
+          have=$(gh label list --repo "$INFRA_REPO" --search release-soak --json name --jq '.[].name')
+          grep -qxF release-soak-pending <<<"$have" ||
+            gh label create release-soak-pending --repo "$INFRA_REPO" --color FBCA04 \
+              --description "A prod gate (soak, Sentry, checks) has not passed; release-checks-gate blocks"
+          grep -qxF release-soak-passed <<<"$have" ||
+            gh label create release-soak-passed --repo "$INFRA_REPO" --color 0E8A16 \
+              --description "Every prod gate but the promote window passed (promote.yaml)"
+          args=()
+          [[ -n "$ADD" ]] && args+=(--add-label "$ADD")
+          [[ -n "$REMOVE" ]] && args+=(--remove-label "$REMOVE")
+          gh pr edit "$PR" --repo "$INFRA_REPO" "${args[@]}"
+          echo "::notice::${INFRA_REPO}#${PR}: +${ADD:-nothing} -${REMOVE:-nothing} (${WHY})"
 
       # A gate a person has to notice is a gate that waits for somebody to go
       # looking. When every gate has passed and no one is going to merge it

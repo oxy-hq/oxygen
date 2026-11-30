@@ -198,6 +198,22 @@ const API = "https://api.github.com";
 export const SOAK_MINUTES = 30;
 
 /**
+ * The bump PR's soak verdict, as labels, so the infra merge check can read it.
+ *
+ * Without them a person could merge as soon as `release-checks-passed` appeared:
+ * the soak and the Sentry count only decided whether Slack said "ready", and
+ * `release-checks-gate.yaml` (oxy-hq/infrastructure) reads labels and nothing
+ * else. `pending` blocks that check; `passed` lets it through. A PR carrying
+ * neither was labelled before this existed, and the check treats it as before.
+ *
+ * `passed` means every prod gate except the promote window. The window decides
+ * when the train moves on its own; a person merging at 22:00 has taken that
+ * call, as a manual dispatch does.
+ */
+export const SOAK_PENDING_LABEL = "release-soak-pending";
+export const SOAK_PASSED_LABEL = "release-soak-passed";
+
+/**
  * How long a `pending` verdict may stand before the checks are dispatched again.
  *
  * Above `custom-app-checks.yaml`'s own 120-minute job timeout, so a run that is
@@ -432,6 +448,26 @@ export function prodGate(
       why: "outside the promote window (Mon–Thu 09:00–17:00 Asia/Ho_Chi_Minh)"
     };
   return { promote: true, kind: "go", why: "every gate passed" };
+}
+
+/**
+ * The label edit that makes the bump PR carry the soak verdict `soakPassed`.
+ *
+ * Exactly one of the two labels on an ordinary bump PR, and neither on a
+ * rollback: a rollback skips every gate, and the merge check passes it before it
+ * looks at the soak.
+ */
+export function soakLabelEdit(
+  { labels, rollbackOpen }: { labels: string[]; rollbackOpen: boolean },
+  soakPassed: boolean
+): { add: string[]; remove: string[] } {
+  const both = [SOAK_PENDING_LABEL, SOAK_PASSED_LABEL];
+  if (rollbackOpen) return { add: [], remove: both.filter((l) => labels.includes(l)) };
+  const want = soakPassed ? SOAK_PASSED_LABEL : SOAK_PENDING_LABEL;
+  return {
+    add: labels.includes(want) ? [] : [want],
+    remove: both.filter((l) => l !== want && labels.includes(l))
+  };
 }
 
 /** The internal sha a mirrored commit came from, or null. */
@@ -1384,24 +1420,25 @@ async function plan({
     { now }
   );
 
-  const gate = prodGate(
-    {
-      candidate: candidate?.sha ?? null,
-      prodSha: prod?.sha ?? null,
-      stagingSha: staging?.sha ?? null,
-      checks: prProposesCandidate ? pr?.checks : null,
-      servedSince: since,
-      held: pr?.held ?? false,
-      rollbackOpen: pr?.rollbackOpen ?? false,
-      // The workflow holds the Sentry token, so it measures this and feeds it
-      // back on a second `--plan` pass. `--sentry-new-issues -1` means "not
-      // measured" and blocks: a gate that passes on an unmeasured signal is a
-      // gate nobody is running.
-      sentryNewIssues,
-      drift
-    },
-    { now, dispatched }
-  );
+  const prodState: ProdState = {
+    candidate: candidate?.sha ?? null,
+    prodSha: prod?.sha ?? null,
+    stagingSha: staging?.sha ?? null,
+    checks: prProposesCandidate ? pr?.checks : null,
+    servedSince: since,
+    held: pr?.held ?? false,
+    rollbackOpen: pr?.rollbackOpen ?? false,
+    // The workflow holds the Sentry token, so it measures this and feeds it
+    // back on a second `--plan` pass. `--sentry-new-issues -1` means "not
+    // measured" and blocks: a gate that passes on an unmeasured signal is a
+    // gate nobody is running.
+    sentryNewIssues,
+    drift
+  };
+  const gate = prodGate(prodState, { now, dispatched });
+  // What a person merging may rely on: every gate but the window, which only
+  // decides when the train moves on its own. See SOAK_PASSED_LABEL.
+  const soak = prodGate(prodState, { now, dispatched: true });
 
   return {
     at: now.toISOString(),
@@ -1456,6 +1493,9 @@ async function plan({
         !drift
     ),
     prod: gate,
+    // The soak verdict the bump PR should carry for the merge check, and the
+    // label edit that gets it there. Null when there is no PR to label.
+    soak: pr ? { passed: soak.promote, why: soak.why, ...soakLabelEdit(pr, soak.promote) } : null,
     target
   };
 }
@@ -1586,6 +1626,54 @@ function selfTest(): void {
     true
   );
   is("no candidate is not an error", prodGate({ candidate: null }, { now }).kind, "waiting");
+
+  // The soak labels the infra merge check reads.
+  const pending = { labels: ["release-checks-passed"], rollbackOpen: false };
+  is("an unsoaked PR is labelled pending", soakLabelEdit(pending, false), {
+    add: ["release-soak-pending"],
+    remove: []
+  });
+  is(
+    "a soaked PR swaps pending for passed",
+    soakLabelEdit({ ...pending, labels: ["release-soak-pending"] }, true),
+    { add: ["release-soak-passed"], remove: ["release-soak-pending"] }
+  );
+  is(
+    "a new Sentry issue after the soak takes passed back",
+    soakLabelEdit({ ...pending, labels: ["release-soak-passed"] }, false),
+    { add: ["release-soak-pending"], remove: ["release-soak-passed"] }
+  );
+  is(
+    "a PR already right is left alone",
+    soakLabelEdit({ ...pending, labels: ["release-soak-passed"] }, true),
+    { add: [], remove: [] }
+  );
+  is(
+    "a rollback carries neither soak label",
+    soakLabelEdit(
+      { labels: ["release-rollback", "release-soak-pending"], rollbackOpen: true },
+      false
+    ),
+    { add: [], remove: ["release-soak-pending"] }
+  );
+  is(
+    "the soak verdict ignores the window, as a person merging does",
+    prodGate(green, { now: new Date("2026-09-23T14:00:00Z"), dispatched: true }).promote,
+    true
+  );
+  is(
+    "the soak verdict still holds an unsoaked digest",
+    prodGate(
+      { ...green, servedSince: new Date(now.getTime() - 5 * 60000) },
+      { now, dispatched: true }
+    ).promote,
+    false
+  );
+  is(
+    "the soak verdict still holds a new Sentry issue",
+    prodGate({ ...green, sentryNewIssues: 1 }, { now, dispatched: true }).promote,
+    false
+  );
   is(
     "an unmeasured Sentry count blocks rather than passing",
     prodGate({ ...green, sentryNewIssues: -1 }, { now }).kind,
