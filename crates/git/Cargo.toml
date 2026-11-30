@@ -26,6 +26,11 @@ urlencoding = { workspace = true }
 utoipa = { workspace = true }
 
 oxy-shared = { workspace = true }
+# A workspace's GitHub token (`github::workspace_token`, depth G3a) and its
+# path for a branch (`workspace_path`): the workspace and namespace rows, read
+# over a connection the caller passes.
+entity = { workspace = true }
+sea-orm = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

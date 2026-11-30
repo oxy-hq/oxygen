@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use oxy::github::{TarballError, transport_error};
+use oxy_git::github::{TarballError, transport_error};
 use reqwest::Response;
 use tokio::io::AsyncWriteExt;
 

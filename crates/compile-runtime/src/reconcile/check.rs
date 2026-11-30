@@ -4,7 +4,8 @@
 use std::time::Duration;
 
 use entity::{revisions, workspaces};
-use oxy::github::{BranchHeadError, GitHubClient, github_token_for_workspace};
+use oxy_git::github::workspace_token::github_token_for_workspace;
+use oxy_git::github::{BranchHeadError, GitHubClient};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -126,7 +127,7 @@ pub(super) async fn check(
     let Some(branch) = row.stored_default_branch() else {
         return Outcome::Uncheckable("its default branch is not recorded");
     };
-    let token = match github_token_for_workspace(&row).await {
+    let token = match github_token_for_workspace(db, &row).await {
         Ok(Some(token)) => token,
         Ok(None) => return Outcome::NoToken,
         Err(e) => return Outcome::Unavailable(e.to_string()),

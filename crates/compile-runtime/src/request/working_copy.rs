@@ -44,7 +44,7 @@ pub(super) async fn branch_head(
     if let Err(e) = git.get_or_create_worktree(&root, branch).await {
         return Err(worktree_add_conflict(&git, &root, branch, e).await);
     }
-    let worktree = oxy::adapters::workspace::effective_workspace_path(workspace, Some(branch))
+    let worktree = oxy_git::workspace_path::effective_workspace_path(workspace, Some(branch))
         .await
         .map_err(Refusal::internal)?;
     if !oxy_git::cli::worktree::is_worktree_clean(&worktree)

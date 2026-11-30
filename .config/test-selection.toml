@@ -138,9 +138,10 @@ post-rule = "skip-rules"
 # cannot see: crates/project/demo_project (the workspace creator's
 # include_dir!). Without this rule a demo edit selected the whole workspace
 # (PR #3824); with it, oxy-project and its dependents (oxy-server among them).
+# oxy-compile-runtime's `semantic_check` tests walk it too (from oxy, depth G3).
 [[determinator.path-rule]]
 globs = ["demo_project/**"]
-mark-changed = ["oxy-project"]
+mark-changed = ["oxy-project", "oxy-compile-runtime"]
 
 # api-custom-apps checks these two docs against the code. The rest of
 # internal-docs/ is prose no test reads (`internal-docs/**` below), and most PRs

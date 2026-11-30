@@ -15,8 +15,9 @@ agentic-core = { workspace = true }
 # promote (`worker`), and `preagg_promote`'s post-promote cycle enqueue.
 agentic-runtime = { workspace = true }
 entity = { workspace = true }
-# The strict `Config` type the gate deserialises, and the GitHub client.
-oxy = { workspace = true }
+# The strict `Config` type the gate deserialises (depth G3; the GitHub client
+# and the workspace token are oxy-git's).
+oxy-config = { workspace = true }
 oxy-platform = { workspace = true }
 # `preagg_promote`: parse a promoted revision's views for their rollup hashes.
 oxy-airlayer-compat = { workspace = true }

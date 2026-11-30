@@ -113,6 +113,13 @@ mod sentry_filter_e6_pins_tests;
 #[cfg(test)]
 mod sentry_filter_e10_pins_tests;
 
+// Sentry pins for depth wave G's moves out of `oxy` (servability, the secret
+// store, the GitHub client and token, the working-copy path, the config model
+// and the compile-time semantic gate), kept out of the over-budget
+// `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_g_pins_tests;
+
 // Sentry pins for depth F2's move (the customer-run predicate out of
 // `oxy-usage-report` into `agentic-runtime`), kept out of the over-budget
 // `sentry_filter.rs`.

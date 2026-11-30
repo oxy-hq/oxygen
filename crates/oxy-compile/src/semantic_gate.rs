@@ -8,7 +8,7 @@
 //! and dbt's parse both refuse such a project before it serves, and so does
 //! this: the gate builds the model the way the reader will
 //! ([`crate::ConfigGate::check_semantic_model`], implemented in `oxy-app` over
-//! `oxy::config::semantic_check`), and a model that does not build is not
+//! `oxy_compile_runtime::semantic_check`), and a model that does not build is not
 //! promoted.
 //!
 //! ## The ratchet

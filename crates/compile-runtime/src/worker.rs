@@ -426,7 +426,7 @@ fn health_settings_from_config(
     let raw = config.get("health_check");
     let mut parse_error = None;
     let hc = raw.and_then(|hc| {
-        match serde_json::from_value::<oxy::config::health_check::HealthCheckConfig>(hc.clone()) {
+        match serde_json::from_value::<oxy_config::health_check::HealthCheckConfig>(hc.clone()) {
             Ok(parsed) => Some(parsed),
             Err(e) => {
                 parse_error = Some(e);
@@ -452,11 +452,11 @@ fn health_settings_from_config(
              treating the workspace as opted out of health checks"
         );
     }
-    let interval = oxy::config::health_check::resolve_interval(hc.as_ref());
+    let interval = oxy_config::health_check::resolve_interval(hc.as_ref());
     // `resolve_enabled` stays the one seam that decides on/off; this match only
     // classifies the *reason*, and must agree with it by construction.
     let opt_in = match (raw, hc.as_ref()) {
-        (_, Some(parsed)) if oxy::config::health_check::resolve_enabled(Some(parsed)) => {
+        (_, Some(parsed)) if oxy_config::health_check::resolve_enabled(Some(parsed)) => {
             HealthOptIn::Enabled
         }
         (_, Some(_)) => HealthOptIn::ExplicitlyDisabled,
@@ -621,7 +621,7 @@ fn preagg_reconcile_target(
         Ok(Some(config)) => {
             let raw = config.get("pre_aggregations");
             let parsed = raw.and_then(|v| {
-                match serde_json::from_value::<oxy::config::model::PreaggConfig>(v.clone()) {
+                match serde_json::from_value::<oxy_config::model::PreaggConfig>(v.clone()) {
                     Ok(cfg) => Some(cfg),
                     Err(e) => {
                         tracing::warn!(
@@ -636,8 +636,8 @@ fn preagg_reconcile_target(
                     }
                 }
             });
-            let interval = oxy::config::preagg_check::resolve_interval(parsed.as_ref());
-            let enabled = oxy::config::preagg_check::resolve_enabled(parsed.as_ref());
+            let interval = oxy_config::preagg_check::resolve_interval(parsed.as_ref());
+            let enabled = oxy_config::preagg_check::resolve_enabled(parsed.as_ref());
             Some((interval, enabled))
         }
         Ok(None) => {

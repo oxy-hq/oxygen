@@ -1,6 +1,6 @@
 use std::fs;
 
-use oxy::github::TarballError;
+use oxy_git::github::TarballError;
 use uuid::Uuid;
 
 use super::{CommitSource, CompileGitError, UnpackError, commit_sha, workspace_root_in};
@@ -94,7 +94,7 @@ async fn a_transport_failure_is_reported_without_the_url_it_failed_on() {
         "the raw error is what would have leaked: {error}"
     );
 
-    let reported = oxy::github::transport_error(error);
+    let reported = oxy_git::github::transport_error(error);
 
     assert!(!reported.contains("download-secret"), "{reported}");
     assert!(!reported.contains("127.0.0.1"), "{reported}");

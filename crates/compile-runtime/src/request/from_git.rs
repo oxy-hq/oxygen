@@ -5,7 +5,9 @@
 //! the caller's token can see would resolve here and then fail in the worker.
 
 use entity::workspaces;
-use oxy::github::{BranchHeadError, GitHubClient, github_token_for_workspace};
+use oxy_git::github::workspace_token::{github_token_for_workspace, token_lookup_needs_database};
+use oxy_git::github::{BranchHeadError, GitHubClient};
+use oxy_shared::errors::OxyError;
 
 use crate::git::{CompileGitError, github_repository};
 
@@ -86,7 +88,7 @@ pub(super) async fn branch_head(
     if workspace.current_revision_id.is_none() {
         return Err(Unresolved::NotFromGit(NotFromGit::NothingCompiled));
     }
-    let token = github_token_for_workspace(workspace)
+    let token = workspace_token(workspace)
         .await
         .map_err(|e| Unresolved::Unavailable(format!("could not get a GitHub token: {e}")))?
         .ok_or(Unresolved::NotFromGit(NotFromGit::NoConnection))?;
@@ -122,6 +124,17 @@ fn unresolved(error: BranchHeadError) -> Unresolved {
             Unresolved::Unavailable(e.to_string())
         }
     }
+}
+
+/// The workspace's token, opening the platform connection only when the
+/// lookup reads the database (what `oxy::github::github_token_for_workspace`
+/// did, before the lookup took a connection in depth G3).
+async fn workspace_token(workspace: &workspaces::Model) -> Result<Option<String>, OxyError> {
+    if !token_lookup_needs_database(workspace, None) {
+        return Ok(None);
+    }
+    let db = oxy_platform::db::establish_connection().await?;
+    github_token_for_workspace(&db, workspace).await
 }
 
 #[cfg(test)]

@@ -26,7 +26,8 @@ mod unpack;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use oxy::github::{GitHubClient, TarballError, github_token_for_workspace};
+use oxy_git::github::workspace_token::github_token_for_workspace;
+use oxy_git::github::{GitHubClient, TarballError};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -203,7 +204,7 @@ impl CommitSource {
         let row = workspace_row(db, workspace_id).await?;
         let (owner, repo) = github_repository(&row)?;
         let sha = commit_sha(git_sha)?;
-        let token = github_token_for_workspace(&row)
+        let token = github_token_for_workspace(db, &row)
             .await
             .map_err(|e| CompileGitError::TokenFailed {
                 workspace_id,

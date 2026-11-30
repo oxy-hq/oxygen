@@ -4,9 +4,9 @@
 //!
 //! Moved here from `oxy::github` in depth G0d (wave G, G-DESIGN F7), beside the
 //! git CLI client, so the crates below `oxy` that talk to GitHub can name it.
-//! Resolving a workspace's token (it reads `git_namespaces` from the platform
-//! database) stays in `oxy::github`, which re-exports this module's items at
-//! their old paths for one release.
+//! Resolving a workspace's token ([`workspace_token`], over a connection the
+//! caller passes) followed in depth G3a. `oxy::github` re-exports this
+//! module's items at their old paths for one release.
 
 pub mod app_auth;
 pub mod branch_head;
@@ -14,6 +14,7 @@ pub mod client;
 pub mod default_branch;
 pub mod tarball;
 pub mod types;
+pub mod workspace_token;
 
 pub use app_auth::*;
 pub use branch_head::BranchHeadError;

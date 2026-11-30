@@ -17,14 +17,14 @@
 
 use std::sync::Arc;
 
-use oxy::config::model::{Config, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 use oxy_compile::{CompiledConfig, ConfigGate, merge_compiled_config};
+use oxy_config::model::{Config, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 use oxy_shared::fleet_role::{Role, current_process_role};
 
 use oxy_feature_flags::{cache, rollout};
 
 /// The production config gate: merge the split columns and assert the result
-/// deserialises into the runtime [`oxy::config::model::Config`], and that it
+/// deserialises into the runtime [`oxy_config::model::Config`], and that it
 /// asks for nothing the pods serving it cannot have.
 pub struct RuntimeConfigGate;
 
@@ -59,8 +59,8 @@ impl ConfigGate for RuntimeConfigGate {
         cache::is_enabled(rollout::COMPILE_REFUSE_CLASSIC_AGENTS_FLAG)
     }
 
-    /// Build the semantic model as a serving pod would (`oxy::config::
-    /// semantic_check`). Whether a failure refuses the compile is the ratchet's
+    /// Build the semantic model as a serving pod would
+    /// (`crate::semantic_check`). Whether a failure refuses the compile is the ratchet's
     /// call (`oxy_compile::semantic_gate`).
     fn check_semantic_model(
         &self,
@@ -68,7 +68,7 @@ impl ConfigGate for RuntimeConfigGate {
         views: &[oxy_compile::SemanticSource<'_>],
         topics: &[oxy_compile::SemanticSource<'_>],
     ) -> Option<Result<(), oxy_compile::SemanticModelError>> {
-        Some(oxy::config::semantic_check::check_compiled_semantic_model(
+        Some(crate::semantic_check::check_compiled_semantic_model(
             config, views, topics,
         ))
     }
@@ -291,7 +291,7 @@ databases: []
     /// again, before such a revision can be promoted.
     fn assert_roundtrips(yaml: &str) {
         // Fixture sanity: the YAML is a valid Config as authored.
-        serde_yaml::from_str::<oxy::config::model::Config>(yaml)
+        serde_yaml::from_str::<oxy_config::model::Config>(yaml)
             .unwrap_or_else(|e| panic!("fixture is not a valid Config: {e}\n{yaml}"));
         // Property under test: the compiled form still deserialises (== the gate).
         let value: Value = serde_yaml::from_str(yaml).unwrap();

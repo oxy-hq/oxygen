@@ -27,6 +27,7 @@ pub mod oxy;
 mod parser;
 pub mod preagg_check;
 pub mod schema_type_converter;
+pub mod semantic_files;
 mod semantic_impls;
 pub mod semantic_query;
 pub mod test_config;

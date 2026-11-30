@@ -50,13 +50,11 @@ use super::artifacts::{ArtifactError, CompiledArtifact, VerifiedQueryEntry};
 use super::manager::{ConfigManager, DiskSlot, Origin};
 use super::storage::ConfigStorage;
 
-/// One compiled `.view.yml` or `.topic.yml`: the row's workspace-relative path,
-/// and the YAML text the airlayer loader would have read from that file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SemanticFile {
-    pub file_path: String,
-    pub yaml: String,
-}
+// `SemanticFile` and the two reader-order helpers moved to
+// `oxy_config::semantic_files` in depth G3 (wave G), so the compile-time
+// semantic gate (now compile-runtime's) parses with the scan's own pieces.
+pub use oxy_config::semantic_files::SemanticFile;
+use oxy_config::semantic_files::{reader_order, relative_scan_path};
 
 /// A compiled revision's semantic files, in the order the directory loader
 /// reads them (sorted by path below `semantics/views/` and `semantics/topics/`),
@@ -692,15 +690,6 @@ async fn resolve_files(
     Ok((reader_order(bodies), all_pushed))
 }
 
-/// Files keyed by their path below the kind, in the order the parser is handed
-/// them: later entries win a shared path, and the map yields them sorted. One
-/// definition for the scan and for the compile-time check
-/// (`super::semantic_check`), so the two parse the same model.
-pub(super) fn reader_order(files: Vec<(PathBuf, SemanticFile)>) -> Vec<SemanticFile> {
-    let files: BTreeMap<PathBuf, SemanticFile> = files.into_iter().collect();
-    files.into_values().collect()
-}
-
 /// How many row bodies one read of a revision resolves at once. Bounded so a large
 /// semantic model cannot open unbounded S3 connections; shared by both writers
 /// that fetch blobs.
@@ -731,44 +720,6 @@ async fn resolve_body(row: &CompiledArtifact) -> Result<Vec<u8>, String> {
     serde_yaml::to_string(&row.definition)
         .map(|s| s.into_bytes())
         .map_err(|e| format!("yaml: {e}"))
-}
-
-/// A compiled row's path below its kind: the workspace-relative path with a
-/// leading `semantics/views/` or `semantics/topics/` removed. Falls back to the
-/// row name plus `fallback_suffix` when nothing is left (a trailing slash).
-///
-/// `None` for an unsafe path (absolute, or leaving the scan through `..`)
-/// rather than a clamped one: the two writers below already skip-and-warn
-/// (`write_context_artifacts`, `write_verified_queries`), and a silently
-/// rewritten destination is worse than a dropped row — the operator sees
-/// neither. Nothing is written for these rows any more, but the compiler reads
-/// the path out of a workspace YAML, and a row the directory loader would not
-/// have read must not become part of the model here either.
-pub(super) fn relative_scan_path(
-    file_path: &str,
-    row_name: &str,
-    fallback_suffix: &str,
-) -> Option<PathBuf> {
-    let trimmed = file_path
-        .strip_prefix("semantics/views/")
-        .or_else(|| file_path.strip_prefix("semantics/topics/"))
-        .unwrap_or(file_path);
-    if trimmed.is_empty() {
-        return Some(PathBuf::from(format!("{row_name}.{fallback_suffix}")));
-    }
-    let rel = Path::new(trimmed);
-    if rel.is_absolute()
-        || rel
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
-        tracing::warn!(
-            file_path,
-            "semantic scan: skipping a row whose file_path leaves the scan"
-        );
-        return None;
-    }
-    Some(rel.to_path_buf())
 }
 
 /// A workspace's compiled context entities materialised at their

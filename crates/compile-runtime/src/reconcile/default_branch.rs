@@ -14,7 +14,8 @@ use async_trait::async_trait;
 use entity::workspaces;
 use std::time::{Duration, Instant};
 
-use oxy::github::{BranchHeadError, DefaultBranchError, GitHubClient, github_token_for_workspace};
+use oxy_git::github::workspace_token::github_token_for_workspace;
+use oxy_git::github::{BranchHeadError, DefaultBranchError, GitHubClient};
 use sea_orm::sea_query::{NullOrdering, Order};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, QueryFilter,
@@ -121,7 +122,7 @@ pub struct Pass {
 /// within `budget`.
 pub(super) async fn record_missing(db: &DatabaseConnection, budget: Duration) -> Pass {
     record_missing_with(db, budget, |row| async move {
-        let token = github_token_for_workspace(&row).await.ok().flatten()?;
+        let token = github_token_for_workspace(db, &row).await.ok().flatten()?;
         let client = GitHubClient::from_token(token).ok()?;
         Some(Box::new(client) as Box<dyn DefaultBranchSource>)
     })

@@ -149,7 +149,7 @@ const ALLOWED: &[(&str, &str)] = &[
          from live connectors rather than config.",
     ),
     (
-        "crates/core/src/config/semantic_check.rs",
+        "crates/compile-runtime/src/semantic_check.rs",
         "The compile-time semantic gate builds a revision that is not promoted \
          yet, once per compile and off the request path. Caching it under the \
          revision would pin an engine for a revision the gate may refuse.",

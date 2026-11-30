@@ -50,6 +50,8 @@ pub mod ports;
 pub mod preagg_promote;
 pub mod reconcile;
 pub mod request;
+/// The compile-time semantic gate (from `oxy::config`, depth G3).
+pub mod semantic_check;
 pub mod worker;
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), so `worker`'s tests
