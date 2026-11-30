@@ -71,9 +71,12 @@ exclude = ["workspace-hack"]
 [tiers]
 # T0 shared kernel: depends on nothing internal. oxy-shared holds the shared app
 # error (OxyError) and the cross-cutting helpers every crate uses.
+# oxy-airlayer-compat came down from T1 in depth F1: the one airlayer shim
+# names no internal crate, so the three T1 crates over it stopped being lines.
 t0 = [
-  "agentic-core", "entity", "oxy-authz", "oxy-cli-shim", "oxy-experiment",
-  "oxy-migration-tolerance", "oxy-shared", "oxy-simulation", "oxy-web",
+  "agentic-core", "entity", "oxy-airlayer-compat", "oxy-authz", "oxy-cli-shim",
+  "oxy-experiment", "oxy-migration-tolerance", "oxy-shared", "oxy-simulation",
+  "oxy-web",
 ]
 # T1 infrastructure and contracts: technology clients, contracts-* crates (a
 # domain's driver ports), and oxy, which is kernel-like and is to shrink.
@@ -81,7 +84,7 @@ t0 = [
 # cluster it held) took its place here, over the kernel only.
 t1 = [
   "agentic-connector", "agentic-llm", "agentic-runtime", "agentic-semantic",
-  "airhouse", "contracts-authz", "migration", "omni", "oxy", "oxy-airlayer-compat",
+  "airhouse", "contracts-authz", "migration", "omni", "oxy",
   "oxy-auth", "oxy-compile", "oxy-feature-flags", "oxy-git",
   "oxy-host-dispatch", "oxy-llm", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-semantic", "oxy-slack-client", "oxy-telemetry", "oxy-test-utils",
@@ -133,16 +136,13 @@ allowed = [
   # Deleted when C1 moves agentic-pipeline to T3. F2's deletion of
   # `oxy-workspace-health -> oxy-usage-report` paid for it, so the count held.
   "agentic-pipeline -> agentic-ports",
-  "agentic-semantic -> oxy-airlayer-compat",
   "airhouse -> agentic-connector",
-  "oxy -> oxy-airlayer-compat",
   "oxy -> oxy-compile",
   "oxy -> oxy-git",
   "oxy -> oxy-llm",
   "oxy -> oxy-platform",
   "oxy -> oxy-semantic",
   "oxy-preagg -> agentic-automation",
-  "oxy-semantic -> oxy-airlayer-compat",
   "oxy-test-utils -> migration",
 ]
 

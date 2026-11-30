@@ -51,9 +51,9 @@ pub struct WorkspaceRequestState {
     /// The process-published renewal threshold; `None` means the workspace's
     /// own setting decides.
     pub preagg_renewal_threshold_secs: Option<u64>,
-    /// The parsed-layer cache (`oxy-airlayer-compat`, T1).
+    /// The parsed-layer cache (`oxy-airlayer-compat`, T0).
     pub semantic_layer_cache: Arc<oxy_airlayer_compat::SemanticLayerCache>,
-    /// The compiled-engine cache (`oxy-airlayer-compat`, T1).
+    /// The compiled-engine cache (`oxy-airlayer-compat`, T0).
     pub semantic_engine_cache: Arc<oxy_airlayer_compat::SemanticEngineCache>,
 }
 
