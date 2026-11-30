@@ -156,6 +156,57 @@ allowed = [
   "oxy -> oxy-semantic",
 ]
 
+[kernel]
+# Kernel purity (crate_kernel.py; user decision 2026-11-30). A T0 crate holds
+# vocabulary only: types, traits, errors and pure functions. No I/O, no
+# clients, no runtime services. Every crate depends on the kernel, so a heavy or
+# fast-moving library here is compiled into, and rebuilds, the whole workspace.
+# Its third-party normal and build dependencies must be in `base`, in the
+# crate's `exceptions`, or in its `backlog`. Dev-dependencies are exempt.
+base = [
+  "anyhow", "async-trait", "chrono", "chrono-tz", "futures", "futures-core",
+  "indexmap", "itertools", "once_cell", "serde", "serde_json", "serde_yaml",
+  "thiserror", "tracing", "uuid", "workspace-hack",
+]
+
+# What a crate's own job needs, each with its reason. Not a backlog: these stay.
+[kernel.exceptions.entity]
+crates = ["sea-orm", "sqlx"]
+why = "It is the schema: the Sea-ORM entities every crate reads rows through."
+
+[kernel.exceptions.oxy-migration-tolerance]
+crates = ["sea-orm", "sea-orm-migration"]
+why = "It is the migration ledger's tolerance rule, written against sea-orm-migration."
+
+[kernel.exceptions.oxy-cli-shim]
+crates = ["clap", "rustc_version_runtime"]
+why = "It is the argv shim: parsing arguments and printing the version are its job."
+
+[kernel.exceptions.agentic-core]
+crates = ["async-stream", "sentry-core", "tokio", "tokio-util"]
+why = "It is the FSM runtime framework: async execution, cancellation and its error capture."
+
+[kernel.exceptions.oxy-simulation]
+crates = ["statrs"]
+why = "Its pure functions are statistics."
+
+[kernel.backlog]
+# Every other third-party dependency a kernel crate has today, measured from the
+# manifests on main (2026-11-30). This list only shrinks.
+# - A dependency in none of base, exceptions or backlog fails the check. Never
+#   add one here to turn a build green: move the code that needs it up a tier.
+# - One listed here that the crate no longer uses prints a notice; delete its
+#   entry in the PR that removed it.
+# oxy-shared's infra parts (HTTP client, LLM client, Sentry setup, CLI theming)
+# and oxy-airlayer-compat as a whole are planned to leave T0 in the domain and
+# infra stage; these two entries go with them.
+oxy-shared = [
+  "async-openai", "colored", "hex", "home", "http", "humantime", "log", "lru",
+  "minijinja", "reqwest", "schemars", "secrecy", "sentry", "serde_arrow",
+  "sha2", "terminal-light", "tokio",
+]
+oxy-airlayer-compat = ["airlayer", "lru", "sea-orm"]
+
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and
 # everything may depend on it.

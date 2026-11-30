@@ -5,7 +5,9 @@ It also holds the whole workspace to the five-tier rule (crate_tiers.py): the
 longest internal dependency chain may only get shorter, the longest chain with
 no agentic crate in it may only get shorter under its own cap, and every
 dependency that breaks the tiers must be named in the config's allowed list,
-which only shrinks.
+which only shrinks. And it holds the kernel (T0) crates to vocabulary only
+(crate_kernel.py): their third-party dependencies are allowlisted, with a
+backlog that only shrinks.
 
 The dependency-direction rules in internal-docs/backend-architecture.md are
 marked HARD and were enforced by nothing but review. This is the check that
@@ -32,6 +34,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).parent))
+import crate_kernel  # noqa: E402  (a sibling module, not an installed package)
 import crate_tiers  # noqa: E402  (a sibling module, not an installed package)
 
 RULES_PATH = Path(__file__).with_name("crate-layers.toml")
@@ -224,17 +227,24 @@ def main(argv: list[str]) -> int:
         return 1
 
     with open(RULES_PATH, "rb") as f:
-        tier_config = crate_tiers.load_tiers(tomllib.load(f))
+        raw = tomllib.load(f)
+    tier_config = crate_tiers.load_tiers(raw)
     failures, summary = crate_tiers.check_tiers(
         tier_config, graph, agentic_members(metadata)
     )
+    kernel_failures, kernel_notices = crate_kernel.check_kernel(
+        crate_kernel.load_kernel(raw), graph
+    )
+    failures += kernel_failures
+    summary += "".join(f". Notice: {notice}" for notice in kernel_notices)
     if failures:
-        print("Crate tiers and depth:", file=sys.stderr)
+        print("Crate tiers, depth and kernel purity:", file=sys.stderr)
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         print(
-            "\nThe tiers and why: internal-docs/crate-tiers.md. A new crate goes "
-            f"in a tier in {RULES_PATH.name}; never raise a ratchet number.",
+            "\nThe tiers, kernel purity and why: internal-docs/crate-tiers.md. A new "
+            f"crate goes in a tier in {RULES_PATH.name}; never raise a ratchet number "
+            "or add to a backlog.",
             file=sys.stderr,
         )
         return 1
@@ -375,6 +385,27 @@ def _self_test_parsing() -> int:
     assert graph_from_metadata(build_dep) == {"a": frozenset({"agentic-llm"})}
     passed += 1
 
+    # The kernel allowlist sees what cargo metadata becomes: a dev-dependency on
+    # a T0 crate is exempt, a build-dependency is held to the list.
+    kernel = crate_kernel.KernelConfig(
+        frozenset({"oxy-shared"}), frozenset({"serde"}), {}, {}
+    )
+    tooled = {
+        "packages": [
+            {
+                "name": "oxy-shared",
+                "dependencies": [
+                    {"name": "serde", "kind": None},
+                    {"name": "tokio", "kind": "dev"},
+                    {"name": "cc", "kind": "build"},
+                ],
+            }
+        ]
+    }
+    failures, _ = crate_kernel.check_kernel(kernel, graph_from_metadata(tooled))
+    assert len(failures) == 1 and "oxy-shared -> cc" in failures[0], failures
+    passed += 1
+
     # An empty graph satisfies every rule vacuously, which must not read as green.
     try:
         graph_from_metadata({"packages": []})
@@ -430,10 +461,12 @@ def _self_test_config() -> int:
 
 def _self_test() -> int:
     passed = _self_test_rules() + _self_test_parsing() + _self_test_config()
-    passed += crate_tiers.self_test()
+    passed += crate_tiers.self_test() + crate_kernel.self_test()
     with open(RULES_PATH, "rb") as f:
-        crate_tiers.load_tiers(tomllib.load(f))  # the shipped tier map parses
-    passed += 1
+        raw = tomllib.load(f)
+    crate_tiers.load_tiers(raw)  # the shipped tier map parses
+    crate_kernel.load_kernel(raw)  # and so does the shipped kernel allowlist
+    passed += 2
     print(f"self-test: {passed} cases passed")
     return 0
 
