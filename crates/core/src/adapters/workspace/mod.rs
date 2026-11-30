@@ -1,5 +1,11 @@
+/// Background workspace managers (depth G4a).
+pub mod background;
 pub mod builder;
 pub mod manager;
+/// The workspace ports' implementations (depth G4a).
+pub mod source;
+
+pub use source::OxyWorkspaceOpener;
 
 use std::path::PathBuf;
 

@@ -6,6 +6,7 @@ use std::{
 use uuid::Uuid;
 
 use crate::config::constants::DATABASE_SEMANTIC_PATH;
+use oxy_config::workspace_source::WorkspaceConfig;
 use oxy_shared::errors::OxyError;
 
 use super::{
@@ -80,14 +81,7 @@ impl DiskSlot for ReadOnly {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Origin {
-    Disk,
-    Compiled {
-        workspace_id: Uuid,
-        revision_id: Uuid,
-    },
-}
+pub use oxy_config::workspace_origin::Origin;
 
 #[derive(Debug, Clone)]
 pub struct WorkingCopy {
@@ -180,6 +174,17 @@ impl ResolveWorkspaceFile for ConfigManager<ReadOnly> {
 }
 
 // ── 1. the in-memory Config — no I/O, no capability ─────────────────────
+//
+// The lookups are `oxy_config::workspace_source::WorkspaceConfig`'s provided
+// methods since depth G4a, so a consumer holding only the port gets the same
+// answers; these inherent methods delegate there, so no caller needs the
+// trait in scope.
+
+impl<S> WorkspaceConfig for ConfigManager<S> {
+    fn config(&self) -> &Config {
+        &self.config
+    }
+}
 
 impl<S> ConfigManager<S> {
     pub(super) fn new(config: Config, source: S, origin: Origin) -> Self {
@@ -204,109 +209,68 @@ impl<S> ConfigManager<S> {
     pub fn get_config(&self) -> &Config {
         &self.config
     }
+}
 
+impl<S> ConfigManager<S> {
     pub fn models(&self) -> &[Model] {
-        &self.config.models
+        WorkspaceConfig::models(self)
     }
 
     pub fn resolve_model(&self, model_name: &str) -> Result<&Model, OxyError> {
-        let model = self
-            .config
-            .models
-            .iter()
-            .find(|m| m.name() == model_name)
-            .ok_or_else(|| {
-                OxyError::ConfigurationError(format!("Model '{model_name}' not found in config"))
-            })?;
-        Ok(model)
+        WorkspaceConfig::resolve_model(self, model_name)
     }
 
     pub fn default_model(&self) -> Option<&str> {
-        self.config.models.first().map(|m| m.name())
+        WorkspaceConfig::default_model(self)
     }
 
     pub fn get_model_key_var(&self, model: &Model) -> Option<String> {
-        model.key_var().map(|s| s.to_string())
+        WorkspaceConfig::get_model_key_var(self, model)
     }
 
     pub fn list_databases(&self) -> Vec<Database> {
-        self.config.databases.clone()
+        WorkspaceConfig::list_databases(self)
     }
 
     pub fn resolve_database(&self, database_name: &str) -> Result<Database, OxyError> {
-        self.config
-            .databases
-            .iter()
-            .find(|w| w.name == database_name)
-            .cloned()
-            .ok_or_else(|| {
-                OxyError::ConfigurationError(format!(
-                    "Database '{database_name}' not found in config"
-                ))
-            })
+        WorkspaceConfig::resolve_database(self, database_name)
     }
 
     pub fn default_database_ref(&self) -> Option<&String> {
-        self.config.defaults.as_ref().map(|d| d.database.as_ref())?
+        WorkspaceConfig::default_database_ref(self)
     }
 
     pub fn get_database_password_var(&self, database: &Database) -> Option<String> {
-        match &database.database_type {
-            crate::config::model::DatabaseType::Postgres(postgres) => postgres.password_var.clone(),
-            crate::config::model::DatabaseType::Airhouse(airhouse) => airhouse.password_var.clone(),
-            crate::config::model::DatabaseType::Mysql(mysql) => mysql.password_var.clone(),
-            crate::config::model::DatabaseType::Snowflake(snowflake) => {
-                snowflake.auth_type.get_password_var().cloned()
-            }
-            crate::config::model::DatabaseType::ClickHouse(clickhouse) => {
-                clickhouse.password_var.clone()
-            }
-            crate::config::model::DatabaseType::Redshift(redshift) => redshift.password_var.clone(),
-            _ => None,
-        }
+        WorkspaceConfig::get_database_password_var(self, database)
     }
 
     pub fn get_integration_by_name(
         &self,
         integration_name: &str,
-    ) -> Option<&crate::config::model::Integration> {
-        self.config
-            .integrations
-            .iter()
-            .find(|i| i.name == integration_name)
-    }
-
-    pub fn list_looker_integrations(&self) -> Vec<&super::model::Integration> {
-        self.config
-            .integrations
-            .iter()
-            .filter(|i| matches!(i.integration_type, super::model::IntegrationType::Looker(_)))
-            .collect()
+    ) -> Option<&super::model::Integration> {
+        WorkspaceConfig::get_integration_by_name(self, integration_name)
     }
 
     pub fn toast_analytics_integrations(
         &self,
     ) -> Vec<(&str, &super::model::ToastAnalyticsIntegration)> {
-        self.config
-            .integrations
-            .iter()
-            .filter_map(|i| match &i.integration_type {
-                super::model::IntegrationType::ToastAnalytics(t) => Some((i.name.as_str(), t)),
-                _ => None,
-            })
-            .collect()
+        WorkspaceConfig::toast_analytics_integrations(self)
+    }
+
+    pub fn list_looker_integrations(&self) -> Vec<&super::model::Integration> {
+        WorkspaceConfig::list_looker_integrations(self)
     }
 
     pub fn protected_branches(&self) -> Option<&[String]> {
-        self.config.protected_branches.as_deref()
+        WorkspaceConfig::protected_branches(self)
     }
 
     pub fn base_branch(&self) -> Option<&str> {
-        self.config.base_branch.as_deref()
+        WorkspaceConfig::base_branch(self)
     }
 
     pub fn timezone(&self) -> Option<&str> {
-        self.config.timezone.as_deref()
+        WorkspaceConfig::timezone(self)
     }
 }
 

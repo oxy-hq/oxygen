@@ -129,7 +129,7 @@ pub struct SimulationEntry {
 /// An eval suite (`.test.yml`), body included: what `oxyc evals run` runs on
 /// the worker fleet. `file_path` is the key, not a name: a test file is
 /// addressed by where it sits, and its default target is the agent beside it
-/// ([`super::test_config::TestFileConfig::from_definition`]).
+/// ([`crate::test_config::TestFileConfig::from_definition`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvalTestEntry {
     pub file_path: String,

@@ -35,7 +35,7 @@ use crate::runtime_pool::{
     ResultFormat, SQLParams, SemanticQueryResponse, SqlExecuteError, run_via_agentic_connector,
 };
 use crate::{ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
-use oxy::config::scan::{self, ScanDir, SemanticEntity, SemanticTarget};
+use oxy::config::scan::{self, ScanDir, ScanDirParse, SemanticEntity, SemanticTarget};
 use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;

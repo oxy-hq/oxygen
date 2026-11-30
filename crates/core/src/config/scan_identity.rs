@@ -46,11 +46,11 @@ mod tests {
 
     #[test]
     fn identical_files_have_one_digest_and_any_difference_changes_it() {
-        let base = CompiledSemanticFiles::from_parts(
+        let base = CompiledSemanticFiles::new(
             vec![file("semantics/views/a.view.yml", "name: a")],
             vec![file("semantics/topics/t.topic.yml", "name: t")],
         );
-        let same = CompiledSemanticFiles::from_parts(
+        let same = CompiledSemanticFiles::new(
             vec![file("semantics/views/a.view.yml", "name: a")],
             vec![file("semantics/topics/t.topic.yml", "name: t")],
         );
@@ -58,17 +58,17 @@ mod tests {
 
         for different in [
             // text
-            CompiledSemanticFiles::from_parts(
+            CompiledSemanticFiles::new(
                 vec![file("semantics/views/a.view.yml", "name: b")],
                 vec![file("semantics/topics/t.topic.yml", "name: t")],
             ),
             // path
-            CompiledSemanticFiles::from_parts(
+            CompiledSemanticFiles::new(
                 vec![file("semantics/views/b.view.yml", "name: a")],
                 vec![file("semantics/topics/t.topic.yml", "name: t")],
             ),
             // a view moved to the topics list
-            CompiledSemanticFiles::from_parts(
+            CompiledSemanticFiles::new(
                 vec![],
                 vec![
                     file("semantics/views/a.view.yml", "name: a"),
@@ -76,7 +76,7 @@ mod tests {
                 ],
             ),
             // a boundary moved between path and text
-            CompiledSemanticFiles::from_parts(
+            CompiledSemanticFiles::new(
                 vec![file("semantics/views/a.view.ymlname: ", "a")],
                 vec![file("semantics/topics/t.topic.yml", "name: t")],
             ),
@@ -89,8 +89,8 @@ mod tests {
     fn order_is_part_of_the_identity() {
         let a = file("semantics/views/a.view.yml", "name: a");
         let b = file("semantics/views/b.view.yml", "name: b");
-        let forward = CompiledSemanticFiles::from_parts(vec![a.clone(), b.clone()], vec![]);
-        let backward = CompiledSemanticFiles::from_parts(vec![b, a], vec![]);
+        let forward = CompiledSemanticFiles::new(vec![a.clone(), b.clone()], vec![]);
+        let backward = CompiledSemanticFiles::new(vec![b, a], vec![]);
         assert_ne!(digest(&forward), digest(&backward));
     }
 }

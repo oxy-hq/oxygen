@@ -38,7 +38,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::num::NonZeroUsize;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use lru::LruCache;
@@ -56,90 +56,26 @@ use super::storage::ConfigStorage;
 pub use oxy_config::semantic_files::SemanticFile;
 use oxy_config::semantic_files::{reader_order, relative_scan_path};
 
-/// A compiled revision's semantic files, in the order the directory loader
-/// reads them (sorted by path below `semantics/views/` and `semantics/topics/`),
-/// so an engine built from either source is built in the same order.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct CompiledSemanticFiles {
-    views: Vec<SemanticFile>,
-    topics: Vec<SemanticFile>,
-}
+/// `ScanDir`, `CompiledSemanticFiles`, `SemanticEntity` and the materialised
+/// tempdirs moved to `oxy_config::scan_dir` in depth G4a (wave G) so the
+/// workspace ports can name them; re-exported here at their old paths.
+pub use oxy_config::scan_dir::{
+    CompiledSemanticFiles, MaterialisedContext, MaterialisedMonitorConfig, ScanDir, SemanticEntity,
+};
 
-impl CompiledSemanticFiles {
-    pub fn views(&self) -> &[SemanticFile] {
-        &self.views
-    }
-
-    pub fn topics(&self) -> &[SemanticFile] {
-        &self.topics
-    }
-
-    /// Files already in reader order. Tests build scans directly with it.
-    #[cfg(test)]
-    pub(super) fn from_parts(views: Vec<SemanticFile>, topics: Vec<SemanticFile>) -> Self {
-        Self { views, topics }
-    }
-
-    /// The file a compiled row came from, by its workspace-relative path.
-    fn file(&self, entity: SemanticEntity, file_path: &str) -> Option<&SemanticFile> {
-        let files = match entity {
-            SemanticEntity::View => &self.views,
-            SemanticEntity::Topic => &self.topics,
-        };
-        files.iter().find(|f| f.file_path == file_path)
-    }
-}
-
-/// Where a request reads the semantic model from, whichever source the manager
-/// reads.
-///
-/// On `Origin::Disk` this is the working copy's directory. On
-/// `Origin::Compiled` it is the revision's files, in memory: nothing is written
-/// anywhere, and a clone shares the one copy.
-#[derive(Debug, Clone)]
-pub enum ScanDir {
-    Real(PathBuf),
-    Compiled(Arc<CompiledSemanticFiles>),
-}
-
-impl ScanDir {
-    /// The directory this scan reads, when it is the working copy. A compiled
-    /// revision has none.
-    pub fn directory(&self) -> Option<&Path> {
-        match self {
-            ScanDir::Real(p) => Some(p),
-            ScanDir::Compiled(_) => None,
-        }
-    }
-
-    /// Whether this scan read the compiled revision rather than the working
-    /// copy.
-    ///
-    /// A node can hold a working copy AND be pinned to a revision, so
-    /// `ConfigManager::revision_id()` cannot answer this — it reports the pin,
-    /// not the source. Anything caching by layer identity has to ask here.
-    pub fn is_compiled(&self) -> bool {
-        matches!(self, ScanDir::Compiled(_))
-    }
-
-    /// Parse the airlayer semantic model. Blocking: it parses every file, so
-    /// call it from a blocking task.
-    pub fn load_layer(
-        &self,
-    ) -> Result<oxy_airlayer_compat::SemanticLayer, oxy_airlayer_compat::SemanticError> {
-        match self {
-            ScanDir::Real(root) => oxy_airlayer_compat::load_layer_from_dir(root),
-            ScanDir::Compiled(files) => {
-                let views: Vec<&str> = files.views.iter().map(|f| f.yaml.as_str()).collect();
-                let topics: Vec<&str> = files.topics.iter().map(|f| f.yaml.as_str()).collect();
-                oxy_airlayer_compat::build_layer_from_yaml(&views, &topics)
-            }
-        }
-    }
-
+/// [`ScanDir::parse_semantic_model`] as it was: parsing with `oxy_semantic`,
+/// which `oxy-config` cannot depend on, so it is an extension trait here
+/// (depth G4a). `load_layer` stayed on the type.
+pub trait ScanDirParse {
     /// Parse the semantic model with the `oxy_semantic` parser, which also
-    /// validates it. Blocking, like [`Self::load_layer`].
-    pub fn parse_semantic_model(
+    /// validates it. Blocking, like [`ScanDir::load_layer`].
+    fn parse_semantic_model(
+        &self,
+    ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError>;
+}
+
+impl ScanDirParse for ScanDir {
+    fn parse_semantic_model(
         &self,
     ) -> Result<oxy_semantic::ParseResult, oxy_semantic::SemanticLayerError> {
         match self {
@@ -152,17 +88,9 @@ impl ScanDir {
                         .collect()
                 };
                 oxy_semantic::SemanticLayerParser::new(oxy_semantic::ParserConfig::new("semantics"))
-                    .parse_sources(&named(&files.views), &named(&files.topics))
+                    .parse_sources(&named(files.views()), &named(files.topics()))
             }
         }
-    }
-}
-
-impl oxy_airlayer_compat::LoadLayer for ScanDir {
-    fn load_layer(
-        &self,
-    ) -> Result<oxy_airlayer_compat::SemanticLayer, oxy_airlayer_compat::SemanticError> {
-        ScanDir::load_layer(self)
     }
 }
 
@@ -271,15 +199,15 @@ async fn load_compiled_scan(
     let (topics, topics_pushed) = resolve_files(topics, "topic.yml", &pushed)
         .await
         .map_err(io_err)?;
-    let files = CompiledSemanticFiles { views, topics };
+    let files = CompiledSemanticFiles::new(views, topics);
     let deterministic = views_pushed && topics_pushed;
 
     // info, not debug: this fires once per revision per process rather than
     // once per request, and it is the line that shows the cache working.
     tracing::info!(
         ?origin,
-        views = files.views.len(),
-        topics = files.topics.len(),
+        views = files.views().len(),
+        topics = files.topics().len(),
         from_pushed_text = deterministic,
         "semantic scan: read from the compile boundary"
     );
@@ -528,13 +456,6 @@ fn io_err(e: std::io::Error) -> ArtifactError {
     ArtifactError::Config(OxyError::IOError(e.to_string()))
 }
 
-/// Which semantic entity a single-read resolves.
-#[derive(Clone, Copy)]
-pub enum SemanticEntity {
-    View,
-    Topic,
-}
-
 /// One requested view or topic, in whichever form its source has it.
 #[derive(Debug, Clone)]
 pub enum SemanticTarget {
@@ -722,17 +643,6 @@ async fn resolve_body(row: &CompiledArtifact) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("yaml: {e}"))
 }
 
-/// A workspace's compiled context entities materialised at their
-/// workspace-relative paths so an analytics agent's `context:` globs resolve.
-/// The tempdir is `Arc`-held and cached per (workspace, revision): cloning a
-/// `MaterialisedContext` shares the same dir, which survives until both the
-/// cache entry and every in-flight clone have dropped (Arc refcount).
-#[derive(Clone)]
-pub struct MaterialisedContext {
-    _dir: Arc<TempDir>,
-    pub root: PathBuf,
-}
-
 /// Max distinct `(workspace, revision)` contexts a process keeps materialised.
 /// Each entry pins a tempdir (the full semantic model + automations + verified
 /// SQL) on local disk for as long as it's cached, so an UNBOUNDED map would
@@ -853,10 +763,7 @@ pub async fn materialise_agent_context<S: DiskSlot>(
         .await
         .map_err(io_err)?;
 
-    let ctx = MaterialisedContext {
-        _dir: dir,
-        root: root.clone(),
-    };
+    let ctx = MaterialisedContext::new(dir, root);
     // Insert under the bounded LRU. First drop any PRIOR revision of this
     // workspace so a promote frees the stale tempdir eagerly (Arc refcount →
     // cleanup once in-flight clones release) instead of waiting for LRU
@@ -885,7 +792,7 @@ pub async fn materialise_agent_context<S: DiskSlot>(
         topics = topics.len(),
         automations = automations.len(),
         verified = verified.len(),
-        root = %root.display(),
+        root = %ctx.root.display(),
         "context materialise: materialised + cached agent context from compile boundary"
     );
     Ok(Some(ctx))
@@ -988,13 +895,6 @@ async fn write_verified_queries(
     Ok(())
 }
 
-/// Tempdir + path to a materialised `.monitor.yml`. Drop the wrapper
-/// to clean up.
-pub struct MaterialisedMonitorConfig {
-    _dir: TempDir,
-    pub config_path: PathBuf,
-}
-
 /// Materialise the workspace's `.monitor.yml` from
 /// `monitor_configs.definition` into a tempdir. The metric-monitoring
 /// crate (and its scan-workspace entry point) accepts a file path;
@@ -1024,10 +924,7 @@ pub async fn materialise_monitor_config<S: DiskSlot>(
         path = %config_path.display(),
         "materialise_monitor_config: materialised from compile boundary"
     );
-    Ok(Some(MaterialisedMonitorConfig {
-        _dir: dir,
-        config_path,
-    }))
+    Ok(Some(MaterialisedMonitorConfig::new(dir, config_path)))
 }
 
 #[cfg(test)]
@@ -1655,7 +1552,7 @@ mod tests {
         let ws = Uuid::new_v4();
         let (r1, r2, r3) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
         let files = || {
-            CompiledSemanticFiles::from_parts(
+            CompiledSemanticFiles::new(
                 vec![SemanticFile {
                     file_path: "semantics/views/a.view.yml".into(),
                     yaml: "name: a\n".into(),
@@ -1679,7 +1576,7 @@ mod tests {
             LayerSource::Revision(r1)
         );
 
-        let changed = CompiledSemanticFiles::from_parts(
+        let changed = CompiledSemanticFiles::new(
             vec![SemanticFile {
                 file_path: "semantics/views/a.view.yml".into(),
                 yaml: "name: a\ndescription: changed\n".into(),

@@ -15,7 +15,13 @@
 //!   `oxy_config::auth`; G3: the compile-time semantic gate,
 //!   `oxy::config::semantic_check` → `oxy_compile_runtime::semantic_check`,
 //!   and the scan's reader-order helpers, `oxy::config::scan` →
-//!   `oxy_config::semantic_files`.
+//!   `oxy_config::semantic_files`;
+//! - G4a: the background workspace manager,
+//!   `oxy_workspace_runtime::preagg_workspace` →
+//!   `oxy::adapters::workspace::background`, and the scan vocabulary and the
+//!   artifact types, `oxy::config::{scan, artifacts}` →
+//!   `oxy_config::{scan_dir, artifacts}`. None of them logs today; they are
+//!   pinned so one that starts to classifies as it would have at the old path.
 //!
 //! The fs-leak probe (`oxy_shared::workspace_fs_probe`, G0a) pins its target to
 //! the old path explicitly, so it needs no pair here. `connection_string` (G1)
@@ -50,6 +56,12 @@ const MOVED: &[(&str, &str)] = &[
         "oxy_compile_runtime::semantic_check",
     ),
     ("oxy::config::scan", "oxy_config::semantic_files"),
+    (
+        "oxy_workspace_runtime::preagg_workspace",
+        "oxy::adapters::workspace::background",
+    ),
+    ("oxy::config::scan", "oxy_config::scan_dir"),
+    ("oxy::config::artifacts", "oxy_config::artifacts"),
 ];
 
 /// Kept at both paths (an `error` is an event, nothing is dropped) and not the

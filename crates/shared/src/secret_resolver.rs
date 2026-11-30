@@ -72,6 +72,30 @@ pub trait SecretResolver: Send + Sync {
     }
 }
 
+/// Writes a workspace secret, and says which names a context may not touch.
+///
+/// Separate from [`SecretResolver`] on purpose (depth G4a): a workspace source
+/// hands out only the read side, so the few call sites that write a secret (a
+/// rotated OAuth token, an OLTP credential) take this port explicitly and are
+/// visible as writers in their signatures. `oxy_platform`'s `SecretsManager`
+/// implements it.
+#[async_trait]
+pub trait SecretWriter: Send + Sync {
+    /// Create or replace `secret_name`, recorded as written by `updated_by`.
+    /// Refused for a withheld name.
+    async fn upsert_secret(
+        &self,
+        secret_name: &str,
+        secret_value: &str,
+        updated_by: uuid::Uuid,
+    ) -> Result<(), OxyError>;
+
+    /// Whether `secret_name` is withheld from this context: it neither
+    /// resolves nor can be written. A caller with its own environment fallback
+    /// asks this before falling back.
+    fn withholds(&self, secret_name: &str) -> bool;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

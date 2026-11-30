@@ -8,8 +8,12 @@ pub use oxy_config::{
     auth, health_check, model, preagg_check, schema_type_converter, test_config, validate,
 };
 mod agent_census;
+/// Moved to `oxy_config::artifacts` in depth G4a; kept as a private path so
+/// this crate's modules name it unchanged.
+mod artifacts {
+    pub use oxy_config::artifacts::*;
+}
 mod agent_ref;
-mod artifacts;
 mod builder;
 mod compiled;
 pub use oxy_config::constants;
@@ -33,15 +37,15 @@ use validate::ValidationContext;
 use oxy_shared::errors::OxyError;
 
 pub use agent_census::compiled_agent_counts;
-pub use artifacts::{
-    AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocument,
-    ContextDocuments, EvalTest, EvalTestEntry, EvalTests, PipelineEntry, QuickBooksSource,
-    SimulationEntry, VerifiedQueryEntry, pipeline_quickbooks_source, pipeline_source_kind,
-};
 pub use builder::{ConfigBuilder, OnMissing};
 pub use context_graph::{ContextGraphSources, GraphArtifact};
 pub use manager::{ConfigManager, DiskSlot, Origin, ReadOnly, ResolveWorkspaceFile, WorkingCopy};
 pub use naming::artifact_name;
+pub use oxy_config::artifacts::{
+    AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocument,
+    ContextDocuments, EvalTest, EvalTestEntry, EvalTests, PipelineEntry, QuickBooksSource,
+    SimulationEntry, VerifiedQueryEntry, pipeline_quickbooks_source, pipeline_source_kind,
+};
 pub use revision_files::{RevisionFile, RevisionFileEntry, RevisionFileKind};
 pub use scan::{CompiledSemanticFiles, ScanDir, SemanticEntity, SemanticFile, SemanticTarget};
 pub use served_revision::ServedRevision;

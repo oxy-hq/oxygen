@@ -49,6 +49,8 @@ async-openai = { workspace = true, features = [
 ] }
 async-stream = { workspace = true }
 async-trait = { workspace = true }
+# `OpenedWorkspace::install` (depth G4a).
+http = { workspace = true }
 axum = { workspace = true, features = ["macros", "http2"] }
 base64 = { workspace = true }
 bollard = { workspace = true }

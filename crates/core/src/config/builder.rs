@@ -9,16 +9,7 @@ use super::{
     storage::{ConfigStorage, FsStorage},
 };
 
-/// What a missing or unreadable `config.yml` means to this caller.
-///
-/// `Fail` is for anything that needs a real workspace — `oxy run`, the compile
-/// worker. `Empty` is for surfaces that must still render for a workspace with
-/// no config yet, notably first-run onboarding.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OnMissing {
-    Fail,
-    Empty,
-}
+pub use oxy_config::workspace_origin::OnMissing;
 
 pub struct ConfigBuilder {
     storage: Option<FsStorage>,

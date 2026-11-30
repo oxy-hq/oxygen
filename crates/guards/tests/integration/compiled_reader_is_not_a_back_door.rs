@@ -47,12 +47,14 @@ const ALLOWED: &[(&str, &str)] = &[
          `oxy-workspace-runtime`, 2026-11-23.)",
     ),
     (
-        "../workspace-runtime/src/preagg_workspace.rs",
+        "../core/src/adapters/workspace/background.rs",
         "Same: the pre-aggregation cycle builds its manager on the worker fleet, \
          off the HTTP path. Without the resolved revision the builder reads the \
          worker's absent working copy and self-heal compiles every heartbeat. \
          (Was `src/server/preagg_workspace.rs` until it went down into \
-         `oxy-workspace-runtime`, 2026-11-22.)",
+         `oxy-workspace-runtime`, 2026-11-22, then \
+         `../workspace-runtime/src/preagg_workspace.rs` until it went into \
+         `oxy`, depth G4a, 2026-11-30.)",
     ),
     (
         "../workspace-runtime/src/custom_apps_gates.rs",
@@ -190,6 +192,11 @@ fn source_files() -> Vec<(String, String)> {
                 out.push((format!("{label}{rel}"), body));
             }
         }
+    }
+    /// `../<name>/src`, labelled as the calls below label it.
+    fn walk_src(name: &str, out: &mut Vec<(String, String)>) {
+        let root = crate::guards_root().join(format!("../{name}/src"));
+        walk(&root, &root, &format!("../{name}/src/"), out);
     }
     // oxy-app's own `src` was walked first, labelled `src/…`, until decompose
     // DEL deleted the crate (2026-11-25); every tree below is a sibling crate.
@@ -336,6 +343,11 @@ fn source_files() -> Vec<(String, String)> {
     // `src/server/preagg_workspace.rs`.
     let runtime = crate::guards_root().join("../workspace-runtime/src");
     walk(&runtime, &runtime, "../workspace-runtime/src/", &mut out);
+    // `oxy` (depth G4a, 2026-11-30): the background workspace manager, out of
+    // `../workspace-runtime/src/preagg_workspace.rs`, walked above before the
+    // move. The whole crate, so nothing else in it starts resolving an
+    // `Origin` unseen.
+    walk_src("core", &mut out);
     // `oxy-compile-runtime` (2026-11-21): the compile boundary's runtime
     // leaves, out of `src/server/compile_{git,oltp,config_gate,maintenance}`,
     // walked above before the move.
@@ -349,12 +361,10 @@ fn source_files() -> Vec<(String, String)> {
     // `oxy-previews` (2026-11-22): workspace previews' rows, out of
     // `src/server/previews` and `src/server/api/projects/automation_run/
     // preview_settle.rs`, walked above before the move.
-    let previews_rows = crate::guards_root().join("../previews/src");
-    walk(&previews_rows, &previews_rows, "../previews/src/", &mut out);
+    walk_src("previews", &mut out);
     // `oxy-feature-flags` (2026-11-20): the feature-flag runtime's domain
     // half, out of `src/server/feature_flags`, walked above before the move.
-    let flags = crate::guards_root().join("../feature-flags/src");
-    walk(&flags, &flags, "../feature-flags/src/", &mut out);
+    walk_src("feature-flags", &mut out);
     // `oxy-metric-monitoring` (2026-11-21): insights delivery's enqueue, out
     // of `src/server/anomaly_notify`, walked above before the move. (Its
     // executor went to `../api-metric-monitoring/src`, walked above too.)
@@ -369,13 +379,11 @@ fn source_files() -> Vec<(String, String)> {
     // reporters and the engine, out of `src/cli/commands/test.rs`,
     // `src/server/service/eval.rs` and `src/integrations/eval/`, all walked
     // above before the move.
-    let eval = crate::guards_root().join("../api-eval/src");
-    walk(&eval, &eval, "../api-eval/src/", &mut out);
+    walk_src("api-eval", &mut out);
     // `oxy-api-admin` (2026-11-21): the feature-flag routes, out of
     // `src/server/feature_flags/routes.rs`, walked above before the move,
     // with the rest of the staff console crate.
-    let admin = crate::guards_root().join("../api-admin/src");
-    walk(&admin, &admin, "../api-admin/src/", &mut out);
+    walk_src("api-admin", &mut out);
     let api_health = crate::guards_root().join("../api-workspace-health/src");
     walk(
         &api_health,

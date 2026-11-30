@@ -14,11 +14,14 @@ publish.workspace = true
 
 [dependencies]
 oxy-shared = { workspace = true }
+# `ScanDir`'s airlayer load (`LoadLayer`), depth G4a. A kernel crate.
+oxy-airlayer-compat = { workspace = true }
 
 anyhow = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 chrono-english = { workspace = true }
+http = { workspace = true }
 garde = { workspace = true, features = ["full"] }
 humantime = { workspace = true }
 indoc = { workspace = true }
@@ -30,15 +33,18 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serde_with = { workspace = true }
 serde_yaml = { workspace = true }
+# The materialised contexts' tempdirs (`scan_dir`, depth G4a).
+tempfile = { workspace = true }
+thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
+uuid = { workspace = true }
 urlencoding = { workspace = true }
 # Same features as `oxy`, so the generated OpenAPI schemas do not change.
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

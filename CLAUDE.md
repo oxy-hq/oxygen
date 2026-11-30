@@ -37,7 +37,8 @@ crates/
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
   core/                     # (oxy) Core platform library, published as "oxy"
   config/                   # (oxy-config) The config language: config.yml model, parsing,
-                            #   validation, LLM config schema. T1 over the kernel only
+                            #   validation, LLM config schema, and the workspace ports
+                            #   (workspace_source, which oxy implements). T1 over the kernel only
   auth/                     # (oxy-auth) Authentication — who you are
   authz/                    # (oxy-authz) Authorization — what you may do. THE authority model
   entity/  migration/       # Sea-ORM entities / migrations

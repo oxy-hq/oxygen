@@ -1,0 +1,146 @@
+//! What a workspace scan hands back: the semantic model's source
+//! ([`ScanDir`]: the working copy's directory, or a compiled revision's files
+//! in memory) and the materialised tempdirs an agent's `context:` globs and a
+//! monitor scan read. Moved here from `oxy::config::scan` in depth G4a (wave G)
+//! so the workspace ports ([`crate::workspace_source::WorkspaceScan`]) can name
+//! them; `oxy` re-exports them at their old paths. Parsing with `oxy_semantic`
+//! stays in `oxy` (`oxy::config::scan::ScanDirParse`).
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use tempfile::TempDir;
+
+use crate::semantic_files::SemanticFile;
+
+/// A compiled revision's semantic files, in the order the directory loader
+/// reads them (sorted by path below `semantics/views/` and `semantics/topics/`),
+/// so an engine built from either source is built in the same order.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct CompiledSemanticFiles {
+    views: Vec<SemanticFile>,
+    topics: Vec<SemanticFile>,
+}
+
+impl CompiledSemanticFiles {
+    pub fn views(&self) -> &[SemanticFile] {
+        &self.views
+    }
+
+    pub fn topics(&self) -> &[SemanticFile] {
+        &self.topics
+    }
+
+    /// Files already in reader order ([`crate::semantic_files::reader_order`]);
+    /// the scan builds them that way, and tests build scans directly with it.
+    pub fn new(views: Vec<SemanticFile>, topics: Vec<SemanticFile>) -> Self {
+        Self { views, topics }
+    }
+
+    /// The file a compiled row came from, by its workspace-relative path.
+    pub fn file(&self, entity: SemanticEntity, file_path: &str) -> Option<&SemanticFile> {
+        let files = match entity {
+            SemanticEntity::View => &self.views,
+            SemanticEntity::Topic => &self.topics,
+        };
+        files.iter().find(|f| f.file_path == file_path)
+    }
+}
+
+/// Where a request reads the semantic model from, whichever source the manager
+/// reads.
+///
+/// On `Origin::Disk` this is the working copy's directory. On
+/// `Origin::Compiled` it is the revision's files, in memory: nothing is written
+/// anywhere, and a clone shares the one copy.
+#[derive(Debug, Clone)]
+pub enum ScanDir {
+    Real(PathBuf),
+    Compiled(Arc<CompiledSemanticFiles>),
+}
+
+impl ScanDir {
+    /// The directory this scan reads, when it is the working copy. A compiled
+    /// revision has none.
+    pub fn directory(&self) -> Option<&Path> {
+        match self {
+            ScanDir::Real(p) => Some(p),
+            ScanDir::Compiled(_) => None,
+        }
+    }
+
+    /// Whether this scan read the compiled revision rather than the working
+    /// copy.
+    ///
+    /// A node can hold a working copy AND be pinned to a revision, so
+    /// `ConfigManager::revision_id()` cannot answer this — it reports the pin,
+    /// not the source. Anything caching by layer identity has to ask here.
+    pub fn is_compiled(&self) -> bool {
+        matches!(self, ScanDir::Compiled(_))
+    }
+
+    /// Parse the airlayer semantic model. Blocking: it parses every file, so
+    /// call it from a blocking task.
+    pub fn load_layer(
+        &self,
+    ) -> Result<oxy_airlayer_compat::SemanticLayer, oxy_airlayer_compat::SemanticError> {
+        match self {
+            ScanDir::Real(root) => oxy_airlayer_compat::load_layer_from_dir(root),
+            ScanDir::Compiled(files) => {
+                let views: Vec<&str> = files.views.iter().map(|f| f.yaml.as_str()).collect();
+                let topics: Vec<&str> = files.topics.iter().map(|f| f.yaml.as_str()).collect();
+                oxy_airlayer_compat::build_layer_from_yaml(&views, &topics)
+            }
+        }
+    }
+}
+
+impl oxy_airlayer_compat::LoadLayer for ScanDir {
+    fn load_layer(
+        &self,
+    ) -> Result<oxy_airlayer_compat::SemanticLayer, oxy_airlayer_compat::SemanticError> {
+        ScanDir::load_layer(self)
+    }
+}
+
+/// Which semantic entity a single-read resolves.
+#[derive(Clone, Copy)]
+pub enum SemanticEntity {
+    View,
+    Topic,
+}
+
+/// A workspace's compiled context entities materialised at their
+/// workspace-relative paths so an analytics agent's `context:` globs resolve.
+/// The tempdir is `Arc`-held and cached per (workspace, revision): cloning a
+/// `MaterialisedContext` shares the same dir, which survives until both the
+/// cache entry and every in-flight clone have dropped (Arc refcount).
+#[derive(Clone)]
+pub struct MaterialisedContext {
+    _dir: Arc<TempDir>,
+    pub root: PathBuf,
+}
+
+impl MaterialisedContext {
+    /// `root` inside `dir`, which lives as long as any clone does.
+    pub fn new(dir: Arc<TempDir>, root: PathBuf) -> Self {
+        Self { _dir: dir, root }
+    }
+}
+
+/// Tempdir + path to a materialised `.monitor.yml`. Drop the wrapper
+/// to clean up.
+pub struct MaterialisedMonitorConfig {
+    _dir: TempDir,
+    pub config_path: PathBuf,
+}
+
+impl MaterialisedMonitorConfig {
+    /// `config_path` inside `dir`, removed when this drops.
+    pub fn new(dir: TempDir, config_path: PathBuf) -> Self {
+        Self {
+            _dir: dir,
+            config_path,
+        }
+    }
+}

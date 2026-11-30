@@ -15,6 +15,7 @@
 //! platform's stores implement. `model` imports it as `Secrets`, which keeps
 //! the signatures as short as the `&SecretsManager` they replaced.
 
+pub mod artifacts;
 pub mod auth;
 mod config_impl;
 pub mod connection_string;
@@ -26,6 +27,7 @@ pub mod model;
 pub mod oxy;
 mod parser;
 pub mod preagg_check;
+pub mod scan_dir;
 pub mod schema_type_converter;
 pub mod semantic_files;
 mod semantic_impls;
@@ -34,6 +36,8 @@ pub mod test_config;
 mod test_expect;
 pub mod tool_params;
 pub mod validate;
+pub mod workspace_origin;
+pub mod workspace_source;
 
 #[cfg(test)]
 mod test_support;
