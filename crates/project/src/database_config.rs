@@ -1,10 +1,7 @@
 use crate::models::{WarehouseConfig, WarehousesFormData};
 use axum::http::StatusCode;
-use oxy::{
-    adapters::secrets::SecretsManager,
-    config::model::{Database, DatabaseType, Snowflake, default_snowflake_browser_timeout},
-    service::secret_manager::SecretManagerService,
-};
+use oxy_config::model::{Database, DatabaseType, Snowflake, default_snowflake_browser_timeout};
+use oxy_platform::secrets::{secret_manager::SecretManagerService, store::SecretsManager};
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseTransaction;
 use std::collections::HashMap;
@@ -71,7 +68,7 @@ impl DatabaseConfigBuilder {
                 "airhouse_managed" => Database {
                     name: db_name,
                     database_type: DatabaseType::AirhouseManaged(
-                        oxy::config::model::AirhouseManaged::default(),
+                        oxy_config::model::AirhouseManaged::default(),
                     ),
                 },
                 "snowflake" => {
@@ -115,7 +112,7 @@ impl DatabaseConfigBuilder {
 
         Ok(Database {
             name: db_name,
-            database_type: DatabaseType::Postgres(oxy::config::model::Postgres {
+            database_type: DatabaseType::Postgres(oxy_config::model::Postgres {
                 host: postgres_config.host,
                 host_var: None,
                 port: postgres_config.port,
@@ -156,7 +153,7 @@ impl DatabaseConfigBuilder {
 
         Ok(Database {
             name: db_name,
-            database_type: DatabaseType::Redshift(oxy::config::model::Redshift {
+            database_type: DatabaseType::Redshift(oxy_config::model::Redshift {
                 host: redshift_config.host,
                 host_var: None,
                 port: redshift_config.port,
@@ -197,7 +194,7 @@ impl DatabaseConfigBuilder {
 
         Ok(Database {
             name: db_name,
-            database_type: DatabaseType::Mysql(oxy::config::model::Mysql {
+            database_type: DatabaseType::Mysql(oxy_config::model::Mysql {
                 host: mysql_config.host,
                 host_var: None,
                 port: mysql_config.port,
@@ -238,7 +235,7 @@ impl DatabaseConfigBuilder {
 
         Ok(Database {
             name: db_name,
-            database_type: DatabaseType::ClickHouse(oxy::config::model::ClickHouse {
+            database_type: DatabaseType::ClickHouse(oxy_config::model::ClickHouse {
                 host: Some(
                     clickhouse_config
                         .host
@@ -313,7 +310,7 @@ impl DatabaseConfigBuilder {
 
         Ok(Database {
             name: db_name,
-            database_type: DatabaseType::Bigquery(oxy::config::model::BigQuery {
+            database_type: DatabaseType::Bigquery(oxy_config::model::BigQuery {
                 key_path: Some(key_path),
                 key_path_var: None,
                 key_json_var: None,
@@ -332,8 +329,8 @@ impl DatabaseConfigBuilder {
 
         Ok(Database {
             name: db_name,
-            database_type: DatabaseType::DuckDB(oxy::config::model::DuckDB {
-                options: oxy::config::model::DuckDBOptions::Local {
+            database_type: DatabaseType::DuckDB(oxy_config::model::DuckDB {
+                options: oxy_config::model::DuckDBOptions::Local {
                     file_search_path: duckdb_config
                         .file_search_path
                         .unwrap_or_else(|| "data".to_string()),
@@ -355,14 +352,14 @@ impl DatabaseConfigBuilder {
         let auth_type = match snowflake_config.auth_mode.as_deref() {
             Some("browser") => {
                 // Explicit browser auth mode
-                oxy::config::model::SnowflakeAuthType::BrowserAuth {
+                oxy_config::model::SnowflakeAuthType::BrowserAuth {
                     browser_timeout_secs: default_snowflake_browser_timeout(),
                     cache_dir: None,
                 }
             }
             Some("private_key") if snowflake_config.private_key_var.is_some() => {
                 // The key's contents live in the secret store.
-                let auth: oxy::config::model::SnowflakeAuthType =
+                let auth: oxy_config::model::SnowflakeAuthType =
                     serde_json::from_value(serde_json::json!({
                         "private_key_var": snowflake_config.private_key_var,
                     }))
@@ -380,7 +377,7 @@ impl DatabaseConfigBuilder {
                     .as_ref()
                     .map(PathBuf::from)
                 {
-                    oxy::config::model::SnowflakeAuthType::PrivateKey {
+                    oxy_config::model::SnowflakeAuthType::PrivateKey {
                         private_key_path: private_key_path.clone(),
                     }
                 } else {
@@ -403,12 +400,12 @@ impl DatabaseConfigBuilder {
                         error!("Failed to create Snowflake password secret: {}", e);
                         StatusCode::INTERNAL_SERVER_ERROR
                     })?;
-                    oxy::config::model::SnowflakeAuthType::PasswordVar {
+                    oxy_config::model::SnowflakeAuthType::PasswordVar {
                         password_var: db_var_name.clone(),
                     }
                 } else if snowflake_config.auth_mode.is_none() {
                     // Legacy fallback: no password and no auth_mode -> browser auth
-                    oxy::config::model::SnowflakeAuthType::BrowserAuth {
+                    oxy_config::model::SnowflakeAuthType::BrowserAuth {
                         browser_timeout_secs: default_snowflake_browser_timeout(),
                         cache_dir: None,
                     }

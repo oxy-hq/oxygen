@@ -3,15 +3,15 @@ use crate::models::{
     OllamaModelConfig, OpenAIModelConfig,
 };
 use axum::http::StatusCode;
-use oxy::config::constants::{
+use oxy_config::constants::{
     ANTHROPIC_API_KEY_VAR, DEFAULT_ANTHROPIC_MODEL, DEFAULT_GOOGLE_MODEL, DEFAULT_OPENAI_MODEL,
     OPENAI_API_KEY_VAR,
 };
-use oxy::config::model::{
+use oxy_config::model::{
     AnthropicModelConfig as LlmAnthropicConfig, GeminiModelConfig as LlmGeminiConfig, Model,
     OllamaModelConfig as LlmOllamaConfig, OpenAIModelConfig as LlmOpenAIConfig,
 };
-use oxy::service::secret_manager::{CreateSecretParams, SecretManagerService};
+use oxy_platform::secrets::secret_manager::{CreateSecretParams, SecretManagerService};
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseTransaction;
 use tracing::error;
@@ -108,7 +108,7 @@ impl ModelConfigBuilder {
         // back to a retiring id. `claude-3-opus-20240229` (Claude 3) is on
         // Anthropic's deprecation path and may 404 once sunset; default to the
         // current platform default instead. The canonical value lives in
-        // `oxy::config::constants::DEFAULT_ANTHROPIC_MODEL`, kept in sync with
+        // `oxy_config::constants::DEFAULT_ANTHROPIC_MODEL`, kept in sync with
         // `agentic_llm::constants::DEFAULT_MODEL`.
         let model_ref = anthropic_config
             .model_ref

@@ -11206,7 +11206,7 @@ dependencies = [
  "glob",
  "include_dir",
  "log",
- "oxy",
+ "oxy-config",
  "oxy-git",
  "oxy-platform",
  "oxy-shared",

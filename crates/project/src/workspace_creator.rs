@@ -91,7 +91,7 @@ mod tests {
             "the dataset is loaded into Airhouse, not written to the workspace"
         );
         let config_text = std::fs::read_to_string(tmp.path().join("config.yml")).unwrap();
-        let config: oxy::config::model::Config =
+        let config: oxy_config::model::Config =
             serde_yaml::from_str(&config_text).expect("config.yml still parses");
         let local = config
             .databases
@@ -101,7 +101,7 @@ mod tests {
         assert!(
             matches!(
                 local.database_type,
-                oxy::config::model::DatabaseType::AirhouseManaged(_)
+                oxy_config::model::DatabaseType::AirhouseManaged(_)
             ),
             "local is {}",
             local.database_type

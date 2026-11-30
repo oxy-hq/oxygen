@@ -2,7 +2,7 @@ use crate::database_config::DatabaseConfigBuilder;
 use crate::model_config::ModelConfigBuilder;
 use crate::models::{ModelsFormData, WarehousesFormData};
 use axum::http::StatusCode;
-use oxy::config::model::Config;
+use oxy_config::model::Config;
 use sea_orm::DatabaseTransaction;
 use std::fs;
 use std::path::Path;

@@ -1,4 +1,4 @@
-use oxy::config::model::Repository;
+use oxy_config::model::Repository;
 use oxy_shared::errors::OxyError;
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
