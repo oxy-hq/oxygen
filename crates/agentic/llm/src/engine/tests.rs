@@ -389,3 +389,29 @@ async fn a_seeded_assistant_turn_with_null_native_renders_as_text() {
     );
     assert!(sent.iter().all(|m| !m.is_null()));
 }
+
+#[tokio::test]
+async fn decide_final_bars_tool_calls_on_every_stream_and_decide_does_not() {
+    let rounds = || {
+        vec![
+            Round::Chunks(vec![
+                Ok(Chunk::RawBlock(thinking_block())),
+                done(StopReason::EndTurn),
+            ]),
+            Round::Chunks(vec![text("answer"), done(StopReason::EndTurn)]),
+        ]
+    };
+    let t = question("q");
+    let (e, seen) = engine(rounds(), EngineConfig::default());
+    let (tx, _rx) = mpsc::channel(256);
+    let turn = reply(e.decide_final(&t, &[], &tx).await);
+    assert_eq!(turn.text, "answer");
+    assert_eq!(
+        seen.lock().unwrap().no_tool_calls,
+        [true, true],
+        "continued stream too"
+    );
+    let (e, seen) = engine(rounds(), EngineConfig::default());
+    reply(decide(&e, &t).await.0);
+    assert_eq!(seen.lock().unwrap().no_tool_calls, [false, false]);
+}

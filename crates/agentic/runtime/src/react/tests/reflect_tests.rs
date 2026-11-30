@@ -268,3 +268,21 @@ async fn a_quiet_reflection_writes_only_its_usage() {
         "its cost is still counted"
     );
 }
+
+/// A run that hit its budget answers in its final call and does not reflect,
+/// although its three queries would have made a reflection due.
+#[tokio::test]
+async fn an_answer_on_the_budget_gets_no_reflection_turn() {
+    let store = Arc::new(VecStore::default());
+    let mut script = echoes(3);
+    script.push(reply("what I found"));
+    let e = ScriptedEngine::new(script);
+    let mut run = setup(store.clone());
+    run.1.budgets.max_turns = 3;
+    let (out, rows) = drive(&e, &run).await;
+    assert_eq!(answer_text(&out), "what I found");
+    assert_eq!(e.seen.lock().unwrap().len(), 4, "no fifth, reflection call");
+    assert_eq!(*e.finals.lock().unwrap(), [3]);
+    let reflected = rows.iter().any(|(_, p)| p["state"] == REFLECT_STATE);
+    assert!(!reflected);
+}

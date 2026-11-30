@@ -21,6 +21,8 @@ pub(super) struct Attempt<'a> {
     pub max_tokens: Option<u32>,
     /// Streams opened so far in this `decide` (continuations and re-streams).
     pub round: u32,
+    /// The model sees `tools` but may not call one (`Engine::decide_final`).
+    pub no_tool_calls: bool,
 }
 
 /// Retries spent in one `decide`; the two budgets are independent.
@@ -100,19 +102,7 @@ impl LlmEngine {
         );
         async {
             let started = std::time::Instant::now();
-            let stream = self
-                .client
-                .observed_stream(
-                    &span,
-                    a.system,
-                    self.cfg.system_date_hint.as_deref().unwrap_or(""),
-                    a.messages,
-                    a.tools,
-                    &self.cfg.thinking,
-                    None,
-                    a.max_tokens,
-                )
-                .await?;
+            let stream = self.open(&span, a).await?;
             let f = fold::fold(stream, ev).await?;
             let ms = started.elapsed().as_millis() as u64;
             let redact = &self.client.genai_context().redact;
@@ -121,5 +111,43 @@ impl LlmEngine {
         }
         .instrument(span.clone())
         .await
+    }
+
+    /// The provider stream for `a`, barred from calling a tool when
+    /// `a.no_tool_calls`.
+    async fn open(
+        &self,
+        span: &tracing::Span,
+        a: &Attempt<'_>,
+    ) -> Result<crate::genai::ChunkStream, LlmError> {
+        let suffix = self.cfg.system_date_hint.as_deref().unwrap_or("");
+        let (system, messages, tools, thinking) =
+            (a.system, a.messages, a.tools, &self.cfg.thinking);
+        if a.no_tool_calls {
+            let r = crate::StreamRequest {
+                system,
+                system_date_suffix: suffix,
+                messages,
+                tools,
+                thinking,
+                max_tokens_override: a.max_tokens,
+            };
+            return self
+                .client
+                .observed_stream_without_tool_calls(span, r)
+                .await;
+        }
+        (self.client)
+            .observed_stream(
+                span,
+                system,
+                suffix,
+                messages,
+                tools,
+                thinking,
+                None,
+                a.max_tokens,
+            )
+            .await
     }
 }

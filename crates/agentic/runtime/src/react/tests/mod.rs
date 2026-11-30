@@ -1,4 +1,5 @@
 mod ask_user_tests;
+mod budget_final_tests;
 mod dispatch_tests;
 mod done_hook_tests;
 mod loop_tests;

@@ -317,6 +317,31 @@ impl Engine for LlmEngine {
         tools: &[ToolDef],
         events: &EventSink,
     ) -> Result<Decision, EngineError> {
+        self.turn(transcript, tools, events, false).await
+    }
+
+    /// The same turn with every stream barred from calling a tool
+    /// ([`LlmProvider::stream_without_tool_calls`](crate::LlmProvider::stream_without_tool_calls)).
+    async fn decide_final(
+        &self,
+        transcript: &Transcript,
+        tools: &[ToolDef],
+        events: &EventSink,
+    ) -> Result<Decision, EngineError> {
+        self.turn(transcript, tools, events, true).await
+    }
+}
+
+impl LlmEngine {
+    /// One [`Engine::decide`]; `no_tool_calls` bars tool calls on every
+    /// stream it opens.
+    async fn turn(
+        &self,
+        transcript: &Transcript,
+        tools: &[ToolDef],
+        events: &EventSink,
+        no_tool_calls: bool,
+    ) -> Result<Decision, EngineError> {
         let system = transcript.system.as_str();
         let messages = render::render(self.client.provider(), transcript);
         let start = CoreEvent::LlmStart {
@@ -344,6 +369,7 @@ impl Engine for LlmEngine {
                 tools,
                 max_tokens: run.max_tokens,
                 round: run.round,
+                no_tool_calls,
             };
             let f = self.call_with_retry(&attempt, &mut budget, events).await?;
             run.round += 1;

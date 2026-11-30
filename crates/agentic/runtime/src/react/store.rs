@@ -99,7 +99,7 @@ pub fn rebuild(
                 transcript.entries.push(entry.clone());
                 recorded.insert(call_id, entry);
             }
-            ReactEvent::ReactSuspended { .. } => {}
+            ReactEvent::ReactSuspended { .. } | ReactEvent::ReactBudgetFinal { .. } => {}
         }
     }
     last_calls.retain(|c| !recorded.contains_key(&c.id));

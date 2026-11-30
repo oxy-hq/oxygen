@@ -9,6 +9,7 @@ use agentic_core::react::{Engine, EventSink, ToolCallReq, Toolset, Transcript};
 use serde_json::json;
 
 use super::budget::BudgetMeter;
+use super::budget_final::already_made;
 use super::dispatch::{DispatchCx, Dispatched, dispatch_turn, record_text};
 use super::driver::{LoopConfig, LoopOutcome, LoopStart, finish, run_loop_from, suspended};
 use super::nudge::NudgeState;
@@ -100,6 +101,7 @@ pub async fn resume_loop(
     let start = LoopStart {
         transcript: rebuilt.transcript,
         meter,
+        final_made: already_made(&rows),
     };
     continue_run(engine, toolset, start, pending, cx).await
 }

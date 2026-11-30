@@ -10,6 +10,7 @@ use agentic_core::tools::ToolDef;
 use tokio_util::sync::CancellationToken;
 
 use super::budget::BudgetMeter;
+use super::budget_final::{Spent, answer_on_budget};
 use super::dispatch::{DispatchCx, Dispatched, dispatch_turn};
 use super::events::{emit_core, emit_turn};
 use super::memory::{Reflect, reflect};
@@ -79,7 +80,12 @@ pub async fn run_loop(
     cancel: &CancellationToken,
 ) -> LoopOutcome {
     let meter = BudgetMeter::new(cfg.budgets.clone());
-    let start = LoopStart { transcript, meter };
+    let final_made = false;
+    let start = LoopStart {
+        transcript,
+        meter,
+        final_made,
+    };
     run_loop_from(engine, toolset, start, cfg, ev, cancel).await
 }
 
@@ -88,6 +94,9 @@ pub async fn run_loop(
 pub(super) struct LoopStart {
     pub transcript: Transcript,
     pub meter: BudgetMeter,
+    /// The log already holds the budget's final call
+    /// (`budget_final::already_made`), so a spent budget fails at once.
+    pub final_made: bool,
 }
 
 pub(super) async fn run_loop_from(
@@ -101,6 +110,7 @@ pub(super) async fn run_loop_from(
     let LoopStart {
         mut transcript,
         mut meter,
+        final_made,
     } = start;
     // Cancellation: this driver only returns `Cancelled` and writes no
     // terminal row. The worker/coordinator owns the `cancelled` outcome, as
@@ -113,8 +123,17 @@ pub(super) async fn run_loop_from(
         if cancel.is_cancelled() {
             return LoopOutcome::Cancelled;
         }
+        // A spent budget gets one final call, barred from tools, that answers
+        // from what the run found (`budget_final`), instead of failing bare.
         if let Some(message) = meter.exceeded() {
-            return finish(ev, cfg, LoopOutcome::Failed { message }).await;
+            let cx = DispatchCx::new(cfg, ev, cancel);
+            let spent = Spent {
+                transcript: &transcript,
+                meter: &mut meter,
+                message,
+                already_made: final_made,
+            };
+            return answer_on_budget(engine, &defs, cx, spent).await;
         }
         // Raced against cancel: a cancelled run must not wait out a stream
         // and its retries, nor write the turn it was deciding.

@@ -186,8 +186,10 @@ async fn react_the_nudge_note_is_in_the_saved_result_row() {
     assert!(!texts[2].contains("NUDGE"), "fires once");
 }
 
+/// The final call that still asks for tools: the budget's `error`, and the
+/// turn's usage but no `react_turn`, so the log never ends on unanswered calls.
 #[tokio::test]
-async fn react_turn_budget_ends_the_run_after_the_turn_in_flight() {
+async fn react_turn_budget_fails_when_the_final_call_still_calls_tools() {
     let e = ScriptedEngine::new(vec![echo_turn("c1"), echo_turn("c2"), echo_turn("c3")]);
     let budgets = Budgets {
         max_turns: 2,
@@ -198,8 +200,13 @@ async fn react_turn_budget_ends_the_run_after_the_turn_in_flight() {
         matches!(out, LoopOutcome::Failed { ref message } if message == "budget exceeded: turns 2/2")
     );
     assert_eq!(count(&rows, "react_tool_result"), 2);
-    assert_eq!(count(&rows, "error"), 1);
-    assert_eq!(e.seen.lock().unwrap().len(), 2);
+    assert_eq!(count(&rows, "react_turn"), 2);
+    assert_eq!(count(&rows, "llm_end"), 3);
+    let last_end = rows.iter().rfind(|(t, _)| t == "llm_end").unwrap();
+    assert_eq!(last_end.1["state"], super::super::BUDGET_FINAL_STATE);
+    assert_eq!((count(&rows, "error"), count(&rows, "done")), (1, 0));
+    assert_eq!(e.seen.lock().unwrap().len(), 3);
+    assert_eq!(*e.finals.lock().unwrap(), [2]);
 }
 
 #[tokio::test]

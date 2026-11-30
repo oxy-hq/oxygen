@@ -43,7 +43,7 @@ pub use images::{
 };
 
 mod provider;
-pub use provider::LlmProvider;
+pub use provider::{LlmProvider, StreamRequest};
 
 mod sse;
 

@@ -106,4 +106,18 @@ pub trait Engine: Send + Sync {
         tools: &[ToolDef],
         events: &EventSink,
     ) -> Result<Decision, EngineError>;
+
+    /// The run's last call, made once its budget is spent. `tools` are the
+    /// run's own, unchanged, but the model may not call one: an engine that
+    /// can tell its provider so (Anthropic's `tool_choice: none`) does. This
+    /// default asks as [`decide`](Self::decide) does, so the caller treats a
+    /// `CallTools` as a refusal either way.
+    async fn decide_final(
+        &self,
+        transcript: &Transcript,
+        tools: &[ToolDef],
+        events: &EventSink,
+    ) -> Result<Decision, EngineError> {
+        self.decide(transcript, tools, events).await
+    }
 }

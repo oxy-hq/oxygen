@@ -134,6 +134,21 @@ impl LlmClient {
         Ok(genai::observe(span.clone(), started, stream, redact))
     }
 
+    /// [`Self::observed_stream`] over
+    /// [`LlmProvider::stream_without_tool_calls`]: the model sees `r.tools`
+    /// but may not call one.
+    pub(crate) async fn observed_stream_without_tool_calls(
+        &self,
+        span: &tracing::Span,
+        r: super::StreamRequest<'_>,
+    ) -> Result<genai::ChunkStream, LlmError> {
+        let started = std::time::Instant::now();
+        let stream = (self.provider.stream_without_tool_calls(r).await)
+            .inspect_err(|e| genai::record_error(span, e))?;
+        let redact = self.genai.redact.clone();
+        Ok(genai::observe(span.clone(), started, stream, redact))
+    }
+
     /// Build the message history for resuming after an `ask_user` suspension.
     ///
     /// `prior_messages` is the full provider-native message history returned

@@ -5,6 +5,7 @@
 mod archive;
 mod ask_user;
 mod budget;
+mod budget_final;
 mod dispatch;
 mod driver;
 mod events;
@@ -26,6 +27,7 @@ pub use archive::{
 };
 pub use ask_user::AskUser;
 pub use budget::BudgetMeter;
+pub use budget_final::{BUDGET_FINAL_PROMPT, BUDGET_FINAL_STATE};
 pub use dispatch::DispatchCx as LoopCx;
 pub use driver::{Budgets, LoopConfig, LoopOutcome, run_loop};
 pub use events::ReactEvent;

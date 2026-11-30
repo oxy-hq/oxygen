@@ -403,3 +403,33 @@ fn structured_output_schemas_are_reduced_on_both_paths() {
         1
     );
 }
+
+/// The budget's final call keeps the run's tools, unchanged, and bars calls
+/// with `tool_choice: none` (not a forced choice, which Sonnet 5.5 refuses).
+#[test]
+fn a_no_tool_calls_body_keeps_the_tools_and_sets_tool_choice_none() {
+    let p = AnthropicProvider::new("key", "claude-sonnet-5-5");
+    let tools = [tool("query", false)];
+    let thinking = ThinkingConfig::Adaptive;
+    let r = StreamRequest {
+        system: "sys",
+        system_date_suffix: "",
+        messages: &[],
+        tools: &tools,
+        thinking: &thinking,
+        max_tokens_override: None,
+    };
+    let body = p.no_tool_calls_body(&r);
+    assert_eq!(body["tool_choice"], json!({"type": "none"}));
+    let normal = p.build_request_body("sys", "", &[], &tools, &thinking, None, None);
+    assert_eq!(
+        body["tools"], normal["tools"],
+        "same tools, cache prefix holds"
+    );
+    assert!(normal.get("tool_choice").is_none());
+    let bare = p.no_tool_calls_body(&StreamRequest { tools: &[], ..r });
+    assert!(
+        bare.get("tool_choice").is_none(),
+        "no tools, nothing to bar"
+    );
+}

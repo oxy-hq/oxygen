@@ -554,6 +554,12 @@ type ReactSuspendedBlock = {
   event_type: "react_suspended";
   payload: Record<string, unknown>;
 };
+/** Written before a run's final call once its budget is spent. */
+type ReactBudgetFinalBlock = {
+  seq: number;
+  event_type: "react_budget_final";
+  payload: { message: string };
+};
 
 /** Strict discriminated union of all UI blocks emitted by the agentic pipeline.
  *  Mirrors the Rust `UiBlock<AnalyticsEvent>` enum. */
@@ -565,6 +571,7 @@ export type UiBlock =
   | ReactTurnBlock
   | ReactToolResultBlock
   | ReactSuspendedBlock
+  | ReactBudgetFinalBlock
   | StepStartBlock
   | StepEndBlock
   | StepSummaryUpdateBlock

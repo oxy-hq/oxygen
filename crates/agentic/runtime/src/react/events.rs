@@ -31,13 +31,24 @@ pub enum ReactEvent {
     ReactSuspended {
         call_id: String,
     },
+    /// The run hit its budget (`message` says which limit) and is making its
+    /// one final call, barred from tools. Written before that call, so a
+    /// reader can tell an answer that ended on the budget, and a resume
+    /// never makes the call twice.
+    ReactBudgetFinal {
+        message: String,
+    },
 }
 
 /// Every `event_type` tag [`ReactEvent`] writes. `rebuild` skips a `react_*`
 /// row whose tag is not listed (a newer writer's event) and rejects a listed
 /// tag whose payload fails to parse.
-pub(super) const REACT_EVENT_TYPES: &[&str] =
-    &["react_turn", "react_tool_result", "react_suspended"];
+pub(super) const REACT_EVENT_TYPES: &[&str] = &[
+    "react_turn",
+    "react_tool_result",
+    "react_suspended",
+    "react_budget_final",
+];
 
 impl ReactEvent {
     /// The `(event_type, payload)` row for this event (tag split off).
@@ -89,6 +100,13 @@ pub(super) async fn emit_turn(ev: &EventSink, turn: &Turn, duration_ms: u64) {
 /// [`emit_turn`] with its `LlmEnd` tagged `state`, so a reader can tell a
 /// turn outside the answer (the memory reflection) from the run's own.
 pub(super) async fn emit_turn_as(ev: &EventSink, turn: &Turn, duration_ms: u64, state: &str) {
+    emit_usage(ev, turn, duration_ms, state).await;
+    emit_react(ev, ReactEvent::ReactTurn { turn: turn.clone() }).await;
+}
+
+/// Only the `LlmEnd` of `turn`: its usage is counted, but no `react_turn`
+/// puts it in the run's log (a final call that asked for tools anyway).
+pub(super) async fn emit_usage(ev: &EventSink, turn: &Turn, duration_ms: u64, state: &str) {
     let u = &turn.usage;
     emit_core(
         ev,
@@ -107,7 +125,6 @@ pub(super) async fn emit_turn_as(ev: &EventSink, turn: &Turn, duration_ms: u64, 
         },
     )
     .await;
-    emit_react(ev, ReactEvent::ReactTurn { turn: turn.clone() }).await;
 }
 
 #[cfg(test)]
@@ -148,6 +165,9 @@ mod tests {
             },
             ReactEvent::ReactSuspended {
                 call_id: "c".into(),
+            },
+            ReactEvent::ReactBudgetFinal {
+                message: "budget exceeded: turns 2/2".into(),
             },
         ];
         let tags: Vec<String> = all.iter().map(|e| e.to_row().0).collect();

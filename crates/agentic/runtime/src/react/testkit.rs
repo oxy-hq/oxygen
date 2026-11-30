@@ -17,6 +17,8 @@ pub struct ScriptedEngine {
     pub seen: Mutex<Vec<Transcript>>,
     /// The tool names offered on each call, in order.
     pub seen_tools: Mutex<Vec<Vec<String>>>,
+    /// The index in `seen` of every `decide_final` call.
+    pub finals: Mutex<Vec<usize>>,
     delay: Option<Duration>,
 }
 
@@ -26,6 +28,7 @@ impl ScriptedEngine {
             script: Mutex::new(script.into()),
             seen: Mutex::new(Vec::new()),
             seen_tools: Mutex::new(Vec::new()),
+            finals: Mutex::new(Vec::new()),
             delay: None,
         }
     }
@@ -56,6 +59,17 @@ impl Engine for ScriptedEngine {
             .unwrap()
             .pop_front()
             .expect("ScriptedEngine called more times than it was scripted for")
+    }
+
+    async fn decide_final(
+        &self,
+        transcript: &Transcript,
+        tools: &[ToolDef],
+        events: &EventSink,
+    ) -> Result<Decision, EngineError> {
+        let at = self.seen.lock().unwrap().len();
+        self.finals.lock().unwrap().push(at);
+        self.decide(transcript, tools, events).await
     }
 }
 

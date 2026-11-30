@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::super::AskUser;
 use super::super::testkit::*;
-use super::super::{LoopOutcome, Nudge, ResumeInput, SuspensionInput, suspension_data};
+use super::super::{LoopOutcome, Nudge, ReactEvent, ResumeInput, SuspensionInput, suspension_data};
 use super::resume_support::*;
 
 #[tokio::test]
@@ -161,14 +161,38 @@ async fn resume_budget_counts_turns_already_taken() {
     let rows = crash_rows(calls, &["c1"]);
     let e = ScriptedEngine::new(vec![
         call_tools(vec![call("c2", "echo", json!({"text": "y"}))]),
-        reply("never reached"),
+        reply("what I found"),
     ]);
     let (out, _) = resume(&ts, &e, rows, None, 2).await;
+    let LoopOutcome::Done { answer } = out else {
+        panic!("expected Done");
+    };
+    assert_eq!(answer.text, "what I found");
+    // The second call is the budget's final one: the turn before it hit 2/2.
+    assert_eq!(*e.finals.lock().unwrap(), [1]);
+}
+
+/// A log that already holds the final call's marker (a crash during that
+/// call) fails with the budget message and makes no second one.
+#[tokio::test]
+async fn resume_after_the_final_call_started_fails_without_calling_again() {
+    let ts = toolset(vec![Arc::new(EchoRead)]);
+    let calls = vec![call("c1", "echo", json!({"text": "x"}))];
+    let mut rows = crash_rows(calls, &["c1"]);
+    let message = "budget exceeded: turns 1/1".to_string();
+    rows.push(ReactEvent::ReactBudgetFinal { message }.to_row());
+    let e = ScriptedEngine::new(vec![]);
+    let (out, new_rows) = resume(&ts, &e, rows, None, 1).await;
     let LoopOutcome::Failed { message } = out else {
         panic!("expected Failed");
     };
-    assert_eq!(message, "budget exceeded: turns 2/2");
-    assert_eq!(e.seen.lock().unwrap().len(), 1);
+    assert_eq!(message, "budget exceeded: turns 1/1");
+    assert_eq!(e.seen.lock().unwrap().len(), 0);
+    assert_eq!(
+        (count(&new_rows, "error"), count(&new_rows, "done")),
+        (1, 0)
+    );
+    assert_eq!(count(&new_rows, "react_budget_final"), 0);
 }
 
 #[tokio::test]

@@ -26,6 +26,8 @@ pub(crate) struct Seen {
     pub messages: Vec<Vec<Value>>,
     pub max_tokens: Vec<Option<u32>>,
     pub date_suffixes: Vec<String>,
+    /// Per call: whether it came through `stream_without_tool_calls`.
+    pub no_tool_calls: Vec<bool>,
 }
 
 /// Pops one [`Round`] per `stream` call and records what it was sent.
@@ -51,6 +53,7 @@ impl LlmProvider for MockProvider {
             seen.messages.push(messages.to_vec());
             seen.max_tokens.push(max_tokens_override);
             seen.date_suffixes.push(system_date_suffix.to_string());
+            seen.no_tool_calls.push(false);
         }
         let round = self.rounds.lock().unwrap().pop_front();
         match round {
@@ -58,6 +61,26 @@ impl LlmProvider for MockProvider {
             Some(Round::Chunks(c)) => Ok(Box::pin(tokio_stream::iter(c))),
             None => Ok(Box::pin(tokio_stream::iter(Vec::new()))),
         }
+    }
+
+    async fn stream_without_tool_calls(
+        &self,
+        r: crate::StreamRequest<'_>,
+    ) -> Result<Pin<Box<dyn Stream<Item = Result<Chunk, LlmError>> + Send>>, LlmError> {
+        let (system, suffix, messages, tools) =
+            (r.system, r.system_date_suffix, r.messages, r.tools);
+        let out = self.stream(
+            system,
+            suffix,
+            messages,
+            tools,
+            r.thinking,
+            None,
+            r.max_tokens_override,
+        );
+        let out = out.await;
+        *(self.seen.lock().unwrap().no_tool_calls.last_mut()).expect("recorded by stream") = true;
+        out
     }
 
     fn assistant_message(&self, blocks: &[ContentBlock]) -> Value {

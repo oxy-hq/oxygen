@@ -8,6 +8,19 @@ use agentic_core::tools::ToolDef;
 
 use super::{Chunk, ContentBlock, LlmError, ResponseSchema, ThinkingConfig};
 
+/// One request for [`LlmProvider::stream_without_tool_calls`]: the arguments
+/// of [`LlmProvider::stream`] less the response schema, which such a call
+/// never carries.
+#[derive(Clone, Copy)]
+pub struct StreamRequest<'a> {
+    pub system: &'a str,
+    pub system_date_suffix: &'a str,
+    pub messages: &'a [Value],
+    pub tools: &'a [ToolDef],
+    pub thinking: &'a ThinkingConfig,
+    pub max_tokens_override: Option<u32>,
+}
+
 // ── LlmProvider trait ─────────────────────────────────────────────────────────
 
 /// Abstraction over LLM providers (Anthropic, OpenAI, …).
@@ -50,6 +63,30 @@ pub trait LlmProvider: Send + Sync {
         response_schema: Option<&ResponseSchema>,
         max_tokens_override: Option<u32>,
     ) -> Result<Pin<Box<dyn Stream<Item = Result<Chunk, LlmError>> + Send>>, LlmError>;
+
+    /// [`stream`](Self::stream), with the model barred from calling any of
+    /// `r.tools`. It still sees them, so a conversation holding tool calls
+    /// stays valid and the request keeps its cached tools prefix, but it must
+    /// answer in text. Anthropic sends `tool_choice: none`. The default sends
+    /// the request as `stream` would (the OpenAI providers keep it), so a
+    /// caller must still treat a tool call in the reply as a refusal.
+    async fn stream_without_tool_calls(
+        &self,
+        r: StreamRequest<'_>,
+    ) -> Result<Pin<Box<dyn Stream<Item = Result<Chunk, LlmError>> + Send>>, LlmError> {
+        let (system, suffix, messages, tools) =
+            (r.system, r.system_date_suffix, r.messages, r.tools);
+        (self.stream(
+            system,
+            suffix,
+            messages,
+            tools,
+            r.thinking,
+            None,
+            r.max_tokens_override,
+        ))
+        .await
+    }
 
     /// Serialise `blocks` as a provider-native assistant message JSON value.
     ///
