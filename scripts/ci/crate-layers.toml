@@ -99,7 +99,7 @@ t1 = [
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-pipeline",
   "agentic-ports",
-  "oxy-airform", "oxy-app-core", "oxy-billing", "oxy-cameras", "oxy-compile-runtime",
+  "oxy-app-core", "oxy-billing", "oxy-cameras", "oxy-compile-runtime",
   "oxy-custom-apps", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-test-utils", "oxy-usage-report",
@@ -109,7 +109,11 @@ t2 = [
 # T3 adapters: a domain's driving adapters (the oxy-api-* HTTP crates) and its
 # driven adapters (its adapters/ crate, implementing the core's ports).
 t3 = [
-  "agentic-http", "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
+  # oxy-airform (Airform, dbt-style modeling) sits here since depth G2e: it is
+  # an adapter over `oxy`'s loader (a ConfigManager working copy, the secrets
+  # manager, the DuckDB pool) and nothing depends on it, so it takes the tier
+  # of what it adapts rather than a port. Kept, not deleted (user, 2026-11-30).
+  "agentic-http", "oxy-airform", "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
   "oxy-api-billing", "oxy-api-custom-apps", "oxy-api-data-plane",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
