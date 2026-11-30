@@ -32,7 +32,9 @@ const copy = async (text: string, what: string) => {
     await navigator.clipboard.writeText(text);
     toast.success(`Copied ${what}`);
   } catch (error) {
-    console.error("Failed to copy to clipboard:", error);
+    // The browser refusing the clipboard (no focus, no permission), and the toast already tells
+    // the person to copy by hand. A warning, not an error: `sentry.ts` files every `console.error`.
+    console.warn("Failed to copy to clipboard:", error);
     toast.error("Couldn't copy. Select the text and copy it by hand.");
   }
 };
