@@ -34,43 +34,8 @@ pub struct PipelineTaskExecutor {
     pub custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
 }
 
-/// Error from [`PipelineTaskExecutor::reset_airway_schema`], split so the
-/// transport maps a caller mistake to `400` and a server-side failure to `500`
-/// (a failed destination drop / state delete is not a client error).
-#[derive(Debug)]
-pub enum ResetSchemaError {
-    /// Bad/unknown `pipeline_ref`, an unparseable spec, or a non-airhouse
-    /// destination — the caller's input. → `400`.
-    BadRequest(String),
-    /// State read/delete or the destination drop failed — server-side. → `500`.
-    Internal(String),
-    /// The pipeline's YAML could not be resolved **on this node** — a
-    /// compile-boundary blip, or a revision still compiling. → `503`.
-    ///
-    /// Not `BadRequest`: the caller's `pipeline_ref` may be perfectly good, and
-    /// telling them it is bad is both false and unactionable. Same reasoning as
-    /// `AirwayRunError::Unavailable` on the start path — this variant exists so
-    /// the two paths do not disagree about the same condition inside one file.
-    Unavailable(String),
-    /// The promoted revision does not serve this ref and this node holds no
-    /// working copy. → `503`, like [`Unavailable`](Self::Unavailable), and kept
-    /// apart for the reason `AirwayRunError::NotInRevision` gives: a compile is
-    /// what fixes it, and the transport has to be able to say so.
-    NotInRevision(String),
-}
-
-impl std::fmt::Display for ResetSchemaError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::BadRequest(m)
-            | Self::Internal(m)
-            | Self::Unavailable(m)
-            | Self::NotInRevision(m) => f.write_str(m),
-        }
-    }
-}
-
-impl std::error::Error for ResetSchemaError {}
+/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
+pub use agentic_ports::airway::reset::ResetSchemaError;
 
 /// How long a contended airway task waits before trying for the lease again.
 ///
@@ -93,28 +58,8 @@ const AIRWAY_LEASE_RETRY_SECS: u64 = 30;
 const AIRWAY_LEASE_MAX_WAIT_SECS: u64 =
     2 * agentic_airway::extension::pipeline_lease::LEASE_TTL_SECS as u64;
 
-/// How long a task whose pipeline YAML could not be resolved on this node
-/// waits before being handed to a worker again.
-///
-/// Equal to [`AIRWAY_LEASE_RETRY_SECS`], which is the cadence that goes with
-/// the ceiling below — the two deferral kinds share `first_deferred_at`, so
-/// they share a budget, and a budget is a count of retries as much as a span of
-/// time. This was `5`, chosen against a 300s ceiling where it meant ~60
-/// claim→defer cycles. Against 43200s the same `5` means **~8,640** cycles,
-/// each a queue claim, a `defer_task` UPDATE and a log line; N tasks stuck in
-/// one compile window would churn at N/5 claims per second for its duration.
-/// At 30s the count matches the lease deferral's ~1,440, which is the churn
-/// this queue is already designed for.
-///
-/// The cost is recovery latency: a blip now clears in up to 30s rather than 5.
-/// That is the right way round for a condition measured in promote times, and
-/// nothing user-facing waits on it — the submit path is bounded far sooner by
-/// `ADMISSION_MAX_ATTEMPTS`.
-///
-/// Escalating (short delays first, then long) would beat both, and needs a
-/// defer count the executor cannot see: `TaskAssignment` carries none, so it
-/// would mean a change in `agentic-runtime`.
-pub const AIRWAY_UNAVAILABLE_RETRY_SECS: u64 = 30;
+/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
+pub use agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS;
 
 /// Dead-letter ceiling passed with an unavailable-deferral.
 ///

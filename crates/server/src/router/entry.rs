@@ -21,6 +21,8 @@ use tower::ServiceBuilder;
 use tower_http::timeout::TimeoutLayer;
 
 use agentic_http::{AgenticState, cleanup_stale_runs};
+
+use crate::agentic_surface::AgenticSurface;
 use oxy_auth::middleware::internal_auth_middleware;
 use oxy_shared::errors::OxyError;
 use tokio_util::sync::CancellationToken;
@@ -150,7 +152,8 @@ pub async fn api_router_with_state(
     // Boot cleanup only where the startup pass runs: a `serve` replica
     // (`--no-workers`) resumes nothing, so every row it would reconcile belongs
     // to another process — and it boots on every deploy and scale-up.
-    let agentic_state = new_agentic_state(shutdown_token, !disable_inprocess_workers).await?;
+    // The process's `AgenticState`, with the driver ports built over it.
+    let agentic = new_agentic_state(shutdown_token, !disable_inprocess_workers).await?;
 
     // Layer-1 (per-query) preagg refresh-key cache, shared with every request
     // via `AppState` → `PreaggCacheCtx`. Node-local and workspace-agnostic (a
@@ -204,7 +207,7 @@ pub async fn api_router_with_state(
         startup_cwd,
         preagg_cache,
         preagg_renewal_threshold_secs,
-        agentic_state: Some(agentic_state.clone()),
+        agentic_state: Some(agentic.state.clone()),
         // The composition root wires the one enforcement-port implementation.
         authz: oxy_server_authz::enforcer(),
         // ...and the compile runtime's lazy compile (depth E3); the compile
@@ -251,7 +254,7 @@ pub async fn api_router_with_state(
             // onboarding clones a checkout onto node-local disk, so it declares.
             let (routes, decls) = build_protected_routes(
                 app_state.clone(),
-                agentic_state.clone(),
+                agentic.clone(),
                 extra_workspace_routes,
                 extra_workspace_decls,
                 preview_routes,
@@ -289,7 +292,7 @@ pub async fn api_router_with_state(
             drop((preview_routes, preview_decls));
             let (routes, mut decls) = build_local_protected_routes(
                 app_state.clone(),
-                agentic_state.clone(),
+                agentic.clone(),
                 extra_workspace_routes,
                 extra_workspace_decls,
                 catalog,
@@ -307,7 +310,7 @@ pub async fn api_router_with_state(
     //     integrations/unifi/*) is merged into build_workspace_routes,
     //     so it sits behind workspace_middleware + auth_middleware and
     //     trusts the URL's workspace_id.
-    let camera_routes = oxy_cameras::routes::router::<AppState>(agentic_state.db.clone());
+    let camera_routes = oxy_cameras::routes::router::<AppState>(agentic.state.db.clone());
     // The function runtime, for the handlers in this crate that run a function
     // on a person's behalf (a notification's function action). Handed in by the
     // composition root; absent, those answer that no runtime is available. And
@@ -325,7 +328,7 @@ pub async fn api_router_with_state(
     // lets its own permissive CORS govern preflight for these routes.
     let external_router = build_external_api_router(
         app_state.clone(),
-        agentic_state.clone(),
+        agentic.clone(),
         mode,
         extra_external_routes,
         subscription_gate,
@@ -345,7 +348,7 @@ pub async fn api_router_with_state(
         finalize_router(app_routes, app_state),
         external_router,
         preagg,
-        agentic_state,
+        agentic.state,
     ))
 }
 
@@ -425,7 +428,7 @@ pub async fn internal_api_router(
     // whole process; the internal router shares the same database state, so it
     // skips both to avoid racing with the primary recovery task on the same
     // runs. Its shutdown hook is `serve`'s to spawn, from the state returned.
-    let agentic_state = new_agentic_state(shutdown_token, false).await?;
+    let agentic = new_agentic_state(shutdown_token, false).await?;
 
     // The internal API is an internal-auth MIRROR of the main app, so it mounts
     // the SAME extracted surface crates (via the seams) that `api_router` does.
@@ -438,7 +441,7 @@ pub async fn internal_api_router(
     // discards its copy rather than racing to install a second one.
     let (protected_routes, _decls) = build_protected_routes(
         app_state.clone(),
-        agentic_state.clone(),
+        agentic.clone(),
         extra_workspace_routes,
         extra_workspace_decls,
         preview_routes,
@@ -462,7 +465,7 @@ pub async fn internal_api_router(
         // The paywall's answers, as `api_router` layers them.
         .layer(axum::Extension(subscription_gate));
 
-    Ok((finalize_router(app_routes, app_state), agentic_state))
+    Ok((finalize_router(app_routes, app_state), agentic.state))
 }
 
 /// The seams' request extensions on the API tree: the function runtime when one
@@ -483,7 +486,7 @@ fn layer_seam_extensions(
 async fn new_agentic_state(
     shutdown_token: CancellationToken,
     run_cleanup: bool,
-) -> Result<Arc<AgenticState>, OxyError> {
+) -> Result<AgenticSurface, OxyError> {
     let db = oxy::database::client::establish_connection()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("db connect failed: {e}")))?;
@@ -586,7 +589,8 @@ async fn new_agentic_state(
     let stream_waker: Arc<dyn agentic_runtime::router::RunEventWaker> =
         state.runtime.remote_wakes.clone();
     stream_waker_router.bind_run_event_waker(stream_waker);
-    Ok(state)
+    // The driver ports, over this state's database, runtime state and router.
+    Ok(AgenticSurface::new(state))
 }
 
 /// Applies the shared outer layers — state, CORS, the 60-second global

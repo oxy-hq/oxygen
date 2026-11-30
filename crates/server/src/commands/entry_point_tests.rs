@@ -74,6 +74,10 @@ fn every_command_that_collects_spans_drains_them() {
 /// Where in `run_worker` matters too: `finalize` installs the custom-app sinks,
 /// and `record_event` is a silent no-op until it has. The runtime and the run
 /// drivers are what execute function invocations on a worker.
+///
+/// The run drivers start in `spawn_worker_run_drivers` (out of `run_worker`
+/// since depth agentic-4 B1, which builds the driver ports beside them), so
+/// its call is the point that must come after `finalize`.
 #[test]
 fn the_worker_drains_before_it_can_run_anything() {
     let body = fn_body(include_str!("worker.rs"), "fn run_worker(")
@@ -84,7 +88,7 @@ fn the_worker_drains_before_it_can_run_anything() {
     };
     let finalize = at("observability_boot::finalize().await");
     assert!(
-        finalize < at("WorkerRuntime::start(") && finalize < at("spawn_run_drivers("),
+        finalize < at("WorkerRuntime::start(") && finalize < at("spawn_worker_run_drivers("),
         "`run_worker` must call `observability_boot::finalize` before it starts the \
          runtime and the run drivers, or the first invocations record nothing"
     );

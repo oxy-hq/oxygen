@@ -6,7 +6,7 @@
 //! pinned both routes to the Factory (`OXY_ROLE=ide`): a `serve` replica runs
 //! no workers, and a drive there would die with the pod. Now the request
 //! records the range (or reads its coverage) and enqueues this task at
-//! [`TaskScope::Global`](crud::TaskScope::Global); the worker fleet claims it,
+//! [`TaskScope::Global`](agentic_runtime::crud::TaskScope::Global); the worker fleet claims it,
 //! rebuilds the workspace's `PlatformContext` from the run's `workspace_id`,
 //! and drives the range there.
 //!
@@ -23,73 +23,20 @@
 
 use std::sync::Arc;
 
-use agentic_core::delegation::{TaskOutcome, TaskSpec};
-use agentic_runtime::crud;
+use agentic_core::delegation::TaskOutcome;
 use agentic_runtime::worker::ExecutingTask;
-use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
-use serde::{Deserialize, Serialize};
+use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-use uuid::Uuid;
 
 use crate::backfill::{BackfillSummary, drive_backfill_range, resume_backfill_range};
 use crate::platform::PlatformContext;
 
-/// The `kind` of the task, and the `source_type` of its run.
-pub const AIRWAY_BACKFILL_RANGE_KIND: &str = "airway_backfill_range";
-
-/// What the run is called in the run lists.
-const RUN_NAME: &str = "Airway chunked backfill";
-
-/// One queued drive of a backfill range.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BackfillRangeTask {
-    pub range_id: Uuid,
-    /// `false`: drive the range's whole window (a new range). `true`: re-run
-    /// only its not-`done` chunks (Resume).
-    pub resume: bool,
-}
-
-/// Record a run for `task` in `workspace_id` and queue it for the worker fleet,
-/// in one transaction. Returns the run id.
-pub async fn enqueue_backfill_range(
-    db: &DatabaseConnection,
-    workspace_id: Uuid,
-    task: BackfillRangeTask,
-) -> Result<String, DbErr> {
-    let run_id = Uuid::new_v4().to_string();
-    let spec = TaskSpec::Custom {
-        kind: AIRWAY_BACKFILL_RANGE_KIND.to_string(),
-        payload: serde_json::to_value(task).map_err(|e| DbErr::Custom(e.to_string()))?,
-    };
-    let metadata = serde_json::json!({
-        "trigger": if task.resume { "resume" } else { "backfill" },
-        "range_id": task.range_id,
-    });
-    let txn = db.begin().await?;
-    crud::insert_run(
-        &txn,
-        &run_id,
-        RUN_NAME,
-        None,
-        AIRWAY_BACKFILL_RANGE_KIND,
-        Some(metadata),
-        workspace_id,
-    )
-    .await?;
-    crud::enqueue_task(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        crud::TaskScope::Global,
-    )
-    .await?;
-    txn.commit().await?;
-    Ok(run_id)
-}
+/// The task, its kind and its enqueue: `agentic-ports`' since depth agentic-4
+/// (B1), re-exported at their old paths. They name no airway table.
+pub use agentic_ports::airway::backfill::{
+    AIRWAY_BACKFILL_RANGE_KIND, BackfillRangeTask, enqueue_backfill_range,
+};
 
 /// The worker side: drive the range on `platform` (the run's workspace) and
 /// end the run with the tally, or with the reason the drive could not start.
@@ -158,6 +105,7 @@ fn tally(s: &BackfillSummary) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
 
     #[test]
     fn the_payload_round_trips_and_names_its_fields() {

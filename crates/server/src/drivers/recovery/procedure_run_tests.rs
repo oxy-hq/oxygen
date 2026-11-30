@@ -17,6 +17,8 @@
 
 use std::time::{Duration, Instant};
 
+use oxy_app_core::seams::TaskSeam;
+
 use agentic_pipeline::recovery::{DrivePolicy, STRANDED_GRACE_SECS, may_drive};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -152,6 +154,18 @@ impl TaskExecutor for Stub {
     }
 }
 
+/// The procedure kind's seam, with the driver ports riding along unread: the
+/// stub executor does not take them.
+fn procedure_tasks() -> crate::agentic_surface::CustomTasks {
+    crate::agentic_surface::CustomTasks::new(
+        Arc::from(vec![TaskSeam {
+            kind: PROCEDURE_RUN_KIND,
+            build: |_| Arc::new(Stub),
+        }]),
+        &crate::router::test_agentic_state(),
+    )
+}
+
 /// `OXY_ROLE=all`: one process, no worker fleet. The node that accepted the
 /// run must be the node that executes it, through nothing but its own
 /// latency-worker pass — production's registry built from the seams,
@@ -235,10 +249,7 @@ async fn a_single_process_executes_the_run_it_queued() {
     .await
     .expect("queue the run");
     txn.commit().await.expect("commit the submit transaction");
-    let tasks = [TaskSeam {
-        kind: PROCEDURE_RUN_KIND,
-        build: |_| Arc::new(Stub),
-    }];
+    let tasks = procedure_tasks();
 
     let preagg = PreaggCacheCtx::default();
     let ctx = driver_ctx(workspace_id, &path, &db, &preagg)

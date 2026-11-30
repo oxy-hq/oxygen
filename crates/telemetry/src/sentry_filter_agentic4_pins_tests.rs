@@ -1,4 +1,4 @@
-//! Sentry classification pins for depth agentic-4 A1 and A2, 2026-11-30: the platform
+//! Sentry classification pins for depth agentic-4 A1, A2 and B1, 2026-11-30: the platform
 //! handle (`ProjectContext`, `PlatformContext`, `RunPlatformResolver`) went
 //! from `agentic_pipeline::platform` into the new `agentic-ports` crate, as
 //! `agentic_ports::platform`. Beside `sentry_filter.rs` rather than inside it:
@@ -83,7 +83,78 @@ fn moved_modules() -> Vec<(&'static str, &'static str)> {
             "agentic_ports::app_function_queue",
         ),
     ]);
+    // B1 (2026-11-30): the driver ports' vocabulary, out of pipeline files.
+    // None of it logs today.
+    moved.extend([
+        ("agentic_pipeline::airway_run", "agentic_ports::airway"),
+        ("agentic_pipeline::executor", "agentic_ports::airway"),
+        ("agentic_pipeline::executor", "agentic_ports::airway::reset"),
+        (
+            "agentic_pipeline::backfill",
+            "agentic_ports::airway::backfill",
+        ),
+        (
+            "agentic_pipeline::backfill_task",
+            "agentic_ports::airway::backfill",
+        ),
+        (
+            "agentic_pipeline::automation_run",
+            "agentic_ports::automation_runs",
+        ),
+        ("agentic_pipeline::retry", "agentic_ports::retry"),
+        (
+            "agentic_pipeline::scheduler",
+            "agentic_ports::schedule_fire",
+        ),
+        (
+            "agentic_pipeline::queued_run",
+            "agentic_ports::queued_run::queue",
+        ),
+        (
+            "agentic_pipeline::queued_run::memory_merge",
+            "agentic_ports::queued_run::memory_merge",
+        ),
+        (
+            "agentic_pipeline::react_memory",
+            "agentic_ports::eval_memory",
+        ),
+        ("agentic_pipeline", "agentic_ports::drivers"),
+    ]);
     moved
+}
+
+/// B1's new modules: the driver ports, their one implementation, and the
+/// root's wiring. None logs today (each delegates to a function that logs
+/// under its own path); pinned kept and off the data plane for the day one
+/// does.
+const B1_NEW_MODULES: &[&str] = &[
+    "agentic_ports::drivers",
+    "agentic_ports::drivers::analytics",
+    "agentic_ports::drivers::automation",
+    "agentic_ports::drivers::airway",
+    "agentic_ports::drivers::schedules",
+    "agentic_ports::airway::preview",
+    "agentic_pipeline::drivers",
+    "agentic_pipeline::drivers::analytics",
+    "agentic_pipeline::drivers::automation",
+    "agentic_pipeline::drivers::airway",
+    "agentic_pipeline::drivers::schedules",
+    "oxy_server::agentic_surface",
+];
+
+#[test]
+fn the_agentic4_b1_new_modules_are_kept_and_not_the_data_plane() {
+    for module in B1_NEW_MODULES {
+        for level in [Level::ERROR, Level::WARN] {
+            assert_eq!(
+                sentry_disposition(module, &level),
+                sentry_disposition("agentic_pipeline::queued_run", &level),
+                "{module} at {level}"
+            );
+        }
+        assert!(!drop_log(Some(module)), "{module}");
+        assert!(!is_data_plane_module(module), "{module}");
+    }
 }
 
 /// Kept at both paths (an `error` is an event, nothing is dropped) and not the

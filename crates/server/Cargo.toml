@@ -148,6 +148,9 @@ axum = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-http = { workspace = true }
 agentic-pipeline = { workspace = true }
+# `AgenticDrivers`, which this root builds and hands to the surfaces (depth
+# agentic-4, B1).
+agentic-ports = { workspace = true }
 # `import`: `oxy dev seed` loads the demo workspace's data files into its
 # tenant (`src/dev/seed/seed_airhouse.rs`; oxy-app's until decompose SD).
 airhouse = { workspace = true, features = ["connector", "sql-rules", "preview-sql", "import"] }

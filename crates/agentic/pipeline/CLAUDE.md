@@ -35,6 +35,7 @@ started_pipeline.drive(db, state, answer_rx, cancel_rx).await;
 | `get_thread_history()` | Runtime query + analytics extension join |
 | `get_analytics_extension[s]()` | Extension table queries |
 | `run_agentic_eval()` | Headless pipeline execution for eval/testing |
+| `drivers::PipelineDrivers` | The one implementation of the driver ports in `agentic_ports::drivers` (`AnalyticsRuns`, `AutomationRuns`, `AirwayRuns`, `ScheduleFire`; depth agentic-4 B1). Each method delegates to the function in this table, unchanged; `oxy-server` builds it from its `AgenticState` (`agentic_surface`) and hands it to the surfaces as a required argument. A new operation a surface needs goes on a port **and** here |
 | `queued_run::attempt()` | A queued analytics run's claim-safe start (admission, the execution stamp, the heartbeat, `Settled`): its pipeline starts at most once. Every executor of a queued run (the custom-app ask, the chat run) goes through it |
 | `platform::resolve_connectors()` | Resolve database names → `ConnectorConfig` via `ProjectContext` |
 | `platform::build_llm_client()` | Map a `ResolvedModelInfo` to a concrete `LlmClient` |

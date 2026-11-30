@@ -3,6 +3,7 @@
 
 use agentic_core::delegation::TaskAssignment;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use oxy_app_core::seams::TaskSeam;
 
 use super::*;
 
@@ -26,7 +27,10 @@ fn registry(tasks: &[TaskSeam]) -> Arc<agentic_runtime::worker::CustomTaskRegist
     build_custom_task_registry(
         &sea_orm::DatabaseConnection::default(),
         &PreaggCacheCtx::default(),
-        tasks,
+        &crate::agentic_surface::CustomTasks::new(
+            Arc::from(tasks.to_vec()),
+            &crate::router::test_agentic_state(),
+        ),
     )
 }
 

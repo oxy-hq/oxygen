@@ -12,6 +12,8 @@ use axum::middleware;
 use axum::response::{IntoResponse, Response};
 
 use agentic_http::AgenticState;
+
+use crate::agentic_surface::AgenticSurface;
 use oxy_auth::middleware::{AuthState, api_key_only_middleware, auth_middleware};
 use oxy_shared::errors::OxyError;
 
@@ -37,7 +39,9 @@ use oxy_app_core::seams::SurfaceSeam;
 
 pub(super) fn build_protected_routes(
     app_state: AppState,
-    agentic_state: Arc<AgenticState>,
+    // The `AgenticState` and the driver ports built over it, required: no
+    // route tree is built without them (`crate::agentic_surface`).
+    agentic: AgenticSurface,
     // Workspace-scoped surface crates (composed by the `oxy-server` root) merge
     // HERE — before the workspace middleware — so they inherit the workspace
     // subscription guard + `workspace_middleware` rather than reproducing them.
@@ -76,8 +80,8 @@ pub(super) fn build_protected_routes(
                 workspace_access_middleware,
             ))
         });
-    let extra_workspace_routes = with_agentic_state(extra_workspace_routes, &agentic_state);
-    let workspace = build_workspace_routes(app_state.clone(), agentic_state, false)
+    let extra_workspace_routes = with_agentic_state(extra_workspace_routes, &agentic.state);
+    let workspace = build_workspace_routes(app_state.clone(), agentic, false)
         .merge_declared(extra_workspace_routes, &extra_workspace_decls)
         .map_router(|r| {
             r.layer(middleware::from_fn(workspace_subscription_guard_middleware))
@@ -198,7 +202,7 @@ pub fn external_auth_layers<S: Clone + Send + Sync + 'static>(routes: Router<S>)
 /// per-org provision flow works untouched.
 pub(super) fn build_local_protected_routes(
     app_state: AppState,
-    agentic_state: Arc<AgenticState>,
+    agentic: AgenticSurface,
     // Local mode reaches these too — their handlers carry live `is_local()`
     // branches — so merge before the local-context layer, exactly as cloud does.
     extra_workspace_routes: Router<AppState>,
@@ -209,8 +213,8 @@ pub(super) fn build_local_protected_routes(
     // is merged separately rather than inherited — a CLI that can enumerate
     // production but not a developer's own box is the wrong way round.
     let root = RoleRouter::new(app_state.clone()).merge_declared(catalog.routes, &catalog.decls);
-    let extra_workspace_routes = with_agentic_state(extra_workspace_routes, &agentic_state);
-    let workspace = build_workspace_routes(app_state.clone(), agentic_state, true)
+    let extra_workspace_routes = with_agentic_state(extra_workspace_routes, &agentic.state);
+    let workspace = build_workspace_routes(app_state.clone(), agentic, true)
         .merge_declared(extra_workspace_routes, &extra_workspace_decls)
         .map_router(|r| {
             r.route_layer(middleware::from_fn_with_state(
@@ -284,7 +288,7 @@ async fn external_api_not_found() -> Response {
 /// (no ambient cookie credential ⇒ no CSRF).
 pub(super) fn build_external_api_router(
     app_state: AppState,
-    agentic_state: Arc<AgenticState>,
+    agentic: AgenticSurface,
     mode: ServeMode,
     // The external seam (`SurfaceSeams::external`): surface crates' routes for
     // standalone apps, merged here so they get the same workspace context, auth
@@ -293,8 +297,8 @@ pub(super) fn build_external_api_router(
     // Billing's answers, for the workspace subscription guard below.
     subscription_gate: oxy_app_core::seams::SubscriptionGate,
 ) -> Router {
-    let extra_external_routes = with_agentic_state(extra_external_routes, &agentic_state);
-    let curated = build_external_workspace_routes(&app_state, agentic_state)
+    let extra_external_routes = with_agentic_state(extra_external_routes, &agentic.state);
+    let curated = build_external_workspace_routes(&app_state, agentic)
         .into_router()
         .merge(extra_external_routes);
 
@@ -354,7 +358,7 @@ mod tests {
         let app_state = super::super::bare_app_state();
         let (_routes, decls) = build_protected_routes(
             app_state,
-            super::super::test_agentic_state(),
+            AgenticSurface::new(super::super::test_agentic_state()),
             Router::new(),
             Vec::new(),
             Router::new(),
@@ -445,7 +449,7 @@ mod tests {
         let app_state = super::super::bare_app_state();
         let (routes, decls) = build_protected_routes(
             app_state,
-            super::super::test_agentic_state(),
+            AgenticSurface::new(super::super::test_agentic_state()),
             Router::new(),
             Vec::new(),
             Router::new(),

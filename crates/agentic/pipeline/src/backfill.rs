@@ -17,7 +17,7 @@ use agentic_runtime::crud;
 use agentic_runtime::event_registry::EventRegistry;
 use agentic_runtime::router::NoopTaskRouter;
 use agentic_runtime::state::RuntimeState;
-use chrono::{DateTime, Datelike, Duration, FixedOffset, Months, TimeZone, Utc};
+use chrono::{DateTime, FixedOffset, Utc};
 use entity::backfill_checkpoints::{
     ActiveModel as CpActive, Column as CpCol, Entity as Checkpoint, Model as CpModel,
 };
@@ -40,88 +40,9 @@ use crate::airway_run::{
 use crate::platform::PlatformContext;
 use crate::{AIRWAY_SOURCE_TYPE, TaskScope, airway_event_handler};
 
-/// Granularity of a backfill chunk. Pick the coarsest that keeps a single chunk
-/// a tractable unit of work + a useful resume/coverage granularity — month is a
-/// good default (it also aligns with `year(business_date)`-style partitioning).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChunkGranularity {
-    Day,
-    Week,
-    Month,
-}
-
-impl ChunkGranularity {
-    /// Parse from a CLI/config string. `None` for unknown.
-    pub fn parse(s: &str) -> Option<Self> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "day" | "daily" => Some(Self::Day),
-            "week" | "weekly" => Some(Self::Week),
-            "month" | "monthly" => Some(Self::Month),
-            _ => None,
-        }
-    }
-
-    /// Canonical lowercase name, for persisting on a `backfill_ranges` row.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Day => "day",
-            Self::Week => "week",
-            Self::Month => "month",
-        }
-    }
-
-    /// Start of the period containing `t`, in UTC: month → 1st 00:00, week →
-    /// Monday 00:00, day → 00:00.
-    fn period_start(self, t: DateTime<Utc>) -> DateTime<Utc> {
-        let d = t.date_naive();
-        let aligned = match self {
-            Self::Day => d,
-            Self::Week => d - Duration::days(i64::from(d.weekday().num_days_from_monday())),
-            Self::Month => d.with_day(1).expect("day 1 is always valid"),
-        };
-        Utc.from_utc_datetime(&aligned.and_hms_opt(0, 0, 0).expect("midnight is valid"))
-    }
-
-    /// The next period boundary at/after the period start of `t`.
-    fn next_boundary(self, t: DateTime<Utc>) -> DateTime<Utc> {
-        let ps = self.period_start(t);
-        match self {
-            Self::Day => ps + Duration::days(1),
-            Self::Week => ps + Duration::weeks(1),
-            Self::Month => ps + Months::new(1),
-        }
-    }
-}
-
-/// One half-open `[start, end)` backfill window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Chunk {
-    pub start: DateTime<Utc>,
-    pub end: DateTime<Utc>,
-}
-
-/// Split `[start, end)` into period-aligned half-open chunks. The first chunk
-/// starts at `start` (not its period boundary) and the last ends at `end`, so
-/// the chunks' union is exactly `[start, end)` with no gaps or overlaps. Empty
-/// when `start >= end`. The interior boundaries are aligned (e.g. the 1st of each
-/// month), which makes resume/coverage line up with calendar periods.
-pub fn enumerate_chunks(
-    start: DateTime<Utc>,
-    end: DateTime<Utc>,
-    granularity: ChunkGranularity,
-) -> Vec<Chunk> {
-    let mut chunks = Vec::new();
-    let mut cursor = start;
-    while cursor < end {
-        let chunk_end = granularity.next_boundary(cursor).min(end);
-        chunks.push(Chunk {
-            start: cursor,
-            end: chunk_end,
-        });
-        cursor = chunk_end;
-    }
-    chunks
-}
+/// A chunk's granularity and the chunking itself: `agentic-ports`' since depth
+/// agentic-4 (B1), re-exported at their old paths.
+pub use agentic_ports::airway::backfill::{Chunk, ChunkGranularity, enumerate_chunks};
 
 // ── Chunked-backfill orchestration ─────────────────────────────────────────
 //
@@ -1379,45 +1300,9 @@ pub async fn resume_backfill_range(
     Ok(summary)
 }
 
-/// One chunk's coverage row (serialized for the HTTP coverage endpoint and the
-/// CLI `--json` output).
-#[derive(Debug, Clone, Serialize)]
-pub struct CoverageChunk {
-    pub period_start: DateTime<FixedOffset>,
-    pub period_end: DateTime<FixedOffset>,
-    pub status: String,
-    pub run_id: Option<String>,
-    pub row_count: Option<i64>,
-    pub attempts: i32,
-    pub error: Option<String>,
-}
-
-/// Rollup of coverage: how many chunks are `done`, the loaded *envelope*
-/// (min/max over `done` chunks — NOT necessarily gap-free), and how many chunks
-/// are still missing.
-#[derive(Debug, Clone, Serialize)]
-pub struct CoverageSummary {
-    pub total: usize,
-    pub done: usize,
-    /// Earliest `period_start` / latest `period_end` across `done` chunks, or
-    /// `null` when nothing is done yet. This is an envelope: an interior
-    /// not-`done` chunk does not narrow it — check `missing` / per-chunk status.
-    pub loaded_from: Option<DateTime<FixedOffset>>,
-    pub loaded_to: Option<DateTime<FixedOffset>>,
-    pub missing: usize,
-}
-
-/// Full coverage report — every checkpoint chunk plus the rollup. Scoped either
-/// to a single range (`range_id = Some`, the drill-in view) or to a whole
-/// pipeline across all its ranges (`range_id = None`, the CLI/overall view).
-#[derive(Debug, Clone, Serialize)]
-pub struct CoverageReport {
-    pub pipeline_ref: String,
-    /// The range this report covers, or `None` for a pipeline-wide aggregate.
-    pub range_id: Option<Uuid>,
-    pub chunks: Vec<CoverageChunk>,
-    pub summary: CoverageSummary,
-}
+/// The coverage report: `agentic-ports`' since depth agentic-4 (B1),
+/// re-exported at its old paths.
+pub use agentic_ports::airway::backfill::{CoverageChunk, CoverageReport, CoverageSummary};
 
 /// Roll a set of checkpoint rows up into a `CoverageReport`.
 fn build_coverage(
@@ -1504,24 +1389,8 @@ pub async fn load_range_coverage(
     Ok(build_coverage(range.pipeline_ref, Some(range_id), rows))
 }
 
-/// One backfill range plus its chunk tally, for the ranges list / gantt.
-#[derive(Debug, Clone, Serialize)]
-pub struct BackfillRangeInfo {
-    pub id: Uuid,
-    pub pipeline_ref: String,
-    pub requested_from: DateTime<FixedOffset>,
-    pub requested_to: DateTime<FixedOffset>,
-    pub granularity: String,
-    pub concurrency: i32,
-    pub created_by: Option<Uuid>,
-    pub status: String,
-    pub created_at: DateTime<FixedOffset>,
-    pub updated_at: DateTime<FixedOffset>,
-    /// Chunk tally for this range.
-    pub total: usize,
-    pub done: usize,
-    pub missing: usize,
-}
+/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
+pub use agentic_ports::airway::backfill::BackfillRangeInfo;
 
 /// List a pipeline's backfill ranges (newest first) with each range's chunk
 /// tally — the source for the ranges gantt. One checkpoint scan, grouped by
@@ -1577,6 +1446,7 @@ pub async fn list_backfill_ranges(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Duration;
 
     fn ts(s: &str) -> DateTime<Utc> {
         DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)

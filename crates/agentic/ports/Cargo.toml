@@ -21,9 +21,13 @@ oxy-shared = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
+# The driver ports' `StartedRun::drive` future (B1).
+futures = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# The moved airway run error's derive (B1).
+thiserror = { workspace = true }
 # The queued-run sequence: its heartbeat ticker and the settled report's
 # channels (B0).
 tokio = { workspace = true, features = ["sync", "time"] }

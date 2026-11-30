@@ -27,7 +27,6 @@ use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder, QuerySelect, Statement,
 };
-use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::agent_run::{StartAgentRequest, start_agent_run};
@@ -821,29 +820,9 @@ async fn fire_schedule(
 //     so date-aware downstream logic can use the intended fire time
 //     rather than `now()`.
 
-/// Inputs for [`backfill_schedule`]. Body of the backfill HTTP endpoint.
-#[derive(Debug, Clone, Deserialize)]
-pub struct BackfillRequest {
-    /// Inclusive lower bound of the range to backfill (UTC).
-    pub from: chrono::DateTime<chrono::Utc>,
-    /// Inclusive upper bound; must be strictly greater than `from`.
-    pub to: chrono::DateTime<chrono::Utc>,
-    /// Execution-side throttle hint: `"sequential"` | `"<N>"` | `"all"`.
-    /// Currently advisory — recorded on each run's metadata for a future
-    /// executor that honors per-schedule throttling. Seeding itself is
-    /// sequential.
-    #[serde(default)]
-    pub concurrency: Option<String>,
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct BackfillResult {
-    /// The runs that were successfully seeded into the queue.
-    pub run_ids: Vec<String>,
-    /// Total cron occurrences enumerated in the requested window. May
-    /// exceed `run_ids.len()` if some seed calls failed.
-    pub planned: usize,
-}
+/// A schedule backfill's request and result: `agentic-ports`' since depth
+/// agentic-4 (B1), re-exported at their old paths.
+pub use agentic_ports::schedule_fire::{BackfillRequest, BackfillResult};
 
 /// Maximum number of slots a single backfill request may seed. Bounds the
 /// blast radius — if an operator requested a year of a 1-minute cron we'd

@@ -26,11 +26,9 @@ use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 pub(crate) use oxy_workspace_runtime::driver_ctx::worker_ctx;
 use oxy_workspace_runtime::driver_ctx::{build_commit_compile_ctx, build_local_project_ctx};
 
-use oxy_app_core::seams::TaskSeam;
-
-/// The custom-app task kinds the composition root handed in, shared by every
-/// driver loop this process runs.
-pub(super) type CustomTasks = Arc<[TaskSeam]>;
+/// The custom-app task kinds the composition root handed in, with the driver
+/// ports, shared by every driver loop this process runs.
+pub(super) use crate::agentic_surface::CustomTasks;
 use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 
 /// Handles for the hooks spawned by [`spawn_shutdown_hook`], so the serve
@@ -975,7 +973,7 @@ async fn tick_local(
     router: &Arc<dyn agentic_runtime::router::TaskRouter>,
     ws_cache: &Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: &PreaggCacheCtx,
-    custom_tasks: &[TaskSeam],
+    custom_tasks: &CustomTasks,
     policy: agentic_pipeline::recovery::DrivePolicy,
 ) -> usize {
     let Ok(cwd) = std::env::current_dir() else {
@@ -1030,7 +1028,7 @@ async fn tick_cloud(
     router: &Arc<dyn agentic_runtime::router::TaskRouter>,
     ws_cache: &Arc<super::workspace_cache::WorkspaceContextCache>,
     preagg: &PreaggCacheCtx,
-    custom_tasks: &[TaskSeam],
+    custom_tasks: &CustomTasks,
     policy: agentic_pipeline::recovery::DrivePolicy,
 ) -> usize {
     use std::collections::HashSet;
@@ -1305,7 +1303,7 @@ async fn retire_orphaned_runs(
 pub(super) fn build_custom_task_registry(
     db: &sea_orm::DatabaseConnection,
     preagg: &PreaggCacheCtx,
-    tasks: &[TaskSeam],
+    tasks: &CustomTasks,
 ) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
     use oxy_api_semantic::preagg_executor::PreaggTaskExecutor;
     let mut reg = agentic_runtime::worker::CustomTaskRegistry::new();
@@ -1377,7 +1375,7 @@ pub(super) fn build_custom_task_registry(
         monitoring: &monitoring,
         compiled_revisions: &compiled_revisions,
     };
-    for seam in tasks {
+    for seam in tasks.seams.iter() {
         reg.register(seam.kind, (seam.build)(&deps));
     }
     Arc::new(reg)
@@ -1392,7 +1390,7 @@ async fn drive_pending(
     router: &Arc<dyn agentic_runtime::router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
     preagg: &PreaggCacheCtx,
-    custom_tasks: &[TaskSeam],
+    custom_tasks: &CustomTasks,
     policy: agentic_pipeline::recovery::DrivePolicy,
 ) -> usize {
     let platform: Arc<dyn PlatformContext> = ctx;

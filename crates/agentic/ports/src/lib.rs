@@ -19,21 +19,33 @@
 //!   single model call.
 //! - [`queued_run`] (B0): a queued analytics attempt's claim-safe sequence,
 //!   over the required `ExecutionStamp` port, and a queued chat's vocabulary.
+//! - [`drivers`] (B1): the four driver ports a surface starts and reads runs
+//!   through, and [`drivers::AgenticDrivers`], which `oxy-server` builds and
+//!   passes to every surface as a required argument. Their vocabulary:
+//!   [`airway`], [`automation_runs`], [`retry`], [`schedule_fire`],
+//!   [`eval_memory`].
 //!
-//! Every item is re-exported by `agentic-pipeline` at its old path.
+//! Every item moved out of `agentic-pipeline` is re-exported there at its old
+//! path; the driver ports are new, and pipeline implements them (`drivers`).
 
+pub mod airway;
 pub mod app_function_queue;
 pub mod app_function_task;
 pub mod automation_request;
+pub mod automation_runs;
 pub mod automation_seed;
 pub mod drive_policy;
+pub mod drivers;
 pub mod errors;
+pub mod eval_memory;
 pub mod function_schedule;
 pub mod one_shot;
 pub mod platform;
 pub mod queued_answer;
 pub mod queued_run;
+pub mod retry;
 pub mod run_metadata;
+pub mod schedule_fire;
 pub mod source_types;
 pub mod thinking_mode;
 pub mod usage;

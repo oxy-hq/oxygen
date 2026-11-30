@@ -336,6 +336,38 @@ impl<D: DomainEvents> Event<D> {
     }
 }
 
+impl<D: DomainEvents + serde::de::DeserializeOwned> Event<D> {
+    /// The inverse of [`Event::serialize`]: rebuild an event from its
+    /// `(event_type, payload)` row.
+    ///
+    /// For a caller that receives serialized rows across a port
+    /// (`agentic_ports::drivers::HeadlessRequest`) and still wants its domain's
+    /// typed events. [`CoreEvent`] is tried first, then `D`. That order is safe
+    /// because the two enums share no tag name, so a row matches at most one of
+    /// them. When neither matches, the error is `D`'s, because a domain caller is
+    /// most likely missing a domain variant.
+    pub fn from_row(event_type: &str, payload: &serde_json::Value) -> serde_json::Result<Self> {
+        let mut tagged = match payload {
+            serde_json::Value::Object(obj) => obj.clone(),
+            serde_json::Value::Null => serde_json::Map::new(),
+            other => {
+                return Err(serde::de::Error::custom(format!(
+                    "event `{event_type}`: payload is not an object: {other}"
+                )));
+            }
+        };
+        tagged.insert(
+            "event_type".to_string(),
+            serde_json::Value::String(event_type.to_string()),
+        );
+        let tagged = serde_json::Value::Object(tagged);
+        if let Ok(core) = serde_json::from_value::<CoreEvent>(tagged.clone()) {
+            return Ok(Event::Core(core));
+        }
+        serde_json::from_value::<D>(tagged).map(Event::Domain)
+    }
+}
+
 /// Split a serde internally-tagged enum value into `(event_type, payload)`.
 ///
 /// Internally tagged enums serialize as `{ "event_type": "...", ...fields }`.
@@ -367,3 +399,7 @@ fn split_tagged(v: serde_json::Value) -> (String, serde_json::Value) {
 /// [`Orchestrator`]: crate::orchestrator::Orchestrator
 /// [`Orchestrator::with_events`]: crate::orchestrator::Orchestrator::with_events
 pub type EventStream<D = ()> = mpsc::Sender<Event<D>>;
+
+#[cfg(test)]
+#[path = "events_from_row_tests.rs"]
+mod from_row_tests;

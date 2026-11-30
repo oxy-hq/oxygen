@@ -22,6 +22,7 @@ mod admission;
 // crate build the real router (`token_auth`, the surfaces' route roles, the
 // custom-app and experiment suites).
 pub mod admin;
+pub mod agentic_surface;
 mod app_platform;
 pub mod auth_provider_check;
 // Which build this process is (the image tag, and what `build.rs` stamps): up

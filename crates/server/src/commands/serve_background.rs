@@ -139,7 +139,11 @@ impl ServeBoot {
                 self.agentic_state.clone(),
                 self.mode,
                 self.preagg.clone(),
-                std::sync::Arc::from(tasks),
+                // The seams with the driver ports, over this same state.
+                crate::agentic_surface::CustomTasks::new(
+                    std::sync::Arc::from(tasks),
+                    &self.agentic_state,
+                ),
                 StartupPass::Run,
             );
         }

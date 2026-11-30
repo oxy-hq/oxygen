@@ -27,7 +27,6 @@ use agentic_runtime::state::RuntimeState;
 use agentic_runtime::transport::DurableTransport;
 use agentic_runtime::worker::{SlotPool, Worker};
 use sea_orm::{DatabaseConnection, TransactionTrait};
-use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -46,31 +45,9 @@ pub use agentic_ports::automation_request::{
     MAX_INVALIDATE_ITERATION_ENTRIES, MAX_INVALIDATE_STEPS, StartAutomationRequest,
 };
 
-/// Snapshot of an automation run: the platform-side run record plus the
-/// agentic-automation state row, flattened for serialization.
-#[derive(Debug, Clone, Serialize)]
-pub struct AutomationRunSnapshot {
-    pub run_id: String,
-    pub workflow_ref: Option<String>,
-    pub status: String,
-    pub error_message: Option<String>,
-    pub answer: Option<String>,
-    pub current_step: usize,
-    pub total_steps: usize,
-    pub results: serde_json::Map<String, Value>,
-    pub step_hashes: serde_json::Map<String, Value>,
-    pub retry_from_run_id: Option<String>,
-    pub cache_enabled: bool,
-}
-
-/// One row in the run-history dropdown.
-#[derive(Debug, Clone, Serialize)]
-pub struct AutomationRunSummary {
-    pub run_id: String,
-    pub status: String,
-    pub created_at: chrono::DateTime<chrono::FixedOffset>,
-    pub updated_at: chrono::DateTime<chrono::FixedOffset>,
-}
+/// A run's snapshot and its history row: `agentic-ports`' since depth
+/// agentic-4 (B1), re-exported at their old paths.
+pub use agentic_ports::automation_runs::{AutomationRunSnapshot, AutomationRunSummary};
 
 /// Host-side adapter for executing a single agent invocation
 /// synchronously inside the inline automation runner.

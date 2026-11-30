@@ -29,9 +29,9 @@ use crate::automation_recovery_test::test_db;
 
 /// A workspace whose agent reads one database, and whose connector lookup —
 /// the start's step after the insert — waits for the test to open `gate`.
-struct HeldStart {
-    reached: Arc<Notify>,
-    gate: Arc<Notify>,
+pub(crate) struct HeldStart {
+    pub(crate) reached: Arc<Notify>,
+    pub(crate) gate: Arc<Notify>,
 }
 
 #[async_trait::async_trait]
@@ -97,7 +97,7 @@ impl agentic_pipeline::platform::WorkspaceHost for HeldStart {
     }
 }
 
-async fn run_in(db: &DatabaseConnection, ws: Uuid) -> Option<String> {
+pub(crate) async fn run_in(db: &DatabaseConnection, ws: Uuid) -> Option<String> {
     db.query_one_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         "SELECT id FROM agentic_runs WHERE workspace_id = $1",

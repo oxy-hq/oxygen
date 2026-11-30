@@ -439,34 +439,7 @@ pub async fn run_worker(args: WorkerArgs, seams: WorkerSeams) -> Result<(), OxyE
     // Turn it off with `OXY_INPROC_GLOBAL_WORKER=0` — the same switch that
     // governs the loops inside `oxy serve`, and the kill switch if a fleet
     // needs to be put back to reaper-only behaviour without a rollback.
-    spawn_run_drivers(
-        runtime.agentic_state(shutdown.clone()),
-        oxy_shared::serve_mode::ServeMode::Cloud,
-        // No Layer-1 preagg cache on this pod. `#3013` threaded the serve
-        // node's cache into background work so queued runs resolve rollups on
-        // the same tier their request-driven twins do; a standalone worker
-        // builds no `AppState`, so it has none to pass.
-        //
-        // Correct but NOT free, and worth naming rather than discovering: a
-        // run driven here compiles to warehouse SQL where the same run on an
-        // `oxy serve` node would have hit a pre-aggregation. That is a
-        // performance difference on exactly the work this change relocates.
-        // Giving the worker its own cache is a follow-up, not a blocker.
-        //
-        // Not "identical either way", which is what this said first and is
-        // stronger than the code supports: `RollupFreshness::ServeStale` is the
-        // default posture, so a preagg-backed run on `oxy serve` can legitimately
-        // answer from a rollup that is BEHIND the warehouse. The worker's
-        // uncached answer is the fresher one. Same query, same semantics,
-        // possibly different staleness — which is fine, and worth stating
-        // accurately because "identical" is what someone will quote later.
-        PreaggCacheCtx {
-            cache: None,
-            renewal_threshold_secs: None,
-        },
-        std::sync::Arc::from(custom_tasks),
-        StartupPass::Skip,
-    );
+    spawn_worker_run_drivers(&runtime, &shutdown, custom_tasks);
 
     // The fleet jobs (storage sweeper, usage-backfill sweep, bucket lifecycle
     // check, audit chain-head anchor). They used to run only on the singleton
@@ -559,6 +532,49 @@ pub async fn run_worker(args: WorkerArgs, seams: WorkerSeams) -> Result<(), OxyE
     );
     println!("{}", "Oxy worker stopped".success());
     Ok(())
+}
+
+/// The run drivers this worker hosts, with the driver ports built over the same
+/// `AgenticState` the loops run on (`crate::agentic_surface`). Out of
+/// [`run_worker`] so the drivers are built beside the loops they go with.
+fn spawn_worker_run_drivers(
+    runtime: &WorkerRuntime,
+    shutdown: &CancellationToken,
+    custom_tasks: Vec<crate::router::TaskSeam>,
+) {
+    let agentic_state = runtime.agentic_state(shutdown.clone());
+    spawn_run_drivers(
+        agentic_state.clone(),
+        oxy_shared::serve_mode::ServeMode::Cloud,
+        // No Layer-1 preagg cache on this pod. `#3013` threaded the serve
+        // node's cache into background work so queued runs resolve rollups on
+        // the same tier their request-driven twins do; a standalone worker
+        // builds no `AppState`, so it has none to pass.
+        //
+        // Correct but NOT free, and worth naming rather than discovering: a
+        // run driven here compiles to warehouse SQL where the same run on an
+        // `oxy serve` node would have hit a pre-aggregation. That is a
+        // performance difference on exactly the work this change relocates.
+        // Giving the worker its own cache is a follow-up, not a blocker.
+        //
+        // Not "identical either way", which is what this said first and is
+        // stronger than the code supports: `RollupFreshness::ServeStale` is the
+        // default posture, so a preagg-backed run on `oxy serve` can legitimately
+        // answer from a rollup that is BEHIND the warehouse. The worker's
+        // uncached answer is the fresher one. Same query, same semantics,
+        // possibly different staleness — which is fine, and worth stating
+        // accurately because "identical" is what someone will quote later.
+        PreaggCacheCtx {
+            cache: None,
+            renewal_threshold_secs: None,
+        },
+        // The seams with the driver ports, over the state the drivers run on.
+        crate::agentic_surface::CustomTasks::new(
+            std::sync::Arc::from(custom_tasks),
+            &agentic_state,
+        ),
+        StartupPass::Skip,
+    );
 }
 
 /// Spawn the periodic recovery loop. Returns the join handle so the caller

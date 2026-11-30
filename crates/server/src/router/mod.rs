@@ -150,16 +150,17 @@ pub fn route_declarations() -> Vec<role_router::Decl> {
     }
 
     let app_state = bare_app_state();
-    let agentic_state = Arc::new(agentic_http::new_agentic_state(
-        tokio_util::sync::CancellationToken::new(),
-        sea_orm::DatabaseConnection::default(),
-        Arc::new(NoThreadOwner),
-    ));
+    let agentic =
+        crate::agentic_surface::AgenticSurface::new(Arc::new(agentic_http::new_agentic_state(
+            tokio_util::sync::CancellationToken::new(),
+            sea_orm::DatabaseConnection::default(),
+            Arc::new(NoThreadOwner),
+        )));
     // No surface crates here: this collects oxy-app's OWN declarations for the
     // tests, and a seam's routes are the composition root's to supply.
     let (_, cloud) = protected::build_protected_routes(
         app_state.clone(),
-        agentic_state.clone(),
+        agentic.clone(),
         Router::new(),
         Vec::new(),
         Router::new(),
@@ -170,7 +171,7 @@ pub fn route_declarations() -> Vec<role_router::Decl> {
     );
     let (_, local) = protected::build_local_protected_routes(
         app_state.clone(),
-        agentic_state,
+        agentic,
         Router::new(),
         Vec::new(),
         Default::default(),

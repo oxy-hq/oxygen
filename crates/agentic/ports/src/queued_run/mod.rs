@@ -11,16 +11,27 @@
 //! - [`ChatStart`], [`QueuedAnalyticsRun`], [`CHAT_RUN_KIND`] and
 //!   [`chat_run_spec`]: what a queued chat is seeded and rebuilt from.
 //!
+//! - [`ChatAdmission`] and [`AutomationAdmission`] (which starts go on the
+//!   queue), [`started_on_the_queue`], [`held_by_the_queue`],
+//!   [`close_if_never_claimed`], [`QueueChatError`] and [`memory_merge`]'s
+//!   vocabulary (B1).
+//!
 //! What stays in pipeline names the pipeline or a domain: seeding the run
 //! (it writes the analytics extension row), the agent check, the chat's
 //! pipeline builder, and handing a started pipeline to the worker.
 
 pub mod admission;
 pub mod heartbeat;
+pub mod memory_merge;
+mod queue;
 mod sequence;
 mod stamp;
 
 pub use admission::{INTERRUPTED_MESSAGE, step_aside};
+pub use queue::{
+    AutomationAdmission, ChatAdmission, QueueChatError, close_if_never_claimed, held_by_the_queue,
+    started_on_the_queue,
+};
 pub use sequence::{Settled, attempt};
 pub use stamp::{ExecutionStamp, RunExecution};
 

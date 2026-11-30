@@ -54,7 +54,10 @@ fn the_driver_registry_executes_queued_chat_runs() {
     let registry = build_custom_task_registry(
         &sea_orm::DatabaseConnection::default(),
         &PreaggCacheCtx::default(),
-        &[],
+        &crate::agentic_surface::CustomTasks::new(
+            std::sync::Arc::from(Vec::new()),
+            &crate::router::test_agentic_state(),
+        ),
     );
     let kind = agentic_pipeline::queued_run::CHAT_RUN_KIND;
     assert!(

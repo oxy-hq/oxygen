@@ -7,13 +7,12 @@
 //! threads, agents and run artifacts `oxy-api-threads`', merged in through
 //! the workspace seam.
 
-use std::sync::Arc;
-
 use axum::routing::post;
 
-use agentic_http::{AgenticState, airway_router, automation_router, router as agentic_router};
+use agentic_http::{airway_router, automation_router, router as agentic_router};
 
 use super::local_setup;
+use crate::agentic_surface::AgenticSurface;
 
 use oxy_shared::fleet_role::RouteRole;
 
@@ -22,9 +21,16 @@ use super::role_router::RoleRouter;
 
 pub(super) fn build_workspace_routes(
     app_state: AppState,
-    agentic_state: Arc<AgenticState>,
+    agentic: AgenticSurface,
     include_local_setup: bool,
 ) -> RoleRouter {
+    // The driver ports ride to the mounts below, where B2–B5 hand them to
+    // `agentic_http::router` and the surfaces' router constructors. Until then
+    // nothing here reads them.
+    let AgenticSurface {
+        state: agentic_state,
+        drivers: _,
+    } = agentic;
     let mut router = RoleRouter::new(app_state.clone())
         // `/meta` (the workspace's metadata, the Postgres half of the retired
         // `/details`) is `oxy-api-workspaces`' since 2026-11-16, merged inside
@@ -171,8 +177,13 @@ pub(super) fn build_workspace_routes(
 /// only the auth + CORS wrapper differs.
 pub(super) fn build_external_workspace_routes(
     app_state: &AppState,
-    agentic_state: Arc<AgenticState>,
+    agentic: AgenticSurface,
 ) -> RoleRouter {
+    // As in `build_workspace_routes`: carried to the `/analytics` mount for B5.
+    let AgenticSurface {
+        state: agentic_state,
+        drivers: _,
+    } = agentic;
     RoleRouter::new(app_state.clone())
         // `/sql/query`, `/semantic` and `/semantic/compile` are
         // `oxy-api-semantic`'s since 2026-11-16, merged into this tree by
@@ -226,11 +237,13 @@ pub(super) fn build_external_workspace_routes(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agentic_http::AgenticState;
     use agentic_pipeline::platform::ThreadOwnerLookup;
     use async_trait::async_trait;
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use sea_orm::DatabaseConnection;
+    use std::sync::Arc;
     use tokio_util::sync::CancellationToken;
     use tower::ServiceExt;
 
@@ -293,9 +306,13 @@ mod tests {
     #[tokio::test]
     async fn the_ide_git_and_file_routes_are_gone() {
         let state = test_app_state();
-        let router = build_workspace_routes(state.clone(), test_agentic_state(), false)
-            .into_router()
-            .with_state(state);
+        let router = build_workspace_routes(
+            state.clone(),
+            AgenticSurface::new(test_agentic_state()),
+            false,
+        )
+        .into_router()
+        .with_state(state);
 
         let cases: &[(&str, &str)] = &[
             ("GET", "/branches"),
@@ -345,9 +362,13 @@ mod tests {
     #[tokio::test]
     async fn setup_routes_present_when_include_local_setup_true() {
         let state = test_app_state();
-        let router = build_workspace_routes(state.clone(), test_agentic_state(), true)
-            .into_router()
-            .with_state(state);
+        let router = build_workspace_routes(
+            state.clone(),
+            AgenticSurface::new(test_agentic_state()),
+            true,
+        )
+        .into_router()
+        .with_state(state);
 
         for path in ["/setup/empty", "/setup/demo"] {
             let status = status_for(router.clone(), "POST", path).await;
@@ -365,9 +386,13 @@ mod tests {
     #[tokio::test]
     async fn setup_routes_absent_when_include_local_setup_false() {
         let state = test_app_state();
-        let router = build_workspace_routes(state.clone(), test_agentic_state(), false)
-            .into_router()
-            .with_state(state);
+        let router = build_workspace_routes(
+            state.clone(),
+            AgenticSurface::new(test_agentic_state()),
+            false,
+        )
+        .into_router()
+        .with_state(state);
 
         for path in ["/setup/empty", "/setup/demo"] {
             let status = status_for(router.clone(), "POST", path).await;
@@ -392,9 +417,13 @@ mod tests {
     #[tokio::test]
     async fn camera_operator_routes_mounted_inside_workspace_tree() {
         let state = test_app_state();
-        let router = build_workspace_routes(state.clone(), test_agentic_state(), false)
-            .into_router()
-            .with_state(state);
+        let router = build_workspace_routes(
+            state.clone(),
+            AgenticSurface::new(test_agentic_state()),
+            false,
+        )
+        .into_router()
+        .with_state(state);
 
         // One representative from each operator sub-area. Wildcard
         // routes (HLS / recording) aren't worth poking here — the

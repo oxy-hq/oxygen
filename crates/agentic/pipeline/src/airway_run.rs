@@ -24,7 +24,6 @@ use agentic_runtime::transport::DurableTransport;
 use agentic_runtime::worker::{SlotPool, Worker};
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use serde_json::Value;
-use thiserror::Error;
 use uuid::Uuid;
 
 use crate::executor::PipelineTaskExecutor;
@@ -35,69 +34,16 @@ use crate::platform::PlatformContext;
 // stage B); re-exported here at its old path.
 pub use agentic_runtime::airway_request::StartAirwayRequest;
 
-/// One row in the run-history list for a pipeline.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct AirwayRunSummary {
-    pub run_id: String,
-    pub status: String,
-    pub created_at: chrono::DateTime<chrono::FixedOffset>,
-    pub updated_at: chrono::DateTime<chrono::FixedOffset>,
-    /// Backfill window `[from, to)` (RFC3339) if this run was a backfill; `None`
-    /// for a normal/incremental run. Lets the UI show which period a run covers
-    /// instead of only its wall-clock timestamp.
-    pub backfill_from: Option<String>,
-    pub backfill_to: Option<String>,
-}
+/// The run-history row and the start's error: `agentic-ports`' since depth
+/// agentic-4 (B1), re-exported at their old paths. `AirwayRunError::Airway`
+/// carries the domain error's text, not the error.
+pub use agentic_ports::airway::{AirwayRunError, AirwayRunSummary};
 
-#[derive(Debug, Error)]
-pub enum AirwayRunError {
-    #[error("invalid input: {0}")]
-    InvalidInput(String),
-    #[error("airway: {0}")]
-    Airway(#[from] agentic_airway::AirwayError),
-    #[error("database error: {0}")]
-    Db(#[from] DbErr),
-    #[error("io error reading airway spec: {0}")]
-    Io(String),
-    /// The pipeline's YAML could not be resolved **on this node** — the
-    /// compile boundary could not be asked, or the revision has nothing
-    /// compiled and this process holds no working copy.
-    ///
-    /// Distinct from [`InvalidInput`](Self::InvalidInput) because the caller
-    /// did nothing wrong and retrying is the correct response: mid-deploy and
-    /// not-yet-compiled are transient states, not bad requests. Callers should
-    /// answer 503, not 400 (`agentic-http`'s airway route does).
-    #[error("airway spec unavailable on this node: {0}")]
-    Unavailable(String),
-    /// The promoted revision does not serve this ref, and this node holds no
-    /// working copy that could (`PipelineRefError::NotInRevision`).
-    ///
-    /// Retryable like [`Unavailable`](Self::Unavailable) — a compile promoting
-    /// the ref is the normal resolution — and kept apart from it because the
-    /// two want different things from a caller: `Unavailable` wants patience,
-    /// this wants a compile. Folded into one variant, a transport could not say
-    /// which, and an interactive submit could not ask for the compile that
-    /// would make its retry succeed (`airway_request::submit_airway_run`).
-    ///
-    /// Same display prefix as `Unavailable` on purpose: every caller that only
-    /// prints the error keeps the text it had while this was one variant.
-    #[error("airway spec unavailable on this node: {0}")]
-    NotInRevision(String),
-    /// A run this caller wanted to (re)drive is already in flight.
-    ///
-    /// No longer raised by `start_airway_run`: submit coalesces onto a queued
-    /// run and the executor defers at claim, so contention never surfaces as
-    /// an error. The remaining producer is the backfill re-drive path, where
-    /// a chunk's PRIOR run is still queued or claimed by a worker.
-    ///
-    /// Carries the incumbent's `run_id` so callers can link to it instead of
-    /// reporting a bare "busy" — the UI shows what is already running, and a
-    /// scheduler can record *which* run it collapsed into.
-    #[error("pipeline `{pipeline_name}` already has a run in flight ({run_id})")]
-    AlreadyRunning {
-        pipeline_name: String,
-        run_id: String,
-    },
+/// The airway domain error as [`AirwayRunError::Airway`], which carries its
+/// text (depth agentic-4, B1): what `#[from]` did before the error moved to
+/// `agentic-ports`.
+pub(crate) fn airway_error(e: agentic_airway::AirwayError) -> AirwayRunError {
+    AirwayRunError::Airway(e.to_string())
 }
 
 /// Insert an `agentic_runs` row + `airway_run_extensions` row and
@@ -145,7 +91,8 @@ pub async fn start_airway_run(
                 AirwayRunError::NotInRevision(m)
             }
         })?;
-    let spec = AirwayPipelineSpec::from_yaml_with_vars(&yaml, request.variables.as_ref())?;
+    let spec = AirwayPipelineSpec::from_yaml_with_vars(&yaml, request.variables.as_ref())
+        .map_err(airway_error)?;
 
     let run_id = Uuid::new_v4().to_string();
 

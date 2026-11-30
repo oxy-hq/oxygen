@@ -19,38 +19,21 @@ use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud::{TaskScope, enqueue_task};
 use agentic_runtime::lifecycle::crud::runs::insert_run;
 use agentic_runtime::react::{
-    DbMemoryStore, MemoryStore, MergeError, MergeReport, NoteOwner, fits, latest, merge_notes,
+    DbMemoryStore, MemoryStore, MergeError, NoteOwner, fits, latest, merge_notes,
 };
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, FromQueryResult, Statement,
     TransactionTrait,
 };
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::platform::PlatformContext;
 
-/// The task kind and the run's `source_type`.
-pub const MEMORY_MERGE_KIND: &str = "react_memory_merge";
-
-/// What a merge task carries: whose notes, which agent's model, and the run
-/// whose requester the task runs as.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MemoryMergeRequest {
-    pub workspace_id: Uuid,
-    pub user_id: Uuid,
-    pub agent_id: String,
-    pub source_run_id: String,
-}
-
-impl MemoryMergeRequest {
-    pub fn owner(&self) -> NoteOwner {
-        NoteOwner {
-            workspace_id: self.workspace_id,
-            user_id: self.user_id,
-        }
-    }
-}
+/// The kind, the request and the outcome: `agentic-ports`' since depth
+/// agentic-4 (B1), re-exported at their old paths.
+pub use agentic_ports::queued_run::memory_merge::{
+    MEMORY_MERGE_KIND, MemoryMergeRequest, MergeOutcome,
+};
 
 /// Set on a served run that may write notes ([`crate::react_served`]).
 #[derive(Clone)]
@@ -148,33 +131,6 @@ async fn merge_is_pending(db: &impl ConnectionTrait, owner: NoteOwner) -> Result
     .await
     .map_err(|e| e.to_string())?;
     Ok(row.is_some_and(|r| r.pending > 0))
-}
-
-/// What a merge task did.
-#[derive(Debug)]
-pub enum MergeOutcome {
-    Merged(MergeReport),
-    /// The notes fit the prompt: no model call.
-    Fit,
-    /// A run changed a note the plan replaced: nothing written.
-    Changed,
-    /// The org's `react_memory` flag is off now: nothing done.
-    Off,
-}
-
-impl MergeOutcome {
-    /// The task's answer: counts and usage, no note text.
-    pub fn summary(&self) -> serde_json::Value {
-        match self {
-            Self::Merged(r) => serde_json::json!({
-                "merged": true, "before": r.before, "after": r.after,
-                "output_tokens": r.usage.output_tokens, "cost_usd": r.usage.cost_usd,
-            }),
-            Self::Fit => serde_json::json!({ "merged": false, "reason": "fits" }),
-            Self::Changed => serde_json::json!({ "merged": false, "reason": "changed" }),
-            Self::Off => serde_json::json!({ "merged": false, "reason": "flag off" }),
-        }
-    }
 }
 
 /// Merges `request`'s owner's notes with `request.agent_id`'s model, on

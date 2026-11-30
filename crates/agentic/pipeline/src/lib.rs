@@ -20,6 +20,7 @@ pub mod backfill;
 pub mod backfill_task;
 mod context_documents;
 mod db_transient;
+pub mod drivers;
 pub use agentic_ports::drive_policy;
 pub mod executor;
 mod fsm_fallback;
@@ -1392,12 +1393,8 @@ pub async fn get_analytics_extension(
     agentic_analytics::get_run_meta(db, run_id).await
 }
 
-/// Thread history turn with analytics-specific `spec_hint`.
-pub struct ThreadHistoryTurn {
-    pub question: String,
-    pub answer: String,
-    pub spec_hint: Option<serde_json::Value>,
-}
+/// `agentic-ports`' since depth agentic-4 (B1), re-exported at its old path.
+pub use agentic_ports::drivers::ThreadHistoryTurn;
 
 /// Return completed runs for a thread with spec_hint (analytics-specific).
 pub async fn get_thread_history(
