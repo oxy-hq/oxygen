@@ -71,6 +71,25 @@ pub fn build_info() -> BuildInfo {
 mod tests {
     use super::*;
 
+    /// The commit the libraries are handed (`BUILD_COMMIT`, for
+    /// `service.version` and the custom-app lifecycle key) is the one this
+    /// binary reports: both are this build's `GITHUB_SHA`. In CI, where
+    /// `GITHUB_SHA` is set, this is what shows it reaches the binary.
+    #[test]
+    fn the_commit_handed_to_the_libraries_is_the_one_the_binary_reports() {
+        let handed = if crate::BUILD_COMMIT.is_empty() {
+            "dev"
+        } else {
+            crate::BUILD_COMMIT
+        };
+        assert_eq!(handed, env!("GIT_HASH_LONG"));
+        assert_eq!(
+            oxy_telemetry::resource::service_version(crate::BUILD_COMMIT),
+            oxy_shared::image_tag::image_tag()
+                .map_or_else(|| env!("GIT_HASH").to_string(), str::to_string)
+        );
+    }
+
     #[test]
     fn build_info_reports_the_sentry_release_the_process_uses() {
         assert_eq!(

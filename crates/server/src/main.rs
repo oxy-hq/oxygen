@@ -158,7 +158,7 @@ fn main() {
         let command = server_command(&args);
         let role =
             oxy_telemetry::resource::role_hint(command, env::var("OXY_ROLE").ok().as_deref());
-        let mut otel = OtelConfig::from_env(role);
+        let mut otel = OtelConfig::from_env(role, oxy_server::BUILD_COMMIT);
         if command.is_none() {
             otel.sdk_disabled = true;
         }
@@ -191,9 +191,10 @@ fn main() {
         if command.is_none() {
             metrics_config.sdk_disabled = true;
         }
-        for problem in
-            oxy_telemetry::metrics::init(&metrics_config, oxy_telemetry::resource::build(role))
-        {
+        for problem in oxy_telemetry::metrics::init(
+            &metrics_config,
+            oxy_telemetry::resource::build(role, oxy_server::BUILD_COMMIT),
+        ) {
             tracing::warn!(%problem, "platform metrics degraded");
         }
         if metrics_config.otlp_exported() {

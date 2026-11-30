@@ -91,11 +91,14 @@ pub struct OtelConfig {
     pub filter: String,
     /// The fleet role, for `service.name` — see [`resource::role_hint`].
     pub role: Option<&'static str>,
+    /// The binary's `GITHUB_SHA`, `""` for a local build, for
+    /// `service.version` — see [`resource::service_version`].
+    pub build_commit: &'static str,
 }
 
 impl OtelConfig {
     /// Read the OpenTelemetry environment contract.
-    pub fn from_env(role: Option<&'static str>) -> Self {
+    pub fn from_env(role: Option<&'static str>, build_commit: &'static str) -> Self {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
         let generic = env("OTEL_EXPORTER_OTLP_ENDPOINT");
         Self {
@@ -108,6 +111,7 @@ impl OtelConfig {
             filter: env("OXY_OTEL_FILTER")
                 .unwrap_or_else(|| crate::directives_for_level(DEFAULT_EXPORT_LEVEL)),
             role,
+            build_commit,
         }
     }
 
@@ -178,7 +182,7 @@ where
         return out;
     }
 
-    let resource = resource::build(config.role);
+    let resource = resource::build(config.role, config.build_commit);
     global::set_text_map_propagator(TraceContextPropagator::new());
     let mut providers = Providers::default();
 
@@ -294,6 +298,7 @@ mod tests {
             logs: true,
             filter: crate::directives_for_level(DEFAULT_EXPORT_LEVEL),
             role: Some("serve"),
+            build_commit: "",
         }
     }
 

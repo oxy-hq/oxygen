@@ -202,7 +202,7 @@ mod tests {
                 otlp_endpoint: None,
                 export_interval: std::time::Duration::from_secs(60),
             },
-            oxy_telemetry::resource::build(Some("serve")),
+            oxy_telemetry::resource::build(Some("serve"), ""),
         );
         assert!(
             problems.is_empty(),

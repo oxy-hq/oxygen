@@ -396,7 +396,7 @@ pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
         // stamps on objects: once per build across the fleet.
         FleetJobSeam {
             name: "custom_app_asset_lifecycle_verify",
-            start: |deps| retention::spawn_lifecycle_verify(deps.db.clone()),
+            start: |deps| retention::spawn_lifecycle_verify(deps.db.clone(), crate::BUILD_COMMIT),
         },
         // Re-measure each app's asset silo into `app_storage_usage`. Claimed per
         // interval, or every replica would multiply the S3 LIST cost.

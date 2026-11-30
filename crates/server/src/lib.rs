@@ -92,6 +92,20 @@ pub use observability_boot::shutdown as shutdown_observability;
 /// Up from `oxy-app` with `build.rs` in decompose BID (2026-11-25).
 pub const BUILD_SHA: &str = env!("GIT_HASH");
 
+/// The full commit CI built from (`GITHUB_SHA` at compile time), `""` for a
+/// local build.
+///
+/// The one place a library's per-commit value is stamped. `oxy-telemetry`
+/// (`service.version`) and `oxy-custom-apps` (the lifecycle-verify build key)
+/// used to read `option_env!("GITHUB_SHA")` themselves, which made their
+/// output differ on every CI commit and every crate above them miss the
+/// compile cache. They take it from here at startup instead; this crate is
+/// the composition root and recompiles per commit regardless.
+pub const BUILD_COMMIT: &str = match option_env!("GITHUB_SHA") {
+    Some(sha) => sha,
+    None => "",
+};
+
 type SeamRouter = axum::Router<router::AppState>;
 
 /// The sibling crates merged at the protected-tree root. A function rather

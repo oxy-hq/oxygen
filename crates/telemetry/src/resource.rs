@@ -95,17 +95,23 @@ fn deployment_environment() -> Option<String> {
 /// the commit CI built from, else `dev`. The same name `/api/version` gives the
 /// build. Not the Cargo semver: every image between two releases reports the
 /// same one, so a trace could not say which image produced it.
-pub fn service_version() -> String {
+///
+/// `build_commit` is the binary's `GITHUB_SHA` (`oxy_server::BUILD_COMMIT`),
+/// `""` for a local build. It is passed in, not read here with `option_env!`:
+/// a per-commit compile-time input in this library changed its output on
+/// every CI commit, so every crate above it recompiled and missed the compile
+/// cache (internal-docs/rust-build-performance.md). Only the binary stamps it.
+pub fn service_version(build_commit: &str) -> String {
     oxy_shared::image_tag::image_tag()
         .map(str::to_string)
-        .unwrap_or_else(|| commit_or_dev(option_env!("GITHUB_SHA")))
+        .unwrap_or_else(|| commit_or_dev(build_commit))
 }
 
 /// The short commit CI built from (`GITHUB_SHA`), or `dev` for a local build.
-fn commit_or_dev(github_sha: Option<&str>) -> String {
-    match github_sha.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(sha) => sha.chars().take(7).collect(),
-        None => "dev".to_string(),
+fn commit_or_dev(github_sha: &str) -> String {
+    match github_sha.trim() {
+        "" => "dev".to_string(),
+        sha => sha.chars().take(7).collect(),
     }
 }
 
@@ -113,7 +119,7 @@ fn commit_or_dev(github_sha: Option<&str>) -> String {
 /// `service.name` (only when the operator did not set one), the build
 /// ([`service_version`]), the fleet role, the environment, and the pod / host
 /// name.
-pub fn build(role: Option<&str>) -> Resource {
+pub fn build(role: Option<&str>, build_commit: &str) -> Resource {
     let mut builder = Resource::builder();
 
     let operator_named = operator_named_service(
@@ -124,7 +130,10 @@ pub fn build(role: Option<&str>) -> Resource {
         builder = builder.with_service_name(service_name_for_role(role));
     }
 
-    let mut attrs = vec![KeyValue::new("service.version", service_version())];
+    let mut attrs = vec![KeyValue::new(
+        "service.version",
+        service_version(build_commit),
+    )];
     if let Some(role) = role {
         attrs.push(KeyValue::new(ROLE_ATTR, role.to_string()));
     }
@@ -220,21 +229,22 @@ mod tests {
     #[test]
     fn outside_an_image_the_build_is_named_by_commit_never_by_semver() {
         assert_eq!(
-            commit_or_dev(Some("1bcefe3fb22711b41a378e31338e7352120f61f5")),
+            commit_or_dev("1bcefe3fb22711b41a378e31338e7352120f61f5"),
             "1bcefe3"
         );
-        assert_eq!(commit_or_dev(Some("  ")), "dev");
-        assert_eq!(commit_or_dev(None), "dev");
-        assert_ne!(service_version(), env!("CARGO_PKG_VERSION"));
+        assert_eq!(commit_or_dev("  "), "dev");
+        assert_eq!(commit_or_dev(""), "dev");
+        assert_ne!(service_version(""), env!("CARGO_PKG_VERSION"));
     }
 
     #[test]
     fn resource_carries_version_and_role() {
-        let resource = build(Some("serve"));
+        let sha = "1bcefe3fb22711b41a378e31338e7352120f61f5";
+        let resource = build(Some("serve"), sha);
         let get = |k: &'static str| resource.get(&opentelemetry::Key::from_static_str(k));
         assert_eq!(
             get("service.version").map(|v| v.to_string()),
-            Some(service_version())
+            Some(service_version(sha))
         );
         assert_eq!(get(ROLE_ATTR).map(|v| v.to_string()), Some("serve".into()));
         // Without an operator override the derived name lands (the test

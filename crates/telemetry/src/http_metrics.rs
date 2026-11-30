@@ -234,7 +234,7 @@ mod tests {
                 otlp_endpoint: None,
                 export_interval: std::time::Duration::from_secs(60),
             },
-            crate::resource::build(Some("serve")),
+            crate::resource::build(Some("serve"), ""),
         );
         assert!(
             problems.is_empty(),

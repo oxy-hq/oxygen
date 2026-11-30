@@ -67,6 +67,7 @@
 mod environment_delete_tests;
 pub mod environment_limits;
 mod environments;
+mod lifecycle_key;
 mod local;
 pub mod metering;
 mod ops;

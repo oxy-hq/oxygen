@@ -511,7 +511,12 @@ pub const LIFECYCLE_VERIFY_JOB: &str = "custom_app_asset_lifecycle_verify";
 /// starts it, and the [`fleet_claim`](oxy_host_dispatch::fleet_claim) row, keyed by
 /// this build's version, lets the first of them make the call. The answer is
 /// the same from every replica; the TTL classes it checks change with the build.
-pub fn spawn_lifecycle_verify(db: sea_orm::DatabaseConnection) {
+///
+/// `build_commit` is the binary's `GITHUB_SHA` (`oxy_server::BUILD_COMMIT`),
+/// `""` for a local build. Passed in rather than read with `option_env!` here,
+/// which made this crate's output, and so every crate above it, change on every
+/// CI commit.
+pub fn spawn_lifecycle_verify(db: sea_orm::DatabaseConnection, build_commit: &'static str) {
     let Some(bucket) = super::bucket() else {
         tracing::info!(
             "custom-app asset retention: no OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET, so there \
@@ -523,11 +528,8 @@ pub fn spawn_lifecycle_verify(db: sea_orm::DatabaseConnection) {
     tokio::spawn(async move {
         // The version alone repeats across dev images built from one release;
         // the commit tells those apart where CI stamped it.
-        let build = format!(
-            "{}+{}",
-            env!("CARGO_PKG_VERSION"),
-            option_env!("GITHUB_SHA").unwrap_or("unknown")
-        );
+        let build =
+            super::lifecycle_key::lifecycle_build_key(env!("CARGO_PKG_VERSION"), build_commit);
         match oxy_host_dispatch::fleet_claim::claim_once(&db, LIFECYCLE_VERIFY_JOB, &build).await {
             Ok(true) => {}
             Ok(false) => {
