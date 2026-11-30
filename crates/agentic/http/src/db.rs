@@ -7,7 +7,7 @@
 
 pub use agentic_runtime::crud::{
     AirwayTableSummary, AutomationStepSummary, EventRow, LlmTokenSummary, LlmTokenSummaryByRun,
-    QueueStats, QueueTaskRow, ScheduleDurationBaseline, ToolExchangeRow,
+    QueueStats, QueueTaskRow, ScheduleDurationBaseline, TimedEventRow, ToolExchangeRow,
     airway_table_summary_for_run, automation_step_summary_for_run, batch_insert_events,
     cleanup_stale_runs, delete_events_from_seq, fetch_duration_baselines, get_all_events,
     get_all_events_for_runs, get_effective_run_state, get_events_after, get_max_seq,

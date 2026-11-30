@@ -24,6 +24,7 @@
 pub mod coordinator;
 pub mod db;
 pub mod routes;
+mod run_event_entry;
 pub mod sse;
 pub mod state;
 

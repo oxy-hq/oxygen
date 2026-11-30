@@ -26,6 +26,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
+pub use crate::run_event_entry::RunEventEntry;
+use crate::run_event_entry::event_entry;
 use crate::{db, state::AgenticState};
 
 // ── Response types ──────────────────────────────────────────────────────────
@@ -517,13 +519,6 @@ pub struct WorkspaceRunPath {
 }
 
 #[derive(Serialize)]
-pub struct RunEventEntry {
-    pub seq: i64,
-    pub event_type: String,
-    pub payload: serde_json::Value,
-}
-
-#[derive(Serialize)]
 pub struct TaskTreeNode {
     pub run_id: String,
     pub parent_run_id: Option<String>,
@@ -687,22 +682,14 @@ pub async fn get_run_tree(
                 node.event_log = events
                     .into_iter()
                     .filter(|e| is_preagg_event(&e.event_type))
-                    .map(|e| RunEventEntry {
-                        seq: e.seq,
-                        event_type: e.event_type,
-                        payload: e.payload,
-                    })
+                    .map(event_entry)
                     .collect();
             }
             "analytics" | "builder" | "workflow" | "airway" => {
                 node.event_log = events
                     .into_iter()
                     .filter(|e| is_waterfall_event(&e.event_type))
-                    .map(|e| RunEventEntry {
-                        seq: e.seq,
-                        event_type: e.event_type,
-                        payload: e.payload,
-                    })
+                    .map(event_entry)
                     .collect();
             }
             _ => {}

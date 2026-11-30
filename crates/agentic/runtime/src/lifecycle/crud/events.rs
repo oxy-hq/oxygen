@@ -20,6 +20,16 @@ pub struct EventRow {
     pub attempt: i32,
 }
 
+/// An [`EventRow`] with the time it was written (`created_at`, the flush that appended
+/// it), for readers that place events on the wall clock, e.g. the coordinator's run tree.
+pub struct TimedEventRow {
+    pub seq: i64,
+    pub event_type: String,
+    pub payload: Value,
+    pub attempt: i32,
+    pub created_at: sea_orm::prelude::DateTimeWithTimeZone,
+}
+
 /// Columns of one event row, in the order [`insert_events_sql`] binds them.
 const EVENT_COLUMNS: usize = 6;
 
@@ -255,7 +265,7 @@ pub async fn get_all_events(db: &DatabaseConnection, run_id: &str) -> Result<Vec
 pub async fn get_all_events_for_runs(
     db: &DatabaseConnection,
     run_ids: &[String],
-) -> Result<HashMap<String, Vec<EventRow>>, DbErr> {
+) -> Result<HashMap<String, Vec<TimedEventRow>>, DbErr> {
     if run_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -267,11 +277,12 @@ pub async fn get_all_events_for_runs(
         event_type: String,
         payload: Value,
         attempt: i32,
+        created_at: sea_orm::prelude::DateTimeWithTimeZone,
     }
 
     let rows = RawRow::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        "SELECT run_id, seq, event_type, payload, attempt \
+        "SELECT run_id, seq, event_type, payload, attempt, created_at \
          FROM agentic_run_events \
          WHERE run_id = ANY($1) \
          ORDER BY run_id, seq",
@@ -280,13 +291,14 @@ pub async fn get_all_events_for_runs(
     .all(db)
     .await?;
 
-    let mut map: HashMap<String, Vec<EventRow>> = HashMap::new();
+    let mut map: HashMap<String, Vec<TimedEventRow>> = HashMap::new();
     for row in rows {
-        map.entry(row.run_id).or_default().push(EventRow {
+        map.entry(row.run_id).or_default().push(TimedEventRow {
             seq: row.seq,
             event_type: row.event_type,
             payload: row.payload,
             attempt: row.attempt,
+            created_at: row.created_at,
         });
     }
     Ok(map)

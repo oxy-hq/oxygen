@@ -20,9 +20,9 @@ mod undriven;
 pub mod visibility;
 
 pub use events::{
-    EventRow, append_events, batch_insert_events, delete_events_from_seq, get_all_events,
-    get_all_events_for_runs, get_events_after, get_max_seq, insert_event, notify_run_events,
-    notify_run_events_best_effort,
+    EventRow, TimedEventRow, append_events, batch_insert_events, delete_events_from_seq,
+    get_all_events, get_all_events_for_runs, get_events_after, get_max_seq, insert_event,
+    notify_run_events, notify_run_events_best_effort,
 };
 pub use queries::{
     AirwayTableSummary, AutomationStepSummary, LlmTokenSummary, LlmTokenSummaryByRun,
