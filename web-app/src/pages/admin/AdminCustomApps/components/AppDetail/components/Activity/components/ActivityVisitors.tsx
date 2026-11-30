@@ -58,6 +58,24 @@ const VisitorRole = ({
   );
 };
 
+/**
+ * A viewer with no mailbox — a frontline (PIN) worker enrolled without one — is
+ * stored with an empty email. Say so, and show the start of the user id so two
+ * such rows can still be told apart; the full id is on hover.
+ */
+const VisitorIdentity = ({ email, userId }: { email: string; userId: string }) => {
+  if (email) return <>{email}</>;
+  return (
+    <span
+      className='text-muted-foreground'
+      title={`No email on record. User id ${userId}`}
+      data-testid='admin-app-activity-visitor-no-email'
+    >
+      No email · {userId.slice(0, 8)}
+    </span>
+  );
+};
+
 /** Per-user roll-up over the last 7 days, sorted by recency. */
 export const ActivityVisitors = ({ appId }: { appId: string }) => {
   const { data, isLoading } = useAppActivityVisitors(appId, 7);
@@ -82,8 +100,8 @@ export const ActivityVisitors = ({ appId }: { appId: string }) => {
           </AdminInfo>
         </p>
       ) : (
-        <div className='overflow-hidden border'>
-          <table className='w-full text-xs'>
+        <div className='overflow-x-auto border'>
+          <table className='w-full whitespace-nowrap text-xs'>
             <thead className='bg-muted/40 text-muted-foreground text-xs uppercase tracking-wider'>
               <tr>
                 <th className='px-3 py-2 text-left font-medium'>Visitor</th>
@@ -97,7 +115,9 @@ export const ActivityVisitors = ({ appId }: { appId: string }) => {
             <tbody>
               {data?.map((v) => (
                 <tr key={v.user_id} className='border-t' data-testid='admin-app-activity-visitor'>
-                  <td className='px-3 py-2 font-mono text-xs'>{v.user_email}</td>
+                  <td className='px-3 py-2 font-mono text-xs'>
+                    <VisitorIdentity email={v.user_email} userId={v.user_id} />
+                  </td>
                   <td className='px-3 py-2'>
                     <VisitorRole appRole={v.app_role} orgRole={v.org_role} />
                   </td>

@@ -37,8 +37,8 @@ export const ActivityEvents = ({ appId }: { appId: string }) => {
           </AdminInfo>
         </p>
       ) : (
-        <div className='overflow-hidden border'>
-          <table className='w-full text-xs'>
+        <div className='overflow-x-auto border'>
+          <table className='w-full whitespace-nowrap text-xs'>
             <thead className='bg-muted/40 text-muted-foreground text-xs uppercase tracking-wider'>
               <tr>
                 <th className='px-3 py-2 text-left font-medium'>Event</th>
