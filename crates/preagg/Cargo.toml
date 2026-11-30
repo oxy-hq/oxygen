@@ -8,10 +8,11 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# `WorkspaceContext`: the one call the runtime makes on a workspace (`get_connector`).
-agentic-automation = { workspace = true }
+# `ConnectorProvider`: the one call the runtime makes on a workspace (`get_connector`).
 agentic-connector = { workspace = true }
 agentic-core = { workspace = true }
+# `PreaggEvent`, the events a cycle emits.
+agentic-runtime = { workspace = true }
 # `RefreshKeyCache`, the Layer-1 refresh-key cache a cycle threads through.
 agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }

@@ -146,7 +146,6 @@ allowed = [
   "oxy -> oxy-llm",
   "oxy -> oxy-platform",
   "oxy -> oxy-semantic",
-  "oxy-preagg -> agentic-automation",
 ]
 
 [layers]

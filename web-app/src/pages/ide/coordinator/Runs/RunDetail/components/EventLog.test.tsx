@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { RunEventEntry } from "@/services/api/coordinator";
 import { EventLog } from "./EventLog";
 
-// The event types are the backend's `PreaggEvent` (crates/agentic/automation/src/
+// The event types are the backend's `PreaggEvent` (crates/agentic/runtime/src/
 // preagg_event.rs). Only `preagg_rollup_failed` and `preagg_refresh_key_error` are
 // failures; every other outcome used to fall through to the red failed row.
 

@@ -1084,7 +1084,7 @@ mod tests {
 
     #[test]
     fn every_preagg_event_reaches_the_run_detail_log() {
-        // The eight `PreaggEvent::event_type()` strings (agentic-automation).
+        // The eight `PreaggEvent::event_type()` strings (agentic-runtime).
         for event_type in [
             "preagg_rollup_fresh",
             "preagg_rollup_started",

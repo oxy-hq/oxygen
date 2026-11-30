@@ -1,5 +1,8 @@
 //! Typed events emitted by the preagg background worker.
 //!
+//! Here, beside the worker's `ExecutingTask`, since depth P1: `oxy-preagg` is
+//! the only producer and named `agentic-automation` for this type alone.
+//!
 //! Converts to the `(event_type, serde_json::Value)` wire format that
 //! `agentic_runtime::worker::ExecutingTask::events` expects.
 //!

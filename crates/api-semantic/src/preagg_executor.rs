@@ -13,7 +13,7 @@
 //! takes `oxy-preagg`. The cycle's `CycleWorkspace` is implemented on
 //! [`PreaggViews`], an adapter over `Arc<OxyProjectContext>`, rather than on
 //! `OxyProjectContext` itself: here the trait and the type are both foreign
-//! (the orphan rule). The same `Arc` is the cycle's `WorkspaceContext`, so the
+//! (the orphan rule). The same `Arc` is the cycle's `ConnectorProvider`, so the
 //! connector and every refresh-key probe still dispatch to `OxyProjectContext`.
 
 use std::sync::{Arc, RwLock};
@@ -174,7 +174,7 @@ async fn run_preagg_task_for_workspace(
 // ── The cycle's workspace ─────────────────────────────────────────────────────
 
 /// The cycle's views and configured databases, read off the same
-/// `OxyProjectContext` the cycle takes as its `WorkspaceContext`.
+/// `OxyProjectContext` the cycle takes as its `ConnectorProvider`.
 pub struct PreaggViews(pub Arc<OxyProjectContext>);
 
 #[async_trait]

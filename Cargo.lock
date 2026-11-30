@@ -11114,9 +11114,9 @@ dependencies = [
 name = "oxy-preagg"
 version = "0.5.162"
 dependencies = [
- "agentic-automation",
  "agentic-connector",
  "agentic-core",
+ "agentic-runtime",
  "agentic-semantic",
  "async-trait",
  "chrono",

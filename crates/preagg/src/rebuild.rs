@@ -8,8 +8,7 @@ use std::sync::{Arc, RwLock};
 use tokio::sync::Mutex as TokioMutex;
 use uuid::Uuid;
 
-use agentic_automation::workspace::WorkspaceContext;
-use agentic_connector::{DatabaseConnector, SqlDialect};
+use agentic_connector::{ConnectorProvider, DatabaseConnector, SqlDialect};
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
 use crate::retract::{Retraction, retract_under_publish_lock};
@@ -61,7 +60,7 @@ pub async fn rebuild_rollup(
     rollup: oxy_airlayer_compat::preagg::RollupSpec,
     current_refresh_key_value: Option<String>,
     date_str: String,
-    ctx: Arc<dyn WorkspaceContext>,
+    ctx: Arc<dyn ConnectorProvider>,
     rebuild_ctx: RebuildContext,
     cache: Arc<RwLock<RefreshKeyCache>>,
 ) -> Result<bool, String> {

@@ -16,8 +16,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_automation::workspace::WorkspaceContext;
-use agentic_connector::{ConnectorError, DatabaseConnector};
+use agentic_connector::{ConnectorError, ConnectorProvider, DatabaseConnector};
 use agentic_core::result::TypedValue;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
@@ -52,7 +51,7 @@ pub async fn evaluate_refresh_key(
     rollup_hash: &str,
     cache_dir: &std::path::Path,
     cache: &Arc<RwLock<RefreshKeyCache>>,
-    ctx: &dyn WorkspaceContext,
+    ctx: &dyn ConnectorProvider,
     database_name: &str,
 ) -> (Option<String>, bool, Option<String>) {
     match rk {
@@ -272,7 +271,7 @@ pub(crate) async fn eval_sql_refresh_key(
     sql: &str,
     rollup_hash: &str,
     cache_dir: &std::path::Path,
-    ctx: &dyn WorkspaceContext,
+    ctx: &dyn ConnectorProvider,
     database_name: &str,
 ) -> (Option<String>, bool, Option<String>) {
     let connector = match ctx.get_connector(database_name).await {

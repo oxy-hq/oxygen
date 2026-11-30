@@ -24,12 +24,20 @@
 //! The executor shell, `PreaggTaskExecutor` and `build_task_config`, is
 //! `oxy_api_semantic::preagg_executor` (out of `oxy-workspace-runtime` in depth
 //! step E2): it builds an `OxyProjectContext` per task. What this crate needs of
-//! a workspace is a [`cycle::CycleHost`]: the [`WorkspaceContext`] (its
-//! `get_connector` and the refresh-key probes), plus a [`cycle::CycleWorkspace`]
-//! for `is_database_configured` and `load_views` (the compiled scan source's
-//! views), which `oxy-api-semantic` implements in its `PreaggViews` adapter.
+//! a workspace is a [`cycle::CycleHost`]: a [`ConnectorProvider`] (its
+//! `get_connector`, for the rebuilds and the refresh-key probes), plus a
+//! [`cycle::CycleWorkspace`] for `is_database_configured` and `load_views` (the
+//! compiled scan source's views), which `oxy-api-semantic` implements in its
+//! `PreaggViews` adapter.
 //!
-//! [`WorkspaceContext`]: agentic_automation::workspace::WorkspaceContext
+//! `ConnectorProvider` is the connector piece of the workspace (T1,
+//! `agentic-connector`), bound on directly with no adapter: `get_connector` is
+//! the only workspace call this crate makes. It used to name automation's
+//! `WorkspaceContext` for that one method; depth P1 dropped it, and the cycle's
+//! `PreaggEvent` moved to `agentic-runtime`, so this crate no longer depends on
+//! `agentic-automation` (a T2 -> T2 line).
+//!
+//! [`ConnectorProvider`]: agentic_connector::ConnectorProvider
 
 pub mod cycle;
 pub mod freshness;

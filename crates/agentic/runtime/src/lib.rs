@@ -49,6 +49,9 @@ pub mod migration;
 /// [`monitor_scan::MonitorScanPort`], the host port a workspace anomaly scan runs through.
 pub mod monitor_scan;
 pub mod orchestrator;
+/// [`preagg_event::PreaggEvent`], the events a `preagg_cycle` task emits
+/// (depth P1, from `agentic_automation::preagg_event`).
+pub mod preagg_event;
 /// Preview-scoped names: `preview:<run_id>:<name>`.
 pub mod preview_names;
 /// The workspace-preview Airway sample's task kind and sandbox source.

@@ -4,7 +4,6 @@ pub mod config;
 pub mod error;
 pub mod extension;
 pub mod hash;
-pub mod preagg_event;
 /// Preview-scoped names live in `agentic-runtime`, so a crate below the
 /// domains (the preview queue, `oxy-previews`) can scope a ref without
 /// depending on this one. Re-exported at their old path.

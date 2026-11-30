@@ -4,15 +4,15 @@
 //! `oxy_api_semantic::preagg_executor`), which keeps the executor shell
 //! (`PreaggTaskExecutor`, `build_task_config`) that builds an
 //! `OxyProjectContext` per task and hands it here twice: as the
-//! [`WorkspaceContext`] and, through its `PreaggViews` adapter, as the
+//! [`ConnectorProvider`] and, through its `PreaggViews` adapter, as the
 //! [`CycleWorkspace`].
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use agentic_automation::preagg_event::PreaggEvent;
-use agentic_automation::workspace::WorkspaceContext;
+use agentic_connector::ConnectorProvider;
 use agentic_core::delegation::TaskOutcome;
+use agentic_runtime::preagg_event::PreaggEvent;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
@@ -30,14 +30,14 @@ use crate::rebuild::{
 use crate::worker_config::PreaggWorkerConfig;
 use oxy_compile::preagg_ledger;
 
-/// What a cycle asks of its workspace beyond [`WorkspaceContext`]'s
+/// What a cycle asks of its workspace beyond [`ConnectorProvider`]'s
 /// `get_connector`: whether a database is configured at all, and the declared
 /// views with the database each one runs against.
 ///
-/// Not a `WorkspaceContext` subtrait: [`run_preagg_task`] takes the workspace
-/// context and this as two required values, so the implementor can be an
+/// Not a `ConnectorProvider` subtrait: [`run_preagg_task`] takes the
+/// connector provider and this as two required values, so the implementor can be an
 /// adapter in a crate that owns neither this trait nor `OxyProjectContext`
-/// (the orphan rule) without re-forwarding every `WorkspaceContext` method.
+/// (the orphan rule) without re-forwarding every `ConnectorProvider` method.
 /// `oxy-api-semantic` implements it (`preagg_executor::PreaggViews`, over an
 /// `Arc<OxyProjectContext>`), where `load_views` resolves the compiled scan
 /// source.
@@ -94,7 +94,7 @@ impl PreaggCycleRequest {
 /// the declared views and which databases are configured. Both are plain
 /// fields, so a caller that leaves one out does not compile.
 pub struct CycleHost {
-    pub ctx: Arc<dyn WorkspaceContext>,
+    pub ctx: Arc<dyn ConnectorProvider>,
     pub views: Arc<dyn CycleWorkspace>,
 }
 
@@ -508,7 +508,7 @@ pub async fn run_preagg_task(
             engine: Arc::clone(engine),
             builder_generation: PREAGG_BUILDER_GENERATION,
         };
-        let ctx_clone: Arc<dyn WorkspaceContext> = Arc::clone(&host.ctx);
+        let ctx_clone: Arc<dyn ConnectorProvider> = Arc::clone(&host.ctx);
         let cache_clone = Arc::clone(&cache);
         let event_tx_clone = event_tx.clone();
         let view_name = work.view.name.clone();
