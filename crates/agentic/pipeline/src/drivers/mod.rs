@@ -8,7 +8,8 @@
 //! task router its `AgenticState` holds ([`PipelineDeps`]), so a drive through
 //! the port reaches the same `RuntimeState` as the rest of the process.
 //!
-//! The surfaces move onto it in B2–B5; until then only `oxy-server` holds it.
+//! The surfaces moved onto it in B2–B5; only `oxy-server` builds it, and
+//! tests that mount a surface build it with [`PipelineDrivers::over`].
 
 mod airway;
 mod analytics;
@@ -55,6 +56,18 @@ impl PipelineDrivers {
             airway: drivers.clone(),
             schedules: drivers,
         }
+    }
+
+    /// The four ports over `state`'s own database, runtime state and task
+    /// router: the drivers a process hands its agentic routes beside that
+    /// same `state`, so a drive through a port reaches the `RuntimeState`
+    /// its answers and cancels are registered in.
+    pub fn over(state: &agentic_runtime::agentic_state::AgenticState) -> AgenticDrivers {
+        Self::agentic_drivers(PipelineDeps {
+            db: state.db.clone(),
+            runtime: state.runtime.clone(),
+            router: state.router.clone(),
+        })
     }
 
     /// The four ports for a process or test with no `AgenticState`: a

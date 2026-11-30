@@ -4,13 +4,27 @@
 //!
 //! ```rust,ignore
 //! use std::sync::Arc;
-//! use agentic_http::{new_agentic_state, router};
+//! use agentic_http::router;
+//! use agentic_pipeline::drivers::PipelineDrivers;
+//! use agentic_pipeline::state::new_agentic_state;
 //!
+//! // In the composition root (`oxy-server`), the only crate that names
+//! // agentic-pipeline: the state, and the driver ports over that same state.
 //! let state = Arc::new(new_agentic_state(shutdown_token, db, thread_owner));
+//! let drivers = PipelineDrivers::over(&state);
 //!
 //! let app = axum::Router::new()
-//!     .nest("/analytics", router(state));
+//!     .nest("/analytics", router(state, drivers));
 //! ```
+//!
+//! # The driver ports (depth agentic-4, B5)
+//!
+//! This crate names no domain and not `agentic-pipeline`. A handler that
+//! starts, resumes, retries or reads a run calls a driver port in
+//! `agentic_ports::drivers` ([`AgenticDrivers`]), which the router takes as a
+//! required argument and hands to the handler as `State<AgenticRoutes>`.
+//! Every port error comes back unchanged, so each maps to the status, and a
+//! stream on the run to the terminal event, it did before.
 //!
 //! # Routes exposed
 //!
@@ -28,7 +42,7 @@ mod run_event_entry;
 pub mod sse;
 pub mod state;
 
-pub use state::{AgenticState, RunStatus, new_agentic_state};
+pub use state::{AgenticRoutes, AgenticState, RunStatus};
 
 use sea_orm::DatabaseConnection;
 
@@ -54,6 +68,7 @@ pub async fn cleanup_stale_runs(
     Ok(count)
 }
 
+use agentic_ports::drivers::AgenticDrivers;
 use axum::{
     Router,
     routing::{get, patch, post},
@@ -194,12 +209,16 @@ pub fn router_roles() -> &'static [RouteRoleDecl] {
     ]
 }
 
-/// Build the analytics sub-router.  Mount with `.nest("/analytics", router::<YourState>(state))`.
-pub fn router<S>(state: Arc<AgenticState>) -> Router<S>
+/// Build the analytics sub-router.  Mount with
+/// `.nest("/analytics", router::<YourState>(state, drivers))`.
+///
+/// `drivers` is required: the start, answer, retry and run-history handlers
+/// reach their runs through it, as `State<AgenticRoutes>`.
+pub fn router<S>(state: Arc<AgenticState>, drivers: AgenticDrivers) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    Router::new()
+    Router::<AgenticRoutes>::new()
         .route("/runs", post(routes::create_run))
         .route("/runs/{id}/events", get(routes::stream_events))
         .route(
@@ -235,7 +254,8 @@ where
         )
         .route("/coordinator/queue", get(coordinator::get_queue_health))
         .route("/coordinator/live", get(coordinator::live_stream))
-        .layer(axum::Extension(state))
+        .layer(axum::Extension(state.clone()))
+        .with_state(AgenticRoutes { state, drivers })
 }
 
 /// What each automation route needs. See [`router_roles`].
@@ -300,17 +320,18 @@ pub fn automation_router_roles() -> &'static [RouteRoleDecl] {
     ]
 }
 
-/// Build the automation sub-router. Mount with `.nest("/agentic-workflows", automation_router(state))`.
+/// Build the automation sub-router. Mount with
+/// `.nest("/agentic-workflows", automation_router(state, drivers))`.
 ///
 /// Reuses the same [`AgenticState`] as the analytics router so cancellation
 /// and the SSE event registry are shared. Automation runs flow through the
 /// runtime coordinator + worker queue exactly like analytics runs — the only
 /// thing this router does is seed the queue and surface state for the UI.
-pub fn automation_router<S>(state: Arc<AgenticState>) -> Router<S>
+pub fn automation_router<S>(state: Arc<AgenticState>, drivers: AgenticDrivers) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    Router::new()
+    Router::<AgenticRoutes>::new()
         .route(
             "/runs",
             post(routes::create_automation_run).get(routes::list_runs_for_automation),
@@ -326,7 +347,8 @@ where
         )
         .route("/files", get(routes::list_automation_files))
         .route("/files/{path_b64}", get(routes::get_automation_file))
-        .layer(axum::Extension(state))
+        .layer(axum::Extension(state.clone()))
+        .with_state(AgenticRoutes { state, drivers })
 }
 
 /// What each airway route needs. See [`router_roles`].
@@ -420,7 +442,7 @@ pub fn airway_router_roles() -> &'static [RouteRoleDecl] {
 }
 
 /// Build the airway sub-router. Mount with
-/// `.nest("/agentic-airway", airway_router(state))`.
+/// `.nest("/agentic-airway", airway_router(state, drivers))`.
 ///
 /// Shares [`AgenticState`] with the analytics + automation routers so
 /// cancellation and the SSE event registry are common. Airway runs go
@@ -428,11 +450,11 @@ pub fn airway_router_roles() -> &'static [RouteRoleDecl] {
 /// router only seeds the queue and exposes cancel. Events reuse the
 /// domain-agnostic `stream_events` handler — they're routed by the
 /// run's `source_type` (`"airway"`).
-pub fn airway_router<S>(state: Arc<AgenticState>) -> Router<S>
+pub fn airway_router<S>(state: Arc<AgenticState>, drivers: AgenticDrivers) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    Router::new()
+    Router::<AgenticRoutes>::new()
         .route(
             "/runs",
             post(routes::create_airway_run).get(routes::list_runs_for_pipeline),
@@ -465,7 +487,8 @@ where
         // the table name, which diverges from the cursor key often enough that
         // a reset scoped to it would silently clear nothing.
         .route("/resource-cursors", get(routes::airway_resource_cursors))
-        .layer(axum::Extension(state))
+        .layer(axum::Extension(state.clone()))
+        .with_state(AgenticRoutes { state, drivers })
 }
 
 #[cfg(test)]

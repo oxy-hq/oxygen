@@ -62,7 +62,7 @@ impl Drop for DisklessReplica {
 /// One replica's analytics surface: its own `AgenticState` — so its own,
 /// empty, in-process run maps — over the shared database.
 fn replica(db: &DatabaseConnection, workspace_id: Uuid) -> (Router, Arc<AgenticState>) {
-    let state = Arc::new(agentic_http::new_agentic_state(
+    let state = Arc::new(agentic_pipeline::state::new_agentic_state(
         CancellationToken::new(),
         db.clone(),
         Arc::new(NoThreads),
@@ -79,7 +79,10 @@ fn replica(db: &DatabaseConnection, workspace_id: Uuid) -> (Router, Arc<AgenticS
     let router = Router::new()
         .nest(
             "/{workspace_id}/analytics",
-            agentic_http::router(state.clone()),
+            agentic_http::router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
         )
         .layer(Extension(platform))
         .layer(Extension(user));

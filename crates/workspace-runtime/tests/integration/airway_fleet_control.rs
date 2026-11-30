@@ -69,7 +69,7 @@ impl ThreadOwnerLookup for NoThreads {
 /// One replica's airway surface: its own `AgenticState` (so its own, empty,
 /// in-process channel maps) over the shared database.
 fn replica(db: &DatabaseConnection, platform: Arc<dyn PlatformContext>) -> Router {
-    let state = Arc::new(agentic_http::new_agentic_state(
+    let state = Arc::new(agentic_pipeline::state::new_agentic_state(
         CancellationToken::new(),
         db.clone(),
         Arc::new(NoThreads),
@@ -83,7 +83,13 @@ fn replica(db: &DatabaseConnection, platform: Arc<dyn PlatformContext>) -> Route
         credential: None,
     };
     Router::new()
-        .nest("/agentic-airway", agentic_http::airway_router(state))
+        .nest(
+            "/agentic-airway",
+            agentic_http::airway_router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
+        )
         .layer(Extension(platform))
         .layer(Extension(user))
 }

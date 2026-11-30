@@ -36,7 +36,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         crate::no_monitoring::adapters(),
         oxy_app_core::app_state::compiled_revisions(),
     );
-    let agentic = Arc::new(agentic_http::new_agentic_state(
+    let agentic = Arc::new(agentic_pipeline::state::new_agentic_state(
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),

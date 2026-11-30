@@ -22,7 +22,7 @@ Three-layer design — each layer has strict dependency rules:
 | **Domains** | `agentic-analytics`, `agentic-automation` | `core`, `runtime`, `connector`, `llm` | Each other, pipeline, http |
 | **Pipeline** | `agentic-pipeline` | All agentic crates, `oxy` | `http` |
 | **Ports** (with the facade) | `agentic-ports` | `core`, `runtime`, `connector`, `llm`, `semantic`, `oxy-shared`, `oxy-airlayer-compat` | analytics, automation, airway, pipeline, http |
-| **HTTP** | `agentic-http` | `pipeline`, `runtime`, `oxy`, `oxy-auth` | analytics, workflow, connector, llm, core, entity |
+| **HTTP** | `agentic-http` | `ports` (the driver ports, since depth agentic-4 B5), `runtime`, `oxy-auth` | pipeline, analytics, automation, airway, connector, llm, core, entity |
 
 `agentic-automation` is a sibling domain alongside analytics — no
 domain imports another. The cross-domain "subrun" contract
@@ -44,7 +44,7 @@ the analytics solver.
 | `analytics` | Analytics solver, semantic model, extension table | `AnalyticsSolver`, `AnalyticsEvent`, `SchemaCatalog`, `AnalyticsMigrator` |
 | `connector` | Database backends | `DatabaseConnector`, `ConnectorConfig`, `SchemaInfo` |
 | `llm` | LLM provider abstraction | `LlmClient`, `LlmProvider`, `ThinkingConfig` |
-| `http` | Axum route handlers | `router()`, route handlers (`AgenticState` and `new_agentic_state` re-exported from `pipeline`) |
+| `http` | Axum route handlers, over the driver ports | `router(state, drivers)`, `automation_router`, `airway_router`, `AgenticRoutes`, route handlers (`AgenticState` re-exported from `agentic_runtime`; `new_agentic_state` is `agentic_pipeline::state`'s) |
 | `automation` | Sibling domain: stateless workflow runner + procedure execution + extension table. Implements `agentic_core::subrun::SubrunRunner` via `OxyAutomationRunner` (alias `OxyProcedureRunner`). | `WorkflowDecider`, `WorkflowRunState`, `commit_decision`, `WorkflowMigrator`, `OxyAutomationRunner`, `WorkflowEventBridge` |
 
 ## Migration Strategy

@@ -1,10 +1,8 @@
 //! Thread-scoped read handlers.
 
-use std::sync::Arc;
-
 use axum::{
     Json,
-    extract::{Extension, Path},
+    extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -12,13 +10,13 @@ use uuid::Uuid;
 
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
-use crate::{db, sse, state::AgenticState};
+use crate::{db, sse, state::AgenticRoutes};
 
 use super::{RunSummary, ThreadIdPath};
 
 pub async fn list_runs_by_thread(
     Path(ThreadIdPath { thread_id }): Path<ThreadIdPath>,
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
 ) -> Response {
     let thread_uuid = match Uuid::parse_str(&thread_id) {
@@ -42,7 +40,9 @@ pub async fn list_runs_by_thread(
     match db::get_runs_by_thread(&db, thread_uuid).await {
         Ok(runs) => {
             let run_ids: Vec<String> = runs.iter().map(|r| r.id.clone()).collect();
-            let extensions = db::get_analytics_extensions(&db, &run_ids)
+            let extensions = drivers
+                .analytics
+                .get_analytics_extensions(&run_ids)
                 .await
                 .unwrap_or_default();
             let ext_map: std::collections::HashMap<String, _> = extensions
@@ -121,7 +121,7 @@ pub async fn list_runs_by_thread(
 
 pub async fn get_run_by_thread(
     Path(ThreadIdPath { thread_id }): Path<ThreadIdPath>,
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
 ) -> Response {
     let thread_uuid = match Uuid::parse_str(&thread_id) {
@@ -153,7 +153,9 @@ pub async fn get_run_by_thread(
                         run.error_message.clone(),
                     )
                 });
-            let ext = db::get_analytics_extension(&db, &run.id)
+            let ext = drivers
+                .analytics
+                .get_analytics_extension(&run.id)
                 .await
                 .ok()
                 .flatten();

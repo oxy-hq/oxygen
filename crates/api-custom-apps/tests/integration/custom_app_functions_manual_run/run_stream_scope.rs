@@ -53,7 +53,7 @@ fn project_routes(t: &Tenant) -> Router {
         crate::no_monitoring::adapters(),
         oxy_app_core::app_state::compiled_revisions(),
     );
-    state.agentic_state = Some(Arc::new(agentic_http::new_agentic_state(
+    state.agentic_state = Some(Arc::new(agentic_pipeline::state::new_agentic_state(
         CancellationToken::new(),
         t.db.clone(),
         Arc::new(NoThreads),

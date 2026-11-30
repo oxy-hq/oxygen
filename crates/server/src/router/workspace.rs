@@ -24,12 +24,11 @@ pub(super) fn build_workspace_routes(
     agentic: AgenticSurface,
     include_local_setup: bool,
 ) -> RoleRouter {
-    // The driver ports ride to the mounts below, where B2–B5 hand them to
-    // `agentic_http::router` and the surfaces' router constructors. Until then
-    // nothing here reads them.
+    // The driver ports go to the four agentic mounts below: each router takes
+    // them as a required argument (depth agentic-4, B5).
     let AgenticSurface {
         state: agentic_state,
-        drivers: _,
+        drivers,
     } = agentic;
     let mut router = RoleRouter::new(app_state.clone())
         // `/meta` (the workspace's metadata, the Postgres half of the retired
@@ -130,26 +129,26 @@ pub(super) fn build_workspace_routes(
         // the workspace seam, still FleetOk.
         .nest_declared(
             "/analytics",
-            agentic_router(agentic_state.clone()),
+            agentic_router(agentic_state.clone(), drivers.clone()),
             agentic_http::router_roles(),
         )
         // New agentic-workflow surface — coexists with the legacy `/workflows`
         // routes during migration. Will subsume them in the cleanup task.
         .nest_declared(
             "/agentic-workflows",
-            automation_router(agentic_state.clone()),
+            automation_router(agentic_state.clone(), drivers.clone()),
             agentic_http::automation_router_roles(),
         )
         // Canonical execution surface alias (Procedures/Workflows -> Automations).
         // Same handlers as `/agentic-workflows`, mirrored in `role_manifest.rs`.
         .nest_declared(
             "/agentic-automations",
-            automation_router(agentic_state.clone()),
+            automation_router(agentic_state.clone(), drivers.clone()),
             agentic_http::automation_router_roles(),
         )
         .nest_declared(
             "/agentic-airway",
-            airway_router(agentic_state),
+            airway_router(agentic_state, drivers),
             agentic_http::airway_router_roles(),
         );
     // `/agentic-schedules` (schedule CRUD, run-now, backfill; relocated from
@@ -179,10 +178,10 @@ pub(super) fn build_external_workspace_routes(
     app_state: &AppState,
     agentic: AgenticSurface,
 ) -> RoleRouter {
-    // As in `build_workspace_routes`: carried to the `/analytics` mount for B5.
+    // As in `build_workspace_routes`: the `/analytics` mount takes the drivers.
     let AgenticSurface {
         state: agentic_state,
-        drivers: _,
+        drivers,
     } = agentic;
     RoleRouter::new(app_state.clone())
         // `/sql/query`, `/semantic` and `/semantic/compile` are
@@ -221,7 +220,7 @@ pub(super) fn build_external_workspace_routes(
         // /answer, /cancel, /threads/* — the chat surface external apps drive.
         .nest_declared(
             "/analytics",
-            agentic_router(agentic_state),
+            agentic_router(agentic_state, drivers),
             agentic_http::router_roles(),
         )
 }
@@ -284,7 +283,7 @@ mod tests {
     }
 
     fn test_agentic_state() -> Arc<AgenticState> {
-        Arc::new(agentic_http::new_agentic_state(
+        Arc::new(agentic_pipeline::state::new_agentic_state(
             CancellationToken::new(),
             DatabaseConnection::default(),
             Arc::new(StubThreadOwner),

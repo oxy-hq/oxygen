@@ -363,7 +363,7 @@ dependencies = [
 name = "agentic-http"
 version = "0.5.162"
 dependencies = [
- "agentic-pipeline",
+ "agentic-ports",
  "agentic-runtime",
  "async-stream",
  "async-trait",

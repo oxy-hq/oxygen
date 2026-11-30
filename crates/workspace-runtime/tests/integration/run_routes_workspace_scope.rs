@@ -114,7 +114,7 @@ impl ThreadOwnerLookup for NoThreads {
 
 /// The three agentic routers, as a member of `workspace_id` reaches them.
 fn routes_as_member_of(db: &DatabaseConnection, workspace_id: Uuid) -> Router {
-    let state = Arc::new(agentic_http::new_agentic_state(
+    let state = Arc::new(agentic_pipeline::state::new_agentic_state(
         CancellationToken::new(),
         db.clone(),
         Arc::new(NoThreads),
@@ -129,12 +129,27 @@ fn routes_as_member_of(db: &DatabaseConnection, workspace_id: Uuid) -> Router {
         credential: None,
     };
     Router::new()
-        .nest("/analytics", agentic_http::router(state.clone()))
+        .nest(
+            "/analytics",
+            agentic_http::router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
+        )
         .nest(
             "/agentic-workflows",
-            agentic_http::automation_router(state.clone()),
+            agentic_http::automation_router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
         )
-        .nest("/agentic-airway", agentic_http::airway_router(state))
+        .nest(
+            "/agentic-airway",
+            agentic_http::airway_router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
+        )
         .layer(Extension(platform))
         .layer(Extension(user))
 }

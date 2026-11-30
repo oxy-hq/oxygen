@@ -103,19 +103,25 @@ impl agentic_pipeline::platform::WorkspaceHost for Platform {
 
 /// The analytics router as `user`, a member of `workspace_id`, reaches it.
 fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: &AuthenticatedUser) -> Router {
-    let state = Arc::new(agentic_http::new_agentic_state(
+    let state = Arc::new(agentic_pipeline::state::new_agentic_state(
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
     ));
     let platform: Arc<dyn PlatformContext> = Arc::new(Platform { workspace_id });
     Router::new()
-        .nest("/analytics", agentic_http::router(state))
+        .nest(
+            "/analytics",
+            agentic_http::router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
+        )
         .layer(Extension(platform))
         .layer(Extension(user.clone()))
 }
 
-async fn seed_workspace(db: &DatabaseConnection, tag: &str) -> Uuid {
+pub(crate) async fn seed_workspace(db: &DatabaseConnection, tag: &str) -> Uuid {
     let id = Uuid::new_v4();
     workspaces::ActiveModel {
         id: ActiveValue::Set(id),
@@ -131,7 +137,7 @@ async fn seed_workspace(db: &DatabaseConnection, tag: &str) -> Uuid {
     id
 }
 
-async fn seed_user(db: &DatabaseConnection, email: &str) -> AuthenticatedUser {
+pub(crate) async fn seed_user(db: &DatabaseConnection, email: &str) -> AuthenticatedUser {
     let user = users::ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),
         email: ActiveValue::Set(Some(email.to_string())),

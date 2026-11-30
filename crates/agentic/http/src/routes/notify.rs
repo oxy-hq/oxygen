@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use agentic_pipeline::platform::PlatformContext;
+use agentic_ports::platform::PlatformContext;
 use axum::{
     Json,
     extract::{Extension, Path},

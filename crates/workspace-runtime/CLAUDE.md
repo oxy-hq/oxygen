@@ -35,8 +35,12 @@ which was deleted with `oxy-app` (decompose DEL, 2026-11-25).
 ```rust
 let thread_owner: Arc<dyn ThreadOwnerLookup> =
     Arc::new(OxyThreadOwnerLookup::new(db.clone()));
-let state = Arc::new(agentic_http::new_agentic_state(shutdown_token, db, thread_owner));
+let state = Arc::new(agentic_pipeline::state::new_agentic_state(shutdown_token, db, thread_owner));
 ```
+
+`oxy-server` then builds the driver ports over that same state
+(`agentic_surface::drivers_for`, i.e. `PipelineDrivers::over(&state)`) and
+hands both to `agentic_http::router(state, drivers)` and its siblings.
 
 ## Wiring per request
 

@@ -9,7 +9,7 @@ use crate::sse;
 
 // ── Request / response types ──────────────────────────────────────────────────
 
-pub use agentic_pipeline::ThinkingMode;
+pub use agentic_ports::thinking_mode::ThinkingMode;
 
 #[derive(Deserialize)]
 pub struct CreateRunRequest {

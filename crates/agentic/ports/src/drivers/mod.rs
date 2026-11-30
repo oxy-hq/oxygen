@@ -46,6 +46,11 @@ pub use analytics::{
 pub use automation::{AutomationRuns, InlineAutomation, StartAutomation};
 pub use schedules::ScheduleFire;
 
+/// The provider that answers every question "accept", for a start that asks
+/// for no human input ([`StartAnalytics::human_input`]). The core's own type,
+/// named here so a transport does not import `agentic-core` (B5).
+pub use agentic_core::human_input::AutoAcceptInputProvider;
+
 /// The four driver ports, built once by `oxy-server` from
 /// `agentic_pipeline::drivers::PipelineDrivers` and handed to every surface
 /// that starts or reads a run. Cheap to clone: four `Arc`s.

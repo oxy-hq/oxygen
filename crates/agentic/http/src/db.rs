@@ -1,9 +1,9 @@
 //! Database helpers for the agentic HTTP module.
 //!
-//! Pure re-exports from `agentic_runtime::crud` (domain-agnostic)
-//! and `agentic_pipeline` (domain-aware facades).
-
-// ── Re-exports from runtime (generic, domain-agnostic) ──────────────────────
+//! Pure re-exports from `agentic_runtime::crud` (domain-agnostic). The
+//! analytics run records (`analytics_run_extensions`) are read and written
+//! through the analytics driver port (`agentic_ports::drivers::AnalyticsRuns`)
+//! since depth agentic-4 B5, so nothing here names `agentic-pipeline`.
 
 pub use agentic_runtime::crud::{
     AirwayTableSummary, AutomationStepSummary, EventRow, LlmTokenSummary, LlmTokenSummaryByRun,
@@ -17,11 +17,4 @@ pub use agentic_runtime::crud::{
     load_task_tree_in_workspace, runs_in_workspace, transition_run, update_run_failed,
     update_run_running, update_run_suspended, update_run_terminal_from_events, upsert_suspension,
     user_facing_status,
-};
-
-// ── Re-exports from pipeline (domain-aware facades) ─────────────────────────
-
-pub use agentic_pipeline::{
-    ThreadHistoryTurn, get_analytics_extension, get_analytics_extensions, get_thread_history,
-    insert_run, update_run_done, update_run_thinking_mode,
 };

@@ -617,7 +617,7 @@ async fn new_agentic_state(
     });
 
     let state = Arc::new(
-        agentic_http::new_agentic_state(shutdown_token, db, thread_owner)
+        agentic_pipeline::state::new_agentic_state(shutdown_token, db, thread_owner)
             .with_router(router)
             .with_queued_starts(true),
     );

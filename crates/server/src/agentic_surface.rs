@@ -14,7 +14,8 @@
 //!   no route tree can be built without the drivers. An `oxy-api-*` surface
 //!   whose handlers need them hands its router in as a builder instead of a
 //!   built router (`crate::driver_seams`, B2), which the assembly calls with
-//!   them; `agentic-http` takes them as a router argument in B5.
+//!   them; `agentic-http`'s three routers take them as a required argument
+//!   (B5), so `agentic-http` does not name `agentic-pipeline`.
 //! - [`CustomTasks`] goes to the executor registration
 //!   (`drivers::recovery::build_custom_task_registry`) with the surfaces' task
 //!   seams, so no worker's registry can be built without them. A seam builds
@@ -27,18 +28,14 @@
 use std::sync::Arc;
 
 use agentic_http::AgenticState;
-use agentic_pipeline::drivers::{PipelineDeps, PipelineDrivers};
+use agentic_pipeline::drivers::PipelineDrivers;
 use agentic_ports::drivers::AgenticDrivers;
 use oxy_app_core::seams::TaskSeam;
 
 /// The driver ports over `agentic-pipeline`, on `state`'s database, runtime
 /// state and task router. Synchronous and infallible: no I/O, no spawn.
 pub fn drivers_for(state: &AgenticState) -> AgenticDrivers {
-    PipelineDrivers::agentic_drivers(PipelineDeps {
-        db: state.db.clone(),
-        runtime: state.runtime.clone(),
-        router: state.router.clone(),
-    })
+    PipelineDrivers::over(state)
 }
 
 /// The driver ports for a command with no `AgenticState` (`oxy dev test`):

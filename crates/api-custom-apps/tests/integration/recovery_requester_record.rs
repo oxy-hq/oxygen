@@ -69,6 +69,25 @@ async fn recovery_drives_a_run_that_records_its_requester_as_them() {
     );
 }
 
+/// The `/agentic-workflows` router as `user` reaches it in `platform`, over
+/// the drivers built for `state`.
+fn workflows_app(
+    state: &Arc<agentic_http::AgenticState>,
+    platform: Arc<dyn PlatformContext>,
+    user: oxy_auth::types::AuthenticatedUser,
+) -> axum::Router {
+    axum::Router::new()
+        .nest(
+            "/agentic-workflows",
+            agentic_http::automation_router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(state),
+            ),
+        )
+        .layer(axum::Extension(platform))
+        .layer(axum::Extension(user))
+}
+
 /// `/agentic-workflows` runs, the same way: a run started for a requester is
 /// seeded `Global` with who asked on its insert, nothing is registered in the
 /// process that took the request, and a latency pass on any driver runs it to
@@ -100,7 +119,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
     );
     let platform: Arc<dyn PlatformContext> = context;
     let state = Arc::new(
-        agentic_http::new_agentic_state(
+        agentic_pipeline::state::new_agentic_state(
             tokio_util::sync::CancellationToken::new(),
             db.clone(),
             Arc::new(fakes::NoThreads),
@@ -115,13 +134,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
         status: entity::users::UserStatus::Active,
         credential: None,
     };
-    let app = axum::Router::new()
-        .nest(
-            "/agentic-workflows",
-            agentic_http::automation_router(state.clone()),
-        )
-        .layer(axum::Extension(platform.clone()))
-        .layer(axum::Extension(user));
+    let app = workflows_app(&state, platform.clone(), user);
 
     let response = app
         .oneshot(

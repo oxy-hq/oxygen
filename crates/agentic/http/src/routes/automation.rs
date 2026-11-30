@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use axum::{
     Json,
-    extract::{Extension, Path},
+    extract::{Extension, Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -32,19 +32,21 @@ use serde::Deserialize;
 use serde::Serialize;
 use tokio::sync::{mpsc, watch};
 
-use agentic_pipeline::WorkflowWorkspaceContext;
-use agentic_pipeline::automation_run::{
-    AutomationRunError, StartAutomationRequest, get_automation_snapshot, list_automation_runs,
-    spawn_automation_run_drive, start_automation_run_as,
-};
-use agentic_pipeline::platform::{PlatformContext, workspace_of};
+use agentic_ports::automation_request::StartAutomationRequest;
+use agentic_ports::drivers::StartAutomation;
+use agentic_ports::platform::{PlatformContext, WorkspaceHost};
+use agentic_ports::queued_run::{AutomationAdmission, close_if_never_claimed, held_by_the_queue};
+use agentic_ports::run_metadata::stamp_started_by;
+use agentic_ports::source_types::WORKFLOW_SOURCE_TYPE;
+use agentic_runtime::automation_run::AutomationRunError;
+use agentic_runtime::crud::TaskScope;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
 use super::run_scope::ensure_run_access;
-use crate::state::AgenticState;
+use crate::state::{AgenticRoutes, AgenticState};
 
-// ── Response types (request shape comes from agentic_pipeline) ─────────────
+// ── Response types (request shape comes from agentic_ports) ────────────────
 
 #[derive(Serialize)]
 pub struct CreateAutomationRunResponse {
@@ -85,7 +87,7 @@ pub struct AutomationFilePath {
 // ── POST /agentic-workflows/runs ───────────────────────────────────────────────────
 
 pub async fn create_automation_run(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     axum::extract::RawQuery(query): axum::extract::RawQuery,
@@ -105,7 +107,7 @@ pub async fn create_automation_run(
     // elsewhere every run keeps its co-located coordinator.
     let workspace_id = platform.workspace_id();
     let queued_for = if state.queued_starts {
-        agentic_pipeline::queued_run::AutomationAdmission {
+        AutomationAdmission {
             working_copy_branch: super::run::branch_in_query(query.as_deref()),
         }
         .queueable(&*platform)
@@ -113,27 +115,32 @@ pub async fn create_automation_run(
         None
     };
     let scope = if queued_for.is_some() {
-        agentic_pipeline::TaskScope::Global
+        TaskScope::Global
     } else {
-        agentic_pipeline::TaskScope::Scoped
+        TaskScope::Scoped
     };
     let queued = queued_for.is_some();
-    let run_id =
-        match start_automation_run_as(&state.db, body, scope, workspace_id, queued_for).await {
-            Ok(id) => id,
-            Err(AutomationRunError::InvalidInput(msg)) => {
-                return (StatusCode::BAD_REQUEST, msg).into_response();
-            }
-            Err(e) => {
-                tracing::error!(%e, "create_automation_run: start failed");
-                return (StatusCode::INTERNAL_SERVER_ERROR, format!("start: {e}")).into_response();
-            }
-        };
+    let start = StartAutomation {
+        request: body,
+        scope,
+        workspace_id,
+        requester: queued_for,
+    };
+    let run_id = match drivers.automation.start_as(start).await {
+        Ok(id) => id,
+        Err(AutomationRunError::InvalidInput(msg)) => {
+            return (StatusCode::BAD_REQUEST, msg).into_response();
+        }
+        Err(e) => {
+            tracing::error!(%e, "create_automation_run: start failed");
+            return (StatusCode::INTERNAL_SERVER_ERROR, format!("start: {e}")).into_response();
+        }
+    };
 
     // Who to tell if it fails. Before the drive starts, so the run cannot
     // finish first; best-effort, because without it the failure goes to the
     // workspace's admins instead.
-    if let Err(e) = agentic_pipeline::stamp_started_by(&state.db, &run_id, user.id).await {
+    if let Err(e) = stamp_started_by(&state.db, &run_id, user.id).await {
         tracing::warn!(%e, run_id = %run_id, "create_automation_run: could not record who started it");
     }
 
@@ -145,8 +152,8 @@ pub async fn create_automation_run(
     }
 
     // Register cancel + answer channels so the run is cancellable via SSE.
-    // The cancel_rx is handed to `spawn_automation_run_drive`'s forwarder
-    // task — dropping it here would leave `state.cancel(run_id)` with
+    // The cancel_rx is handed to the drive's forwarder task
+    // (`AutomationRuns::spawn_drive`) — dropping it here would leave `state.cancel(run_id)` with
     // nothing listening, so the Stop button on the run page hangs in its
     // loading state until the run finishes on its own.
     let (answer_tx, _answer_rx) = mpsc::channel::<String>(1);
@@ -156,14 +163,11 @@ pub async fn create_automation_run(
     // Without this drive, the queued `TaskSpec::Automation` row in
     // `agentic_task_queue` would sit forever — the per-request
     // coordinator + worker is what claims it and emits events.
-    spawn_automation_run_drive(
-        state.db.clone(),
-        state.runtime.clone(),
-        run_id.clone(),
-        platform,
-        cancel_rx,
-        state.router.clone(),
-    );
+    // On the drivers' database, runtime state and task router: the ones
+    // `state` holds.
+    drivers
+        .automation
+        .spawn_drive(run_id.clone(), platform, cancel_rx);
 
     Json(CreateAutomationRunResponse { run_id }).into_response()
 }
@@ -172,14 +176,14 @@ pub async fn create_automation_run(
 
 pub async fn get_automation_run(
     Path(AutomationRunIdPath { id: run_id }): Path<AutomationRunIdPath>,
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
 ) -> Response {
     if let Err(resp) = ensure_run_access(&state, &user.id, &run_id, platform.workspace_id()).await {
         return resp;
     }
-    match get_automation_snapshot(&state.db, &run_id).await {
+    match drivers.automation.snapshot(&run_id).await {
         Ok(snapshot) => Json(snapshot).into_response(),
         Err(AutomationRunError::NotFound) => {
             (StatusCode::NOT_FOUND, "run not found").into_response()
@@ -203,12 +207,16 @@ pub struct ListRunsQuery {
 /// only unique together with the workspace. `platform.workspace_id()` is the
 /// id `start_automation_run` stamps on the run (the nil UUID in local mode).
 pub async fn list_runs_for_automation(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     axum::extract::Query(q): axum::extract::Query<ListRunsQuery>,
 ) -> Response {
     let limit = q.limit.unwrap_or(50).min(200);
-    match list_automation_runs(&state.db, platform.workspace_id(), &q.workflow_ref, limit).await {
+    match drivers
+        .automation
+        .list(platform.workspace_id(), &q.workflow_ref, limit)
+        .await
+    {
         Ok(runs) => Json(runs).into_response(),
         Err(e) => {
             tracing::error!(%e, "list_runs_for_automation failed");
@@ -264,7 +272,7 @@ pub async fn latest_run_for_thread(
             let latest = runs
                 .into_iter()
                 .rev()
-                .find(|r| r.source_type.as_deref() == Some(agentic_pipeline::WORKFLOW_SOURCE_TYPE));
+                .find(|r| r.source_type.as_deref() == Some(WORKFLOW_SOURCE_TYPE));
             match latest {
                 Some(run) => Json(serde_json::json!({
                     "run_id": run.id,
@@ -321,14 +329,11 @@ pub async fn cancel_automation_run(
         // about 5 s; writing `failed` here would close it under that driver.
         // A scoped run's coordinator lives in this process, so no channel
         // here still means case 1 or 2.
-        let mut held_elsewhere =
-            agentic_pipeline::queued_run::held_by_the_queue(&state.db, &run_id)
-                .await
-                .unwrap_or(false);
+        let mut held_elsewhere = held_by_the_queue(&state.db, &run_id).await.unwrap_or(false);
         // ...unless no driver ever took it, in which case none may ever come:
         // close it here, atomically with its queue entry.
         if held_elsewhere
-            && agentic_pipeline::queued_run::close_if_never_claimed(&state.db, &run_id)
+            && close_if_never_claimed(&state.db, &run_id)
                 .await
                 .unwrap_or_else(|e| {
                     tracing::warn!(%run_id, error = %e, "cancel: closing a never-claimed run failed");
@@ -378,8 +383,9 @@ pub async fn cancel_automation_run(
 pub async fn list_automation_files(
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
 ) -> Response {
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
-    let paths = match workspace.list_automation_files().await {
+    // The automation files are the handle's `WorkspaceHost` piece, which is
+    // exactly what automation's `WorkspaceContext` view of it forwarded to.
+    let paths = match WorkspaceHost::list_automation_files(&*platform).await {
         Ok(p) => p,
         Err(e) => {
             return (
@@ -396,7 +402,7 @@ pub async fn list_automation_files(
     for rel_path in paths {
         let rel = rel_path.to_string_lossy().to_string();
         let path_b64 = URL_SAFE_NO_PAD.encode(rel.as_bytes());
-        let description = read_automation_description(&workspace, &rel).await;
+        let description = read_automation_description(&*platform, &rel).await;
         files.push(AutomationFile {
             path: rel,
             path_b64,
@@ -411,10 +417,12 @@ pub async fn list_automation_files(
 /// uses, then parses the top-level `description`. Any read failure
 /// degrades to `None` — a malformed automation must not break the listing.
 async fn read_automation_description(
-    workspace: &Arc<dyn WorkflowWorkspaceContext>,
+    platform: &dyn PlatformContext,
     rel_path: &str,
 ) -> Option<String> {
-    let content = workspace.resolve_automation_yaml(rel_path).await.ok()?;
+    let content = WorkspaceHost::resolve_automation_yaml(platform, rel_path)
+        .await
+        .ok()?;
     yaml_description(&content)
 }
 
@@ -453,8 +461,7 @@ pub async fn get_automation_file(
         Err(_) => return (StatusCode::BAD_REQUEST, "path_b64 not utf-8").into_response(),
     };
 
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
-    match workspace.resolve_automation_yaml(&path).await {
+    match WorkspaceHost::resolve_automation_yaml(&*platform, &path).await {
         Ok(content) => Json(AutomationFileContent { path, content }).into_response(),
         // Present and unparseable. Permanent, and the caller's to fix — so
         // neither 404 (it exists) nor 503 (retrying cannot help).
@@ -469,7 +476,7 @@ pub async fn get_automation_file(
             StatusCode::SERVICE_UNAVAILABLE,
             [(
                 axum::http::header::RETRY_AFTER,
-                agentic_pipeline::executor::AIRWAY_UNAVAILABLE_RETRY_SECS.to_string(),
+                agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS.to_string(),
             )],
             format!("read file: {e}"),
         )

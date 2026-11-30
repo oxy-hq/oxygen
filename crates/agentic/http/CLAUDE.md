@@ -1,6 +1,6 @@
 # agentic-http
 
-Axum HTTP routes for the agentic pipeline. This is the **transport layer** — thin handlers that map HTTP requests to `agentic-pipeline` and `agentic-runtime` operations.
+Axum HTTP routes for the agentic pipeline. This is the **transport layer** — thin handlers that map HTTP requests to the driver ports (`agentic_ports::drivers`) and `agentic-runtime` operations. It does not depend on `agentic-pipeline` (depth agentic-4, B5): `oxy-server` builds the one implementation of the ports and hands it to the routers.
 
 ## Routes
 
@@ -18,30 +18,41 @@ Axum HTTP routes for the agentic pipeline. This is the **transport layer** — t
 
 ```
 agentic-http depends on:
-  agentic-pipeline  (facade — the ONLY domain entry point)
+  agentic-ports     (the driver ports + domain-free run vocabulary — the ONLY domain entry point)
   agentic-runtime   (CRUD/state — domain-agnostic)
   oxy-auth          (AuthenticatedUserExtractor — the only oxy-* import)
 ```
 
 **Zero `oxy::*` imports.** The host app opens its SeaORM `DatabaseConnection`
-once at startup and passes it to `new_agentic_state`. Per-request workspace
-state arrives as `Extension<Arc<agentic_pipeline::platform::OxyProjectContext>>`
-from the app's `workspace_middleware`.
+once at startup and passes it to `agentic_pipeline::state::new_agentic_state`.
+Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
+(`agentic_ports::platform`) from the app's `workspace_middleware`.
 
-**Zero direct imports of:** analytics, connector, llm, core, entity, workflow.
+**Zero direct imports of:** pipeline, analytics, automation, airway, connector, llm, core, entity.
 
 ## Rules
 
-- **Never import domain crates directly.** All domain access goes through `agentic-pipeline`.
-- **Never import `oxy::*`.** Host-project state comes via `Extension<Arc<OxyProjectContext>>`;
-  the DB connection lives on `AgenticState::db`.
-- **Never import `entity` crate.** Thread ownership queries go through `agentic-pipeline::get_thread_owner`.
-- `db.rs` is pure re-exports from runtime + pipeline — no custom logic.
+- **Never import domain crates or `agentic-pipeline`.** A start, resume, retry, drive or
+  analytics/automation/airway read goes through a driver port (`agentic_ports::drivers::AgenticDrivers`).
+- **The drivers are a required router argument**: `router(state, drivers)`,
+  `automation_router(state, drivers)`, `airway_router(state, drivers)`. A handler that needs them
+  takes `State<AgenticRoutes>` (`state.rs`), never an `Extension` and never an `Option`, so an
+  unwired router does not compile.
+- **A start is awaited in the request's future** (`AnalyticsRuns::start` spawns nothing), so a
+  dropped request drops the start and its guard fails the run; the stream on it then ends with a
+  terminal `error`. Never spawn a start. Port errors come back unchanged and map to the same
+  status and terminal event as before. `workspace-runtime`'s `analytics_start_failure_sse` pins
+  each pre-loop failure kind.
+- **Never import `oxy::*`.** Host-project state comes via `Extension<Arc<dyn PlatformContext>>`
+  (`agentic_ports::platform`); the DB connection lives on `AgenticState::db`.
+- **Never import `entity` crate.** Thread ownership queries go through `AgenticState::thread_owner` (`ThreadOwnerLookup`).
+- `db.rs` is pure re-exports from runtime — no custom logic.
 - `sse.rs` is domain-agnostic — `UiEvent`, `squash_deltas`, `is_terminal` only.
 - `state.rs` re-exports `AgenticState` (defined in `agentic_runtime::agentic_state`, so
   `oxy-app-core`'s `AppState` can hold it without depending on this crate or the facade) and
-  the facade's constructor `new_agentic_state`, both through `agentic_pipeline::state`.
-- `routes.rs` uses `PipelineBuilder` for all pipeline creation — no inline config/solver setup.
+  defines `AgenticRoutes { state, drivers }`, the routers' axum state.
+- `routes/run.rs` starts and resumes through `AnalyticsRuns` (`StartAnalytics`, `ResumeAnalytics`,
+  `StartedRun::drive`) — no inline config/solver setup.
 - **A caller-supplied `thread_id` is checked before a run starts on it** (`run_scope::ensure_thread_access`):
   404 for a missing thread or one in another workspace, 403 for another user's. The pipeline reads
   the thread's history into the run and appends the run to it, so an unchecked id is a read of

@@ -11,13 +11,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_pipeline::WorkflowWorkspaceContext;
-use agentic_pipeline::platform::{PlatformContext, workspace_of};
-use agentic_pipeline::retry::{RetryError, retry_run as pipeline_retry_run};
-use agentic_pipeline::usage::{LlmUsageReport, usage_report_for_run, usage_reports_for_runs};
+use agentic_ports::platform::PlatformContext;
+use agentic_ports::retry::RetryError;
+use agentic_ports::usage::{LlmUsageReport, usage_report_for_run, usage_reports_for_runs};
 use axum::{
     Json,
-    extract::{Extension, Path},
+    extract::{Extension, Path, State},
     http::StatusCode,
     response::{
         IntoResponse, Response,
@@ -28,7 +27,10 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::run_event_entry::RunEventEntry;
 use crate::run_event_entry::event_entry;
-use crate::{db, state::AgenticState};
+use crate::{
+    db,
+    state::{AgenticRoutes, AgenticState},
+};
 
 // ── Response types ──────────────────────────────────────────────────────────
 
@@ -742,11 +744,14 @@ pub async fn retry_run(
         workspace_id,
         id: run_id,
     }): Path<WorkspaceRunPath>,
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
 ) -> Response {
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
-    match pipeline_retry_run(&state.db, workspace_id, workspace.as_ref(), &run_id).await {
+    match drivers
+        .analytics
+        .retry(platform, workspace_id, &run_id)
+        .await
+    {
         Ok(new_run_id) => Json(RetryRunResponse { run_id: new_run_id }).into_response(),
         Err(RetryError::NotFound) => (StatusCode::NOT_FOUND, "run not found").into_response(),
         Err(RetryError::NotRetryable(m)) => (StatusCode::BAD_REQUEST, m).into_response(),

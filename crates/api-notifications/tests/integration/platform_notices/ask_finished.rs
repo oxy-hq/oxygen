@@ -246,7 +246,7 @@ fn install_observers(db: &DatabaseConnection) {
 
 /// The analytics router as `user`, a member of `workspace_id`, reaches it.
 fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: Uuid) -> Router {
-    let state = Arc::new(agentic_http::new_agentic_state(
+    let state = Arc::new(agentic_pipeline::state::new_agentic_state(
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
@@ -261,7 +261,13 @@ fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: Uuid) -> Rout
         credential: None,
     };
     Router::new()
-        .nest("/analytics", agentic_http::router(state))
+        .nest(
+            "/analytics",
+            agentic_http::router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
+        )
         .layer(Extension(platform))
         .layer(Extension(user))
 }

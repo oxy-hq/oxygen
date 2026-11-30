@@ -11,7 +11,8 @@
 use axum::http::{HeaderValue, StatusCode, header::RETRY_AFTER};
 use axum::response::{IntoResponse, Response};
 
-use agentic_pipeline::executor::{ResetCursorsError, ResetSchemaError};
+use agentic_ports::airway::AirwayRunError;
+use agentic_ports::airway::reset::{ResetCursorsError, ResetSchemaError};
 
 /// Response header naming *why* a pipeline ref was not servable here.
 ///
@@ -52,7 +53,7 @@ impl NotServable {
 /// condition, and hand-written copies across routes and another crate are that
 /// many places for one number to drift.
 fn retry_after() -> HeaderValue {
-    HeaderValue::from(agentic_pipeline::executor::AIRWAY_UNAVAILABLE_RETRY_SECS)
+    HeaderValue::from(agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS)
 }
 
 impl IntoResponse for NotServable {
@@ -70,8 +71,7 @@ impl IntoResponse for NotServable {
 /// A start's "not servable here" (`Unavailable`, `NotInRevision`) as the
 /// start route answers it; any other error is a `500`. For a caller that
 /// seeds an airway run outside the start route — the coordinator's retry.
-pub(crate) fn not_servable_response(e: agentic_pipeline::airway_run::AirwayRunError) -> Response {
-    use agentic_pipeline::airway_run::AirwayRunError;
+pub(crate) fn not_servable_response(e: AirwayRunError) -> Response {
     match e {
         AirwayRunError::Unavailable(m) => NotServable::Unavailable(m).into_response(),
         AirwayRunError::NotInRevision(m) => NotServable::NeedsRecompile(m).into_response(),
@@ -144,7 +144,7 @@ mod tests {
             assert_eq!(code_of(&response), Some(code));
             assert_eq!(
                 response.headers().get(RETRY_AFTER).unwrap(),
-                &agentic_pipeline::executor::AIRWAY_UNAVAILABLE_RETRY_SECS.to_string(),
+                &agentic_ports::airway::AIRWAY_UNAVAILABLE_RETRY_SECS.to_string(),
                 "the route and the executor must agree on when to ask again"
             );
         }
@@ -211,7 +211,6 @@ mod tests {
 
 #[cfg(test)]
 mod not_servable_response_tests {
-    use agentic_pipeline::airway_run::AirwayRunError;
     use axum::http::StatusCode;
     use axum::http::header::RETRY_AFTER;
 

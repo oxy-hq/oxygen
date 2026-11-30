@@ -8,7 +8,11 @@ edition.workspace = true
 authors.workspace = true
 
 [dependencies]
-agentic-pipeline = { workspace = true }
+# The driver ports and the domain-free run vocabulary its handlers call
+# (depth agentic-4, B5). Not agentic-pipeline: `oxy-server` builds the one
+# implementation and hands it to `router`, `automation_router` and
+# `airway_router` as a required argument.
+agentic-ports = { workspace = true }
 agentic-runtime = { workspace = true }
 async-trait = { workspace = true }
 base64 = { workspace = true }

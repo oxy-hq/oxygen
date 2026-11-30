@@ -444,7 +444,7 @@ async fn workflow_app(
     );
     let platform: Arc<dyn PlatformContext> = context;
     let state = Arc::new(
-        agentic_http::new_agentic_state(
+        agentic_pipeline::state::new_agentic_state(
             tokio_util::sync::CancellationToken::new(),
             f.db.clone(),
             Arc::new(fakes::NoThreads),
@@ -462,7 +462,10 @@ async fn workflow_app(
     let app = axum::Router::new()
         .nest(
             "/agentic-workflows",
-            agentic_http::automation_router(state.clone()),
+            agentic_http::automation_router(
+                state.clone(),
+                agentic_pipeline::drivers::PipelineDrivers::over(&state),
+            ),
         )
         .layer(axum::Extension(platform))
         .layer(axum::Extension(user));

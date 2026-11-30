@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agentic_runtime::hub_task::spawn_with_hub;
 use axum::{
     Json,
-    extract::{Extension, Path},
+    extract::{Extension, Path, State},
     http::{HeaderMap, StatusCode},
     response::{
         IntoResponse, Response,
@@ -16,14 +16,16 @@ use serde::Deserialize;
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
-use agentic_pipeline::AutoAcceptInputProvider;
-use agentic_pipeline::PipelineBuilder;
-use agentic_pipeline::platform::{PlatformContext, Requester};
+use agentic_ports::drivers::{AutoAcceptInputProvider, DriveArgs, ResumeAnalytics, StartAnalytics};
+use agentic_ports::errors::PipelineError;
+use agentic_ports::platform::{PlatformContext, Requester};
+use agentic_ports::queued_answer::{QueuedAnswer, close_if_undriven, queue_answer};
+use agentic_ports::queued_run::{ChatAdmission, ChatStart, QueueChatError, started_on_the_queue};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::{
     db, sse,
-    state::{AgenticState, RunStatus},
+    state::{AgenticRoutes, AgenticState, RunStatus},
 };
 
 use super::run_scope::{ensure_thread_access, run_in_workspace};
@@ -119,7 +121,7 @@ fn classify_pipeline_error_message(raw: &str) -> String {
 /// compiled yet, or the compile boundary did not answer — and `400` for
 /// everything else. A `400` tells a client the request was wrong; for a
 /// pod that could not read its inputs, it was not.
-fn start_failure_status(error: &agentic_pipeline::PipelineError) -> StatusCode {
+fn start_failure_status(error: &PipelineError) -> StatusCode {
     if error.is_retryable() {
         StatusCode::SERVICE_UNAVAILABLE
     } else {
@@ -145,17 +147,17 @@ fn pipeline_error_response(
 
 /// `POST /runs`: a chat. Never a Builder run (see [`builder_removed`]).
 pub async fn create_run(
-    state: Extension<Arc<AgenticState>>,
+    routes: State<AgenticRoutes>,
     platform: Extension<Arc<dyn PlatformContext>>,
     query: axum::extract::RawQuery,
     user: AuthenticatedUserExtractor,
     body: Json<CreateRunRequest>,
 ) -> Response {
-    create_run_on(state, platform, query, user, body).await
+    create_run_on(routes, platform, query, user, body).await
 }
 
 async fn create_run_on(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     axum::extract::RawQuery(query): axum::extract::RawQuery,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -174,8 +176,6 @@ async fn create_run_on(
     if let Some(refusal) = refuse_builder_start(&body) {
         return refusal;
     }
-
-    let db = state.db.clone();
 
     let mut thread_id_uuid = body
         .thread_id
@@ -218,9 +218,9 @@ async fn create_run_on(
     // A plain chat is started on the queue: seeded here, driven by whichever
     // driver claims it, so this replica may go away without taking the run
     // with it. Which starts qualify, and why the rest stay here:
-    // `agentic_pipeline::queued_run::ChatAdmission`. Only where the host queues
+    // `agentic_ports::queued_run::ChatAdmission`. Only where the host queues
     // starts (`AgenticState::queued_starts`); elsewhere every chat is driven here.
-    let admission = agentic_pipeline::queued_run::ChatAdmission {
+    let admission = ChatAdmission {
         auto_accept: body.auto_accept,
         working_copy_branch: branch_in_query(query.as_deref()),
     };
@@ -230,7 +230,7 @@ async fn create_run_on(
         None
     };
     if let Some(requester) = queued_for {
-        let chat = agentic_pipeline::queued_run::ChatStart {
+        let chat = ChatStart {
             workspace_id: platform.workspace_id(),
             agent_id: body.agent_id.clone(),
             question: question.clone(),
@@ -238,18 +238,21 @@ async fn create_run_on(
             thinking_mode: body.thinking_mode,
             recorded_runtime: None,
         };
-        return match agentic_pipeline::queued_run::queue_chat(&db, &platform, chat, requester).await
+        return match drivers
+            .analytics
+            .queue_chat(&platform, chat, requester)
+            .await
         {
             Ok(run_id) => Json(CreateRunResponse {
                 run_id,
                 thread_id: thread_id_uuid.map(|u| u.to_string()),
             })
             .into_response(),
-            Err(agentic_pipeline::queued_run::QueueChatError::Agent(e)) => {
+            Err(QueueChatError::Agent(e)) => {
                 tracing::error!(agent_id = %body.agent_id, error = %e, "create_run: the agent cannot start");
                 pipeline_error_response(start_failure_status(&e), &e, None)
             }
-            Err(agentic_pipeline::queued_run::QueueChatError::Seed(e)) => {
+            Err(QueueChatError::Seed(e)) => {
                 tracing::error!(error = %e, "create_run: could not queue the chat");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -260,28 +263,32 @@ async fn create_run_on(
         };
     }
 
-    let mut builder = PipelineBuilder::new(platform.clone())
-        .workspace_id(platform.workspace_id())
-        .question(&question)
-        .thinking_mode(body.thinking_mode);
+    let mut start = StartAnalytics::new(platform.clone(), &body.agent_id, &question);
+    start.workspace_id = platform.workspace_id();
+    start.thinking_mode = body.thinking_mode;
     // Who asked, on the run's own insert: whatever drives this run later
     // without this request (recovery after a restart, a queued start's driver)
     // builds the requester's context from it instead of running the root on
     // its own subject-less one.
     if let Some(requester) = platform.requester() {
-        builder = builder.run_metadata(Requester::KEY, requester.to_metadata());
+        start
+            .run_metadata
+            .insert(Requester::KEY.to_string(), requester.to_metadata());
     }
-
-    if let Some(tid) = thread_id_uuid {
-        builder = builder.thread(tid);
-    }
+    start.thread_id = thread_id_uuid;
 
     // The caller asked for no HITL: every question is accepted.
     if body.auto_accept {
-        builder = builder.human_input(Arc::new(AutoAcceptInputProvider));
+        start.human_input = Some(Arc::new(AutoAcceptInputProvider));
     }
 
-    let started = match builder.analytics(&body.agent_id).start(&db).await {
+    // Awaited here, in this request's future, never spawned
+    // (`AnalyticsRuns::start`): a request that is dropped mid-start drops the
+    // start with it, and the start's guard marks the run it inserted failed,
+    // so a stream on that run ends with a terminal `error`. A start that
+    // fails has already marked its run failed; its error is the port's,
+    // unchanged.
+    let started = match drivers.analytics.start(start).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!(
@@ -299,26 +306,20 @@ async fn create_run_on(
         }
     };
 
-    let run_id = started.run_id.clone();
+    let run_id = started.run_id().to_string();
 
     let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
     let (cancel_tx, cancel_rx) = watch::channel(false);
     state.register(&run_id, answer_tx, cancel_tx);
 
-    let runtime_state = state.runtime.clone();
-    let router = state.router.clone();
-    spawn_with_hub(async move {
-        agentic_pipeline::drive_with_coordinator(
-            started,
-            db,
-            runtime_state,
-            answer_rx,
-            cancel_rx,
-            platform,
-            router,
-        )
-        .await;
-    });
+    // `drive_with_coordinator` on the drivers' database, runtime state and
+    // task router: the ones `state` holds (`oxy-server` builds both from one
+    // `AgenticState`).
+    spawn_with_hub(started.drive(DriveArgs {
+        answer_rx,
+        cancel_rx,
+        platform,
+    }));
 
     Json(CreateRunResponse {
         run_id,
@@ -781,16 +782,16 @@ pub async fn stream_events(
 /// [`builder_removed`]).
 pub async fn answer_run(
     path: Path<RunIdPath>,
-    state: Extension<Arc<AgenticState>>,
+    routes: State<AgenticRoutes>,
     platform: Extension<Arc<dyn PlatformContext>>,
     body: Json<AnswerRequest>,
 ) -> Response {
-    answer_run_on(path, state, platform, body).await
+    answer_run_on(path, routes, platform, body).await
 }
 
 async fn answer_run_on(
     Path(RunIdPath { id: run_id }): Path<RunIdPath>,
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     Json(body): Json<AnswerRequest>,
 ) -> Response {
@@ -828,17 +829,15 @@ async fn answer_run_on(
     // A chat that records its requester is continued through the queue: its
     // driver, wherever it was, is gone or parked it, and a driver on any pod
     // resumes it from its checkpoint as the requester
-    // (`agentic_pipeline::queued_answer`). Anything else — a preview's, a chat
+    // (`agentic_ports::queued_answer`). Anything else — a preview's, a chat
     // from before the record — is rebuilt and driven here, as before.
     //
     // Only for a run already on the queue, or where the host queues starts
     // (`AgenticState::queued_starts`). On a host that does not, a chat driven in
     // a request's process that lost its channel (its pod restarted) is resumed
     // here: no driver there would claim a queued answer.
-    let queue_answers = state.queued_starts
-        || agentic_pipeline::queued_run::started_on_the_queue(&db, &run_id)
-            .await
-            .unwrap_or(false);
+    let queue_answers =
+        state.queued_starts || started_on_the_queue(&db, &run_id).await.unwrap_or(false);
     if queue_answers && let Some(resp) = answer_through_the_queue(&db, &scoped, &body.answer).await
     {
         return resp;
@@ -923,18 +922,6 @@ async fn answer_run_on(
         .map(|s| s.to_string())
         .unwrap_or_default();
 
-    // Rebuild the pipeline and drive it. `existing_run_id` skips the
-    // DB insert (this is a resume), so workspace_id here is informational
-    // only — but set it for consistency in case a future drive path adds
-    // a fresh insert.
-    let mut builder = PipelineBuilder::new(platform.clone())
-        .workspace_id(platform.workspace_id())
-        .question(&run.question);
-
-    if let Some(tid) = run.thread_id {
-        builder = builder.thread(tid);
-    }
-
     // Persist an input_resolved event so the SSE stream (and page reloads)
     // can see that the suspension was resolved. The trace_id matches the
     // corresponding awaiting_input event for frontend correlation.
@@ -957,20 +944,28 @@ async fn answer_run_on(
         }
     }
 
-    let started = match builder
-        .resume(
-            &db,
-            &run_id,
-            source_type,
-            &agent_id,
+    // Rebuild the pipeline and drive it. A resume inserts nothing, so
+    // `workspace_id` is informational only — but set it for consistency in
+    // case a future drive path adds a fresh insert. Awaited here, in this
+    // request's future, as a start is.
+    let resumed = drivers
+        .analytics
+        .resume(ResumeAnalytics {
+            platform: platform.clone(),
+            workspace_id: platform.workspace_id(),
+            question: run.question.clone(),
+            thread_id: run.thread_id,
+            run_id: run_id.clone(),
+            source_type: source_type.to_string(),
+            agent_id,
             resume_data,
-            body.answer,
-        )
-        .await
-    {
+            answer: body.answer,
+        })
+        .await;
+    let started = match resumed {
         Ok(s) => s,
         Err(e) => {
-            // `builder.resume()` already transitioned the run row to
+            // The port's resume already transitioned the run row to
             // `failed` via the pipeline chokepoint, so any SSE stream still
             // open on this suspended run will synthesize a terminal `error`
             // event and stop hanging. Return the real cause to the caller.
@@ -983,20 +978,11 @@ async fn answer_run_on(
     let (cancel_tx, cancel_rx) = watch::channel(false);
     state.register(&run_id, answer_tx, cancel_tx);
 
-    let runtime_state = state.runtime.clone();
-    let router = state.router.clone();
-    spawn_with_hub(async move {
-        agentic_pipeline::drive_with_coordinator(
-            started,
-            db,
-            runtime_state,
-            answer_rx,
-            cancel_rx,
-            platform,
-            router,
-        )
-        .await;
-    });
+    spawn_with_hub(started.drive(DriveArgs {
+        answer_rx,
+        cancel_rx,
+        platform,
+    }));
 
     Json(serde_json::json!({ "ok": true, "resumed": true })).into_response()
 }
@@ -1037,12 +1023,10 @@ async fn answer_through_the_queue(
     run: &agentic_runtime::entity::run::Model,
     answer: &str,
 ) -> Option<Response> {
-    use agentic_pipeline::queued_answer::{QueuedAnswer, queue_answer};
-
     let run_id = run.id.as_str();
     let queued_kind = run.source_type.as_deref() == Some("analytics")
         && run.parent_run_id.is_none()
-        && !agentic_pipeline::platform::preview_stamp::is_stamped(run.metadata.as_ref())
+        && !agentic_runtime::crud::is_preview_stamped(run.metadata.as_ref())
         && matches!(Requester::recorded(run.metadata.as_ref()), Ok(Some(_)));
     if !queued_kind {
         return None;
@@ -1067,11 +1051,7 @@ async fn answer_through_the_queue(
 }
 
 /// The response to an answer [`answer_through_the_queue`] settled.
-fn answer_response(
-    run_id: &str,
-    result: Result<agentic_pipeline::queued_answer::QueuedAnswer, sea_orm::DbErr>,
-) -> Response {
-    use agentic_pipeline::queued_answer::QueuedAnswer;
+fn answer_response(run_id: &str, result: Result<QueuedAnswer, sea_orm::DbErr>) -> Response {
     match result {
         Ok(QueuedAnswer::Queued) => {
             Json(serde_json::json!({ "ok": true, "resumed": true })).into_response()
@@ -1122,13 +1102,7 @@ pub async fn cancel_run(
     // ended. What is left is a run nobody will ever close (its driver died,
     // or it is parked on a person), and failing it is what keeps it from
     // reading `running` for ever.
-    match agentic_pipeline::queued_answer::close_if_undriven(
-        &state.db,
-        &run_id,
-        "cancelled by user",
-    )
-    .await
-    {
+    match close_if_undriven(&state.db, &run_id, "cancelled by user").await {
         Ok(true) => {
             state.statuses.insert(
                 run_id.clone(),
@@ -1150,16 +1124,19 @@ pub struct UpdateThinkingModeRequest {
 
 pub async fn update_thinking_mode(
     Path(RunIdPath { id: run_id }): Path<RunIdPath>,
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     Json(body): Json<UpdateThinkingModeRequest>,
 ) -> Response {
     if let Err(resp) = run_in_workspace(&state.db, &run_id, platform.workspace_id()).await {
         return resp;
     }
-    let db = state.db.clone();
     let thinking_mode = body.thinking_mode.unwrap_or(ThinkingMode::Auto);
-    match db::update_run_thinking_mode(&db, &run_id, thinking_mode.to_db()).await {
+    match drivers
+        .analytics
+        .update_run_thinking_mode(&run_id, thinking_mode.to_db())
+        .await
+    {
         Ok(_) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("db error: {e}")).into_response(),
     }

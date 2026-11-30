@@ -43,7 +43,7 @@ use std::sync::Arc;
 
 use axum::{
     Json,
-    extract::{Extension, Path},
+    extract::{Extension, Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -51,15 +51,15 @@ use serde::Deserialize;
 use serde::Serialize;
 use tokio::sync::{mpsc, watch};
 
-use agentic_pipeline::WorkflowWorkspaceContext;
-use agentic_pipeline::airway_request::submit_airway_run;
-use agentic_pipeline::airway_run::{AirwayRunError, StartAirwayRequest, list_airway_runs};
-use agentic_pipeline::backfill::{
-    ChunkGranularity, create_backfill_range, enumerate_chunks, list_backfill_ranges,
-    load_range_coverage,
+use agentic_ports::airway::AirwayRunError;
+use agentic_ports::airway::backfill::{
+    BackfillRangeTask, ChunkGranularity, enqueue_backfill_range, enumerate_chunks,
 };
-use agentic_pipeline::backfill_task::{BackfillRangeTask, enqueue_backfill_range};
-use agentic_pipeline::platform::{PlatformContext, workspace_of};
+use agentic_ports::airway::reset::{CursorRefusal, CursorScope, ResetCursorsError};
+use agentic_ports::drivers::{AgenticDrivers, CreateBackfillRange};
+use agentic_ports::platform::PlatformContext;
+use agentic_ports::run_metadata::stamp_started_by;
+use agentic_runtime::airway_request::StartAirwayRequest;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
@@ -67,7 +67,7 @@ use super::airway_not_servable::{
     NotServable, reset_cursors_error_response, reset_schema_error_response,
 };
 use super::run_scope::ensure_run_access;
-use crate::state::AgenticState;
+use crate::state::{AgenticRoutes, AgenticState};
 
 #[derive(Serialize)]
 pub struct CreateAirwayRunResponse {
@@ -95,12 +95,16 @@ pub struct ListRunsQuery {
 /// id `start_and_drive` stamps on the run, so the filter matches it in every
 /// serve mode (the nil UUID in local mode included).
 pub async fn list_runs_for_pipeline(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     axum::extract::Query(q): axum::extract::Query<ListRunsQuery>,
 ) -> Response {
     let limit = q.limit.unwrap_or(50).min(200);
-    match list_airway_runs(&state.db, platform.workspace_id(), &q.pipeline_ref, limit).await {
+    match drivers
+        .airway
+        .list_runs(platform.workspace_id(), &q.pipeline_ref, limit)
+        .await
+    {
         Ok(runs) => Json(runs).into_response(),
         Err(e) => {
             tracing::error!(%e, "list_runs_for_pipeline failed");
@@ -112,7 +116,7 @@ pub async fn list_runs_for_pipeline(
 // ── POST /agentic-airway/runs ──────────────────────────────────────────────
 
 pub async fn create_airway_run(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(body): Json<StartAirwayRequest>,
@@ -135,7 +139,7 @@ pub async fn create_airway_run(
         }
     }
 
-    start_and_drive(state, platform, body, user.id).await
+    start_and_drive(&state, &drivers, platform, body, user.id).await
 }
 
 /// Shared tail for the airway start handlers: seed the run, map
@@ -169,26 +173,23 @@ pub async fn create_airway_run(
 /// behind it, whose own spawn was its worker. It was deleted on 2026-11-21;
 /// `oxyc airway run` is a client of this route, so every run is queued.
 async fn start_and_drive(
-    state: Arc<AgenticState>,
+    state: &AgenticState,
+    drivers: &AgenticDrivers,
     platform: Arc<dyn PlatformContext>,
     request: StartAirwayRequest,
     started_by: uuid::Uuid,
 ) -> Response {
-    // `start_airway_run` only needs the workspace surface, which
-    // `workspace_of` views the handle as (its three workspace pieces). `workspace_id`
-    // routes the row back to its workspace, which is what lets an
-    // out-of-process driver rebuild the right `PlatformContext` for the run;
-    // with the direct-drive gone it is the only thing that does.
-    //
-    // Read before the move rather than cloning the Arc: the clone was only
-    // there because `spawn_airway_run_drive` consumed `platform`.
+    // `start_airway_run` only needs the workspace surface of the handle (its
+    // three workspace pieces). `workspace_id` routes the row back to its
+    // workspace, which is what lets an out-of-process driver rebuild the right
+    // `PlatformContext` for the run; with the direct-drive gone it is the only
+    // thing that does.
     let workspace_id = platform.workspace_id();
-    let workspace: Arc<dyn WorkflowWorkspaceContext> = workspace_of(&platform);
-    // `submit_airway_run` is `start_airway_run` at `TaskScope::Global`, plus
-    // the one thing only an interactive submit does: ask for a compile when the
-    // promoted revision does not serve the ref.
-    let run_id = match submit_airway_run(&state.db, workspace.as_ref(), request, workspace_id).await
-    {
+    // `AirwayRuns::submit` is `submit_airway_run`: `start_airway_run` at
+    // `TaskScope::Global`, plus the one thing only an interactive submit does:
+    // ask for a compile when the promoted revision does not serve the ref. Its
+    // error is the port's, unchanged, so each maps to the status it did.
+    let run_id = match drivers.airway.submit(platform, request, workspace_id).await {
         Ok(id) => id,
         Err(AirwayRunError::InvalidInput(msg)) | Err(AirwayRunError::Io(msg)) => {
             return (StatusCode::BAD_REQUEST, msg).into_response();
@@ -232,7 +233,7 @@ async fn start_and_drive(
     };
 
     // Who to tell if it fails; best-effort, as for an automation.
-    if let Err(e) = agentic_pipeline::stamp_started_by(&state.db, &run_id, started_by).await {
+    if let Err(e) = stamp_started_by(&state.db, &run_id, started_by).await {
         tracing::warn!(%e, run_id = %run_id, "airway run: could not record who started it");
     }
 
@@ -287,7 +288,7 @@ pub struct BackfillAirwayRequest {
 /// freezes its cursor, toast and sp_api advance one in a run-scoped store so
 /// the backfill can resume. Other source kinds are rejected by the executor.
 pub async fn backfill_airway(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(body): Json<BackfillAirwayRequest>,
@@ -313,7 +314,7 @@ pub async fn backfill_airway(
         backfill_to: Some(body.to.to_rfc3339()),
     };
 
-    start_and_drive(state, platform, request, user.id).await
+    start_and_drive(&state, &drivers, platform, request, user.id).await
 }
 
 // ── POST /agentic-airway/chunked-backfill ──────────────────────────────────
@@ -373,7 +374,7 @@ pub struct ChunkedBackfillResponse {
 /// `FleetOk`: the range is recorded here and driven by the worker fleet from a
 /// queued task, so nothing outlives this request in this process.
 pub async fn chunked_backfill(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(body): Json<ChunkedBackfillRequest>,
@@ -412,19 +413,17 @@ pub async fn chunked_backfill(
     // a re-drive (a reclaimed task, or a Resume) continue from the not-`done`
     // chunks. Variables are None — the HTTP path renders the spec from
     // persisted config, like the single-window backfill.
-    let range_id = match create_backfill_range(
-        &state.db,
+    let range = CreateBackfillRange {
         workspace_id,
-        &body.pipeline_ref,
-        body.from,
-        body.to,
+        pipeline_ref: body.pipeline_ref.clone(),
+        from: body.from,
+        to: body.to,
         granularity,
-        concurrency as i32,
-        Some(user.id),
-        &body.resources,
-    )
-    .await
-    {
+        concurrency: concurrency as i32,
+        created_by: Some(user.id),
+        resources: body.resources.clone(),
+    };
+    let range_id = match drivers.airway.create_backfill_range(range).await {
         Ok(id) => id,
         Err(e) => {
             tracing::error!(%e, "chunked backfill: create range failed");
@@ -433,7 +432,8 @@ pub async fn chunked_backfill(
     };
 
     // The worker fleet drives it: a queued task, so the drive survives this
-    // pod and runs where workers do (`agentic_pipeline::backfill_task`).
+    // pod and runs where workers do (`agentic_pipeline::backfill_task` runs
+    // what `agentic_ports::airway::backfill::enqueue_backfill_range` queues).
     let task = BackfillRangeTask {
         range_id,
         resume: false,
@@ -464,7 +464,7 @@ pub struct ResumeBackfillRequest {
 /// progress is read via `GET /coverage?range_id=…`. `FleetOk` for the same
 /// reason.
 pub async fn airway_resume(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Json(body): Json<ResumeBackfillRequest>,
@@ -472,7 +472,11 @@ pub async fn airway_resume(
     let range_id = body.range_id;
     // Count the missing chunks up front (for the response) — the same not-`done`
     // set the detached resume will drive. Workspace-scoped read.
-    let missing = match load_range_coverage(&state.db, platform.workspace_id(), range_id).await {
+    let missing = match drivers
+        .airway
+        .range_coverage(platform.workspace_id(), range_id)
+        .await
+    {
         Ok(report) => report.summary.missing,
         Err(e) => {
             tracing::error!(%e, "airway resume: coverage read failed");
@@ -507,12 +511,16 @@ pub struct BackfillRangesQuery {
 /// List a pipeline's backfill ranges (newest first) with each range's chunk
 /// tally — the source for the ranges gantt. Read-only, workspace-scoped.
 pub async fn airway_backfill_ranges(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     axum::extract::Query(q): axum::extract::Query<BackfillRangesQuery>,
 ) -> Response {
-    match list_backfill_ranges(&state.db, platform.workspace_id(), &q.pipeline_ref).await {
+    match drivers
+        .airway
+        .list_backfill_ranges(platform.workspace_id(), &q.pipeline_ref)
+        .await
+    {
         Ok(ranges) => Json(ranges).into_response(),
         Err(e) => {
             tracing::error!(%e, "airway backfill ranges failed");
@@ -532,12 +540,16 @@ pub struct CoverageQuery {
 /// (done/total, loaded envelope, missing count). Read-only, workspace-scoped —
 /// drives the UI's per-range coverage grid.
 pub async fn airway_coverage(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     axum::extract::Query(q): axum::extract::Query<CoverageQuery>,
 ) -> Response {
-    match load_range_coverage(&state.db, platform.workspace_id(), q.range_id).await {
+    match drivers
+        .airway
+        .range_coverage(platform.workspace_id(), q.range_id)
+        .await
+    {
         Ok(report) => Json(report).into_response(),
         Err(e) => {
             tracing::error!(%e, "airway coverage failed");
@@ -550,7 +562,7 @@ pub async fn airway_coverage(
 
 pub async fn cancel_airway_run(
     Path(AirwayRunIdPath { id: run_id }): Path<AirwayRunIdPath>,
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { state, drivers }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
 ) -> Response {
@@ -646,7 +658,7 @@ pub async fn cancel_airway_run(
         // polled, so on a replica that isn't driving, the worker may still be
         // mid-fold — releasing there would admit a second run alongside one
         // still writing. That case is left to the worker's own release.
-        agentic_pipeline::airway_run::release_airway_lease_if_unclaimed(&state.db, &run_id).await;
+        drivers.airway.release_if_unclaimed(&run_id).await;
         // Wake any local SSE subscriber to re-read immediately rather than
         // wait out its poll interval.
         state.notify(&run_id);
@@ -691,16 +703,19 @@ pub struct ResetSchemaResponse {
 }
 
 pub async fn reset_airway_schema(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Json(req): Json<ResetSchemaRequest>,
 ) -> Response {
-    // Reset only needs the platform (workspace + secret resolution) and the db;
-    // `bare` single-sources the builder/automation knobs as `None`.
-    let executor =
-        agentic_pipeline::executor::PipelineTaskExecutor::bare(platform, state.db.clone());
-    match executor.reset_airway_schema(&req.pipeline_ref).await {
+    // Reset only needs the platform (workspace + secret resolution) and the
+    // db: the port runs it on a `bare` executor, which single-sources the
+    // builder/automation knobs as `None`.
+    match drivers
+        .airway
+        .reset_schema(platform, &req.pipeline_ref)
+        .await
+    {
         Ok(dropped_tables) => Json(ResetSchemaResponse { dropped_tables }).into_response(),
         Err(e) => {
             let error = e.to_string();
@@ -751,14 +766,16 @@ pub struct ResourceCursorsResponse {
 }
 
 pub async fn airway_resource_cursors(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     axum::extract::Query(q): axum::extract::Query<ResourceCursorsQuery>,
 ) -> Response {
-    let executor =
-        agentic_pipeline::executor::PipelineTaskExecutor::bare(platform, state.db.clone());
-    match executor.airway_resource_cursors(&q.pipeline_ref).await {
+    match drivers
+        .airway
+        .resource_cursors(platform, &q.pipeline_ref)
+        .await
+    {
         Ok(resources) => Json(ResourceCursorsResponse { resources }).into_response(),
         Err(e) => {
             let error = e.to_string();
@@ -845,12 +862,15 @@ pub struct RefusalReason {
     pub reason: String,
 }
 
-impl From<&agentic_pipeline::executor::CursorResetRefusal> for RefusalReason {
-    fn from(r: &agentic_pipeline::executor::CursorResetRefusal) -> Self {
+/// The port carries each refusal as the domain rendered it
+/// (`CursorResetRefusal`'s `kind`, `table` and `Display`), so this is the same
+/// reason it was when it read the domain type.
+impl From<&CursorRefusal> for RefusalReason {
+    fn from(r: &CursorRefusal) -> Self {
         Self {
-            kind: r.kind(),
-            table: r.table().to_string(),
-            reason: r.to_string(),
+            kind: r.kind,
+            table: r.table.clone(),
+            reason: r.reason.clone(),
         }
     }
 }
@@ -871,23 +891,20 @@ pub struct ResetCursorsPipelineRunning {
 }
 
 pub async fn reset_airway_cursors(
-    Extension(state): Extension<Arc<AgenticState>>,
+    State(AgenticRoutes { drivers, .. }): State<AgenticRoutes>,
     Extension(platform): Extension<Arc<dyn PlatformContext>>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Json(req): Json<ResetCursorsRequest>,
 ) -> Response {
-    use agentic_pipeline::executor::{CursorScope, ResetCursorsError};
-
     let scope = if req.resources.is_empty() {
         CursorScope::AllResources
     } else {
         CursorScope::Resources(req.resources.clone())
     };
 
-    let executor =
-        agentic_pipeline::executor::PipelineTaskExecutor::bare(platform, state.db.clone());
-    match executor
-        .reset_airway_cursors(&req.pipeline_ref, &scope, req.force)
+    match drivers
+        .airway
+        .reset_cursors(platform, &req.pipeline_ref, &scope, req.force)
         .await
     {
         Ok(cleared) => Json(ResetCursorsResponse {
@@ -916,7 +933,10 @@ pub async fn reset_airway_cursors(
             )
                 .into_response()
         }
-        Err(ref e @ ResetCursorsError::PipelineRunning { ref run_id }) => {
+        // `message` is pipeline's own rendering of the holder, which the
+        // mirror carries as is: what this answered when it read the domain
+        // error's `Display`.
+        Err(ResetCursorsError::PipelineRunning { run_id, message }) => {
             tracing::info!(
                 pipeline_ref = %req.pipeline_ref,
                 held_by = %run_id,
@@ -927,8 +947,8 @@ pub async fn reset_airway_cursors(
                 StatusCode::CONFLICT,
                 Json(ResetCursorsPipelineRunning {
                     error: "pipeline_running",
-                    run_id: run_id.clone(),
-                    message: e.to_string(),
+                    run_id,
+                    message,
                 }),
             )
                 .into_response()

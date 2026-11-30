@@ -81,6 +81,7 @@ mod airhouse_provisioner;
 mod airway_compile_boundary;
 mod airway_fleet_control;
 mod analytics_run_thread_access;
+mod analytics_start_failure_sse;
 mod audit_append_only;
 mod authz_loader_differential;
 mod compile_first;
