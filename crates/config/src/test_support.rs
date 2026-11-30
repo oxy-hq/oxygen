@@ -14,4 +14,8 @@ impl SecretResolver for EnvSecrets {
     async fn resolve_secret(&self, secret_name: &str) -> Result<Option<String>, OxyError> {
         Ok(std::env::var(secret_name).ok())
     }
+
+    fn withholds(&self, _secret_name: &str) -> bool {
+        false
+    }
 }

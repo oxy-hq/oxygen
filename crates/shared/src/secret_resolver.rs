@@ -19,6 +19,13 @@ pub trait SecretResolver: Send + Sync {
     /// The secret's value, or `None` when no such secret is reachable.
     async fn resolve_secret(&self, secret_name: &str) -> Result<Option<String>, OxyError>;
 
+    /// Whether `secret_name` is withheld from this context: it neither
+    /// resolves nor falls back to the environment. A read gate, so it is on
+    /// this trait (depth G4a2): a caller with its own environment fallback asks
+    /// it before falling back. Required, so no store answers `false` by
+    /// accident.
+    fn withholds(&self, secret_name: &str) -> bool;
+
     /// Resolve a config value from either a direct value or a secret reference.
     ///
     /// This is a common pattern used throughout the codebase for config fields that
@@ -72,7 +79,7 @@ pub trait SecretResolver: Send + Sync {
     }
 }
 
-/// Writes a workspace secret, and says which names a context may not touch.
+/// Writes a workspace secret.
 ///
 /// Separate from [`SecretResolver`] on purpose (depth G4a): a workspace source
 /// hands out only the read side, so the few call sites that write a secret (a
@@ -82,18 +89,13 @@ pub trait SecretResolver: Send + Sync {
 #[async_trait]
 pub trait SecretWriter: Send + Sync {
     /// Create or replace `secret_name`, recorded as written by `updated_by`.
-    /// Refused for a withheld name.
+    /// Refused for a name [`SecretResolver::withholds`] reports.
     async fn upsert_secret(
         &self,
         secret_name: &str,
         secret_value: &str,
         updated_by: uuid::Uuid,
     ) -> Result<(), OxyError>;
-
-    /// Whether `secret_name` is withheld from this context: it neither
-    /// resolves nor can be written. A caller with its own environment fallback
-    /// asks this before falling back.
-    fn withholds(&self, secret_name: &str) -> bool;
 }
 
 #[cfg(test)]
@@ -107,6 +109,10 @@ mod tests {
     impl SecretResolver for One {
         async fn resolve_secret(&self, name: &str) -> Result<Option<String>, OxyError> {
             Ok((name == "HAVE").then(|| "value".to_string()))
+        }
+
+        fn withholds(&self, _: &str) -> bool {
+            false
         }
     }
 

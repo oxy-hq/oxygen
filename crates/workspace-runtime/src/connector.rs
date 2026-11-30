@@ -165,8 +165,10 @@ where
 /// The process-environment fallback for a secret the store did not answer —
 /// never for a name the manager withholds (`SecretsManager::withholding`, the
 /// workspace-preview platform), which would otherwise come back through here.
+///
+/// Takes the read port: asking what is withheld is a read (depth G4a2).
 pub fn env_fallback(
-    secrets: &oxy::adapters::secrets::SecretsManager,
+    secrets: &dyn oxy_shared::secret_resolver::SecretResolver,
     name: &str,
 ) -> Option<String> {
     if secrets.withholds(name) {

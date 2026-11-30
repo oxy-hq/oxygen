@@ -23,8 +23,9 @@
 //! there, exactly as the `WorkingCopy`/`ReadOnly` typestate does today.
 //!
 //! **Writing a secret is not on the source.** A source hands out a
-//! [`SecretResolver`]; the few call sites that write (or ask what a context
-//! withholds) take [`WorkspaceSecretWrites`] explicitly.
+//! [`SecretResolver`]; the few call sites that write take
+//! [`WorkspaceSecretWrites`] explicitly. Asking what a context withholds is a
+//! read ([`SecretResolver::withholds`]), so it stays on the source.
 //!
 //! [`WorkspaceOpener`] builds a source where a surface has none yet (the
 //! workspace middleware, the background drivers); it is a required field of
@@ -286,7 +287,7 @@ pub trait WorkingCopySource: WorkspaceSource {
 }
 
 /// The write side of a workspace's secrets, for the call sites that write
-/// one or ask what this context withholds. Not part of [`WorkspaceSource`].
+/// one. Not part of [`WorkspaceSource`].
 pub trait WorkspaceSecretWrites: Send + Sync {
     fn secret_writer(&self) -> &dyn SecretWriter;
 }
