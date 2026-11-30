@@ -9,7 +9,7 @@
 
 use std::time::Duration;
 
-use oxy::config::health_check::{HealthCheckConfig, SmokeTestConfig, resolve_smoke_interval};
+use oxy_config::health_check::{HealthCheckConfig, SmokeTestConfig, resolve_smoke_interval};
 
 use crate::ports::CompiledConfigReader;
 
@@ -181,7 +181,7 @@ pub fn smoke_interval(cfg: &SmokeTestConfig) -> Duration {
 mod tests {
     use super::*;
     use chrono::TimeZone;
-    use oxy::config::health_check::SemanticProbeConfig;
+    use oxy_config::health_check::SemanticProbeConfig;
 
     fn utc(s: &str) -> chrono::DateTime<chrono::Utc> {
         chrono::DateTime::parse_from_rfc3339(s)

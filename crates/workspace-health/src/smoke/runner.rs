@@ -6,7 +6,7 @@
 //! which only `oxy-app` can compose.
 
 use async_trait::async_trait;
-use oxy::config::health_check::SmokeTestConfig;
+use oxy_config::health_check::SmokeTestConfig;
 
 use super::SmokeVerdict;
 use super::config::{resolve_compiled_config, smoke_config_from_value};

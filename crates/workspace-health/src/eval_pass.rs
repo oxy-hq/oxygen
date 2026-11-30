@@ -23,7 +23,7 @@ use crate::smoke::config::smoke_due;
 use crate::smoke::{
     SmokeProbeStatus, SmokeRunner, SmokeVerdict, probe_statuses, resolve_smoke_settings,
 };
-use oxy::config::health_check::SmokeTestConfig;
+use oxy_config::health_check::SmokeTestConfig;
 use oxy_slack_client::SlackClient;
 
 /// Everything an eval needs that doesn't vary per workspace. Grouped so the

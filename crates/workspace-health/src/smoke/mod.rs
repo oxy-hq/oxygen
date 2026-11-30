@@ -169,7 +169,7 @@ pub struct SmokeProbeStatus {
 /// The enabled/disabled state of every probe kind, in the fixed cost order the
 /// UI renders. Always three entries — a disabled kind is present-and-false, not
 /// omitted, so the tab can name it.
-pub fn probe_statuses(cfg: &oxy::config::health_check::SmokeTestConfig) -> Vec<SmokeProbeStatus> {
+pub fn probe_statuses(cfg: &oxy_config::health_check::SmokeTestConfig) -> Vec<SmokeProbeStatus> {
     [
         (SmokeProbeKind::Connection, cfg.connections),
         (SmokeProbeKind::Semantic, cfg.semantic.enabled()),

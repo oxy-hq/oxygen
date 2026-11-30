@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use oxy::config::model::ToastAnalyticsIntegration;
+use oxy_config::model::ToastAnalyticsIntegration;
 
 use super::config::{ExternalKey, ExternalSpec};
 use super::toast::ToastSource;

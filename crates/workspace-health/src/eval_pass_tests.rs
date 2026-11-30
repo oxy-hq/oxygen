@@ -499,7 +499,7 @@ fn missing_or_malformed_smoke_payload_yields_no_verdicts() {
 #[test]
 fn cached_smoke_config_round_trips_and_fails_safe() {
     let cfg = SmokeTestConfig {
-        semantic: oxy::config::health_check::SemanticProbeConfig::Sweep(true),
+        semantic: oxy_config::health_check::SemanticProbeConfig::Sweep(true),
         ..SmokeTestConfig::default()
     };
     let back = cached_smoke_config(Some(&json!({ "smoke_config": cfg })));
