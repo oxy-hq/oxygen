@@ -1,7 +1,7 @@
 use crate::{
-    adapters::secrets::SecretsStorage,
-    database::client::establish_connection,
-    service::secret_manager::{CreateSecretParams, SecretManagerService, UpdateSecretParams},
+    db::establish_connection,
+    secrets::secret_manager::{CreateSecretParams, SecretManagerService, UpdateSecretParams},
+    secrets::store::SecretsStorage,
 };
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;

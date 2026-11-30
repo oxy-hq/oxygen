@@ -7756,31 +7756,31 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/core/src/service/secret_manager.rs"
+path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService"
 metric = "nom"
 value = 44.0
 
 [[entry]]
-path = "crates/core/src/service/secret_manager.rs"
+path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService"
 metric = "wmc"
 value = 74.0
 
 [[entry]]
-path = "crates/core/src/service/secret_manager.rs"
+path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService::create_secret"
 metric = "abc"
 value = 40.45985664828782
 
 [[entry]]
-path = "crates/core/src/service/secret_manager.rs"
+path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService::set_app_secret_in"
 metric = "abc"
 value = 60.28266749240614
 
 [[entry]]
-path = "crates/core/src/service/secret_manager.rs"
+path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService::set_app_secret_in"
 metric = "nargs"
 value = 6.0

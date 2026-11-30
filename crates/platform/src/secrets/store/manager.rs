@@ -4,14 +4,15 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::{
-    adapters::secrets::{
+    secrets::secret_manager::SecretManagerService,
+    secrets::store::{
         SecretsDatabaseStorage, SecretsStorage,
         environment::SecretsEnvironmentStorage,
         storage::{SecretsFallbackStorage, SecretsStorageImpl},
     },
-    service::secret_manager::SecretManagerService,
 };
 use oxy_shared::errors::OxyError;
+use oxy_shared::secret_resolver::SecretResolver;
 
 #[derive(Debug, Clone)]
 pub struct SecretsManager {
@@ -137,34 +138,10 @@ impl SecretsManager {
         field_name: &str,
         default: Option<&str>,
     ) -> Result<String, OxyError> {
-        // Try direct value first
-        if let Some(value) = direct_value
-            && !value.is_empty()
-        {
-            return Ok(value.to_string());
-        }
-
-        // Try resolving from environment variable
-        if let Some(var) = var_name
-            && !var.is_empty()
-        {
-            let resolved = self.resolve_secret(var).await?;
-            if let Some(res) = resolved {
-                return Ok(res);
-            }
-            return Err(OxyError::SecretNotFound(Some(var.to_string())));
-        }
-
-        // Fall back to default if provided
-        if let Some(def) = default {
-            return Ok(def.to_string());
-        }
-
-        // No value found
-        Err(OxyError::ConfigurationError(format!(
-            "{} or {}_var must be specified",
-            field_name, field_name
-        )))
+        // One implementation, the kernel's (depth G0c): through this manager's
+        // `resolve_secret`, so withheld names stay withheld.
+        SecretResolver::resolve_config_value(self, direct_value, var_name, field_name, default)
+            .await
     }
 }
 

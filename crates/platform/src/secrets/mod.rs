@@ -13,6 +13,9 @@ pub mod envelope;
 pub mod key_check;
 pub mod master_key;
 mod org_secrets;
+mod resolver;
+pub mod secret_manager;
+pub mod store;
 
 pub use encryption::{
     ENCRYPTION_KEY_VAR, MasterKeySource, encryption_key_source, forbid_key_file_creation,

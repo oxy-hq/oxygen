@@ -1,11 +1,7 @@
-mod database;
-mod environment;
-mod manager;
-mod storage;
-
-pub use database::SecretsDatabaseStorage;
-pub use manager::SecretsManager;
-pub use storage::SecretsStorage;
+// `SecretsManager` and its storages moved to `oxy_platform::secrets::store` in
+// depth G0c (wave G, G-DESIGN F4); re-exported here at the old
+// `oxy::adapters::secrets` paths for one release.
+pub use oxy_platform::secrets::store::{SecretsDatabaseStorage, SecretsManager, SecretsStorage};
 
 // Re-export `OrgSecretsService` from `oxy-platform` under its legacy
 // `oxy::adapters::secrets::OrgSecretsService` path. The implementation moved

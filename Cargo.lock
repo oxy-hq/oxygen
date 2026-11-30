@@ -11093,13 +11093,16 @@ name = "oxy-platform"
 version = "0.5.162"
 dependencies = [
  "aes-gcm",
+ "async-trait",
  "aws-config",
  "aws-credential-types",
  "aws-sdk-kms",
  "aws-sigv4",
  "base64 0.23.1",
+ "chrono",
  "dirs 7.0.0",
  "entity",
+ "enum_dispatch",
  "opentelemetry",
  "opentelemetry_sdk",
  "oxy-shared",

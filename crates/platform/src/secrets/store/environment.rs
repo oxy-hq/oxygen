@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use crate::adapters::secrets::SecretsStorage;
+use crate::secrets::store::SecretsStorage;
 use oxy_shared::errors::OxyError;
 use std::env;
 use std::fs;

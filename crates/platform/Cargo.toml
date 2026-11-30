@@ -43,6 +43,10 @@ aws-sdk-kms = { workspace = true }
 
 # Async + utilities
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+# The workspace secret store and `SecretsManager` (depth G0c, from `oxy`).
+async-trait = { workspace = true }
+chrono = { workspace = true }
+enum_dispatch = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 dirs = { workspace = true }
