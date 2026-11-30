@@ -18,7 +18,10 @@ port traits, all of which sit below the facade:
 tests do. When the platform refactor changes those types, the churn lands
 here.
 
-It sits below `oxy-server` and the `api-*` surfaces and above `oxy-app-core`.
+It sits below `oxy-server` and the `api-*` surfaces, a sibling of `oxy-app-core`:
+since depth E11 `src/` names nothing of it (a dev-dependency for the tests
+only). The middleware reads its own `WorkspaceRequestState`, which `oxy-server`
+builds from `AppState` (`crates/server/src/workspace_request_state.rs`).
 It has no routes and no migrator. `src/lib.rs` lists each module and when it
 arrived. These rules came from `crates/app/src/agentic_wiring/CLAUDE.md`,
 which was deleted with `oxy-app` (decompose DEL, 2026-11-25).

@@ -220,7 +220,7 @@ fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
     inner
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                state.clone(),
+                crate::workspace_request_state::from_app_state(&state),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),

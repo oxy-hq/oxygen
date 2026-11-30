@@ -1,9 +1,10 @@
 //! The runtime's host ports at the request boundary (depth E3): the state the
 //! workspace middleware is mounted with, and the extractor a workspace handler
 //! takes the compile ports through. Neither names `AppState`: the middleware's
-//! state is this crate's own, and the extractor reads the ports from whatever
-//! router state provides them (`CompileHost: FromRef<S>`), so a router whose
-//! state does not carry them fails to build rather than failing a request.
+//! state is this crate's own ([`WorkspaceRequestState`], depth E11), and the
+//! extractor reads the ports from whatever router state provides them
+//! (`CompileHost: FromRef<S>`), so a router whose state does not carry them
+//! fails to build rather than failing a request.
 
 use std::sync::Arc;
 
@@ -12,7 +13,6 @@ use axum::http::Extensions;
 use axum::http::request::Parts;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::ReadOnly;
-use oxy_app_core::AppState;
 use oxy_compile::CompileHost;
 
 use super::workspace_context::{WorkspaceManagerMissing, WorkspaceManagerReadOnly};
@@ -20,16 +20,42 @@ use crate::project_ctx::OxyProjectContext;
 use crate::runtime_host::RuntimeHost;
 
 /// What [`super::workspace_context::workspace_middleware`] is mounted with
-/// (`from_fn_with_state`): the app state, the runtime's own host ports, the
-/// [`PlatformPublisher`] and the [`IdeForwarder`], all of which `oxy-server`
-/// wires. The runtime reads its ports from here, never from `AppState`.
+/// (`from_fn_with_state`): the request state below, the runtime's own host
+/// ports, the [`PlatformPublisher`] and the [`IdeForwarder`], all of which
+/// `oxy-server` wires. The runtime reads nothing from `AppState`.
 #[derive(Clone)]
 pub struct WorkspaceMiddlewareState(
-    pub AppState,
+    pub WorkspaceRequestState,
     pub RuntimeHost,
     pub Arc<dyn PlatformPublisher>,
     pub Arc<dyn IdeForwarder>,
 );
+
+/// What the workspace middleware reads of the host's state (depth E11): the
+/// six values it took from `oxy_app_core::AppState` before this crate stopped
+/// naming that type. `oxy-server` builds it from its `AppState`
+/// (`crates/server/src/workspace_request_state.rs`); every field is required.
+/// The two `Option`s are the host's own optional state, copied as they are,
+/// not a default for a missing wire.
+#[derive(Clone)]
+pub struct WorkspaceRequestState {
+    /// The authority port (`contracts-authz`, T1): who the caller is in this
+    /// workspace, the Factory-access and preview-pin decisions.
+    pub authz: Arc<dyn contracts_authz::AuthzEnforcer>,
+    /// The agentic store's database, `None` when the host runs no agentic
+    /// state (`AppState::agentic_state`'s `db`).
+    pub agentic_db: Option<Arc<sea_orm::DatabaseConnection>>,
+    /// The node's Layer-1 refresh-key cache, `None` with no preagg worker
+    /// (`agentic-semantic`, T1).
+    pub preagg_cache: Option<crate::preagg_context::SharedRefreshKeyCache>,
+    /// The process-published renewal threshold; `None` means the workspace's
+    /// own setting decides.
+    pub preagg_renewal_threshold_secs: Option<u64>,
+    /// The parsed-layer cache (`oxy-airlayer-compat`, T1).
+    pub semantic_layer_cache: Arc<oxy_airlayer_compat::SemanticLayerCache>,
+    /// The compiled-engine cache (`oxy-airlayer-compat`, T1).
+    pub semantic_engine_cache: Arc<oxy_airlayer_compat::SemanticEngineCache>,
+}
 
 /// The workspace middleware's fail-safe relay to the ide node (depth E10).
 ///
@@ -66,9 +92,24 @@ pub trait IdeForwarder: Send + Sync {
 /// it. Required: [`WorkspaceMiddlewareState`] cannot be built without one, so
 /// a router that forgets it does not compile. The one production
 /// implementation is `oxy-server`'s `PipelinePlatformPublisher`.
+///
+/// Since depth E11 it also publishes the preagg cache extension handlers
+/// extract (`oxy_app_core::preagg_cache_ctx::PreaggCacheCtx`), another type
+/// this crate cannot name: the same job, inserting what the composition root
+/// owns.
 pub trait PlatformPublisher: Send + Sync {
     /// Insert `ctx` into `extensions` as the facade's platform handle.
     fn publish(&self, ctx: Arc<OxyProjectContext>, extensions: &mut Extensions);
+
+    /// Insert the request's preagg cache and renewal threshold into
+    /// `extensions` as the handlers' `PreaggCacheCtx`, exactly the two values
+    /// given.
+    fn publish_preagg(
+        &self,
+        cache: Option<crate::preagg_context::SharedRefreshKeyCache>,
+        renewal_threshold_secs: Option<u64>,
+        extensions: &mut Extensions,
+    );
 }
 
 /// [`WorkspaceManagerReadOnly`] plus the compile ports a scan miss asks a lazy

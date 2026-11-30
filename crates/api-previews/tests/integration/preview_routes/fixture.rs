@@ -263,13 +263,7 @@ pub(crate) fn api(user: AuthenticatedUser) -> Router {
         .route("/runs/{run_id}", get(h::get_run))
         .route("/sources", get(h::list_sources).put(h::put_source))
         .layer(middleware::from_fn_with_state(
-            oxy_app_core::app_state::bare_app_state(
-                oxy_server_authz::enforcer(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-                crate::no_monitoring::adapters(),
-                oxy_app_core::app_state::compiled_revisions(),
-            ),
+            oxy_server_authz::enforcer(),
             workspace_access_middleware,
         ));
     Router::new()

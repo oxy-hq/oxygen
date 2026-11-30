@@ -93,6 +93,14 @@ impl axum::extract::FromRef<AppState> for oxy_compile::CompileHost {
     }
 }
 
+/// The authority port for an extractor that takes it from router state
+/// (`oxy_workspace_runtime::request::factory_access::FactoryAccess`, depth E11).
+impl axum::extract::FromRef<AppState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+    fn from_ref(state: &AppState) -> Self {
+        state.authz.clone()
+    }
+}
+
 impl AppState {
     /// The observability store, resolved per call: the boot-time snapshot if it
     /// was set, otherwise whatever the global holds now. The fallback is what

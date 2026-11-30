@@ -65,3 +65,17 @@ impl axum::extract::FromRef<FleetState> for oxy_compile::CompileHost {
         state.0.compile_host.clone()
     }
 }
+
+/// The authority port on either role wrapper (depth E11), as for the compile
+/// ports above.
+impl axum::extract::FromRef<IdeState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+    fn from_ref(state: &IdeState) -> Self {
+        state.0.authz.clone()
+    }
+}
+
+impl axum::extract::FromRef<FleetState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
+    fn from_ref(state: &FleetState) -> Self {
+        state.0.authz.clone()
+    }
+}

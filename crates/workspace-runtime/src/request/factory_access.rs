@@ -39,7 +39,6 @@ use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use contracts_authz::AuthzEnforcer;
 use entity::workspaces;
-use oxy_app_core::AppState;
 use oxy_authz::factory::{may_check_compile, may_use_factory};
 
 pub use routes::{Resolution, Surface, resolve, surface_of};
@@ -176,13 +175,14 @@ async fn decide(
 /// is, and a database blip must not hide the Factory from the staff who run it.
 ///
 /// The facts are read through the host's enforcer (`AppState.authz`), so the
-/// router's state must give an `AppState`.
+/// router's state must give one (`Arc<dyn AuthzEnforcer>: FromRef<S>`, which
+/// `oxy-app-core` implements for its router states; depth E11).
 pub struct FactoryAccess(pub bool);
 
 impl<S> FromRequestParts<S> for FactoryAccess
 where
     S: Send + Sync,
-    AppState: FromRef<S>,
+    Arc<dyn contracts_authz::AuthzEnforcer>: FromRef<S>,
 {
     type Rejection = Infallible;
 
@@ -190,7 +190,7 @@ where
         let Some((workspace, org_id)) = workspace_of(parts) else {
             return Ok(Self(true));
         };
-        let authz = AppState::from_ref(state).authz;
+        let authz = Arc::<dyn contracts_authz::AuthzEnforcer>::from_ref(state);
         Ok(Self(
             match authz.request_facts(&mut parts.extensions).await {
                 Some(facts) => may_use_factory(&facts, workspace.id, org_id),

@@ -85,3 +85,7 @@ mod ide_forwarder;
 /// facade's platform handle through it).
 #[path = "../../../server/src/platform_publisher.rs"]
 mod platform_publisher;
+/// `oxy-server`'s builder of the workspace middleware's request state from
+/// `AppState` (depth E11: the runtime no longer names `AppState`).
+#[path = "../../../server/src/workspace_request_state.rs"]
+mod workspace_request_state;

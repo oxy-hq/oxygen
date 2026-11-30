@@ -71,6 +71,8 @@ mod static_assets;
 mod worker_health;
 mod worker_metrics;
 mod worker_runtime;
+/// The workspace runtime's request state, built from `AppState` (depth E11).
+pub mod workspace_request_state;
 
 use router::{SurfaceSeam, SurfaceSeams};
 

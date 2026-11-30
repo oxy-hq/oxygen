@@ -72,7 +72,7 @@ pub(super) fn build_protected_routes(
         .merge_declared(preview_routes, &preview_decls)
         .map_router(|r| {
             r.layer(middleware::from_fn_with_state(
-                app_state.clone(),
+                app_state.authz.clone(),
                 workspace_access_middleware,
             ))
         });
@@ -83,7 +83,7 @@ pub(super) fn build_protected_routes(
             r.layer(middleware::from_fn(workspace_subscription_guard_middleware))
                 .layer(middleware::from_fn_with_state(
                     oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                        app_state,
+                        crate::workspace_request_state::from_app_state(&app_state),
                         crate::runtime_host::runtime_host(),
                         crate::platform_publisher::PipelinePlatformPublisher::shared(),
                         crate::ide_forwarder::IdeProxyForwarder::shared(),
@@ -305,7 +305,7 @@ pub(super) fn build_external_api_router(
             .layer(middleware::from_fn(workspace_subscription_guard_middleware))
             .layer(middleware::from_fn_with_state(
                 oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                    app_state.clone(),
+                    crate::workspace_request_state::from_app_state(&app_state),
                     crate::runtime_host::runtime_host(),
                     crate::platform_publisher::PipelinePlatformPublisher::shared(),
                     crate::ide_forwarder::IdeProxyForwarder::shared(),

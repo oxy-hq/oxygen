@@ -296,7 +296,7 @@ fn app(user: AuthenticatedUser) -> Router {
         .merge(super::read_only_exec::routes(&state))
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                state,
+                crate::workspace_request_state::from_app_state(&state),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
@@ -336,7 +336,7 @@ fn previews_tree(state: &oxy_app_core::AppState) -> Router {
         .route("/sources", get(p::list_sources).put(p::put_source))
         .with_state(oxy_app_core::pods::IdeState(state.clone()))
         .layer(middleware::from_fn_with_state(
-            state.clone(),
+            state.authz.clone(),
             workspace_access_middleware,
         ))
 }

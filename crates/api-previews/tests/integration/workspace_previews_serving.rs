@@ -275,7 +275,7 @@ fn app(user: AuthenticatedUser) -> Router {
         .route("/sql/query", post(action))
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                state,
+                crate::workspace_request_state::from_app_state(&state),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),

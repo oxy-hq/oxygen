@@ -205,7 +205,7 @@ fn app(who: &Who) -> Router {
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
         middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                state.clone(),
+                crate::workspace_request_state::from_app_state(&state),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     crate::no_compiles::factory(),

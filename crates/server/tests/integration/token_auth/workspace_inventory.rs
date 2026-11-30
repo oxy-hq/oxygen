@@ -27,13 +27,7 @@ fn inventory_api() -> Router {
     let workspace = Router::new()
         .route("/api-tokens", get(list_workspace_tokens))
         .layer(middleware::from_fn_with_state(
-            oxy_app_core::app_state::bare_app_state(
-                oxy_server_authz::enforcer(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(oxy_server::compile_dispatcher::OxyCompileDispatcherFactory),
-                oxy_server::runtime_host::monitoring(),
-                oxy_app_core::app_state::compiled_revisions(),
-            ),
+            oxy_server_authz::enforcer(),
             workspace_access_middleware,
         ));
     oxy_server::router::api_auth_layers(Router::new().nest("/{workspace_id}", workspace))

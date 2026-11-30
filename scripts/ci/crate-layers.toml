@@ -37,7 +37,7 @@
 [depth]
 # Longest chain of internal normal + build dependencies, counted in edges.
 # Dev-dependencies are exempt, as for the rules below.
-max = 6
+max = 5
 # Where the ratchet ends for a chain through the agentic stack. The agentic
 # layers are five deep by rule (backend-architecture.md, "Dependency
 # Direction"), so 4 for them is revisited after stage E.
@@ -46,7 +46,7 @@ target = 5
 # every crate in `agentic` below removed. A chain with any agentic crate in it
 # is held to `max` only; a non-agentic crate below one still counts here from
 # itself down.
-non_agentic_max = 6
+non_agentic_max = 5
 non_agentic_target = 4
 # Pinned, and checked: it must equal the crates whose manifest is under
 # crates/agentic/. Moving a crate in or out changes which cap its chains fall

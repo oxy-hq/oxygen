@@ -16,7 +16,6 @@ use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::{ReadOnly, WorkingCopy};
 use oxy::database::client::establish_connection;
 use oxy::service::secret_manager::SecretManagerService;
-use oxy_app_core::AppState;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_shared::fleet_role::IdeRouterState;
 use sea_orm::EntityTrait;
@@ -546,7 +545,7 @@ pub struct BranchQuery {
 }
 
 pub async fn workspace_middleware(
-    State(WorkspaceMiddlewareState(app_state, host, publisher, forwarder)): State<
+    State(WorkspaceMiddlewareState(state, host, publisher, forwarder)): State<
         WorkspaceMiddlewareState,
     >,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
@@ -560,19 +559,17 @@ pub async fn workspace_middleware(
         return Err(StatusCode::NOT_FOUND.into());
     }
 
-    let agentic_db = app_state
-        .agentic_state
-        .as_ref()
-        .map(|s| std::sync::Arc::new(s.db.clone()));
+    let agentic_db = state.agentic_db.clone();
 
     // Authorize before choosing the revision: a preview pin depends on who is
     // asking. Reads no compiled data, so it needs no pin of its own.
-    let workspace_row = authorize_workspace(workspace_id, &user, &app_state, &mut request).await?;
+    let workspace_row =
+        authorize_workspace(workspace_id, &user, &state.authz, &mut request).await?;
 
     // The Factory's routes are for Oxy staff, the org's owners and admins, and the
     // members an operator granted this workspace to. A no-op for every route a customer
     // reaches — see `server::factory_access`.
-    request = match super::factory_access::gate(request, &app_state.authz).await {
+    request = match super::factory_access::gate(request, &state.authz).await {
         Ok(request) => request,
         Err(refusal) => return Ok(refusal),
     };
@@ -585,7 +582,7 @@ pub async fn workspace_middleware(
         workspace_id,
         query.branch.as_deref(),
         request,
-        &app_state.authz,
+        &state.authz,
     )
     .await;
     // There is no working copy to read: the request is served from the
@@ -609,7 +606,7 @@ pub async fn workspace_middleware(
     // cache that would let a spawned task answer from one either.
     let preagg_cache = match preview {
         Some(_) => None,
-        None => app_state.preagg_cache,
+        None => state.preagg_cache,
     };
 
     // Boxed: the whole downstream request runs inside `serve`, and each pin
@@ -632,10 +629,10 @@ pub async fn workspace_middleware(
                     workspace_id,
                     user.id,
                     preagg_cache,
-                    app_state.preagg_renewal_threshold_secs,
+                    state.preagg_renewal_threshold_secs,
                     (agentic_db, host, publisher),
-                    app_state.semantic_layer_cache,
-                    app_state.semantic_engine_cache,
+                    state.semantic_layer_cache,
+                    state.semantic_engine_cache,
                     &mut request,
                 )
                 .await?;
@@ -722,7 +719,7 @@ async fn forward_with_original_uri(
 /// (the previews API) that decide who may act on a workspace but read neither
 /// its config nor its files.
 pub async fn workspace_access_middleware(
-    State(app_state): State<AppState>,
+    State(authz): State<std::sync::Arc<dyn contracts_authz::AuthzEnforcer>>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     mut request: Request<axum::body::Body>,
@@ -731,7 +728,7 @@ pub async fn workspace_access_middleware(
     if workspace_id == Uuid::nil() {
         return Err(StatusCode::NOT_FOUND.into());
     }
-    authorize_workspace(workspace_id, &user, &app_state, &mut request).await?;
+    authorize_workspace(workspace_id, &user, &authz, &mut request).await?;
     Ok(next.run(request).await)
 }
 
@@ -746,7 +743,7 @@ pub async fn workspace_access_middleware(
 async fn authorize_workspace(
     workspace_id: Uuid,
     user: &oxy_auth::types::AuthenticatedUser,
-    app_state: &AppState,
+    authz: &std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
     request: &mut Request<axum::body::Body>,
 ) -> Result<Option<entity::workspaces::Model>, WorkspaceAccessError> {
     use entity::prelude::Workspaces;
@@ -754,7 +751,7 @@ async fn authorize_workspace(
     // The user AND the credential the request arrived with: an API token's
     // grants decide below whether this workspace is reachable at all, and at
     // what ceiling. `/api` and `/external/api` both come through here.
-    let caller = super::authz_port::request_caller(user, request.extensions(), &app_state.authz);
+    let caller = super::authz_port::request_caller(user, request.extensions(), authz);
 
     let db = establish_connection().await.map_err(|e| {
         tracing::error!(
@@ -1020,7 +1017,7 @@ pub async fn resolve_effective_role(
 
 /// The runtime's host ports at this boundary (depth E3; `host_state`).
 pub use super::host_state::{
-    IdeForwarder, PlatformPublisher, ScanInputs, WorkspaceMiddlewareState,
+    IdeForwarder, PlatformPublisher, ScanInputs, WorkspaceMiddlewareState, WorkspaceRequestState,
 };
 
 /// The status for a `?branch=` value the workspace middleware could not
@@ -1229,12 +1226,11 @@ async fn try_attach_workspace_manager(
     // Also expose the cache + threshold directly to handlers via a typed
     // extension so endpoints like POST /semantic can resolve preagg without
     // routing through OxyProjectContext.
-    request
-        .extensions_mut()
-        .insert(oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
-            cache: preagg_cache,
-            renewal_threshold_secs: preagg_renewal_threshold_secs,
-        });
+    publisher.publish_preagg(
+        preagg_cache,
+        preagg_renewal_threshold_secs,
+        request.extensions_mut(),
+    );
     request.extensions_mut().insert(SemanticLayerCacheCtx {
         cache: semantic_layer_cache,
         workspace_id,
