@@ -9299,8 +9299,8 @@ dependencies = [
  "once_cell",
  "oxy-airlayer-compat",
  "oxy-compile",
+ "oxy-config",
  "oxy-git",
- "oxy-llm",
  "oxy-platform",
  "oxy-semantic",
  "oxy-shared",
@@ -10308,9 +10308,9 @@ dependencies = [
  "oxy-billing",
  "oxy-cameras",
  "oxy-compile-runtime",
+ "oxy-config",
  "oxy-custom-apps",
  "oxy-git",
- "oxy-llm",
  "oxy-oltp",
  "oxy-platform",
  "oxy-project",
@@ -10320,6 +10320,7 @@ dependencies = [
  "oxy-test-utils",
  "oxy-workspace-health",
  "oxy-workspace-runtime",
+ "reqwest 0.13.5",
  "sea-orm",
  "serde",
  "serde_json",
@@ -10334,6 +10335,7 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "uuid",
+ "wiremock",
  "workspace-hack",
 ]
 
@@ -10818,6 +10820,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-config"
+version = "0.5.162"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "chrono-english",
+ "garde",
+ "humantime",
+ "indoc",
+ "itertools 0.15.0",
+ "minijinja",
+ "oxy-shared",
+ "schemars 0.8.22",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "serde_yaml",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "url",
+ "urlencoding",
+ "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-custom-apps"
 version = "0.5.162"
 dependencies = [
@@ -10973,20 +11004,6 @@ dependencies = [
  "serde_json",
  "tracing",
  "uuid",
- "workspace-hack",
-]
-
-[[package]]
-name = "oxy-llm"
-version = "0.5.162"
-dependencies = [
- "oxy-shared",
- "reqwest 0.13.5",
- "schemars 0.8.22",
- "serde",
- "serde_with",
- "tokio",
- "wiremock",
  "workspace-hack",
 ]
 

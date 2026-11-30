@@ -10,7 +10,7 @@ use serde::{
 };
 use serde_json::Value;
 
-use crate::config::schema_type_converter;
+use crate::schema_type_converter;
 use oxy_shared::errors::OxyError;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, Default)]

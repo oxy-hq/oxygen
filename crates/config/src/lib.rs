@@ -1,0 +1,38 @@
+//! `oxy-config`: the workspace configuration language — the `config.yml`
+//! model and the file types it names (automations, tests, health checks,
+//! pre-aggregation, auth), their parsing and validation, and the LLM model
+//! config schema.
+//!
+//! A T1 crate over the kernel only (`oxy-shared`), so every domain can name the
+//! config types without depending on `oxy`, which keeps the loading (the
+//! `ConfigManager`, the workspace manager, secrets) and is re-tiered above the
+//! domains in depth G6. Moved out of `oxy::config` (and `oxy-llm`, now deleted)
+//! in depth G1 (wave G, `G-DESIGN.md` §3); `oxy` re-exports every module at its
+//! old path for one release.
+//!
+//! Secrets are named, not held: a field that reads one takes the kernel
+//! [`SecretResolver`](oxy_shared::secret_resolver::SecretResolver), which the
+//! platform's stores implement. `model` imports it as `Secrets`, which keeps
+//! the signatures as short as the `&SecretsManager` they replaced.
+
+pub mod auth;
+mod config_impl;
+pub mod connection_string;
+pub mod constants;
+pub mod health_check;
+pub mod llm;
+pub mod managed_secret;
+pub mod model;
+pub mod oxy;
+mod parser;
+pub mod preagg_check;
+pub mod schema_type_converter;
+mod semantic_impls;
+pub mod semantic_query;
+pub mod test_config;
+mod test_expect;
+pub mod tool_params;
+pub mod validate;
+
+#[cfg(test)]
+mod test_support;

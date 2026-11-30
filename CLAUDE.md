@@ -36,6 +36,8 @@ crates/
   tenancy/                  # (oxy-tenancy) Tenancy domain logic shared across contexts: org teams +
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
   core/                     # (oxy) Core platform library, published as "oxy"
+  config/                   # (oxy-config) The config language: config.yml model, parsing,
+                            #   validation, LLM config schema. T1 over the kernel only
   auth/                     # (oxy-auth) Authentication — who you are
   authz/                    # (oxy-authz) Authorization — what you may do. THE authority model
   entity/  migration/       # Sea-ORM entities / migrations
@@ -59,7 +61,6 @@ crates/
   agentic/
     core/ runtime/ pipeline/ analytics/ automation/ airway/
     connector/ http/ llm/ semantic/    # see crates/agentic/CLAUDE.md for layering
-  infrastructure/llm/oxy-llm
   infrastructure/semantic/  # (oxy-airlayer-compat) airlayer compatibility shim
   integration/{looker,unifi,omni}
 web-app/                    # Frontend (see web-app/CLAUDE.md)

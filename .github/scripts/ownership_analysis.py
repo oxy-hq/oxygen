@@ -173,6 +173,9 @@ AREAS = [
     ("crates/api-tenancy/src/partner_console",            "Partner platform (backend)"),
     ("web-app/src/pages/partners",                        "Partner platform (UI)"),
     ("crates/infrastructure/llm",                         "LLM vendor infra"),
+    # oxy-llm folded into oxy-config's llm module in depth G1 (2026-11-30);
+    # the old path keeps its history.
+    ("crates/config/src/llm",                             "LLM vendor infra"),
     ("crates/agentic/llm",                                "Agentic LLM client"),
     ("crates/semantic",                                   "Semantic model"),
     ("crates/agentic/semantic",                           "Semantic (agentic shim)"),

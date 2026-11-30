@@ -2,7 +2,7 @@ use std::fs;
 
 use oxy_shared::errors::OxyError;
 
-use super::model::{Automation, SemanticModels};
+use crate::model::{Automation, SemanticModels};
 
 pub fn parse_automation_config(
     automation_name: &str,

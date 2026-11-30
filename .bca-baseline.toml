@@ -7377,37 +7377,37 @@ metric = "wmc"
 value = 126.0
 
 [[entry]]
-path = "crates/core/src/config/model.rs"
+path = "crates/config/src/model.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 2659.0
 
 [[entry]]
-path = "crates/core/src/config/model.rs"
+path = "crates/config/src/model.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 3308.0
 
 [[entry]]
-path = "crates/core/src/config/model.rs"
+path = "crates/config/src/model.rs"
 qualified = "SemanticFilter::json_schema"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/core/src/config/model.rs"
+path = "crates/config/src/model.rs"
 qualified = "validate_models"
 metric = "abc"
 value = 58.52349955359813
 
 [[entry]]
-path = "crates/core/src/config/model.rs"
+path = "crates/config/src/model.rs"
 qualified = "validate_models"
 metric = "cognitive"
 value = 43.0
 
 [[entry]]
-path = "crates/core/src/config/model.rs"
+path = "crates/config/src/model.rs"
 qualified = "validate_models"
 metric = "cyclomatic"
 value = 22.0
@@ -7431,19 +7431,19 @@ metric = "abc"
 value = 49.52776998815917
 
 [[entry]]
-path = "crates/core/src/config/schema_type_converter.rs"
+path = "crates/config/src/schema_type_converter.rs"
 qualified = "convert_value_to_schema_type"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/core/src/config/schema_type_converter.rs"
+path = "crates/config/src/schema_type_converter.rs"
 qualified = "to_integer"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/core/src/config/schema_type_converter.rs"
+path = "crates/config/src/schema_type_converter.rs"
 qualified = "validate_array"
 metric = "cognitive"
 value = 39.0
@@ -7690,7 +7690,7 @@ metric = "abc"
 value = 46.04345773288535
 
 [[entry]]
-path = "crates/core/src/semantic/contexts.rs"
+path = "crates/config/src/semantic_impls.rs"
 qualified = "map_instance_type"
 metric = "cyclomatic"
 value = 38.0

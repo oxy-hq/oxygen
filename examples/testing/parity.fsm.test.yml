@@ -8,7 +8,7 @@
 #
 # The two files differ only in `name:` and `target:`. A unit test
 # (`parity_cases_are_the_same_for_both_runtimes` in
-# crates/core/src/config/test_config.rs) fails when their cases drift, so
+# crates/config/src/test_config.rs) fails when their cases drift, so
 # edit both together.
 #
 # Run against a seeded stack (`just up` from the repo root; it seeds the Demo

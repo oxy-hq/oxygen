@@ -1,4 +1,4 @@
-use super::model::{Config, ExportFormat, TaskExport, TaskType};
+use crate::model::{Config, ExportFormat, TaskExport, TaskType};
 use std::{env, fmt::Display, path::PathBuf};
 
 const FILE_NOT_FOUND_ERROR: &str = "File does not exist";
@@ -128,7 +128,7 @@ pub fn validate_omni_integration_exists(
         integration.name == integration_name
             && matches!(
                 &integration.integration_type,
-                crate::config::model::IntegrationType::Omni(_)
+                crate::model::IntegrationType::Omni(_)
             )
     });
 
@@ -150,7 +150,7 @@ pub fn validate_looker_integration_exists(
         integration.name == integration_name
             && matches!(
                 &integration.integration_type,
-                crate::config::model::IntegrationType::Looker(_)
+                crate::model::IntegrationType::Looker(_)
             )
     });
 

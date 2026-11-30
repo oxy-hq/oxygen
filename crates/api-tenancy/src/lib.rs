@@ -29,6 +29,8 @@
 #![recursion_limit = "256"]
 
 pub mod admin;
+/// LLM API-key validation for onboarding's "test key" (from `oxy-llm`, depth G1).
+pub mod llm_key_validation;
 pub mod onboarding;
 pub mod org_logo;
 pub mod org_subdomain;

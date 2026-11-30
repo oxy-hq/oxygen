@@ -1,4 +1,4 @@
-use crate::config::auth::Authentication;
+use crate::auth::Authentication;
 use garde::Validate;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

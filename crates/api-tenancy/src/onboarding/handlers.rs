@@ -190,7 +190,7 @@ pub async fn test_llm_key(
         });
     }
 
-    match oxy_llm::validate_provider_key(&req.provider, api_key).await {
+    match crate::llm_key_validation::validate_provider_key(&req.provider, api_key).await {
         Ok(()) => Json(TestLlmKeyResponse {
             success: true,
             message: None,

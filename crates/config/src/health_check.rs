@@ -722,7 +722,7 @@ agents:
         // typo'd key or a probe silently switched off can't ship in the example.
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/config.yml");
         let yaml = std::fs::read_to_string(path).expect("read examples/config.yml");
-        let cfg: crate::config::model::Config =
+        let cfg: crate::model::Config =
             serde_yaml::from_str(&yaml).expect("examples/config.yml must deserialize");
         let smoke = cfg
             .health_check

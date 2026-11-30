@@ -8,7 +8,7 @@
 //! **Off until a workspace writes the block.** No `pre_aggregations:` block
 //! means no rollup was ever declared with intent, so no cycle is scheduled —
 //! same "the field default covers a written block; resolve_enabled covers no
-//! block at all" split as [`crate::config::health_check::resolve_enabled`].
+//! block at all" split as [`crate::health_check::resolve_enabled`].
 //! This is a behavior change from the pre-scheduling worker, which ran
 //! unconditionally off the server's own startup directory and simply found
 //! nothing to build for a workspace with no block; enumerating every
@@ -16,7 +16,7 @@
 
 use std::time::Duration;
 
-use super::model::PreaggConfig;
+use crate::model::PreaggConfig;
 
 /// Lower bound (30s) — matches the in-process global driver's own tick
 /// granularity (`OXY_INPROC_GLOBAL_WORKER`'s default `interval_secs`), so
@@ -45,7 +45,7 @@ const DEFAULT_SCHEMA: &str = "AIRLAYER";
 /// block) and an explicit `refresh_worker.enabled: false` both mean off; a
 /// written block with `refresh_worker` omitted, or `enabled` omitted within
 /// it, means on — the block's presence is the opt-in, matching
-/// [`crate::config::health_check::resolve_enabled`]'s split for the same
+/// [`crate::health_check::resolve_enabled`]'s split for the same
 /// reason: a field default can't distinguish "chose the default" from "never
 /// asked".
 pub fn resolve_enabled(cfg: Option<&PreaggConfig>) -> bool {
@@ -100,7 +100,7 @@ pub fn resolve_database(cfg: Option<&PreaggConfig>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::model::RefreshWorkerConfig;
+    use crate::model::RefreshWorkerConfig;
 
     #[test]
     fn no_block_is_disabled() {

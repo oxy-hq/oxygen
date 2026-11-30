@@ -86,7 +86,7 @@ t1 = [
   "agentic-connector", "agentic-llm", "agentic-runtime", "agentic-semantic",
   "airhouse", "contracts-authz", "migration", "omni", "oxy",
   "oxy-auth", "oxy-compile", "oxy-feature-flags", "oxy-git",
-  "oxy-host-dispatch", "oxy-llm", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
+  "oxy-config", "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-semantic", "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi", "oxy-workspace-fs",
 ]
@@ -146,8 +146,12 @@ allowed = [
   "agentic-pipeline -> agentic-ports",
   "airhouse -> agentic-connector",
   "oxy -> oxy-compile",
+  # Temporary, G1 to G6 (depth wave G; user decision 2026-11-30, F1): `oxy`
+  # took its config types from `oxy-config` while both sit at T1. It replaced
+  # `oxy -> oxy-llm` (that crate was folded into `oxy-config`), so the count
+  # held. Deleted in G6, when the rest of `oxy` (the loader) moves to T2.
+  "oxy -> oxy-config",
   "oxy -> oxy-git",
-  "oxy -> oxy-llm",
   "oxy -> oxy-platform",
   "oxy -> oxy-semantic",
 ]
@@ -155,7 +159,7 @@ allowed = [
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and
 # everything may depend on it.
-platform = ["oxy", "oxy-project", "oxy-shared"]
+platform = ["oxy", "oxy-config", "oxy-project", "oxy-shared"]
 
 # The platform crates that only the facade and the transport may import, as the
 # "only allowed upward dependency" rule in backend-architecture.md has it.

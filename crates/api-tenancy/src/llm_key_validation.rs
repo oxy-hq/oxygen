@@ -6,16 +6,17 @@
 //! listing (zero token cost) with the same auth the runtime uses, then
 //! interprets the HTTP status.
 //!
-//! The probes used to live in the `oxy-{anthropic,openai}` crates; they moved
-//! here so `oxy-llm` owns key validation without depending on the provider
-//! crates (the LLM runtime is `agentic-llm`).
+//! The probes used to live in the `oxy-{anthropic,openai}` crates, then in
+//! `oxy-llm`; they moved here, beside the onboarding handler that is their one
+//! caller, when `oxy-llm` was folded into `oxy-config` in depth G1 (wave G).
+//! The LLM runtime is `agentic-llm`.
 
 use std::sync::OnceLock;
 use std::time::Duration;
 
 use oxy_shared::KeyValidationError;
 
-use crate::configs::{ANTHROPIC_API_URL, OPENAI_API_URL};
+use oxy_config::llm::{ANTHROPIC_API_URL, OPENAI_API_URL};
 
 /// Anthropic API version header sent with the native `/v1/models` probe.
 const ANTHROPIC_API_VERSION: &str = "2023-06-01";

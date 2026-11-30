@@ -61,7 +61,7 @@ This is particularly useful for:
 
 - **Automation-level**: Add `consistency_prompt` at the root to apply to all agent tasks
 - **Task-level**: Add `consistency_prompt` to a specific task to override the Automation prompt
-- **Default**: If not specified, uses the built-in evaluation prompt optimized for data analysis (view the [default prompt source](https://github.com/oxy-hq/oxygen-internal/blob/main/crates/core/src/config/constants.rs))
+- **Default**: If not specified, uses the built-in evaluation prompt optimized for data analysis (view the [default prompt source](https://github.com/oxy-hq/oxygen-internal/blob/main/crates/config/src/constants.rs))
 
 **Available template variables:**
 
@@ -69,7 +69,7 @@ This is particularly useful for:
 - `{{ submission_2 }}` - Second output
 - `{{ task_description }}` - The task prompt
 
-**Note:** Custom prompts completely replace the default. To adapt the default for your domain, copy the [source](https://github.com/oxy-hq/oxygen-internal/blob/main/crates/core/src/config/constants.rs) and modify the specific rules you need.
+**Note:** Custom prompts completely replace the default. To adapt the default for your domain, copy the [source](https://github.com/oxy-hq/oxygen-internal/blob/main/crates/config/src/constants.rs) and modify the specific rules you need.
 
 ### SQL output mode
 

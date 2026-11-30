@@ -25,7 +25,8 @@ oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 oxy-project = { workspace = true }
 oxy-git = { workspace = true }
-oxy-llm = { workspace = true }          # validate_provider_key (test-llm-key)
+oxy-config = { workspace = true }       # the LLM vendors' API base URLs (test-llm-key)
+reqwest = { workspace = true }          # the key-validation probes (`llm_key_validation`, depth G1)
 entity = { workspace = true }
 axum = { workspace = true }
 sea-orm = { workspace = true }
@@ -53,6 +54,7 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+wiremock = { workspace = true }        # `llm_key_validation`'s probes (from oxy-llm, depth G1)
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

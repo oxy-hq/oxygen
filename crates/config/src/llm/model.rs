@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 // Config schema types now live in this crate (see `configs`).
-pub use crate::configs::{
+pub use super::configs::{
     AnthropicModelConfig, GeminiModelConfig, HeaderValue, OPENAI_API_URL, OllamaModelConfig,
     OpenAIModelConfig, default_openai_api_url,
 };

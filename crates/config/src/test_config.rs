@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub use super::test_expect::{ExpectQuerySource, TestExpect};
+pub use crate::test_expect::{ExpectQuerySource, TestExpect};
 
 fn default_test_concurrency() -> usize {
     5
@@ -239,7 +239,7 @@ mod tests {
     #[test]
     fn existing_test_files_still_parse() {
         let cfg = parse(include_str!(
-            "../../../../examples/testing/analytics.agentic.test.yml"
+            "../../../examples/testing/analytics.agentic.test.yml"
         ));
         assert_eq!(cfg.settings.grader, Grader::Judge);
         assert!(cfg.validate_grading().is_ok());
@@ -250,10 +250,10 @@ mod tests {
     #[test]
     fn parity_cases_are_the_same_for_both_runtimes() {
         let fsm = parse(include_str!(
-            "../../../../examples/testing/parity.fsm.test.yml"
+            "../../../examples/testing/parity.fsm.test.yml"
         ));
         let react = parse(include_str!(
-            "../../../../examples/testing/parity.react.test.yml"
+            "../../../examples/testing/parity.react.test.yml"
         ));
         assert_eq!(fsm.target.as_deref(), Some("analytics.agentic.yml"));
         assert_eq!(react.target.as_deref(), Some("analytics.react.agentic.yml"));

@@ -68,7 +68,7 @@ members = [
   "crates/slack",
   "crates/test-utils",
   "crates/world-model",
-  "crates/infrastructure/llm/oxy-llm",
+  "crates/config",
   "crates/infrastructure/semantic",
   "crates/agentic/analytics",
   "crates/agentic/airway",
@@ -145,7 +145,7 @@ oxy-cameras = { path = "crates/cameras" }
 oxy-compile = { path = "crates/oxy-compile" }
 oxy-experiment = { path = "crates/experiment" }
 oxy-git = { path = "crates/git" }
-oxy-llm = { path = "crates/infrastructure/llm/oxy-llm" }
+oxy-config = { path = "crates/config" }
 oxy-looker = { path = "crates/integration/looker" }
 oxy-slack-client = { path = "crates/integration/slack-client" }
 oxy-slack = { path = "crates/slack" }

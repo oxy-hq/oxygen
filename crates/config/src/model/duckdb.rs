@@ -1,11 +1,11 @@
-use crate::adapters::secrets::SecretsManager;
-use crate::config::validate::ValidationContext;
-use crate::connector::{
+use crate::connection_string::{
     ConnectionStringFormatter, ConnectionStringParser, PostgresConnectionString,
 };
-use crate::service::secret_manager::ManagedSecret;
+use crate::managed_secret::ManagedSecret;
+use crate::validate::ValidationContext;
 use garde::Validate;
 use oxy_shared::errors::OxyError;
+use oxy_shared::secret_resolver::SecretResolver as Secrets;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -49,7 +49,7 @@ impl S3StorageSecret {
     /// For `Config` variant, the secret value is retrieved from the `SecretsManager`.
     pub async fn to_duckdb_secret_stmt(
         &self,
-        secrets_manager: &SecretsManager,
+        secrets_manager: &dyn Secrets,
     ) -> Result<(String, Option<String>), OxyError> {
         match self {
             S3StorageSecret::Config {
@@ -131,7 +131,7 @@ impl CatalogConfig {
     /// carries no password; see [`DuckLakeConfig::to_duckdb_attach_stmt`].
     async fn to_duckdb_attach_path(
         &self,
-        secrets_manager: &SecretsManager,
+        secrets_manager: &dyn Secrets,
     ) -> Result<(String, Option<String>), OxyError> {
         let connection_string = self
             .catalog_path
@@ -195,7 +195,7 @@ impl DuckLakeConfig {
     /// attach that names no secret of its own.
     pub async fn to_duckdb_attach_stmt(
         &self,
-        secrets_manager: &SecretsManager,
+        secrets_manager: &dyn Secrets,
     ) -> Result<DuckLakeAttach, OxyError> {
         // Retrieve and format the catalog path (postgres connection string)
         let (catalog_path, catalog_password) =
@@ -370,6 +370,7 @@ fn escape_sql_string(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::EnvSecrets;
 
     const PASSWORD: &str = "p/ss w0rd'x";
     const S3_SECRET: &str = "s3-secret-value";
@@ -399,7 +400,7 @@ mod tests {
             );
             std::env::set_var("DLT_TEST_S3_SECRET", S3_SECRET);
         }
-        let sm = SecretsManager::from_environment().unwrap();
+        let sm = EnvSecrets;
 
         let attach = ducklake_config().to_duckdb_attach_stmt(&sm).await.unwrap();
 

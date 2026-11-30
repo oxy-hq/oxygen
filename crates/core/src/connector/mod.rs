@@ -26,7 +26,8 @@ use crate::{
 use oxy_shared::errors::OxyError;
 
 mod clickhouse;
-pub mod connection_string;
+/// Moved to `oxy-config` in depth G1 (wave G); re-exported at the old path.
+pub use oxy_config::connection_string;
 mod connectorx;
 mod constants;
 mod domo;

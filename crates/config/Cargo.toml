@@ -1,0 +1,45 @@
+[package]
+name = "oxy-config"
+version.workspace = true
+authors.workspace = true
+description.workspace = true
+documentation.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The workspace configuration language: the `config.yml` model, the file types
+# it names, their parsing and validation, and the LLM model config schema.
+# Depth G1 (wave G): out of `oxy::config` and `oxy-llm`. A T1 crate over the
+# kernel only (`scripts/ci/crate-layers.toml`).
+
+[dependencies]
+oxy-shared = { workspace = true }
+
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+chrono-english = { workspace = true }
+garde = { workspace = true, features = ["full"] }
+humantime = { workspace = true }
+indoc = { workspace = true }
+itertools = { workspace = true }
+minijinja = { workspace = true, features = ["loader"] }
+schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_with = { workspace = true }
+serde_yaml = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+urlencoding = { workspace = true }
+# Same features as `oxy`, so the generated OpenAPI schemas do not change.
+utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-use crate::types::SemanticQueryParams;
+use crate::semantic_query::SemanticQueryParams;
 use garde::Validate;
 use indoc::indoc;
 use itertools::Itertools;
@@ -13,10 +13,13 @@ use utoipa::ToSchema;
 
 pub use variables::{Variable, Variables};
 
-use super::validate::validate_task;
-use crate::adapters::secrets::SecretsManager;
-use crate::config::validate::validate_file_path;
-use crate::config::validate::{
+pub use crate::llm::{
+    AnthropicModelConfig, GeminiModelConfig, HeaderValue, Model, OPENAI_API_URL, OllamaModelConfig,
+    OpenAIModelConfig, default_openai_api_url,
+};
+use crate::validate::validate_file_path;
+use crate::validate::validate_task;
+use crate::validate::{
     ValidationContext, validate_consistency_prompt, validate_database_exists,
     validate_database_name, validate_env_var, validate_looker_integration_exists,
     validate_omni_integration_exists,
@@ -26,11 +29,8 @@ pub use duckdb::{
     CatalogConfig, DuckDBOptions, DuckDbS3Mirror, DuckDbS3Table, DuckLakeAttach, DuckLakeConfig,
     S3StorageSecret, StorageConfig, redact_secret_values,
 };
-pub use oxy_llm::{
-    AnthropicModelConfig, GeminiModelConfig, HeaderValue, Model, OPENAI_API_URL, OllamaModelConfig,
-    OpenAIModelConfig, default_openai_api_url,
-};
 use oxy_shared::errors::OxyError;
+use oxy_shared::secret_resolver::SecretResolver as Secrets;
 
 mod automation;
 mod duckdb;
@@ -150,7 +150,7 @@ pub struct Config {
     /// `health_check::resolve_enabled`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[garde(skip)]
-    pub health_check: Option<crate::config::health_check::HealthCheckConfig>,
+    pub health_check: Option<crate::health_check::HealthCheckConfig>,
 
     /// Branches that are protected: saving a file while on one of these branches
     /// will auto-create a new feature branch instead of writing directly.
@@ -504,7 +504,7 @@ pub struct Postgres {
 }
 
 impl Postgres {
-    pub async fn get_password(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.password.as_deref(),
@@ -515,7 +515,7 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.host.as_deref(),
@@ -526,7 +526,7 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.port.as_deref(),
@@ -537,7 +537,7 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.user.as_deref(),
@@ -548,7 +548,7 @@ impl Postgres {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.database.as_deref(),
@@ -623,7 +623,7 @@ pub struct AirhouseManaged {}
 pub struct PostgresManaged {}
 
 impl Airhouse {
-    pub async fn get_password(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.password.as_deref(),
@@ -634,7 +634,7 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.host.as_deref(),
@@ -645,7 +645,7 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.port.as_deref(),
@@ -656,7 +656,7 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.user.as_deref(),
@@ -667,7 +667,7 @@ impl Airhouse {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.database.as_deref(),
@@ -716,7 +716,7 @@ pub struct Redshift {
 }
 
 impl Redshift {
-    pub async fn get_password(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.password.as_deref(),
@@ -727,7 +727,7 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.host.as_deref(),
@@ -738,7 +738,7 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.port.as_deref(),
@@ -749,7 +749,7 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.user.as_deref(),
@@ -760,7 +760,7 @@ impl Redshift {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.database.as_deref(),
@@ -809,7 +809,7 @@ pub struct Mysql {
 }
 
 impl Mysql {
-    pub async fn get_password(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.password.as_deref(),
@@ -820,7 +820,7 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.host.as_deref(),
@@ -831,7 +831,7 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_port(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_port(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.port.as_deref(),
@@ -842,7 +842,7 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.user.as_deref(),
@@ -853,7 +853,7 @@ impl Mysql {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.database.as_deref(),
@@ -908,7 +908,7 @@ pub struct ClickHouse {
 }
 
 impl ClickHouse {
-    pub async fn get_password(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.password.as_deref(),
@@ -919,7 +919,7 @@ impl ClickHouse {
             .await
     }
 
-    pub async fn get_host(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_host(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.host.as_deref(),
@@ -930,7 +930,7 @@ impl ClickHouse {
             .await
     }
 
-    pub async fn get_user(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_user(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.user.as_deref(),
@@ -941,7 +941,7 @@ impl ClickHouse {
             .await
     }
 
-    pub async fn get_database(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_database(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.database.as_deref(),
@@ -978,7 +978,7 @@ pub struct MotherDuck {
 }
 
 impl MotherDuck {
-    pub async fn get_token(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_token(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(None, Some(&self.token_var), "MotherDuck token", None)
             .await
@@ -1099,7 +1099,7 @@ impl BigQuery {
     /// The key, resolved in the order the hosted platform needs: the key's
     /// contents from the secret store (`key_json_var`) first, then a key file
     /// (`key_path`, then the deprecated `key_path_var`).
-    pub async fn get_key(&self, secret_manager: &SecretsManager) -> Result<BigQueryKey, OxyError> {
+    pub async fn get_key(&self, secret_manager: &dyn Secrets) -> Result<BigQueryKey, OxyError> {
         if let Some(key_json_var) = &self.key_json_var {
             return match secret_manager.resolve_secret(key_json_var).await? {
                 Some(json) if !json.trim().is_empty() => Ok(BigQueryKey::Json(json)),
@@ -1113,7 +1113,7 @@ impl BigQuery {
 
     /// The key file path. A key held in `key_json_var` has no path: use
     /// [`BigQuery::get_key`].
-    pub async fn get_key_path(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_key_path(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         if let Some(key_path) = &self.key_path {
             return Ok(key_path.to_string_lossy().to_string());
         }
@@ -1232,7 +1232,7 @@ impl Snowflake {
     /// every other auth type.
     pub async fn get_private_key_from_secret(
         &self,
-        secret_manager: &SecretsManager,
+        secret_manager: &dyn Secrets,
     ) -> Result<Option<String>, OxyError> {
         let SnowflakeAuthType::PrivateKeyVar { private_key_var } = &self.auth_type else {
             return Ok(None);
@@ -1243,7 +1243,7 @@ impl Snowflake {
         }
     }
 
-    pub async fn get_password(&self, secret_manager: &SecretsManager) -> Result<String, OxyError> {
+    pub async fn get_password(&self, secret_manager: &dyn Secrets) -> Result<String, OxyError> {
         secret_manager
             .resolve_config_value(
                 self.auth_type.get_password().map(|x| x.as_str()),
@@ -2372,7 +2372,7 @@ pub struct OmniQueryTask {
     pub topic: String,
     #[serde(flatten)]
     #[garde(skip)]
-    pub query: crate::types::tool_params::OmniQueryParams,
+    pub query: crate::tool_params::OmniQueryParams,
     #[garde(dive)]
     pub export: Option<TaskExport>,
 }
@@ -2697,7 +2697,7 @@ pub struct Custom {
 
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct TestCaseEval {
-    pub cases: Vec<super::test_config::TestCase>,
+    pub cases: Vec<crate::test_config::TestCase>,
     pub runs: usize,
     pub judge_model: Option<String>,
 }
@@ -3007,7 +3007,7 @@ fn default_consistency_concurrency() -> usize {
 #[cfg(test)]
 mod key_secret_tests {
     use super::{BigQuery, BigQueryKey, DatabaseType, Snowflake, SnowflakeAuthType};
-    use crate::adapters::secrets::SecretsManager;
+    use crate::test_support::EnvSecrets;
 
     fn database_type(yaml: &str) -> DatabaseType {
         serde_yaml::from_str(yaml).expect("a database entry")
@@ -3038,7 +3038,7 @@ mod key_secret_tests {
                 r#"{"type":"service_account","project_id":"acme-analytics"}"#,
             );
         }
-        let sm = SecretsManager::from_environment().unwrap();
+        let sm = EnvSecrets;
         let bq = bigquery(
             "type: bigquery\nkey_json_var: KJV_TEST_BQ_KEY\nkey_path: ignored.json\ndataset: d\n",
         );
@@ -3051,7 +3051,7 @@ mod key_secret_tests {
 
     #[tokio::test]
     async fn a_bigquery_key_json_var_with_no_secret_is_named() {
-        let sm = SecretsManager::from_environment().unwrap();
+        let sm = EnvSecrets;
         let bq = bigquery("type: bigquery\nkey_json_var: KJV_TEST_BQ_MISSING\ndataset: d\n");
         let err = bq.get_key(&sm).await.expect_err("no such secret");
         assert!(err.to_string().contains("KJV_TEST_BQ_MISSING"), "{err}");
@@ -3060,7 +3060,7 @@ mod key_secret_tests {
     /// Without `key_json_var` the key is a path, as it always was.
     #[tokio::test]
     async fn a_bigquery_key_path_still_resolves_to_a_path() {
-        let sm = SecretsManager::from_environment().unwrap();
+        let sm = EnvSecrets;
         let bq = bigquery("type: bigquery\nkey_path: keys/sa.json\ndataset: d\n");
         assert_eq!(
             bq.get_key(&sm).await.unwrap(),
@@ -3076,7 +3076,7 @@ mod key_secret_tests {
         unsafe {
             std::env::set_var("PKV_TEST_SF_KEY", "-----BEGIN PRIVATE KEY-----\nabc\n");
         }
-        let sm = SecretsManager::from_environment().unwrap();
+        let sm = EnvSecrets;
         let sf = snowflake(
             "type: snowflake\naccount: a\nusername: u\nwarehouse: w\ndatabase: d\n\
              private_key_var: PKV_TEST_SF_KEY\n",
@@ -3091,7 +3091,7 @@ mod key_secret_tests {
 
     #[tokio::test]
     async fn the_other_snowflake_auth_types_are_unchanged() {
-        let sm = SecretsManager::from_environment().unwrap();
+        let sm = EnvSecrets;
         let file = snowflake(
             "type: snowflake\naccount: a\nusername: u\nwarehouse: w\ndatabase: d\n\
              private_key_path: keys/svc.p8\n",
@@ -3282,7 +3282,7 @@ api_url: https://api.langdock.com/openai/eu/v1
 
     #[test]
     fn test_semantic_query_params_schema() {
-        use crate::service::types::SemanticQueryParams;
+        use crate::semantic_query::SemanticQueryParams;
         let schema = schema_for!(SemanticQueryParams);
         let json = serde_json::to_string_pretty(&schema).unwrap();
         println!("\n{}\n", json);

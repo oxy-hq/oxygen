@@ -1,6 +1,6 @@
 //! `agent_definitions` — one row per `.agentic.yml` parsed in a
 //! revision. `definition` is the strict-typed `AnalyticsAgent`
-//! (from `crates/core/src/config/model.rs`) serialised to JSONB.
+//! (from `crates/config/src/model.rs`) serialised to JSONB.
 
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};

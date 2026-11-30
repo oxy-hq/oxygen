@@ -413,8 +413,13 @@ crates/api-automations/                            @hotay @luong-komorebi
 # and part 2 retired the anthropic/gemini/ollama/openai crates outright, leaving
 # oxy-llm. Luong backs up — the vendor routing (#2751 openai_compat, the
 # llm.vendor override) and the GenAI-semconv spans on model calls (#3119) are his.
+# oxy-llm itself was folded away in depth G1 (wave G): its config schema is
+# `oxy-config`'s `llm` module, its key validation `oxy-api-tenancy`'s
+# `llm_key_validation.rs`; both stay with this pair. The rest of `crates/config/`
+# is unowned like `crates/core`, which it came out of.
 crates/agentic/llm/                                @hotay @luong-komorebi
-crates/infrastructure/llm/                         @hotay @luong-komorebi
+crates/config/src/llm/                             @hotay @luong-komorebi
+crates/api-tenancy/src/llm_key_validation.rs       @hotay @luong-komorebi
 
 # (crates/platform/ and crates/server-authz/ both moved to Luong's section —
 # Tay extracted or seeded them, the work in them since is Luong's.)
@@ -520,7 +525,7 @@ sdk/typescript/src/theme/                          @NTtanh @luong-komorebi
 
 # Deliberately UNOWNED — shared, no single reviewer (gating them would stall
 # everyone; the highest-volume committer only appears to "lead" them):
-#   crates/core, crates/shared, crates/entity, crates/migration,
+#   crates/core, crates/config (but its llm/ above), crates/shared, crates/entity, crates/migration,
 #   crates/test-utils/harness (the shared DB test harness, oxy-app's unowned
 #   tests/common until decompose HAR),
 #   crates/guards (the workspace-wide guard tests, oxy-app's unowned
