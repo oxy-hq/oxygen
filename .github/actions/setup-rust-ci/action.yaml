@@ -42,6 +42,12 @@ inputs:
     description: taiki-e/install-action `tool` list; empty installs none.
     required: false
     default: ""
+  sccache:
+    description: >-
+      "true" to make sccache the RUSTC_WRAPPER for the steps after this action
+      (experiment; see the step below). Default off.
+    required: false
+    default: "false"
   save-cache:
     description: >-
       "false" to restore the cache without saving it on main. For a job that
@@ -120,6 +126,56 @@ runs:
         # counts against the repo's cache quota and evicts main's — the one
         # entry every PR restores from. ruff, uv, Deno and Biome do the same.
         save-if: ${{ github.ref == 'refs/heads/main' && inputs.save-cache == 'true' }}
+
+    # EXPERIMENT (ci/sccache-experiment): sccache as a shared per-crate compile
+    # cache for the workspace members rust-cache drops. Backend: sccache's GHA
+    # backend, which on the fleet is Magic Cache (ACTIONS_RESULTS_URL points at
+    # the runner's sidecar, S3 behind it, scoped per branch) -- no new bucket,
+    # role or secret. Off the fleet it is GitHub's own cache service.
+    #
+    # AFTER rust-cache on purpose: rust-cache hashes every RUST*/CARGO* env var
+    # into its key, so a RUSTC_WRAPPER set before it would miss main's entry and
+    # turn every run cold. Exporting it through GITHUB_ENV here reaches only the
+    # steps after this one.
+    # A cache must degrade to a plain compile, never fail the build: if the
+    # download or the backend is unavailable, the job warns and compiles
+    # without the wrapper.
+    - name: Install sccache
+      id: sccache-install
+      if: inputs.sccache == 'true'
+      continue-on-error: true
+      uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      with:
+        version: v0.19.0
+    - name: Use sccache as the rustc wrapper
+      if: inputs.sccache == 'true'
+      shell: bash
+      env:
+        SCCACHE_INSTALLED: ${{ steps.sccache-install.outcome == 'success' }}
+      run: |
+        if [[ "$SCCACHE_INSTALLED" != "true" ]]; then
+          echo "::warning title=sccache unavailable::sccache did not install; compiling without it"
+          exit 0
+        fi
+        export SCCACHE_GHA_ENABLED=true
+        # Never stop between cargo steps, so the stats at the end cover the job.
+        export SCCACHE_IDLE_TIMEOUT=0
+        # A backend error mid-build falls back to a local rustc instead of
+        # failing that compile.
+        export SCCACHE_IGNORE_SERVER_IO_ERROR=1
+        {
+          echo "SCCACHE_GHA_ENABLED=$SCCACHE_GHA_ENABLED"
+          echo "SCCACHE_IDLE_TIMEOUT=$SCCACHE_IDLE_TIMEOUT"
+          echo "SCCACHE_IGNORE_SERVER_IO_ERROR=$SCCACHE_IGNORE_SERVER_IO_ERROR"
+        } >>"$GITHUB_ENV"
+        # The server checks the backend as it starts, so an unreachable cache
+        # shows here, in seconds. Then the wrapper is simply not set.
+        if sccache --start-server && sccache --show-stats; then
+          echo "RUSTC_WRAPPER=sccache" >>"$GITHUB_ENV"
+        else
+          echo "::warning title=sccache unavailable::the sccache server did not start (cache backend unreachable?); compiling without it"
+          sccache --stop-server >/dev/null 2>&1 || true
+        fi
 
     # protobuf is required by lance https://github.com/lancedb/lance/issues/3073
     # Use apt instead of arduino/setup-protoc to avoid GitHub release rate limits / outages.

@@ -1240,6 +1240,7 @@ jobs:
           # output, so a formatting change in a new release would fail every PR.
           # Keep in step with `just hakari`.
           tools: cargo-hakari@0.9.39
+          sccache: "true"
       - name: Clippy, hakari and lint inheritance
         run: |
           # crates/workspace-hack must match the dependency graph, or builds
@@ -1298,6 +1299,24 @@ jobs:
           cargo fmt --manifest-path "$manifest" --check
           cargo clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
           cargo test --locked --manifest-path "$manifest"
+
+      # EXPERIMENT (ci/sccache-experiment): hit rate for this job.
+      - name: sccache stats
+        if: ${{ !cancelled() }}
+        run: |
+          # Never fails the job: no wrapper means sccache was unavailable.
+          if [[ "${RUSTC_WRAPPER:-}" != "sccache" ]] || ! stats=$(sccache --show-stats 2>&1); then
+            echo "::warning title=sccache stats::sccache was not used in this job"
+            exit 0
+          fi
+          echo "$stats"
+          {
+            echo "### sccache (${{ github.job }})"
+            echo
+            echo '```'
+            echo "$stats"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
 
   cargo-check-and-test:
     name: Build oxy
@@ -1374,6 +1393,7 @@ jobs:
           # for the entry with a subset of it.
           cache-key: test
           save-cache: "false"
+          sccache: "true"
 
       # The dist is embedded by `include_dir!` through the committed symlink
       # crates/server/dist -> ../../web-app/dist. An empty web-app/dist makes
@@ -1465,6 +1485,24 @@ jobs:
             echo "| Peak memory | $(cat "$MEM_WATERMARK_FILE" 2>/dev/null || echo "not sampled") |"
             echo "| Artifact | \`oxy-binary-ci\`, for the test partitions, agentic tests and the canary |"
             echo
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      # EXPERIMENT (ci/sccache-experiment): hit rate for this job.
+      - name: sccache stats
+        if: ${{ !cancelled() }}
+        run: |
+          # Never fails the job: no wrapper means sccache was unavailable.
+          if [[ "${RUSTC_WRAPPER:-}" != "sccache" ]] || ! stats=$(sccache --show-stats 2>&1); then
+            echo "::warning title=sccache stats::sccache was not used in this job"
+            exit 0
+          fi
+          echo "$stats"
+          {
+            echo "### sccache (${{ github.job }})"
+            echo
+            echo '```'
+            echo "$stats"
+            echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
 
       # The tests run against this binary (OXY_BIN in cargo-test-partition), and
@@ -1564,6 +1602,7 @@ jobs:
           # The SAME nextest as the partitions: an archive is read back by the
           # version that wrote it.
           tools: nextest@${{ env.NEXTEST_VERSION }}
+          sccache: "true"
 
       # Before the compile, so a broken selector fails in seconds. Everything
       # but a pull request tests the whole workspace. On a pull request the
@@ -1748,7 +1787,25 @@ jobs:
             echo "partitions=$(jq -cn --argjson n "$count" '[range(1; $n + 1)]')"
           } >>"$GITHUB_OUTPUT"
 
-      # Per-unit build durations for the step above, kept because nothing else
+      # EXPERIMENT (ci/sccache-experiment): hit rate for this job.
+      - name: sccache stats
+        if: ${{ !cancelled() }}
+        run: |
+          # Never fails the job: no wrapper means sccache was unavailable.
+          if [[ "${RUSTC_WRAPPER:-}" != "sccache" ]] || ! stats=$(sccache --show-stats 2>&1); then
+            echo "::warning title=sccache stats::sccache was not used in this job"
+            exit 0
+          fi
+          echo "$stats"
+          {
+            echo "### sccache (${{ github.job }})"
+            echo
+            echo '```'
+            echo "$stats"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      # Per-unit build durations for `Archive tests`, kept because nothing else
       # can answer "codegen or link?" about that tail. Not gated on the
       # transport: it is a handful of KB and wanted on every runner.
       - name: Upload cargo build timings
