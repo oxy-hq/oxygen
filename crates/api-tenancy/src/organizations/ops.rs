@@ -31,6 +31,7 @@ pub(super) fn org_response(org: &organizations::Model, role: &OrgRole) -> OrgRes
         role: role.as_str().to_string(),
         created_at: org.created_at.to_rfc3339(),
         updated_at: org.updated_at.to_rfc3339(),
+        has_logo: org.logo.is_some(),
         workspace_count: None,
         member_count: None,
         may_provision_workspace: None,

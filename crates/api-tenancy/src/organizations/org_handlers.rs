@@ -171,6 +171,7 @@ pub async fn list_orgs(
                 role,
                 created_at: org.created_at.to_rfc3339(),
                 updated_at: org.updated_at.to_rfc3339(),
+                has_logo: org.logo.is_some(),
                 workspace_count: Some(workspace_counts.get(&org.id).copied().unwrap_or(0)),
                 member_count: Some(member_counts.get(&org.id).copied().unwrap_or(0)),
                 may_provision_workspace: Some(may_provision.contains(&org.id)),

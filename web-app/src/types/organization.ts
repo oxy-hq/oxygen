@@ -10,6 +10,9 @@ export interface Organization {
   /** Bumped on any org update (incl. logo upload/remove); used to
    *  cache-bust the workspace logo <img>. */
   updated_at?: string;
+  /** Whether a logo is uploaded. Absent on org shapes that do not carry it
+   *  (the staff lookup of a tenant), which reads as "try it". */
+  has_logo?: boolean;
   workspace_count?: number;
   member_count?: number;
   /** The server's answer to "may this person create a workspace here": an

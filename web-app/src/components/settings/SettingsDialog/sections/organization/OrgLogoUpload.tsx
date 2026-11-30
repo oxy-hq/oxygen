@@ -1,13 +1,12 @@
 import { ImageUp, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { workspaceLogoUrl } from "@/components/Shell/logoUrl";
+import { orgLogoUrl } from "@/components/org/OrgLogo";
 import { Button } from "@/components/ui/shadcn/button";
 import { Label } from "@/components/ui/shadcn/label";
 import { useDeleteOrgLogo, useUploadOrgLogo } from "@/hooks/api/organizations";
 import { OrganizationService } from "@/services/api/organizations";
 import useCurrentOrg from "@/stores/useCurrentOrg";
-import useCurrentWorkspace from "@/stores/useCurrentWorkspace";
 import type { Organization } from "@/types/organization";
 
 const ACCEPT = "image/png,image/jpeg,image/svg+xml,image/webp,image/gif";
@@ -17,17 +16,15 @@ const MAX_BYTES = 1024 * 1024; // 1 MB
 /** Org logo upload — white-labels the workspace HQ chrome (rail tile + HQ
  *  heading). Org-level; one logo shown across all the org's workspaces. */
 export default function OrgLogoUpload({ org }: { org: Organization }) {
-  const { workspace } = useCurrentWorkspace();
   const { setOrg } = useCurrentOrg();
   const uploadLogo = useUploadOrgLogo();
   const deleteLogo = useDeleteOrgLogo();
   const fileRef = useRef<HTMLInputElement>(null);
   const [broken, setBroken] = useState(false);
 
-  // The logo is served through the workspace endpoint (org logo first, then
-  // the code-first file). `updated_at` busts the cache after a change.
-  const previewUrl =
-    workspace?.id && !broken ? workspaceLogoUrl(workspace.id, org.updated_at) : null;
+  // Keyed by org, so an org with no workspace yet still previews its logo.
+  // `updated_at` busts the cache after a change.
+  const previewUrl = org.has_logo !== false && !broken ? orgLogoUrl(org.id, org.updated_at) : null;
 
   const refreshOrg = async () => {
     try {

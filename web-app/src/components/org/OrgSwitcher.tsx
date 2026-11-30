@@ -1,5 +1,6 @@
-import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { OrgLogo } from "@/components/org/OrgLogo";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -45,10 +46,8 @@ export default function OrgSwitcher() {
           className='max-w-52 gap-2 font-normal'
           data-testid='onboarding-org-switcher'
         >
-          <div className='flex size-5 items-center justify-center rounded bg-primary/10 font-bold text-primary text-xs'>
-            {active?.name?.[0]?.toUpperCase() ?? <Building2 className='size-3' />}
-          </div>
-          <span className='flex-1 truncate text-left'>{active?.name ?? "Select organization"}</span>
+          <OrgLogo org={active} className='size-5' />
+          <span className='flex-1 truncate text-left'>{active.name}</span>
           <ChevronsUpDown className='size-3.5 shrink-0 text-muted-foreground' />
         </Button>
       </DropdownMenuTrigger>
@@ -65,14 +64,12 @@ export default function OrgSwitcher() {
             }}
             className={cn(
               "flex cursor-pointer items-center gap-2",
-              org.id === active?.id && "bg-muted"
+              org.id === active.id && "bg-muted"
             )}
           >
-            <div className='flex size-6 items-center justify-center rounded bg-primary/10 font-bold text-primary text-xs'>
-              {org.name[0]?.toUpperCase()}
-            </div>
+            <OrgLogo org={org} />
             <span className='flex-1 truncate'>{org.name}</span>
-            {org.id === active?.id && <Check className='size-4 text-primary' />}
+            {org.id === active.id && <Check className='size-4 text-primary' />}
           </DropdownMenuItem>
         ))}
         {canCreateOrgs && (

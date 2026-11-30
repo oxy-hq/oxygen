@@ -16,8 +16,11 @@ pub struct OrgResponse {
     pub role: String,
     pub created_at: String,
     /// Bumped on any org update (incl. logo upload/remove). The frontend
-    /// uses it to cache-bust the `/{workspace_id}/logo` <img>.
+    /// uses it to cache-bust the logo <img>.
     pub updated_at: String,
+    /// Whether a logo is uploaded, so a list of orgs asks `/orgs/{id}/logo`
+    /// only for the ones that have one.
+    pub has_logo: bool,
     /// Populated by list endpoints only. Single-org endpoints leave this None
     /// to avoid an extra query on the hot path.
     #[serde(skip_serializing_if = "Option::is_none")]

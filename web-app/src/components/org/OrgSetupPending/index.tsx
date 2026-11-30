@@ -2,6 +2,7 @@ import { Building2, LogOut, Settings } from "lucide-react";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import OxyLogo from "@/components/OxyLogo";
+import { OrgLogo } from "@/components/org/OrgLogo";
 import { LegacySettingsParamRedirect } from "@/components/settings/LegacySettingsParamRedirect";
 import { useOpenSettings } from "@/components/settings/useSettingsRoute";
 import { Button } from "@/components/ui/shadcn/button";
@@ -79,9 +80,11 @@ export default function OrgSetupPending({ org }: Props) {
         <div className='flex w-full max-w-xl flex-col items-center gap-6'>
           <div className='w-full max-w-md space-y-6 rounded-2xl border bg-card p-8 text-center'>
             <div className='space-y-2'>
-              <div className='mx-auto mb-4 flex size-10 items-center justify-center rounded-full bg-primary/10'>
-                <Building2 className='size-5 text-primary' />
-              </div>
+              <OrgLogo
+                org={org}
+                className='mx-auto mb-4 size-10 rounded-full'
+                fallback={<Building2 className='size-5 text-primary' />}
+              />
               <h1
                 className='font-serif text-2xl tracking-tight'
                 data-testid='org-setup-pending-title'

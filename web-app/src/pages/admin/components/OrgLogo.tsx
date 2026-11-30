@@ -12,19 +12,24 @@ const BOX: Record<"sm" | "md" | "lg", string> = {
  * bytes through the authenticated admin API (as a data URL), so it works for
  * any tenant an Oxy admin can see — no public image endpoint. Falls back to a
  * neutral monogram while loading or when no logo is set.
+ *
+ * In a list, pass the row's `has_logo` as `hasLogo`: `false` skips the request,
+ * so a page of orgs without logos costs nothing. Absent means "ask".
  */
 export const OrgLogo = ({
   orgId,
   name,
+  hasLogo,
   size = "sm",
   className
 }: {
   orgId: string;
   name: string;
+  hasLogo?: boolean;
   size?: "sm" | "md" | "lg";
   className?: string;
 }) => {
-  const { data: dataUrl } = useAdminOrgLogo(orgId);
+  const { data: dataUrl } = useAdminOrgLogo(orgId, hasLogo);
   const box = BOX[size];
   if (dataUrl) {
     return (

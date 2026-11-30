@@ -97,7 +97,9 @@ fn org_routes() -> Router<AppState> {
         )
         .route(
             "/logo",
-            put(org_logo::upload_org_logo).delete(org_logo::delete_org_logo),
+            get(org_logo::get_org_logo)
+                .put(org_logo::upload_org_logo)
+                .delete(org_logo::delete_org_logo),
         )
         .route("/members", get(organizations::list_members))
         .route(

@@ -25,8 +25,8 @@ import { useAdminOrgs } from "@/hooks/api/billing";
 import type { AdminOrgRow, BillingStatusId } from "@/services/api/billing";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminPage } from "../components/AdminPage";
+import { OrgLogo } from "../components/OrgLogo";
 import { BillingDisabledNotice } from "./components/BillingDisabledNotice";
-import { OrgAvatar } from "./components/OrgAvatar";
 import ProvisionSubscriptionDialog from "./components/ProvisionSubscriptionDialog";
 import SubscriptionDetailDialog from "./components/SubscriptionDetailDialog";
 
@@ -160,7 +160,7 @@ export default function AdminBillingQueue() {
                       >
                         <TableCell>
                           <div className='flex items-center gap-3'>
-                            <OrgAvatar name={org.name} />
+                            <OrgLogo orgId={org.id} name={org.name} hasLogo={org.has_logo} />
                             <div className='flex flex-col'>
                               <span className='font-medium'>{org.name}</span>
                               <span className='text-muted-foreground text-xs'>/{org.slug}</span>

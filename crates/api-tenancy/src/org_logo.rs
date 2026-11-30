@@ -1,9 +1,11 @@
-//! Org-level logo upload / remove. The uploaded image white-labels the
-//! workspace HQ chrome (rail tile + HQ heading). Bytes live inline on the
-//! organization row; **serving** is handled by `workspace_logo`, which
-//! prefers the org logo over the code-first `logo.*` file.
+//! Org-level logo upload / remove / read. The uploaded image white-labels the
+//! workspace HQ chrome (rail tile + HQ heading) and marks the org wherever
+//! orgs are listed. Bytes live inline on the organization row. Two routes
+//! serve them: `get_org_logo` here, keyed by org, and `workspace_logo`, keyed
+//! by workspace.
 //!
-//! Admin-gated via the `OrgAdmin` extractor (same bar as renaming the org).
+//! Writes are admin-gated via the `OrgAdmin` extractor (same bar as renaming
+//! the org); the read is open to every member.
 //! The image is sent as a raw request body with its `Content-Type` header —
 //! no multipart — which keeps both the handler and the frontend trivial.
 
@@ -18,6 +20,7 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
 
+use oxy_server_authz::org_context::OrgContextExtractor;
 use oxy_server_authz::role_guards::OrgAdmin;
 
 /// Logos are tiny; cap well below axum's default 2 MB body limit.
@@ -45,6 +48,22 @@ fn allowed_content_type(headers: &HeaderMap) -> Option<&'static str> {
         .iter()
         .copied()
         .find(|t| t.eq_ignore_ascii_case(base))
+}
+
+/// `GET /orgs/{org_id}/logo` — the org's uploaded logo, or 404 (the frontend
+/// then draws the name initial). Any member may read it: it is the mark beside
+/// the org's name wherever orgs are listed (the org switchers), including an
+/// org that has no workspace yet, which `/{workspace_id}/logo` cannot reach.
+/// Membership is `org_middleware`'s check; the bytes ride the row it loaded.
+pub async fn get_org_logo(
+    OrgContextExtractor(ctx): OrgContextExtractor,
+) -> Result<Response, StatusCode> {
+    let bytes = ctx.org.logo.ok_or(StatusCode::NOT_FOUND)?;
+    let mime = ctx
+        .org
+        .logo_content_type
+        .unwrap_or_else(|| "image/png".to_string());
+    Ok(crate::workspace_logo::logo_response(mime, bytes))
 }
 
 /// `PUT /orgs/{org_id}/logo` — store the raw image bytes on the org row.
@@ -240,6 +259,60 @@ mod tests {
         assert_eq!(
             allowed_content_type(&headers_with("IMAGE/PNG")),
             Some("image/png")
+        );
+    }
+
+    /// A plain Member's context for an org holding `logo` (the read is open to
+    /// every member, so the lowest role is the one worth asking as).
+    fn member_of_org_with(logo: Option<(&str, &[u8])>) -> OrgContextExtractor {
+        let now = Utc::now().fixed_offset();
+        let org_id = Uuid::new_v4();
+        OrgContextExtractor(oxy_server_authz::org_context::OrgContext {
+            org: organizations::Model {
+                id: org_id,
+                name: "Acme".to_string(),
+                slug: "acme".to_string(),
+                logo: logo.map(|(_, bytes)| bytes.to_vec()),
+                logo_content_type: logo.map(|(mime, _)| mime.to_string()),
+                created_at: now,
+                updated_at: now,
+            },
+            membership: entity::org_members::Model {
+                id: Uuid::new_v4(),
+                org_id,
+                user_id: Uuid::new_v4(),
+                role: entity::org_members::OrgRole::Member,
+                created_at: now,
+                updated_at: now,
+            },
+            is_global_override: false,
+        })
+    }
+
+    #[tokio::test]
+    async fn a_member_reads_the_uploaded_logo_behind_the_hardening_headers() {
+        let resp = get_org_logo(member_of_org_with(Some(("image/svg+xml", b"<svg/>"))))
+            .await
+            .expect("an uploaded logo is served");
+        let h = resp.headers();
+        assert_eq!(h.get(header::CONTENT_TYPE).unwrap(), "image/svg+xml");
+        // The same serve boundary as the workspace route: an SVG never runs.
+        assert_eq!(h.get(header::CONTENT_DISPOSITION).unwrap(), "attachment");
+        assert_eq!(
+            h.get(header::CONTENT_SECURITY_POLICY).unwrap(),
+            "default-src 'none'; sandbox"
+        );
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], b"<svg/>");
+    }
+
+    #[tokio::test]
+    async fn an_org_without_a_logo_answers_not_found() {
+        assert_eq!(
+            get_org_logo(member_of_org_with(None)).await.unwrap_err(),
+            StatusCode::NOT_FOUND
         );
     }
 

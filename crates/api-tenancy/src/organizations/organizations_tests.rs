@@ -55,6 +55,28 @@ fn org_response_serializes_correctly() {
 }
 
 #[test]
+fn org_response_reports_whether_a_logo_is_uploaded() {
+    let now = chrono::Utc::now().fixed_offset();
+    let org = |logo: Option<Vec<u8>>| entity::organizations::Model {
+        id: Uuid::new_v4(),
+        name: "Org".to_string(),
+        slug: "org".to_string(),
+        logo_content_type: logo.as_ref().map(|_| "image/png".to_string()),
+        logo,
+        created_at: now,
+        updated_at: now,
+    };
+
+    assert!(org_response(&org(Some(vec![1, 2, 3])), &OrgRole::Member).has_logo);
+    assert!(!org_response(&org(None), &OrgRole::Member).has_logo);
+    // The bytes themselves never ride the JSON; only the flag does.
+    let json =
+        serde_json::to_value(org_response(&org(Some(vec![1, 2, 3])), &OrgRole::Member)).unwrap();
+    assert_eq!(json["has_logo"], true);
+    assert!(json.get("logo").is_none());
+}
+
+#[test]
 fn org_response_owner_role() {
     let now = chrono::Utc::now().fixed_offset();
     let org = entity::organizations::Model {

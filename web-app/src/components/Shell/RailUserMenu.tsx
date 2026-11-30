@@ -1,6 +1,7 @@
 import { Check, LogOut, Plus, Settings, Shield } from "lucide-react";
 import { type ComponentPropsWithoutRef, forwardRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { OrgLogo } from "@/components/org/OrgLogo";
 import { useOpenSettings } from "@/components/settings/useSettingsRoute";
 import { UserAvatar } from "@/components/UserAvatar";
 import { focusRing, sectionLinkOff } from "@/components/ui/reference/tokens";
@@ -51,9 +52,7 @@ function OrgSwitcherGroup() {
               currentOrg?.id === org.id && "bg-muted"
             )}
           >
-            <div className='flex h-6 w-6 items-center justify-center rounded bg-primary/10 font-bold text-primary text-xs'>
-              {org.name[0]?.toUpperCase()}
-            </div>
+            <OrgLogo org={org} />
             <span className='flex-1 truncate'>{org.name}</span>
             {currentOrg?.id === org.id && <Check className='h-4 w-4 text-primary' />}
           </DropdownMenuItem>

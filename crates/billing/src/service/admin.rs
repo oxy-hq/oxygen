@@ -62,6 +62,7 @@ impl BillingService {
                 status: billing.status.as_str().to_string(),
                 created_at: billing.created_at.with_timezone(&Utc),
                 stripe_subscription_id: billing.stripe_subscription_id.clone(),
+                has_logo: org.logo.is_some(),
             });
         }
         Ok(out)
