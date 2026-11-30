@@ -105,7 +105,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.13.0",
+    "@anthropic-ai/sdk": "^1.14.0",
     "@playwright/mcp": "0.0.86",
     "@playwright/test": "^1.65.1",
     "@testing-library/jest-dom": "^8.0.0",
@@ -113,10 +113,10 @@
     "@testing-library/user-event": "^14.6.13",
     "@types/jsdom": "^30.0.0",
     "@types/lodash": "^4.17.27",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/nunjucks": "3.2.6",
     "@types/papaparse": "^5.5.2",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/react-syntax-highlighter": "^15.5.13",
     "@types/unist": "^3.0.3",
@@ -125,9 +125,9 @@
     "rollup-plugin-visualizer": "^7.3.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vite-plugin-node-polyfills": "^0.28.0",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.19.0"
