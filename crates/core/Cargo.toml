@@ -176,7 +176,9 @@ tracing-subscriber = { workspace = true }
 
 [lib]
 name = "oxy"
-crate-type = ["cdylib", "rlib"]
+# rlib only. The cdylib this used to also build dated from the Python bindings
+# (removed in #1490); nothing loads it, every build linked it, and sccache
+# cannot cache a crate that emits one, so everything above `oxy` missed.
 
 [features]
 default = []
