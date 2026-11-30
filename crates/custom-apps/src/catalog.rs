@@ -17,10 +17,15 @@
 //! - **Publish.** A publish naming an install is refused in admit, just after
 //!   authorization (`custom_apps_publish::admit`), so an org Admin cannot
 //!   publish over it and a caller with no standing learns nothing.
-//! - **Run functions.** The function readers resolve no build for an install
-//!   (`env_resolve::resolve_function_environment`): a function needs the
-//!   install's own data homes (an OLTP writer named after the catalog app, its
-//!   secrets, its schedules), which are the next phase.
+//! - **Run functions off the route.** A route call (`/fn`) runs the catalog
+//!   app's production build as the install
+//!   (`env_resolve::resolve_function_environment_cached`), and a function that
+//!   declares a data home or a power an admin approves is refused there
+//!   (`custom_apps_functions::pipeline::install_gate`). Every other reader (schedules,
+//!   webhooks, events, queued jobs) resolves no build for an install
+//!   (`env_resolve::resolve_function_environment`): those need the install's
+//!   own data homes (an OLTP writer named after the catalog app) and
+//!   schedules, which are the next phase.
 //!
 //! A release reaches an install within the app-resolution cache's TTL (60 s):
 //! the install's cached entry carries the catalog app's pointers, read when the

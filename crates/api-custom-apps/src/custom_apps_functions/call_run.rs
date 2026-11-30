@@ -153,7 +153,7 @@ pub(crate) async fn run_call(
         )
     })?;
     let admission = admitted.admission.clone();
-    let prepared = pipeline::prepare(db, app, admission, admitted.build_id, function)
+    let prepared = pipeline::prepare(db, app, admission, admitted.build(), function)
         .await
         .map_err(|e| failure_of(e, app, function))?;
     let owner_id = super::org_owner(db, app.org_id)

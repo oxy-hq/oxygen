@@ -73,7 +73,7 @@ async fn seed_workspace(db: &DatabaseConnection, org_id: Uuid) -> Uuid {
 
 /// The staff user `OXY_OWNER` names: Global Owner standing, scope over every
 /// org.
-async fn seed_global_owner(db: &DatabaseConnection) -> AuthenticatedUser {
+pub(super) async fn seed_global_owner(db: &DatabaseConnection) -> AuthenticatedUser {
     let user_id = Uuid::new_v4();
     let email = format!("staff-{user_id}@example.com");
     let owner = users::ActiveModel {
@@ -116,7 +116,7 @@ async fn reload(db: &DatabaseConnection, id: Uuid) -> Option<apps::Model> {
         .expect("reload app")
 }
 
-type Refused = (StatusCode, String);
+pub(super) type Refused = (StatusCode, String);
 
 /// A console refusal as `(status, message)`. A macro because the body's type
 /// is private to the console.
@@ -126,7 +126,7 @@ macro_rules! refused {
     };
 }
 
-async fn list(staff: &AuthenticatedUser, app_id: Uuid) -> Result<(), Refused> {
+pub(super) async fn list(staff: &AuthenticatedUser, app_id: Uuid) -> Result<(), Refused> {
     list_app(
         RefuseSandboxAgent,
         RequestActor::session(staff.clone()),
@@ -151,7 +151,7 @@ async fn unlist(staff: &AuthenticatedUser, app_id: Uuid) -> Result<(), Refused> 
 }
 
 /// Create an install of `catalog_app_id` in `org_id` through the console.
-async fn install(
+pub(super) async fn install(
     staff: &AuthenticatedUser,
     catalog_app_id: Uuid,
     org_id: Uuid,
@@ -178,7 +178,7 @@ async fn install(
 
 /// Make the install serve production to its org's members, as the console's
 /// Publish does for any app.
-async fn publish_install(db: &DatabaseConnection, id: Uuid) {
+pub(super) async fn publish_install(db: &DatabaseConnection, id: Uuid) {
     apps::ActiveModel {
         id: ActiveValue::Unchanged(id),
         published_at: ActiveValue::Set(Some(Utc::now().fixed_offset())),
@@ -356,10 +356,12 @@ async fn an_installs_members_cannot_open_the_catalog_app_itself() {
     );
 }
 
-/// Its functions run nothing, though the catalog app's production build has
-/// a pointer: an install has no data homes of its own yet.
+/// Off the route (a schedule, a webhook, an event, a queued job) its
+/// functions run nothing, though the catalog app's production build has a
+/// pointer: those need the install's own data homes and schedules. A route
+/// call does run it (`catalog_install_functions`).
 #[tokio::test]
-async fn an_install_runs_no_functions() {
+async fn an_install_runs_no_functions_off_the_route() {
     let s = served().await;
     let install = reload(&s.db, s.install_id).await.expect("install row");
     let resolved = oxy_custom_apps::env_resolve::resolve_function_environment(

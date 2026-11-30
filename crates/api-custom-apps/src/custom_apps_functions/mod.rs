@@ -1277,7 +1277,7 @@ async fn invoke_function(
     // admit → route gates → prepare → acquire → run → record → answer.
     let door = pipeline::Door::Route {
         caller: &outcome.caller,
-        cached: &outcome.environments,
+        cached: &outcome.serving,
     };
     let admitted = admit_route(&db, app, &environment, &request, door).await?;
     // Every answer from here on names the build it ran against
@@ -1288,7 +1288,7 @@ async fn invoke_function(
     let answered: Result<Response, Response> = async {
         let call = admit_route_call(&db, &outcome, &admitted, &request).await?;
         let admission = admitted.admission.clone();
-        let prepared = pipeline::prepare(&db, app, admission, admitted.build_id, function_name)
+        let prepared = pipeline::prepare(&db, app, admission, admitted.build(), function_name)
             .await
             .map_err(|e| e.into_response(function_name))?;
         let invocation_id = match acquire_route_invocation(&db, &call, admitted.build_id).await {
@@ -1872,7 +1872,7 @@ pub(crate) async fn run_scheduled_function(
     .await
     .map_err(|e| e.into_message(function_name))?;
     let admission = admitted.admission.clone();
-    let prepared = pipeline::prepare(db, &app, admission, admitted.build_id, function_name)
+    let prepared = pipeline::prepare(db, &app, admission, admitted.build(), function_name)
         .await
         .map_err(|e| e.into_message(function_name))?;
     let owner_id = org_owner(db, app.org_id).await?;

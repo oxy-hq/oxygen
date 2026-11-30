@@ -43,6 +43,10 @@ use super::{
     failure_signal, function_cache, json_error, no_build_response, run_policy,
 };
 
+/// What a catalog install's function may not declare yet: a data home, or a
+/// power an admin approves per install.
+pub(super) mod install_gate;
+
 /// Which door a run came in by, which decides when it is admitted.
 pub(super) enum Door<'a> {
     /// A route call: admitted for `caller` **before** the function is looked
@@ -50,8 +54,9 @@ pub(super) enum Door<'a> {
     /// build holds.
     Route {
         caller: &'a oxy_server_authz::contract::Caller,
-        /// The app's builds from the resolution cache, for production's answer.
-        cached: &'a super::super::custom_apps_env_resolve::EnvironmentBuilds,
+        /// The builds the app serves, from the resolution cache, for
+        /// production's answer: its catalog app's, for an install.
+        cached: &'a oxy_custom_apps::catalog::ServingBuilds,
     },
     /// A queued run has no viewer. Production runs as it always has; outside
     /// production what queued it decides (`queued_admission`): a check, Run
@@ -73,7 +78,27 @@ pub(super) struct Admitted {
     pub(super) resolved: ResolvedEnvironment,
     pub(super) admission: Admission,
     pub(super) build_id: Uuid,
+    /// The app the build belongs to, whose id keys its functions and
+    /// artifacts: the catalog app, for an install.
+    pub(super) builds_owner: Uuid,
     pub(super) manifest: FunctionManifestEntry,
+}
+
+/// The build a run executes, and the app whose id keys its functions and
+/// artifacts: the catalog app, for an install.
+#[derive(Clone, Copy)]
+pub(super) struct RunBuild {
+    pub(super) id: Uuid,
+    pub(super) owner: Uuid,
+}
+
+impl Admitted {
+    pub(super) fn build(&self) -> RunBuild {
+        RunBuild {
+            id: self.build_id,
+            owner: self.builds_owner,
+        }
+    }
 }
 
 /// Everything the runtime needs that the admission did not already carry.
@@ -102,6 +127,11 @@ pub(super) enum PrepareError {
     Policy(String),
     BuildStore(String),
     ArtifactMissing(String),
+    /// A catalog install's function declares `power`, which an install cannot
+    /// have yet (`install_gate`).
+    CatalogInstall {
+        power: &'static str,
+    },
 }
 
 impl From<EnvironmentRefused> for PrepareError {
@@ -192,6 +222,11 @@ impl PrepareError {
                      re-publish the app"
                 ),
             ),
+            Self::CatalogInstall { power } => json_error(
+                S::CONFLICT,
+                crate::custom_apps_publish::CATALOG_INSTALL_CODE,
+                &install_gate::refused_message(function_name, power),
+            ),
         }
     }
 
@@ -214,6 +249,7 @@ impl PrepareError {
             Self::Policy(e) => format!("environment policy lookup failed: {e}"),
             Self::BuildStore(e) => format!("build store fetch failed: {e}"),
             Self::ArtifactMissing(artifact_rel) => format!("artifact '{artifact_rel}' not found"),
+            Self::CatalogInstall { power } => install_gate::refused_message(function_name, power),
         }
     }
 }
@@ -227,6 +263,12 @@ pub(super) async fn admit(
     function_name: &str,
     door: Door<'_>,
 ) -> Result<Admitted, PrepareError> {
+    // Only a route call reaches an install's build; a queued run of one
+    // resolves none (`resolve_function_environment`).
+    let builds_owner = match &door {
+        Door::Route { cached, .. } => cached.app_id,
+        Door::Queued { .. } => app.id,
+    };
     let resolved = match &door {
         Door::Route { cached, .. } => {
             resolve_function_environment_cached(db, app, cached, environment).await
@@ -247,7 +289,7 @@ pub(super) async fn admit(
     let build_id = resolved
         .build_id
         .ok_or_else(|| PrepareError::NoBuild(resolved.environment.clone()))?;
-    let func_row = function_cache::function_row(db, app.id, build_id, function_name)
+    let func_row = function_cache::function_row(db, builds_owner, build_id, function_name)
         .await
         .map_err(|e| PrepareError::FunctionLookup(e.to_string()))?
         .ok_or(PrepareError::FunctionNotFound { build: build_id })?;
@@ -269,12 +311,29 @@ pub(super) async fn admit(
         .as_ref()
         .and_then(|j| serde_json::from_value(j.clone()).ok())
         .unwrap_or_default();
+    refuse_what_an_install_lacks(app, &manifest)?;
     Ok(Admitted {
         resolved,
         admission,
         build_id,
+        builds_owner,
         manifest,
     })
+}
+
+/// A catalog install's function that declares a power an install cannot have
+/// yet is refused here, before any invocation row (`install_gate`).
+fn refuse_what_an_install_lacks(
+    app: &apps::Model,
+    manifest: &FunctionManifestEntry,
+) -> Result<(), PrepareError> {
+    if !oxy_custom_apps::source::is_catalog_install(app) {
+        return Ok(());
+    }
+    match install_gate::lacks(manifest) {
+        Some(power) => Err(PrepareError::CatalogInstall { power }),
+        None => Ok(()),
+    }
 }
 
 /// Load the build record, decide the policy the run executes under and fetch
@@ -284,11 +343,11 @@ pub(super) async fn prepare(
     db: &DatabaseConnection,
     app: &apps::Model,
     admission: Admission,
-    build_id: Uuid,
+    run_build: RunBuild,
     function_name: &str,
 ) -> Result<PreparedRun, PrepareError> {
     // The build's string `build_id` (build store key) from its uuid.
-    let build = load_build(db, build_id).await?;
+    let build = load_build(db, run_build.id).await?;
     // What the run may do in its environment (`run_policy`), decided once for
     // the whole invocation: outside production, where `ctx.oltp` lands, the
     // semantic model the build pins, the `env` keys it shares with production
@@ -300,7 +359,7 @@ pub(super) async fn prepare(
             GateError::Db(e) => PrepareError::Policy(e.to_string()),
         })?;
     let artifact_rel = format!("functions/{function_name}.js");
-    let artifact = artifact_cache::get(app.id, &build.build_id, &artifact_rel)
+    let artifact = artifact_cache::get(run_build.owner, &build.build_id, &artifact_rel)
         .await
         .map_err(|e| PrepareError::BuildStore(e.to_string()))?
         .ok_or(PrepareError::ArtifactMissing(artifact_rel))?;

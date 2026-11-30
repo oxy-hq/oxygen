@@ -307,6 +307,8 @@ pub struct FunctionCapabilities {
     /// fetch rather than fall back — so absence has to mean "the default", not
     /// "nothing".
     pub fetch_max_bytes: Option<u64>,
+    /// A catalog install's run: the broker refuses `ctx.airway.run` (`pipeline::install_gate`).
+    pub catalog_install: bool,
     /// Gate for `ctx.oxygen.frontline.devices.*`: the manifest asks for
     /// `"oxygen": { "frontline": { "devices": "manage" } }`. Necessary, not
     /// sufficient: an org admin's approval is the host's second gate

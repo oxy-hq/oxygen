@@ -313,7 +313,7 @@ pub(super) async fn dispatch_host_call(
             .unknown_op_message(call.sub_op().unwrap_or_default());
         return (call.into_reply(), Err(HostError::backend(message)));
     };
-    if let Err(refusal) = host.capabilities().refuse(op) {
+    if let Err(refusal) = refuse_ungranted(host.as_ref(), op) {
         return (call.into_reply(), Err(refusal));
     }
     if let Err(refusal) = admit_by_environment(&call, op, host.as_ref()).await {
@@ -362,6 +362,15 @@ pub(super) async fn dispatch_host_call(
         HostCall::PlatformFacts { opts, reply } => (reply, host.platform_facts(opts).await),
         HostCall::AppAction { payload, reply, .. } => (reply, host.app_action(op, payload).await),
     }
+}
+
+/// What the run was not granted for `op`: a capability its manifest lacks
+/// (`FunctionCapabilities::refuse`), or a power a catalog install cannot have
+/// that no manifest key names (`pipeline::install_gate::refuse_op`).
+fn refuse_ungranted(host: &dyn FunctionHost, op: HostOp) -> Result<(), HostError> {
+    let capabilities = host.capabilities();
+    capabilities.refuse(op)?;
+    super::super::pipeline::install_gate::refuse_op(capabilities.catalog_install, op)
 }
 
 /// The sub-op a family's host method takes, as the registry spells it —

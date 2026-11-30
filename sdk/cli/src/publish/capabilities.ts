@@ -83,7 +83,8 @@ export interface GatedCapability {
  * written as, the build's declared events (the app-level `events` block, which
  * the manifest schema checks `events.publish` against) and the pipelines an
  * upload may name (its gate is `source_uploads`) shape a call that is allowed
- * rather than gate a capability.
+ * rather than gate a capability. `catalog_install` is absent too: it marks a
+ * catalog install's run, not a gate a manifest opens.
  */
 const ENTRIES = {
   secrets_write: {

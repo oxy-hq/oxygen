@@ -211,17 +211,26 @@ pub async fn resolve_environment<C: ConnectionTrait>(
 /// `AuthOutcome::environments`): production is answered from them without a
 /// query, as the `apps` row in hand once answered it. Staging and a sandbox are
 /// read from their rows as ever, so a publish to either is seen at once.
+///
+/// `cached` is what the row serves (`crate::catalog::ServingBuilds`). For a
+/// catalog install that is its catalog app's builds, and a route call runs the
+/// catalog app's production build, never a fallback and never staging's or a
+/// sandbox's: what an install's functions may do is decided per function
+/// (`custom_apps_functions::pipeline::install_gate`).
 pub async fn resolve_function_environment_cached<C: ConnectionTrait>(
     db: &C,
     app: &apps::Model,
-    cached: &EnvironmentBuilds,
+    cached: &crate::catalog::ServingBuilds,
     environment: &AppEnvironment,
 ) -> Result<ResolvedEnvironment, DbErr> {
     if crate::source::is_catalog_install(app) {
-        return Ok(runs_nothing(environment));
+        return Ok(install_route_environment(cached, environment));
     }
     if *environment == AppEnvironment::Production {
-        return cached.resolve_for_functions(db, environment).await;
+        return cached
+            .environments
+            .resolve_for_functions(db, environment)
+            .await;
     }
     resolve_function_environment(db, app, environment).await
 }
@@ -249,7 +258,20 @@ pub async fn resolve_function_environment<C: ConnectionTrait>(
         .await
 }
 
-/// What a catalog install's functions run: nothing, in every environment
+/// What a route call to a catalog install runs: the catalog app's production
+/// build in production, nothing anywhere else.
+fn install_route_environment(
+    serving: &crate::catalog::ServingBuilds,
+    environment: &AppEnvironment,
+) -> ResolvedEnvironment {
+    if *environment != AppEnvironment::Production {
+        return runs_nothing(environment);
+    }
+    serving.environments.resolve(environment)
+}
+
+/// What a catalog install's functions run off the route (a schedule, a
+/// webhook, an event, a queued job): nothing, in every environment
 /// (`crate::catalog`). Its own pointers are empty anyway, since nobody
 /// publishes to an install, but the function readers say so by the row's
 /// type rather than by the absence of a pointer, so a pointer written by hand

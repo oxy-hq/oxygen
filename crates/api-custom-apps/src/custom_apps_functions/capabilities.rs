@@ -12,6 +12,40 @@ pub(super) fn manifest_capabilities(
     app: &entity::apps::Model,
     build: &entity::app_builds::Model,
 ) -> host::FunctionCapabilities {
+    let declared = declared_capabilities(entry, app, build);
+    if oxy_custom_apps::source::is_catalog_install(app) {
+        return withheld_from_an_install(declared);
+    }
+    declared
+}
+
+/// `caps` less every writer an install has no home for yet, and marked as an
+/// install's so the broker refuses what no manifest key names (`ctx.airway.run`).
+/// A function that declares a writer is refused before it runs
+/// (`install_gate`); this covers what the build declares for all its functions
+/// (`calls`, `oltpChanges`), and keeps a writer from ever being derived from an
+/// install's slug, which names a schema nobody migrated.
+#[cfg(feature = "custom-app-functions")]
+fn withheld_from_an_install(caps: host::FunctionCapabilities) -> host::FunctionCapabilities {
+    host::FunctionCapabilities {
+        oltp: host::WriterCapability::Disabled,
+        oltp_changes: false,
+        airhouse: host::WriterCapability::Disabled,
+        events: None,
+        events_writer: host::WriterCapability::Disabled,
+        calls: Default::default(),
+        catalog_install: true,
+        ..caps
+    }
+}
+
+/// What `entry` and `build` declare, the gates derived from the app's slug.
+#[cfg(feature = "custom-app-functions")]
+fn declared_capabilities(
+    entry: &FunctionManifestEntry,
+    app: &entity::apps::Model,
+    build: &entity::app_builds::Model,
+) -> host::FunctionCapabilities {
     // A kind is critical when the function says so, or when the build's
     // notification catalogue gives it the critical level.
     let catalogue =
@@ -68,6 +102,8 @@ pub(super) fn manifest_capabilities(
         event_catalog: event_catalog_for(publishes.is_empty(), build),
         customer_warehouse_writes: entry.customer_warehouse_writes(),
         fetch_max_bytes: resolve_fetch_max_bytes(entry),
+        // An install's are marked by `withheld_from_an_install`.
+        catalog_install: false,
         storage_retention: crate::custom_apps_manifest::retention_policy_from_build_manifest(
             build.manifest_json.as_ref(),
             app.id,

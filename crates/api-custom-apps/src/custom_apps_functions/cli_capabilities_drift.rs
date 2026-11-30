@@ -25,7 +25,8 @@ const HOST_RS: &str = include_str!("host.rs");
 /// pipelines an upload may name (its gate is `source_uploads`) and whether the
 /// build declares tables under `oltpChanges` (a production `ctx.oltp`
 /// transaction is then signed) shape a call that is allowed rather than gate a
-/// capability. The TypeScript file carries the same names in its own doc
+/// capability. `catalog_install` is not a gate a manifest opens: it marks a
+/// catalog install's run, which the host refuses `ctx.airway.run` for. The TypeScript file carries the same names in its own doc
 /// comment, and another non-gate field has to be added here on purpose — the
 /// test below fails until it is, which is the point.
 pub(super) const NOT_GATES: &[&str] = &[
@@ -35,6 +36,7 @@ pub(super) const NOT_GATES: &[&str] = &[
     "event_catalog",
     "source_upload_pipelines",
     "oltp_changes",
+    "catalog_install",
 ];
 
 /// Strip full-line `//` comments and `/* … */` blocks, trimming what is left.

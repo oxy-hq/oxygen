@@ -54,6 +54,10 @@ pub struct AuthOutcome {
     /// resolution as `app`: what a hot path (`/fn`) resolves production from
     /// without a query of its own.
     pub environments: crate::env_resolve::EnvironmentBuilds,
+    /// The builds the row serves and whose they are (`crate::catalog`): the
+    /// row's own for an `s3` app, its catalog app's for an install. What `/fn`
+    /// runs from.
+    pub serving: crate::catalog::ServingBuilds,
     pub user_id: Uuid,
     /// `None` for a frontline worker enrolled without a mailbox. Reaches an
     /// app as `ctx.user.email`, so an app that assumes a string gets `null`
@@ -116,6 +120,7 @@ pub async fn authenticate_and_authorize(
     Ok(AuthOutcome {
         app: request.app,
         environments: request.environments,
+        serving: request.serving,
         user_id: user.id,
         user_email: user.email,
         user_name: user.name,
