@@ -1,0 +1,33 @@
+# Crabbox lease settings for building and running this repo on a remote EC2 box.
+# See .claude/skills/crabbox-remote-build/SKILL.md. Every crabbox command needs AWS_PROFILE=oxy-playground.
+provider: aws
+target: linux
+architecture: arm64
+# 8 vCPU. The oxy-playground account allows only 16 on-demand vCPUs (6 in use) until quota L-1216C47A is raised.
+# Crabbox's own default class is 192 vCPU, so the type is pinned.
+serverType: m8g.2xlarge
+idleTimeout: 60m
+ttl: 4h
+warmup:
+  keep: true
+capacity:
+  # on-demand: AWS reclaimed a spot box 25 minutes into a session
+  market: on-demand
+aws:
+  # Crabbox defaults to eu-west-1; this account's network is in us-west-2
+  region: us-west-2
+  rootGB: 200
+  # oxy-playground-public-1
+  subnetId: "subnet-0cfb1e8258278b5ab"
+sync:
+  # false: the repo is private and the box holds no GitHub credential, so it cannot git-clone a seed
+  gitSeed: false
+  exclude:
+    - target
+    - node_modules
+    # crates/server/dist is a tracked symlink to web-app/dist (include_dir! in crates/server reads it).
+    # Crabbox's built-in excludes include `dist`, which drops the symlink, so re-include it.
+    - "!crates/server/dist"
+env:
+  allow:
+    - CI

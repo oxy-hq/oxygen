@@ -161,3 +161,6 @@ evals/bird/*.half-*.test.yml
 
 # Pinned dev tools installed by scripts/ci/install-bca.sh and friends.
 .tools/
+
+# Crabbox local state (failure captures from `crabbox run`); see .claude/skills/crabbox-remote-build
+.crabbox/
