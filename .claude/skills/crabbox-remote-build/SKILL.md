@@ -1,11 +1,13 @@
 ---
 name: crabbox-remote-build
-description: Use when a heavy Rust build or a full run of the Oxy app would tie up the laptop, or several agents each need their own build machine. Leases an EC2 Linux arm64 box with Crabbox (oxy-playground account), syncs the working tree, builds and runs the app there, and shows it on the laptop through an SSH tunnel. Triggers on "build on a remote box", "crabbox", "offload the build", "run the app remotely", "I need a second build machine", "cargo build is hogging my laptop". Not for a quick `cargo check`, and not for anything that needs a macOS binary.
+description: Use when a heavy Rust build or a full run of the Oxy app would tie up the laptop, or several agents each need their own build machine. Leases an EC2 Linux arm64 box with Crabbox (oxy-playground account), restores a build cache from S3, syncs the working tree, builds and runs the app there, and shows it on the laptop through an SSH tunnel. Triggers on "build on a remote box", "crabbox", "offload the build", "run the app remotely", "I need a second build machine", "cargo build is hogging my laptop". Not for a quick `cargo check`, and not for anything that needs a macOS binary.
 ---
 
 # Build and run Oxy on a Crabbox box
 
 Crabbox leases an EC2 box, rsyncs the local working tree to it, and runs commands there over SSH. The app binds 127.0.0.1 on the box and is reached only through `crabbox tunnel`. The box holds no credentials.
+
+A new box restores a build cache from S3: a `target/` built from `main` and the cargo registry and git databases. Only what differs on your tree is compiled, so a fresh box reaches a running app in about 3.5 minutes instead of 15.
 
 ## When to use it
 
@@ -23,10 +25,10 @@ This is the remote exception to `oxy-run-and-verify`'s "`just up`, not hand-star
 
 1. `brew install openclaw/tap/crabbox`
 2. `brew install rsync`. With macOS's built-in rsync a sync with nothing changed took 35-58 s; with rsync 3 it takes 20-27 s.
-3. `aws sso login --profile oxy-playground`, then `export AWS_PROFILE=oxy-playground`. Every crabbox command needs it (direct mode uses your AWS SSO login).
-4. `cargo fetch` has been run on the laptop, so the private git dependencies (oxy-hq/airform, airlayer, airway-internal, snowflake-rs) are in `~/.cargo/git/db`. The box cannot fetch them, so `seed-cargo-git.sh` copies them from there.
+3. `aws sso login --profile oxy-playground`, then `export AWS_PROFILE=oxy-playground`. Every crabbox command needs it (direct mode uses your AWS SSO login), and `up.sh` uses it to read the cache bucket.
+4. Only when your `Cargo.lock` names a different revision of a private git dependency (oxy-hq/airform, airlayer, airway-internal, snowflake-rs) than the cache, or there is no cache: `cargo fetch` has been run on the laptop, so they are in `~/.cargo/git/db`. The box cannot fetch them, so `seed-cargo-git.sh` copies them from there.
 
-Settings live in `.crabbox.yaml` (m8g.2xlarge, on-demand, us-west-2, `crates/server/dist` re-included in the sync). Read its comments before changing it.
+Settings live in `.crabbox.yaml` (m8gd.2xlarge, on-demand, us-west-2, `crates/server/dist` re-included in the sync). Read its comments before changing it.
 
 ## One-command path
 
@@ -35,23 +37,29 @@ export AWS_PROFILE=oxy-playground
 scripts/crabbox/up.sh <slug>
 ```
 
-It runs warmup, `setup-box.sh`, `seed-cargo-git.sh`, `build-app.sh`, `run-app.sh`, prints the seconds each step took, then prints the tunnel and stop commands. If the lease already exists it skips warmup. On a failure it prints the stop command.
+It runs warmup, then `prepare-workdir.sh` (pins the build path and starts the cache restore and the toolchain install in the background), then one run that syncs the tree and runs `setup-box.sh`, `build-app.sh` and `run-app.sh`. It prints the seconds each step took, then the tunnel and stop commands. If the lease already exists it skips warmup. On a failure it prints the stop command.
+
+It prints a NOTE when the cache does not match your tree: another Rust version (the cache is not restored), another `Cargo.lock`, or a private git dependency the cache lacks (it then runs `seed-cargo-git.sh`). A NOTE means the box is slower, never wrong: see "The build cache".
+
+`CRABBOX_CACHE=none scripts/crabbox/up.sh <slug>` builds everything on the box (about 15 minutes).
 
 ## Edit loop
 
 Edit locally, then:
 
 ```bash
-crabbox run --id <slug> --no-hydrate --shell '. "$HOME/.cargo/env" && cargo build -p oxy-server'
+crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- build -p oxy-server
 crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/stop-app.sh
 crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/run-app.sh
 ```
 
-The first command syncs the tree and rebuilds. If the web app changed, replace it with `crabbox run --id <slug> --no-hydrate --script scripts/crabbox/build-app.sh` (no `--no-sync`, so the edit reaches the box), which rebuilds the web bundle and then the binary.
+The first command syncs the tree and rebuilds. Run every cargo command on the box through `cargo.sh` (`-- check -p oxy-server`, `-- test -p oxy-auth`, and so on), never as bare `cargo`. Bare cargo is correct but slow: it misses `CARGO_PROFILE_DEV_DEBUG=0`, so it shares nothing with the artifacts on the box and compiles all 1,100 crates, and it skips the mtime step below, so after any sync it rebuilds every workspace crate (311 s measured).
 
-Every command that syncs costs 20-27 s even when nothing changed. Pass `--no-sync` whenever no local file changed since the last sync.
+If the web app changed, replace the first command with `crabbox run --id <slug> --no-hydrate --script scripts/crabbox/build-app.sh` (no `--no-sync`, so the edit reaches the box), which rebuilds the web bundle and then the binary.
 
-How long the rebuild takes depends on which crate the edit is in. Measured 2026-11-30 on the 8 vCPU box, with `main` merged in (74 crates). Each edit appended one public function that nothing calls, then ran `cargo build -p oxy-server`; three runs per crate:
+Every command that syncs costs 20-27 s even when nothing changed, and every `crabbox run` costs 15-20 s on top of its command. Pass `--no-sync` whenever no local file changed since the last sync.
+
+How long the rebuild takes depends on which crate the edit is in. Measured 2026-11-30 on an 8 vCPU m8g.2xlarge box that had built everything itself, so no cache was restored on it, with `main` merged in (74 crates). Each edit appended one public function that nothing calls, then ran `cargo build -p oxy-server`; three runs per crate:
 
 | Edited crate | Rebuild | Crates compiled |
 | ---- | ---- | ---- |
@@ -63,6 +71,8 @@ How long the rebuild takes depends on which crate the edit is in. Measured 2026-
 
 Stopping and starting the app again, seed included, took 35 s. An edit that changes a type many crates use was not measured and will take longer than these.
 
+These are separate from the numbers under "Timings", which come from boxes restored from the cache (m8gd.2xlarge, the tree before that merge): there a one-line edit in `crates/core` rebuilt in 21-22 s as part of `up.sh`, together with the freshly built web bundle (42 crates), and one in `crates/server` in 2.7 s. The table above was not repeated on a restored box.
+
 ## View and verify
 
 1. Run `crabbox tunnel --id <slug> --local-port 3000 3000` in the background (it stays in the foreground). Wait for the line `http://127.0.0.1:3000`.
@@ -71,6 +81,33 @@ Stopping and starting the app again, seed included, took 35 s. An edit that chan
 
 `run-app.sh` leaves `OXY_DEV_LOGIN_EMAILS` unset on purpose: set-but-empty turns dev sign-in off. No LLM keys are on the box, so chat runs fail.
 
+## Why the scripts do what they do
+
+Three things decide whether cargo reuses the restored artifacts and how fast they arrive. All were measured on 2026-11-29 and 2026-11-30; do not remove one without measuring again.
+
+- **The build path is fixed.** Crabbox puts the tree at `/work/crabbox/<lease>/oxygen-internal`, which differs on every box, and rustc's incremental caches are tied to the absolute path. A one-line edit in `crates/core` rebuilt its 35 dependent crates in 21 s at the path the artifacts were built at and in 202 s at another path. `prepare-workdir.sh` makes the lease directory a symlink to `/work/oxygen-internal` before the first sync; cargo sees the real path.
+- **Source mtimes follow content.** Cargo compares source mtimes with artifact mtimes, and every sync stamps the files with the laptop's mtimes. Left alone, cargo either rebuilds every workspace crate (files newer than the cache) or skips a crate that changed (a file edited before the cache was built). `cargo.sh` runs `source-mtimes.py apply` first: a file whose content matches what was last built gets that mtime back, a file that differs gets the current time. It takes 1 s.
+- **The build path is on local NVMe.** The root volume is gp3 at 125 MB/s, so restoring 16 GB onto it takes over two minutes. `prepare-workdir.sh` formats the instance's local disk and mounts it at the build path. On an instance type without one it uses the root volume and the restore is slower.
+
+## The build cache
+
+The cache is three zstd tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/` (the bucket is terraform-managed in the infrastructure repo): `target/` in two parts and the cargo registry and git databases, 4.0 GiB together. `oxygen-internal/latest.json` names the newest and records the Rust version, `Cargo.lock` and private git revisions it was built from.
+
+The box reads and writes the bucket without a credential. `up.sh` and `refresh-cache.sh` sign one URL per object on the laptop (`presign.py`, valid 15 to 30 minutes) and pass them to the box. Do not give the box an instance profile.
+
+`scripts/crabbox/refresh-cache.sh` builds the cache: it leases a box, builds everything at a clean `origin/main` without the cache, packs and uploads the three tarballs, replaces `latest.json`, stops the box and deletes all but the two newest caches. It takes about 16 minutes and needs `AWS_PROFILE=oxy-playground` and a `cargo fetch` on the laptop.
+
+The cache is a starting point; cargo rebuilds whatever differs. Rebuild it when `up.sh` prints a NOTE, or when the first build on a fresh box gets slow:
+
+| What changed since the cache was built | Cost on a fresh box |
+| ---- | ---- |
+| Workspace code only | the changed crates and their dependents: 3 s for `oxy-server`, 21 s for `crates/core` |
+| A dependency in `Cargo.lock` | that crate and everything that depends on it; a widely used one (arrow, datafusion, tokio) approaches the full 11 minutes |
+| A private oxy-hq git dependency | the above, plus `seed-cargo-git.sh` (about 1 minute) |
+| `rust-toolchain.toml` | the cache is not restored and every crate compiles: about 11 minutes |
+
+Whoever sees the NOTE runs `refresh-cache.sh`; an agent may. Nothing runs it on a schedule yet.
+
 ## Rules
 
 - One slug per agent or worktree. Never share a slug between agents.
@@ -78,27 +115,44 @@ Stopping and starting the app again, seed included, took 35 s. An edit that chan
 - Never copy credentials, `~/.config/gh`, or `.env` files with real keys to the box. The sync sends tracked files and untracked files that git does not ignore; gitignored files such as `.env` stay on the laptop (checked 2026-11-30 with `crabbox sync-plan`). An untracked secrets file that is not gitignored would be sent, so check `git status` before the first sync.
 - `down.sh` also runs `crabbox cleanup`, which covers the whole account but skips running boxes (checked 2026-11-30 with `--dry-run` while another agent's box was up), so it does not stop another agent's live box.
 - The box is disposable. Everything on it is lost on stop.
-- Let each `crabbox run` finish. If the local crabbox process is killed mid-command, the next command on that lease waits about 3 minutes ("waiting for reusable workspace owner") before it runs.
+- Let each `crabbox run` finish, and never run two against one lease at the same time. If the local crabbox process is killed mid-command, the next command on that lease waits about 3 minutes ("waiting for reusable workspace owner") before it runs.
 
 ## Timings
 
-Measured 2026-11-29. The 8 vCPU column is a full `up.sh` run with the committed config.
+Measured 2026-11-30 with the committed config. "With the cache" is two full `up.sh` runs on fresh m8gd.2xlarge boxes, from a tree that differed from the cache by a one-line edit in `crates/core`; in the second run every source file also carried a new mtime, as in a fresh worktree. "Without" is `refresh-cache.sh` on an m8g.2xlarge.
 
-| Step | 8 vCPU (m8g.2xlarge) | 16 vCPU (m8g.4xlarge) |
+| Step | With the cache | Without |
 | ---- | ---- | ---- |
-| Warmup (lease) | 28 s | 30 s |
-| First sync (11,201 files, 276 MiB) | 31 s | 29 s |
-| Toolchain install (`setup-box.sh`) | 1m55s | 2m40s |
-| Copy private git dependencies (`seed-cargo-git.sh`) | 62 s | not measured |
-| Web build | 19 s | 20 s |
-| Cold `cargo build -p oxy-server` | 10m41s | about 9 min |
-| App start and seed | 17 s | 17 s |
-| Whole `up.sh` after warmup | 15m22s | not measured |
-| Rebuild after a one-line edit | 7-38 s by crate (table under "Edit loop") + 20-27 s sync | 6 s compile + 20-27 s sync |
+| Warmup (lease) | 30 s | 32 s |
+| `prepare-workdir.sh` run (waits for Crabbox's bootstrap to finish) | 28-30 s | 45 s |
+| Cache restore, in the background (4.0 GiB down, 16 GB written) | 26 s | none |
+| Toolchain install (`setup-box.sh`), in the background | done before the sync ended | 61 s |
+| First sync (11,200 files, 276 MiB) | 55-63 s | 62 s |
+| Copy private git dependencies (`seed-cargo-git.sh`) | skipped | 74 s |
+| `pnpm install` and web build | 5 s + 20 s | 6 s + 19 s |
+| `cargo build -p oxy-server` | 21-22 s (42 crates) | 691 s (1,124 crates) |
+| App start and seed | 5 s | 22 s |
+| Whole `up.sh` | 195 s and 200 s | 1,057 s |
+| Pack and upload the cache (`pack-cache.sh`) | | 48 s |
+
+| Rebuild after a one-line edit, on a box that built everything itself | | 7-38 s by crate (table under "Edit loop") + 20-27 s sync |
+
+Both columns were measured on the tree before `main`'s crate refactors were merged into this branch (82 workspace crates then, 74 now). The table under "Edit loop" was measured after that merge.
+
+After that merge, on m8gd.2xlarge and against the real bucket: `up.sh` with the cache took 192 s (sync 51 s, cargo 16 s for the same one-line `crates/core` edit, 38 crates), and `refresh-cache.sh` took 858 s to build everything without it (cargo 575 s) plus 47 s to pack and upload.
+
+Edit loop on a box restored from the cache: a one-line edit in `crates/server`, synced and rebuilt through `cargo.sh`, took 43 s on the laptop's clock (sync 16 s, compile 2.7 s, the rest is Crabbox's per-run overhead).
+
+Other cargo numbers, m8g.2xlarge: a one-line edit in `crates/core` at another workspace path, 202 s; all 82 workspace crates with every dependency cached, 311 s. On 2026-11-29, before the cache existed, an 8 vCPU box built cold in 10m41s and a 16 vCPU box (m8g.4xlarge) in about 9 minutes.
 
 ## Known limits
 
-- A cold start takes about 16 minutes because nothing is cached yet. More cores do not fix this: going from 8 to 16 vCPU took the cold build from 10m41s to about 9 minutes. A prepared image or a build cache is what will shorten it.
-- The box has 8 vCPU on purpose. The on-demand vCPU quota in oxy-playground (L-1216C47A) is 64 since 2026-11-29, which is room for about seven 8 vCPU boxes at once. A 16 vCPU box (`serverType: m8g.4xlarge` in `.crabbox.yaml`) fits, but it only shortens the cold build by about a minute and a half and halves how many boxes can run.
+- The first sync is now the largest step (about a minute). Crabbox sends the first sync as one tar stream only into a lease directory it has just created (29 s measured); `prepare-workdir.sh` has to run before the sync, so the sync goes through rsync file by file.
+- The cache goes stale as `main` moves, and nothing rebuilds it on a schedule. `up.sh` prints a NOTE; whoever sees it runs `refresh-cache.sh`.
+- Without a cache in the bucket (or without the bucket), `up.sh` says so and builds everything: 858 s measured on m8gd.2xlarge.
+- The web bundle is rebuilt on every `up.sh` (20 s) and comes out with different file names each time, so `crates/server`, which embeds it, always recompiles (about 3 s).
+- The build directory is on the instance's local disk. It is not remounted after a reboot, and its contents do not survive a stop. Boxes are disposable, so neither matters unless you reboot one.
+- A prepared AMI was measured and rejected on 2026-11-29. A volume restored from a snapshot read at 5.5 MiB/s (33 MiB/s with 32 parallel readers) and wrote slowly too: the box took 317 s to reach a running app even after all of `target/` had been read once, and the AMI took 48 minutes to create. Crabbox cannot set the volume options that would speed that up.
+- The box has 8 vCPU on purpose. The on-demand vCPU quota in oxy-playground (L-1216C47A) is 64 since 2026-11-29, which is room for about seven 8 vCPU boxes at once. A 16 vCPU box (`serverType: m8gd.4xlarge` in `.crabbox.yaml`; keep the `d`, the build directory needs the local disk) fits, but more cores do not fix a start without the cache: it only shortened the cold build by about a minute and a half, and it halves how many boxes can run. With the cache a 16 vCPU box was not measured.
 - Direct mode: there is no shared spend cap and no automatic cleanup beyond the lease's own expiry. `down.sh` is the only reliable cleanup.
 - Spot boxes were reclaimed after 25 minutes in testing, so the config uses on-demand.

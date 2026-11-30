@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 # Runs on the laptop. Lease a box and bring the app up on it. Usage: up.sh <slug>
-# Steps: warmup, setup-box, seed-cargo-git, build-app, run-app. Cold start is about 13 minutes.
+#
+# A new box restores the build cache from S3 (see refresh-cache.sh): a target/ built from main and the
+# cargo registry and git databases. Only what differs on this tree is compiled. The restore runs in the
+# background on the box, next to the toolchain install, while the tree syncs. Without a cache, or when the
+# cache was built with another compiler, everything builds on the box, which takes about 15 minutes.
+#
+#   CRABBOX_CACHE=none   do not restore the cache (refresh-cache.sh does this)
 set -euo pipefail
 slug=${1:?usage: up.sh <slug>}
 [ -n "${AWS_PROFILE:-}" ] || { echo "AWS_PROFILE is not set. Run: export AWS_PROFILE=oxy-playground" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
+# shellcheck source=scripts/crabbox/lib.sh
+. scripts/crabbox/lib.sh
 
 stop_cmd="AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh $slug"
+log=$(mktemp "${TMPDIR:-/tmp}/crabbox-up.XXXXXX")
 on_exit() {
   local rc=$?
+  rm -f "$log"
   [ "$rc" = 0 ] || echo "FAILED. The box may still be running. Stop it with: $stop_cmd" >&2
 }
 trap on_exit EXIT
@@ -22,15 +32,69 @@ step() {
   echo "<== $name took $((SECONDS - start))s"
 }
 
+# Which cache to restore, decided before the box exists so that no time is lost once it does.
+cache=""
+urls=()
+if [ "${CRABBOX_CACHE:-}" = none ]; then
+  echo "CRABBOX_CACHE=none: not restoring the build cache"
+else
+  cache=$(cache_latest)
+  if [ -z "$cache" ]; then
+    echo "no build cache in s3://$CRABBOX_CACHE_BUCKET; building everything on the box (about 15 minutes). Make one with scripts/crabbox/refresh-cache.sh"
+  elif [ "$(json_field "$cache" rust_key)" != "$(rust_key)" ]; then
+    echo "NOTE: the build cache was made with Rust $(json_field "$cache" rust_key), this tree uses $(rust_key). Not restoring it; everything builds on the box (about 15 minutes). Rebuild the cache: scripts/crabbox/refresh-cache.sh"
+    cache=""
+  else
+    prefix=$(json_field "$cache" prefix)
+    for archive in $CRABBOX_CACHE_ARCHIVES; do
+      urls+=("$(scripts/crabbox/presign.py GET "$CRABBOX_CACHE_BUCKET" "$prefix/$archive.tar.zst" --expires 900)")
+    done
+    echo "build cache: $prefix (commit $(json_field "$cache" commit | cut -c1-9))"
+  fi
+fi
+
 if crabbox run --id "$slug" --no-hydrate --no-sync --shell true >/dev/null 2>&1; then
   echo "lease $slug already exists, skipping warmup"
 else
   step warmup crabbox warmup --provider aws --slug "$slug"
 fi
-step setup-box crabbox run --id "$slug" --no-hydrate --script scripts/crabbox/setup-box.sh
-step seed-cargo-git scripts/crabbox/seed-cargo-git.sh "$slug"
-step build-app crabbox run --id "$slug" --no-hydrate --no-sync --script scripts/crabbox/build-app.sh
-step run-app crabbox run --id "$slug" --no-hydrate --no-sync --script scripts/crabbox/run-app.sh
+
+# Before the first sync: pin the build path, start the restore and start the toolchain install, so that
+# both run while the tree syncs. The tree is not on the box yet, so setup-box.sh travels inside the
+# script Crabbox uploads: prepare-workdir.sh with a here-document on top that writes setup-box.sh to /tmp.
+prepare=$(mktemp "${TMPDIR:-/tmp}/crabbox-prepare.XXXXXX")
+{
+  echo '#!/usr/bin/env bash'
+  echo "cat >/tmp/crabbox-setup-box.sh <<'CRABBOX_SETUP_BOX_EOF'"
+  cat scripts/crabbox/setup-box.sh
+  echo 'CRABBOX_SETUP_BOX_EOF'
+  cat scripts/crabbox/prepare-workdir.sh
+} >"$prepare"
+# The URLs are not echoed.
+step prepare-workdir crabbox run --id "$slug" --no-hydrate --no-sync --script "$prepare" -- ${urls[@]+"${urls[@]}"} |
+  grep -v 'X-Amz-Signature' | tee "$log"
+rm -f "$prepare"
+state=$(sed -n 's/^CRABBOX_BOX_STATE //p' "$log" | tail -1)
+[ -n "$state" ] || { echo "prepare-workdir.sh did not report the box state" >&2; exit 1; }
+# A box that already held artifacts reports what they were built from; a new box gets what is being restored.
+[ "$state" != "{}" ] || state=${cache:-"{}"}
+
+if [ "$state" != "{}" ] && [ "$(json_field "$state" cargo_lock_key)" != "$(cargo_lock_key)" ]; then
+  echo "NOTE: Cargo.lock differs from the one the build cache was made from; the changed dependencies and everything that depends on them compile on the box. If that is slow, rebuild the cache: scripts/crabbox/refresh-cache.sh"
+fi
+
+# setup-box.sh waits for the copy started above, and is safe to run again: on a box that has the
+# toolchain it takes about 4 s.
+if [ "$(json_field "$state" private_git_key)" = "$(private_git_key)" ]; then
+  # One run for setup, build and start: every `crabbox run` costs 15 to 20 s on top of its command. This one syncs the tree.
+  step setup-build-run crabbox run --id "$slug" --no-hydrate --shell \
+    'scripts/crabbox/setup-box.sh && scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
+else
+  # The box lacks a private git dependency this Cargo.lock names. Copy it from the laptop between setup and build.
+  step setup-box crabbox run --id "$slug" --no-hydrate --shell 'scripts/crabbox/setup-box.sh && scripts/crabbox/wait-restore.sh'
+  step seed-cargo-git scripts/crabbox/seed-cargo-git.sh "$slug"
+  step build-and-run crabbox run --id "$slug" --no-hydrate --no-sync --shell 'scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
+fi
 
 echo "Total ${SECONDS}s."
 echo "View it:  crabbox tunnel --id $slug --local-port 3000 3000"

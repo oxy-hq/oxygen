@@ -3,9 +3,12 @@
 provider: aws
 target: linux
 architecture: arm64
-# 8 vCPU. The oxy-playground account allows only 16 on-demand vCPUs (6 in use) until quota L-1216C47A is raised.
-# Crabbox's own default class is 192 vCPU, so the type is pinned.
-serverType: m8g.2xlarge
+# 8 vCPU on purpose: the oxy-playground on-demand quota (L-1216C47A) is 64 vCPUs, room for about seven such boxes,
+# and 16 vCPU only shortened the cold build by a minute and a half. Crabbox's own default class is 192 vCPU, so the
+# type is pinned.
+# The "d" matters: m8gd has a 474 GB local NVMe disk, and scripts/crabbox/prepare-workdir.sh puts the
+# build directory on it. The root volume is gp3 at 125 MB/s, too slow to restore the 16 GB build cache onto.
+serverType: m8gd.2xlarge
 idleTimeout: 60m
 ttl: 4h
 warmup:
@@ -16,6 +19,7 @@ capacity:
 aws:
   # Crabbox defaults to eu-west-1; this account's network is in us-west-2
   region: us-west-2
+  # The root volume holds the system, docker and ~/.cargo; the build directory is on the local disk.
   rootGB: 200
   # oxy-playground-public-1
   subnetId: "subnet-0cfb1e8258278b5ab"

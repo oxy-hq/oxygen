@@ -17,6 +17,22 @@ PNPM_VERSION=11.22.0
 MOLD_VERSION=2.42.0
 MOLD_SHA256_AARCH64=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190
 
+# up.sh starts a copy of this script in the background before the tree is synced (prepare-workdir.sh).
+# When that copy is running or has succeeded, wait for it instead of doing the work twice.
+if [ -z "${CRABBOX_SETUP_IN_BACKGROUND:-}" ] && [ -f /tmp/crabbox-setup.pid ]; then
+  waited=0
+  while [ ! -f /tmp/crabbox-setup.status ] && kill -0 "$(cat /tmp/crabbox-setup.pid)" 2>/dev/null; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if [ "$(cat /tmp/crabbox-setup.status 2>/dev/null)" = ok ]; then
+    echo "setup-box ran in the background (waited ${waited}s for it): $(tail -n 1 /tmp/crabbox-setup.log)"
+    exit 0
+  fi
+  echo "the background setup-box failed; running it again here. The end of its log:"
+  tail -n 20 /tmp/crabbox-setup.log || true
+fi
+
 [ "$(uname -m)" = aarch64 ] || { echo "expected aarch64, got $(uname -m)" >&2; exit 1; }
 [ "$(id -u)" != 0 ] || { echo "run as a non-root user" >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
@@ -76,5 +92,7 @@ if ! command -v docker >/dev/null; then
 fi
 sudo systemctl enable --now docker
 id -nG | grep -qw docker || sudo usermod -aG docker "$USER"
+# Pulled here so that run-app.sh does not wait for it. Same tag as run-app.sh.
+sudo docker pull -q postgres:18-alpine
 
 echo "Versions: $(rustc --version) | node $(node -v) | pnpm $(pnpm --version 2>/dev/null || echo '?')"
