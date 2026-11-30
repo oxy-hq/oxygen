@@ -11448,7 +11448,6 @@ version = "0.5.162"
 dependencies = [
  "chrono",
  "entity",
- "oxy",
  "oxy-platform",
  "oxy-shared",
  "oxy-slack-client",

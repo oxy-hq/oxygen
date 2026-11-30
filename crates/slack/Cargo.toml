@@ -12,8 +12,7 @@ exclude.workspace = true
 # No oxy-app: oxy-app, oxy-api-notifications (the Slack DM) and the anomaly
 # notifier all read these, and two of them are surfaces that may not import
 # each other (S3).
-oxy = { workspace = true }               # env var names
-oxy-platform = { workspace = true }
+oxy-platform = { workspace = true }      # database client, org secrets (depth G2b)
 oxy-shared = { workspace = true }
 oxy-slack-client = { workspace = true }  # users.lookupByEmail
 entity = { workspace = true }
