@@ -32,7 +32,7 @@ pub(super) async fn branch_head(
                 "workspace has no on-disk path — a branch cannot be compiled here".to_string(),
             )
         })?;
-    let git = oxy::github::default_git_client();
+    let git = oxy_git::cli::CliGitClient::new();
     let (sha, _subject) = git.get_branch_commit(&root, branch).await;
     if sha.is_empty() {
         return Err(Refusal::UnknownBranch(unknown_branch(

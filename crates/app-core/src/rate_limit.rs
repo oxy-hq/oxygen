@@ -185,7 +185,7 @@ pub async fn take(db: &DatabaseConnection, key: &str, limit: u64, window: Durati
 /// `db` of its own at hand. No connection is the same fail-open as a refused
 /// statement, counted and logged the same way.
 pub async fn take_with_default_db(key: &str, limit: u64, window: Duration) -> Decision {
-    match oxy::database::client::establish_connection().await {
+    match oxy_platform::db::establish_connection().await {
         Ok(db) => take(&db, key, limit, window).await,
         Err(e) => fail_open(key, "connect", &e),
     }
@@ -658,7 +658,7 @@ impl Deferred {
         if batch.is_empty() {
             return false;
         }
-        let db = match oxy::database::client::establish_connection().await {
+        let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
             Err(e) => {
                 fail_open("deferred", "connect for a flush", &e);

@@ -112,7 +112,7 @@ async fn guard_mode(
     headers: &HeaderMap,
     environment: &AppEnvironment,
 ) -> Result<Option<WorkspaceActionsMode>, String> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| format!("database: {e}"))?;
     let Some(app_ref) = staging_app_ref(headers) else {

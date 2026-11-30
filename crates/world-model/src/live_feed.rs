@@ -160,7 +160,7 @@ fn spawn_writer(mut rx: tokio::sync::mpsc::Receiver<(Uuid, Value)>) {
                 }
             }
 
-            let db = match oxy::database::client::establish_connection().await {
+            let db = match oxy_platform::db::establish_connection().await {
                 Ok(db) => db,
                 Err(e) => {
                     tracing::warn!(error = %e, dropped = batch.len(),

@@ -14,14 +14,16 @@
 //! That is the default here, so a process that never declares a role (a test,
 //! a library caller) is unaffected.
 //!
-//! Lives in `oxy` because the connectors do, and core cannot depend on the app
+//! Lives in the kernel (depth G0a; it was `oxy::file_duckdb_limits`, still
+//! re-exported there) so that `oxy`'s connectors and the crates above it read
+//! one flag without depending on `oxy`, and none of them can depend on the app
 //! crate that reads `OXY_ROLE`. The app pushes the answer down at boot with
 //! [`set_limits_apply`], next to
 //! [`crate::workspace_fs_probe::set_process_owns_workspace_files`].
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use oxy_shared::errors::OxyError;
+use crate::errors::OxyError;
 
 /// `false` until the app declares a cloud role: an un-configured process is a
 /// single-process instance.

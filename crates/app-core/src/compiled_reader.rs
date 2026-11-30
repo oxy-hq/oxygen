@@ -238,7 +238,7 @@ impl CompiledVerifiedQuery {
 /// [`list_analytics_agents`] against a revision the caller already holds.
 ///
 async fn conn() -> Result<DatabaseConnection, sea_orm::DbErr> {
-    oxy::database::client::establish_connection()
+    oxy_platform::db::establish_connection()
         .await
         .map_err(|e| sea_orm::DbErr::Conn(sea_orm::RuntimeErr::Internal(e.to_string())))
 }
@@ -414,7 +414,7 @@ async fn open_compiled_revision(
         let Some(revision_id) = pinned else {
             return Ok(None);
         };
-        return match oxy::database::client::establish_connection().await {
+        return match oxy_platform::db::establish_connection().await {
             Ok(db) => Ok(Some((db, revision_id))),
             Err(e) => {
                 tracing::warn!(
@@ -425,7 +425,7 @@ async fn open_compiled_revision(
             }
         };
     }
-    let db = match oxy::database::client::establish_connection().await {
+    let db = match oxy_platform::db::establish_connection().await {
         Ok(c) => c,
         Err(e) => {
             tracing::warn!(
@@ -458,7 +458,7 @@ async fn open_compiled_revision(
     // a worker took the branch-gate arm below, falling through to a working
     // copy it does not have. Nothing had reported it because workers rarely
     // carry a branch hint, which is exactly why it would have been found late.
-    let owns_files = oxy::workspace_fs_probe::process_owns_workspace_files();
+    let owns_files = oxy_shared::workspace_fs_probe::process_owns_workspace_files();
     if !owns_files
         && let Some(branch) = effective_branch
         && !is_default_branch(&db, workspace_id, branch).await

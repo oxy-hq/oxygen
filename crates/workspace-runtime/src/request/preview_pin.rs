@@ -126,7 +126,7 @@ async fn servable_pin(
     revision_id: Uuid,
     query_branch: Option<&str>,
 ) -> Option<PreviewPin> {
-    let db = oxy::database::client::establish_connection().await.ok()?;
+    let db = oxy_platform::db::establish_connection().await.ok()?;
     let rev = match oxy::config::servability::check_pinnable(&db, workspace_id, revision_id).await {
         Ok(rev) => rev,
         Err(refusal) => {

@@ -5,7 +5,7 @@
 //! Down from `oxy-app`'s `admin::internal_jobs` in the admin split's PR 3 (it
 //! was the prelude's `surface::admin_db`): a staff section on any surface takes
 //! it from here. Database access is on demand via
-//! `oxy::database::client::establish_connection()`; the console deliberately
+//! `oxy_platform::db::establish_connection()`; the console deliberately
 //! puts no pool on `AppState`. The log lines keep the `internal-jobs:` wording
 //! they had there.
 
@@ -18,16 +18,14 @@ use serde::Serialize;
 // Connect-on-demand helper
 
 pub async fn connect() -> Result<DatabaseConnection, Response> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            tracing::error!(?e, "internal-jobs: DB connect failed");
-            error_body(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "db_unavailable",
-                Some("Database connection failed".into()),
-            )
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        tracing::error!(?e, "internal-jobs: DB connect failed");
+        error_body(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "db_unavailable",
+            Some("Database connection failed".into()),
+        )
+    })
 }
 
 // Error helpers

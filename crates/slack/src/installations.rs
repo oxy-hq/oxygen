@@ -1,8 +1,8 @@
 use chrono::Utc;
 use entity::prelude::SlackInstallations;
 use entity::slack_installations;
-use oxy::adapters::secrets::OrgSecretsService;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::OrgSecretsService;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, SqlErr};
 use uuid::Uuid;

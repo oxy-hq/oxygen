@@ -1,5 +1,5 @@
 use chrono::Utc;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;

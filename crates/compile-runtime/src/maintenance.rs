@@ -84,7 +84,7 @@ impl CompileMaintenanceConfig {
 /// converge without any coordination.
 pub fn spawn_compile_maintenance(config: CompileMaintenanceConfig) {
     tokio::spawn(async move {
-        let db = match oxy::database::client::establish_connection().await {
+        let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
             Err(e) => {
                 tracing::warn!(

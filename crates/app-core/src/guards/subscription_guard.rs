@@ -149,7 +149,7 @@ async fn enforce(
 }
 
 async fn load_billing(org_id: Uuid) -> Result<Option<org_billing::Model>, sea_orm::DbErr> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| sea_orm::DbErr::Custom(e.to_string()))?;
     org_billing::Entity::find()

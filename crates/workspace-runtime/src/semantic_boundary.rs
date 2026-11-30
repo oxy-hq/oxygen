@@ -135,7 +135,7 @@ pub async fn open_semantic_boundary(
             // Asks the manager, not `role == Serve` — a Worker is equally
             // diskless and fell straight through.
             if !proj_ctx.workspace_manager().config_manager.can_read_disk() {
-                if let Ok(db) = oxy::database::client::establish_connection().await {
+                if let Ok(db) = oxy_platform::db::establish_connection().await {
                     host.request_lazy_compile(&db, project_id).await;
                 }
                 let mut response = err_with_code(

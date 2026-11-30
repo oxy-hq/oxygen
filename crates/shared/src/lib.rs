@@ -18,6 +18,7 @@ pub mod duckdb_s3;
 pub mod duration_opt;
 pub mod email;
 pub mod errors;
+pub mod file_duckdb_limits;
 pub mod fleet_role;
 pub mod forwarded;
 pub mod http;
@@ -41,6 +42,7 @@ pub mod state_dir;
 pub mod theme;
 pub mod ttl_lru;
 pub mod utils;
+pub mod workspace_fs_probe;
 
 // Re-export commonly used items
 pub use errors::OxyError;

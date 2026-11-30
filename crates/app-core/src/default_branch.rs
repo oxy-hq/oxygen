@@ -82,7 +82,7 @@ pub async fn resolve_default_branch(db: &DatabaseConnection, workspace_id: Uuid)
     let path = workspace_row.path.as_deref()?;
     let workspace_path = std::path::Path::new(path);
 
-    if !oxy::workspace_fs_probe::process_owns_workspace_files()
+    if !oxy_shared::workspace_fs_probe::process_owns_workspace_files()
         && default_branch_override().is_none()
         && let Some(stored) = stored_default_branch(&workspace_row)
     {
@@ -90,7 +90,7 @@ pub async fn resolve_default_branch(db: &DatabaseConnection, workspace_id: Uuid)
         return Some(stored);
     }
 
-    let client = oxy::github::default_git_client();
+    let client = oxy_git::cli::CliGitClient::new();
     let branch = client.get_default_branch(workspace_path).await;
     if branch.is_empty() {
         return None;
@@ -115,7 +115,7 @@ pub async fn compile_default_branch(
     workspace_id: Uuid,
     workspace_path: &std::path::Path,
 ) -> Option<String> {
-    if !oxy::github::default_git_client().is_git_repo(workspace_path) {
+    if !oxy_git::cli::CliGitClient::new().is_git_repo(workspace_path) {
         return None;
     }
     resolve_default_branch(db, workspace_id).await

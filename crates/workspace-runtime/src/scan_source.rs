@@ -174,7 +174,7 @@ pub async fn resolve_query_scan_source<S: oxy::config::DiskSlot>(
     // `ScanUnavailable` arm below, the one that enqueues the compile, could
     // never run.
     let Ok(scan_path) = workspace_manager.config_manager.semantics_scan_dir() else {
-        if let Ok(db) = oxy::database::client::establish_connection().await {
+        if let Ok(db) = oxy_platform::db::establish_connection().await {
             compile.request_lazy_compile(&db, workspace_id).await;
         }
         return Err(ScanUnavailable {
@@ -215,7 +215,7 @@ pub async fn resolve_compiled_scan_source<S: oxy::config::DiskSlot>(
                 error = %e,
                 "compiled-only semantic scan: nothing compiled to read"
             );
-            if let Ok(db) = oxy::database::client::establish_connection().await {
+            if let Ok(db) = oxy_platform::db::establish_connection().await {
                 compile.request_lazy_compile(&db, workspace_id).await;
             }
             Err(ScanUnavailable {

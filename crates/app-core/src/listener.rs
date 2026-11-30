@@ -7,13 +7,13 @@
 //! so the mapping between them lives here.
 
 use agentic_runtime::router::{ListenerConfigFactory, TlsVerification};
-use oxy::database::client::{SslMode, listener_ssl_mode_from_env};
+use oxy_platform::db::{SslMode, listener_ssl_mode_from_env};
 use oxy_shared::errors::OxyError;
 
 /// The router's connection factory, honouring `OXY_DATABASE_AUTH_MODE`
 /// exactly as the pool does.
 pub fn listener_factory_from_env() -> Result<ListenerConfigFactory, OxyError> {
-    oxy::database::client::listener_factory_from_env()
+    oxy_platform::db::listener_factory_from_env()
 }
 
 /// The listener's certificate-verification posture, matching the pool's

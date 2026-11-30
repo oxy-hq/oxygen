@@ -435,7 +435,7 @@ pub fn spawn_retention_cleanup() {
 
         loop {
             interval.tick().await;
-            let db = match oxy::database::client::establish_connection().await {
+            let db = match oxy_platform::db::establish_connection().await {
                 Ok(d) => d,
                 Err(e) => {
                     tracing::warn!("custom-app retention cleanup: DB connect failed: {e}");

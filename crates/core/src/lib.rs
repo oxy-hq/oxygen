@@ -8,7 +8,8 @@ pub mod constants;
 pub mod database;
 pub mod exec_runtime;
 pub mod exec_types;
-pub mod file_duckdb_limits;
+/// Moved to the kernel in depth G0a; re-exported for one release.
+pub use oxy_shared::file_duckdb_limits;
 pub mod github;
 pub mod metrics;
 pub mod observability;
@@ -21,6 +22,7 @@ pub mod state_dir;
 pub use oxy_shared::theme;
 pub mod types;
 pub mod utils;
-pub mod workspace_fs_probe;
 pub use oxy_shared as shared;
+/// Moved to the kernel in depth G0a; re-exported for one release.
+pub use oxy_shared::workspace_fs_probe;
 pub use render::{ClientRenderer, render_stream};

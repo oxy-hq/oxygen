@@ -14,9 +14,9 @@ use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::effective_workspace_path;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::{ReadOnly, WorkingCopy};
-use oxy::database::client::establish_connection;
 use oxy::service::secret_manager::SecretManagerService;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use oxy_shared::fleet_role::IdeRouterState;
 use sea_orm::EntityTrait;
 use std::future::Future;
@@ -1265,7 +1265,7 @@ async fn try_attach_workspace_manager(
     // checks `is_dir()` on the way through. A process that declares no files
     // but has them keeps serving its fallbacks, which is the safer direction
     // for a flag that could be set wrong.
-    if oxy::workspace_fs_probe::process_owns_workspace_files() {
+    if oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         request.extensions_mut().insert(workspace_manager);
     }
     // The facade's `Arc<dyn PlatformContext>`, through the composition root's

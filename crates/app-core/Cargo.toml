@@ -13,6 +13,7 @@ test-fixtures = []
 
 [dependencies]
 oxy = { workspace = true }
+oxy-platform = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }

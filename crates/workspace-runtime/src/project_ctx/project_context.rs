@@ -239,7 +239,7 @@ impl ProjectHost for OxyProjectContext {
                         );
                     })
                     .ok()?;
-                let db = oxy::database::client::establish_connection().await.ok()?;
+                let db = oxy_platform::db::establish_connection().await.ok()?;
                 let conn =
                     oxy_oltp::resolver::resolve_writer_connection(&db, workspace_id, &writer)
                         .await

@@ -23,9 +23,10 @@
 //! * **tests** — [`leaks`] is readable, so a canary can drive traffic against a
 //!   process configured as a diskless replica and assert it stayed at zero.
 //!
-//! Lives in `oxy` rather than `oxy-app` because the path resolvers do
-//! (`adapters::workspace`), and core cannot depend on the app crate that owns
-//! `OXY_ROLE`. The app pushes the answer down at boot via
+//! Lives in the kernel (depth G0a; it was `oxy::workspace_fs_probe`, still
+//! re-exported there) because the path resolvers (`oxy::adapters::workspace`)
+//! and the crates above `oxy` read one flag, and none of them can depend on the
+//! app crate that owns `OXY_ROLE`. The app pushes the answer down at boot via
 //! [`set_process_owns_workspace_files`].
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -79,7 +80,12 @@ pub fn note_workspace_path_resolved(
         return false;
     }
     LEAKS.fetch_add(1, Ordering::Relaxed);
+    // The target is pinned to the module's old path (`oxy::workspace_fs_probe`,
+    // before depth G0a moved it to the kernel): saved log searches and the
+    // HyperDX findings (`internal-docs/2026-09-09-hyperdx-observability-findings.md`)
+    // key on it.
     tracing::warn!(
+        target: "oxy::workspace_fs_probe",
         workspace_id = ?workspace_id,
         path = %path.display(),
         "resolved a workspace path on a process that owns no working copy. The \

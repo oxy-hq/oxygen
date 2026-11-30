@@ -25,8 +25,10 @@ pub fn init_process_role_from_env() -> Role {
 pub fn init_process_role_from_env_with_default(default: Role) -> Role {
     let role = crate::config::BootConfig::current().role.resolve(default);
     let _ = oxy_shared::fleet_role::set_process_role(role);
-    oxy::workspace_fs_probe::set_process_owns_workspace_files(role_owns_workspace_files(role));
-    oxy::file_duckdb_limits::set_limits_apply(file_duckdb_limits_apply(role));
+    oxy_shared::workspace_fs_probe::set_process_owns_workspace_files(role_owns_workspace_files(
+        role,
+    ));
+    oxy_shared::file_duckdb_limits::set_limits_apply(file_duckdb_limits_apply(role));
     tracing::info!(role = role.as_str(), "role manifest initialised");
     role
 }

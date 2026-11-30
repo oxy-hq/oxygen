@@ -408,7 +408,7 @@ async fn gates(
     // No `DbErr` to classify — failing to build the pool at all is unreachable
     // by construction, so state the same code the lookups behind it reach by
     // inspection.
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| {
             error!(

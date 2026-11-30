@@ -222,7 +222,7 @@ async fn resolve(
             });
         }
         Err(Unresolved::NotFromGit(why)) => {
-            if !oxy::workspace_fs_probe::process_owns_workspace_files() {
+            if !oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
                 return Err(Refusal::NeedsWorkingCopy {
                     branch: branch.to_string(),
                     why,

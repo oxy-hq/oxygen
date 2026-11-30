@@ -15,9 +15,9 @@ use axum::Json;
 use axum::http::{HeaderMap, StatusCode, header::SET_COOKIE};
 use entity::prelude::Users;
 use entity::users::{self, UserStatus};
-use oxy::database::client::establish_connection;
 use oxy_auth::ports::AuthPlatform;
 use oxy_auth::token::CredentialContext;
+use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use super::dto::AuthResponse;

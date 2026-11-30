@@ -470,7 +470,7 @@ pub fn spawn_audit_prune_loop() {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(24 * 60 * 60));
         loop {
             tick.tick().await;
-            match oxy::database::client::establish_connection().await {
+            match oxy_platform::db::establish_connection().await {
                 Ok(db) => match prune_older_than(&db, AUDIT_RETENTION_DAYS).await {
                     Ok(n) if n > 0 => {
                         tracing::info!(
@@ -493,7 +493,7 @@ pub fn spawn_audit_prune_loop() {
 /// own (longer) window. Idempotent, so every replica running it is harmless.
 async fn prune_token_usage() {
     use oxy_auth::token::usage;
-    let db = match oxy::database::client::establish_connection().await {
+    let db = match oxy_platform::db::establish_connection().await {
         Ok(db) => db,
         Err(e) => {
             tracing::warn!(error = %e, "token usage prune: DB connect failed; skipping");

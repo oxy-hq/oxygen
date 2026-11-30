@@ -10,8 +10,8 @@ use oxy_auth::session_key::{self, Purpose};
 use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use url::Url;
 
-use oxy::database::client::establish_connection;
 use oxy_auth::constants::SESSION_COOKIE_NAME;
+use oxy_platform::db::establish_connection;
 
 use super::dto::*;
 

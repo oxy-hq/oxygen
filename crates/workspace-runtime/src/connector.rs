@@ -412,7 +412,7 @@ where
                 Ok(Some(ConnectorConfig::DuckDbUrl(DuckDbUrlConfig {
                     url: resolved,
                     // Read-only on the cloud roles: file DuckDB is deprecated there.
-                    read_only: oxy::file_duckdb_limits::limits_apply(),
+                    read_only: oxy_shared::file_duckdb_limits::limits_apply(),
                 })))
             }
             DuckDBOptions::DuckLake(ducklake_config) => {
@@ -477,7 +477,7 @@ where
         //
         // Always the read-only analyst — see `oxy_oltp::resolver`.
         DatabaseType::PostgresManaged(_) => {
-            let Ok(db_conn) = oxy::database::client::establish_connection().await else {
+            let Ok(db_conn) = oxy_platform::db::establish_connection().await else {
                 return Ok(None);
             };
             match oxy_oltp::resolver::resolve_analyst_connection(

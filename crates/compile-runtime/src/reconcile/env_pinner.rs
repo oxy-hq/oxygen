@@ -47,12 +47,10 @@ impl SemanticPinner for EnvPinner {
 }
 
 async fn connect() -> Result<DatabaseConnection, PinRefusal> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "semantic pin: could not connect");
-            internal()
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        tracing::error!(error = %e, "semantic pin: could not connect");
+        internal()
+    })
 }
 
 async fn workspace(db: &DatabaseConnection, id: Uuid) -> Result<workspaces::Model, PinRefusal> {

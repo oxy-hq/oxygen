@@ -78,7 +78,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::{custom_app_event, custom_app_view_event};
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait, TryIntoModel};
 use sentry::SentryFutureExt;
 use tokio::sync::{Mutex, Notify, mpsc};

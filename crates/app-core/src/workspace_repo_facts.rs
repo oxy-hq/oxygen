@@ -97,7 +97,7 @@ pub async fn record_from_checkout(
 /// git discovery would walk up into whatever repository encloses the state
 /// directory); and the checkout is actually there.
 fn has_a_checkout_to_read(row: &workspaces::Model, workspace_path: &Path) -> bool {
-    oxy::workspace_fs_probe::process_owns_workspace_files()
+    oxy_shared::workspace_fs_probe::process_owns_workspace_files()
         && row.git_remote_url.is_some()
         && row.status == WorkspaceStatus::Ready
         && workspace_path.is_dir()

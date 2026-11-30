@@ -411,7 +411,7 @@ async fn context_root(
     // to the row 500s every bundle endpoint on a local-mode workspace.
     let resolved = if project_id.is_nil() {
         oxy::config::resolve_local_workspace_path().map_err(|e| e.to_string())
-    } else if !oxy::workspace_fs_probe::process_owns_workspace_files() {
+    } else if !oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         workspace
             .path
             .as_deref()

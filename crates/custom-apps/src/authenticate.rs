@@ -5,7 +5,7 @@
 //! decisions in [`auth`](crate::auth).
 
 use entity::{app_members, apps};
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use tracing::error;
 use uuid::Uuid;
 

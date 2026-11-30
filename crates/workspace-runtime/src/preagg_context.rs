@@ -258,7 +258,7 @@ mod tests {
     #[test]
     fn require_fresh_declines_a_rollup_the_freshness_check_calls_stale() {
         let workspace_id = uuid::Uuid::from_u128(1235);
-        let cache_dir = oxy::state_dir::get_airlayer_cache_dir(workspace_id);
+        let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
         std::fs::create_dir_all(&cache_dir).expect("cache dir");
         let _cleanup = CacheDirGuard(cache_dir.clone());
         write_one_rollup_manifest(&cache_dir);
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn require_fresh_still_serves_a_rollup_the_check_calls_fresh() {
         let workspace_id = uuid::Uuid::from_u128(1236);
-        let cache_dir = oxy::state_dir::get_airlayer_cache_dir(workspace_id);
+        let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
         std::fs::create_dir_all(&cache_dir).expect("cache dir");
         let _cleanup = CacheDirGuard(cache_dir.clone());
         write_one_rollup_manifest(&cache_dir);
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn the_uri_the_read_path_builds_matches_the_key_the_mirror_writes() {
         let workspace_id = uuid::Uuid::from_u128(1234);
-        let cache_dir = oxy::state_dir::get_airlayer_cache_dir(workspace_id);
+        let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
         std::fs::create_dir_all(&cache_dir).expect("cache dir");
         let _cleanup = CacheDirGuard(cache_dir.clone());
         write_one_rollup_manifest(&cache_dir);
@@ -341,7 +341,7 @@ mod tests {
         };
 
         let mirror_key = oxy_compile::preagg_blob::parquet_key(
-            &oxy::state_dir::airlayer_cache_key(workspace_id),
+            &oxy_shared::state_dir::airlayer_cache_key(workspace_id),
             "orders__deadbeef.parquet",
         );
         assert_eq!(uri, &format!("s3://oxy-blobs/{mirror_key}"));
