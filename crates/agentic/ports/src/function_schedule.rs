@@ -80,8 +80,9 @@ impl<'a> FunctionScheduleRef<'a> {
 /// reaches an environment's).
 ///
 /// Entity/oxy-free: the host's `AppFunctionTaskExecutor` resolves the app,
-/// the environment's build and whether it may run there at all.
-pub(crate) async fn fire(
+/// the environment's build and whether it may run there at all. Public for
+/// `agentic_pipeline::scheduler`'s fire arm, which stays with the ticks.
+pub async fn fire(
     db: &DatabaseConnection,
     s: &schedule::Model,
     trigger: &str,
@@ -139,7 +140,7 @@ pub(crate) async fn fire(
 /// run feed and is what the staff run detail reports while it is queued.
 fn run_metadata(trigger: &str, environment: Option<&str>) -> serde_json::Value {
     let mut metadata = serde_json::json!({});
-    crate::scheduler::stamp_trigger_metadata(
+    agentic_runtime::schedules::stamp_trigger_metadata(
         &mut metadata,
         &Some(trigger.to_string()),
         &None,

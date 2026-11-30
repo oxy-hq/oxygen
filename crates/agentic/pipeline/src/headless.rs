@@ -42,37 +42,10 @@ pub(crate) enum EventDestination {
     ForwardWithStates(tokio::sync::mpsc::Sender<Event<AnalyticsEvent>>),
 }
 
-/// How a headless run's error text starts when the run stopped on a
-/// clarifying question (either runtime); the question follows it. The eval
-/// harness reads it to grade a run that asked rather than answered.
-pub const CLARIFYING_QUESTION_PREFIX: &str = "agentic pipeline asked a clarifying question: ";
-
-/// Why a headless run produced no answer, split where its callers need it: an
-/// agent that could not be read is a run that never started; anything after
-/// that is the agent failing.
-#[derive(Debug)]
-pub enum HeadlessError {
-    /// The agent's definition or its context documents could not be read —
-    /// not compiled into the revision yet, no such agent, a ref outside the
-    /// workspace. The run never had an agent to start.
-    Load(String),
-    /// A definition was found and does not parse. The agent is broken, the
-    /// same as one that loads and then fails.
-    Invalid(String),
-    /// The definition loaded and the run failed: no model or key, no
-    /// connector, a clarifying question, an LLM or query error.
-    Run(String),
-}
-
-impl std::fmt::Display for HeadlessError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Load(msg) | Self::Invalid(msg) | Self::Run(msg) => f.write_str(msg),
-        }
-    }
-}
-
-impl std::error::Error for HeadlessError {}
+/// The headless run's errors and its clarifying-question prefix:
+/// `agentic-ports`' since depth agentic-4 (A2), re-exported here at their old
+/// path.
+pub use agentic_ports::errors::{CLARIFYING_QUESTION_PREFIX, HeadlessError};
 
 /// Run an agentic analytics agent headlessly and return its answer text.
 ///

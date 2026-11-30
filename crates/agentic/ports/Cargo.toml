@@ -19,10 +19,20 @@ agentic-semantic = { workspace = true }       # MetricWorkspace, SemanticWorkspa
 oxy-airlayer-compat = { workspace = true }    # MetricTreeRunner, anomaly_store
 oxy-shared = { workspace = true }
 async-trait = { workspace = true }
+chrono = { workspace = true }
 chrono-tz = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+# A workspace's model on a loopback port, for the one-shot that carries
+# pictures (`one_shot::images`).
+wiremock = { workspace = true }
 
 [lints]
 workspace = true

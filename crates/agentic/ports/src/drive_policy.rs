@@ -3,11 +3,11 @@
 //! One typed policy, one predicate. The host decides the policy once per
 //! process (for Oxy: `oxy-server`'s `drivers::drive_policy`); everything that
 //! selects Global work — the latency worker's probe, the gate in
-//! [`recover_pending_global_runs`](crate::recovery::recover_pending_global_runs)
+//! `agentic_pipeline::recovery::recover_pending_global_runs`
 //! the periodic stranded tick
-//! [`recover_stranded_runs`](crate::recovery::recover_stranded_runs) and the
+//! `agentic_pipeline::recovery::recover_stranded_runs` and the
 //! queued-Global share of the one-shot startup pass
-//! [`recover_active_runs`](crate::recovery::recover_active_runs) — splits its
+//! `agentic_pipeline::recovery::recover_active_runs` — splits its
 //! selection with [`partition_drivable`], so no two of them can filter on
 //! different rules.
 

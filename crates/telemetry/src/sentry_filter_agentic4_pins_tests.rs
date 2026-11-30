@@ -1,4 +1,4 @@
-//! Sentry classification pins for depth agentic-4 A1, 2026-11-30: the platform
+//! Sentry classification pins for depth agentic-4 A1 and A2, 2026-11-30: the platform
 //! handle (`ProjectContext`, `PlatformContext`, `RunPlatformResolver`) went
 //! from `agentic_pipeline::platform` into the new `agentic-ports` crate, as
 //! `agentic_ports::platform`. Beside `sentry_filter.rs` rather than inside it:
@@ -15,8 +15,8 @@ use tracing::Level;
 use crate::sentry_filter::{Disposition, drop_log, is_data_plane_module, sentry_disposition};
 
 /// The moved modules' old and new module paths.
-fn moved_modules() -> [(&'static str, &'static str); 3] {
-    [
+fn moved_modules() -> Vec<(&'static str, &'static str)> {
+    let mut moved = vec![
         ("agentic_pipeline::platform", "agentic_ports::platform"),
         (
             "agentic_pipeline::platform",
@@ -26,7 +26,49 @@ fn moved_modules() -> [(&'static str, &'static str); 3] {
             "agentic_pipeline::platform::preview",
             "agentic_ports::platform::resolver",
         ),
-    ]
+    ];
+    // A2 (2026-11-30): the run vocabulary and the domain-free run behaviour.
+    // None of them logs today; the pins hold them kept for the day one does.
+    moved.extend([
+        (
+            "agentic_pipeline::app_function_task",
+            "agentic_ports::app_function_task",
+        ),
+        (
+            "agentic_pipeline::automation_seed",
+            "agentic_ports::automation_seed",
+        ),
+        (
+            "agentic_pipeline::drive_policy",
+            "agentic_ports::drive_policy",
+        ),
+        (
+            "agentic_pipeline::function_schedule",
+            "agentic_ports::function_schedule",
+        ),
+        ("agentic_pipeline::one_shot", "agentic_ports::one_shot"),
+        (
+            "agentic_pipeline::one_shot::images",
+            "agentic_ports::one_shot::images",
+        ),
+        (
+            "agentic_pipeline::queued_answer",
+            "agentic_ports::queued_answer",
+        ),
+        (
+            "agentic_pipeline::run_metadata",
+            "agentic_ports::run_metadata",
+        ),
+        ("agentic_pipeline::usage", "agentic_ports::usage"),
+        // Pieces of pipeline files, not whole modules.
+        ("agentic_pipeline", "agentic_ports::errors"),
+        ("agentic_pipeline", "agentic_ports::thinking_mode"),
+        (
+            "agentic_pipeline::automation_run",
+            "agentic_ports::automation_request",
+        ),
+    ]);
+    moved
 }
 
 /// Kept at both paths (an `error` is an event, nothing is dropped) and not the

@@ -85,14 +85,14 @@ impl OneShotCompleter {
 
 #[cfg(test)]
 mod tests {
-    use agentic_analytics::config::{LlmVendor, ResolvedModelInfo};
     use agentic_llm::LlmError;
+    use agentic_llm::{LlmVendor, ResolvedModelInfo};
     use serde_json::{Value, json};
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
-    use crate::prepare_one_shot;
+    use crate::one_shot::prepare_one_shot;
 
     /// A workspace whose default model is an OpenAI-compatible backend at
     /// `base_url`.

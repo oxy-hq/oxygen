@@ -12,7 +12,9 @@ use sea_orm::ConnectionTrait;
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::automation_run::{AutomationRunError, StartAutomationRequest};
+use agentic_runtime::automation_run::AutomationRunError;
+
+use crate::automation_request::StartAutomationRequest;
 
 pub fn automation_metadata(request: &StartAutomationRequest) -> Value {
     let mut metadata = serde_json::json!({
@@ -31,7 +33,7 @@ pub fn automation_metadata(request: &StartAutomationRequest) -> Value {
         // without re-reading the queue spec.
         "variables": request.variables,
     });
-    crate::scheduler::stamp_trigger_metadata(
+    agentic_runtime::schedules::stamp_trigger_metadata(
         &mut metadata,
         &request.trigger,
         &request.logical_date,
@@ -121,7 +123,7 @@ pub async fn seed_automation_run_as(
         run_id,
         &question,
         thread,
-        agentic_automation::SOURCE_TYPE,
+        agentic_runtime::automation_run::SOURCE_TYPE,
         Some(metadata),
         workspace_id,
     )

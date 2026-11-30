@@ -10,24 +10,26 @@ pub mod airway_config;
 mod airway_recovery;
 pub mod airway_request;
 pub mod airway_run;
+// `agentic-ports`' modules since depth agentic-4 (A2), re-exported at their
+// old paths.
 /// The typed payload of a queued custom-app function run.
-pub mod app_function_task;
+pub use agentic_ports::app_function_task;
 pub mod automation_run;
-pub mod automation_seed;
+pub use agentic_ports::automation_seed;
 pub mod backfill;
 pub mod backfill_task;
 mod context_documents;
 mod db_transient;
-pub mod drive_policy;
+pub use agentic_ports::drive_policy;
 pub mod executor;
 mod fsm_fallback;
-pub mod function_schedule;
+pub use agentic_ports::function_schedule;
 mod headless;
 mod legacy_builder;
-pub mod one_shot;
+pub use agentic_ports::one_shot;
 pub mod pipeline_ref;
 pub mod platform;
-pub mod queued_answer;
+pub use agentic_ports::queued_answer;
 pub mod queued_run;
 mod react_config;
 mod react_resume;
@@ -36,12 +38,14 @@ mod react_served;
 pub mod recovery;
 pub mod retry;
 pub mod run_execution;
-mod run_metadata;
+use agentic_ports::run_metadata;
 pub mod scheduler;
+#[cfg(test)]
+mod source_types_tests;
 mod start_guard;
 pub mod state;
 mod thread_history;
-pub mod usage;
+pub use agentic_ports::usage;
 
 use std::sync::Arc;
 
@@ -51,7 +55,6 @@ use agentic_runtime::event_registry::EventRegistry;
 use agentic_runtime::handle::{PipelineHandle, PipelineOutcome};
 use agentic_runtime::state::RuntimeState;
 use sea_orm::DatabaseConnection;
-use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -92,33 +95,9 @@ pub use agentic_llm::{AnthropicProvider, OpenAiProvider};
 pub use agentic_runtime::crud::TaskScope;
 pub use one_shot::{OneShotCompleter, prepare_one_shot};
 
-// ── ThinkingMode ────────────────────────────────────────────────────────────
-
-/// Thinking mode preset for a run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-#[derive(Default)]
-pub enum ThinkingMode {
-    #[default]
-    Auto,
-    ExtendedThinking,
-}
-
-impl ThinkingMode {
-    /// Serialize for DB storage. Always returns `Some` so analytics queries can
-    /// filter on `thinking_mode` without special-casing NULL. NULL in the
-    /// column means "mode was never set" (e.g. legacy rows), not "Auto".
-    pub fn to_db(self) -> Option<String> {
-        match self {
-            Self::Auto => Some("auto".to_string()),
-            Self::ExtendedThinking => Some("extended_thinking".to_string()),
-        }
-    }
-
-    pub fn is_extended(self) -> bool {
-        matches!(self, Self::ExtendedThinking)
-    }
-}
+/// Thinking mode preset for a run: `agentic-ports`' since depth agentic-4 (A2),
+/// re-exported here at its old path.
+pub use agentic_ports::thinking_mode::ThinkingMode;
 
 // ── PipelineBuilder ─────────────────────────────────────────────────────────
 
@@ -166,84 +145,9 @@ enum Domain {
     Analytics { agent_id: String },
 }
 
-#[derive(Debug)]
-pub enum PipelineError {
-    Config(String),
-    Build(String),
-    Db(sea_orm::DbErr),
-    /// Something the run needs could not be read right now — the workspace is
-    /// not compiled yet, or the compile boundary did not answer. The one
-    /// variant a caller should retry rather than report as the request's
-    /// fault. See [`PipelineError::is_retryable`].
-    Unavailable(String),
-}
-
-impl PipelineError {
-    /// Whether the same request can succeed later with nothing changed by the
-    /// caller. Callers answering over HTTP map this to `503`, not `400`.
-    pub fn is_retryable(&self) -> bool {
-        matches!(self, Self::Unavailable(_))
-    }
-}
-
-impl std::fmt::Display for PipelineError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Config(msg) => write!(f, "config error: {msg}"),
-            Self::Build(msg) => write!(f, "build error: {msg}"),
-            Self::Db(e) => write!(f, "db error: {e}"),
-            Self::Unavailable(msg) => write!(f, "temporarily unavailable, retry: {msg}"),
-        }
-    }
-}
-
-impl From<sea_orm::DbErr> for PipelineError {
-    fn from(e: sea_orm::DbErr) -> Self {
-        Self::Db(e)
-    }
-}
-
-impl std::error::Error for PipelineError {}
-
-/// Error from [`PipelineBuilder::start`], carrying the persisted `run_id`
-/// when one was created before the failure.
-///
-/// On a fast failure (e.g. a broken semantics file) the run row is still
-/// inserted and marked `failed`, so it appears in the thread's run history.
-/// Callers (the HTTP layer) need that id to de-duplicate the live failed
-/// state against the persisted run — without it the frontend renders the
-/// user message and error twice.
-#[derive(Debug)]
-pub struct PipelineStartError {
-    /// `Some` when a run row was inserted (and marked failed) before the
-    /// error; `None` when the failure happened before any row existed
-    /// (e.g. config not found) or for delegation children.
-    pub run_id: Option<String>,
-    pub source: PipelineError,
-}
-
-impl std::fmt::Display for PipelineStartError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // Delegate to the source so existing `format!("{e}")` callers are
-        // unaffected by the wrapper.
-        write!(f, "{}", self.source)
-    }
-}
-
-impl std::error::Error for PipelineStartError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(&self.source)
-    }
-}
-
-impl From<PipelineError> for PipelineStartError {
-    fn from(source: PipelineError) -> Self {
-        Self {
-            run_id: None,
-            source,
-        }
-    }
-}
+/// A pipeline start's errors: `agentic-ports`' since depth agentic-4 (A2),
+/// re-exported here at their old path.
+pub use agentic_ports::errors::{PipelineError, PipelineStartError};
 
 /// Transition a run row to `failed` on a start/resume error, recording the
 /// cause in `error_message`. Best-effort: a DB failure here (including the

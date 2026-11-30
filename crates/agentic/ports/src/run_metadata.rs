@@ -44,8 +44,9 @@ pub async fn stamp_started_by(
 /// The pipeline's own keys win, whatever the host passed: a host key named
 /// `agent_id` would otherwise decide which agent a cold resume rebuilds, and
 /// one named after the preview stamp would decide whether recovery drives the
-/// run at all. A no-op on metadata that is not an object.
-pub(crate) fn merge(metadata: &mut Value, extra: &Map<String, Value>) {
+/// run at all. A no-op on metadata that is not an object. Public for
+/// `agentic_pipeline`'s run starts, which stay with the domains.
+pub fn merge(metadata: &mut Value, extra: &Map<String, Value>) {
     let Some(map) = metadata.as_object_mut() else {
         return;
     };

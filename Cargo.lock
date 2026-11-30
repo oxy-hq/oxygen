@@ -455,11 +455,17 @@ dependencies = [
  "agentic-runtime",
  "agentic-semantic",
  "async-trait",
+ "chrono",
  "chrono-tz 0.10.4",
  "oxy-airlayer-compat",
  "oxy-shared",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tokio",
  "tracing",
  "uuid",
+ "wiremock",
  "workspace-hack",
 ]
 
