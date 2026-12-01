@@ -16,14 +16,10 @@ impl OxyProjectContext {
         &self,
         agent_ref: &str,
     ) -> Result<Option<String>, WorkspaceReadError> {
-        let found = self
-            .workspace_manager
-            .config_manager
-            .agent_by_ref(agent_ref)
-            .await;
+        let found = self.workspace_manager.agent_by_ref(agent_ref).await;
         if let Err(error) = &found {
             tracing::warn!(
-                workspace_id = %self.workspace_manager.workspace_id,
+                workspace_id = %self.workspace_manager.workspace_id(),
                 agent_ref,
                 error = ?error,
                 retryable = error.retryable(),

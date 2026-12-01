@@ -4,7 +4,7 @@
 use agentic_semantic::config::SemanticQueryConfig;
 use futures::stream::{FuturesUnordered, StreamExt as _};
 use http::StatusCode;
-use oxy_config::workspace_source::WorkspaceConfig;
+use oxy_config::workspace_source::WorkspaceSource;
 
 use super::GraphError;
 use super::query::*;
@@ -29,7 +29,10 @@ use super::warehouse::GraphWarehouse;
 /// and has no `AppState` to carry a cache. `None` falls back to building one
 /// for this request, which is what both callers did before.
 pub async fn measure_breakdown_core(
-    workspace: &(dyn WorkspaceConfig + Sync),
+    // The whole source rather than `dyn WorkspaceConfig + Sync`: a caller
+    // holding the working-copy port (a custom app's context, depth G5b) passes
+    // it as is, and `WorkspaceSource` is `Sync` already.
+    workspace: &dyn WorkspaceSource,
     warehouse: &dyn GraphWarehouse,
     layer: &oxy_airlayer_compat::SemanticLayer,
     engine: Option<std::sync::Arc<oxy_airlayer_compat::SemanticEngine>>,

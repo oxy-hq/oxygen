@@ -40,7 +40,7 @@ pub(crate) fn metric_tree_runner(
     local_duckdb: &'static dyn LocalDuckDb,
 ) -> OxyMetricTreeRunner {
     OxyMetricTreeRunner::new(
-        workspace_manager,
+        std::sync::Arc::new(workspace_manager),
         user_id,
         role,
         connect_ports(local_duckdb),

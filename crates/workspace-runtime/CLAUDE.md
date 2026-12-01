@@ -1,8 +1,10 @@
 # oxy-workspace-runtime
 
-The Oxy-side adapters that plug into the agentic stack. This crate bridges
-Oxy's `WorkspaceManager`, `entity` and `oxy::config::*` types into the agentic
-port traits, all of which sit below the facade:
+The Oxy-side adapters that plug into the agentic stack. This crate bridges a
+served workspace, read through the `oxy_config::workspace_source` ports
+(`WorkspaceSource`, `WorkingCopySource`; it names no `oxy` type since depth
+G5b, and `oxy` is a dev-dependency only), `entity` and the `oxy_config` types
+into the agentic port traits, all of which sit below the facade:
 
 - the three pieces of `agentic_automation::WorkspaceContext`
   (`agentic_connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`,
@@ -51,7 +53,10 @@ through `src/driver_ctx.rs`. `crates/server/src/router/middlewares/local_context
 also builds one, but it is the legacy `--local` path: do not design around it.
 
 ```rust
-let project_ctx = Arc::new(OxyProjectContext::new(workspace_manager.clone(), &host));
+// The host's opener builds the workspace (depth G5b); `install` puts the
+// manager types the extractors read into the request.
+let project_ctx = Arc::new(OxyProjectContext::from_opened(&*opened, &host));
+opened.install(request.extensions_mut());
 // The facade's `Arc<dyn PlatformContext>`, inserted by oxy-server's
 // `PipelinePlatformPublisher` (`crates/server/src/platform_publisher.rs`):
 publisher.publish(project_ctx.clone(), request.extensions_mut());
@@ -100,8 +105,10 @@ They never see `oxy::*` types.
 
 ## Rules
 
-- **Production adapters live here.** This is the only crate that holds both
-  `oxy::*` types and implementations of the agentic port traits
+- **Production adapters live here.** This is the only crate that implements
+  the agentic port traits over a served workspace (read through the
+  `oxy_config::workspace_source` ports; never add `oxy` back as a normal
+  dependency, which would undo depth G5b's non-agentic depth 4)
   (`ProjectContext`, `WorkspaceContext`, `ThreadOwnerLookup`,
   `MetricTreeRunner`). Do not add adapters in other crates. The one exception
   is the compile worker's: `OxyCompileDispatcher`, its factory and
@@ -122,7 +129,7 @@ They never see `oxy::*` types.
   no-op stubs are fine anywhere. An example is the `NoThreadOwner` in
   `oxy-server`'s `route_declarations()`, which builds a router only to read
   its route roles.
-- **Keep `WorkspaceManager` out of the `PipelineBuilder` call chain.** Pass
+- **Keep the workspace ports out of the `PipelineBuilder` call chain.** Pass
   `Arc<dyn PlatformContext>` instead.
 - **Do not query the platform `threads` table ad hoc.** If you need more of
   that kind of access, extend `ThreadOwnerLookup`, or add a similar trait in

@@ -77,7 +77,6 @@ impl PreviewPlatformContext {
     fn database_type(&self, name: &str) -> Result<DatabaseType, String> {
         self.inner
             .workspace_manager()
-            .config_manager
             .resolve_database(name)
             .map(|db| db.database_type.clone())
             .map_err(|_| format!("database `{name}` is not in the previewed branch's config.yml"))
@@ -212,10 +211,8 @@ impl WorkspaceHost for PreviewPlatformContext {
     /// The staging revision's context, materialised. With none compiled, an
     /// empty directory — never the working copy or the process's cwd.
     async fn context_root(&self) -> ContextRoot {
-        let manager = &self.inner.workspace_manager().config_manager;
-        let materialised = self
-            .pinned(oxy::config::scan::materialise_agent_context(manager))
-            .await;
+        let manager = self.inner.workspace_manager();
+        let materialised = self.pinned(manager.materialise_agent_context()).await;
         match materialised {
             Ok(Some(m)) => {
                 let root = m.root.clone();
@@ -307,7 +304,7 @@ impl WorkspaceHost for PreviewPlatformContext {
         let name = self
             .own_name(automation_ref)
             .map_err(WorkspaceReadError::Missing)?;
-        let manager = &self.inner.workspace_manager().config_manager;
+        let manager = self.inner.workspace_manager();
         let found = self.pinned(manager.automation_definition(name)).await;
         let mut definition = match found {
             Ok(Some(definition)) => definition,

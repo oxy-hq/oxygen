@@ -124,7 +124,7 @@ async fn tick_context(
 }
 
 fn pinned(ctx: &OxyProjectContext) -> Option<Uuid> {
-    ctx.workspace_manager().config_manager.revision_id()
+    ctx.workspace_manager().revision_id()
 }
 
 /// Layer 1: the next tick after a promote must see the new revision, not a

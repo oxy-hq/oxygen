@@ -6,13 +6,14 @@
 //! re-exports what it and the prelude call; [`worker_ctx`] is the driver's
 //! cached, revision-tagged copy.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::preagg_context::{NO_PREAGG, PreaggParts};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::WorkingCopy;
-use oxy_platform::secrets::secret_manager::SecretManagerService;
-use oxy_platform::secrets::store::SecretsManager;
+use oxy_config::workspace_origin::OnMissing;
+use oxy_config::workspace_source::{
+    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError, OpenedWorkspace,
+};
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
@@ -46,12 +47,14 @@ pub async fn build_local_project_ctx(
     preagg: &PreaggParts,
     host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
-    let mut builder = match WorkspaceBuilder::new(LOCAL_WORKSPACE_ID)
-        .with_working_copy(cwd, None, oxy_config::workspace_origin::OnMissing::Empty)
-        .await
-    {
-        Ok(b) => b,
-        Err(e) => {
+    // Opened with the same DB-first (env-fallback) secrets manager the
+    // request middleware builds — otherwise a resumed run can't resolve
+    // workspace secrets stored in the DB (e.g. a ClickHouse `password_var`, a
+    // Toast `TOAST_CLIENT_SECRET`) and only sees process env vars. This is the
+    // difference between the resume path and a direct run.
+    let opened = match open_for_driver(host, LOCAL_WORKSPACE_ID, cwd, None).await {
+        Ok(opened) => opened,
+        Err(OpenWorkspaceError::Config(e)) => {
             tracing::warn!(
                 target: "recovery",
                 cwd = %cwd.display(),
@@ -60,15 +63,6 @@ pub async fn build_local_project_ctx(
             );
             return None;
         }
-    };
-    // Attach the same DB-first (env-fallback) secrets manager the request
-    // middleware builds — otherwise a resumed run can't resolve workspace
-    // secrets stored in the DB (e.g. a ClickHouse `password_var`, a Toast
-    // `TOAST_CLIENT_SECRET`) and only sees process env vars. This is the
-    // difference between the resume path and a direct run.
-    builder = with_db_secrets_manager(builder, LOCAL_WORKSPACE_ID);
-    let wm = match builder.build().await {
-        Ok(wm) => wm,
         Err(e) => {
             tracing::warn!(
                 target: "recovery",
@@ -85,31 +79,47 @@ pub async fn build_local_project_ctx(
     // unless `db` is set — without it every compile fails with
     // "compile_dispatcher() returned None". See OxyProjectContext::with_db.
     Some(Arc::new(
-        OxyProjectContext::new(wm, host)
+        OxyProjectContext::from_opened(&*opened, host)
             .with_db(Arc::new(db.clone()))
             .with_preagg(preagg),
     ))
 }
 
-/// Attach the DB-backed (env-fallback) secrets manager to a workspace
-/// builder, mirroring the request middleware. Best-effort: a failure logs
-/// and leaves the builder's default manager, matching middleware behavior.
-fn with_db_secrets_manager(
-    builder: WorkspaceBuilder<WorkingCopy>,
+/// Open a driver context's workspace through the host's opener: the working
+/// copy at `path`, read at `revision_id` when there is one, with the
+/// DB-backed (env-fallback) secrets manager, mirroring the request
+/// middleware. Best-effort on the store: a failure logs and falls back to the
+/// environment, matching middleware behavior.
+async fn open_for_driver(
+    host: &RuntimeHost,
     workspace_id: uuid::Uuid,
-) -> WorkspaceBuilder<WorkingCopy> {
-    match SecretsManager::from_database_with_env_fallback(SecretManagerService::new(workspace_id)) {
-        Ok(secrets_manager) => builder.with_secrets_manager(secrets_manager),
-        Err(e) => {
-            tracing::warn!(
-                target: "recovery",
-                %workspace_id,
-                error = %e,
-                "recovery: failed to create DB secrets manager; resumed run may not resolve DB secrets"
-            );
-            builder
-        }
+    path: &std::path::Path,
+    revision_id: Option<uuid::Uuid>,
+) -> Result<Box<dyn OpenedWorkspace>, OpenWorkspaceError> {
+    let opened = host
+        .workspace_opener()
+        .open_working_copy(OpenWorkspace {
+            workspace_id,
+            workspace_path: path,
+            config: OpenConfig::Read {
+                revision_id,
+                on_missing: OnMissing::Empty,
+            },
+            secrets: OpenSecrets::DatabaseWithEnvFallback {
+                withheld: HashSet::new(),
+                if_unavailable: IfStoreUnavailable::UseEnvironment,
+            },
+        })
+        .await?;
+    if let Some(e) = opened.secret_store_error() {
+        tracing::warn!(
+            target: "recovery",
+            %workspace_id,
+            error = %e,
+            "recovery: failed to create DB secrets manager; resumed run may not resolve DB secrets"
+        );
     }
+    Ok(opened)
 }
 
 /// Build a workspace-scoped `OxyProjectContext` for a background sweep given
@@ -363,16 +373,19 @@ async fn assemble_cloud_project_ctx(
     compiled_config: Option<uuid::Uuid>,
     env: DriverEnv<'_>,
 ) -> Result<OxyProjectContext, RequesterBaseError> {
-    let builder_init = WorkspaceBuilder::new(workspace_id)
-        .with_working_copy(
-            path,
-            compiled_config,
-            oxy_config::workspace_origin::OnMissing::Empty,
-        )
-        .await;
-    let mut builder = match builder_init {
-        Ok(b) => b,
-        Err(e) => {
+    // Same DB-first secrets manager as the request middleware, so a
+    // resumed run resolves this workspace's DB-stored secrets (not just
+    // process env). See `build_local_project_ctx`.
+    let opened = match open_for_driver(
+        env.host,
+        workspace_id,
+        std::path::Path::new(path),
+        compiled_config,
+    )
+    .await
+    {
+        Ok(opened) => opened,
+        Err(OpenWorkspaceError::Config(e)) => {
             tracing::warn!(
                 target: "recovery",
                 %workspace_id,
@@ -381,13 +394,6 @@ async fn assemble_cloud_project_ctx(
             );
             return Err(RequesterBaseError::Build);
         }
-    };
-    // Same DB-first secrets manager as the request middleware, so a
-    // resumed run resolves this workspace's DB-stored secrets (not just
-    // process env). See `build_local_project_ctx`.
-    builder = with_db_secrets_manager(builder, workspace_id);
-    let wm = match builder.build().await {
-        Ok(wm) => wm,
         Err(e) => {
             tracing::warn!(
                 target: "recovery",
@@ -403,7 +409,7 @@ async fn assemble_cloud_project_ctx(
     // context, and `compile_dispatcher()` (like the anomaly tools) is `None`
     // unless `db` is set — without it every compile fails with
     // "compile_dispatcher() returned None". See OxyProjectContext::with_db.
-    Ok(OxyProjectContext::new(wm, env.host)
+    Ok(OxyProjectContext::from_opened(&*opened, env.host)
         .with_db(Arc::new(env.db.clone()))
         .with_preagg(env.preagg))
 }

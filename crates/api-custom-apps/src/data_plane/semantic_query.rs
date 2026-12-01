@@ -282,18 +282,17 @@ pub async fn run_semantic_query(
     // are materialised into a tempdir once per revision per process and cached
     // (`oxy::config::scan`); this handle keeps that tempdir alive until the
     // request is done.
-    let materialised =
-        match oxy::config::scan::scan_dir(&proj_ctx.workspace_manager().config_manager).await {
-            Ok(scan) => Some(scan),
-            Err(e) => {
-                tracing::warn!(
-                    project_id = %project_id,
-                    error = %e,
-                    "semantic scan: no scan directory available"
-                );
-                None
-            }
-        };
+    let materialised = match proj_ctx.workspace_manager().scan_dir().await {
+        Ok(scan) => Some(scan),
+        Err(e) => {
+            tracing::warn!(
+                project_id = %project_id,
+                error = %e,
+                "semantic scan: no scan directory available"
+            );
+            None
+        }
+    };
     // Stateless-fleet guard: on a serve replica there is no working copy, so
     // the FS fallback below (`semantics_scan_path()`) points at a directory
     // that doesn't exist — airlayer would compile against an empty dir and
@@ -308,7 +307,7 @@ pub async fn run_semantic_query(
     // 503 retry is the right behavior there too.)
     // The predicate is the manager's, not `role == Serve`: a Worker is equally
     // diskless and fell straight through to a scan path that is not there.
-    if materialised.is_none() && !proj_ctx.workspace_manager().config_manager.can_read_disk() {
+    if materialised.is_none() && !proj_ctx.workspace_manager().can_read_disk() {
         if let Ok(db) = oxy::database::client::establish_connection().await {
             oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(&db, project_id).await;
         }
@@ -327,24 +326,20 @@ pub async fn run_semantic_query(
     }
     let scan = match materialised {
         Some(m) => m,
-        None => oxy::config::scan::ScanDir::Real(
-            proj_ctx
-                .workspace_manager()
-                .config_manager
-                .semantics_scan_path(),
-        ),
+        None => {
+            oxy::config::scan::ScanDir::Real(proj_ctx.workspace_manager().semantics_scan_path())
+        }
     };
     // The engine cache keys on the source that was actually read, so derive it
     // from the scan itself: `is_compiled()` distinguishes a compiled revision
     // from the working copy, which `revision_id()` cannot.
     let source_revision = if scan.is_compiled() {
-        proj_ctx.workspace_manager().config_manager.revision_id()
+        proj_ctx.workspace_manager().revision_id()
     } else {
         None
     };
     let databases: Vec<oxy_airlayer_compat::DatabaseConfig> = proj_ctx
         .workspace_manager()
-        .config_manager
         .list_databases()
         .iter()
         // `dialect()`, not `database_type.to_string()`. The two agree for most
@@ -389,12 +384,9 @@ pub async fn run_semantic_query(
         .is_none()
         .then(|| {
             oxy_workspace_runtime::preagg_context::preagg_context(
-                proj_ctx.workspace_manager().workspace_id,
+                project_id,
                 preagg_ctx.cache.clone(),
-                Some(
-                    preagg_ctx
-                        .renewal_threshold_secs_or(&proj_ctx.workspace_manager().config_manager),
-                ),
+                Some(preagg_ctx.renewal_threshold_secs_or(proj_ctx.workspace_manager())),
                 // A read surface: the route badges its answer **Pre-aggregated**, so a
                 // rollup a cycle behind is a labelled number, not a wrong one.
                 oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
@@ -411,7 +403,7 @@ pub async fn run_semantic_query(
     if let Some(reach) = &viewer_reach {
         let layers = oxy_workspace_runtime::request::workspace_context::SemanticLayerCacheCtx {
             cache: app_state.semantic_layer_cache.clone(),
-            workspace_id: proj_ctx.workspace_manager().workspace_id,
+            workspace_id: project_id,
             engine_cache: app_state.semantic_engine_cache.clone(),
         };
         let layer = match layers.get_or_load(source_revision, scan.clone()).await {
@@ -451,11 +443,8 @@ pub async fn run_semantic_query(
     // revision the request is PINNED to and is `Some` even on a node reading
     // its own working copy, so keying by it would let this plane share an
     // engine with the IDE's working-copy readers.
-    let engine_key = oxy_airlayer_compat::EngineKey::for_source(
-        proj_ctx.workspace_manager().workspace_id,
-        source_revision,
-        &databases,
-    );
+    let engine_key =
+        oxy_airlayer_compat::EngineKey::for_source(project_id, source_revision, &databases);
     // The layer a scoped request already holds is handed to the compile only
     // when the engine cache has nothing under this key — that is the one case
     // the compile would otherwise walk the model again, and cloning a whole

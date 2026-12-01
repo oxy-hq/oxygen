@@ -92,7 +92,7 @@ impl OxyProjectContext {
     /// says how a workspace with no org, or an unreadable one, reads); off,
     /// the run stays on the FSM.
     pub(super) async fn react_runtime_flag(&self) -> bool {
-        let workspace_id = self.workspace_manager.workspace_id;
+        let workspace_id = self.workspace_manager.workspace_id();
         let org = self.flag_org(workspace_id).await;
         if let FlagOrg::Unknown(reason) = &org {
             tracing::warn!(%workspace_id, reason, flag = REACT_RUNTIME, "no org to read the flag for; it reads off");
@@ -104,7 +104,7 @@ impl OxyProjectContext {
     /// closed: a context with no database (and no org named), a workspace
     /// with no org, or a failed lookup reads `false`, with a warning.
     pub(super) async fn org_flag(&self, key: &'static str) -> bool {
-        let workspace_id = self.workspace_manager.workspace_id;
+        let workspace_id = self.workspace_manager.workspace_id();
         match self.flag_org(workspace_id).await {
             FlagOrg::Org(org_id) => is_enabled_for(key, &FlagContext::org(org_id)),
             other => {

@@ -50,10 +50,7 @@ impl OxyProjectContext {
         conn: Arc<dyn DatabaseConnector>,
         database: &str,
     ) -> Arc<dyn DatabaseConnector> {
-        let session = crate::write_hold::connector::Session::of(
-            &self.workspace_manager.config_manager,
-            database,
-        );
+        let session = crate::write_hold::connector::Session::of(&*self.workspace_manager, database);
         write_hold::hold_in(self.hold_scope().as_ref(), conn, database, session)
     }
 

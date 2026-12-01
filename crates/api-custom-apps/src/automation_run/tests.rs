@@ -26,10 +26,14 @@ async fn the_lookup_finds_an_automation_whose_yaml_renames_it() {
     .await
     .expect("automation");
 
-    let manager = oxy::config::ConfigBuilder::new()
-        .with_workspace_path(dir.path())
+    // A working-copy manager with no revision reads the directory
+    // (`Origin::Disk`), as the config builder did before the helper took the
+    // read port (depth G5b).
+    let manager = oxy::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::nil())
+        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+        .await
         .expect("workspace path")
-        .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+        .build()
         .await
         .expect("manager");
 

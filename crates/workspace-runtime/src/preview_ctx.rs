@@ -70,17 +70,15 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use agentic_runtime::preview_scope::{AirwayStepMode, PreviewScope};
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
-use oxy_platform::secrets::store::SecretsManager;
+use oxy_config::workspace_source::{
+    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError, OpenedWorkspace,
+};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
 use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::project_ctx::OxyProjectContext;
 pub(crate) use airhouse_writes::PreviewAirhouse;
-use oxy_platform::secrets::secret_manager::SecretManagerService;
 pub(crate) use sample::SampleSide;
 // The sample run kind, for the platform's tests
 // (`agentic_runtime::preview_sample::PREVIEW_SAMPLE_RUN_KIND`, which the queue
@@ -150,12 +148,12 @@ impl PreviewPlatformContext {
         let withheld = secrets::production_token_vars(db, row.workspace_id, row.revision_id)
             .await
             .map_err(|e| PreviewError::Unavailable(format!("reading QuickBooks vars: {e}")))?;
-        let manager = build_manager(db, row, withheld.clone(), host.revisions()).await?;
+        let manager = build_manager(db, row, withheld.clone(), host).await?;
         let ports = Arc::clone(&airhouse);
         let airhouse = PreviewAirhouse::open(db, row, airhouse).await?;
         let sample = SampleSide::for_row(db, row, ports.as_ref()).await?;
         Ok(Self::from_parts(
-            OxyProjectContext::new(manager, host),
+            OxyProjectContext::from_opened(&*manager, host),
             PreviewScope {
                 run_id: row.run_id.clone(),
                 preview_key: row.preview_key.clone(),
@@ -177,7 +175,7 @@ impl PreviewPlatformContext {
         withheld_secrets: HashSet<String>,
     ) -> Self {
         Self {
-            workspace_id: inner.workspace_manager().workspace_id,
+            workspace_id: inner.workspace_manager().workspace_id(),
             inner,
             scope,
             withheld_secrets,
@@ -258,8 +256,8 @@ async fn build_manager(
     db: &DatabaseConnection,
     row: &entity::workspace_preview_runs::Model,
     withheld: HashSet<String>,
-    revisions: &dyn crate::runtime_host::CompiledRevisions,
-) -> Result<WorkspaceManager<WorkingCopy>, PreviewError> {
+    host: &crate::runtime_host::RuntimeHost,
+) -> Result<Box<dyn OpenedWorkspace>, PreviewError> {
     use PreviewError::{Unavailable, Unusable};
     let (workspace_id, revision_id) = (row.workspace_id, row.revision_id);
     let rev = entity::revisions::Entity::find_by_id(revision_id)
@@ -272,7 +270,8 @@ async fn build_manager(
             "revision {revision_id} is not workspace {workspace_id}'s"
         )));
     }
-    let value = revisions
+    let value = host
+        .revisions()
         .resolve_workspace_config_at(revision_id)
         .await
         .map_err(|e| Unavailable(e.to_string()))?
@@ -282,28 +281,42 @@ async fn build_manager(
             "revision {revision_id}'s config does not load: {e}"
         ))
     })?;
-    WorkspaceBuilder::new(workspace_id)
-        .with_working_copy_and_provided_config(NO_WORKING_COPY, config, revision_id)
-        .map_err(|e| Unusable(e.to_string()))?
-        .with_secrets_manager(preview_secrets(workspace_id, withheld)?)
-        .build()
+    let opened = host
+        .workspace_opener()
+        .open_working_copy(preview_open(workspace_id, config, revision_id, withheld))
         .await
-        .map_err(|e| Unavailable(e.to_string()))
+        .map_err(|e| match e {
+            OpenWorkspaceError::Config(e) => Unusable(e.to_string()),
+            OpenWorkspaceError::Secrets(e) => Unavailable(format!("secrets manager: {e}")),
+            OpenWorkspaceError::Build(e) => Unavailable(e.to_string()),
+        })?;
+    if let Some(e) = opened.secret_store_error() {
+        tracing::warn!(target: "preview", %workspace_id, error = %e,
+            "preview platform: no DB secrets manager; secrets resolve from the environment only");
+    }
+    Ok(opened)
 }
 
-/// The workspace's own DB-first secrets, as the background driver's contexts
-/// get them — always withholding `withheld`, whichever store answers.
-fn preview_secrets(
+/// What the preview opens: the staging revision's config, over
+/// [`NO_WORKING_COPY`], with the workspace's own DB-first secrets, as the
+/// background driver's contexts get them, always withholding `withheld`,
+/// whichever store answers.
+fn preview_open(
     workspace_id: Uuid,
+    config: oxy_config::model::Config,
+    revision_id: Uuid,
     withheld: HashSet<String>,
-) -> Result<SecretsManager, PreviewError> {
-    let secrets =
-        SecretsManager::from_database_with_env_fallback(SecretManagerService::new(workspace_id))
-            .or_else(|e| {
-                tracing::warn!(target: "preview", %workspace_id, error = %e,
-                    "preview platform: no DB secrets manager; secrets resolve from the environment only");
-                SecretsManager::from_environment()
-            })
-            .map_err(|e| PreviewError::Unavailable(format!("secrets manager: {e}")))?;
-    Ok(secrets.withholding(withheld))
+) -> OpenWorkspace<'static> {
+    OpenWorkspace {
+        workspace_id,
+        workspace_path: std::path::Path::new(NO_WORKING_COPY),
+        config: OpenConfig::Provided {
+            config: Box::new(config),
+            revision_id,
+        },
+        secrets: OpenSecrets::DatabaseWithEnvFallback {
+            withheld,
+            if_unavailable: IfStoreUnavailable::UseEnvironment,
+        },
+    }
 }

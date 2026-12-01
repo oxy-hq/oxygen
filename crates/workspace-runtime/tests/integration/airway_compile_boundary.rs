@@ -277,7 +277,6 @@ async fn resolve_pipeline_definition(
 ) -> Option<serde_json::Value> {
     let (ctx, _absent) = worker_context_without_working_copy(db, ws_id).await;
     ctx.workspace_manager()
-        .config_manager
         .pipeline_definition(file_path)
         .await
         .unwrap_or(None)

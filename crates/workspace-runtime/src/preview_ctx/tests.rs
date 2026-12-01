@@ -219,7 +219,7 @@ async fn a_branch_database_cannot_name_a_withheld_var() {
     .expect("platform");
     let manager = ctx.inner.workspace_manager();
     let translate = |name: &'static str| async move {
-        let database = manager.config_manager.resolve_database(name).expect(name);
+        let database = manager.resolve_database(name).expect(name);
         crate::project_ctx::try_database_to_connector_config(&database, manager).await
     };
     // A withheld var resolves to nothing, and a `password_var` that resolves to
@@ -240,7 +240,7 @@ async fn a_branch_database_cannot_name_a_withheld_var() {
         }
         other => panic!("ordinary: {other:?}"),
     }
-    assert!(manager.secrets_manager.withholds("S9_QB_DB_TOKEN"));
+    assert!(manager.secrets().withholds("S9_QB_DB_TOKEN"));
 }
 
 /// A preview persists no secret — except, on an Airway sample's platform, the

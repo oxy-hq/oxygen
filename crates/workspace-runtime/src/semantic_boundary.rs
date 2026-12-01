@@ -35,7 +35,7 @@ use uuid::Uuid;
 
 use crate::custom_apps_gates::{GatedCaller, GatedCallerExt};
 use crate::project_ctx::OxyProjectContext;
-use oxy::config::scan::{ScanDir, scan_dir};
+use oxy_config::scan_dir::ScanDir;
 
 #[derive(Serialize)]
 struct ApiErr {
@@ -113,7 +113,7 @@ pub async fn open_semantic_boundary(
     let proj_ctx = caller.build_project_context(host).await?;
 
     // 3. Resolve the scan directory.
-    let materialised = match scan_dir(&proj_ctx.workspace_manager().config_manager).await {
+    let materialised = match proj_ctx.workspace_manager().scan_dir().await {
         Ok(scan) => Some(scan),
         Err(e) => {
             tracing::warn!(
@@ -134,7 +134,7 @@ pub async fn open_semantic_boundary(
             //
             // Asks the manager, not `role == Serve` — a Worker is equally
             // diskless and fell straight through.
-            if !proj_ctx.workspace_manager().config_manager.can_read_disk() {
+            if !proj_ctx.workspace_manager().can_read_disk() {
                 if let Ok(db) = oxy_platform::db::establish_connection().await {
                     host.request_lazy_compile(&db, project_id).await;
                 }
@@ -154,7 +154,6 @@ pub async fn open_semantic_boundary(
             ScanDir::Real(
                 proj_ctx
                     .workspace_manager()
-                    .config_manager
                     .semantics_scan_path()
                     .to_path_buf(),
             )

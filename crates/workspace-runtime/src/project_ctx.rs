@@ -1,4 +1,6 @@
-//! `ProjectContext` implementation backed by Oxy's [`WorkspaceManager`].
+//! `ProjectContext` implementation backed by a served workspace, read through
+//! the `oxy_config::workspace_source` ports (depth G5b): this crate names no
+//! `oxy` type.
 //!
 //! All `oxy::*` imports for connector/model resolution live in this file.
 //! This is the concrete adapter — the agentic stack sees only the trait.
@@ -12,11 +14,11 @@ use agentic_llm::{LlmVendor, ResolvedModelInfo};
 use entity::workspace_members::WorkspaceRole;
 // Turns a `{ env_var: … }` header reference into a literal, the one rule every
 // connector header resolves through.
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::WorkingCopy;
 use oxy_config::header_value::HeaderValueExt;
 use oxy_config::model::Model;
-use oxy_config::workspace_source::WorkspaceSource;
+use oxy_config::workspace_source::{
+    OpenedWorkspace, WorkingCopySource, WorkspaceSecretWrites, WorkspaceSource,
+};
 use oxy_shared::errors::OxyError;
 
 // The three big trait impls live in sibling child modules; as `impl` blocks
@@ -45,7 +47,8 @@ pub use crate::connector::{
     build_connector_for_db, database_to_connector_config, try_database_to_connector_config,
 };
 
-/// Adapter that exposes a [`WorkspaceManager`] as a [`ProjectContext`] and
+/// Adapter that exposes a served workspace ([`WorkingCopySource`]) as a
+/// [`ProjectContext`] and
 /// (for the automation runner) the three pieces of automation's
 /// `WorkspaceContext` ([`agentic_connector::ConnectorProvider`],
 /// [`agentic_semantic::SemanticWorkspace`],
@@ -56,7 +59,13 @@ pub use crate::connector::{
 /// cache is per-instance; callers that want to share it should wrap in `Arc`
 /// before handing the context around.
 pub struct OxyProjectContext {
-    workspace_manager: WorkspaceManager<WorkingCopy>,
+    /// The workspace, by requirement a working copy (`OxyProjectContext` is
+    /// pinned to the capability, as it was to `WorkspaceManager<WorkingCopy>`).
+    workspace_manager: Arc<dyn WorkingCopySource>,
+    /// Its secret write port, for the two writes a context makes (an
+    /// integration's stored secret, an OAuth token rotation); the source
+    /// itself hands out reads only (G4a).
+    secret_writes: Arc<dyn WorkspaceSecretWrites>,
     /// Oxy user id of the requester, when known. Threaded into
     /// `airhouse_managed` credential resolution so each query runs as that
     /// user's provisioned Airhouse role. `None` falls back to single-row
@@ -140,9 +149,34 @@ pub struct OxyProjectContext {
 }
 
 impl OxyProjectContext {
-    pub fn new(workspace_manager: WorkspaceManager<WorkingCopy>, host: &RuntimeHost) -> Self {
+    /// A context over `workspace_manager`, which is both the source and its
+    /// secret write port (`oxy`'s `WorkspaceManager<WorkingCopy>` is both).
+    pub fn new<M>(workspace_manager: M, host: &RuntimeHost) -> Self
+    where
+        M: WorkingCopySource + WorkspaceSecretWrites + Clone + 'static,
+    {
+        Self::from_parts(
+            Arc::new(workspace_manager.clone()),
+            Arc::new(workspace_manager),
+            host,
+        )
+    }
+
+    /// A context over a workspace the host's opener built
+    /// ([`crate::runtime_host::RuntimeHost::workspace_opener`]).
+    pub fn from_opened(opened: &dyn OpenedWorkspace, host: &RuntimeHost) -> Self {
+        Self::from_parts(opened.source(), opened.secret_writes(), host)
+    }
+
+    /// A context over a source and its secret write port.
+    pub fn from_parts(
+        workspace_manager: Arc<dyn WorkingCopySource>,
+        secret_writes: Arc<dyn WorkspaceSecretWrites>,
+        host: &RuntimeHost,
+    ) -> Self {
         Self {
             workspace_manager,
+            secret_writes,
             subject: None,
             role: None,
             connectors: tokio::sync::Mutex::new(HashMap::new()),
@@ -178,7 +212,6 @@ impl OxyProjectContext {
         file_path: &str,
     ) -> Result<Option<serde_json::Value>, oxy_config::artifacts::ArtifactError> {
         self.workspace_manager
-            .config_manager
             .automation_definition(file_path)
             .await
     }
@@ -297,10 +330,8 @@ impl OxyProjectContext {
         // `pre_aggregations.refresh_worker.renewal_threshold` when the process
         // publishes no global value — the same key the rebuild cycle reads, and
         // the same fallback `workspace_context` applies on the request path.
-        let secs = crate::preagg_context::renewal_threshold_secs_or(
-            published,
-            &self.workspace_manager().config_manager,
-        );
+        let secs =
+            crate::preagg_context::renewal_threshold_secs_or(published, self.workspace_manager());
         self.with_preagg_cache(cache)
             .with_preagg_renewal_threshold_secs(secs)
     }
@@ -321,14 +352,29 @@ impl OxyProjectContext {
             cache: self.preagg_cache.clone(),
             renewal_threshold_secs: crate::preagg_context::renewal_threshold_secs_or(
                 self.preagg_renewal_threshold_secs,
-                &self.workspace_manager.config_manager,
+                &*self.workspace_manager,
             ),
             freshness,
         }
     }
 
-    pub fn workspace_manager(&self) -> &WorkspaceManager<WorkingCopy> {
-        &self.workspace_manager
+    /// The workspace this context reads, as the working-copy port (depth
+    /// G5b; it was `oxy`'s `WorkspaceManager<WorkingCopy>`). It coerces to the
+    /// narrower ports a reader takes (`&dyn WorkspaceSource`, …).
+    pub fn workspace_manager(&self) -> &dyn WorkingCopySource {
+        &*self.workspace_manager
+    }
+
+    /// The same workspace, shared, for a holder that outlives this borrow (a
+    /// warehouse, an eval run, a metric-tree runner).
+    pub fn workspace_source(&self) -> Arc<dyn WorkingCopySource> {
+        Arc::clone(&self.workspace_manager)
+    }
+
+    /// The workspace's secret write port, for a holder that builds a context
+    /// of its own over [`Self::workspace_source`] ([`Self::from_parts`]).
+    pub fn secret_writes(&self) -> Arc<dyn WorkspaceSecretWrites> {
+        Arc::clone(&self.secret_writes)
     }
 
     pub fn subject(&self) -> Option<uuid::Uuid> {
@@ -345,10 +391,7 @@ impl OxyProjectContext {
         // `resolve_database`'s only error is the not-found case (a poisoned
         // overlay lock falls back to the static-config lookup rather than
         // erroring), so `is_ok()` here cleanly means "configured".
-        self.workspace_manager
-            .config_manager
-            .resolve_database(name)
-            .is_ok()
+        self.workspace_manager.resolve_database(name).is_ok()
     }
 
     /// Resolve and build a `DatabaseConnector` for `db_name`, surfacing the
@@ -379,7 +422,7 @@ impl OxyProjectContext {
         db_name: &str,
     ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
         let conn = build_unheld_connector(
-            &self.workspace_manager,
+            &*self.workspace_manager,
             db_name,
             self.subject,
             self.role.clone(),
@@ -420,10 +463,9 @@ impl OxyProjectContext {
             // the reader to `config.yml` when the fix is a missing secret.
             let db = self
                 .workspace_manager
-                .config_manager
                 .resolve_database(name)
                 .map_err(|_| format!("database '{name}' not found in workspace config"))?;
-            let cfg = try_database_to_connector_config(&db, &self.workspace_manager)
+            let cfg = try_database_to_connector_config(&db, &*self.workspace_manager)
                 .await
                 .map_err(|e| format!("failed to build connector for '{name}': {e}"))?
                 .ok_or_else(|| {
@@ -610,7 +652,6 @@ mod tests {
         // The database IS configured — resolving it from config.yml succeeds.
         assert!(
             ctx.workspace_manager()
-                .config_manager
                 .resolve_database("clickhouse")
                 .is_ok(),
             "the non-airhouse database must be present in config.yml"
@@ -820,124 +861,4 @@ mod read_error_shape_tests {
 }
 
 #[cfg(test)]
-mod semantic_scan_root_tests {
-    use crate::test_support::host;
-    use agentic_pipeline::platform::ProjectContext;
-
-    /// A manager whose working-copy slot names `root`, stat-ed or not:
-    /// `effective_workspace_path` returns the database column without checking
-    /// it, so the slot is full whether or not the directory exists. Pass a
-    /// missing path for a stateless replica, a real one for a node holding the
-    /// files.
-    async fn manager_at(
-        root: &std::path::Path,
-    ) -> oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::WorkingCopy> {
-        oxy::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::nil())
-            .with_working_copy(root, None, oxy::config::OnMissing::Empty)
-            .await
-            .expect("a manager builds from the database column, unstat-ed")
-            .build()
-            .await
-            .expect("workspace manager")
-    }
-
-    /// The workspace-health eval builds its context on the global-run fleet and
-    /// took its semantic model from `working_copy().root()` — a directory that
-    /// node does not have. Poke House Staging read
-    /// `failed to load semantic model: failed to read /workspace/oxy_data/
-    /// workspaces/<id>/oxy: No such file or directory` for 58 days while every
-    /// product surface queried the same model happily, because those resolve
-    /// through the compile boundary and this did not.
-    #[tokio::test]
-    async fn the_system_runner_reads_the_scan_root_the_context_was_handed() {
-        let parent = tempfile::tempdir().expect("tempdir");
-        let absent = parent.path().join("never-cloned");
-
-        // What `resolve_query_scan_source` materialises out of the compiled
-        // rows: the same shape, somewhere this node can actually read.
-        let scan = parent.path().join("scan");
-        std::fs::create_dir_all(scan.join("semantics/views")).expect("scan dirs");
-        std::fs::write(
-            scan.join("semantics/views/orders.view.yml"),
-            "name: orders\ndata_source: warehouse\ntable: orders\n",
-        )
-        .expect("view");
-
-        assert!(!absent.is_dir(), "the node holds no working copy");
-
-        let stateless = super::OxyProjectContext::new(manager_at(&absent).await, &host());
-        let err = stateless
-            .metric_tree_runner_system()
-            .expect("system runner")
-            .load_layer()
-            .await
-            .expect_err("there is no layer to read on this node");
-        let err = err.to_string();
-        assert!(
-            !err.contains("No such file or directory"),
-            "a node with no files must name the missing SCAN ROOT, not report the \
-             workspace directory as an I/O fault — that reads as a broken workspace \
-             and sent operators to audit YAML for two months: {err}"
-        );
-
-        let boundary = super::OxyProjectContext::new(manager_at(&absent).await, &host())
-            .with_semantic_scan_path(scan.clone());
-        let layer = boundary
-            .metric_tree_runner_system()
-            .expect("system runner")
-            .load_layer()
-            .await
-            .expect("the compile-boundary scan is readable on any node");
-        assert_eq!(
-            layer.views.len(),
-            1,
-            "the layer must come from the scan root, not the absent working copy"
-        );
-    }
-
-    /// Workspace health JUDGES a workspace; it does not serve it. So it reads
-    /// the promoted revision and nothing else.
-    ///
-    /// The eval can land on a node that holds a working copy — a single
-    /// instance, or the factory doubling as the global-run node — and that
-    /// working copy holds whatever someone is editing in the IDE right now: a
-    /// half-written view, a branch mid-refactor. Falling back to it means an
-    /// uncommitted edit pages the on-call about a workspace whose promoted
-    /// revision, and therefore everything actually being served, is fine.
-    #[tokio::test]
-    async fn a_health_context_refuses_the_working_copy_it_could_have_read() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        std::fs::create_dir_all(dir.path().join("semantics/views")).expect("dirs");
-        // The IDE edit: on disk, on this node, and broken enough that a probe
-        // against it would report the workspace unhealthy.
-        std::fs::write(
-            dir.path().join("semantics/views/orders.view.yml"),
-            "name: orders\ndata_source: warehouse\ntable: orders\n",
-        )
-        .expect("view");
-
-        let manager = manager_at(dir.path()).await;
-        assert!(
-            manager
-                .config_manager
-                .working_copy()
-                .is_some_and(|wc| wc.root().is_dir()),
-            "this node really does hold the files — that is the trap"
-        );
-
-        let health =
-            super::OxyProjectContext::new(manager, &host()).requiring_compiled_semantic_scan();
-        let err = health
-            .metric_tree_runner_system()
-            .expect("system runner")
-            .load_layer()
-            .await
-            .expect_err("a health context must not read the working copy")
-            .to_string();
-        assert!(
-            err.contains("not compiled"),
-            "and it must say WHY it read nothing, so the alert names the promoted \
-             revision rather than the model: {err}"
-        );
-    }
-}
+mod semantic_scan_root_tests;

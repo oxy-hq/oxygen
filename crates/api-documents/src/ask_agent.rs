@@ -101,12 +101,7 @@ impl DocumentAgent {
         // (`ConfigManager::agent_by_ref`): the compiled row on a pinned
         // revision, so this works on a pod with no working copy. Only whether
         // it exists is decided here; the run reads it again by the same ref.
-        match ctx
-            .workspace_manager()
-            .config_manager
-            .agent_by_ref(&agent_ref)
-            .await
-        {
+        match ctx.workspace_manager().agent_by_ref(&agent_ref).await {
             Ok(Some(_)) => {}
             Ok(None) => {
                 warn!(%org_id, agent_ref, "no document agent in this workspace");

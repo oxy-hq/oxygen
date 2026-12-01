@@ -9,8 +9,7 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
+use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 use oxy_workspace_runtime::airhouse_pool::ceiling::PoolCeiling;
 use oxy_workspace_runtime::connector::{ConnectPolicy, ConnectPorts};
@@ -56,16 +55,13 @@ pub(crate) fn connect_now(local_duckdb: &'static dyn LocalDuckDb) -> ConnectPoli
 }
 
 /// `oxy_workspace_runtime::sql_exec::build_connector` under the ceiling and the pool.
-pub(crate) async fn build_connector<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(crate) async fn build_connector(
+    workspace_manager: &dyn WorkspaceSource,
     user_id: Uuid,
     role: WorkspaceRole,
     database: &str,
     local_duckdb: &'static dyn LocalDuckDb,
-) -> Result<Arc<dyn DatabaseConnector>, OxyError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     oxy_workspace_runtime::sql_exec::build_connector(
         workspace_manager,
         user_id,
@@ -78,16 +74,13 @@ where
 
 /// `oxy_workspace_runtime::sql_exec::run_via_agentic_connector` under the
 /// ceiling.
-pub(crate) async fn run_via_agentic_connector<S: DiskSlot>(
-    workspace_manager: &WorkspaceManager<S>,
+pub(crate) async fn run_via_agentic_connector(
+    workspace_manager: &dyn WorkspaceSource,
     user_id: Uuid,
     role: WorkspaceRole,
     payload: &SQLParams,
     local_duckdb: &'static dyn LocalDuckDb,
-) -> Result<SemanticQueryResponse, SqlExecuteError>
-where
-    ConfigManager<S>: ResolveWorkspaceFile,
-{
+) -> Result<SemanticQueryResponse, SqlExecuteError> {
     oxy_workspace_runtime::sql_exec::run_via_agentic_connector(
         workspace_manager,
         user_id,

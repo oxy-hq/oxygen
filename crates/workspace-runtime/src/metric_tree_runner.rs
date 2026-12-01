@@ -17,7 +17,6 @@ use std::sync::{Arc, RwLock};
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_airlayer_compat::DatabaseConfig;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::EngineError;
@@ -35,9 +34,9 @@ use crate::connector::ConnectPolicy;
 use crate::preagg_context::RollupFreshness;
 use crate::write_hold::connector::Session;
 use crate::write_hold::hold_if;
-use oxy::config::{ReadOnly, WorkingCopy};
 use oxy_airlayer_compat::metric_tree_runner::OPPORTUNITY_MIN_SUPPORT;
 use oxy_airlayer_compat::metric_tree_series::{build_time_series_query_request, trim_to_window};
+use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
 use oxy_config::{scan_dir::ScanDir, workspace_source::WorkspaceConfig};
 
 /// Adapter that exposes Oxy's semantic-model + connector pool as a
@@ -87,7 +86,8 @@ impl RunnerPreagg {
 }
 
 pub struct OxyMetricTreeRunner {
-    workspace_manager: WorkspaceManager<ReadOnly>,
+    /// The workspace, read-only, as the read port (depth G5b).
+    workspace_manager: Arc<dyn WorkspaceSource>,
     user_id: Uuid,
     role: WorkspaceRole,
     preagg: RunnerPreagg,
@@ -123,7 +123,7 @@ pub struct OxyMetricTreeRunner {
 
 impl OxyMetricTreeRunner {
     pub fn new(
-        workspace_manager: WorkspaceManager<ReadOnly>,
+        workspace_manager: Arc<dyn WorkspaceSource>,
         user_id: Uuid,
         role: WorkspaceRole,
         ports: crate::connector::ConnectPorts,
@@ -199,7 +199,7 @@ impl OxyMetricTreeRunner {
     /// scenario projection uses, so the two always agree. `None` means UTC.
     async fn default_timezone(&self) -> Option<String> {
         self.default_timezone
-            .get_or_init(|| crate::monitor_timezone::monitor_timezone(&self.workspace_manager))
+            .get_or_init(|| crate::monitor_timezone::monitor_timezone(&*self.workspace_manager))
             .await
             .clone()
     }
@@ -220,7 +220,7 @@ impl OxyMetricTreeRunner {
         match &self.engine_cache {
             Some((cache, source_revision)) => {
                 let key = oxy_airlayer_compat::EngineKey::for_source(
-                    self.workspace_manager.workspace_id,
+                    self.workspace_manager.workspace_id(),
                     *source_revision,
                     databases,
                 );
@@ -259,9 +259,9 @@ impl OxyMetricTreeRunner {
             ScanRoot::Unavailable => None,
             ScanRoot::WorkingCopy => self
                 .workspace_manager
-                .config_manager
-                .working_copy()
-                .map(|wc| wc.root().to_path_buf())
+                // The root a read-only source carries on a node that holds it.
+                .working_copy_root()
+                .map(|root| root.to_path_buf())
                 // The slot being FULL does not mean the files are here:
                 // `effective_workspace_path` returns the database column
                 // without stat-ing it, so on a stateless replica this arm
@@ -317,7 +317,7 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
     }
 
     async fn list_databases(&self) -> Vec<DatabaseConfig> {
-        Self::list_databases_sync(&self.workspace_manager)
+        Self::list_databases_sync(&*self.workspace_manager)
     }
 
     async fn run_explain(
@@ -758,7 +758,7 @@ struct RunInputs {
     layer: SemanticLayer,
     databases: Vec<DatabaseConfig>,
     engine: Arc<oxy_airlayer_compat::SemanticEngine>,
-    workspace_manager: WorkspaceManager<ReadOnly>,
+    workspace_manager: Arc<dyn WorkspaceSource>,
     user_id: Uuid,
     role: WorkspaceRole,
     handle: tokio::runtime::Handle,
@@ -802,7 +802,7 @@ impl OxyMetricTreeRunner {
 pub fn build_query_executor(
     engine: Arc<oxy_airlayer_compat::SemanticEngine>,
     databases: Vec<DatabaseConfig>,
-    workspace_manager: WorkspaceManager<ReadOnly>,
+    workspace_manager: Arc<dyn WorkspaceSource>,
     user_id: Uuid,
     role: WorkspaceRole,
     handle: tokio::runtime::Handle,
@@ -819,7 +819,7 @@ pub fn build_query_executor(
     // silently took the warehouse path — right rows, no "Pre-aggregated"
     // badge, none of the explain headroom.
     let preagg_ctx = crate::preagg_context::preagg_context(
-        workspace_manager.workspace_id,
+        workspace_manager.workspace_id(),
         preagg.cache,
         Some(preagg.renewal_threshold_secs),
         preagg.freshness,
@@ -936,13 +936,13 @@ pub fn build_query_executor(
             let build_start = std::time::Instant::now();
             let built = handle
                 .block_on(connect.build_connector_for_db(
-                    &workspace_manager,
+                    &*workspace_manager,
                     &database,
                     Some(user_id),
                     Some(role.clone()),
                 ))
                 .map(|conn| {
-                    let session = Session::of(&workspace_manager.config_manager, &database);
+                    let session = Session::of(&*workspace_manager, &database);
                     hold_if(connect.holds_writes, conn, &database, session)
                 })
                 .map_err(|e| EngineError::QueryError(e.to_string()))?;
@@ -1011,7 +1011,7 @@ pub fn build_drill_query_executor(
     shared_layer: metric_tree_ops::SharedLayer,
     dialects: oxy_airlayer_compat::DatasourceDialectMap,
     databases: Vec<DatabaseConfig>,
-    workspace_manager: WorkspaceManager<ReadOnly>,
+    workspace_manager: Arc<dyn WorkspaceSource>,
     user_id: Uuid,
     role: WorkspaceRole,
     handle: tokio::runtime::Handle,
@@ -1022,7 +1022,7 @@ pub fn build_drill_query_executor(
 
     // Cache key derived, not passed — same rule as [`build_query_executor`].
     let preagg_ctx = crate::preagg_context::preagg_context(
-        workspace_manager.workspace_id,
+        workspace_manager.workspace_id(),
         preagg.cache,
         Some(preagg.renewal_threshold_secs),
         preagg.freshness,
@@ -1144,13 +1144,13 @@ pub fn build_drill_query_executor(
             let build_start = std::time::Instant::now();
             let built = handle
                 .block_on(connect.build_connector_for_db(
-                    &workspace_manager,
+                    &*workspace_manager,
                     &database,
                     Some(user_id),
                     Some(role.clone()),
                 ))
                 .map(|conn| {
-                    let session = Session::of(&workspace_manager.config_manager, &database);
+                    let session = Session::of(&*workspace_manager, &database);
                     hold_if(connect.holds_writes, conn, &database, session)
                 })
                 .map_err(|e| EngineError::QueryError(e.to_string()))?;
@@ -1295,7 +1295,7 @@ impl ScanRoot {
 /// triple. Used by `oxy-app`'s `agentic_wiring::OxyProjectContext::metric_tree_runner`
 /// to populate the agentic platform port.
 pub fn make_runner(
-    workspace_manager: WorkspaceManager<WorkingCopy>,
+    workspace_manager: Arc<dyn WorkingCopySource>,
     user_id: Uuid,
     role: WorkspaceRole,
     preagg: RunnerPreagg,

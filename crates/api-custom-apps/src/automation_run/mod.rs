@@ -69,7 +69,6 @@ use serde_json::Value as JsonValue;
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
-use oxy::config::ConfigManager;
 use oxy_app_core::custom_app_env_request::request_environment;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::types::AuthenticatedUser;
@@ -311,7 +310,7 @@ pub async fn start_automation_run(
     // A manager with no pinned revision means nothing is compiled yet, and
     // `compiled_automation` is not asked: on `Origin::Disk` it would read the
     // directory itself.
-    let manager = &proj_ctx.workspace_manager().config_manager;
+    let manager = proj_ctx.workspace_manager();
     let lookup = if manager.revision_id().is_some() {
         compiled_automation(manager, &automation_id).await
     } else {
@@ -820,8 +819,8 @@ enum Lookup {
 /// The automation `automation_id` names in the manager's revision, and why not
 /// when there is none. The caller answers each reason differently: only
 /// [`Lookup::Failed`] is helped by a compile.
-async fn compiled_automation<S: oxy::config::DiskSlot + Send + Sync>(
-    config_manager: &ConfigManager<S>,
+async fn compiled_automation(
+    config_manager: &dyn oxy_config::workspace_source::CompiledDefinitions,
     automation_id: &str,
 ) -> Lookup {
     let rows = match config_manager.list_automations().await {

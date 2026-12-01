@@ -66,8 +66,7 @@ impl SmokeRunner for LiveSmokeRunner {
         let (db, host, _) = self.db.as_ref()?;
         let ctx = build_workspace_ctx(workspace_id, db, host).await?;
         ctx.workspace_manager()
-            .config_manager
-            .get_config()
+            .config()
             .health_check
             .as_ref()
             .and_then(|hc| hc.smoke_test.clone())

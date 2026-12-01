@@ -85,13 +85,12 @@ async fn boundary_with_layer(
 /// no global value — same rule as `workspace_context` and `semantic_query`, so
 /// the read side and the rebuild side never disagree about one setting.
 fn runner_for(boundary: &SemanticBoundary, app_state: &AppState) -> OxyMetricTreeRunner {
-    let workspace_manager = boundary.proj_ctx.workspace_manager().clone();
+    let workspace_manager = boundary.proj_ctx.workspace_manager();
     let preagg_ctx = PreaggCacheCtx {
         cache: app_state.preagg_cache.clone(),
         renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
     };
-    let renewal_threshold_secs =
-        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager);
+    let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(workspace_manager);
     OxyMetricTreeRunner::new(
         workspace_manager.into_read_only(),
         boundary.user_id,
@@ -467,11 +466,7 @@ async fn run_baseline_query(
     // `build_query_executor` asks for the read-only capability: it needs the
     // workspace id, config and secrets, never the disk. Downgrading here is
     // what states that, rather than handing it a working copy it must not use.
-    let workspace_manager = boundary
-        .proj_ctx
-        .workspace_manager()
-        .clone()
-        .into_read_only();
+    let workspace_manager = boundary.proj_ctx.workspace_manager().into_read_only();
     let user_id = boundary.user_id;
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.

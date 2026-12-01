@@ -136,7 +136,6 @@ impl LiveReconcileRunner {
         ctx: &OxyProjectContext,
     ) -> Vec<(String, ToastAnalyticsIntegration)> {
         ctx.workspace_manager()
-            .config_manager
             .toast_analytics_integrations()
             .into_iter()
             .map(|(name, t)| (name.to_string(), t.clone()))
@@ -651,15 +650,10 @@ impl ReconcileRunner for LiveReconcileRunner {
         // Per the compile-boundary contract, readers fall through to the
         // filesystem on a miss — so a workspace with no compiled
         // `reconcile.yml` still reconciles from the working copy.
-        let (raw, source) = match ctx
-            .workspace_manager()
-            .config_manager
-            .reconcile_config()
-            .await
-        {
+        let (raw, source) = match ctx.workspace_manager().reconcile_config().await {
             Ok(Some(v)) => (
                 v,
-                match ctx.workspace_manager().config_manager.origin() {
+                match ctx.workspace_manager().origin() {
                     oxy::config::Origin::Compiled { .. } => "compiled",
                     oxy::config::Origin::Disk => "fs",
                 },

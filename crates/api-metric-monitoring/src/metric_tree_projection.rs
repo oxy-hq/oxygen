@@ -74,7 +74,7 @@ pub async fn post_projection(
         preagg_cache: preagg_ctx.cache.clone(),
         preagg_renewal_threshold_secs: preagg_ctx
             .renewal_threshold_secs_or(&workspace_manager.config_manager),
-        workspace_manager,
+        workspace_manager: std::sync::Arc::new(workspace_manager),
         user_id: user.id,
         role,
         ports: crate::runtime_pool::projection_ports(local_duckdb),

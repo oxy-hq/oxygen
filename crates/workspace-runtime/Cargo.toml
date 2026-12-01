@@ -42,9 +42,10 @@ sqlparser = { workspace = true, features = ["visitor"] }
 # `metric_sink`: the `AnalyticsMetricSink` port it fills (depth E6).
 agentic-semantic = { workspace = true }
 entity = { workspace = true }
-# `WorkspaceManager`, `DiskSlot` and `DatabaseType`.
-oxy = { workspace = true }
-# The workspace ports wr's consumers take (depth G5a).
+# The workspace ports this crate reads a workspace through (depth G5a), the
+# opener it opens one with (G5b), and the config types (`model`, `artifacts`,
+# `scan_dir`, …). Since depth G5b `src/` names no `oxy` type: `oxy` is a
+# dev-dependency only (below).
 oxy-config = { workspace = true }
 # The platform DB pool (`oxy_platform::db`), named at its home since depth G0a
 # rather than through `oxy::database::client`'s re-export. The tests also hand
@@ -118,6 +119,13 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (depth G5b): `src/` reads a workspace through the
+# `oxy_config::workspace_source` ports and opens one through the host's
+# `WorkspaceOpener`, so it names no `oxy` type. The tests build the real
+# `WorkspaceManager` (`WorkspaceBuilder`) those ports are implemented for, and
+# `#[path]`-include `oxy-server`'s workspace ports, which wrap `oxy`'s opener
+# and DuckDB pool. A dev-dependency, so the shipped graph has no wr -> oxy edge.
+oxy = { workspace = true }
 # The tests `#[path]`-include oxy-server's real workspace ports
 # (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
 # `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on

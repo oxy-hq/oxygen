@@ -9,16 +9,18 @@ use axum::{
 };
 use chrono::Utc;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_config::workspace_source::{
+    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError, OpenedWorkspace,
+};
 use oxy_git::workspace_path::effective_workspace_path;
 use oxy_platform::db::establish_connection;
-use oxy_platform::secrets::secret_manager::SecretManagerService;
-use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::fleet_role::NeedsRecompileMarker;
 use sea_orm::EntityTrait;
 use std::future::Future;
 use uuid::Uuid;
+
+use crate::runtime_host::RuntimeHost;
 
 /// Why a workspace request was refused, in a shape the caller can act on.
 ///
@@ -973,65 +975,19 @@ async fn try_attach_workspace_manager(
         return Ok(());
     }
 
-    let builder_init = WorkspaceBuilder::new(workspace_id)
-        .with_working_copy(
-            &effective_path,
-            pinned_revision,
-            oxy_config::workspace_origin::OnMissing::Empty,
-        )
-        .await;
-    let mut builder = match builder_init {
-        Ok(b) => b,
-        Err(e) => {
-            tracing::warn!(
-                "Failed to set workspace path in workspace builder for workspace {}: {}, continuing without workspace manager",
-                workspace_id,
-                e
-            );
-            // Lazy self-heal for a workspace that has never been compiled and
-            // whose FS config build also failed. NOTE: this path is only
-            // reached by Ide/All/Worker — a serve replica already
-            // short-circuited above (the `Role::Serve` block) with the WIDER
-            // `path.is_some()` gate that also covers schema drift. This
-            // narrower `current_revision_id.is_none()` gate is correct HERE
-            // (these roles have a working copy, so a drifted-but-promoted
-            // workspace still serves from the FS) but is deliberately
-            // different from the serve-mode gate above — don't "align" one
-            // without re-checking the other.
-            if workspace_row.current_revision_id.is_none()
-                && workspace_row.path.is_some()
-                && let Some(agentic_db) = db.as_ref()
-            {
-                host.request_lazy_compile(agentic_db, workspace_id).await;
-            }
-            return Ok(());
-        }
+    let Some(opened) = open_request_workspace(
+        workspace_row,
+        &effective_path,
+        pinned_revision,
+        workspace_id,
+        (db.as_deref(), &host),
+    )
+    .await
+    else {
+        return Ok(());
     };
-
-    // DB-first with env fallback so DB secrets hot-reload and override env vars
-    // without a server restart.
-    match SecretsManager::from_database_with_env_fallback(SecretManagerService::new(workspace_id)) {
-        Ok(secrets_manager) => builder = builder.with_secrets_manager(secrets_manager),
-        Err(_) => tracing::warn!(
-            "Failed to create secrets manager for workspace {}, continuing without it",
-            workspace_id
-        ),
-    }
-
-    let workspace_manager = match builder.build().await {
-        Ok(m) => m,
-        Err(e) => {
-            tracing::warn!(
-                "Failed to build workspace manager for workspace {}: {}, continuing without it",
-                workspace_id,
-                e
-            );
-            return Ok(());
-        }
-    };
-
-    let mut ctx = crate::project_ctx::OxyProjectContext::new(workspace_manager.clone(), &host)
-        .with_subject(user_id);
+    let mut ctx =
+        crate::project_ctx::OxyProjectContext::from_opened(&*opened, &host).with_subject(user_id);
     // The effective role was inserted into extensions by `authorize_workspace`
     // a few lines up; thread it through so the airhouse_managed builder can
     // mint with the user's mapped airhouse role.
@@ -1054,11 +1010,7 @@ async fn try_attach_workspace_manager(
     // now read one setting.
     let preagg_renewal_threshold_secs = Some(preagg_renewal_threshold_secs.unwrap_or_else(|| {
         oxy_config::preagg_check::resolve_renewal_threshold(
-            workspace_manager
-                .config_manager
-                .get_config()
-                .pre_aggregations
-                .as_ref(),
+            ctx.workspace_manager().config().pre_aggregations.as_ref(),
         )
         .as_secs()
     }));
@@ -1089,38 +1041,98 @@ async fn try_attach_workspace_manager(
         workspace_id,
     });
     let project_ctx = std::sync::Arc::new(ctx);
-    request
-        .extensions_mut()
-        .insert(workspace_manager.clone().into_read_only());
-    // The `WorkingCopy` extension only exists on a process that owns the files.
-    // Without this the extension was published everywhere, so a MISCLASSIFIED
-    // route — one declared FleetOk whose handler requires a disk — received a
-    // manager rooted at a directory that is not on this node, and failed deep
-    // in the call stack with an IO error naming a path the caller never wrote.
-    // Absent, `WorkspaceManagerWorkingCopy` rejects at the door instead.
-    //
-    // This is a backstop, not a fix: `role_middleware` classifies and proxies
-    // an `IdeOnly` route to the ide BEFORE the handler runs, so a correctly
-    // classified handler never reaches here on a replica. Three test guards
-    // already catch the misclassification
-    // (`a_handler_that_asks_for_a_working_copy_is_on_an_ide_only_route`,
+    // The managers the extractors read, installed by the opener: the
+    // read-only one always, the `WorkingCopy` one only on a process that owns
+    // the files, so a MISCLASSIFIED route (one declared FleetOk whose handler
+    // requires a disk) is rejected at the door instead of failing deep in the
+    // call stack with an IO error naming a path the caller never wrote. A
+    // backstop, not a fix: `role_middleware` proxies an `IdeOnly` route to the
+    // ide BEFORE the handler runs, and three test guards catch the
+    // misclassification (`a_handler_that_asks_for_a_working_copy_is_on_an_ide_only_route`,
     // `the_optional_working_copy_door_stays_shut`,
-    // `undeclared_mounts_stay_diskless`). This is what happens when one slips
-    // past all three.
-    //
-    // The read-only extension is NOT gated the same way. The flag is a
-    // declaration made at startup; the filesystem is the fact, and `disk()`
-    // checks `is_dir()` on the way through. A process that declares no files
-    // but has them keeps serving its fallbacks, which is the safer direction
-    // for a flag that could be set wrong.
-    if oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
-        request.extensions_mut().insert(workspace_manager);
-    }
+    // `undeclared_mounts_stay_diskless`). The read-only extension is NOT gated:
+    // the flag is a declaration, the filesystem is the fact, and `disk()`
+    // checks `is_dir()` on the way through
+    // (`oxy::adapters::workspace::source`'s `OpenedWorkspace::install`).
+    opened.install(request.extensions_mut());
     // The facade's `Arc<dyn PlatformContext>`, through the composition root's
     // port (depth E6, 5/5): this crate does not name the facade.
     publisher.publish(project_ctx.clone(), request.extensions_mut());
     request.extensions_mut().insert(project_ctx);
     Ok(())
+}
+
+/// Open the request's workspace through the host's opener, as the builder did
+/// here: the working copy at `effective_path`, read at `pinned_revision` when
+/// there is one, with the DB-first (env-fallback) secrets manager so DB
+/// secrets hot-reload and override env vars without a server restart. Every
+/// failure is best-effort, as it was: `None` and a warning, and the request
+/// continues without a workspace manager.
+async fn open_request_workspace(
+    workspace_row: &entity::workspaces::Model,
+    effective_path: &std::path::Path,
+    pinned_revision: Option<Uuid>,
+    workspace_id: Uuid,
+    (db, host): (Option<&sea_orm::DatabaseConnection>, &RuntimeHost),
+) -> Option<Box<dyn OpenedWorkspace>> {
+    let opened = host
+        .workspace_opener()
+        .open_working_copy(OpenWorkspace {
+            workspace_id,
+            workspace_path: effective_path,
+            config: OpenConfig::Read {
+                revision_id: pinned_revision,
+                on_missing: oxy_config::workspace_origin::OnMissing::Empty,
+            },
+            secrets: OpenSecrets::DatabaseWithEnvFallback {
+                withheld: std::collections::HashSet::new(),
+                if_unavailable: IfStoreUnavailable::UseEnvironment,
+            },
+        })
+        .await;
+    match opened {
+        Ok(opened) => {
+            if opened.secret_store_error().is_some() {
+                tracing::warn!(
+                    "Failed to create secrets manager for workspace {}, continuing without it",
+                    workspace_id
+                );
+            }
+            Some(opened)
+        }
+        Err(OpenWorkspaceError::Config(e)) => {
+            tracing::warn!(
+                "Failed to set workspace path in workspace builder for workspace {}: {}, continuing without workspace manager",
+                workspace_id,
+                e
+            );
+            // Lazy self-heal for a workspace that has never been compiled and
+            // whose FS config build also failed. NOTE: this path is only
+            // reached by Ide/All/Worker — a serve replica already
+            // short-circuited (the `Role::Serve` block in
+            // `try_attach_workspace_manager`) with the WIDER `path.is_some()`
+            // gate that also covers schema drift. This narrower
+            // `current_revision_id.is_none()` gate is correct HERE (these roles
+            // have a working copy, so a drifted-but-promoted workspace still
+            // serves from the FS) but is deliberately different from the
+            // serve-mode gate — don't "align" one without re-checking the other.
+            if workspace_row.current_revision_id.is_none()
+                && workspace_row.path.is_some()
+                && let Some(agentic_db) = db
+            {
+                host.request_lazy_compile(agentic_db, workspace_id).await;
+            }
+            None
+        }
+        Err(e) => {
+            tracing::warn!(
+                "Failed to build workspace manager for workspace {}: {}, continuing without it",
+                workspace_id,
+                e
+            );
+            None
+        }
+    }
 }
 
 #[cfg(test)]

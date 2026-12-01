@@ -62,7 +62,6 @@ pub(super) async fn collect_targets(
     if cfg.connections {
         let names: Vec<String> = ctx
             .workspace_manager()
-            .config_manager
             .list_databases()
             .into_iter()
             .map(|d| d.name)
@@ -99,7 +98,7 @@ async fn semantic_targets(
     cfg: &SemanticProbeConfig,
     max: usize,
 ) -> Result<(Vec<SemanticTarget>, Vec<SmokeVerdict>), String> {
-    let config_manager = &ctx.workspace_manager().config_manager;
+    let config_manager = ctx.workspace_manager();
     // The smoke test probes what was PROMOTED, so a manager reading the working
     // copy is an error rather than an empty probe list.
     let (views, topics) = config_manager

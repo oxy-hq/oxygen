@@ -47,7 +47,6 @@ async fn resolve_eval_inputs(
         None => {
             execution_context
                 .workspace
-                .config_manager
                 .resolve_test(&target_ref)
                 .await?
         }

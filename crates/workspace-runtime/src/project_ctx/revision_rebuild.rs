@@ -44,15 +44,15 @@ impl OxyProjectContext {
     /// revision is `None`, which is what bounds a caller to one retry.
     pub(super) async fn rebuilt_if_stale(&self) -> Option<Arc<OxyProjectContext>> {
         let rebuilder = self.revision_rebuilder.as_ref()?;
-        let pinned = self.workspace_manager.config_manager.revision_id()?;
+        let pinned = self.workspace_manager.revision_id()?;
         let fresh = rebuilder.rebuild_unless_at(pinned).await?;
-        if fresh.workspace_manager.config_manager.revision_id() == Some(pinned) {
+        if fresh.workspace_manager.revision_id() == Some(pinned) {
             return None;
         }
         tracing::info!(
-            workspace_id = %self.workspace_manager.workspace_id,
+            workspace_id = %self.workspace_manager.workspace_id(),
             stale_revision = %pinned,
-            current_revision = ?fresh.workspace_manager.config_manager.revision_id(),
+            current_revision = ?fresh.workspace_manager.revision_id(),
             "re-resolved a pinned context to the current promoted revision"
         );
         Some(fresh)

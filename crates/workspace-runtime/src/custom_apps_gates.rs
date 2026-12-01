@@ -56,16 +56,16 @@ use std::borrow::Cow;
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_config::workspace_source::{
+    IfStoreUnavailable, OpenConfig, OpenSecrets, OpenWorkspace, OpenWorkspaceError,
+};
 use oxy_git::workspace_path::effective_workspace_path;
-use oxy_platform::secrets::store::SecretsManager;
 use serde::Deserialize;
 use tracing::error;
 use uuid::Uuid;
 
 use crate::project_ctx::OxyProjectContext;
 use crate::runtime_host::RuntimeHost;
-use oxy_platform::secrets::secret_manager::SecretManagerService;
 
 /// What the custom-app gate admitted a request as, as plain fields. Built in
 /// one place, `oxy_custom_apps::gate::CustomAppContext::gated`, by the surface
@@ -325,56 +325,36 @@ async fn build_project_context_inner(
         host.resolve_request_revision(project_id, branch_opt).await
     };
     let effective_path = context_root(workspace, project_id, branch_opt).await?;
-    let init = WorkspaceBuilder::new(project_id)
-        .with_working_copy(
-            &effective_path,
-            revision_id,
-            oxy_config::workspace_origin::OnMissing::Empty,
-        )
-        .await;
-    let mut builder = match init {
-        Ok(b) => b,
-        Err(e) => {
-            error!("workspace builder failed: {e}");
-            return Err(err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "could not configure workspace",
-            ));
-        }
-    };
-    // Wire the project-scoped DB secrets manager (DB-first, env fallback) so
+    // The project-scoped DB secrets manager (DB-first, env fallback) so
     // custom-app requests — including procedure-run automations — can read the
     // project's UI-managed secrets: the ClickHouse connection (CLICKHOUSE_HOST
-    // etc.) and any http_request `secrets:`. Without this, WorkspaceBuilder falls
-    // back to an env-only SecretsManager, so on the stateless serve fleet those
+    // etc.) and any http_request `secrets:`. Without it the manager falls back
+    // to an env-only SecretsManager, so on the stateless serve fleet those
     // secrets resolve to nothing and e.g. the ClickHouse connector defaults to
     // localhost. Same DB-first+env-fallback wiring as workspace_context.rs /
-    // local_context.rs, but deliberately fails CLOSED here (500) rather than their
-    // warn-and-continue: this path exists specifically to reach the project's data
-    // + secrets, so proceeding without them would silently reintroduce the env-only
-    // bug. The Err arm is defensive — from_database_with_env_fallback is currently
+    // local_context.rs, but deliberately fails CLOSED here (500,
+    // `IfStoreUnavailable::Fail`) rather than their warn-and-continue: this
+    // path exists specifically to reach the project's data + secrets, so
+    // proceeding without them would silently reintroduce the env-only bug. The
+    // refusal is defensive — from_database_with_env_fallback is currently
     // infallible.
-    match SecretsManager::from_database_with_env_fallback(SecretManagerService::new(project_id)) {
-        Ok(secrets_manager) => builder = builder.with_secrets_manager(secrets_manager),
-        Err(e) => {
-            error!("project secrets manager failed: {e}");
-            return Err(err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "could not configure workspace secrets",
-            ));
-        }
-    }
-    let workspace_manager = match builder.build().await {
-        Ok(m) => m,
-        Err(e) => {
-            error!("workspace build failed: {e}");
-            return Err(err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "could not build workspace manager",
-            ));
-        }
-    };
-    let ctx = OxyProjectContext::new(workspace_manager, host).with_subject(user_id);
+    let opened = host
+        .workspace_opener()
+        .open_working_copy(OpenWorkspace {
+            workspace_id: project_id,
+            workspace_path: &effective_path,
+            config: OpenConfig::Read {
+                revision_id,
+                on_missing: oxy_config::workspace_origin::OnMissing::Empty,
+            },
+            secrets: OpenSecrets::DatabaseWithEnvFallback {
+                withheld: std::collections::HashSet::new(),
+                if_unavailable: IfStoreUnavailable::Fail,
+            },
+        })
+        .await
+        .map_err(open_refusal)?;
+    let ctx = OxyProjectContext::from_opened(&*opened, host).with_subject(user_id);
     // `with_role` is what decides whether a minted airhouse credential can
     // write. Absent it the broker defaults to Reader, which denies all DDL/DML
     // at the database — so a caller that means to write must say who it is.
@@ -382,6 +362,34 @@ async fn build_project_context_inner(
         Some(r) => ctx.with_role(r),
         None => ctx,
     })
+}
+
+/// The 500 each step of opening the workspace answers with, as each answered
+/// when the builder ran here.
+fn open_refusal(e: OpenWorkspaceError) -> Response {
+    match e {
+        OpenWorkspaceError::Config(e) => {
+            error!("workspace builder failed: {e}");
+            err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "could not configure workspace",
+            )
+        }
+        OpenWorkspaceError::Secrets(e) => {
+            error!("project secrets manager failed: {e}");
+            err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "could not configure workspace secrets",
+            )
+        }
+        OpenWorkspaceError::Build(e) => {
+            error!("workspace build failed: {e}");
+            err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "could not build workspace manager",
+            )
+        }
+    }
 }
 
 /// The root the context's manager is built around.

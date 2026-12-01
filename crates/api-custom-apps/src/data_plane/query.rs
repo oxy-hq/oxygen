@@ -180,7 +180,7 @@ pub async fn run_query(
     let db_name = match req.database.as_deref() {
         Some(name) if !name.is_empty() => name.to_string(),
         _ => {
-            let cm = &proj_ctx.workspace_manager().config_manager;
+            let cm = proj_ctx.workspace_manager();
             if let Some(default) = cm.default_database_ref() {
                 default.clone()
             } else if let Some(first) = cm.list_databases().first() {
@@ -203,7 +203,7 @@ pub async fn run_query(
     // every configured engine has a rule.
     let sql = match &req.params {
         Some(params) => {
-            let config = &proj_ctx.workspace_manager().config_manager;
+            let config = proj_ctx.workspace_manager();
             let literal = match config.resolve_database(db_name) {
                 Ok(database) => string_literal_of(&database.database_type),
                 Err(OxyError::ConfigurationError(msg)) => {

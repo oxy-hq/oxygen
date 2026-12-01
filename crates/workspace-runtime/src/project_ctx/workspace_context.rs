@@ -29,7 +29,6 @@ impl ConnectorProvider for OxyProjectContext {
     /// fails on its connector, having quoted nothing by a guessed rule.
     fn string_literal(&self, database: &str) -> Option<StringLiteral> {
         self.workspace_manager
-            .config_manager
             .resolve_database(database)
             .ok()
             .map(|db| string_literal_of(&db.database_type))
@@ -51,14 +50,14 @@ impl SemanticWorkspace for OxyProjectContext {
     }
 
     fn preagg_workspace_id(&self) -> Option<uuid::Uuid> {
-        Some(self.workspace_manager().workspace_id)
+        Some(self.workspace_manager().workspace_id())
     }
 
     fn semantic_engine_cache(
         &self,
     ) -> Option<(Arc<oxy_airlayer_compat::SemanticEngineCache>, uuid::Uuid)> {
         let cache = self.semantic_engine_cache.clone()?;
-        Some((cache, self.workspace_manager().workspace_id))
+        Some((cache, self.workspace_manager().workspace_id()))
     }
 
     fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
@@ -67,7 +66,6 @@ impl SemanticWorkspace for OxyProjectContext {
 
     fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
         self.workspace_manager
-            .config_manager
             .list_databases()
             .iter()
             .map(|db| oxy_airlayer_compat::database_config(db.name.clone(), db.dialect()))
@@ -88,10 +86,7 @@ impl WorkspaceHost for OxyProjectContext {
     /// error; anything branching on presence-of-files must ask the role
     /// (`context_root` below) or the filesystem, not this.
     fn workspace_path(&self) -> Option<&Path> {
-        self.workspace_manager
-            .config_manager
-            .working_copy()
-            .map(|wc| wc.root())
+        self.workspace_manager.working_copy_root()
     }
 
     /// The revision's context, materialised, whenever this manager reads a
@@ -115,7 +110,7 @@ impl WorkspaceHost for OxyProjectContext {
     async fn fetch_secret(&self, var_name: &str) -> Option<String> {
         match self
             .workspace_manager
-            .secrets_manager
+            .secrets()
             .resolve_secret(var_name)
             .await
         {
@@ -127,15 +122,15 @@ impl WorkspaceHost for OxyProjectContext {
                 "secrets_manager.resolve_secret failed; falling back to std::env::var"
             ),
         }
-        super::env_fallback(&self.workspace_manager.secrets_manager, var_name)
+        super::env_fallback(self.workspace_manager.secrets(), var_name)
     }
 
     async fn store_secret(&self, var_name: &str, value: &str) -> Result<(), String> {
         if self.holds_writes() {
             return Err(self.hold_wording().refusal(&format!("Secret `{var_name}`")));
         }
-        self.workspace_manager
-            .secrets_manager
+        self.secret_writes
+            .secret_writer()
             .upsert_secret(
                 var_name,
                 value,
@@ -158,7 +153,6 @@ impl WorkspaceHost for OxyProjectContext {
     async fn get_integration(&self, name: &str) -> Result<IntegrationConfig, String> {
         let integration = self
             .workspace_manager
-            .config_manager
             .get_integration_by_name(name)
             .ok_or_else(|| format!("integration '{name}' not found"))?;
 
@@ -166,7 +160,7 @@ impl WorkspaceHost for OxyProjectContext {
             IntegrationType::Omni(omni_cfg) => {
                 let api_key = self
                     .workspace_manager
-                    .secrets_manager
+                    .secrets()
                     .resolve_secret(&omni_cfg.api_key_var)
                     .await
                     .map_err(|e| format!("failed to resolve omni api_key: {e}"))?
@@ -181,7 +175,7 @@ impl WorkspaceHost for OxyProjectContext {
             IntegrationType::Looker(looker_cfg) => {
                 let client_id = self
                     .workspace_manager
-                    .secrets_manager
+                    .secrets()
                     .resolve_secret(&looker_cfg.client_id_var)
                     .await
                     .map_err(|e| format!("failed to resolve looker client_id: {e}"))?
@@ -193,7 +187,7 @@ impl WorkspaceHost for OxyProjectContext {
                     })?;
                 let client_secret = self
                     .workspace_manager
-                    .secrets_manager
+                    .secrets()
                     .resolve_secret(&looker_cfg.client_secret_var)
                     .await
                     .map_err(|e| format!("failed to resolve looker client_secret: {e}"))?
@@ -246,7 +240,6 @@ impl WorkspaceHost for OxyProjectContext {
         // workspace root at all, on a context whose compiled arm has none.
         Ok(self
             .workspace_manager
-            .config_manager
             .list_automations()
             .await
             .map_err(|e| format!("{e}"))?
@@ -260,7 +253,7 @@ impl WorkspaceHost for OxyProjectContext {
     /// tell "the boundary answered and this ref is not in that revision" from
     /// "there is no boundary answer on this node" — see the port's doc.
     fn compiled_revision(&self) -> Option<uuid::Uuid> {
-        self.workspace_manager.config_manager.revision_id()
+        self.workspace_manager.revision_id()
     }
 
     /// Enqueue the same deduped, backed-off self-heal compile the workspace
@@ -286,7 +279,7 @@ impl WorkspaceHost for OxyProjectContext {
         let Some(db) = self.db.as_ref() else {
             return false;
         };
-        let workspace_id = self.workspace_manager.workspace_id;
+        let workspace_id = self.workspace_manager.workspace_id();
         let latest = super::compile_cooldown::latest_main_revision(db, workspace_id).await;
         if super::compile_cooldown::within_success_cooldown(
             latest.as_ref(),
@@ -334,7 +327,6 @@ impl WorkspaceHost for OxyProjectContext {
         // `branch` lookup below used to re-derive by hand.
         match self
             .workspace_manager
-            .config_manager
             .pipeline_definition(pipeline_ref)
             .await
         {
@@ -343,7 +335,7 @@ impl WorkspaceHost for OxyProjectContext {
             Ok(Some(definition)) => match serde_yaml::to_string(&definition) {
                 Ok(yaml) => {
                     tracing::debug!(
-                        workspace_id = %self.workspace_manager.workspace_id,
+                        workspace_id = %self.workspace_manager.workspace_id(),
                         pipeline_ref,
                         "resolve_pipeline_yaml served from compile boundary"
                     );
@@ -357,7 +349,7 @@ impl WorkspaceHost for OxyProjectContext {
                 // `Unavailable` anyway.
                 Err(e) => {
                     tracing::warn!(
-                        workspace_id = %self.workspace_manager.workspace_id,
+                        workspace_id = %self.workspace_manager.workspace_id(),
                         pipeline_ref,
                         error = ?e,
                         "compile boundary pipeline YAML re-serialise failed; falling through to FS"
@@ -373,7 +365,7 @@ impl WorkspaceHost for OxyProjectContext {
             // "not compiled here" and go to a filesystem this node may not have.
             Err(e) => {
                 tracing::warn!(
-                    workspace_id = %self.workspace_manager.workspace_id,
+                    workspace_id = %self.workspace_manager.workspace_id(),
                     pipeline_ref,
                     error = ?e,
                     "compile boundary pipeline lookup error; reporting unavailable"
@@ -396,15 +388,10 @@ impl WorkspaceHost for OxyProjectContext {
     /// kind walks them and the writer stores the body — so this is the missing
     /// by-path read, not a new entity type.
     async fn resolve_sql_file(&self, sql_ref: &str) -> Result<Option<String>, String> {
-        match self
-            .workspace_manager
-            .config_manager
-            .verified_query_content(sql_ref)
-            .await
-        {
+        match self.workspace_manager.verified_query_content(sql_ref).await {
             Ok(Some(sql)) => {
                 tracing::debug!(
-                    workspace_id = %self.workspace_manager.workspace_id,
+                    workspace_id = %self.workspace_manager.workspace_id(),
                     sql_ref,
                     "resolve_sql_file served from compile boundary"
                 );
@@ -418,7 +405,7 @@ impl WorkspaceHost for OxyProjectContext {
             // and go to a filesystem this node may not have.
             Err(e) => {
                 tracing::warn!(
-                    workspace_id = %self.workspace_manager.workspace_id,
+                    workspace_id = %self.workspace_manager.workspace_id(),
                     sql_ref,
                     error = ?e,
                     "compile boundary lookup failed for sql_file"
@@ -456,7 +443,7 @@ impl WorkspaceHost for OxyProjectContext {
                 // that is the workspace's content, not a question we failed to
                 // ask.
                 tracing::warn!(
-                    workspace_id = %self.workspace_manager.workspace_id,
+                    workspace_id = %self.workspace_manager.workspace_id(),
                     workflow_ref,
                     error = ?e,
                     "automation definition re-serialise failed"
@@ -484,7 +471,7 @@ impl WorkspaceHost for OxyProjectContext {
             Err(e) => {
                 let retryable = e.retryable();
                 tracing::warn!(
-                    workspace_id = %self.workspace_manager.workspace_id,
+                    workspace_id = %self.workspace_manager.workspace_id(),
                     workflow_ref,
                     error = ?e,
                     retryable,

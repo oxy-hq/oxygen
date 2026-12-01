@@ -15,6 +15,7 @@ use oxy::{
     },
     exec_types::{Event, EventKind, ProgressType, Source},
 };
+use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
 use oxy_shared::errors::OxyError;
 use types::{EvalInput, EvalResult};
 
@@ -47,7 +48,12 @@ pub mod types;
 /// four fields above.
 #[derive(Clone)]
 pub(super) struct EvalRun {
-    pub workspace: WorkspaceManager<WorkingCopy>,
+    /// The workspace, through the working-copy port (depth G5b): the shared
+    /// context's when the caller built one, else the `oxy test` working copy.
+    pub workspace: Arc<dyn WorkingCopySource>,
+    /// Its secret write port, so a context built per use from `workspace`
+    /// writes where the shared one would.
+    secret_writes: Arc<dyn WorkspaceSecretWrites>,
     /// The project context every agent run and judge in this eval shares,
     /// when the caller built one: the server's, from
     /// `workspace_runtime::build_eval_workspace_ctx` (compiled revision, the
@@ -68,6 +74,7 @@ impl EvalRun {
     pub fn with_child_source(&self, source_id: String, kind: String) -> Self {
         Self {
             workspace: self.workspace.clone(),
+            secret_writes: self.secret_writes.clone(),
             project: self.project.clone(),
             host: self.host.clone(),
             analytics: self.analytics.clone(),
@@ -86,7 +93,11 @@ impl EvalRun {
     pub fn project_ctx(&self) -> Arc<OxyProjectContext> {
         match &self.project {
             Some(ctx) => ctx.clone(),
-            None => Arc::new(OxyProjectContext::new(self.workspace.clone(), &self.host)),
+            None => Arc::new(OxyProjectContext::from_parts(
+                self.workspace.clone(),
+                self.secret_writes.clone(),
+                &self.host,
+            )),
         }
     }
 
@@ -144,7 +155,8 @@ impl EvalLauncher {
         // `oxy test` on a working copy: the host is `oxy-server`'s, handed
         // down through `oxy_api_eval::run` (depth E3).
         self.eval_run = Some(EvalRun {
-            workspace,
+            workspace: Arc::new(workspace.clone()),
+            secret_writes: Arc::new(workspace),
             project: None,
             host,
             analytics: self.analytics.clone(),
@@ -163,7 +175,8 @@ impl EvalLauncher {
     /// compiled revision. Every agent run and judge shares it.
     pub fn with_project(mut self, project: Arc<OxyProjectContext>) -> Result<Self, OxyError> {
         self.eval_run = Some(EvalRun {
-            workspace: project.workspace_manager().clone(),
+            workspace: project.workspace_source(),
+            secret_writes: project.secret_writes(),
             host: project.runtime_host().clone(),
             analytics: self.analytics.clone(),
             project: Some(project),

@@ -50,7 +50,7 @@ impl Opened {
         let executor = build_query_executor(
             self.engine,
             self.databases,
-            self.manager,
+            std::sync::Arc::new(self.manager),
             user,
             WorkspaceRole::Viewer,
             handle,

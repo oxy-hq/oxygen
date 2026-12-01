@@ -62,10 +62,10 @@ impl OxyProjectContext {
     }
 
     async fn root_for(&self, run: Run) -> ContextRoot {
-        let manager = &self.workspace_manager.config_manager;
+        let manager = &*self.workspace_manager;
         let stateless = matches!(current_process_role(), Role::Serve | Role::Worker);
         if tries_compiled(run, manager.revision_id().is_some(), stateless) {
-            match oxy::config::scan::materialise_agent_context(manager).await {
+            match manager.materialise_agent_context().await {
                 Ok(Some(materialised)) => {
                     // The revision travels with the root because anything a
                     // caller caches off this path must be keyed by it: a
@@ -95,7 +95,7 @@ impl OxyProjectContext {
             Some(Ok(root)) => root,
             Some(Err(e)) => {
                 tracing::error!(
-                    workspace_id = %self.workspace_manager.workspace_id,
+                    workspace_id = %self.workspace_manager.workspace_id(),
                     error = %e,
                     "context_root: the working copy's root is the empty path; resolving no context"
                 );
@@ -108,7 +108,7 @@ impl OxyProjectContext {
     /// The two arms below give an operator OPPOSITE instructions — recompile,
     /// or retry before recompiling — which is why they stay distinct.
     fn log_no_compiled_context(&self, stateless: bool) {
-        let workspace_id = self.workspace_manager.workspace_id;
+        let workspace_id = self.workspace_manager.workspace_id();
         if stateless {
             tracing::error!(
                 workspace_id = %workspace_id,
@@ -128,7 +128,7 @@ impl OxyProjectContext {
         stateless: bool,
         e: &oxy_config::artifacts::ArtifactError,
     ) {
-        let workspace_id = self.workspace_manager.workspace_id;
+        let workspace_id = self.workspace_manager.workspace_id();
         if stateless {
             tracing::error!(
                 workspace_id = %workspace_id,

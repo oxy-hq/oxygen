@@ -8,28 +8,52 @@ use agentic_connector::DatabaseConnector;
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
+use oxy::config::DiskSlot;
+use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
 use oxy_world_model::graph::{GraphConnection, GraphWarehouse};
 use uuid::Uuid;
 
 use crate::runtime_pool::{build_connector, run_via_agentic_connector, run_with_connector};
 use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse};
 
+/// The workspace a [`WorkspaceWarehouse`] reads, as the read port: the
+/// graph handlers' read-only manager, or a custom app's context's working copy
+/// (`OxyProjectContext::workspace_source`, depth G5b).
+pub trait WarehouseWorkspace: Send + Sync + 'static {
+    fn source(&self) -> &dyn WorkspaceSource;
+}
+
+impl<S> WarehouseWorkspace for WorkspaceManager<S>
+where
+    S: DiskSlot + Send + Sync + 'static,
+    WorkspaceManager<S>: WorkspaceSource,
+{
+    fn source(&self) -> &dyn WorkspaceSource {
+        self
+    }
+}
+
+impl WarehouseWorkspace for Arc<dyn WorkingCopySource> {
+    fn source(&self) -> &dyn WorkspaceSource {
+        &**self
+    }
+}
+
 /// A workspace's warehouses as one caller reaches them: the same builder,
 /// subject and role, and preview hold as the IDE's query endpoints.
-pub struct WorkspaceWarehouse<S: DiskSlot> {
-    pub workspace_manager: WorkspaceManager<S>,
+pub struct WorkspaceWarehouse<W: WarehouseWorkspace> {
+    pub workspace_manager: W,
     pub user_id: Uuid,
     pub role: WorkspaceRole,
     /// The local DuckDB pool its connects draw on (depth G5b).
     pub local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
 }
 
-impl<S: DiskSlot> WorkspaceWarehouse<S> {
+impl<W: WarehouseWorkspace> WorkspaceWarehouse<W> {
     /// The warehouse `user_id` reaches as `role`, connecting through
     /// `local_duckdb` for a local DuckDB database.
     pub fn new(
-        workspace_manager: WorkspaceManager<S>,
+        workspace_manager: W,
         user_id: Uuid,
         role: WorkspaceRole,
         local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
@@ -44,12 +68,7 @@ impl<S: DiskSlot> WorkspaceWarehouse<S> {
 }
 
 #[async_trait]
-impl<S> GraphWarehouse for WorkspaceWarehouse<S>
-where
-    S: DiskSlot + Send + Sync + 'static,
-    ConfigManager<S>: ResolveWorkspaceFile,
-    WorkspaceManager<S>: Send + Sync,
-{
+impl<W: WarehouseWorkspace> GraphWarehouse for WorkspaceWarehouse<W> {
     async fn query(&self, database: &str, sql: String) -> Result<Vec<Vec<String>>, String> {
         let payload = SQLParams {
             sql,
@@ -60,7 +79,7 @@ where
             untyped: false,
         };
         match run_via_agentic_connector(
-            &self.workspace_manager,
+            self.workspace_manager.source(),
             self.user_id,
             self.role.clone(),
             &payload,
@@ -77,7 +96,7 @@ where
 
     async fn connect(&self, database: &str) -> Result<Arc<dyn GraphConnection>, String> {
         build_connector(
-            &self.workspace_manager,
+            self.workspace_manager.source(),
             self.user_id,
             self.role.clone(),
             database,

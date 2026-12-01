@@ -267,7 +267,7 @@ pub async fn post_opportunity(
         let executor = build_query_executor(
             engine,
             databases,
-            workspace_manager,
+            std::sync::Arc::new(workspace_manager),
             user.id,
             role,
             handle,
@@ -387,7 +387,7 @@ async fn run_baseline_query(
             let executor = build_query_executor(
                 engine,
                 databases,
-                workspace_manager,
+                std::sync::Arc::new(workspace_manager),
                 user_id,
                 role,
                 handle,
@@ -563,7 +563,7 @@ pub async fn post_opportunity_drill(
             shared_for_exec,
             dialects,
             databases,
-            workspace_manager,
+            std::sync::Arc::new(workspace_manager),
             user.id,
             role,
             handle,

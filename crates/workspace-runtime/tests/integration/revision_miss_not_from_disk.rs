@@ -19,6 +19,8 @@ use std::path::Path;
 use agentic_pipeline::pipeline_ref::{PipelineRefError, load_pipeline_yaml};
 use agentic_runtime::workspace_host::{WorkspaceHost, WorkspaceReadError};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy::config::WorkingCopy;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
@@ -81,11 +83,14 @@ async fn seed_automation(db: &DatabaseConnection, revision_id: Uuid, file_path: 
     .expect("seed automation");
 }
 
+/// The context over `root`, and the manager it was built from, so a case can
+/// also ask the manager what only `oxy`'s `ConfigManager` answers (the
+/// pipeline listing).
 async fn context_over(
     root: &Path,
     workspace_id: Uuid,
     revision_id: Option<Uuid>,
-) -> OxyProjectContext {
+) -> (OxyProjectContext, WorkspaceManager<WorkingCopy>) {
     let manager = WorkspaceBuilder::new(workspace_id)
         .with_working_copy(root, revision_id, oxy::config::OnMissing::Empty)
         .await
@@ -93,8 +98,8 @@ async fn context_over(
         .build()
         .await
         .expect("workspace manager");
-    OxyProjectContext::new(
-        manager,
+    let ctx = OxyProjectContext::new(
+        manager.clone(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
@@ -110,7 +115,8 @@ async fn context_over(
                 local_duckdb: crate::workspace_ports::local_duckdb(),
             },
         ),
-    )
+    );
+    (ctx, manager)
 }
 
 #[tokio::test]
@@ -121,8 +127,8 @@ async fn a_pod_with_the_files_answers_a_revision_miss_from_the_revision() {
     seed_automation(&db, revision_id, COMPILED_AUTOMATION).await;
     let dir = working_copy();
 
-    let ctx = context_over(dir.path(), workspace_id, Some(revision_id)).await;
-    let manager = &ctx.workspace_manager().config_manager;
+    let (ctx, manager) = context_over(dir.path(), workspace_id, Some(revision_id)).await;
+    let manager = &manager.config_manager;
     assert_eq!(
         manager.revision_id(),
         Some(revision_id),
@@ -198,8 +204,8 @@ async fn a_manager_over_a_directory_with_no_revision_still_reads_it() {
     let (workspace_id, _revision_id) = seed_promoted_workspace(&db).await;
     let dir = working_copy();
 
-    let ctx = context_over(dir.path(), workspace_id, None).await;
-    assert_eq!(ctx.workspace_manager().config_manager.revision_id(), None);
+    let (ctx, _manager) = context_over(dir.path(), workspace_id, None).await;
+    assert_eq!(ctx.workspace_manager().revision_id(), None);
 
     let yaml = load_pipeline_yaml(&ctx, DISK_ONLY_PIPELINE)
         .await

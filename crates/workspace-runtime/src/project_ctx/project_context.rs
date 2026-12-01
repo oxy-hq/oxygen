@@ -31,7 +31,7 @@ impl ProjectConnectors for OxyProjectContext {
         if self.holds_writes() {
             return None;
         }
-        resolve_connector_impl(db_name, &self.workspace_manager).await
+        resolve_connector_impl(db_name, &*self.workspace_manager).await
     }
 
     /// Airhouse only — except while holding writes, when every database is
@@ -45,7 +45,7 @@ impl ProjectConnectors for OxyProjectContext {
         }
         resolve_pre_built_airhouse(
             db_name,
-            &self.workspace_manager,
+            &*self.workspace_manager,
             self.subject,
             self.role.clone(),
             self.host.pool_ceiling(),
@@ -60,7 +60,7 @@ impl ProjectConnectors for OxyProjectContext {
         self.read_only_from(db_name, || {
             crate::connector::resolve_read_only_airhouse(
                 db_name,
-                &self.workspace_manager,
+                &*self.workspace_manager,
                 self.subject,
                 self.role.clone(),
                 self.host.pool_ceiling(),
@@ -77,7 +77,7 @@ impl ModelResolver for OxyProjectContext {
         model_ref: Option<&str>,
         has_explicit_model: bool,
     ) -> Option<ResolvedModelInfo> {
-        resolve_model_impl(model_ref, has_explicit_model, &self.workspace_manager).await
+        resolve_model_impl(model_ref, has_explicit_model, &*self.workspace_manager).await
     }
 }
 
@@ -164,7 +164,7 @@ impl MetricWorkspace for OxyProjectContext {
 #[async_trait]
 impl ProjectHost for OxyProjectContext {
     fn workspace_id(&self) -> uuid::Uuid {
-        self.workspace_manager.workspace_id
+        self.workspace_manager.workspace_id()
     }
 
     /// Set only on the background driver's contexts; see `revision_rebuild`.
@@ -187,7 +187,7 @@ impl ProjectHost for OxyProjectContext {
     /// `.agentic.yml` `timezone:` is validated strictly instead — a bad value
     /// fails just that agent at build time via `ConfigError::InvalidTimezone`.)
     fn timezone(&self) -> Option<chrono_tz::Tz> {
-        let raw = self.workspace_manager.config_manager.timezone()?;
+        let raw = self.workspace_manager.timezone()?;
         match raw.parse::<chrono_tz::Tz>() {
             Ok(tz) => Some(tz),
             Err(_) => {
@@ -212,11 +212,7 @@ impl ProjectHost for OxyProjectContext {
         if self.holds_writes() {
             return None;
         }
-        let db = self
-            .workspace_manager
-            .config_manager
-            .resolve_database(db_name)
-            .ok()?;
+        let db = self.workspace_manager.resolve_database(db_name).ok()?;
         match &db.database_type {
             // Postgres/Redshift: `resolve_connector` already substituted
             // secrets into the connection params.
@@ -230,7 +226,7 @@ impl ProjectHost for OxyProjectContext {
             // without it there is only a database name, and a database holds
             // every source.
             DatabaseType::PostgresManaged(_) => {
-                let workspace_id = self.workspace_manager.workspace_id;
+                let workspace_id = self.workspace_manager.workspace_id();
                 let writer = oxy_oltp::schema::WriterRef::pipeline(dataset_name)
                     .map_err(|e| {
                         tracing::warn!(
@@ -286,7 +282,7 @@ impl ProjectHost for OxyProjectContext {
             DatabaseType::Airhouse(_) | DatabaseType::AirhouseManaged(_) => {
                 match airhouse_wire_params(
                     &db,
-                    &self.workspace_manager,
+                    &*self.workspace_manager,
                     self.subject,
                     self.role.clone(),
                     CredentialUse::PerRequest,
@@ -342,7 +338,7 @@ impl ProjectHost for OxyProjectContext {
     async fn resolve_secret(&self, var_name: &str) -> Option<String> {
         match self
             .workspace_manager
-            .secrets_manager
+            .secrets()
             .resolve_secret(var_name)
             .await
         {
@@ -354,7 +350,7 @@ impl ProjectHost for OxyProjectContext {
                 "secrets_manager.resolve_secret failed; falling back to std::env::var"
             ),
         }
-        super::env_fallback(&self.workspace_manager.secrets_manager, var_name)
+        super::env_fallback(self.workspace_manager.secrets(), var_name)
     }
 
     async fn persist_secret(&self, var_name: &str, value: &str) -> Result<(), String> {
@@ -370,8 +366,8 @@ impl ProjectHost for OxyProjectContext {
         if self.holds_writes() {
             return Err(self.hold_wording().refusal(&format!("Secret `{var_name}`")));
         }
-        self.workspace_manager
-            .secrets_manager
+        self.secret_writes
+            .secret_writer()
             .upsert_secret(
                 var_name,
                 value,

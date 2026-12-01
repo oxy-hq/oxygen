@@ -142,7 +142,7 @@ pub async fn get_world_model_instances(
     };
     let workspace_manager = boundary.proj_ctx.workspace_manager();
     let warehouse = WorkspaceWarehouse {
-        workspace_manager: workspace_manager.clone(),
+        workspace_manager: boundary.proj_ctx.workspace_source(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
         local_duckdb: app_state.local_duckdb,
@@ -190,7 +190,7 @@ pub async fn get_measure_breakdown(
     // `layer` / `boundary` may drop once the synchronous setup returns.
     let workspace_manager = boundary.proj_ctx.workspace_manager();
     let warehouse = WorkspaceWarehouse {
-        workspace_manager: workspace_manager.clone(),
+        workspace_manager: boundary.proj_ctx.workspace_source(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
         local_duckdb: app_state.local_duckdb,

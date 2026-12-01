@@ -198,7 +198,7 @@ async fn run_cohort(
         let executor = build_query_executor(
             prepared.engine,
             prepared.databases,
-            caller.workspace_manager,
+            Arc::new(caller.workspace_manager),
             caller.user_id,
             caller.role,
             handle,

@@ -40,9 +40,12 @@ use oxy_shared::errors::OxyError;
 use oxy_shared::secret_resolver::{SecretResolver, SecretWriter};
 use uuid::Uuid;
 
-use crate::artifacts::{AgentRef, ArtifactError, AutomationEntry, ContextDocuments, EvalTest};
+use crate::artifacts::{
+    AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocuments, EvalTest,
+};
 use crate::model::{Config, Database, Model};
 use crate::scan_dir::{MaterialisedContext, MaterialisedMonitorConfig, ScanDir};
+use crate::test_config::TestFileConfig;
 use crate::workspace_origin::{OnMissing, Origin};
 
 /// Which workspace, at which revision, read from where.
@@ -198,6 +201,12 @@ pub trait CompiledDefinitions: Send + Sync {
     ) -> Result<ContextDocuments, ArtifactError>;
     async fn list_automations(&self) -> Result<Vec<AutomationEntry>, ArtifactError>;
     async fn eval_test(&self, file_path: &str) -> Result<EvalTest, ArtifactError>;
+    /// The promoted revision's compiled semantic views and topics, or
+    /// [`ArtifactError::NoSource`] when this source reads the working copy
+    /// (depth G5b, for the workspace-health smoke probes).
+    async fn promoted_semantic_entities(
+        &self,
+    ) -> Result<(Vec<CompiledArtifact>, Vec<CompiledArtifact>), ArtifactError>;
 }
 
 /// The semantic model's source and the materialised contexts, as
@@ -282,6 +291,9 @@ pub trait WorkingCopySource: WorkspaceSource {
     async fn resolve_file(&self, file_ref: &str) -> Result<String, OxyError>;
     fn semantics_scan_path(&self) -> PathBuf;
     async fn resolve_state_dir(&self) -> Result<PathBuf, OxyError>;
+    /// A `.test.yml` file's config, read from the working copy (`oxy test`;
+    /// depth G5b, for the eval harness).
+    async fn resolve_test(&self, test_ref: &str) -> Result<TestFileConfig, OxyError>;
     /// The same workspace with the requirement dropped (the files are kept).
     fn into_read_only(&self) -> Arc<dyn WorkspaceSource>;
 }

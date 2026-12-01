@@ -22,7 +22,6 @@ use uuid::Uuid;
 
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 use oxy_config::workspace_source::{WorkspaceConfig, WorkspaceSource};
 
@@ -230,7 +229,8 @@ pub fn instance_scope_filters(
 /// one code path, which is what stops the SDK's curves from drifting from the
 /// canvas's. This struct becomes its executor factory.
 pub struct ProjectionExec {
-    pub workspace_manager: WorkspaceManager<oxy::config::ReadOnly>,
+    /// The workspace, read-only, as the read port (depth G5b).
+    pub workspace_manager: std::sync::Arc<dyn WorkspaceSource>,
     pub user_id: Uuid,
     pub role: WorkspaceRole,
     /// Semantic scan path the executor resolves views against.
@@ -272,7 +272,7 @@ impl ProjectionExec {
             freshness: RollupFreshness::ServeStale,
         };
         Box::new(move |layer: &oxy_airlayer_compat::SemanticLayer| {
-            let databases = workspace_databases(&workspace_manager);
+            let databases = workspace_databases(&*workspace_manager);
             let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases).map_err(
                 |e| match e {
                     MetricTreeError::Op(m) => m,

@@ -24,7 +24,6 @@ use agentic_analytics::AnalyticsEvent;
 use agentic_core::events::{CoreEvent, Event as AgenticEvent};
 use agentic_ports::drivers::{EventRow, HeadlessMode, HeadlessRequest};
 use agentic_ports::eval_memory::EvalMemory;
-use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::exec_types::{RunObserved, TargetOutput};
 use oxy_shared::errors::OxyError;
 use tokio::sync::mpsc;
@@ -45,7 +44,7 @@ pub(super) async fn run_target(
 ) -> Result<Vec<TargetOutput>, OxyError> {
     let start = Instant::now();
     if run.reads_working_copy() {
-        check_target_in_working_copy(&run.workspace, &input.config_path).await?;
+        check_target_in_working_copy(&*run.workspace, &input.config_path).await?;
     }
     let platform: Arc<dyn agentic_ports::platform::PlatformContext> = run.project_ctx();
 
@@ -148,11 +147,10 @@ fn eval_memory(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> EvalMemory {
 /// `ConfigManager::agent_by_ref`, like every other agent run, so the server
 /// (which holds no working copy) skips this.
 async fn check_target_in_working_copy(
-    workspace: &WorkspaceManager<oxy::config::WorkingCopy>,
+    workspace: &dyn oxy_config::workspace_source::WorkingCopySource,
     config_path: &str,
 ) -> Result<(), OxyError> {
     workspace
-        .config_manager
         .resolve_file(config_path)
         .await
         .map(|_| ())

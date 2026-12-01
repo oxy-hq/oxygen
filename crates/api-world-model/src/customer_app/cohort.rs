@@ -285,9 +285,9 @@ pub async fn post_cohort(
     }
 
     // ── Executor ────────────────────────────────────────────────────────
-    let workspace_manager = boundary.proj_ctx.workspace_manager().clone();
+    let workspace_manager = boundary.proj_ctx.workspace_source();
     let databases =
-        oxy_workspace_runtime::metric_tree_exec::workspace_databases(&workspace_manager);
+        oxy_workspace_runtime::metric_tree_exec::workspace_databases(&*workspace_manager);
     let dialects = oxy_airlayer_compat::DatasourceDialectMap::from_config_databases(&databases);
     let engine =
         match oxy_airlayer_compat::SemanticEngine::from_semantic_layer(augmented.clone(), dialects)
@@ -306,8 +306,7 @@ pub async fn post_cohort(
         cache: app_state.preagg_cache.clone(),
         renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
     };
-    let renewal_threshold_secs =
-        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager);
+    let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(&*workspace_manager);
 
     let inner = oxy_workspace_runtime::metric_tree_runner::build_query_executor(
         engine,

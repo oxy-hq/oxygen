@@ -102,16 +102,12 @@ pub async fn post_projection(
     };
     // The executor needs config + secrets, never the disk; downgrading here
     // says so rather than handing over a working copy it must not use.
-    let workspace_manager = boundary
-        .proj_ctx
-        .workspace_manager()
-        .clone()
-        .into_read_only();
-    let compiled = workspace_manager.config_manager.monitor_config().await;
+    let workspace_manager = boundary.proj_ctx.workspace_manager().into_read_only();
+    let compiled = workspace_manager.monitor_config().await;
     // The runner's lenient timezone reader, so the projection buckets in the
     // zone explain and scan do (depth E9b).
     let timezone = monitor_timezone_of(&compiled);
-    let settings = monitor_settings_lossy(workspace_manager.workspace_id, compiled, timezone);
+    let settings = monitor_settings_lossy(workspace_manager.workspace_id(), compiled, timezone);
     let exec = ProjectionExec {
         workspace_manager,
         user_id: boundary.user_id,

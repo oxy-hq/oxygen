@@ -159,12 +159,7 @@ async fn run_one_file(
     payload: &EvalRunPayload,
     file: &str,
 ) -> Result<Vec<EvalResult>, OxyError> {
-    let entry = match ctx
-        .workspace_manager()
-        .config_manager
-        .eval_test(file)
-        .await?
-    {
+    let entry = match ctx.workspace_manager().eval_test(file).await? {
         EvalTest::Found(entry) => entry,
         EvalTest::Missing => {
             return Err(OxyError::ConfigurationError(format!(

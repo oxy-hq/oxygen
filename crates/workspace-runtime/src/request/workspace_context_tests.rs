@@ -3,6 +3,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 // The extractors moved to `oxy` in depth G4b; their resolution tests stay here,
 // beside the middleware that publishes the extensions they read.
+use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::extract::{WorkspaceManagerReadOnly, WorkspaceManagerWorkingCopy};
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::{ReadOnly, WorkingCopy};
@@ -36,16 +37,32 @@ fn only_a_well_formed_label_is_a_conflict() {
 /// the first sign was four of them failing in CI with 503s from the moment
 /// the server came up. A source scan is crude, but it is the only thing
 /// here that can see "this file publishes one and not the other".
+///
+/// Since depth G5b `workspace_middleware` publishes through the opener's
+/// `OpenedWorkspace::install` (`oxy::adapters::workspace::source`), so that is
+/// the source read for it, and the middleware must call it.
 #[test]
 fn every_context_middleware_publishes_both_managers() {
+    let middleware = include_str!("workspace_context.rs");
+    let middleware = &middleware[..middleware.find("#[cfg(test)]").unwrap_or(middleware.len())];
+    assert!(
+        middleware.contains("opened.install(request.extensions_mut())"),
+        "workspace_context.rs must publish the managers through the opener's install"
+    );
     for (name, src) in [
-        ("workspace_context.rs", include_str!("workspace_context.rs")),
+        (
+            "oxy::adapters::workspace::source (the opener's install)",
+            include_str!("../../../core/src/adapters/workspace/source.rs"),
+        ),
         (
             "local_context.rs",
             include_str!("../../../server/src/router/middlewares/local_context.rs"),
         ),
     ] {
         let body = &src[..src.find("#[cfg(test)]").unwrap_or(src.len())];
+        // The install body only, for the opener: its file also downgrades a
+        // manager elsewhere (`WorkingCopySource::into_read_only`).
+        let body = body.find("fn install(").map_or(body, |at| &body[at..]);
         assert!(
             body.contains(".insert(workspace_manager)") || body.contains(".insert(manager)"),
             "{name} should publish the WorkingCopy manager"

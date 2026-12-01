@@ -25,12 +25,13 @@ impl MonitorScanPort for OxyProjectContext {
         // not have. `materialised_monitor` owns the tempdir for the whole scan. A
         // manager with no revision (the CLI, single-process mode) reads the
         // working copy's file, and a node with neither says so.
-        let materialised_monitor =
-            oxy::config::scan::materialise_monitor_config(&self.workspace_manager.config_manager)
-                .await
-                .map_err(|e| {
-                    format!("monitor scan: could not read the compiled `.monitor.yml`: {e:?}")
-                })?;
+        let materialised_monitor = self
+            .workspace_manager
+            .materialise_monitor_config()
+            .await
+            .map_err(|e| {
+                format!("monitor scan: could not read the compiled `.monitor.yml`: {e:?}")
+            })?;
         let config = match (&materialised_monitor, self.workspace_path()) {
             (Some(m), _) => MonitorConfigAt::File(&m.config_path),
             (None, Some(root)) => MonitorConfigAt::WorkspaceRoot(root),

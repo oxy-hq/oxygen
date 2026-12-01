@@ -24,12 +24,7 @@ impl OxyProjectContext {
         &self,
         patterns: &[String],
     ) -> Result<Option<Vec<String>>, WorkspaceReadError> {
-        match self
-            .workspace_manager
-            .config_manager
-            .context_documents(patterns)
-            .await
-        {
+        match self.workspace_manager.context_documents(patterns).await {
             Ok(ContextDocuments::Read(documents)) => Ok(Some(
                 documents
                     .into_iter()
@@ -60,8 +55,8 @@ impl OxyProjectContext {
     /// staging revision (a workspace preview, a custom app's staging build):
     /// compiling `main` would not change what that request reads.
     async fn run_without_documents(&self) {
-        let workspace_id = self.workspace_manager.workspace_id;
-        let revision_id = self.workspace_manager.config_manager.revision_id();
+        let workspace_id = self.workspace_manager.workspace_id();
+        let revision_id = self.workspace_manager.revision_id();
         let pinned = self.holds_writes() || current_staging_pin().is_some();
         let compile_requested = !pinned && self.request_compile().await;
         if first_report(workspace_id, revision_id) {
@@ -85,7 +80,7 @@ impl OxyProjectContext {
     fn documents_unreadable(&self, error: ArtifactError) -> WorkspaceReadError {
         let retryable = error.retryable();
         tracing::warn!(
-            workspace_id = %self.workspace_manager.workspace_id,
+            workspace_id = %self.workspace_manager.workspace_id(),
             error = ?error,
             retryable,
             "context documents could not be read"
