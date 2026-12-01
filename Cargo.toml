@@ -1312,7 +1312,19 @@ airform-core = { git = "https://github.com/oxy-hq/airform.git", rev = "3e3e82886
 # CHANGELOG and the version lines: no trait change, no new dependency, no new
 # config field. A seller `sp_api` pipeline that omits `resources:` WILL run it
 # on its next run (about 28 catalog calls a day for bmg's `amazon_sp`).
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.69", default-features = false, features = [
+#
+# 0.1.70 carries airway-internal#267: an `amazon_ads` resource,
+# `sp_targeting_30d`, the Sponsored Products targeting report as ONE 30-day
+# SUMMARY per run over [today-31, today-2] UTC, with Amazon's own
+# top-of-search impression share for that range per target (a weighted sum of
+# daily shares does not reproduce it). Merged on (report_end_date,
+# campaign_id, ad_group_id, keyword_id). `git diff --name-only 0.1.69 0.1.70`
+# is `amazon_ads.rs`, `examples/amazon_ads_probe.rs`, CHANGELOG and the
+# version lines: no trait change, no new dependency, no new config field. An
+# `amazon_ads` pipeline that omits `resources:` WILL run it on its next run
+# (one more report a day); bmg's `ads_api` lists its resources, so it does not
+# until it adds it.
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.70", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }

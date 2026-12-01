@@ -2044,7 +2044,7 @@ mod tests {
         let source = build(&amazon_ads_cfg(json!({}))).expect("a valid config builds");
         assert_eq!(source.name(), "amazon_ads");
         let names: Vec<String> = source.resources().into_iter().map(|r| r.name).collect();
-        let want = "sp_search_term sp_placement sp_advertised_product sp_targeting sp_campaigns sp_ad_groups sp_keywords sp_targets sp_negative_keywords sp_negative_targets sp_campaign_negative_keywords sp_product_ads";
+        let want = "sp_search_term sp_placement sp_advertised_product sp_targeting sp_targeting_30d sp_campaigns sp_ad_groups sp_keywords sp_targets sp_negative_keywords sp_negative_targets sp_campaign_negative_keywords sp_product_ads";
         assert_eq!(names.join(" "), want);
         // The optional knobs are accepted.
         build(&amazon_ads_cfg(
