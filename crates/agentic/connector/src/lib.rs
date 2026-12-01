@@ -15,6 +15,9 @@ use agentic_core::hub_task::spawn_blocking_with_hub;
 
 pub mod config;
 pub mod connector;
+/// Join-key detection shared by every backend's schema introspection, bounded
+/// so a tenant-wide `_id` column cannot build millions of pairs.
+pub mod join_keys;
 /// The local-directory DuckDB pool port (depth G5b).
 pub mod local_duckdb;
 /// [`project::ProjectConnectors`], the connector piece of the facade's

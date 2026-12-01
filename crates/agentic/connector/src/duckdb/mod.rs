@@ -81,9 +81,10 @@ mod sample;
 mod schema;
 mod session;
 
+use crate::join_keys::detect_join_keys;
 use conversion::{describe_type_to_typed, duckdb_to_cell_opt, duckdb_value_to_typed};
 use loading::{Catalog, open_directory, open_in_memory, register_files};
-use schema::{describe_query, detect_join_keys, parse_summarize_cell};
+use schema::{describe_query, parse_summarize_cell};
 use session::{Session, Sessions};
 
 pub struct DuckDbConnector {

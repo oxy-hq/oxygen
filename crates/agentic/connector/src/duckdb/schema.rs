@@ -1,12 +1,8 @@
-//! DuckDB schema introspection helpers and join-key detection.
-
-use std::collections::HashMap;
+//! DuckDB schema introspection helpers.
 
 use duckdb::Connection;
 
 use agentic_core::result::CellValue;
-
-use crate::connector::SchemaTableInfo;
 
 pub(super) fn describe_table(
     conn: &Connection,
@@ -58,29 +54,4 @@ pub(super) fn parse_summarize_cell(s: &str, col_type: &str) -> Option<CellValue>
     } else {
         Some(CellValue::Text(s.to_string()))
     }
-}
-
-/// Convert a `duckdb::types::Value` to an `Option<CellValue>`, returning
-
-pub(super) fn detect_join_keys(tables: &[SchemaTableInfo]) -> Vec<(String, String, String)> {
-    let mut col_to_tables: HashMap<&str, Vec<&str>> = HashMap::new();
-    for t in tables {
-        for c in &t.columns {
-            if c.name.ends_with("_id") {
-                col_to_tables
-                    .entry(c.name.as_str())
-                    .or_default()
-                    .push(t.name.as_str());
-            }
-        }
-    }
-    let mut keys = Vec::new();
-    for (col, tbs) in col_to_tables {
-        for i in 0..tbs.len() {
-            for j in (i + 1)..tbs.len() {
-                keys.push((tbs[i].to_string(), tbs[j].to_string(), col.to_string()));
-            }
-        }
-    }
-    keys
 }

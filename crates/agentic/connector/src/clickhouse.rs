@@ -33,6 +33,7 @@ use crate::connector::{
     ConnectorError, DatabaseConnector, ExecutionResult, SchemaColumnInfo, SchemaInfo,
     SchemaTableInfo, SqlDialect, SqlScript, is_returning_statement, normalize_sql, plan_sql_script,
 };
+use crate::join_keys::detect_join_keys;
 
 /// `execute_query_read_only`: model-written SQL under `readonly = 1`.
 #[path = "clickhouse_read_only.rs"]
@@ -717,32 +718,6 @@ async fn fetch_schema(
 
     let join_keys = detect_join_keys(&tables);
     Ok(SchemaInfo { tables, join_keys })
-}
-
-// ── Join key detection ────────────────────────────────────────────────────────
-
-/// Auto-detect join keys: any column ending in `_id` shared across two tables.
-fn detect_join_keys(tables: &[SchemaTableInfo]) -> Vec<(String, String, String)> {
-    let mut col_to_tables: HashMap<&str, Vec<&str>> = HashMap::new();
-    for t in tables {
-        for c in &t.columns {
-            if c.name.ends_with("_id") {
-                col_to_tables
-                    .entry(c.name.as_str())
-                    .or_default()
-                    .push(t.name.as_str());
-            }
-        }
-    }
-    let mut keys = Vec::new();
-    for (col, tbs) in col_to_tables {
-        for i in 0..tbs.len() {
-            for j in (i + 1)..tbs.len() {
-                keys.push((tbs[i].to_string(), tbs[j].to_string(), col.to_string()));
-            }
-        }
-    }
-    keys
 }
 
 #[cfg(test)]

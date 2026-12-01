@@ -22,7 +22,7 @@
 
 #![cfg(feature = "mysql")]
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use sqlx::mysql::{MySqlPool, MySqlPoolOptions, MySqlRow};
@@ -41,6 +41,7 @@ use crate::connector::{
     SchemaColumnInfo, SchemaInfo, SchemaTableInfo, SqlDialect, guard_row_stream,
     is_returning_statement, normalize_sql, plan_sql_script,
 };
+use crate::join_keys::detect_join_keys;
 
 // ── Value / type helpers ────────────────────────────────────────────────────
 
@@ -804,31 +805,6 @@ async fn fetch_schema(pool: &MySqlPool, database: &str) -> Result<SchemaInfo, Co
 
     let join_keys = detect_join_keys(&tables);
     Ok(SchemaInfo { tables, join_keys })
-}
-
-// ── Join key detection ────────────────────────────────────────────────────────
-
-fn detect_join_keys(tables: &[SchemaTableInfo]) -> Vec<(String, String, String)> {
-    let mut col_to_tables: HashMap<&str, Vec<&str>> = HashMap::new();
-    for t in tables {
-        for c in &t.columns {
-            if c.name.ends_with("_id") {
-                col_to_tables
-                    .entry(c.name.as_str())
-                    .or_default()
-                    .push(t.name.as_str());
-            }
-        }
-    }
-    let mut keys = Vec::new();
-    for (col, tbs) in col_to_tables {
-        for i in 0..tbs.len() {
-            for j in (i + 1)..tbs.len() {
-                keys.push((tbs[i].to_string(), tbs[j].to_string(), col.to_string()));
-            }
-        }
-    }
-    keys
 }
 
 // Suppress unused-import warnings when the typed-row helpers are the only
