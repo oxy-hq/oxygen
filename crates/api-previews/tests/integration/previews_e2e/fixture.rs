@@ -314,6 +314,7 @@ fn app(user: AuthenticatedUser) -> Router {
     Router::new()
         .nest("/{workspace_id}", workspace)
         .nest("/{workspace_id}/previews", previews)
+        .layer(Extension(oxy_auth::request_principal(&user, None)))
         .layer(Extension(user))
 }
 

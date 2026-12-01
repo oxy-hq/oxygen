@@ -19,10 +19,10 @@
 
 use chrono::{DateTime, Utc};
 use entity::audit_sink::{AuditRow, AuditSink};
+use entity::prelude::ApiTokenGrants;
 use entity::{api_token_grants, api_tokens};
-use oxy_auth::token::personal;
 use oxy_shared::errors::OxyError;
-use sea_orm::ConnectionTrait;
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -117,10 +117,26 @@ pub async fn record<C: ConnectionTrait>(
     ended_at: DateTime<Utc>,
     queued: &[QueuedSandbox],
 ) -> Result<(), OxyError> {
-    let grants = personal::grants_for(txn, &[token.id]).await?;
+    let grants = grants_of(txn, token.id).await?;
     write(sink, rows(token, ended_at, &grants, queued))
         .await
         .map_err(|e| OxyError::DBError(e.to_string()))
+}
+
+/// The token's grants, oldest first: the read `oxy_auth`'s
+/// `personal::grants_for` makes for one token, made here so this domain reads
+/// its own audit facts without naming authentication.
+async fn grants_of<C: ConnectionTrait>(
+    txn: &C,
+    token_id: Uuid,
+) -> Result<Vec<api_token_grants::Model>, OxyError> {
+    ApiTokenGrants::find()
+        .filter(api_token_grants::Column::TokenId.eq(token_id))
+        .order_by_asc(api_token_grants::Column::CreatedAt)
+        .order_by_asc(api_token_grants::Column::Id)
+        .all(txn)
+        .await
+        .map_err(|e| OxyError::DBError(format!("api token grants lookup: {e}")))
 }
 
 #[cfg(test)]

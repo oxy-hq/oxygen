@@ -19,7 +19,6 @@ async-trait = { workspace = true }
 # open the pool through the kernel port `entity::platform_db::PlatformDb`, which
 # the host hands them in router state (`PlatformDatabase`, domain phase wave D).
 entity = { workspace = true }
-oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }
 
 # Database
@@ -39,6 +38,10 @@ tracing = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The request's user, its credential and `attach_user`, which the tests build
+# requests and the differential oracle from. Never a normal dependency: the
+# crate reads the kernel's `RequestPrincipal` / `Principal` (domain S5).
+oxy-auth = { workspace = true }
 serial_test = { workspace = true }
 chrono = { workspace = true }
 # The role-guard extractor tests are `#[tokio::test]`s.

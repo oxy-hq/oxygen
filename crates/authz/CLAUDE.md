@@ -52,6 +52,13 @@ the fact is missing from `PrincipalFacts`, not that the crate needs a connection
   moved from `oxy-auth` so a contract crate can name them from the kernel. Building them
   from rows stays in `oxy-auth`, and so do `CredentialContext` (it holds a `chrono`
   expiry) and `AuthenticatedUser` (it holds an `entity` status).
+- **Request principal** (`src/principal/request_principal.rs`, domain S5) — the `Principal`
+  trait (user id, label, `caller_parts`), which `oxy-auth` implements for `AuthenticatedUser`
+  (and `oxy-app-core` for `RequestActor`), and `RequestPrincipal`, the projection
+  `oxy_auth::attach_user` leaves beside the request's user. `oxy-server-authz` takes
+  `&impl Principal` and reads `RequestPrincipal`, so it never names `oxy-auth`; a request with
+  no principal reads as unauthenticated. `stored_row_is_legacy` / `stored_legacy_key_id` are the
+  legacy-token-row rule over the row's plain fields.
 - **Caller parts** (`src/caller_parts.rs`) — `CallerParts`, `CallerToken`, `CallerAccount`,
   `UnixTime`: the plain values `contracts_authz::Caller` is built from. Data only; the
   projection that fills them is `oxy_auth::caller_parts` (C3a).

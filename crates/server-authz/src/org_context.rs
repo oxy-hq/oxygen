@@ -16,9 +16,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use chrono::Utc;
 use entity::prelude::*;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::{Principal, RequestPrincipal};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -70,11 +68,18 @@ fn is_workspace_listing(request: &Request<axum::body::Body>) -> bool {
 pub async fn org_middleware(
     State(platform): State<PlatformDatabase>,
     Path(OrgPath { org_id }): Path<OrgPath>,
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     mut request: Request<axum::body::Body>,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let caller = Caller::of(&user, request.extensions().get::<CredentialContext>());
+    // The principal authentication attached beside the user, from the same
+    // user and credential marker; none is unauthenticated (401, as the user
+    // extractor answered).
+    let user = request
+        .extensions()
+        .get::<RequestPrincipal>()
+        .cloned()
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let caller = Caller::from_user(&user);
     // The credential's reach first, before any database read, as `resolve` asks it.
     let ceiling = ceiling_in(&caller, org_id, is_workspace_listing(&request))?;
     let db = crate::platform_db::connect(&*platform).await.map_err(|e| {
@@ -98,7 +103,7 @@ pub async fn org_middleware(
 /// is one path's, and no other route is it.
 pub async fn resolve_org_context(
     db: &DatabaseConnection,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     org_id: Uuid,
 ) -> Result<OrgContext, StatusCode> {
     resolve(db, user, &Caller::from_user(user), org_id, false).await
@@ -107,7 +112,7 @@ pub async fn resolve_org_context(
 /// Who `caller` is in `org_id`, as every org route sees it.
 async fn resolve(
     db: &DatabaseConnection,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     caller: &Caller,
     org_id: Uuid,
     workspace_listing: bool,
@@ -148,7 +153,7 @@ fn ceiling_in(
 /// [`resolve`] once the credential's reach has given `ceiling`.
 async fn resolve_within(
     db: &DatabaseConnection,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     caller: &Caller,
     org_id: Uuid,
     ceiling: oxy_authz::RoleCeiling,
@@ -183,7 +188,7 @@ async fn resolve_within(
 /// assume-role session stands in for — `true` beside a synthesized one.
 async fn membership_in(
     db: &DatabaseConnection,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     caller: &Caller,
     org_id: Uuid,
 ) -> Result<(entity::org_members::Model, bool), StatusCode> {
@@ -200,7 +205,7 @@ async fn membership_in(
     } else {
         OrgMembers::find()
             .filter(entity::org_members::Column::OrgId.eq(org_id))
-            .filter(entity::org_members::Column::UserId.eq(user.id))
+            .filter(entity::org_members::Column::UserId.eq(user.user_id()))
             .one(db)
             .await
             .map_err(|e| {
@@ -238,7 +243,7 @@ async fn membership_in(
 /// capability kills a live session's reach at once rather than at expiry.
 async fn assumed_membership(
     db: &DatabaseConnection,
-    user: &AuthenticatedUser,
+    user: &impl Principal,
     caller: &Caller,
     org_id: Uuid,
 ) -> Result<entity::org_members::Model, StatusCode> {
@@ -276,7 +281,7 @@ async fn assumed_membership(
     Ok(entity::org_members::Model {
         id: Uuid::nil(),
         org_id,
-        user_id: user.id,
+        user_id: user.user_id(),
         role,
         created_at: now,
         updated_at: now,

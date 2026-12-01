@@ -56,7 +56,7 @@ mod sandbox_agent;
 mod token;
 pub use app_access::{AppActionGrant, AppReach};
 pub use caller_parts::{CallerAccount, CallerParts, CallerToken, UnixTime};
-pub use principal::{AccountStanding, AppPublishGrant, AppSandboxGrant, Identity, StoredKind};
+pub use principal::*;
 pub use sandbox_agent::{EnvFacet, SandboxAgentReach, SandboxApp};
 pub use token::{RoleCeiling, TokenGrant, TokenReach};
 

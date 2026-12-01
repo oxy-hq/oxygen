@@ -40,7 +40,7 @@ use axum::http::{Request, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
 use entity::prelude::Apps;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::RequestPrincipal;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
@@ -61,7 +61,7 @@ pub async fn enforce_app_scope(
     request: Request<Body>,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let Some(user) = request.extensions().get::<AuthenticatedUser>().cloned() else {
+    let Some(user) = request.extensions().get::<RequestPrincipal>().cloned() else {
         // Unauthenticated requests never reach a scoped decision — the outer auth layer
         // owns that verdict, and duplicating it here would be a second opinion.
         return Ok(next.run(request).await);

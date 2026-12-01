@@ -187,3 +187,70 @@ fn a_grant_bound_token_reaches_only_the_orgs_its_grants_name() {
     assert!(token.reaches_org(granted));
     assert!(!token.reaches_org(other));
 }
+
+/// `attach_user` leaves the user, the marker and the principal authorization
+/// reads, all from the one credential: a token request's principal carries the
+/// token, and a session's carries none (domain S5).
+#[test]
+fn attaching_a_user_leaves_the_principal_authorization_reads() {
+    use crate::token::{CredentialContext, StoredKind};
+    use oxy_authz::{Principal, RequestPrincipal};
+
+    let credential = credential_of(StoredKind::Personal);
+    let user = user_with(None).with_credential(Some(credential.clone()));
+    let mut extensions = axum::http::Extensions::new();
+    crate::attach_user(&mut extensions, user.clone(), Some(credential.clone()));
+
+    let principal = extensions
+        .get::<RequestPrincipal>()
+        .expect("a principal beside the user");
+    assert_eq!(principal.user_id(), user.id);
+    assert_eq!(principal.label(), "deploy-bot");
+    let parts = principal.caller_parts(None);
+    let direct = crate::caller_parts(&user, Some(&credential));
+    assert_eq!(parts.user_id, direct.user_id);
+    assert_eq!(parts.token, direct.token);
+    assert_eq!(
+        parts.token.as_ref().map(|t| t.id),
+        Some(credential.token_id),
+        "a token request's principal carries the token"
+    );
+    assert_eq!(
+        extensions.get::<AuthenticatedUser>().map(|u| u.id),
+        Some(user.id)
+    );
+    assert_eq!(
+        extensions.get::<CredentialContext>().map(|c| c.token_id),
+        Some(credential.token_id)
+    );
+
+    let session = user_with(None);
+    let mut extensions = axum::http::Extensions::new();
+    crate::attach_user(&mut extensions, session.clone(), None);
+    let principal = extensions.get::<RequestPrincipal>().expect("a principal");
+    assert!(
+        principal.caller_parts(None).token.is_none(),
+        "a session narrows nothing"
+    );
+    assert!(extensions.get::<CredentialContext>().is_none());
+}
+
+/// The user reads to authorization exactly as `caller_parts` projects it.
+#[test]
+fn the_user_as_a_principal_is_the_caller_parts_projection() {
+    use crate::token::StoredKind;
+    use oxy_authz::Principal;
+
+    let credential = credential_of(StoredKind::Personal);
+    let user = user_with(Some(credential.clone()));
+    assert_eq!(Principal::user_id(&user), user.id);
+    assert_eq!(Principal::label(&user), user.label());
+    assert_eq!(
+        Principal::caller_parts(&user, None).token,
+        crate::caller_parts(&user, None).token
+    );
+    assert_eq!(
+        Principal::caller_parts(&user, Some(&credential)).token,
+        crate::caller_parts(&user, Some(&credential)).token
+    );
+}

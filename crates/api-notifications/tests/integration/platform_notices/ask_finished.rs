@@ -269,6 +269,7 @@ fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: Uuid) -> Rout
             ),
         )
         .layer(Extension(platform))
+        .layer(Extension(oxy_auth::request_principal(&user, None)))
         .layer(Extension(user))
 }
 

@@ -118,6 +118,26 @@ impl Deref for RequestActor {
     }
 }
 
+/// The actor reads as its user to authorization, exactly as it derefs to one:
+/// `oxy-server-authz`'s fences take `&impl Principal`, and a generic parameter
+/// does not deref, so a handler passing `&actor` keeps the answer it had. The
+/// user's own credential, as `Deref` gave it, not [`RequestActor::credential`].
+impl oxy_authz::Principal for RequestActor {
+    type Credential = CredentialContext;
+
+    fn user_id(&self) -> Uuid {
+        self.user.id
+    }
+
+    fn label(&self) -> &str {
+        self.user.label()
+    }
+
+    fn caller_parts(&self, credential: Option<&CredentialContext>) -> oxy_authz::CallerParts {
+        oxy_auth::caller_parts(&self.user, credential)
+    }
+}
+
 impl<S: Send + Sync> FromRequestParts<S> for RequestActor {
     type Rejection = StatusCode;
 

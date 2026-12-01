@@ -2,7 +2,8 @@
 //! `contracts-authz` (`role_cap.rs`) in C3a.
 
 use super::*;
-use oxy_auth::token::StoredKind;
+use oxy_auth::token::{CredentialContext, StoredKind};
+use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::{RoleCeiling, TokenGrant};
 
 fn user() -> AuthenticatedUser {

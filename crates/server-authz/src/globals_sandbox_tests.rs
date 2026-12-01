@@ -121,7 +121,7 @@ async fn the_remembered_grant_is_the_one_the_token_carries() {
 #[test]
 fn only_a_sandbox_agent_caller_is_shared_through_the_extensions() {
     let mut extensions = axum::http::Extensions::new();
-    extensions.insert(minter("session@oxy.tech"));
+    oxy_auth::attach_user(&mut extensions, minter("session@oxy.tech"), None);
     Caller::share_with(&mut extensions);
     assert!(
         extensions.get::<Caller>().is_none(),

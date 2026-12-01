@@ -25,7 +25,7 @@ use axum::extract::State;
 use axum::http::{Request, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::RequestPrincipal;
 
 use crate::oxy_app_admin_guard::is_oxy_app_admin;
 use crate::{Action, Caller, PlatformDatabase, Resource, enforce, globals, loader};
@@ -58,7 +58,7 @@ async fn enforce_cap(
 ) -> Result<Response, StatusCode> {
     let user = request
         .extensions()
-        .get::<AuthenticatedUser>()
+        .get::<RequestPrincipal>()
         .cloned()
         .ok_or(StatusCode::UNAUTHORIZED)?;
 

@@ -394,7 +394,7 @@ mod tests {
     async fn request_as(router: Router, path: &str, user: Option<AuthenticatedUser>) -> StatusCode {
         let mut req = Request::builder().uri(path).body(Body::empty()).unwrap();
         if let Some(u) = user {
-            req.extensions_mut().insert(u);
+            oxy_auth::attach_user(req.extensions_mut(), u, None);
         }
         router.oneshot(req).await.unwrap().status()
     }

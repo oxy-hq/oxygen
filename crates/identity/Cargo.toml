@@ -9,7 +9,7 @@ edition.workspace = true
 
 [dependencies]
 entity = { workspace = true }
-oxy-auth = { workspace = true }
+oxy-authz = { workspace = true }
 oxy-shared = { workspace = true }
 
 chrono = { workspace = true }

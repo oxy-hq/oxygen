@@ -11177,7 +11177,7 @@ version = "0.5.162"
 dependencies = [
  "chrono",
  "entity",
- "oxy-auth",
+ "oxy-authz",
  "oxy-shared",
  "sea-orm",
  "serde_json",

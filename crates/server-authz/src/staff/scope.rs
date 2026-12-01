@@ -18,7 +18,7 @@
 //! this is the shared one.
 
 use axum::http::StatusCode;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::Principal;
 use oxy_authz::Scope;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -38,7 +38,7 @@ use crate::{Caller, globals, loader};
 /// as "no standing" either, which a fence lets through.
 async fn caller_scope(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    actor: &impl Principal,
     doing: &'static str,
 ) -> Result<Option<Scope>, StatusCode> {
     // Credential-aware: a token that carries no platform standing reads as none.
@@ -67,7 +67,7 @@ async fn caller_scope(
 /// runs before any handler exists.
 pub async fn deny_out_of_scope(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    actor: &impl Principal,
     org_id: Uuid,
 ) -> Result<(), StatusCode> {
     // The Global Owner is root and holds no grant row — their standing is the env
@@ -103,7 +103,7 @@ pub async fn deny_out_of_scope(
 /// an org that cannot be established means refuse, exactly as an unreadable grant does.
 pub async fn deny_out_of_scope_opt(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    actor: &impl Principal,
     org_id: Option<Uuid>,
 ) -> Result<(), StatusCode> {
     match org_id {
@@ -143,7 +143,7 @@ pub async fn deny_out_of_scope_opt(
 ///   rather than whole.
 pub async fn list_scope(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    actor: &impl Principal,
 ) -> Result<Option<Vec<Uuid>>, StatusCode> {
     Ok(
         match caller_scope(db, actor, "narrowing a staff listing").await? {
@@ -162,7 +162,7 @@ pub async fn list_scope(
 /// bounded grant, exactly as the `_opt` fence says.
 pub async fn deny_out_of_scope_for_workspace(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    actor: &impl Principal,
     workspace_id: Uuid,
 ) -> Result<(), StatusCode> {
     use sea_orm::EntityTrait;
@@ -185,7 +185,7 @@ pub async fn deny_out_of_scope_for_workspace(
 /// "an org-less row", it is an action whose reach is the whole deployment.
 pub async fn deny_out_of_scope_platform(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    actor: &impl Principal,
 ) -> Result<(), StatusCode> {
     deny_out_of_scope_opt(db, actor, None).await
 }

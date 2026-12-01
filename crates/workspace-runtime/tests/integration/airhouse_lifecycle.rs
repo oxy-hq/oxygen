@@ -210,7 +210,7 @@ fn auth_inject_layer(
     move |mut req: Request<Body>, next: Next| {
         let user = user.clone();
         Box::pin(async move {
-            req.extensions_mut().insert(user);
+            oxy_auth::attach_user(req.extensions_mut(), user, None);
             next.run(req).await
         })
     }

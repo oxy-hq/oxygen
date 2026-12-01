@@ -62,7 +62,7 @@ fn authenticated_parts() -> axum::http::request::Parts {
     let user = user();
     let mut request = Request::builder().body(Body::empty()).unwrap();
     request.extensions_mut().insert(owner_context(user.id));
-    request.extensions_mut().insert(user);
+    oxy_auth::attach_user(request.extensions_mut(), user, None);
     request.into_parts().0
 }
 
@@ -118,7 +118,7 @@ async fn acting_cannot_be_ruled_out_without_the_database_so_the_admin_surface_re
         .uri("/admin/thing")
         .body(Body::empty())
         .unwrap();
-    request.extensions_mut().insert(user());
+    oxy_auth::attach_user(request.extensions_mut(), user(), None);
     let response = app.oneshot(request).await.unwrap();
     assert_eq!(
         response.status(),

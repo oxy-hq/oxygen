@@ -19,7 +19,7 @@
 use crate::PlatformDatabase;
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_authz::{Principal, RequestPrincipal};
 
 pub use crate::assume_authority::{ActingAs, may_act_as};
 pub use crate::assume_liveness::{is_session_live, live_assumed_org_ids, live_sessions_for};
@@ -49,10 +49,16 @@ pub use crate::assume_liveness::{is_session_live, live_assumed_org_ids, live_ses
 /// way here is an outage, never a missing wire.
 pub async fn block_admin_while_acting(
     State(platform): State<PlatformDatabase>,
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> Result<axum::response::Response, StatusCode> {
+    // The principal authentication attached beside the user; none is
+    // unauthenticated (401, as the user extractor answered).
+    let actor = request
+        .extensions()
+        .get::<RequestPrincipal>()
+        .cloned()
+        .ok_or(StatusCode::UNAUTHORIZED)?;
     let db = match crate::platform_db::connect(&*platform).await {
         Ok(db) => db,
         Err(e) => {

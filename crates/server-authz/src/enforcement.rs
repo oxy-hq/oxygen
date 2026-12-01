@@ -200,7 +200,7 @@ mod tests {
             credential: None,
         };
         let mut request = Extensions::new();
-        request.insert(user.clone());
+        oxy_auth::attach_user(&mut request, user.clone(), None);
         let callers = [
             Caller::of(&user, None),
             Caller::from_user(&user),

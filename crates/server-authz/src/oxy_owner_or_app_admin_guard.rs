@@ -10,7 +10,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::RequestPrincipal;
 
 use crate::PlatformDatabase;
 use crate::oxy_app_admin_guard::is_oxy_app_admin;
@@ -24,7 +24,7 @@ pub async fn oxy_owner_or_app_admin_guard_middleware(
 ) -> Result<Response, StatusCode> {
     let user = request
         .extensions()
-        .get::<AuthenticatedUser>()
+        .get::<RequestPrincipal>()
         .cloned()
         .ok_or(StatusCode::UNAUTHORIZED)?;
     // Owner is a synchronous env-var check; app-admin hits the DB. Order the check so

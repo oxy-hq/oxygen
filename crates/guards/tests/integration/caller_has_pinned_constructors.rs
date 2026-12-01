@@ -62,14 +62,32 @@ const DOORS: &[Door] = &[
         needle: "CallerParts",
         what: "names the parts a caller is built from",
         allowed: &[
+            // `RequestActor` reads as its user to authorization: its
+            // `Principal::caller_parts` is the projection of that user (S5).
+            "../app-core/src/audit/actor.rs",
             // The projection that fills them in.
             "../auth/src/caller_parts.rs",
             // Their definition and its re-export.
             "../authz/src/caller_parts.rs",
             "../authz/src/lib.rs",
+            // The kernel `Principal` trait, whose `caller_parts` returns them,
+            // and `RequestPrincipal`, which holds the projection
+            // authentication attached (domain S5).
+            "../authz/src/principal/request_principal.rs",
             // `from_parts` and `without_credential`, and the C2 re-export.
             "../contracts-authz/src/caller.rs",
             "../contracts-authz/src/lib.rs",
+        ],
+    },
+    Door {
+        needle: "RequestPrincipal::new(",
+        what: "builds the request principal authorization reads",
+        allowed: &[
+            // `oxy_auth::request_principal`, which `attach_user` calls at every
+            // point a request's user is attached (domain S5).
+            "../auth/src/caller_parts.rs",
+            // Its definition's own tests.
+            "../authz/src/principal/request_principal.rs",
         ],
     },
     Door {

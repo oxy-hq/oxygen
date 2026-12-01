@@ -26,8 +26,7 @@ use std::ops::Deref;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::{Extensions, StatusCode};
-use oxy_auth::token::CredentialContext;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::{Principal, RequestPrincipal};
 use uuid::Uuid;
 
 /// The principal behind a request, as its credential presents them.
@@ -37,7 +36,7 @@ use uuid::Uuid;
 /// [`contracts_authz::Caller`]'s, reached through `Deref`, so a domain that
 /// enforces through the port reads the same answers from the same code. This
 /// wrapper keeps what needs axum or the request: building it from the
-/// authenticated request (over [`oxy_auth::caller_parts`]), the extractor, and the
+/// authenticated request (over the [`Principal`] projection), the extractor, and the
 /// caller shared in the request's extensions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller(contracts_authz::Caller);
@@ -73,23 +72,25 @@ impl Caller {
     /// site has it in hand; otherwise the one the user carries is used — they
     /// are the same value, set together by the auth entry points.
     ///
-    /// **The projection is authentication's** ([`oxy_auth::caller_parts`]);
+    /// **The projection is authentication's** (`oxy_auth::caller_parts`, behind
+    /// [`Principal::caller_parts`]);
     /// this is that projection made into the port's plain
     /// [`contracts_authz::Caller`], carrying this crate's enforcer
     /// ([`crate::ServerAuthz`]), and wrapped. Every constructor here comes
     /// through `of` or `without_credential`, so every caller this crate builds
     /// carries the one implementation.
-    pub fn of(user: &AuthenticatedUser, credential: Option<&CredentialContext>) -> Self {
+    pub fn of<P: Principal>(user: &P, credential: Option<&P::Credential>) -> Self {
         Self(contracts_authz::Caller::from_parts(
-            oxy_auth::caller_parts(user, credential),
+            user.caller_parts(credential),
             crate::enforcer(),
         ))
     }
 
     /// The caller a request's user is: the user, with the key or token they
     /// authenticated with. For code that holds the request's
-    /// `AuthenticatedUser` and nothing else.
-    pub fn from_user(user: &AuthenticatedUser) -> Self {
+    /// `AuthenticatedUser` (or the request's [`RequestPrincipal`]) and nothing
+    /// else.
+    pub fn from_user<P: Principal>(user: &P) -> Self {
         Self::of(user, None)
     }
 
@@ -101,8 +102,11 @@ impl Caller {
         if let Some(shared) = extensions.get::<Self>() {
             return Some(shared.clone());
         }
-        let user = extensions.get::<AuthenticatedUser>()?;
-        Some(Self::of(user, extensions.get::<CredentialContext>()))
+        // The principal authentication attached beside the user, projected
+        // from the same user and credential marker (`oxy_auth::attach_user`).
+        // No principal reads as no user: unauthenticated.
+        let principal = extensions.get::<RequestPrincipal>()?;
+        Some(Self::from_user(principal))
     }
 
     /// The caller of the request `extensions` belong to, for a guard that
@@ -110,7 +114,7 @@ impl Caller {
     /// there is one, otherwise [`Self::from_user`], as it always was. Only a
     /// sandbox agent token's caller is ever left there, so for every other
     /// credential this is `from_user` and nothing else.
-    pub fn of_request(extensions: &Extensions, user: &AuthenticatedUser) -> Self {
+    pub fn of_request<P: Principal>(extensions: &Extensions, user: &P) -> Self {
         match extensions.get::<Self>() {
             Some(shared) => shared.clone(),
             None => Self::from_user(user),

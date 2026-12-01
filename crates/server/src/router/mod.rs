@@ -620,7 +620,7 @@ mod router_split_tests {
                 .uri("/admin/seam-nest/probe")
                 .body(Body::empty())
                 .unwrap();
-            req.extensions_mut().insert(user.clone());
+            oxy_auth::attach_user(req.extensions_mut(), user.clone(), None);
             let resp = router.clone().oneshot(req).await.expect("oneshot");
             assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{method}");
         }

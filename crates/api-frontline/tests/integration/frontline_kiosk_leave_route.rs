@@ -80,7 +80,7 @@ pub(crate) fn admin_routes(ctx: OrgContext, admin: AuthenticatedUser) -> Router 
         let user = admin.clone();
         Box::pin(async move {
             req.extensions_mut().insert(ctx);
-            req.extensions_mut().insert(user);
+            oxy_auth::attach_user(req.extensions_mut(), user, None);
             next.run(req).await
         }) as futures::future::BoxFuture<'static, Response>
     };

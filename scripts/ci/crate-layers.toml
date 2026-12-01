@@ -219,14 +219,12 @@ allowed = [
   "oxy-custom-apps -> oxy-oltp",                # CA
   "oxy-custom-apps -> oxy-platform",            # CA
   "oxy-custom-apps -> oxy-telemetry",           # CA
-  "oxy-identity -> oxy-auth",                   # S5
   "oxy-preagg -> agentic-semantic",             # T0
   "oxy-previews -> agentic-runtime",            # R1-R4
   "oxy-previews -> airhouse",                   # D
   "oxy-project -> oxy-config",                  # S7
   "oxy-project -> oxy-platform",                # S7
   "oxy-server-authz -> contracts-authz",        # T0
-  "oxy-server-authz -> oxy-auth",               # S5
   "oxy-test-utils -> migration",                # T0
   "oxy-usage-report -> agentic-llm",            # R1-R4
   "oxy-workspace-health -> oxy-config",         # T0

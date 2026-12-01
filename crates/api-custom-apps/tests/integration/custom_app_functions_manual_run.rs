@@ -220,7 +220,9 @@ async fn get_admin_as(caller: &AuthenticatedUser, path: &str) -> (StatusCode, Va
     let request = Request::get(format!("/api{path}"))
         .body(Body::empty())
         .unwrap();
-    let router = guarded_admin().layer(axum::Extension(caller.clone()));
+    let router = guarded_admin()
+        .layer(axum::Extension(oxy_auth::request_principal(caller, None)))
+        .layer(axum::Extension(caller.clone()));
     answer(router.oneshot(request).await.expect("oneshot")).await
 }
 

@@ -39,7 +39,7 @@
 use chrono::{DateTime, FixedOffset};
 use entity::prelude::OrgMembers;
 use entity::{api_token_grants, api_tokens, org_members};
-use oxy_auth::token::credential::{legacy_key_id, row_is_legacy};
+use oxy_authz::{stored_legacy_key_id, stored_row_is_legacy};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -109,8 +109,11 @@ fn base_metadata(token: &api_tokens::Model, event_id: Uuid, reach: usize) -> Map
     m.insert("event_id".into(), json!(event_id));
     m.insert("source".into(), json!(token.source));
     m.insert("reach_orgs".into(), json!(reach));
-    if row_is_legacy(token) {
-        m.insert("api_key_id".into(), json!(legacy_key_id(token)));
+    if stored_row_is_legacy(&token.kind, token.legacy_api_key_id) {
+        m.insert(
+            "api_key_id".into(),
+            json!(stored_legacy_key_id(token.id, token.legacy_api_key_id)),
+        );
     }
     if reach > FANOUT_MAX_ORGS {
         m.insert("fanout_truncated".into(), json!(true));

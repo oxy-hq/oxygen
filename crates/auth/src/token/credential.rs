@@ -93,13 +93,13 @@ impl AccountLink {
 /// the legacy endpoint minted. All-access with both standings, always. The
 /// row's counterpart of [`CredentialContext::is_legacy`].
 pub fn row_is_legacy(row: &api_tokens::Model) -> bool {
-    row.kind == StoredKind::LegacyKey.as_str() || row.legacy_api_key_id.is_some()
+    oxy_authz::stored_row_is_legacy(&row.kind, row.legacy_api_key_id)
 }
 
 /// The `api_keys` id behind a legacy row. A legacy key's token id *is* its key
 /// id; a legacy-endpoint token names it.
 pub fn legacy_key_id(row: &api_tokens::Model) -> Uuid {
-    row.legacy_api_key_id.unwrap_or(row.id)
+    oxy_authz::stored_legacy_key_id(row.id, row.legacy_api_key_id)
 }
 
 /// The format a token of this stored kind is presented in: what

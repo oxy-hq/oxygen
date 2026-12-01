@@ -96,8 +96,7 @@ fn account_request(kind: StoredKind) -> Parts {
     let ext = req.extensions_mut();
     ext.insert(EffectiveWorkspaceRole(WorkspaceRole::Viewer));
     ext.insert(workspace(Some(ORG)));
-    ext.insert(user);
-    ext.insert(credential);
+    oxy_auth::attach_user(ext, user, Some(credential));
     ext.insert(facts);
     req.into_parts().0
 }

@@ -231,13 +231,21 @@ fn app(who: &Who) -> Router {
             workspace_middleware,
         ),
     );
-    let mut app = Router::new()
-        .nest("/{workspace_id}", workspace)
+    signed_in(Router::new().nest("/{workspace_id}", workspace), who).with_state(state)
+}
+
+/// `router` as authentication leaves `who`'s request: the principal
+/// authorization reads, the user, and the credential marker when there is one
+/// (what `oxy_auth::attach_user` inserts).
+fn signed_in<S: Clone + Send + Sync + 'static>(router: Router<S>, who: &Who) -> Router<S> {
+    let principal = oxy_auth::request_principal(&who.user, who.credential.as_ref());
+    let mut router = router
+        .layer(Extension(principal))
         .layer(Extension(who.user.clone()));
     if let Some(credential) = &who.credential {
-        app = app.layer(Extension(credential.clone()));
+        router = router.layer(Extension(credential.clone()));
     }
-    app.with_state(state)
+    router
 }
 
 async fn send(who: &Who, request: Request<Body>) -> (StatusCode, Value) {

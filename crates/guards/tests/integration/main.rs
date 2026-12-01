@@ -39,6 +39,7 @@ mod shared_db_registry;
 mod sink_filters_keep_the_sentry_report_out;
 mod surface_contract;
 mod undeclared_mounts_stay_diskless;
+mod users_attach_with_their_principal;
 mod workspace_path_backdoor;
 mod workspace_path_escape_hatch;
 mod workspace_path_needs_is_dir;

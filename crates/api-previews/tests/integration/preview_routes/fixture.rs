@@ -268,6 +268,7 @@ pub(crate) fn api(user: AuthenticatedUser) -> Router {
         ));
     Router::new()
         .nest("/{workspace_id}/previews", previews)
+        .layer(Extension(oxy_auth::request_principal(&user, None)))
         .layer(Extension(user))
         // The platform database port the role guards read the caller's facts
         // through, as `AppState::platform_db` carries it.

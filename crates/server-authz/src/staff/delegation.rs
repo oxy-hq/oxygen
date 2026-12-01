@@ -20,7 +20,7 @@
 //! (`may_delegate`), map the answer to a response ([`refuse`]).
 
 use axum::http::StatusCode;
-use oxy_auth::types::AuthenticatedUser;
+use oxy_authz::Principal;
 use oxy_authz::{DelegationDenial, PrincipalFacts};
 use sea_orm::DatabaseConnection;
 
@@ -40,7 +40,7 @@ use crate::globals;
 /// either. It is a refusal that says so.
 pub async fn actor_facts(
     db: &DatabaseConnection,
-    actor: &AuthenticatedUser,
+    actor: &impl Principal,
 ) -> Result<PrincipalFacts, StatusCode> {
     let platform = globals::platform_grant_checked(db, &crate::Caller::from_user(actor))
         .await
@@ -53,7 +53,7 @@ pub async fn actor_facts(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     Ok(PrincipalFacts {
-        user_id: actor.id,
+        user_id: actor.user_id(),
         platform,
         is_global_owner: globals::is_global_owner(&crate::Caller::from_user(actor)),
         ..Default::default()

@@ -185,7 +185,7 @@ pub async fn auth_middleware<T: Authenticator>(
             );
             return Err(StatusCode::FORBIDDEN);
         }
-        request.extensions_mut().insert(user);
+        crate::attach_user(request.extensions_mut(), user, None);
         return Ok(next.run(request).await);
     }
 
@@ -252,12 +252,11 @@ pub async fn auth_middleware<T: Authenticator>(
     // never instead of it — the credential marker when a key or token was used.
     // The user carries the same credential, so code that holds only the user
     // still authorizes as the token allows.
-    request
-        .extensions_mut()
-        .insert(user.with_credential(credential.clone()));
-    if let Some(credential) = &credential {
-        request.extensions_mut().insert(credential.clone());
-    }
+    crate::attach_user(
+        request.extensions_mut(),
+        user.with_credential(credential.clone()),
+        credential.clone(),
+    );
 
     Ok(run_stamped(request, next, credential.as_ref()).await)
 }
@@ -317,7 +316,7 @@ async fn authenticate_app_publish_token(
             app_id: resolved.app_id,
             machine_identity: resolved.machine_identity,
         });
-    request.extensions_mut().insert(resolved.user);
+    crate::attach_user(request.extensions_mut(), resolved.user, None);
     Ok(next.run(request).await)
 }
 
@@ -370,12 +369,11 @@ pub async fn api_key_only_middleware(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    request
-        .extensions_mut()
-        .insert(user.with_credential(credential.clone()));
-    if let Some(credential) = &credential {
-        request.extensions_mut().insert(credential.clone());
-    }
+    crate::attach_user(
+        request.extensions_mut(),
+        user.with_credential(credential.clone()),
+        credential.clone(),
+    );
     Ok(run_stamped(request, next, credential.as_ref()).await)
 }
 
@@ -405,7 +403,7 @@ pub async fn internal_auth_middleware(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
-    request.extensions_mut().insert(user);
+    crate::attach_user(request.extensions_mut(), user, None);
     Ok(next.run(request).await)
 }
 

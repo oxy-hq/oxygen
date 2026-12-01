@@ -11,6 +11,9 @@
 
 use uuid::Uuid;
 
+mod request_principal;
+pub use request_principal::{Principal, RequestPrincipal};
+
 // Simple identity structure for email-based identity linking
 #[derive(Debug, Clone)]
 pub struct Identity {
@@ -105,6 +108,22 @@ impl StoredKind {
     }
 }
 
+/// Whether a stored token row mirrors an `api_keys` row: a legacy key, or a
+/// token the legacy endpoint minted. Over the row's two plain fields
+/// (`api_tokens.kind`, `api_tokens.legacy_api_key_id`), so a domain that
+/// holds the row decides it without `oxy-auth`; `oxy_auth`'s
+/// `credential::row_is_legacy` is this over the row.
+pub fn stored_row_is_legacy(kind: &str, legacy_api_key_id: Option<Uuid>) -> bool {
+    kind == StoredKind::LegacyKey.as_str() || legacy_api_key_id.is_some()
+}
+
+/// The `api_keys` id behind a legacy row. A legacy key's token id *is* its key
+/// id; a legacy-endpoint token names it. `oxy_auth`'s
+/// `credential::legacy_key_id` is this over the row.
+pub fn stored_legacy_key_id(token_id: Uuid, legacy_api_key_id: Option<Uuid>) -> Uuid {
+    legacy_api_key_id.unwrap_or(token_id)
+}
+
 /// One live `app_publish` grant: the token may publish this app, and on the
 /// custom-apps surface reaches nothing but it (design §3.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,4 +143,27 @@ pub struct AppSandboxGrant {
     /// too: the token may also publish a draft to, and exercise, the app's
     /// **staging** environment. `false` for a token minted without `staging`.
     pub staging: bool,
+}
+
+#[cfg(test)]
+mod legacy_row_tests {
+    use super::*;
+
+    fn id(n: u128) -> Uuid {
+        Uuid::from_u128(n)
+    }
+
+    #[test]
+    fn a_row_is_legacy_by_its_kind_or_by_naming_a_key() {
+        assert!(stored_row_is_legacy("legacy_key", None));
+        assert!(stored_row_is_legacy("personal", Some(id(7))));
+        assert!(!stored_row_is_legacy("personal", None));
+        assert!(!stored_row_is_legacy("service_account", None));
+    }
+
+    #[test]
+    fn the_key_id_is_the_named_key_else_the_token_itself() {
+        assert_eq!(stored_legacy_key_id(id(1), None), id(1));
+        assert_eq!(stored_legacy_key_id(id(1), Some(id(44))), id(44));
+    }
 }

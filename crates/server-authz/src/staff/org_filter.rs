@@ -29,7 +29,7 @@ use crate::{Caller, globals};
 /// stated here once rather than re-decided at each call site.
 pub async fn scope_org_filter_checked(
     db: &sea_orm::DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &impl oxy_authz::Principal,
 ) -> Result<Option<Vec<Uuid>>, sea_orm::DbErr> {
     use oxy_authz::Scope;
     // A Global Owner is unbounded by definition and holds no grant row — short-circuit
@@ -57,7 +57,7 @@ pub async fn scope_org_filter_checked(
 /// an empty list.
 pub async fn scope_org_filter(
     db: &sea_orm::DatabaseConnection,
-    user: &oxy_auth::types::AuthenticatedUser,
+    user: &impl oxy_authz::Principal,
 ) -> Option<Vec<Uuid>> {
     scope_org_filter_checked(db, user).await.unwrap_or_else(|e| {
         tracing::warn!(

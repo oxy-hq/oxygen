@@ -85,6 +85,7 @@ fn replica(db: &DatabaseConnection, workspace_id: Uuid) -> (Router, Arc<AgenticS
             ),
         )
         .layer(Extension(platform))
+        .layer(Extension(oxy_auth::request_principal(&user, None)))
         .layer(Extension(user));
     (router, state)
 }

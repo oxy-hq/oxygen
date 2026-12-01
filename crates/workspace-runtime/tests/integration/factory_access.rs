@@ -199,11 +199,20 @@ fn app(user: &AuthenticatedUser, prefix: &str) -> Router {
         .route("/status", get(stub))
         .route("/onboarding-readiness", get(stub))
         .route("/onboarding/github-setup", get(stub));
-    Router::new()
-        .nest(
+    signed_in(
+        Router::new().nest(
             prefix,
             Router::new().nest("/{workspace_id}", behind_middleware(inner)),
-        )
+        ),
+        user,
+    )
+}
+
+/// `router` as authentication leaves `user`'s session request: the principal
+/// authorization reads beside the user (what `oxy_auth::attach_user` inserts).
+fn signed_in(router: Router, user: &AuthenticatedUser) -> Router {
+    router
+        .layer(Extension(oxy_auth::request_principal(user, None)))
         .layer(Extension(user.clone()))
 }
 
