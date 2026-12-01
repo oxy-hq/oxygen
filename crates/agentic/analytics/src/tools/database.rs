@@ -44,10 +44,10 @@ fn resolve_connector<'a>(
 
 /// Ensure the schema for `connector_name` is cached, then return it.
 ///
-/// Lazily-reading connectors (Airhouse, ClickHouse, Postgres) only populate
-/// their schema in `prepare_schema`; without that await `introspect_schema`
-/// errors (Airhouse, ClickHouse) or answers "no tables" (Postgres). The trait default is a no-op, so eager
-/// connectors pay nothing.
+/// Warehouse connectors read their schema only in `prepare_schema`; without
+/// that await `introspect_schema` errors ("schema not prepared"). A failed
+/// read is an error here too, never "no tables". The trait default is a
+/// no-op, so connectors that need no read pay nothing.
 async fn cached_schema(
     connector_name: &str,
     connector: &dyn DatabaseConnector,

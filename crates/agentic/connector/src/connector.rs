@@ -1306,11 +1306,11 @@ pub trait DatabaseConnector: Send + Sync {
             .await
     }
 
-    /// Prepare for schema introspection.
-    ///
-    /// ClickHouse and Airhouse read their schema here (Postgres connects here,
-    /// reading it on any first connect); call it before `introspect_schema`,
-    /// and forward it from a wrapper. The default is a no-op.
+    /// Read the schema [`Self::introspect_schema`] returns. Warehouse
+    /// connectors read it here and nowhere else, once (`lazy_schema`), so a
+    /// plain query never pays for it; before a successful read
+    /// `introspect_schema` is an error. Call it first, forward it from a
+    /// wrapper. The default is a no-op.
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
         Ok(())
     }

@@ -185,14 +185,7 @@ impl PostgresConnector {
     /// Connects if needed and begins a checked read-only transaction.
     async fn begin_read_only(&self) -> Result<ReadOnlyTxn<'_>, ConnectorError> {
         let mut guard = self.client.lock().await;
-        ensure_client_connected(
-            &self.config,
-            self.verify_tls,
-            &mut guard,
-            &self.cached_schema,
-            &self.schema_error,
-        )
-        .await?;
+        ensure_client_connected(&self.config, self.verify_tls, &mut guard).await?;
         let mut txn = ReadOnlyTxn {
             guard,
             settled: false,

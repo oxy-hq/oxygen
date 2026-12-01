@@ -447,16 +447,76 @@ async fn setup_introspect_tables(c: &MysqlConnector) {
     }
 }
 
-/// Returns a fresh connector whose schema was fetched after the test tables exist.
+/// Returns a fresh connector whose schema was read (`prepare_schema`, where
+/// the read happens) after the test tables exist.
 async fn connector_with_test_schema() -> Option<MysqlConnector> {
     let dsn = test_dsn().await?;
     let setup = MysqlConnector::new(&dsn.host, dsn.port, &dsn.user, &dsn.password, &dsn.database)
         .await
         .ok()?;
     setup_introspect_tables(&setup).await;
-    MysqlConnector::new(&dsn.host, dsn.port, &dsn.user, &dsn.password, &dsn.database)
+    let c = MysqlConnector::new(&dsn.host, dsn.port, &dsn.user, &dsn.password, &dsn.database)
         .await
-        .ok()
+        .ok()?;
+    c.prepare_schema().await.expect("the schema reads");
+    Some(c)
+}
+
+/// `new` and a plain query read no schema: before `prepare_schema` the schema
+/// is an error, never an empty one an agent would read as "no tables".
+#[tokio::test]
+async fn introspect_before_prepare_is_an_error_even_after_a_query() {
+    let Some(c) = skip_without_docker().await else {
+        eprintln!("skipping: Docker not available");
+        return;
+    };
+    c.execute_query_full("SELECT 1")
+        .await
+        .expect("a plain query needs no schema");
+    let err = c
+        .introspect_schema()
+        .expect_err("nothing read yet is an error, not an empty schema");
+    assert!(err.to_string().contains("schema not prepared"), "{err}");
+}
+
+/// The first `prepare_schema` reads the schema; a second does not read again,
+/// so a table created in between is not listed.
+#[tokio::test]
+async fn the_schema_is_read_once() {
+    let Some(c) = skip_without_docker().await else {
+        eprintln!("skipping: Docker not available");
+        return;
+    };
+    let later = format!(
+        "oxy_test_later_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("the clock is past 1970")
+            .as_nanos()
+    );
+    c.prepare_schema().await.expect("the schema reads");
+    // DDL through `execute_query_full`, as `setup_introspect_tables` does; the
+    // control below proves the table exists.
+    let _ = c
+        .execute_query_full(&format!("CREATE TABLE {later} (id INT)"))
+        .await;
+    c.prepare_schema().await.expect("already read");
+    let info = c.introspect_schema().expect("prepared");
+    assert!(
+        !info.tables.iter().any(|t| t.name == later),
+        "a second prepare read the schema again"
+    );
+
+    // Control: a fresh connector's first read does list it.
+    let fresh = skip_without_docker().await.expect("connected above");
+    fresh.prepare_schema().await.expect("the schema reads");
+    let listed = fresh.introspect_schema().expect("prepared");
+    assert!(
+        listed.tables.iter().any(|t| t.name == later),
+        "{later} was not created, so the check above proved nothing"
+    );
+    let _ = c.execute_query_full(&format!("DROP TABLE {later}")).await;
 }
 
 #[tokio::test]

@@ -32,6 +32,19 @@ pub mod transaction;
 #[cfg(feature = "duckdb")]
 pub mod duckdb;
 
+/// A connector's schema read on first `prepare_schema` and kept, never an
+/// empty schema in place of a failed read. Shared by every backend that reads
+/// its catalog lazily.
+#[cfg(any(
+    feature = "airhouse",
+    feature = "postgres",
+    feature = "mysql",
+    feature = "domo",
+    feature = "snowflake",
+    feature = "bigquery"
+))]
+mod lazy_schema;
+
 #[cfg(feature = "postgres")]
 pub mod postgres;
 

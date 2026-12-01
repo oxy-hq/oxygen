@@ -962,7 +962,7 @@ value = 608.0
 
 [[entry]]
 path = "crates/agentic/connector/src/domo.rs"
-qualified = "DomoConnector::execute_query::<anon@L468>"
+qualified = "DomoConnector::execute_query::<anon@L463>"
 metric = "cognitive"
 value = 19.0
 

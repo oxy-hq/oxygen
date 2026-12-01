@@ -14,64 +14,21 @@
 //! A failed read fails only the caller that wanted the schema, and is not
 //! remembered as the answer: the next `prepare_schema` tries again, so one
 //! transient failure does not poison a pooled connection for its whole life.
-//! [`LazySchema::get`] never answers an empty schema it did not read — an
-//! empty schema tells an agent the tables do not exist.
+//! `introspect_schema` never answers an empty schema it did not read — an
+//! empty schema tells an agent the tables do not exist. The memo itself is the
+//! shared `crate::lazy_schema::LazySchema` every warehouse connector uses;
+//! this module is Airhouse's read.
 //!
 //! [`DatabaseConnector::prepare_schema`]: crate::DatabaseConnector::prepare_schema
 
 use std::collections::HashMap;
-use std::sync::Mutex as StdMutex;
 
-use tokio::sync::{Mutex, OnceCell};
+use tokio::sync::Mutex;
 use tokio_postgres::{Client, SimpleQueryMessage};
 
 use super::{format_pg_error, quote_ident};
 use crate::join_keys::detect_join_keys;
 use crate::{ConnectorError, SchemaColumnInfo, SchemaInfo, SchemaTableInfo};
-
-/// What [`LazySchema::get`] answers before any `prepare_schema` has run.
-pub(super) const NOT_PREPARED: &str =
-    "schema not prepared: call prepare_schema() before introspect_schema()";
-
-/// One connection's schema, read at most once successfully.
-#[derive(Default)]
-pub(super) struct LazySchema {
-    /// Set by the first successful [`Self::prepare`]; never unset.
-    cell: OnceCell<SchemaInfo>,
-    /// The last failed read's message, so [`Self::get`] can say why there is
-    /// no schema. A fallback for an empty `cell`, never a veto over a full one.
-    last_error: StdMutex<Option<String>>,
-}
-
-impl LazySchema {
-    /// Read the schema over `client` unless it has been read already.
-    ///
-    /// Concurrent callers wait on one read rather than each running their own.
-    pub(super) async fn prepare(&self, client: &Mutex<Client>) -> Result<(), ConnectorError> {
-        match self.cell.get_or_try_init(|| fetch_schema(client)).await {
-            Ok(_) => Ok(()),
-            Err(e) => {
-                *self.last_error.lock().unwrap_or_else(|p| p.into_inner()) = Some(e.to_string());
-                Err(e)
-            }
-        }
-    }
-
-    /// The schema [`Self::prepare`] read, or the reason there is none.
-    pub(super) fn get(&self) -> Result<SchemaInfo, ConnectorError> {
-        if let Some(info) = self.cell.get() {
-            return Ok(info.clone());
-        }
-        let last = self
-            .last_error
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone();
-        Err(ConnectorError::ConnectionError(
-            last.unwrap_or_else(|| NOT_PREPARED.to_string()),
-        ))
-    }
-}
 
 /// Query `information_schema.columns` via the simple query protocol and build a
 /// [`SchemaInfo`]. Filters out internal DuckLake / pg_catalog tables, our own
@@ -80,7 +37,7 @@ impl LazySchema {
 ///
 /// Holds the connection's lock only for the query itself: the connection may
 /// be pooled, and the parse and join-key detection need no server.
-async fn fetch_schema(client: &Mutex<Client>) -> Result<SchemaInfo, ConnectorError> {
+pub(super) async fn fetch_schema(client: &Mutex<Client>) -> Result<SchemaInfo, ConnectorError> {
     let schema_sql = "\
         SELECT table_schema, table_name, column_name, data_type \
         FROM information_schema.columns \
@@ -150,44 +107,4 @@ async fn fetch_schema(client: &Mutex<Client>) -> Result<SchemaInfo, ConnectorErr
 
     let join_keys = detect_join_keys(&tables);
     Ok(SchemaInfo { tables, join_keys })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Nothing read yet must be an error, never "no tables": an agent told the
-    /// warehouse is empty stops looking.
-    #[test]
-    fn an_unprepared_schema_is_an_error_not_an_empty_schema() {
-        let err = LazySchema::default()
-            .get()
-            .expect_err("an unprepared schema must not answer");
-        assert!(err.to_string().contains(NOT_PREPARED), "got {err}");
-    }
-
-    /// The last failure explains an empty cell…
-    #[test]
-    fn a_failed_read_is_what_get_reports() {
-        let schema = LazySchema::default();
-        *schema.last_error.lock().unwrap() =
-            Some("airhouse schema introspection failed: permission denied".to_string());
-        let err = schema.get().expect_err("a failed read must not answer");
-        assert!(err.to_string().contains("permission denied"), "got {err}");
-    }
-
-    /// …but never outlives a read that succeeded after it.
-    #[test]
-    fn a_read_schema_wins_over_a_recorded_error() {
-        let schema = LazySchema::default();
-        *schema.last_error.lock().unwrap() = Some("transient".to_string());
-        schema.cell.set(SchemaInfo::default()).unwrap();
-        assert!(
-            schema
-                .get()
-                .expect("a read schema answers")
-                .tables
-                .is_empty()
-        );
-    }
 }

@@ -104,8 +104,8 @@ pub async fn get_database_schema(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
 
-    // Let lazy connectors (e.g. Postgres) open their connection and pre-fetch
-    // schema before the synchronous introspect_schema() call below.
+    // Warehouse connectors read their schema here, not when built, and
+    // answer the synchronous introspect_schema() call below from that read.
     connector.prepare_schema().await.map_err(|e| {
         tracing::error!("Schema preparation failed for {}: {}", database_name, e);
         StatusCode::INTERNAL_SERVER_ERROR

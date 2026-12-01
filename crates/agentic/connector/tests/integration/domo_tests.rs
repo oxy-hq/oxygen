@@ -193,3 +193,84 @@ async fn execute_query_full_empty_result() {
     let rows = collect_typed(stream).await;
     assert_eq!(rows.len(), 0);
 }
+
+// ── Schema: read on first use, never empty on failure ───────────────────────
+
+/// `GET /v1/datasets/{id}` — the dataset metadata the schema read uses —
+/// answering `status` with `body`, expected `times` times.
+async fn mount_metadata(server: &MockServer, status: u16, body: serde_json::Value, times: u64) {
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/datasets/{DATASET_ID}")))
+        .respond_with(ResponseTemplate::new(status).set_body_json(body))
+        .expect(times)
+        .mount(server)
+        .await;
+}
+
+/// Building the connector and running a query read no schema: the metadata
+/// endpoint is never called, and a query works with it broken.
+#[tokio::test]
+async fn a_plain_query_reads_no_schema() {
+    let server = wire_server(serde_json::json!({
+        "columns": ["id"], "metadata": [{"type": "LONG"}], "rows": [[1]],
+    }))
+    .await;
+    mount_metadata(&server, 500, serde_json::json!({"error": "boom"}), 0).await;
+
+    let c = build_connector(&server).await;
+    c.execute_query_full("SELECT id FROM t")
+        .await
+        .expect("a plain query needs no schema");
+    let err = c
+        .introspect_schema()
+        .expect_err("nothing read yet is an error, not an empty schema");
+    assert!(err.to_string().contains("schema not prepared"), "{err}");
+    // `expect(0)` is verified when `server` drops.
+}
+
+/// A failed read reaches the schema consumer as an error — never an empty
+/// schema, which would tell an agent the dataset does not exist — and is not
+/// kept: the next prepare reads again.
+#[tokio::test]
+async fn a_schema_consumer_gets_the_read_failure() {
+    let server = MockServer::start().await;
+    mount_metadata(&server, 500, serde_json::json!({"error": "boom"}), 2).await;
+
+    let c = build_connector(&server).await;
+    for attempt in 1..=2 {
+        let err = c
+            .prepare_schema()
+            .await
+            .expect_err("the metadata read fails");
+        assert!(err.to_string().contains("500"), "attempt {attempt}: {err}");
+        let got = c
+            .introspect_schema()
+            .expect_err("a failed read is an error, not an empty schema");
+        assert!(got.to_string().contains("500"), "attempt {attempt}: {got}");
+    }
+}
+
+/// The first prepare reads the dataset's columns; later prepares do not read
+/// again.
+#[tokio::test]
+async fn the_schema_is_read_once() {
+    let server = MockServer::start().await;
+    mount_metadata(
+        &server,
+        200,
+        serde_json::json!({
+            "name": "sales",
+            "schema": {"columns": [{"name": "id", "type": "LONG"}]},
+        }),
+        1,
+    )
+    .await;
+
+    let c = build_connector(&server).await;
+    c.prepare_schema().await.expect("reads");
+    c.prepare_schema().await.expect("already read");
+    let info = c.introspect_schema().expect("prepared");
+    assert_eq!(info.tables.len(), 1);
+    assert_eq!(info.tables[0].name, "sales");
+    assert_eq!(info.tables[0].columns[0].name, "id");
+}

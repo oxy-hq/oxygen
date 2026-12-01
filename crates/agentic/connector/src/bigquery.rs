@@ -12,8 +12,9 @@
 //! 5. For stats, run a second query per column with COUNT, MIN, MAX, AVG,
 //!    STDDEV_POP.
 //!
-//! Schema is introspected from `INFORMATION_SCHEMA.COLUMNS` and cached at
-//! construction time because `introspect_schema()` is synchronous.
+//! Schema is read from `INFORMATION_SCHEMA.COLUMNS` on the first
+//! `prepare_schema` and kept (`crate::lazy_schema`), because
+//! `introspect_schema()` is synchronous; `new` reads nothing.
 
 #![cfg(feature = "bigquery")]
 
@@ -43,9 +44,10 @@ use crate::join_keys::detect_join_keys;
 pub struct BigQueryConnector {
     client: Client,
     project_id: String,
-    cached_schema: SchemaInfo,
-    /// Set when schema pre-fetch fails so `introspect_schema` can surface the error.
-    schema_error: Option<String>,
+    /// The datasets whose `INFORMATION_SCHEMA.COLUMNS` the schema read lists.
+    datasets: Vec<String>,
+    /// Read on the first `prepare_schema`, not by `new`.
+    schema: crate::lazy_schema::LazySchema,
     /// In-pod memory backstop for `execute_query_full` (see [`ResultCap`]).
     result_cap: ResultCap,
 }
@@ -144,7 +146,7 @@ impl BigQueryConnector {
         let client = Client::from_service_account_key_file(key_path)
             .await
             .map_err(|e| ConnectorError::ConnectionError(e.to_string()))?;
-        Ok(Self::with_client(client, project_id, datasets).await)
+        Ok(Self::with_client(client, project_id, datasets))
     }
 
     /// [`BigQueryConnector::new`] from the service-account key JSON itself (a
@@ -163,26 +165,15 @@ impl BigQueryConnector {
         let client = Client::from_service_account_key(sa_key, false)
             .await
             .map_err(|e| ConnectorError::ConnectionError(e.to_string()))?;
-        Ok(Self::with_client(client, project_id, datasets).await)
+        Ok(Self::with_client(client, project_id, datasets))
     }
 
-    async fn with_client(client: Client, project_id: String, datasets: Vec<String>) -> Self {
-        let (cached_schema, schema_error) =
-            match fetch_schema(&client, &project_id, &datasets).await {
-                Ok(schema) => (schema, None),
-                Err(e) => {
-                    tracing::warn!(
-                        "bigquery: schema prefetch failed ({e}); schema browsing unavailable"
-                    );
-                    (SchemaInfo::default(), Some(e.to_string()))
-                }
-            };
-
+    fn with_client(client: Client, project_id: String, datasets: Vec<String>) -> Self {
         Self {
             client,
             project_id,
-            cached_schema,
-            schema_error,
+            datasets,
+            schema: crate::lazy_schema::LazySchema::default(),
             result_cap: ResultCap::default(),
         }
     }
@@ -488,13 +479,18 @@ impl DatabaseConnector for BigQueryConnector {
         self.typed_stream_for(sql, None).await
     }
 
+    /// Read the schema once per connector; a failure is not kept as the
+    /// answer, so the next call reads again.
+    async fn prepare_schema(&self) -> Result<(), ConnectorError> {
+        self.schema
+            .prepare(fetch_schema(&self.client, &self.project_id, &self.datasets))
+            .await
+    }
+
+    /// The schema `prepare_schema` read. Before one has succeeded this is an
+    /// error — the last read's, or "not prepared" — never an empty schema.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
-        if let Some(ref err) = self.schema_error {
-            return Err(ConnectorError::ConnectionError(format!(
-                "schema introspection failed: {err}"
-            )));
-        }
-        Ok(self.cached_schema.clone())
+        self.schema.get()
     }
 }
 
@@ -554,7 +550,10 @@ fn empty_col_stats(col: &str) -> ColumnStats {
 ///
 /// Each dataset is queried separately and table names are prefixed with
 /// `dataset.table_name` so tables from different datasets don't collide.
-/// Returns an empty schema (no error) when `datasets` is empty.
+/// Returns an empty schema (no error) when `datasets` is empty: none are
+/// configured, so there is nothing to list. A dataset that fails to read fails
+/// the whole read, naming it: listing the others alone would tell an agent
+/// its tables do not exist.
 async fn fetch_schema(
     client: &Client,
     project_id: &str,
@@ -620,8 +619,8 @@ async fn fetch_schema(
         }
     }
 
-    // Surface errors only if every dataset failed.
-    if map.is_empty() && !errors.is_empty() {
+    // Any failed dataset fails the read: its tables are not "absent".
+    if !errors.is_empty() {
         return Err(ConnectorError::ConnectionError(format!(
             "schema introspection failed: {}",
             errors.join("; ")

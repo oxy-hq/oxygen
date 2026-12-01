@@ -274,7 +274,8 @@ struct DatasetInfo {
 
 /// Fetch the dataset schema from `GET {base_url}/v1/datasets/{dataset_id}`.
 ///
-/// Failures are non-fatal — the caller falls back to an empty [`SchemaInfo`].
+/// Called by `prepare_schema`, never by `new`; a failure is an error for the
+/// schema consumer, never an empty [`SchemaInfo`].
 async fn fetch_schema(
     client: &reqwest::Client,
     base_url: &str,
@@ -336,7 +337,8 @@ pub struct DomoConnector {
     client: reqwest::Client,
     base_url: String,
     dataset_id: String,
-    cached_schema: SchemaInfo,
+    /// Read on the first `prepare_schema`, not by `new`.
+    schema: crate::lazy_schema::LazySchema,
 }
 
 impl DomoConnector {
@@ -361,18 +363,11 @@ impl DomoConnector {
             .build()
             .map_err(|e| ConnectorError::ConnectionError(format!("http client build: {e}")))?;
 
-        let cached_schema = fetch_schema(&client, &base_url, &dataset_id)
-            .await
-            .unwrap_or_else(|e| {
-                tracing::warn!("domo: schema prefetch failed ({e}); schema browsing unavailable");
-                SchemaInfo::default()
-            });
-
         Ok(Self {
             client,
             base_url,
             dataset_id,
-            cached_schema,
+            schema: crate::lazy_schema::LazySchema::default(),
         })
     }
 
@@ -609,8 +604,18 @@ impl DatabaseConnector for DomoConnector {
         Ok(TypedRowStream::from_rows(columns, typed_rows))
     }
 
+    /// Read the schema once per connector; a failure is not kept as the
+    /// answer, so the next call reads again.
+    async fn prepare_schema(&self) -> Result<(), ConnectorError> {
+        self.schema
+            .prepare(fetch_schema(&self.client, &self.base_url, &self.dataset_id))
+            .await
+    }
+
+    /// The schema `prepare_schema` read. Before one has succeeded this is an
+    /// error — the last read's, or "not prepared" — never an empty schema.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
-        Ok(self.cached_schema.clone())
+        self.schema.get()
     }
 }
 

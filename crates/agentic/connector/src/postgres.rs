@@ -78,10 +78,9 @@ pub struct PostgresConnector {
     verify_tls: bool,
     /// `None` until the first query; `Some` after a successful connection.
     client: tokio::sync::Mutex<Option<Client>>,
-    /// Populated after the first successful connection; empty until then.
-    cached_schema: std::sync::RwLock<SchemaInfo>,
-    /// Set when schema pre-fetch fails so `introspect_schema` can surface the error.
-    schema_error: std::sync::RwLock<Option<String>>,
+    /// Read on the first [`prepare_schema`](DatabaseConnector::prepare_schema),
+    /// not on connect: a plain query never needs it (`crate::lazy_schema`).
+    schema: crate::lazy_schema::LazySchema,
     /// In-pod memory backstop for `execute_query_full` (see [`ResultCap`]).
     result_cap: ResultCap,
     /// How the server reads a `'…'` literal. Postgres's own rule unless the
@@ -191,8 +190,8 @@ impl PostgresConnector {
     /// Build a connector that will connect lazily on the first query.
     ///
     /// Never fails — connection errors surface when a query is first executed.
-    /// Schema is populated on the first successful connection and cached for
-    /// subsequent `introspect_schema` calls.
+    /// The schema is read on the first `prepare_schema`, not on connect, and
+    /// kept for subsequent `introspect_schema` calls.
     pub fn new(host: &str, port: u16, user: &str, password: &str, database: &str) -> Self {
         Self::with_sslmode(host, port, user, password, database, None)
     }
@@ -236,8 +235,7 @@ impl PostgresConnector {
             config,
             verify_tls,
             client: tokio::sync::Mutex::new(None),
-            cached_schema: std::sync::RwLock::new(SchemaInfo::default()),
-            schema_error: std::sync::RwLock::new(None),
+            schema: crate::lazy_schema::LazySchema::default(),
             result_cap: ResultCap::default(),
             string_literal: StringLiteral::Standard,
             read_only_timeouts: read_only::Timeouts::default(),
@@ -278,8 +276,7 @@ impl PostgresConnector {
             config,
             verify_tls,
             client: tokio::sync::Mutex::new(None),
-            cached_schema: std::sync::RwLock::new(SchemaInfo::default()),
-            schema_error: std::sync::RwLock::new(None),
+            schema: crate::lazy_schema::LazySchema::default(),
             result_cap: ResultCap::default(),
             string_literal: StringLiteral::Standard,
             read_only_timeouts: read_only::Timeouts::default(),
@@ -437,16 +434,13 @@ pub(crate) fn tls_connector(verify: bool) -> tokio_postgres_rustls::MakeRustlsCo
 
 /// Open a `tokio_postgres` connection if `opt_client` is still `None`.
 ///
-/// On success `*opt_client` is set to `Some(client)` and `schema_lock` is
-/// updated with the freshly-fetched schema.  Schema fetch failures are logged
-/// and recorded in `schema_error` so `introspect_schema` can surface them,
-/// but they do not prevent queries from running.
+/// On success `*opt_client` is set to `Some(client)`. Connecting reads no
+/// schema: that is `prepare_schema`'s job, so a plain query never pays for
+/// the catalog.
 async fn ensure_client_connected(
     config: &tokio_postgres::Config,
     verify_tls: bool,
     opt_client: &mut Option<Client>,
-    schema_lock: &std::sync::RwLock<SchemaInfo>,
-    schema_error: &std::sync::RwLock<Option<String>>,
 ) -> Result<(), ConnectorError> {
     if opt_client.is_some() {
         return Ok(());
@@ -464,19 +458,6 @@ async fn ensure_client_connected(
             tracing::error!("postgres connection driver error: {e}");
         }
     });
-    match fetch_schema(&client).await {
-        Ok(schema) => {
-            if let Ok(mut g) = schema_lock.write() {
-                *g = schema;
-            }
-        }
-        Err(e) => {
-            tracing::warn!("postgres: schema prefetch failed ({e}); schema browsing unavailable");
-            if let Ok(mut g) = schema_error.write() {
-                *g = Some(e.to_string());
-            }
-        }
-    }
     *opt_client = Some(client);
     Ok(())
 }
@@ -579,14 +560,7 @@ impl DatabaseConnector for PostgresConnector {
         // (Airhouse routes through this Postgres connector.)
         let script = plan_sql_script(sql);
         let mut guard = self.client.lock().await;
-        ensure_client_connected(
-            &self.config,
-            self.verify_tls,
-            &mut guard,
-            &self.cached_schema,
-            &self.schema_error,
-        )
-        .await?;
+        ensure_client_connected(&self.config, self.verify_tls, &mut guard).await?;
         let client = guard.as_ref().unwrap();
 
         for stmt in &script.prefix {
@@ -765,14 +739,7 @@ impl DatabaseConnector for PostgresConnector {
     async fn execute_query_full(&self, sql: &str) -> Result<TypedRowStream, ConnectorError> {
         let sql = normalize_sql(sql);
         let mut guard = self.client.lock().await;
-        ensure_client_connected(
-            &self.config,
-            self.verify_tls,
-            &mut guard,
-            &self.cached_schema,
-            &self.schema_error,
-        )
-        .await?;
+        ensure_client_connected(&self.config, self.verify_tls, &mut guard).await?;
         let client = guard.as_ref().unwrap();
         self.typed_on(client, sql).await
     }
@@ -803,14 +770,7 @@ impl DatabaseConnector for PostgresConnector {
             crate::connector::first_row_probe_sql(s, " AS _q")
         });
         let mut guard = self.client.lock().await;
-        ensure_client_connected(
-            &self.config,
-            self.verify_tls,
-            &mut guard,
-            &self.cached_schema,
-            &self.schema_error,
-        )
-        .await?;
+        ensure_client_connected(&self.config, self.verify_tls, &mut guard).await?;
         let client = guard.as_ref().unwrap();
         for stmt in &plan.side_effects {
             client
@@ -826,31 +786,23 @@ impl DatabaseConnector for PostgresConnector {
         }
     }
 
+    /// Connect if needed and read the schema, once per connector; a failure
+    /// is not kept as the answer, so the next call reads again.
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
-        let mut guard = self.client.lock().await;
-        ensure_client_connected(
-            &self.config,
-            self.verify_tls,
-            &mut guard,
-            &self.cached_schema,
-            &self.schema_error,
-        )
-        .await
+        self.schema
+            .prepare(async {
+                let mut guard = self.client.lock().await;
+                ensure_client_connected(&self.config, self.verify_tls, &mut guard).await?;
+                let client = guard.as_ref().expect("connected above");
+                fetch_schema(client).await
+            })
+            .await
     }
 
+    /// The schema `prepare_schema` read. Before one has succeeded this is an
+    /// error — the last read's, or "not prepared" — never an empty schema.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
-        if let Ok(err_guard) = self.schema_error.read()
-            && let Some(ref err) = *err_guard
-        {
-            return Err(ConnectorError::ConnectionError(format!(
-                "schema introspection failed: {err}"
-            )));
-        }
-        Ok(self
-            .cached_schema
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone())
+        self.schema.get()
     }
 }
 

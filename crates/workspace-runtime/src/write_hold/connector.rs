@@ -369,19 +369,25 @@ impl DatabaseConnector for HoldingConnector {
         self.inner.execute_statement_tagged(sql, tag).await
     }
 
-    /// A no-op, except on the DuckDB dialect: some connectors prepare by
-    /// opening sessions or creating scratch objects, and a preview has no
-    /// reason to let them. Airhouse (DuckDB dialect) reads its schema here and
-    /// nowhere else — one `information_schema` read, sent by the connector,
-    /// never caller SQL — so without it an agent's `list_tables` on a held
-    /// Airhouse would fail. Local DuckDB's prepare is the trait's no-op.
+    /// Forwarded on every dialect. A connector's prepare reads its own
+    /// catalog — SQL the connector writes, never the caller's — and Postgres,
+    /// ClickHouse, Airhouse, Snowflake, BigQuery, MySQL and Domo read their
+    /// schema here and nowhere else, so without it an agent's `list_tables`
+    /// on a held warehouse would fail. On Postgres the read follows the
+    /// read-only `SET` under the turn, like every statement forwarded here;
+    /// Redshift gets no `SET`, as everywhere.
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
-        if self.inner.dialect() == SqlDialect::DuckDb {
-            return self.inner.prepare_schema().await;
-        }
-        Ok(())
+        let _turn = if self.is_postgres() {
+            Some(self.read_only_session("").await?)
+        } else {
+            None
+        };
+        self.inner.prepare_schema().await
     }
 
+    /// The inner connector's schema. Before its `prepare_schema` has
+    /// succeeded that is an error, never an empty schema: "no tables" would
+    /// tell an agent the warehouse is empty.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
         self.inner.introspect_schema()
     }

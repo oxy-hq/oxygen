@@ -145,7 +145,7 @@ pub struct AirhouseConnector {
     client: Arc<tokio::sync::Mutex<Client>>,
     /// Read on the first [`prepare_schema`](DatabaseConnector::prepare_schema),
     /// not by [`new`](Self::new): a plain query never needs it ([`schema`]).
-    schema: schema::LazySchema,
+    schema: crate::lazy_schema::LazySchema,
     /// `false` once the pgwire connection driver task has ended (the
     /// connection was closed or errored — e.g. the Airhouse DP restarted).
     /// Lets a connector pool detect a dead connection on checkout without a
@@ -227,7 +227,7 @@ impl AirhouseConnector {
 
         Ok(Self {
             client: Arc::new(tokio::sync::Mutex::new(client)),
-            schema: schema::LazySchema::default(),
+            schema: crate::lazy_schema::LazySchema::default(),
             alive,
             shared_session: false,
             credential_expires_at: None,
@@ -710,7 +710,9 @@ impl DatabaseConnector for AirhouseConnector {
     /// Read the schema once per connection; a failure is not kept as the
     /// answer, so the next call tries again.
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
-        self.schema.prepare(&self.client).await
+        self.schema
+            .prepare(schema::fetch_schema(&self.client))
+            .await
     }
 
     /// The schema [`prepare_schema`](DatabaseConnector::prepare_schema) read.

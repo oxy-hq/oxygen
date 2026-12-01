@@ -8,8 +8,9 @@
 //! (`QueryResult::Json`).  Arrow batches are decoded using the
 //! `arrow_to_cell` helper which handles all common Arrow types.
 //!
-//! Schema is introspected from `INFORMATION_SCHEMA.COLUMNS` and cached at
-//! construction time because `introspect_schema()` is synchronous.
+//! Schema is read from `INFORMATION_SCHEMA.COLUMNS` on the first
+//! `prepare_schema` and kept (`crate::lazy_schema`), because
+//! `introspect_schema()` is synchronous; `new` only authenticates.
 
 #![cfg(feature = "snowflake")]
 
@@ -46,13 +47,15 @@ pub struct SnowflakeConnector {
     warehouse: String,
     database: Option<String>,
     schema_str: Option<String>,
-    cached_schema: SchemaInfo,
+    /// Read on the first `prepare_schema`, not by `new`.
+    schema: crate::lazy_schema::LazySchema,
     /// In-pod memory backstop for the row-building loops (see [`ResultCap`]).
     result_cap: ResultCap,
 }
 
 impl SnowflakeConnector {
-    /// Create a new connector and pre-fetch the database schema.
+    /// Create a new connector and validate its credentials. The schema is read
+    /// on the first `prepare_schema`, not here.
     pub async fn new(
         account: String,
         username: String,
@@ -76,18 +79,6 @@ impl SnowflakeConnector {
             .await
             .map_err(|e| ConnectorError::ConnectionError(e.to_string()))?;
 
-        let cached_schema = fetch_schema(
-            &account,
-            &username,
-            &auth,
-            role.as_deref(),
-            &warehouse,
-            database.as_deref(),
-            schema_str.as_deref(),
-        )
-        .await
-        .unwrap_or_default();
-
         Ok(Self {
             account,
             username,
@@ -96,7 +87,7 @@ impl SnowflakeConnector {
             warehouse,
             database,
             schema_str,
-            cached_schema,
+            schema: crate::lazy_schema::LazySchema::default(),
             result_cap: ResultCap::default(),
         })
     }
@@ -343,7 +334,8 @@ impl DatabaseConnector for SnowflakeConnector {
                 .await
                 .map_err(|e| ConnectorError::query_failed(stats_sql.clone(), e.to_string()))?;
 
-            let mut slots: Vec<Option<StatRow>> = (0..col_count).map(|_| None).collect();
+            let mut slots: Vec<Option<StatRow>> = Vec::with_capacity(col_count);
+            slots.resize_with(col_count, Option::default);
             let mut total_from_stats: u64 = 0;
             for row in decode_stat_rows(stats_result) {
                 total_from_stats = row.total;
@@ -461,8 +453,26 @@ impl DatabaseConnector for SnowflakeConnector {
         Ok(typed_stream_from(sf_result, self.result_cap, usize::MAX))
     }
 
+    /// Read the schema once per connector; a failure is not kept as the
+    /// answer, so the next call reads again.
+    async fn prepare_schema(&self) -> Result<(), ConnectorError> {
+        self.schema
+            .prepare(fetch_schema(
+                &self.account,
+                &self.username,
+                &self.auth,
+                self.role.as_deref(),
+                &self.warehouse,
+                self.database.as_deref(),
+                self.schema_str.as_deref(),
+            ))
+            .await
+    }
+
+    /// The schema `prepare_schema` read. Before one has succeeded this is an
+    /// error — the last read's, or "not prepared" — never an empty schema.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
-        Ok(self.cached_schema.clone())
+        self.schema.get()
     }
 
     #[cfg(feature = "arrow")]

@@ -10,8 +10,8 @@
 //!    casts the rest (`DECIMAL`, `TIME`, `YEAR`, `BIT`, `ENUM`, `SET`,
 //!    `GEOMETRY`, …) to `CHAR`. Rows decode through `sqlx::Row::try_get::<T>`
 //!    with the right Rust type per column.
-//! 3. `introspect_schema`: `information_schema.columns`, cached at
-//!    construction time.
+//! 3. `prepare_schema`: `information_schema.columns`, read on first use and
+//!    kept (`crate::lazy_schema`); `introspect_schema` returns that read.
 //!
 //! Every query here goes through sqlx 0.9's `AssertSqlSafe`. That is an
 //! assertion, not a check — sqlx validates nothing. It is sound here because
@@ -262,13 +262,17 @@ fn decode_cell(row: &MySqlRow, idx: usize, col: &ColumnSpec) -> Result<TypedValu
 /// MySQL / MariaDB connector backed by `sqlx::MySqlPool`.
 pub struct MysqlConnector {
     pool: MySqlPool,
-    cached_schema: SchemaInfo,
+    /// Whose `information_schema.columns` the schema read lists.
+    database: String,
+    /// Read on the first `prepare_schema`, not by `new`.
+    schema: crate::lazy_schema::LazySchema,
     /// In-pod memory backstop for `execute_query_full` (see [`ResultCap`]).
     result_cap: ResultCap,
 }
 
 impl MysqlConnector {
-    /// Build a pool, probe the connection, and pre-fetch the database schema.
+    /// Build a pool and probe the connection. The schema is read on the first
+    /// `prepare_schema`, not here.
     pub async fn new(
         host: &str,
         port: u16,
@@ -291,11 +295,10 @@ impl MysqlConnector {
             .await
             .map_err(|e| ConnectorError::ConnectionError(e.to_string()))?;
 
-        let cached_schema = fetch_schema(&pool, database).await.unwrap_or_default();
-
         Ok(Self {
             pool,
-            cached_schema,
+            database: database.to_string(),
+            schema: crate::lazy_schema::LazySchema::default(),
             result_cap: ResultCap::default(),
         })
     }
@@ -713,8 +716,18 @@ impl DatabaseConnector for MysqlConnector {
         }
     }
 
+    /// Read the schema once per connector; a failure is not kept as the
+    /// answer, so the next call reads again.
+    async fn prepare_schema(&self) -> Result<(), ConnectorError> {
+        self.schema
+            .prepare(fetch_schema(&self.pool, &self.database))
+            .await
+    }
+
+    /// The schema `prepare_schema` read. Before one has succeeded this is an
+    /// error — the last read's, or "not prepared" — never an empty schema.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
-        Ok(self.cached_schema.clone())
+        self.schema.get()
     }
 }
 

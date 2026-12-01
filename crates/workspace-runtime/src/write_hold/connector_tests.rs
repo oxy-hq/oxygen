@@ -199,12 +199,82 @@ async fn a_refusal_carries_the_preview_code() {
     assert_eq!(details.sql, "DELETE FROM orders");
 }
 
+/// Every connector that reads its schema lazily reads it in `prepare_schema`
+/// and nowhere else, so a held one must forward it — and only it: nothing
+/// else reaches the inner connector.
 #[tokio::test]
-async fn prepare_schema_is_a_noop() {
+async fn prepare_schema_reaches_the_inner_connector_on_every_dialect() {
+    for dialect in [
+        SqlDialect::DuckDb,
+        SqlDialect::BigQuery,
+        SqlDialect::Snowflake,
+        SqlDialect::CLICKHOUSE,
+        SqlDialect::MYSQL,
+    ] {
+        let inner = Recorder::new(dialect);
+        let conn = HoldingConnector::new(inner.clone(), "warehouse");
+        conn.prepare_schema().await.expect("the recorder prepares");
+        assert_eq!(
+            inner.calls(),
+            vec!["prepare_schema".to_string()],
+            "{dialect:?}"
+        );
+    }
+}
+
+/// On Postgres the schema read follows the read-only `SET`, like every other
+/// statement the wrapper forwards.
+#[tokio::test]
+async fn prepare_schema_on_postgres_follows_the_read_only_session() {
     let inner = Recorder::new(SqlDialect::Postgres);
     let conn = HoldingConnector::new(inner.clone(), "warehouse");
-    conn.prepare_schema().await.expect("a no-op succeeds");
-    assert!(inner.calls().is_empty(), "{:?}", inner.calls());
+    conn.prepare_schema().await.expect("the recorder prepares");
+    assert_eq!(
+        inner.calls(),
+        vec![
+            format!("execute_statement {}", super::pg::READ_ONLY_SESSION),
+            "prepare_schema".to_string(),
+        ]
+    );
+}
+
+/// Redshift gets no `SET` (it may refuse one), but still its schema read.
+#[tokio::test]
+async fn prepare_schema_on_redshift_sends_no_session_set() {
+    let inner = Recorder::new(SqlDialect::Postgres);
+    let conn = HoldingConnector::new(inner.clone(), "warehouse")
+        .with_session(super::Session::ClassifierOnly);
+    conn.prepare_schema().await.expect("the recorder prepares");
+    assert_eq!(inner.calls(), vec!["prepare_schema".to_string()]);
+}
+
+/// The wrapper answers only what the inner connector read: a schema it never
+/// read is the inner connector's error, never an empty schema.
+#[tokio::test]
+async fn introspect_schema_passes_the_inner_error_through() {
+    struct Unprepared;
+    #[async_trait]
+    impl DatabaseConnector for Unprepared {
+        fn dialect(&self) -> SqlDialect {
+            SqlDialect::Postgres
+        }
+        async fn execute_query(&self, _: &str, _: u64) -> Result<ExecutionResult, ConnectorError> {
+            Err(recorded())
+        }
+        async fn execute_query_full(&self, _: &str) -> Result<TypedRowStream, ConnectorError> {
+            Err(recorded())
+        }
+        fn introspect_schema(&self) -> Result<agentic_connector::SchemaInfo, ConnectorError> {
+            Err(ConnectorError::ConnectionError(
+                "schema not prepared".into(),
+            ))
+        }
+    }
+    let conn = HoldingConnector::new(Arc::new(Unprepared), "warehouse");
+    let err = conn
+        .introspect_schema()
+        .expect_err("an unread schema is an error, not an empty schema");
+    assert!(err.to_string().contains("schema not prepared"), "{err}");
 }
 
 /// Airhouse (DuckDB dialect) reads its schema only in `prepare_schema`, so a
