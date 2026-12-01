@@ -21,7 +21,10 @@ arrow = ["dep:arrow"]
 # that overrides `begin_transaction` to add to its own feature list.
 transactions = ["dep:serde_json"]
 
-duckdb = ["dep:duckdb", "dep:slugify", "dep:oxy-duckdb-limits"]
+# `dep:chrono` + `dep:serde_json`: `rollup`, the pre-aggregation (rollup)
+# reads and Parquet write, which render DuckDB time values and answer JSON
+# (out of agentic-semantic in domain R6).
+duckdb = ["dep:duckdb", "dep:slugify", "dep:oxy-duckdb-limits", "dep:chrono", "dep:serde_json"]
 # `dep:chrono` — for decoding DATE / TIMESTAMP / TIMESTAMPTZ into owned
 # Rust types inside `execute_query_full`.
 # `dep:serde_json` — for decoding JSON / JSONB columns.

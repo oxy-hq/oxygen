@@ -215,7 +215,7 @@ async fn publish(
 }
 
 fn manifest_identities(cache_dir: &Path) -> Vec<(String, String)> {
-    agentic_semantic::preagg::load_local_manifest(cache_dir)
+    crate::local_cache::load_local_manifest(cache_dir)
         .expect("manifest parses")
         .rollups
         .iter()
@@ -477,8 +477,7 @@ async fn another_views_rollup_of_the_same_name_survives_the_reap() {
     let rebuilt = planned_entry("UPPER(status)");
     publish(&rebuilt, dir.path(), &cache).await;
 
-    let manifest =
-        agentic_semantic::preagg::load_local_manifest(dir.path()).expect("manifest parses");
+    let manifest = crate::local_cache::load_local_manifest(dir.path()).expect("manifest parses");
     let mut held: Vec<(String, String)> = manifest
         .rollups
         .iter()
@@ -709,8 +708,7 @@ async fn a_zero_row_rebuild_leaves_another_views_rollup_of_the_same_name_alone()
 
     retract_empty(&planned_entry("UPPER(status)"), dir.path(), &cache).await;
 
-    let manifest =
-        agentic_semantic::preagg::load_local_manifest(dir.path()).expect("manifest parses");
+    let manifest = crate::local_cache::load_local_manifest(dir.path()).expect("manifest parses");
     let held: Vec<&str> = manifest
         .rollups
         .iter()

@@ -196,7 +196,9 @@ const DATA_PLANE_MODULE_PREFIXES: [&str; 12] = [
     "oxy_workspace_runtime::sql_exec",
     // The connector those handlers and `ctx.warehouse` host calls execute through.
     "agentic_connector",
-    // Compiles semantic queries and reads pre-aggregations (`execute_preagg_sql`).
+    // Compiles semantic queries against the workspace's rollups. The rollup
+    // reads themselves are `agentic_connector::rollup` since domain R6, under
+    // the `agentic_connector` prefix above.
     "agentic_semantic",
     // Core's own connectors: duckdb, clickhouse, snowflake, connectorx/bigquery,
     // motherduck, domo.
@@ -1628,7 +1630,9 @@ mod tests {
             "oxy_api_world_model::customer_app::world_model",
             "agentic_connector",
             "agentic_connector::duckdb",
-            "agentic_semantic::preagg",
+            "agentic_semantic::compile",
+            // The rollup reads, at their path since domain R6.
+            "agentic_connector::rollup",
             "oxy::connector::snowflake",
             // The Dev Portal's SQL execution, at its path since W1b
             // (2026-11-22, down from `oxy_app::agentic_wiring::sql_exec`).

@@ -7,8 +7,7 @@ use duckdb::types::{TimeUnit, ValueRef};
 use serde_json::Value;
 
 use super::*;
-use crate::compile::PreaggSource;
-use crate::preagg::{execute_preagg_sql, execute_preagg_sql_typed};
+use crate::rollup::{RollupSource, execute_preagg_sql, execute_preagg_sql_typed};
 
 /// 2026-06-23 00:00:00 UTC — the first row of the live run that showed the bug.
 const JUNE_23_SECS: i64 = 1_782_172_800;
@@ -187,7 +186,7 @@ fn both_rollup_readers_render_time_columns_iso() {
            total_paid_signups \
          FROM read_parquet('{quoted}')"
     );
-    let source = PreaggSource::Local(path.clone());
+    let source = RollupSource::Local(&path);
     let want = [
         "2026-06-23",
         "2026-06-23",
@@ -198,12 +197,12 @@ fn both_rollup_readers_render_time_columns_iso() {
         "13:05:09",
     ];
 
-    let (_, rows, _) = execute_preagg_sql_typed(&sql, &source, 10).unwrap();
+    let (_, rows, _) = execute_preagg_sql_typed(&sql, source, 10).unwrap();
     let mut want_cells: Vec<CellValue> = want.iter().map(|s| text(s)).collect();
     want_cells.extend([CellValue::Null, CellValue::Number(125.0)]);
     assert_eq!(rows[0].0, want_cells);
 
-    let json = execute_preagg_sql(&sql, &source).unwrap();
+    let json = execute_preagg_sql(&sql, source).unwrap();
     let row = &json["rows"][0];
     for (col, want) in ["event_date__day", "s", "ms", "us", "ns", "d", "t"]
         .iter()

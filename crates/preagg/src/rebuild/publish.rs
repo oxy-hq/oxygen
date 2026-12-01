@@ -164,7 +164,7 @@ async fn run(p: Publish, lock: OwnedMutexGuard<()>) -> Result<Published, String>
         return Ok(Published::Retracted(retracted?));
     };
 
-    agentic_semantic::preagg::hot_swap_parquet(staged.staging.path(), &staged.final_path)
+    crate::local_cache::hot_swap_parquet(staged.staging.path(), &staged.final_path)
         .map_err(|e| e.to_string())?;
     // Renamed into place: it is the published Parquet now, not a leftover.
     staged.staging.disarm();

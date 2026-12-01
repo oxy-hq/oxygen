@@ -5,6 +5,11 @@
 //!   against an Omni topic.
 //! - [`LookerExploreQueries`], the `looker_query` step's one call: run an
 //!   inline query against a Looker explore.
+//! - [`RollupReads`], the `semantic_query` step's rollup tier: run the SQL a
+//!   compiled `CompiledQuery::Preaggregation` carries against its Parquet.
+//!   The engine is `agentic_connector::rollup` (out of
+//!   `agentic_semantic::preagg` in domain R6), infrastructure as the vendor
+//!   clients are, with its adapter in the same place.
 //!
 //! Both used to be direct calls to the vendor clients (`omni`, `oxy-looker`),
 //! infrastructure crates beside this domain (domain phase, wave D). The traits
@@ -31,6 +36,44 @@ pub struct StepPorts<'a> {
     pub omni: &'a dyn OmniTopicQueries,
     /// Runs a `looker_query` step's query.
     pub looker: &'a dyn LookerExploreQueries,
+    /// Reads a `semantic_query` step's rollup.
+    pub rollups: &'a dyn RollupReads,
+}
+
+// ── Rollups ─────────────────────────────────────────────────────────────────
+
+/// Reads a pre-aggregated rollup: the `semantic_query` step's answer when the
+/// compile resolved one (`CompiledQuery::Preaggregation`).
+///
+/// The answer is the rollup reader's JSON (`{ columns, rows, row_count,
+/// truncated }`, rows keyed by column), which the step returns as its output
+/// with `sql` and `is_preagg` added.
+#[async_trait]
+pub trait RollupReads: Send + Sync {
+    async fn read_rollup(
+        &self,
+        preagg_sql: String,
+        source: agentic_semantic::PreaggSource,
+    ) -> Result<Value, RollupReadError>;
+}
+
+/// Why a rollup read did not answer. Each `Display` is the step's message
+/// from before the port, byte for byte.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RollupReadError {
+    /// The blocking task the read runs on did not finish.
+    Task(String),
+    /// The read ran and failed (a missing Parquet, a DuckDB error).
+    Read(String),
+}
+
+impl fmt::Display for RollupReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Task(e) => write!(f, "local Parquet execution task panicked: {e}"),
+            Self::Read(e) => write!(f, "local Parquet execution failed: {e}"),
+        }
+    }
 }
 
 // ── Omni ────────────────────────────────────────────────────────────────────
@@ -205,10 +248,42 @@ pub(crate) mod testing {
         }
     }
 
+    #[async_trait]
+    impl RollupReads for Unreachable {
+        async fn read_rollup(
+            &self,
+            _: String,
+            _: agentic_semantic::PreaggSource,
+        ) -> Result<Value, RollupReadError> {
+            unreachable!("this test reads no rollup")
+        }
+    }
+
     pub(crate) fn unreachable_ports() -> StepPorts<'static> {
         StepPorts {
             omni: &Unreachable,
             looker: &Unreachable,
+            rollups: &Unreachable,
         }
+    }
+}
+
+#[cfg(test)]
+mod rollup_read_error_tests {
+    use super::RollupReadError;
+
+    /// The step's two rollup failures read exactly as they did before the
+    /// read moved behind the port: a failed step reports this text.
+    #[test]
+    fn each_failure_keeps_its_message() {
+        assert_eq!(
+            RollupReadError::Task("join error".into()).to_string(),
+            "local Parquet execution task panicked: join error"
+        );
+        assert_eq!(
+            RollupReadError::Read("runtime error: Parquet cache file not found: /x".into())
+                .to_string(),
+            "local Parquet execution failed: runtime error: Parquet cache file not found: /x"
+        );
     }
 }

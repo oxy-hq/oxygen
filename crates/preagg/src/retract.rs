@@ -119,8 +119,7 @@ pub(crate) async fn retract_under_publish_lock(
     };
 
     let removed = tokio::task::spawn_blocking(move || {
-        let Some(mut manifest) = agentic_semantic::preagg::load_local_manifest(&cache_dir_owned)
-        else {
+        let Some(mut manifest) = crate::local_cache::load_local_manifest(&cache_dir_owned) else {
             return Ok::<Vec<(String, String)>, String>(vec![]);
         };
         let mut removed: Vec<(String, String)> = Vec::new();
@@ -145,7 +144,7 @@ pub(crate) async fn retract_under_publish_lock(
         // looks for the file, whereas deleting first would leave a window where
         // the entry resolves to a path that no longer exists — the failure mode
         // `commit_manifest_and_cache` exists to avoid, in reverse.
-        agentic_semantic::preagg::save_local_manifest(&cache_dir_owned, &manifest)
+        crate::local_cache::save_local_manifest(&cache_dir_owned, &manifest)
             .map_err(|e| e.to_string())?;
         // A file a surviving entry still names is not ours to delete. Belt and
         // braces — the `{view}__{hash}.parquet` shape rules out two identities
@@ -264,7 +263,7 @@ pub(crate) async fn retract_under_publish_lock(
 /// it — whatever is being served comes from another node's build — so deleting
 /// the entry buys nothing here and costs a good artifact everywhere.
 pub(crate) fn local_parquet_present(cache_dir: &std::path::Path, rollup_hash: &str) -> bool {
-    agentic_semantic::preagg::load_local_manifest(cache_dir)
+    crate::local_cache::load_local_manifest(cache_dir)
         .and_then(|m| {
             m.rollups
                 .into_iter()
@@ -331,8 +330,8 @@ mod tests {
             .expect("retraction succeeds");
 
         assert!(removed, "something was actually removed");
-        let manifest = agentic_semantic::preagg::load_local_manifest(cache_dir)
-            .expect("manifest still parses");
+        let manifest =
+            crate::local_cache::load_local_manifest(cache_dir).expect("manifest still parses");
         let hashes: Vec<&str> = manifest
             .rollups
             .iter()
@@ -370,7 +369,7 @@ mod tests {
                 .expect("a hash the manifest never had is fine");
         assert!(!removed, "an untouched manifest is not re-uploaded");
         assert_eq!(
-            agentic_semantic::preagg::load_local_manifest(dir.path())
+            crate::local_cache::load_local_manifest(dir.path())
                 .expect("manifest still parses")
                 .rollups
                 .len(),

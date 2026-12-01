@@ -1,8 +1,13 @@
-//! Shared semantic-query compile + preagg execution helpers.
+//! Shared semantic-query compile helpers, preagg-aware.
 //!
 //! Extracted out of `agentic-automation` so both the analytics domain and
 //! the automation domain can call the same preagg-aware compile path
 //! without violating the domain-to-domain dependency ban.
+//!
+//! It decides which rollup answers a query and writes the SQL that reads it
+//! (`CompiledQuery::Preaggregation`); it runs nothing. The DuckDB reads and
+//! the rollup Parquet write moved to `agentic_connector::rollup` in domain R6,
+//! so this crate names no engine and no agentic crate.
 
 pub mod compile;
 pub mod config;
@@ -14,11 +19,9 @@ pub mod metric_sink;
 /// [`metric_workspace::MetricWorkspace`], the metric piece of the facade's
 /// `ProjectContext` (depth E6).
 pub mod metric_workspace;
-pub mod preagg;
 #[cfg(test)]
 mod preagg_equivalence_tests;
 pub mod refresh_key_cache;
-mod rollup_value;
 pub mod workspace;
 
 pub use compile::{

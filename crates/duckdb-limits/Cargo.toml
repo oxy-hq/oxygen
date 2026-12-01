@@ -8,7 +8,7 @@ publish.workspace = true
 edition.workspace = true
 
 # A LEAF crate: `duckdb` + `tracing` only. Every crate that opens an in-process
-# DuckDB (agentic-connector, agentic-semantic, airhouse, oxy) depends on it, and
+# DuckDB (agentic-connector, airhouse, oxy) depends on it, and
 # they span T1 and T2, so it sits in the kernel (T0) with `duckdb` as its one
 # exception (scripts/ci/crate-layers.toml).
 [dependencies]

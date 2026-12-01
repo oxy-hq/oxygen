@@ -107,7 +107,11 @@ impl LookerExploreQueries for FakeLooker {
 }
 
 async fn run(omni: &FakeOmni, looker: &FakeLooker, step: Value) -> Result<Value, String> {
-    let ports = StepPorts { omni, looker };
+    let ports = StepPorts {
+        omni,
+        looker,
+        rollups: &crate::ports::testing::Unreachable,
+    };
     let out = run_automation_step(&Host, ports, step, json!({}), json!({})).await?;
     Ok(serde_json::from_str(&out).expect("step output is JSON"))
 }

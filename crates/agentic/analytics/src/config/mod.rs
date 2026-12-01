@@ -227,9 +227,9 @@ pub struct BuildContext {
     pub thinking_override: Option<ThinkingConfig>,
     /// Runtime model override (from UI "extended thinking" mode toggle).
     pub model_override: Option<String>,
-    /// The local-rollup short-circuit. `None` when no rebuild worker is
-    /// running (CLI, tests).
-    pub preagg: Option<agentic_semantic::compile::PreaggContext>,
+    /// The local-rollup short-circuit and the reader that serves it. `None`
+    /// when no rebuild worker is running (CLI, tests).
+    pub preagg: Option<crate::preagg_exec::Rollups>,
     /// Stamped on every inference span the solver's clients open — the
     /// agent, tenant and conversation for per-tenant accounting in the
     /// platform trace store. See `agentic_llm::genai`.

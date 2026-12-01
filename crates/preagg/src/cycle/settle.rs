@@ -131,6 +131,7 @@ mod tests {
             database: None,
             manifest_write_lock: Arc::new(tokio::sync::Mutex::new(())),
             blob: Arc::new(crate::blob::NoBucket),
+            parquet: Arc::new(crate::warehouse::DuckDbParquetForTests),
             leftover_sweep: false,
         };
         let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));

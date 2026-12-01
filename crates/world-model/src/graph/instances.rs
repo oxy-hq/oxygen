@@ -134,7 +134,7 @@ pub async fn instances_core(
         // this variant — but if one is ever attached here, take the warehouse
         // SQL the variant carries rather than the rollup's. The rollup SQL is
         // DuckDB `read_parquet(...)` and is executed by
-        // `agentic_semantic::preagg`, never by the warehouse connector this
+        // `agentic_connector::rollup`, never by the warehouse connector this
         // path hands it to; the old arm also blanked the database name, which
         // would have routed it to whichever database `config.yml` lists first.
         CompiledQuery::Preaggregation {

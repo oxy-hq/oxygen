@@ -16,7 +16,10 @@ edition.workspace = true
 # `airhouse`: the pooled `AirhouseConnector` (`airhouse_pool`, `app_airhouse`,
 # `preview_airhouse`, `preview_ctx`), `agentic_connector::airhouse` since depth
 # agentic-4 P2 (it was the `airhouse` crate's `connector` feature).
-agentic-connector = { workspace = true, features = ["airhouse"] }
+# `duckdb`: `agentic_connector::rollup`, the pre-aggregation reads the
+# metric-tree runner serves a rollup through (`preagg_context::rollup_source`;
+# out of agentic-semantic in domain R6).
+agentic-connector = { workspace = true, features = ["airhouse", "duckdb"] }
 # Also `project_ctx`'s `ResolvedModelInfo`, `LlmVendor` and `ModelResolver`
 # (`agentic_core::llm`, the LLM contract since domain R4): the project model it
 # resolves for the agents. It takes no `agentic-llm`, the providers.

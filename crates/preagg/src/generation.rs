@@ -99,7 +99,7 @@ pub fn write_builder_generation(cache_dir: &std::path::Path) {
 /// Empty when nothing has — in which case a generation bump has nothing to
 /// invalidate and the stamp can be written immediately.
 pub fn built_rollup_hashes(cache_dir: &std::path::Path) -> std::collections::HashSet<String> {
-    agentic_semantic::preagg::load_local_manifest(cache_dir)
+    crate::local_cache::load_local_manifest(cache_dir)
         .map(|m| m.rollups.into_iter().map(|r| r.rollup_hash).collect())
         .unwrap_or_default()
 }

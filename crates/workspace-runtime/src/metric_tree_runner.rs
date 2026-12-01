@@ -1546,8 +1546,11 @@ fn execute_preagg_and_convert(
     preagg_sql: &str,
     source: &agentic_semantic::compile::PreaggSource,
 ) -> Result<Vec<Map<String, Value>>, String> {
-    let json = agentic_semantic::preagg::execute_preagg_sql(preagg_sql, source)
-        .map_err(|e| e.to_string())?;
+    let json = agentic_connector::rollup::execute_preagg_sql(
+        preagg_sql,
+        crate::preagg_context::rollup_source(source),
+    )
+    .map_err(|e| e.to_string())?;
     let rows = json
         .get("rows")
         .and_then(|r| r.as_array())

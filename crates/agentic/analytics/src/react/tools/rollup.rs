@@ -12,56 +12,18 @@
 //! the customer's warehouse is not touched. That SQL still passes the
 //! read-only gate before it runs; a refusal declines the rollup.
 
-use std::sync::Arc;
-
 use agentic_core::connector::{ExecutionResult, SqlDialect};
-use agentic_semantic::compile::{CompiledQuery, PreaggContext, PreaggSource, try_resolve_preagg};
-use async_trait::async_trait;
+use agentic_semantic::compile::{CompiledQuery, try_resolve_preagg};
 use oxy_airlayer_compat::engine::query::QueryRequest;
 
 use crate::SemanticCatalog;
+// The tier's types live in `preagg_exec`, which the FSM shares; react names
+// them here, where it always has.
+pub use crate::preagg_exec::{RollupPlan, RollupReader, Rollups};
 use crate::react::read_only::{gate, sqlparser_dialect};
 
-/// A rollup that covers one query: the DuckDB SQL and the Parquet it reads.
-#[derive(Debug, Clone)]
-pub struct RollupPlan {
-    pub sql: String,
-    pub source: PreaggSource,
-}
-
-/// Reads a rollup. In production an in-memory DuckDB over its Parquet
-/// ([`crate::preagg_exec::execute_rollup`]); a seam so tests need no Parquet.
-#[async_trait]
-pub trait RollupReader: Send + Sync {
-    async fn read(&self, plan: RollupPlan, limit: u64) -> Result<ExecutionResult, String>;
-}
-
-/// The FSM's rollup executor.
-struct DuckDbRollups;
-
-#[async_trait]
-impl RollupReader for DuckDbRollups {
-    async fn read(&self, plan: RollupPlan, limit: u64) -> Result<ExecutionResult, String> {
-        crate::preagg_exec::execute_rollup(plan.sql, plan.source, limit).await
-    }
-}
-
 /// The platform's rollups, as `query` uses them.
-#[derive(Clone)]
-pub struct Rollups {
-    context: PreaggContext,
-    reader: Arc<dyn RollupReader>,
-}
-
 impl Rollups {
-    pub fn new(context: PreaggContext) -> Self {
-        Self::with_reader(context, Arc::new(DuckDbRollups))
-    }
-
-    pub fn with_reader(context: PreaggContext, reader: Arc<dyn RollupReader>) -> Self {
-        Self { context, reader }
-    }
-
     /// The live rollup that answers `request` (compiled to `warehouse_sql`),
     /// if one covers it and its SQL passes the read-only gate.
     pub(super) fn plan(

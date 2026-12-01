@@ -563,6 +563,7 @@ pub async fn run_preagg_task(
             pull_timeout: REBUILD_TIMEOUT,
             permits: Arc::clone(crate::rebuild::bounded::process_rebuild_permits()),
             blob: Arc::clone(&config.blob),
+            parquet: Arc::clone(&config.parquet),
         };
         let ctx_clone: Arc<dyn ConnectorProvider> = Arc::clone(&host.ctx);
         let cache_clone = Arc::clone(&cache);

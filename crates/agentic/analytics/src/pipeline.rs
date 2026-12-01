@@ -95,7 +95,7 @@ pub struct PipelineParams {
     /// The local-rollup short-circuit, forwarded through to the solver so
     /// the Specifying stage can serve from local Parquet. `None` when no
     /// rebuild worker is running.
-    pub preagg: Option<agentic_semantic::compile::PreaggContext>,
+    pub preagg: Option<crate::preagg_exec::Rollups>,
     /// The agent's `.md` context documents as the host resolved them, or
     /// `None` to read them from `base_dir`. See [`BuildContext::domain_docs`].
     pub domain_docs: Option<Vec<String>>,

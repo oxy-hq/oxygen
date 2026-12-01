@@ -27,7 +27,9 @@ pub mod metric_sink;
 /// [`anomaly_store`]). Re-exported at its old path.
 pub use oxy_airlayer_compat::metric_tree_runner;
 pub mod pipeline;
-mod preagg_exec;
+/// The rollup tier's port ([`RollupReader`]) and the run's [`Rollups`]; the
+/// adapter is `agentic_pipeline::rollup_reads` (domain R6).
+pub mod preagg_exec;
 pub mod react;
 #[cfg(test)]
 mod react_boundary_guard;
@@ -77,6 +79,10 @@ pub use agentic_core::subrun::{SubrunError, SubrunOutput, SubrunRef, SubrunRunne
 
 pub use brief::{is_brief_agent, start_brief_pipeline};
 pub use pipeline::{PipelineParams, resume_pipeline, start_pipeline};
+
+// ── Rollups ─────────────────────────────────────────────────────────────────
+
+pub use preagg_exec::{RollupPlan, RollupReader, Rollups, rollup_execution_result};
 
 // ── Metric sink port ────────────────────────────────────────────────────────
 

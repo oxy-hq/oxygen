@@ -543,7 +543,14 @@ fn a_blob_source_pointing_at_nothing_errors_rather_than_answering_empty() {
         panic!("expected a rollup resolution");
     };
 
-    let result = crate::preagg::execute_preagg_sql(&preagg_sql, &source);
+    let source = match &source {
+        PreaggSource::Local(path) => agentic_connector::rollup::RollupSource::Local(path),
+        PreaggSource::Blob { config, .. } => agentic_connector::rollup::RollupSource::Blob {
+            region: config.region.as_deref(),
+            endpoint_url: config.endpoint_url.as_deref(),
+        },
+    };
+    let result = agentic_connector::rollup::execute_preagg_sql(&preagg_sql, source);
     assert!(
         result.is_err(),
         "an unreadable rollup must report, not answer: {result:?}"

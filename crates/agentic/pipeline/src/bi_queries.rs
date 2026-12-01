@@ -10,7 +10,9 @@
 //! cached, so a rotated key takes effect on the next step.
 //!
 //! [`step_ports`] is what every step runner in this crate hands
-//! `agentic_automation::run_automation_step`.
+//! `agentic_automation::run_automation_step`, with the `semantic_query`
+//! step's rollup reads ([`crate::rollup_reads::DuckDbRollupReads`]) beside
+//! the two BI ports.
 
 use agentic_automation::StepPorts;
 use agentic_automation::ports::{
@@ -99,11 +101,12 @@ impl LookerExploreQueries for LookerApiQueries {
     }
 }
 
-/// The live ports for a step: both adapters are stateless, so this is a
+/// The live ports for a step: every adapter is stateless, so this is a
 /// `'static` value any runner, spawned task included, can hold.
 pub fn step_ports() -> StepPorts<'static> {
     StepPorts {
         omni: &OmniApiQueries,
         looker: &LookerApiQueries,
+        rollups: &crate::rollup_reads::DuckDbRollupReads,
     }
 }

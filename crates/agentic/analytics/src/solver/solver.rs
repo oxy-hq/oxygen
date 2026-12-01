@@ -130,7 +130,8 @@ pub struct AnalyticsSolver {
     /// (e.g. `example_sql/total_number_of_store.sql`) before reading the file.
     pub(crate) workspace_path: Option<std::path::PathBuf>,
     /// The local-rollup short-circuit: cache key, Layer-1 refresh-key cache,
-    /// renewal threshold, and the cross-node Parquet read-through.
+    /// renewal threshold, and the cross-node Parquet read-through, with the
+    /// reader that serves the rollup it picks (`preagg_exec`, domain R6).
     ///
     /// When set, the Specifying stage consults the local Parquet manifest
     /// after a successful airlayer compile and swaps `SolutionPayload::Sql`
@@ -142,7 +143,7 @@ pub struct AnalyticsSolver {
     /// path) — they were never independently meaningful, and the scan path
     /// among them was a cache key that a caller could and did set to a
     /// directory nothing had built.
-    pub(crate) preagg: Option<agentic_semantic::compile::PreaggContext>,
+    pub(crate) preagg: Option<crate::preagg_exec::Rollups>,
 }
 
 impl AnalyticsSolver {
@@ -390,7 +391,7 @@ impl AnalyticsSolver {
     /// warehouse-only execution, which is what the CLI, tests, and any run
     /// without a rebuild worker want: without one there is no guarantee a
     /// local Parquet is current.
-    pub fn with_preagg(mut self, preagg: Option<agentic_semantic::compile::PreaggContext>) -> Self {
+    pub fn with_preagg(mut self, preagg: Option<crate::preagg_exec::Rollups>) -> Self {
         self.preagg = preagg;
         self
     }
@@ -411,7 +412,11 @@ impl AnalyticsSolver {
         request: &oxy_airlayer_compat::engine::query::QueryRequest,
     ) -> crate::types::SolutionPayload {
         use crate::types::SolutionPayload;
-        match self.preagg.as_ref() {
+        match self
+            .preagg
+            .as_ref()
+            .map(crate::preagg_exec::Rollups::context)
+        {
             Some(preagg) => {
                 // The live set comes from the CATALOG, which is an airlayer
                 // engine and always carries the view list. This used to pass

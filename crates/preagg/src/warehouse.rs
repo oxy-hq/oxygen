@@ -3,14 +3,27 @@
 //!
 //! Up from `agentic_semantic::preagg` (2026-11-26), whose only callers were
 //! here ([`crate::rebuild`]), so the semantic helpers need not depend on the
-//! connector crate (`internal-docs/crate-tiers.md`). The plan itself and the
-//! local Parquet write stay there.
+//! connector crate (`internal-docs/crate-tiers.md`). The plan itself stays
+//! there. The local Parquet write is `agentic_connector::rollup` since domain
+//! R6, which this crate (a domain) may not name: it writes through the
+//! [`RollupParquetWriter`] port, which `oxy-api-semantic` implements.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use agentic_core::connector::DatabaseConnector;
+use agentic_core::result::QueryResult;
 use agentic_semantic::error::SemanticError;
+
+/// Writes a pulled rollup to a Parquet file: the local half of
+/// [`pull_rollup`]. A port because the engine (`agentic_connector::rollup`) is
+/// infrastructure; `oxy-api-semantic`'s `DuckDbRollupParquet` is the adapter,
+/// handed to a cycle on [`crate::worker_config::PreaggWorkerConfig::parquet`].
+pub trait RollupParquetWriter: Send + Sync {
+    /// Write `result` to `path`. `Ok(true)` when the file was written,
+    /// `Ok(false)` and no file when the result has no rows.
+    fn write(&self, result: &QueryResult, path: &Path) -> Result<bool, SemanticError>;
+}
 
 /// Execute all statements in a `BuildPlan` against a warehouse connector.
 pub async fn execute_build_plan(
@@ -50,13 +63,14 @@ pub async fn execute_build_plan(
 /// Download a single pre-aggregation rollup from the warehouse into a Parquet file.
 ///
 /// Returns `true` if the file was written, `false` if the rollup had no rows
-/// (caller should skip `agentic_semantic::preagg::hot_swap_parquet` in that case).
+/// (caller should skip `crate::local_cache::hot_swap_parquet` in that case).
+/// `writer` writes the file ([`RollupParquetWriter`]).
 /// Writes to `temp_path`. Call `hot_swap_parquet` after to atomically rename it
 /// to the final path.
 /// Maximum number of rows `pull_rollup` will materialise into the local
 /// Parquet cache in a single pass. The pull still buffers every row of the
 /// result in memory; the Parquet write no longer renders them all into one SQL
-/// statement (`agentic_semantic::preagg::write_result_to_parquet` inserts them
+/// statement (`agentic_connector::rollup::write_result_to_parquet` inserts them
 /// in chunks), so its peak is the result plus one chunk rather than several
 /// copies of the rollup. When this trips, the rollup is too large for a
 /// buffered pull — surface a clear error so operators size their
@@ -65,6 +79,7 @@ pub const PULL_ROLLUP_ROW_LIMIT: u64 = 500_000;
 
 pub async fn pull_rollup(
     connector: &Arc<dyn DatabaseConnector>,
+    writer: &dyn RollupParquetWriter,
     table_name: &str,
     temp_path: &Path,
 ) -> Result<bool, SemanticError> {
@@ -81,5 +96,19 @@ pub async fn pull_rollup(
         )));
     }
 
-    agentic_semantic::preagg::write_result_to_parquet(&result.result, temp_path)
+    writer.write(&result.result, temp_path)
+}
+
+/// The production engine behind [`RollupParquetWriter`], for this crate's own
+/// rebuild tests: `agentic-connector` is a dev-dependency here, never a normal
+/// one.
+#[cfg(test)]
+pub(crate) struct DuckDbParquetForTests;
+
+#[cfg(test)]
+impl RollupParquetWriter for DuckDbParquetForTests {
+    fn write(&self, result: &QueryResult, path: &Path) -> Result<bool, SemanticError> {
+        agentic_connector::rollup::write_result_to_parquet(result, path)
+            .map_err(|e| SemanticError::Runtime(e.message().to_string()))
+    }
 }

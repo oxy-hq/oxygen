@@ -36,6 +36,11 @@ mod redact_copy_tests;
 #[cfg(feature = "duckdb")]
 pub mod duckdb;
 
+/// Pre-aggregation (rollup) reads and the rollup Parquet write, over an
+/// in-memory DuckDB. Out of `agentic_semantic::preagg` in domain R6.
+#[cfg(feature = "duckdb")]
+pub mod rollup;
+
 /// A connector's schema read on first `prepare_schema` and kept, never an
 /// empty schema in place of a failed read. Shared by every backend that reads
 /// its catalog lazily.

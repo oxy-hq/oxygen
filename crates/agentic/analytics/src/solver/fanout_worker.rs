@@ -63,6 +63,9 @@ pub struct AnalyticsFanoutWorker {
     run_span: tracing::Span,
     /// Sink for Tier 1 metric recording, mirrored from the parent solver.
     metric_sink: Option<SharedMetricSink>,
+    /// The parent solver's rollup tier, whose reader serves a sub-spec the
+    /// parent resolved to a rollup.
+    rollups: Option<crate::preagg_exec::Rollups>,
 }
 
 impl AnalyticsFanoutWorker {
@@ -89,6 +92,7 @@ impl AnalyticsFanoutWorker {
             // tokio task, the thread-local span stack may have dropped it.
             run_span: tracing::Span::current(),
             metric_sink: solver.metric_sink.clone(),
+            rollups: solver.preagg.clone(),
         }
     }
 
@@ -530,8 +534,8 @@ impl AnalyticsFanoutWorker {
         );
         let exec_result: Result<agentic_core::connector::ExecutionResult, String> =
             match exec_via_preagg {
-                Some((preagg_sql, source)) => {
-                    crate::preagg_exec::execute_rollup(preagg_sql, source, DEFAULT_SAMPLE_LIMIT)
+                Some(plan) => {
+                    crate::preagg_exec::read_rollup(&self.rollups, plan, DEFAULT_SAMPLE_LIMIT)
                         .instrument(tool_span.clone())
                         .await
                 }

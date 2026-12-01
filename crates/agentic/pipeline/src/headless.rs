@@ -387,7 +387,7 @@ async fn build_context(
     ctx.timezone = platform.timezone();
     // The platform's rollups, as a served chat forwards them (`start_analytics`),
     // so an eval can be answered from a pre-aggregation.
-    ctx.preagg = platform.preagg_context();
+    ctx.preagg = crate::rollup_reads::rollups(platform.preagg_context());
 
     let (effective_databases, connectors) = if runs_react {
         platform::react_connectors(platform, config, base_dir).await

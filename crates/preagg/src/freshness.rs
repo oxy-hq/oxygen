@@ -98,13 +98,12 @@ pub(crate) fn eval_every_refresh_key(
 
     // Layer 2: manifest's build_date (survives server restarts).
     // If the rollup was built within the interval, seed the cache and skip rebuild.
-    let manifest_build_date =
-        agentic_semantic::preagg::load_local_manifest(cache_dir).and_then(|m| {
-            m.rollups
-                .iter()
-                .find(|r| r.rollup_hash == rollup_hash)
-                .map(|r| r.build_date.clone())
-        });
+    let manifest_build_date = crate::local_cache::load_local_manifest(cache_dir).and_then(|m| {
+        m.rollups
+            .iter()
+            .find(|r| r.rollup_hash == rollup_hash)
+            .map(|r| r.build_date.clone())
+    });
 
     if let Some(build_date_str) = manifest_build_date
         && let Ok(built_at) =
@@ -290,7 +289,7 @@ pub(crate) async fn eval_sql_refresh_key(
         }
     };
 
-    let last_value = agentic_semantic::preagg::load_local_manifest(cache_dir)
+    let last_value = crate::local_cache::load_local_manifest(cache_dir)
         .and_then(|m| {
             m.rollups
                 .iter()

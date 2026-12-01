@@ -2527,13 +2527,13 @@ metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/agentic/semantic/src/rollup_value.rs"
+path = "crates/agentic/connector/src/rollup/value.rs"
 qualified = "to_cell"
 metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "crates/agentic/semantic/src/rollup_value.rs"
+path = "crates/agentic/connector/src/rollup/value.rs"
 qualified = "to_json"
 metric = "cyclomatic"
 value = 21.0

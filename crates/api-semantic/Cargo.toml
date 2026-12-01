@@ -26,6 +26,9 @@ entity = { workspace = true }             # WorkspaceRole, in `runtime_pool`'s S
 oxy-semantic = { workspace = true }       # the file parser a view's and a topic's details use
 oxy-airlayer-compat = { workspace = true }
 agentic-semantic = { workspace = true }   # the preagg-aware compile (`resolve_and_compile_cached`)
+# `rollup`: the pre-aggregation reads, and the Parquet write behind oxy-preagg's
+# RollupParquetWriter port (`rollup_parquet`); out of agentic-semantic in R6.
+agentic-connector = { workspace = true, features = ["duckdb"] }
 oxy-compile = { workspace = true }        # walker::is_skipped; blob_store, behind oxy-preagg's PreaggBlobStore port
 # `preagg_executor` (out of oxy-workspace-runtime in depth E2): the cycle it
 # drives, the manifest lock and the worker config; the task spec, outcome and

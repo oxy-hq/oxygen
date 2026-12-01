@@ -40,6 +40,7 @@ mod react_run;
 mod react_served;
 pub mod recovery;
 pub mod retry;
+pub mod rollup_reads;
 pub mod run_execution;
 use agentic_ports::run_metadata;
 pub mod scheduler;
@@ -538,7 +539,7 @@ impl PipelineBuilder {
             sql_generation_mode: self.analytics_sql_mode,
             // Forward the platform's preagg wiring so the analytics
             // Specifying stage can short-circuit to local Parquet.
-            preagg: self.platform.preagg_context(),
+            preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),
         };
 
         // Start pipeline. Connector-less narrative-wrapper agents
@@ -682,7 +683,7 @@ impl PipelineBuilder {
             sql_generation_mode: self.analytics_sql_mode,
             // Forward the platform's preagg wiring so the analytics
             // Specifying stage can short-circuit to local Parquet.
-            preagg: self.platform.preagg_context(),
+            preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),
         };
 
         let handle = agentic_analytics::resume_pipeline(params, resume_data, answer)

@@ -39,7 +39,7 @@ use std::path::Path;
 
 use agentic_core::result::{CellValue, QueryResult};
 
-use crate::error::SemanticError;
+use super::RollupError;
 
 /// Rows rendered and inserted per statement: small enough that a chunk's SQL
 /// and parse are a few MB, large enough that a 500k-row rollup is 250
@@ -48,7 +48,7 @@ pub(crate) const CHUNK_ROWS: usize = 2_000;
 
 /// Write `result` to a Parquet file at `path`; `false`, and no file, when it
 /// has no rows.
-pub fn write_result_to_parquet(result: &QueryResult, path: &Path) -> Result<bool, SemanticError> {
+pub fn write_result_to_parquet(result: &QueryResult, path: &Path) -> Result<bool, RollupError> {
     if result.rows.is_empty() {
         tracing::warn!(
             "pull_rollup: no rows to write to {}, skipping",
@@ -58,7 +58,7 @@ pub fn write_result_to_parquet(result: &QueryResult, path: &Path) -> Result<bool
     }
     let path_str = path
         .to_str()
-        .ok_or_else(|| SemanticError::Runtime("non-UTF8 parquet path".into()))?;
+        .ok_or_else(|| RollupError::runtime("non-UTF8 parquet path".into()))?;
     let conn = oxy_duckdb_limits::open_in_memory_transient()
         .map_err(|e| runtime("DuckDB open failed for parquet write", e))?;
 
@@ -109,8 +109,8 @@ fn quoted_columns(result: &QueryResult) -> Vec<String> {
         .collect()
 }
 
-fn runtime(what: &str, e: duckdb::Error) -> SemanticError {
-    SemanticError::Runtime(format!("{what}: {e}"))
+fn runtime(what: &str, e: duckdb::Error) -> RollupError {
+    RollupError::runtime(format!("{what}: {e}"))
 }
 
 /// The literals of one column that decide its unified type.
@@ -187,7 +187,7 @@ fn column_types(
     conn: &duckdb::Connection,
     result: &QueryResult,
     columns: &[String],
-) -> Result<Vec<String>, SemanticError> {
+) -> Result<Vec<String>, RollupError> {
     let width = columns.len();
     let mut reps: Vec<Representatives> = (0..width).map(|_| Representatives::default()).collect();
     for row in &result.rows {
@@ -220,7 +220,7 @@ fn column_types(
         .collect::<Result<Vec<String>, _>>()
         .map_err(|e| runtime("parquet write failed typing its columns", e))?;
     if types.len() != width {
-        return Err(SemanticError::Runtime(format!(
+        return Err(RollupError::runtime(format!(
             "parquet write typed {} of {width} columns",
             types.len()
         )));
@@ -229,5 +229,5 @@ fn column_types(
 }
 
 #[cfg(test)]
-#[path = "preagg_parquet_write_tests.rs"]
+#[path = "parquet_write_tests.rs"]
 mod tests;

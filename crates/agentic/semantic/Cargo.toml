@@ -8,11 +8,8 @@ edition.workspace = true
 authors.workspace = true
 
 [dependencies]
-agentic-core = { workspace = true }
 chrono = { workspace = true }
 chrono-english = { workspace = true }
-duckdb = { workspace = true }
-oxy-duckdb-limits = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
@@ -23,6 +20,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+# `preagg_equivalence_tests` runs the warehouse SQL and the rollup SQL in one
+# DuckDB, reading the rollup as production does (`agentic_connector::rollup`).
+agentic-connector = { workspace = true, features = ["duckdb"] }
+duckdb = { workspace = true }
 serde_yaml = { workspace = true }
 tempfile = { workspace = true }
 

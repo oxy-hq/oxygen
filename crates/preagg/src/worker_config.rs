@@ -5,6 +5,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::blob::PreaggBlobStore;
+use crate::warehouse::RollupParquetWriter;
 
 /// The bag `cycle::run_preagg_task`/`RebuildContext` need, built fresh per task from
 /// the payload's `workspace_id` by `oxy-api-semantic`'s `preagg_executor`
@@ -21,6 +22,9 @@ pub struct PreaggWorkerConfig {
     /// ([`crate::blob`]). `oxy-api-semantic`'s `CompilePreaggBlobStore` in
     /// production.
     pub blob: Arc<dyn PreaggBlobStore>,
+    /// What writes a pulled rollup's Parquet ([`crate::warehouse`]).
+    /// `oxy-api-semantic`'s `DuckDbRollupParquet` in production.
+    pub parquet: Arc<dyn RollupParquetWriter>,
     /// Whether the cycle sweeps leftover rollup tables
     /// (`crate::leftover_tables`). Off unless the deployment opts in with
     /// `OXY_PREAGG_LEFTOVER_SWEEP` (`oxy_app_core::config::BootConfig`).

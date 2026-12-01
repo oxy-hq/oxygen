@@ -230,7 +230,7 @@ fn tool_with(
 }
 
 fn rollups(scratch: &Scratch, reader: &Arc<Reader>) -> Option<Rollups> {
-    Some(Rollups::with_reader(scratch.context(), reader.clone()))
+    Some(Rollups::new(scratch.context(), reader.clone()))
 }
 
 async fn call(t: &QueryTool, args: Value) -> ToolReply {
@@ -331,13 +331,18 @@ async fn a_rollup_that_will_not_read_falls_back_to_the_warehouse() {
     assert!(!reply.text.contains("rollup"), "{}", reply.text);
 }
 
-/// The shipped reader, over the stand-in bytes: DuckDB refuses the file and
-/// the warehouse answers.
+/// The DuckDB engine the shipped reader runs (`agentic_pipeline::rollup_reads`),
+/// over the stand-in bytes: DuckDB refuses the file and the warehouse answers.
 #[tokio::test]
 async fn the_duckdb_reader_falls_back_on_an_unreadable_parquet() {
     let scratch = Scratch::built_from(ORDERS_V1);
     let db = Fake::new(3);
-    let t = tool(&db, ORDERS_V1, Some(Rollups::new(scratch.context())));
+    let reader = Arc::new(crate::preagg_exec::DuckDbRollupsForTests);
+    let t = tool(
+        &db,
+        ORDERS_V1,
+        Some(Rollups::new(scratch.context(), reader)),
+    );
     let reply = call(&t, covered()).await;
     assert!(!is_preagg(&reply));
     assert_eq!(db.seen().len(), 1);

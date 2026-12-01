@@ -48,6 +48,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+# The rollup engine behind `preagg_exec::RollupReader`, for the tests that read
+# a real Parquet (`preagg_exec::DuckDbRollupsForTests`). Never a normal
+# dependency: a domain does not name infrastructure (domain R6).
+agentic-connector = { workspace = true, features = ["duckdb"] }
 tokio = { workspace = true, features = [
     "macros",
     "rt",

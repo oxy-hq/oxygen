@@ -1,14 +1,74 @@
-//! Thin wrappers over airlayer pre-aggregation functions and DuckDB execution.
+//! Pre-aggregation (rollup) IO: reading a rollup's Parquet through an
+//! in-memory DuckDB, and writing a pulled rollup to Parquet.
+//!
+//! Out of `agentic_semantic::preagg` in domain R6, so the semantic compile
+//! names no engine: agentic-semantic decides *which* rollup answers a query
+//! and the SQL that reads it (`CompiledQuery::Preaggregation`), and this
+//! module runs that SQL. The domains reach it through their own ports
+//! (`agentic_analytics::preagg_exec::RollupReader`,
+//! `agentic_automation::ports::RollupReads`,
+//! `oxy_preagg::warehouse::RollupParquetWriter`), whose adapters sit above
+//! both crates; a surface or `oxy-workspace-runtime` calls it directly.
 
+use std::fmt;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use agentic_core::result::{CellValue, QueryRow};
 use serde_json::Value;
 
-use crate::compile::PreaggSource;
-use crate::error::SemanticError;
-use crate::rollup_value;
+mod value;
+
+/// Where the Parquet a rollup SQL reads lives, as this module needs it.
+///
+/// `agentic_semantic::compile::PreaggSource` in this crate's own terms: the
+/// semantic crate is beside this one, so neither names the other, and the
+/// caller that holds a `PreaggSource` maps it. The blob arm carries only what
+/// the connection is prepared with; the `s3://` URI is already in the SQL.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RollupSource<'a> {
+    /// A file in this node's own cache directory.
+    Local(&'a Path),
+    /// Read in place from the blob store over DuckDB's `httpfs`.
+    Blob {
+        region: Option<&'a str>,
+        endpoint_url: Option<&'a str>,
+    },
+}
+
+impl RollupSource<'_> {
+    fn local_path(&self) -> Option<&Path> {
+        match self {
+            Self::Local(path) => Some(path),
+            Self::Blob { .. } => None,
+        }
+    }
+}
+
+/// A rollup read or write that failed. Renders as `agentic_semantic`'s
+/// `SemanticError::Runtime` did (`runtime error: …`), so every message a
+/// caller logs or returns reads as it did before the move.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RollupError(String);
+
+impl RollupError {
+    pub(crate) fn runtime(message: String) -> Self {
+        Self(message)
+    }
+
+    /// The message without the `runtime error: ` prefix.
+    pub fn message(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for RollupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "runtime error: {}", self.0)
+    }
+}
+
+impl std::error::Error for RollupError {}
 
 /// Process-wide primary connection used to seed cheap per-call clones for
 /// preagg reads. Opening a fresh `Connection::open_in_memory()` per request
@@ -22,7 +82,7 @@ static PRIMARY_DUCKDB: OnceLock<Mutex<duckdb::Connection>> = OnceLock::new();
 /// Return a fresh DuckDB connection cloned from the long-lived primary.
 /// Use this for any per-request DuckDB work tied to preagg reads so we
 /// don't pay the in-memory-DB open cost on every query.
-pub fn pooled_duckdb_connection() -> Result<duckdb::Connection, SemanticError> {
+fn pooled_duckdb_connection() -> Result<duckdb::Connection, RollupError> {
     let primary = PRIMARY_DUCKDB.get_or_init(|| {
         Mutex::new(
             // Bounded (`oxy_duckdb_limits`): this one instance serves every
@@ -36,7 +96,7 @@ pub fn pooled_duckdb_connection() -> Result<duckdb::Connection, SemanticError> {
         .expect("preagg DuckDB primary mutex poisoned");
     guard
         .try_clone()
-        .map_err(|e| SemanticError::Runtime(format!("DuckDB try_clone failed: {e}")))
+        .map_err(|e| RollupError::runtime(format!("DuckDB try_clone failed: {e}")))
 }
 
 /// Scopes this feature's S3 secret.
@@ -54,7 +114,7 @@ const PREAGG_S3_SECRET: &str = "oxy_preagg_s3";
 ///
 /// A local file needs nothing — the whole point of the fast path. A blob
 /// source needs `httpfs` and an S3 secret, using the recipe
-/// `connector::duckdb`'s S3 mirror already relies on
+/// [`crate::duckdb`]'s S3 mirror already relies on
 /// (`oxy_shared::duckdb_s3`) so the two cannot drift.
 ///
 /// `INSTALL httpfs` reaches the network the first time a machine runs it. A
@@ -67,14 +127,18 @@ const PREAGG_S3_SECRET: &str = "oxy_preagg_s3";
 /// genuinely has none, which is why this reports rather than degrades.
 fn prepare_connection(
     conn: &duckdb::Connection,
-    source: &PreaggSource,
-) -> Result<(), SemanticError> {
-    let PreaggSource::Blob { config, .. } = source else {
+    source: RollupSource<'_>,
+) -> Result<(), RollupError> {
+    let RollupSource::Blob {
+        region,
+        endpoint_url,
+    } = source
+    else {
         return Ok(());
     };
     let exec = |stmt: &str| {
         conn.execute_batch(stmt).map_err(|e| {
-            SemanticError::Runtime(format!(
+            RollupError::runtime(format!(
                 "DuckDB could not be prepared to read the pre-aggregation blob store ({stmt}): {e}"
             ))
         })
@@ -88,8 +152,8 @@ fn prepare_connection(
     // 30s-times-4 default per range request.
     let (extensions, rest): (Vec<String>, Vec<String>) = oxy_shared::duckdb_s3::s3_setup_sql(
         PREAGG_S3_SECRET,
-        config.region.as_deref(),
-        config.endpoint_url.as_deref(),
+        region,
+        endpoint_url,
         // Every caller of a rollup read re-runs the warehouse SQL when this
         // path errors, so a tripped bound costs a slower answer rather than a
         // failed one — which is what buys the tight ceiling. See
@@ -125,11 +189,7 @@ fn prepare_connection(
     // eager resolution means the secret holds the session token the chain
     // produced at creation, and on IRSA / IMDS that expires in about an hour.
     // The per-read re-issue this replaced was hiding that. See `s3_setup_sql`.
-    let fingerprint = format!(
-        "{}|{}",
-        config.region.as_deref().unwrap_or(""),
-        config.endpoint_url.as_deref().unwrap_or("")
-    );
+    let fingerprint = format!("{}|{}", region.unwrap_or(""), endpoint_url.unwrap_or(""));
     // Double-checked: the steady state — the secret is already this config's,
     // and only the two `SET`s run — takes the SHARED lock, so concurrent reads
     // do not serialize on a process-wide mutex through DuckDB execution.
@@ -184,12 +244,11 @@ static HTTPFS_READY: OnceLock<()> = OnceLock::new();
 /// a `OnceLock<()>`.
 static S3_SECRET_APPLIED: RwLock<Option<String>> = RwLock::new(None);
 
-/// A pooled connection already prepared for `source` — the only shape callers
-/// outside this module should use, so nobody can hold a connection that hasn't
-/// been taught to read `s3://`.
-pub fn prepared_duckdb_connection(
-    source: &PreaggSource,
-) -> Result<duckdb::Connection, SemanticError> {
+/// A pooled connection already prepared for `source` — the only shape the
+/// reads below use, so nothing holds a connection that hasn't been taught to
+/// read `s3://`. Private since domain R6: a caller asks for a read or a write
+/// ([`write_preagg_parquet`]), never for the connection.
+fn prepared_duckdb_connection(source: RollupSource<'_>) -> Result<duckdb::Connection, RollupError> {
     check_local_file(source)?;
     let conn = pooled_duckdb_connection()?;
     prepare_connection(&conn, source)?;
@@ -199,11 +258,11 @@ pub fn prepared_duckdb_connection(
 /// Guard against a local file that vanished between compile and execute, so
 /// the failure names the cache rather than surfacing as a cryptic DuckDB
 /// error. A blob source has no local file by design.
-fn check_local_file(source: &PreaggSource) -> Result<(), SemanticError> {
+fn check_local_file(source: RollupSource<'_>) -> Result<(), RollupError> {
     if let Some(path) = source.local_path()
         && !path.is_file()
     {
-        return Err(SemanticError::Runtime(format!(
+        return Err(RollupError::runtime(format!(
             "Parquet cache file not found: {}",
             path.display()
         )));
@@ -218,16 +277,19 @@ fn check_local_file(source: &PreaggSource) -> Result<(), SemanticError> {
 /// depending on `source`. The blob case reads the object in place over
 /// `httpfs`; DuckDB pushes projections and filters down, so this is a scan of
 /// what the query needs rather than a download of the whole rollup.
-pub fn execute_preagg_sql(preagg_sql: &str, source: &PreaggSource) -> Result<Value, SemanticError> {
+pub fn execute_preagg_sql(
+    preagg_sql: &str,
+    source: RollupSource<'_>,
+) -> Result<Value, RollupError> {
     let conn = prepared_duckdb_connection(source)?;
 
     let mut stmt = conn
         .prepare(preagg_sql)
-        .map_err(|e| SemanticError::Runtime(format!("DuckDB prepare failed: {e}")))?;
+        .map_err(|e| RollupError::runtime(format!("DuckDB prepare failed: {e}")))?;
 
     let mut duckdb_rows = stmt
         .query([])
-        .map_err(|e| SemanticError::Runtime(format!("DuckDB query failed: {e}")))?;
+        .map_err(|e| RollupError::runtime(format!("DuckDB query failed: {e}")))?;
 
     let columns: Vec<String> = duckdb_rows
         .as_ref()
@@ -240,12 +302,12 @@ pub fn execute_preagg_sql(preagg_sql: &str, source: &PreaggSource) -> Result<Val
             Ok(Some(row)) => {
                 let mut obj = serde_json::Map::new();
                 for (i, col) in columns.iter().enumerate() {
-                    obj.insert(col.clone(), rollup_value::to_json(row.get_ref_unwrap(i)));
+                    obj.insert(col.clone(), value::to_json(row.get_ref_unwrap(i)));
                 }
                 json_rows.push(Value::Object(obj));
             }
             Ok(None) => break,
-            Err(e) => return Err(SemanticError::Runtime(format!("DuckDB row error: {e}"))),
+            Err(e) => return Err(RollupError::runtime(format!("DuckDB row error: {e}"))),
         }
     }
 
@@ -283,19 +345,19 @@ pub fn execute_preagg_sql(preagg_sql: &str, source: &PreaggSource) -> Result<Val
 /// *and* a full warehouse query and silently drop off the fast path for good.
 pub fn execute_preagg_sql_typed(
     preagg_sql: &str,
-    source: &PreaggSource,
+    source: RollupSource<'_>,
     sample_limit: u64,
-) -> Result<(Vec<String>, Vec<QueryRow>, u64), SemanticError> {
+) -> Result<(Vec<String>, Vec<QueryRow>, u64), RollupError> {
     let conn = prepared_duckdb_connection(source)?;
 
     let limited_sql = format!("SELECT * FROM ({preagg_sql}) LIMIT {sample_limit}");
     let mut stmt = conn
         .prepare(&limited_sql)
-        .map_err(|e| SemanticError::Runtime(format!("DuckDB prepare failed: {e}")))?;
+        .map_err(|e| RollupError::runtime(format!("DuckDB prepare failed: {e}")))?;
 
     let mut duckdb_rows = stmt
         .query([])
-        .map_err(|e| SemanticError::Runtime(format!("DuckDB query failed: {e}")))?;
+        .map_err(|e| RollupError::runtime(format!("DuckDB query failed: {e}")))?;
 
     let columns: Vec<String> = duckdb_rows
         .as_ref()
@@ -307,12 +369,12 @@ pub fn execute_preagg_sql_typed(
         match duckdb_rows.next() {
             Ok(Some(row)) => {
                 let cells: Vec<CellValue> = (0..columns.len())
-                    .map(|i| rollup_value::to_cell(row.get_ref_unwrap(i)))
+                    .map(|i| value::to_cell(row.get_ref_unwrap(i)))
                     .collect();
                 rows.push(QueryRow(cells));
             }
             Ok(None) => break,
-            Err(e) => return Err(SemanticError::Runtime(format!("DuckDB row error: {e}"))),
+            Err(e) => return Err(RollupError::runtime(format!("DuckDB row error: {e}"))),
         }
     }
 
@@ -323,120 +385,53 @@ pub fn execute_preagg_sql_typed(
     } else {
         let count_sql = format!("SELECT COUNT(*) FROM ({preagg_sql})");
         conn.query_row(&count_sql, [], |row| row.get::<_, i64>(0))
-            .map_err(|e| SemanticError::Runtime(format!("DuckDB count failed: {e}")))?
-            as u64
+            .map_err(|e| RollupError::runtime(format!("DuckDB count failed: {e}")))? as u64
     };
 
     Ok((columns, rows, total_row_count))
 }
 
-/// Atomically rename `temp_path` → `final_path`.
+/// Write the result of `preagg_sql` (which `read_parquet(...)`s from the
+/// rollup cache) into `dest_path` as a Parquet file via DuckDB's
+/// `COPY ... TO ... (FORMAT PARQUET)`. Keeps every byte inside DuckDB so
+/// we never round-trip rows through Rust just to serialize them again.
 ///
-/// On POSIX systems `rename(2)` is atomic: readers of the old file are unaffected;
-/// new readers get the new file.
-pub fn hot_swap_parquet(temp_path: &Path, final_path: &Path) -> Result<(), SemanticError> {
-    if let Some(parent) = final_path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| SemanticError::Runtime(format!("create_dir_all failed: {e}")))?;
-    }
-    std::fs::rename(temp_path, final_path)
-        .map_err(|e| SemanticError::Runtime(format!("hot-swap rename failed: {e}")))?;
+/// The IDE's Run button (`oxy_api_semantic::semantic`), moved here with the
+/// connection it needs in domain R6. Its errors are that handler's text,
+/// unchanged, which is why they are a `String`.
+pub fn write_preagg_parquet(
+    preagg_sql: &str,
+    source: RollupSource<'_>,
+    dest_path: &Path,
+) -> Result<(), String> {
+    // Same two-tier source as any other rollup read: a local file has to be
+    // there, a blob source is read in place and has nothing to stat.
+    let conn =
+        prepared_duckdb_connection(source).map_err(|e| format!("preagg duckdb pool: {e}"))?;
+    let dest = dest_path
+        .to_str()
+        .ok_or_else(|| "non-UTF8 dest path".to_string())?
+        .replace('\'', "''");
+    let trimmed = preagg_sql.trim().trim_end_matches(';');
+    let sql = format!("COPY ({trimmed}) TO '{dest}' (FORMAT PARQUET)");
+    conn.execute_batch(&sql)
+        .map_err(|e| format!("DuckDB parquet write failed: {e}"))?;
     Ok(())
 }
 
 /// Write a warehouse result to a Parquet file at `path`: the local half of
-/// pulling a rollup (`oxy_preagg::warehouse::pull_rollup` reads the rows).
+/// pulling a rollup (`oxy_preagg::warehouse::pull_rollup` reads the rows, through its
+/// `RollupParquetWriter` port).
 /// Returns `true` if the file was written, `false` if the result had no rows.
 /// Chunked so a large rollup is not held in memory several times over
-/// (`preagg_parquet_write`).
+/// (`parquet_write`).
 pub use parquet_write::write_result_to_parquet;
 
-#[path = "preagg_parquet_write.rs"]
 mod parquet_write;
-
-/// Load the local manifest from `<cache_dir>/manifest.json`.
-///
-/// Returns `None` if the file doesn't exist or can't be parsed.
-pub fn load_local_manifest(cache_dir: &Path) -> Option<oxy_airlayer_compat::preagg::LocalManifest> {
-    let path = cache_dir.join("manifest.json");
-    let content = std::fs::read_to_string(&path).ok()?;
-    serde_json::from_str(&content).ok()
-}
-
-/// Persist a local manifest to `<cache_dir>/manifest.json` atomically.
-///
-/// Writes to a `.tmp` file first, then renames it into place. On POSIX systems
-/// `rename(2)` is atomic: readers of the old file are unaffected; new readers
-/// get the new file. This prevents partial writes if the process is killed mid-write.
-pub fn save_local_manifest(
-    cache_dir: &Path,
-    manifest: &oxy_airlayer_compat::preagg::LocalManifest,
-) -> Result<(), SemanticError> {
-    std::fs::create_dir_all(cache_dir)
-        .map_err(|e| SemanticError::Runtime(format!("create cache dir failed: {e}")))?;
-
-    // Pid-scoped, not a fixed `manifest.json.tmp`. The publish lock that
-    // serializes writers is process-local, so two processes over one state dir
-    // — an `oxy serve` box also running `oxy worker`, or two dev instances —
-    // would otherwise share a staging file and rename each other's half-written
-    // bytes into place, under a lock-free status poll that reads the result.
-    let tmp_path = cache_dir.join(format!("manifest.json.{}.tmp", std::process::id()));
-    let final_path = cache_dir.join("manifest.json");
-
-    let json = serde_json::to_string_pretty(manifest)
-        .map_err(|e| SemanticError::Runtime(format!("manifest serialize failed: {e}")))?;
-
-    std::fs::write(&tmp_path, &json)
-        .map_err(|e| SemanticError::Runtime(format!("manifest tmp write failed: {e}")))?;
-
-    std::fs::rename(&tmp_path, &final_path)
-        .map_err(|e| SemanticError::Runtime(format!("manifest rename failed: {e}")))?;
-
-    Ok(())
-}
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
-
-    #[test]
-    fn save_and_load_manifest_roundtrip() {
-        let dir = tempfile::tempdir().unwrap();
-        let manifest = oxy_airlayer_compat::preagg::LocalManifest {
-            pulled_at: "2026-01-01T00:00:00Z".into(),
-            source_database: "my_db".into(),
-            rollups: vec![],
-        };
-        save_local_manifest(dir.path(), &manifest).unwrap();
-
-        let loaded = load_local_manifest(dir.path());
-        assert!(loaded.is_some());
-        assert_eq!(loaded.unwrap().source_database, "my_db");
-    }
-
-    #[test]
-    fn save_manifest_no_tmp_remains() {
-        let dir = tempfile::tempdir().unwrap();
-        let manifest = oxy_airlayer_compat::preagg::LocalManifest {
-            pulled_at: "2026-01-01T00:00:00Z".into(),
-            source_database: "test".into(),
-            rollups: vec![],
-        };
-        save_local_manifest(dir.path(), &manifest).unwrap();
-
-        // No staging file should remain after a successful save — matched by
-        // suffix, since the name is pid-scoped.
-        let strays: Vec<String> = std::fs::read_dir(dir.path())
-            .unwrap()
-            .filter_map(|e| e.ok())
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.ends_with(".tmp"))
-            .collect();
-        assert!(strays.is_empty(), "staging file left behind: {strays:?}");
-        assert!(dir.path().join("manifest.json").exists());
-    }
 
     /// The `SET http_timeout` / `SET http_retries` bounds are only worth
     /// anything if the linked DuckDB accepts them. A rejected statement is not
@@ -494,7 +489,7 @@ mod tests {
     fn test_execute_preagg_sql_parquet_not_found() {
         let result = execute_preagg_sql(
             "SELECT * FROM read_parquet('/does/not/exist.parquet')",
-            &PreaggSource::Local(PathBuf::from("/does/not/exist.parquet")),
+            RollupSource::Local(Path::new("/does/not/exist.parquet")),
         );
         assert!(result.is_err(), "missing parquet should error");
         let err = result.unwrap_err().to_string();

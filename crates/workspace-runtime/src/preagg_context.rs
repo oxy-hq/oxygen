@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use agentic_semantic::compile::{BlobConfig, PreaggContext};
+use agentic_semantic::compile::{BlobConfig, PreaggContext, PreaggSource};
 
 /// Where this process's rollup objects live, or `None` when no blob bucket is
 /// configured — in which case the local file is the only copy and a node that
@@ -24,6 +24,20 @@ pub fn blob_config() -> Option<BlobConfig> {
         region: env_non_empty("AWS_REGION").or_else(|| env_non_empty("AWS_DEFAULT_REGION")),
         endpoint_url: env_non_empty("AWS_ENDPOINT_URL"),
     })
+}
+
+/// `source` as `agentic_connector::rollup` reads it: the compile names the
+/// rollup in semantic terms, the engine in its own (the two crates sit side
+/// by side, so neither names the other; domain R6). One mapping, shared by
+/// every caller here and in the surfaces that read a rollup directly.
+pub fn rollup_source(source: &PreaggSource) -> agentic_connector::rollup::RollupSource<'_> {
+    match source {
+        PreaggSource::Local(path) => agentic_connector::rollup::RollupSource::Local(path),
+        PreaggSource::Blob { config, .. } => agentic_connector::rollup::RollupSource::Blob {
+            region: config.region.as_deref(),
+            endpoint_url: config.endpoint_url.as_deref(),
+        },
+    }
 }
 
 fn env_non_empty(key: &str) -> Option<String> {

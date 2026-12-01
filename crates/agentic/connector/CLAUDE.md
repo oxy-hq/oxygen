@@ -11,6 +11,13 @@ through `ArrowCapable`, which every implementor states, not through the trait), 
 `oxy_shared::redact`, the original of the scrubber the kernel copies; `redact_copy_tests` fails
 when the two differ, so change the original and copy it.
 
+**`rollup`** (feature `duckdb`) is the pre-aggregation engine: reading a rollup's Parquet in the
+process's one bounded in-memory DuckDB (`execute_preagg_sql`, `execute_preagg_sql_typed`) and
+writing a pulled rollup to Parquet (`write_result_to_parquet`). It came out of
+`agentic_semantic::preagg` in domain R6. It takes its own `RollupSource`, since `agentic-semantic`
+sits beside this crate; the domains reach it through their ports (analytics `RollupReader`,
+automation `RollupReads`, oxy-preagg `RollupParquetWriter`), never directly.
+
 ## Supported Backends
 
 | Feature flag | Connector | Backend |

@@ -172,5 +172,5 @@ fn render_naive_datetime(dt: chrono::NaiveDateTime) -> String {
 }
 
 #[cfg(test)]
-#[path = "rollup_value_tests.rs"]
+#[path = "value_tests.rs"]
 mod tests;

@@ -27,11 +27,12 @@ mod fixture_parse_tests;
 mod workspace_forwarding_tests;
 
 // Re-export the shared semantic helpers so existing call sites
-// (`agentic_automation::semantic::*`, `agentic_automation::preagg::*`,
+// (`agentic_automation::semantic::*`,
 // `agentic_automation::refresh_key_cache::*`) keep working after the
-// extraction into `agentic-semantic`.
+// extraction into `agentic-semantic`. The rollup reads are not here: they are
+// `agentic_connector::rollup` since domain R6, which a step reaches through
+// `ports::RollupReads`.
 pub use agentic_semantic::compile as semantic;
-pub use agentic_semantic::preagg;
 pub use agentic_semantic::refresh_key_cache;
 
 pub use airway_admission::AirwayAdmissionResolver;

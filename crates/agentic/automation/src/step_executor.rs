@@ -4,14 +4,13 @@
 //! semantic queries compile via airlayer then execute, and unsupported
 //! types return clear error messages.
 
-use agentic_core::hub_task::spawn_blocking_with_hub;
 use agentic_core::result::CellValue;
 use serde_json::{Value, json};
 
 use crate::config::{SemanticQueryConfig, TaskType};
 use crate::ports::{
     LookerConnection, LookerExploreQueries, LookerExploreQuery, OmniConnection, OmniTopicQueries,
-    OmniTopicQuery, StepPorts,
+    OmniTopicQuery, RollupReads, StepPorts,
 };
 use crate::render::{
     SqlRenderError, normalize_workspace_relative_ref, render_jinja_string, render_sql_checked,
@@ -39,7 +38,7 @@ pub async fn run_automation_step(
 
     let result = match &task.task_type {
         TaskType::ExecuteSql(cfg) => execute_sql(workspace, cfg, &render_context).await,
-        TaskType::SemanticQuery(cfg) => execute_semantic_query(workspace, cfg).await,
+        TaskType::SemanticQuery(cfg) => execute_semantic_query(workspace, ports.rollups, cfg).await,
 
         // These should never reach step_executor — handled by orchestrator.
         TaskType::Agent(_) => Err("agent tasks are delegated via TaskSpec::Agent".into()),
@@ -274,6 +273,7 @@ fn describe_render_failure(context: &str, error: SqlRenderError, database: &str)
 /// Compile a semantic query via airlayer and execute the resulting SQL.
 async fn execute_semantic_query(
     workspace: &dyn WorkspaceContext,
+    rollups: &dyn RollupReads,
     cfg: &Value,
 ) -> Result<Value, String> {
     let query_config: SemanticQueryConfig = serde_json::from_value(cfg.clone())
@@ -361,14 +361,10 @@ async fn execute_semantic_query(
         crate::semantic::CompiledQuery::Preaggregation {
             preagg_sql, source, ..
         } => {
-            let sql_for_exec = preagg_sql.clone();
-            let source_for_exec = source.clone();
-            let mut result = spawn_blocking_with_hub(move || {
-                crate::preagg::execute_preagg_sql(&sql_for_exec, &source_for_exec)
-            })
-            .await
-            .map_err(|e| format!("local Parquet execution task panicked: {e}"))?
-            .map_err(|e| format!("local Parquet execution failed: {e}"))?;
+            let mut result = rollups
+                .read_rollup(preagg_sql.clone(), source)
+                .await
+                .map_err(|e| e.to_string())?;
             result = attach_sql(result, &preagg_sql);
             result["is_preagg"] = serde_json::json!(true);
             Ok(result)

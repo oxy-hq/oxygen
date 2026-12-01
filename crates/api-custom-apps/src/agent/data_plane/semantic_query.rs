@@ -539,7 +539,10 @@ pub async fn run_semantic_query(
             let hub = sentry::Hub::current();
             match tokio::task::spawn_blocking(move || {
                 sentry::Hub::run(hub, || {
-                    agentic_semantic::preagg::execute_preagg_sql(&read_sql, &src)
+                    agentic_connector::rollup::execute_preagg_sql(
+                        &read_sql,
+                        oxy_workspace_runtime::preagg_context::rollup_source(&src),
+                    )
                 })
             })
             .await

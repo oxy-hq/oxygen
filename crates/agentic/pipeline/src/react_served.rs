@@ -318,7 +318,7 @@ pub(crate) fn build_context(
         domain_docs: inputs.domain_docs,
         // The platform's rollups, as the FSM's served chat forwards them
         // (`start_analytics`): `query` reads a covering live one.
-        preagg: platform.preagg_context(),
+        preagg: crate::rollup_reads::rollups(platform.preagg_context()),
         ..BuildContext::default()
     }
 }

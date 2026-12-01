@@ -39,6 +39,7 @@ use oxy::config::scan::{self, ScanDirParse, SemanticTarget};
 use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_config::scan_dir::{ScanDir, SemanticEntity};
+use oxy_workspace_runtime::preagg_context::rollup_source;
 use oxy_workspace_runtime::scan_source::{
     ErrorResponse, resolve_query_scan_source, scan_source_revision, semantic_err,
 };
@@ -678,7 +679,12 @@ pub async fn execute_semantic_query(
                     // `COPY (…) TO '<dest>'` can fail mid-write, and the
                     // fallback returns a different `file_name` — so nothing
                     // would ever claim this partial file. Drop it here.
-                    write_preagg_parquet(&sql, &src, &dest_path).inspect_err(|_| {
+                    agentic_connector::rollup::write_preagg_parquet(
+                        &sql,
+                        rollup_source(&src),
+                        &dest_path,
+                    )
+                    .inspect_err(|_| {
                         let _ = std::fs::remove_file(&dest_path);
                     })
                 })
@@ -698,7 +704,7 @@ pub async fn execute_semantic_query(
                 let sql = preagg_sql.clone();
                 let src = source.clone();
                 tokio::task::spawn_blocking(move || {
-                    agentic_semantic::preagg::execute_preagg_sql(&sql, &src)
+                    agentic_connector::rollup::execute_preagg_sql(&sql, rollup_source(&src))
                 })
                 .await
                 .map_err(|e| sql_error_500(format!("preagg task panicked: {e}")))?
@@ -726,30 +732,6 @@ pub async fn execute_semantic_query(
             }
         }
     }
-}
-
-/// Write the result of `preagg_sql` (which `read_parquet(...)`s from the
-/// local rollup cache) into `dest_path` as a Parquet file via DuckDB's
-/// `COPY ... TO ... (FORMAT PARQUET)`. Keeps every byte inside DuckDB so
-/// we never round-trip rows through Rust just to serialize them again.
-fn write_preagg_parquet(
-    preagg_sql: &str,
-    source: &agentic_semantic::compile::PreaggSource,
-    dest_path: &std::path::Path,
-) -> Result<(), String> {
-    // Same two-tier source as any other rollup read: a local file has to be
-    // there, a blob source is read in place and has nothing to stat.
-    let conn = agentic_semantic::preagg::prepared_duckdb_connection(source)
-        .map_err(|e| format!("preagg duckdb pool: {e}"))?;
-    let dest = dest_path
-        .to_str()
-        .ok_or_else(|| "non-UTF8 dest path".to_string())?
-        .replace('\'', "''");
-    let trimmed = preagg_sql.trim().trim_end_matches(';');
-    let sql = format!("COPY ({trimmed}) TO '{dest}' (FORMAT PARQUET)");
-    conn.execute_batch(&sql)
-        .map_err(|e| format!("DuckDB parquet write failed: {e}"))?;
-    Ok(())
 }
 
 /// Convert the JSON blob produced by `execute_preagg_sql` (shape:

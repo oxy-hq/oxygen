@@ -487,9 +487,9 @@ impl AnalyticsSolver {
                 // where it happens. Wrapping this in `tokio::time::timeout`
                 // would not help: it runs in `spawn_blocking`, where dropping
                 // the future detaches the task instead of cancelling it.
-                let rollup_result = crate::preagg_exec::execute_rollup(
-                    preagg_sql.clone(),
-                    source.clone(),
+                let rollup_result = crate::preagg_exec::read_rollup(
+                    &self.preagg,
+                    (preagg_sql.clone(), source.clone()),
                     DEFAULT_SAMPLE_LIMIT,
                 )
                 .instrument(tool_span.clone())

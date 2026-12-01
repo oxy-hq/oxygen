@@ -240,7 +240,10 @@ fn payload_for(manifest_yaml: &str, schema_yaml: &str) -> SolutionPayload {
     );
 
     let solver = AnalyticsSolver::new(LlmClient::new("dummy"), catalog, Box::new(StubConnector))
-        .with_preagg(Some(preagg_ctx(&workspace)));
+        .with_preagg(Some(crate::preagg_exec::Rollups::new(
+            preagg_ctx(&workspace),
+            Arc::new(crate::preagg_exec::DuckDbRollupsForTests),
+        )));
 
     solver.build_semantic_payload(sql, &request)
 }

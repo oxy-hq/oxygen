@@ -231,6 +231,7 @@ dependencies = [
 name = "agentic-analytics"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-core",
  "agentic-llm",
  "agentic-runtime",
@@ -512,12 +513,11 @@ dependencies = [
 name = "agentic-semantic"
 version = "0.5.162"
 dependencies = [
- "agentic-core",
+ "agentic-connector",
  "chrono",
  "chrono-english",
  "duckdb",
  "oxy-airlayer-compat",
- "oxy-duckdb-limits",
  "oxy-shared",
  "serde",
  "serde_json",
@@ -10311,6 +10311,7 @@ dependencies = [
 name = "oxy-api-semantic"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-core",
  "agentic-runtime",
  "agentic-semantic",

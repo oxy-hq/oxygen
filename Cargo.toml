@@ -592,7 +592,7 @@ aho-corasick = "1.1"
 #     against a caller that runs only `plan.statements`, but an existing
 #     deployment's `__manifest` then never acquires `refresh_key_value` /
 #     `refresh_key_checked_at` and every upsert fails. `execute_build_plan` in
-#     crates/agentic/semantic/src/preagg.rs now runs prelude -> migrations
+#     crates/preagg/src/warehouse.rs now runs prelude -> migrations
 #     (best-effort, they are expected to fail once applied) -> the rest.
 #
 #   * **`None` and an empty `LiveRollups` are opposites.** `None` means "don't

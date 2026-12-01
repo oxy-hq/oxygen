@@ -19,6 +19,11 @@
 //!   [`blob::PreaggBlobStore`] port `oxy-api-semantic` implements. Both were
 //!   `oxy-compile`'s `preagg_ledger` and `preagg_blob` until 2026-12-01
 //!   (domain wave D, decision F7(a)).
+//! - [`local_cache`] is the node-local cache on disk (the manifest's atomic
+//!   read and write, the Parquet hot swap), and [`warehouse`] the pull, which
+//!   writes its Parquet through the [`warehouse::RollupParquetWriter`] port
+//!   `oxy-api-semantic` implements (both out of `agentic_semantic::preagg` in
+//!   domain R6).
 //! - [`manifest_lock`] is the per-workspace manifest write lock a cycle holds
 //!   to publish. `oxy-app`'s `preagg_executor` imports it from here.
 //! - The compile worker's post-promote nudge (enqueue a cycle when a promote
@@ -56,6 +61,7 @@ pub mod freshness;
 pub mod generation;
 pub mod ledger;
 pub(crate) mod leftover_tables;
+pub mod local_cache;
 pub mod manifest_lock;
 pub mod rebuild;
 pub mod retract;

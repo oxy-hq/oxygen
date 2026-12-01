@@ -38,7 +38,7 @@ pub struct ReactInputs {
     pub advisor: bool,
     /// The platform's rollups (`BuildContext::preagg`): `query` reads a
     /// covering live one for a `semantic` query. `None` changes nothing.
-    pub preagg: Option<agentic_semantic::compile::PreaggContext>,
+    pub preagg: Option<Rollups>,
     /// A person can answer `ask_user`. `false` (an auto-accept chat, an
     /// automation step, a scheduled run): the toolset has no `ask_user`, so
     /// the run never suspends, and the prompt says to pick the most likely
@@ -121,7 +121,7 @@ impl ReactAnalytics {
             default_connector: inputs.default_connector,
             semantic_only: inputs.semantic_only,
             verified,
-            rollups: inputs.preagg.map(Rollups::new),
+            rollups: inputs.preagg,
         });
         let mut tools: Vec<Arc<dyn Tool>> = vec![
             Arc::new(SearchTool::new(inputs.files.clone())),

@@ -343,7 +343,8 @@ agentic_core = ["agentic-core"]
 agentic_runtime = ["agentic-runtime"]
 
 # Infrastructure the domains sit on. agentic-semantic is placed here by its
-# dependencies (core + connector + oxy-shared), not by the table in
+# dependencies (oxy-airlayer-compat + oxy-shared since domain R6, which moved
+# its DuckDB reads and writes to agentic-connector), not by the table in
 # crates/agentic/CLAUDE.md, which does not mention it.
 agentic_infra = ["agentic-connector", "agentic-llm", "agentic-semantic"]
 

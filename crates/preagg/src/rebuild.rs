@@ -14,6 +14,7 @@ use agentic_core::connector::{ConnectorProvider, DatabaseConnector, SqlDialect};
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
 use crate::blob::PreaggBlobStore;
+use crate::warehouse::RollupParquetWriter;
 
 // ── Shared context for a single rollup rebuild within a cycle ─────────────────
 
@@ -58,6 +59,9 @@ pub struct RebuildContext {
     /// Where the manifest and Parquet are mirrored for the other nodes (the
     /// cycle's [`crate::worker_config::PreaggWorkerConfig::blob`]).
     pub blob: Arc<dyn PreaggBlobStore>,
+    /// What writes the pulled rollup's Parquet (the cycle's
+    /// [`crate::worker_config::PreaggWorkerConfig::parquet`]).
+    pub parquet: Arc<dyn RollupParquetWriter>,
 }
 
 /// How a rebuild ended.
@@ -431,9 +435,14 @@ async fn pull_to_staging(
     // Armed before the pull starts, so a pull that fails, or is dropped by a
     // rebuild timeout or cancel, takes its partial file with it.
     let staging = staging::StagingFile::new(temp_path);
-    let file_written = crate::warehouse::pull_rollup(connector, &fq_table, staging.path())
-        .await
-        .map_err(|e| e.to_string())?;
+    let file_written = crate::warehouse::pull_rollup(
+        connector,
+        rebuild_ctx.parquet.as_ref(),
+        &fq_table,
+        staging.path(),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
 
     Ok(file_written.then_some(publish::Staged {
         staging,
@@ -524,7 +533,7 @@ async fn commit_manifest_and_cache(
     let local_entry_owned = local_entry;
 
     let superseded = tokio::task::spawn_blocking(move || {
-        let mut manifest = agentic_semantic::preagg::load_local_manifest(&cache_dir_owned)
+        let mut manifest = crate::local_cache::load_local_manifest(&cache_dir_owned)
             .unwrap_or_else(|| oxy_airlayer_compat::preagg::LocalManifest {
                 pulled_at: chrono::Utc::now().to_rfc3339(),
                 source_database: database_name_owned,
@@ -616,7 +625,7 @@ async fn commit_manifest_and_cache(
         // this returns, so no reader can hold an entry pointing at a file we
         // already removed. This is `retract`'s manifest-first rule
         // applied to a replacement rather than a removal.
-        agentic_semantic::preagg::save_local_manifest(&cache_dir_owned, &manifest)
+        crate::local_cache::save_local_manifest(&cache_dir_owned, &manifest)
             .map_err(|e| e.to_string())?;
         Ok::<Vec<String>, String>(reaped)
     })

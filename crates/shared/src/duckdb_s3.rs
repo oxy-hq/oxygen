@@ -4,12 +4,12 @@
 //! connector reads a compile-time S3 mirror of a local-file database
 //! (`oxy-compile::duckdb_mirror` → `connector::duckdb::build_s3_mirror_sql`),
 //! and the *pre-aggregation* read path reads a rollup Parquet another node
-//! built (`agentic_semantic::preagg`). The endpoint handling below is the part
+//! built (`agentic_connector::rollup`). The endpoint handling below is the part
 //! worth having in one place — it was learned once, painfully, and getting it
 //! wrong fails every read with a hostname error rather than anything that
 //! points at S3 configuration.
 //!
-//! Lives in `oxy-shared` because `agentic-semantic` may not depend on `oxy`.
+//! Lives in `oxy-shared` because neither reader may depend on `oxy`.
 
 /// Per-range-request bounds for an `s3://` read.
 ///
@@ -73,14 +73,14 @@ impl S3ReadBounds {
 /// EAGERLY at create time, so the secret holds whatever key/secret/session
 /// token it produced then — and on EKS (IRSA web identity) or EC2 (IMDS) those
 /// are time-boxed to roughly an hour. A caller that issues this once per
-/// process (`agentic_semantic::preagg` does, because eager resolution is
+/// process (`agentic_connector::rollup` does, because eager resolution is
 /// exactly what makes re-issuing per read expensive) would otherwise start
 /// 403ing about an hour into a pod's life and stay there. `REFRESH` tells
 /// DuckDB to re-resolve the chain when the credential expires.
 ///
 /// Order matters twice: the `SET`s must follow `LOAD httpfs`, which is what
 /// registers those settings, and a caller that skips the extension statements
-/// on later calls (`agentic_semantic::preagg` does, since `httpfs` is
+/// on later calls (`agentic_connector::rollup` does, since `httpfs` is
 /// per-DuckDB-instance) must still run the rest.
 pub fn s3_setup_sql(
     secret_name: &str,

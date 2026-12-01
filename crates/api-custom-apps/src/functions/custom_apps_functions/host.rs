@@ -1904,7 +1904,10 @@ async fn read_rollup(
     let hub = sentry::Hub::current();
     let value = tokio::task::spawn_blocking(move || {
         sentry::Hub::run(hub, || {
-            agentic_semantic::preagg::execute_preagg_sql(&read_sql, &src)
+            agentic_connector::rollup::execute_preagg_sql(
+                &read_sql,
+                oxy_workspace_runtime::preagg_context::rollup_source(&src),
+            )
         })
     })
     .await

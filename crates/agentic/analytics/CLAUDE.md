@@ -82,7 +82,9 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
   still needs a test that the fake connector never received the write.
 - **A rollup read is the one query that skips the connector.** `tools::rollup` answers
   a covered `semantic` query from a live pre-aggregation's Parquet in an in-memory
-  DuckDB (`preagg_exec::execute_rollup`, the FSM's executor). It is safe because the SQL
+  DuckDB, through the `preagg_exec::RollupReader` port that a run's `Rollups` carries
+  (the FSM's executor too; the adapter is `agentic_pipeline::rollup_reads` over
+  `agentic_connector::rollup`, domain R6; this crate never names the engine). It is safe because the SQL
   is Oxy's (`generate_reagg_sql`), wrapped as `SELECT * FROM (…) LIMIT n`, and reads
   only files the rebuild wrote. A raw `sql` or `verified` query must never reach it.
   The `is_preagg` flag on the row names the tier that answered, so a fallback to the
