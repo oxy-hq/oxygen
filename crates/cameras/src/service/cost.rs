@@ -10,6 +10,7 @@
 
 use crate::airhouse::escape::{sql_str, sql_ts};
 use crate::entities::{cameras, edge_boxes, sites};
+use crate::ports::airhouse::CameraAirhouse;
 use crate::service::pricing;
 use crate::service::{ServiceError, ServiceResult};
 use chrono::{DateTime, Utc};
@@ -104,6 +105,7 @@ pub struct WorkspaceCost {
 /// would otherwise turn into a cross-workspace cost leak.
 pub async fn box_cost_for(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     edge_box_id: Uuid,
     range: CostRange,
@@ -136,7 +138,7 @@ pub async fn box_cost_for(
     let by_model = if camera_ids.is_empty() {
         Vec::new()
     } else {
-        aggregate_by_model(workspace_id, &camera_ids, range.since()).await?
+        aggregate_by_model(airhouse, workspace_id, &camera_ids, range.since()).await?
     };
     Ok(roll_up_box(edge_box_id, range, by_model))
 }
@@ -153,6 +155,7 @@ pub async fn box_cost_for(
 /// compliance reports yet.
 pub async fn workspace_total_since(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     since: DateTime<Utc>,
 ) -> ServiceResult<i64> {
@@ -182,7 +185,7 @@ pub async fn workspace_total_since(
     if camera_ids.is_empty() {
         return Ok(0);
     }
-    let by_model = aggregate_by_model(workspace_id, &camera_ids, since).await?;
+    let by_model = aggregate_by_model(airhouse, workspace_id, &camera_ids, since).await?;
     Ok(by_model.iter().filter_map(|m| m.cost_usd_micros).sum())
 }
 
@@ -190,6 +193,7 @@ pub async fn workspace_total_since(
 /// descending so the heaviest boxes show first.
 pub async fn workspace_cost_for(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     range: CostRange,
 ) -> ServiceResult<WorkspaceCost> {
@@ -204,7 +208,7 @@ pub async fn workspace_cost_for(
     for b in &box_rows {
         // Reuse the per-box path so the ownership + model
         // aggregation logic stays in one place.
-        let cost = box_cost_for(db, workspace_id, b.id, range).await?;
+        let cost = box_cost_for(db, airhouse, workspace_id, b.id, range).await?;
         by_box.push(cost);
     }
 
@@ -244,11 +248,12 @@ fn roll_up_box(edge_box_id: Uuid, range: CostRange, by_model: Vec<CostByModel>) 
 /// `Table doesn't exist` (fresh workspace, no compliance schema
 /// yet) collapses to an empty result rather than an error.
 async fn aggregate_by_model(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     camera_ids: &[Uuid],
     since: DateTime<Utc>,
 ) -> ServiceResult<Vec<CostByModel>> {
-    let client = match crate::airhouse::connect_for_reads(workspace_id).await {
+    let client = match crate::airhouse::connect_for_reads(airhouse, workspace_id).await {
         Ok(c) => c,
         Err(e) => {
             tracing::warn!(
@@ -278,7 +283,7 @@ async fn aggregate_by_model(
     let msgs = match client.simple_query(&sql).await {
         Ok(m) => m,
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_compliance_reports") {
                 tracing::debug!(
                     workspace_id = %workspace_id,

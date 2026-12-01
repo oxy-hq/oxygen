@@ -45,6 +45,7 @@ pub(super) fn build_workspace_routes(
             oxy_api_cameras::routes::workspace_routes::<AppState>(
                 agentic_state.db.clone(),
                 oxy_api_cameras::camera_alerts::sender(),
+                oxy_api_cameras::airhouse::shared(),
             ),
             "oxy-api-cameras owns these paths; every one reads Postgres or S3",
         )
@@ -200,7 +201,10 @@ pub(super) fn build_external_workspace_routes(
         .nest_all(
             "/world-model/camera-stream",
             RouteRole::FleetOk,
-            oxy_api_cameras::routes::external_stream_routes::<AppState>(agentic_state.db.clone()),
+            oxy_api_cameras::routes::external_stream_routes::<AppState>(
+                agentic_state.db.clone(),
+                oxy_api_cameras::airhouse::shared(),
+            ),
             "camera streaming signals against Postgres + the media edge",
         )
         // Evidence/compliance clip playback for standalone apps — mints a

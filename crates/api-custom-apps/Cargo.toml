@@ -20,8 +20,6 @@ default = ["custom-app-functions"]
 custom-app-functions = ["deno_core", "deno_error"]
 
 [dependencies]
-# The platform's own Airhouse clients (event log copy, table tracker).
-oxy-cameras = { workspace = true }
 # `data_plane`: the query routes' OpenAPI operations and request/response schemas.
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 utoipa-axum = { workspace = true }
@@ -81,7 +79,10 @@ agentic-connector = { workspace = true, features = [
     "mysql",
     "domo",
 ] }
-airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry"] }
+# `tenant`: the platform's own Airhouse clients (event log copy, table
+# tracker, change relay), straight from `airhouse::tenant` (they were reached
+# through `oxy_cameras::airhouse`'s re-export until domain wave D).
+airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
 sqlparser = { workspace = true, features = ["visitor"] }
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
@@ -139,6 +140,9 @@ oxy-git = { workspace = true } # GitHubAppAuth
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The shared test harness (`#[path]`-included from crates/test-utils/harness) runs
+# the cameras migrator on each fresh database.
+oxy-cameras = { workspace = true }
 # The tests' driver ports over the pipeline (`PipelineDrivers`), as `oxy-server`
 # builds them. Dev-only since depth agentic-4 B4b: an Oxy Function's
 # `ctx.airway` seeds through `AirwayRuns::start`.

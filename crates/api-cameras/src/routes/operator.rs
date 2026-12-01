@@ -31,6 +31,7 @@ use crate::routes::dto::{
 };
 use crate::routes::errors::map as map_err;
 use oxy_auth::extractor::OptionalUserExtractor;
+use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
 use oxy_cameras::ports::unifi::UnifiConnector;
 use oxy_cameras::service::{
     self, audit, budget, camera_health, clips, compliance, config, cost, fleet, listing, logs,
@@ -539,6 +540,7 @@ struct ComplianceSummaryQuery {
 /// the camera has zero reports (so the UI can show "0 incidents" as
 /// actionable signal — the camera is configured, just clean).
 async fn get_site_compliance_summary(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspaceSitePath {
         workspace_id,
@@ -557,7 +559,7 @@ async fn get_site_compliance_summary(
             }
         },
     };
-    match compliance::summary_for_site(&db, workspace_id, site_id, since_dt).await {
+    match compliance::summary_for_site(&db, &*airhouse, workspace_id, site_id, since_dt).await {
         Ok(rows) => {
             let dtos: Vec<CameraComplianceSummaryDto> = rows.into_iter().map(Into::into).collect();
             Json(dtos).into_response()
@@ -598,6 +600,7 @@ struct DashboardQuery {
 /// (two SELECTs back-to-back over the same connection) regardless of
 /// how many sites the workspace owns.
 async fn get_dashboard_rollup(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     axum::extract::Query(query): axum::extract::Query<DashboardQuery>,
@@ -605,7 +608,7 @@ async fn get_dashboard_rollup(
     let since = query
         .since
         .unwrap_or_else(|| chrono::Utc::now() - chrono::Duration::hours(24));
-    match service::dashboard::rollup(&db, workspace_id, query.site_id, since).await {
+    match service::dashboard::rollup(&db, &*airhouse, workspace_id, query.site_id, since).await {
         Ok(rollup) => Json(rollup).into_response(),
         Err(e) => map_err(e),
     }
@@ -633,6 +636,7 @@ struct FleetComplianceReportsQuery {
 /// One Airhouse round-trip regardless of camera count. Drives the
 /// Detections page (replaces a per-camera fan-out).
 async fn list_fleet_compliance_reports(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     axum::extract::Query(query): axum::extract::Query<FleetComplianceReportsQuery>,
@@ -640,7 +644,8 @@ async fn list_fleet_compliance_reports(
     let limit = query
         .limit
         .unwrap_or(service::compliance::DEFAULT_LIST_LIMIT);
-    match service::compliance::list_for_fleet(&db, workspace_id, query.site_id, query.since, limit)
+    let window = compliance::ListWindow::new(query.since, limit);
+    match service::compliance::list_for_fleet(&db, &*airhouse, workspace_id, query.site_id, window)
         .await
     {
         Ok(rows) => Json(rows).into_response(),
@@ -658,12 +663,19 @@ struct FleetComplianceSummaryQuery {
 /// per-camera totals across the workspace (or one site). Drives the
 /// Playback Grid view (replaces a per-site fan-out).
 async fn get_fleet_compliance_summary(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     axum::extract::Query(query): axum::extract::Query<FleetComplianceSummaryQuery>,
 ) -> Response {
-    match service::compliance::summary_for_fleet(&db, workspace_id, query.site_id, query.since)
-        .await
+    match service::compliance::summary_for_fleet(
+        &db,
+        &*airhouse,
+        workspace_id,
+        query.site_id,
+        query.since,
+    )
+    .await
     {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
@@ -946,6 +958,7 @@ fn default_cost_range() -> cost::CostRange {
 /// — per-box VLM cost rollup with model breakdown. See
 /// [`cost::box_cost_for`] for the ownership chain and aggregation.
 async fn get_edge_box_cost(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspaceEdgeBoxPath {
         workspace_id,
@@ -953,7 +966,7 @@ async fn get_edge_box_cost(
     }): Path<WorkspaceEdgeBoxPath>,
     Query(CostQuery { range }): Query<CostQuery>,
 ) -> Response {
-    match cost::box_cost_for(&db, workspace_id, box_id, range).await {
+    match cost::box_cost_for(&db, &*airhouse, workspace_id, box_id, range).await {
         Ok(v) => Json(v).into_response(),
         Err(e) => map_err(e),
     }
@@ -980,6 +993,7 @@ struct LogsQuery {
 /// though the URL has both, because a bug in route assembly would
 /// otherwise turn into a cross-workspace log leak.
 async fn get_edge_box_logs(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspaceEdgeBoxPath {
         workspace_id,
@@ -1000,7 +1014,7 @@ async fn get_edge_box_logs(
         since: q.since,
         limit: q.limit,
     };
-    match logs::list_for_box(workspace_id, box_id, filter).await {
+    match logs::list_for_box(&*airhouse, workspace_id, box_id, filter).await {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
     }
@@ -1009,11 +1023,12 @@ async fn get_edge_box_logs(
 /// `GET /{wid}/cameras/cost?range=24h|7d|30d` — workspace-wide
 /// rollup with per-box breakdown sorted heaviest-first.
 async fn get_workspace_cost(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Query(CostQuery { range }): Query<CostQuery>,
 ) -> Response {
-    match cost::workspace_cost_for(&db, workspace_id, range).await {
+    match cost::workspace_cost_for(&db, &*airhouse, workspace_id, range).await {
         Ok(v) => Json(v).into_response(),
         Err(e) => map_err(e),
     }
@@ -1023,10 +1038,11 @@ async fn get_workspace_cost(
 /// month-end, and the configured ceiling. Drives the Cameras
 /// dashboard banner. Same workspace gate as the cost endpoints.
 async fn get_budget_status(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match budget::get_status(&db, workspace_id).await {
+    match budget::get_status(&db, &*airhouse, workspace_id).await {
         Ok(v) => Json(v).into_response(),
         Err(e) => map_err(e),
     }
@@ -1071,10 +1087,11 @@ async fn list_audit_events(
 /// cameras that have never reported (as `unknown`) so the
 /// operator can distinguish "silent" from "configured."
 async fn get_camera_health_summary(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match camera_health::summarize_for_workspace(&db, workspace_id).await {
+    match camera_health::summarize_for_workspace(&db, &*airhouse, workspace_id).await {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
     }
@@ -1435,6 +1452,7 @@ struct ComplianceListQuery {
 /// the broker; service layer enforces workspace ownership on the
 /// camera before any pgwire traffic.
 async fn list_compliance_reports(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspaceCameraPath {
         workspace_id,
@@ -1454,7 +1472,8 @@ async fn list_compliance_reports(
         },
     };
     let limit = limit.unwrap_or(compliance::DEFAULT_LIST_LIMIT);
-    match compliance::list_for_camera(&db, workspace_id, cam_id, since_dt, limit).await {
+    let window = compliance::ListWindow::new(since_dt, limit);
+    match compliance::list_for_camera(&db, &*airhouse, workspace_id, cam_id, window).await {
         Ok(rows) => {
             let dtos: Vec<ComplianceReportDto> = rows.into_iter().map(Into::into).collect();
             Json(dtos).into_response()
@@ -2060,6 +2079,7 @@ async fn unifi_preview(
 }
 
 async fn unifi_import(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Json(body): Json<UnifiImportBody>,
@@ -2080,7 +2100,7 @@ async fn unifi_import(
         console_ids: body.console_ids,
         site_filter: body.site_filter,
     };
-    match onboarding::import(&db, client.as_ref(), input).await {
+    match onboarding::import(&db, &*airhouse, client.as_ref(), input).await {
         Ok(r) => Json(r).into_response(),
         Err(e) => map_err(e),
     }
@@ -2148,6 +2168,7 @@ struct StreamComplianceReportDto {
 }
 
 async fn list_stream_compliance_reports(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspaceCameraPath {
         workspace_id,
@@ -2167,7 +2188,8 @@ async fn list_stream_compliance_reports(
         },
     };
     let limit = limit.unwrap_or(compliance::DEFAULT_LIST_LIMIT);
-    match compliance::list_for_camera(&db, workspace_id, cam_id, since_dt, limit).await {
+    let window = compliance::ListWindow::new(since_dt, limit);
+    match compliance::list_for_camera(&db, &*airhouse, workspace_id, cam_id, window).await {
         Ok(rows) => Json(
             rows.into_iter()
                 .map(|r| StreamComplianceReportDto {
@@ -2211,43 +2233,5 @@ async fn list_stream_registry(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sh_squote_wraps_plain() {
-        assert_eq!(sh_squote("Jetson Orin Nano"), "'Jetson Orin Nano'");
-    }
-
-    #[test]
-    fn sh_squote_escapes_embedded_single_quote() {
-        // `Jim's Box` would otherwise close the quote and run the
-        // tail unquoted. Standard POSIX trick: close, escaped-quote,
-        // reopen.
-        assert_eq!(sh_squote("Jim's Box"), "'Jim'\\''s Box'");
-    }
-
-    #[test]
-    fn render_install_command_quotes_label_with_apostrophe() {
-        let cmd = render_install_command(
-            Uuid::nil(),
-            "secret-b64",
-            "Jim's Box",
-            Some("tskey-auth-doesnt-matter"),
-        );
-        // Whatever else is in the command, the label must be
-        // contained inside a fully-closed single-quoted region.
-        assert!(cmd.contains("--hardware-label 'Jim'\\''s Box'"));
-    }
-
-    #[test]
-    fn render_install_command_quotes_ts_authkey_with_metachars() {
-        let cmd = render_install_command(
-            Uuid::nil(),
-            "secret-b64",
-            "label",
-            Some("tskey'-with-quote"),
-        );
-        assert!(cmd.contains("--ts-authkey 'tskey'\\''-with-quote'"));
-    }
-}
+#[path = "operator_tests.rs"]
+mod tests;

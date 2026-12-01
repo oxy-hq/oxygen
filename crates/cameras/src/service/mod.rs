@@ -102,7 +102,7 @@ pub enum ServiceError {
     /// SELECT. The route layer surfaces these as 502 Bad Gateway: the
     /// caller's input was fine but our downstream errored.
     #[error("airhouse error: {0}")]
-    Airhouse(#[from] crate::airhouse::AirhouseError),
+    Airhouse(#[from] crate::ports::airhouse::AirhouseError),
 
     /// Reserved for future paths that depend on infrastructure not yet
     /// in place.

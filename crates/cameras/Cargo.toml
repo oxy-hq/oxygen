@@ -19,16 +19,16 @@ oxy-shared = { workspace = true }
 # rather than wiring its own AES dep so rotation/key-mgmt has one
 # code path.
 oxy-platform = { workspace = true }
-airhouse = { workspace = true, features = ["tenant"] }
 
 # Presigned S3 URLs for compliance clip archival (Tier B #6).
 # Server holds the only AWS principal; workers never see creds.
 aws-config = { workspace = true, features = ["behavior-version-latest"] }
 aws-sdk-s3 = { workspace = true }
 
-# Pgwire client for the per-tenant Airhouse writes. tokio-postgres simple-query
-# (no $N placeholders) is what DuckLake speaks. The connection itself (TLS
-# included) is `airhouse::tenant`'s.
+# `SimpleQueryMessage`, the rows a session of the `ports::airhouse` port
+# returns (simple-query: DuckLake speaks no $N placeholders). The connection
+# itself is the adapter's (`oxy_api_cameras::airhouse`, over `airhouse::tenant`):
+# the domain names no infrastructure crate.
 tokio-postgres = { workspace = true }
 async-stream = { workspace = true }
 

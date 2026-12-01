@@ -14,8 +14,8 @@
 //!   latest image, true as of its `seq`, until the baseline completes and the
 //!   view moves to it.
 
+use ::airhouse::tenant::escape::sql_str;
 use chrono::{DateTime, SecondsFormat, Utc};
-use oxy_cameras::airhouse::escape::sql_str;
 
 use super::{BASELINES_TABLE, cast, changes_table_name, qualified, quote};
 use crate::oltp_changes::relay::table::{DuckType, ShapeVersion};

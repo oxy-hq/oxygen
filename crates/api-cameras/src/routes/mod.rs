@@ -32,6 +32,7 @@ use axum::{Extension, Router, middleware};
 use sea_orm::DatabaseConnection;
 
 use oxy_cameras::auth::require_device_token;
+use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
 
 /// Edge-facing `/control/*` tree. Mount at the top level of the app
 /// router (no workspace prefix — the device token resolves
@@ -48,9 +49,9 @@ use oxy_cameras::auth::require_device_token;
 ///
 /// ```ignore
 /// let db = agentic_state.db.clone();
-/// app_router = app_router.merge(oxy_api_cameras::routes::router::<AppState>(db));
+/// app_router = app_router.merge(oxy_api_cameras::routes::router::<AppState>(db, airhouse));
 /// ```
-pub fn router<S>(db: DatabaseConnection) -> Router<S>
+pub fn router<S>(db: DatabaseConnection, airhouse: SharedCameraAirhouse) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
@@ -66,6 +67,7 @@ where
         .merge(mtx_auth_routes)
         .merge(fleet_routes)
         .layer(Extension(db))
+        .layer(Extension(airhouse))
 }
 
 /// Operator-facing workspace-scoped tree. Designed to be merged into
@@ -77,7 +79,7 @@ where
 ///
 /// ```ignore
 /// // crates/server/src/router/workspace.rs
-/// .merge(oxy_api_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts))
+/// .merge(oxy_api_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts, airhouse))
 /// ```
 ///
 /// Each route here trusts `workspace_id` from the URL — the upstream
@@ -86,10 +88,13 @@ where
 /// belongs to that workspace (defense in depth against URL-guessing).
 ///
 /// `alerts` is the `AlertSender` adapter `POST /fleet/test-alert`
-/// sends through (see `service::alerts`).
+/// sends through (see `service::alerts`); `airhouse` is the
+/// `ports::airhouse` adapter every Airhouse read and write goes through
+/// (`crate::airhouse::shared`).
 pub fn workspace_routes<S>(
     db: DatabaseConnection,
     alerts: std::sync::Arc<dyn oxy_cameras::service::alerts::AlertSender>,
+    airhouse: SharedCameraAirhouse,
 ) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -97,16 +102,22 @@ where
     operator::routes::<S>()
         .layer(Extension(db))
         .layer(Extension(alerts))
+        .layer(Extension(airhouse))
 }
 
 /// Live-stream subtree for the EXTERNAL API surface. Nested by the app
 /// crate under `/{workspace_id}/world-model/camera-stream` behind
 /// API-key-only auth.
-pub fn external_stream_routes<S>(db: DatabaseConnection) -> Router<S>
+pub fn external_stream_routes<S>(
+    db: DatabaseConnection,
+    airhouse: SharedCameraAirhouse,
+) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    operator::external_stream_routes::<S>().layer(Extension(db))
+    operator::external_stream_routes::<S>()
+        .layer(Extension(db))
+        .layer(Extension(airhouse))
 }
 
 /// Clip-playback URL for the EXTERNAL API surface. Merged by the app crate

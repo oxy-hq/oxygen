@@ -2,12 +2,13 @@
 //! workspace's Airhouse tenant, minted through the SA broker.
 //!
 //! Every Oxy writer that lands rows in a workspace's Airhouse on Oxy's own
-//! behalf goes through here: the camera fleet (`oxy_cameras::airhouse`, which
+//! behalf goes through here: the camera fleet (through its domain port, whose
+//! adapter is `oxy_api_cameras::airhouse`; the domain's `oxy_cameras::airhouse`
 //! adds its `oxy_cam_*` schema on top), the custom-app usage drain
 //! (`oxy_custom_apps::usage_airhouse`), and the custom-app event mirror and
 //! change relay (`oxy-api-custom-apps`). Down from `oxy_cameras::airhouse`
-//! (crate-tiers stage D1), where it began as the camera fleet's writer; that
-//! path re-exports it for one release. The env knobs keep their
+//! (crate-tiers stage D1), where it began as the camera fleet's writer; the
+//! re-export there is gone. The env knobs keep their
 //! `OXY_CAMERAS_AIRHOUSE_*` names.
 //!
 //! - [`client`] — **persistent, per-tenant** pgwire clients: one long-lived
@@ -132,32 +133,9 @@ fn truncate_on_char_boundary(mut text: String) -> String {
     text
 }
 
-/// Whether `err` says THIS table has not been created yet.
-///
-/// Every caller is a read whose contract is "a workspace that has never written
-/// gets an empty result, not an error", and DuckLake ships no SQLSTATE precise
-/// enough to match on — hence a substring test.
-///
-/// The table name is part of the match on purpose. The predicate this replaced
-/// was `contains("Table") && contains("does not exist")`, which also matches
-/// things that are real bugs and must not be swallowed: `Catalog Error: Table
-/// Function with name … does not exist`, or a mistyped identifier in one of
-/// these hand-built statements. Those used to surface as an airhouse error; with
-/// [`pg_error_text`] now putting the server's real message in front of the
-/// predicate, they would have started returning an empty list instead — which
-/// reads as "no data" in the UI, and is the worst possible way to report a bug.
-/// One case is deliberately left in: an error that quotes statement context
-/// (`LINE 1: … FROM oxy_cam_compliance_reports …`) and whose own text says
-/// "does not exist" — a catalog error on a COLUMN, say — still matches.
-/// Closing it would mean pinning DuckDB's exact phrasing
-/// (`Table with name {table} does not exist`), and the two failure directions
-/// are not symmetric: a false positive here costs one reader an empty list,
-/// while a false negative puts every fresh workspace back to an error instead
-/// of the empty result — the bug this whole path exists to prevent. The looser
-/// form fails in the cheaper direction.
-pub fn is_missing_table(err: &str, table: &str) -> bool {
-    err.contains("does not exist") && err.contains(table)
-}
+/// Whether `err` says THIS table has not been created yet: the kernel's
+/// [`oxy_shared::ducklake_sql::is_missing_table`], which carries the reasoning.
+pub use oxy_shared::ducklake_sql::is_missing_table;
 
 // ── Tunables (env-configurable) ─────────────────────────────────────────────
 //

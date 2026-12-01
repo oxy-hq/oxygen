@@ -335,12 +335,12 @@ impl AirhouseTableReader {
         sql: &str,
     ) -> Result<Vec<Vec<Option<String>>>, ReadError> {
         Self::has_tenant(workspace_id).await?;
-        let client = oxy_cameras::airhouse::client::tenant_client(
+        let client = ::airhouse::tenant::client::tenant_client(
             workspace_id,
             airhouse::UserRole::Reader,
             airhouse::SystemPurpose::TableWatch,
-            oxy_cameras::airhouse::read_ttl(),
-            oxy_cameras::airhouse::client::Pool::Analytics,
+            ::airhouse::tenant::read_ttl(),
+            ::airhouse::tenant::client::Pool::Analytics,
         )
         .await
         .map_err(|e| ReadError::Failed(e.to_string()))?;

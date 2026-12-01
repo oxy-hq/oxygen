@@ -26,6 +26,7 @@
 //! statement on a cron, but needs a worker we haven't wired yet).
 
 use crate::airhouse::escape::{sql_str, sql_ts};
+use crate::ports::airhouse::CameraAirhouse;
 use crate::service::{ServiceError, ServiceResult};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -61,6 +62,7 @@ pub struct IngestResult {
 /// store arbitrary strings that would later confuse the reader's
 /// filter.
 pub async fn write_batch(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     edge_box_id: Uuid,
     rows: Vec<LogPayload>,
@@ -77,7 +79,7 @@ pub async fn write_batch(
         }
     }
 
-    let client = crate::airhouse::connect_and_ensure(workspace_id).await?;
+    let client = crate::airhouse::connect_and_ensure(airhouse, workspace_id).await?;
     let mut sql = String::from(
         "INSERT INTO oxy_cam_device_logs \
          (box_id, ts, severity, event, fields_json) VALUES ",
@@ -107,9 +109,7 @@ pub async fn write_batch(
     }
 
     client.simple_query(&sql).await.map_err(|e| {
-        ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(
-            crate::airhouse::pg_error_text(&e),
-        ))
+        ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(e.to_string()))
     })?;
     Ok(IngestResult {
         accepted: rows.len(),
@@ -160,13 +160,14 @@ const MAX_LIMIT: u32 = 1000;
 /// erroring — the UI shouldn't blow up just because the table
 /// hasn't been provisioned.
 pub async fn list_for_box(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     edge_box_id: Uuid,
     filter: LogListFilter,
 ) -> ServiceResult<Vec<LogRow>> {
     let limit = filter.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
 
-    let client = match crate::airhouse::connect_for_reads(workspace_id).await {
+    let client = match crate::airhouse::connect_for_reads(airhouse, workspace_id).await {
         Ok(c) => c,
         Err(crate::airhouse::AirhouseError::Disabled) => {
             // Deployment without Airhouse (local dev, demo, or a
@@ -222,7 +223,7 @@ pub async fn list_for_box(
     let msgs = match client.simple_query(&sql).await {
         Ok(m) => m,
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_device_logs") {
                 tracing::debug!(
                     workspace_id = %workspace_id,

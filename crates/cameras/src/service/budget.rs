@@ -17,6 +17,7 @@
 //! same either way. We can revisit when we have a real seasonality
 //! signal.
 
+use crate::ports::airhouse::CameraAirhouse;
 use crate::service::cost;
 use crate::service::{ServiceError, ServiceResult};
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
@@ -107,13 +108,14 @@ pub async fn set_budget(
 /// (single Postgres row + bounded DuckLake SELECT).
 pub async fn get_status(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
 ) -> ServiceResult<BudgetStatus> {
     let budget_micros = get_budget(db, workspace_id).await?;
     let now = Utc::now();
     let (start_of_month, day_of_month, days_in_month) = month_bounds(now);
     let month_to_date_micros =
-        cost::workspace_total_since(db, workspace_id, start_of_month).await?;
+        cost::workspace_total_since(db, airhouse, workspace_id, start_of_month).await?;
     let projected_month_micros = project_to_eom(month_to_date_micros, day_of_month, days_in_month);
     let (percent_consumed, percent_projected) = match budget_micros {
         Some(b) if b > 0 => (

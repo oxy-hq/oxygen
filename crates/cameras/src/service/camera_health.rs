@@ -34,6 +34,7 @@
 
 use crate::airhouse::escape::sql_str;
 use crate::entities::{cameras, edge_boxes, sites};
+use crate::ports::airhouse::CameraAirhouse;
 use crate::service::{ServiceError, ServiceResult};
 use chrono::{DateTime, Utc};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
@@ -144,6 +145,7 @@ pub struct CameraHealthSummary {
 /// can distinguish "we don't know" from "this camera is fine."
 pub async fn summarize_for_workspace(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
 ) -> ServiceResult<Vec<CameraHealthSummary>> {
     // Camera IDs the workspace owns. Walk
@@ -177,7 +179,7 @@ pub async fn summarize_for_workspace(
     }
 
     let thresholds = Thresholds::from_env();
-    let recent = fetch_recent_rows(workspace_id, &camera_ids).await?;
+    let recent = fetch_recent_rows(airhouse, workspace_id, &camera_ids).await?;
     let now = Utc::now();
     let mut out = Vec::with_capacity(camera_ids.len());
     for cid in camera_ids {
@@ -204,10 +206,11 @@ struct HealthRow {
 /// the max ts, then re-joining for the metric columns. At
 /// workspace cameras counts (tens, not hundreds), this is fine.
 async fn fetch_recent_rows(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     camera_ids: &[Uuid],
 ) -> ServiceResult<Vec<HealthRow>> {
-    let client = match crate::airhouse::connect_for_reads(workspace_id).await {
+    let client = match crate::airhouse::connect_for_reads(airhouse, workspace_id).await {
         Ok(c) => c,
         Err(crate::airhouse::AirhouseError::Disabled) => return Ok(Vec::new()),
         Err(e) => return Err(ServiceError::Airhouse(e)),
@@ -235,7 +238,7 @@ async fn fetch_recent_rows(
     let msgs = match client.simple_query(&sql).await {
         Ok(m) => m,
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_camera_health") {
                 return Ok(Vec::new());
             }

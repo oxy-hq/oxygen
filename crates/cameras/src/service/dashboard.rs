@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use crate::airhouse::escape::{sql_str, sql_ts};
 use crate::entities::{cameras, sites};
+use crate::ports::airhouse::CameraAirhouse;
 use crate::service::{ServiceError, ServiceResult};
 
 /// `WHERE` fragment shared by every "is this a violation" filter in
@@ -76,6 +77,7 @@ const TOP_N: usize = 5;
 
 pub async fn rollup(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     site_id: Option<Uuid>,
     since: DateTime<Utc>,
@@ -149,7 +151,7 @@ pub async fn rollup(
          ORDER BY hour"
     );
 
-    let client = match crate::airhouse::connect_for_reads(workspace_id).await {
+    let client = match crate::airhouse::connect_for_reads(airhouse, workspace_id).await {
         Ok(c) => c,
         Err(e) => {
             tracing::warn!(
@@ -167,7 +169,7 @@ pub async fn rollup(
     let per_camera = match client.simple_query(&per_camera_sql).await {
         Ok(rows) => parse_per_camera(&rows),
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if schema_missing(&s) {
                 Vec::new()
             } else {
@@ -180,7 +182,7 @@ pub async fn rollup(
     let hourly = match client.simple_query(&hourly_sql).await {
         Ok(rows) => parse_hourly(&rows),
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if schema_missing(&s) {
                 Vec::new()
             } else {

@@ -24,11 +24,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
+use ::airhouse::tenant::escape::{sql_opt_str, sql_str, sql_ts};
 use airhouse::entity::tenants::{self, TenantStatus};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use entity::{app_events, apps};
-use oxy_cameras::airhouse::escape::{sql_opt_str, sql_str, sql_ts};
 use oxy_custom_apps::events::table::TableRef;
 use oxy_oltp::events::{OutboxTarget, read_bodies};
 use sea_orm::{
@@ -203,11 +203,11 @@ impl AirhouseLog {
                 .or_default(),
         );
         cell.get_or_try_init(|| async {
-            let admin = oxy_cameras::airhouse::connect(
+            let admin = ::airhouse::tenant::connect(
                 workspace_id,
                 airhouse::UserRole::Admin,
                 airhouse::SystemPurpose::EventLog,
-                oxy_cameras::airhouse::ingest_ttl(),
+                ::airhouse::tenant::ingest_ttl(),
             )
             .await
             .map_err(failed)?;
@@ -224,13 +224,13 @@ impl AirhouseLog {
 
     async fn writer(
         workspace_id: Uuid,
-    ) -> Result<Arc<oxy_cameras::airhouse::client::TenantClient>, SinkError> {
-        oxy_cameras::airhouse::client::tenant_client(
+    ) -> Result<Arc<::airhouse::tenant::client::TenantClient>, SinkError> {
+        ::airhouse::tenant::client::tenant_client(
             workspace_id,
             airhouse::UserRole::Writer,
             airhouse::SystemPurpose::EventLog,
-            oxy_cameras::airhouse::ingest_ttl(),
-            oxy_cameras::airhouse::client::Pool::Serving,
+            ::airhouse::tenant::ingest_ttl(),
+            ::airhouse::tenant::client::Pool::Serving,
         )
         .await
         .map_err(failed)

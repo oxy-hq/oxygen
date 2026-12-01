@@ -10824,7 +10824,6 @@ dependencies = [
 name = "oxy-cameras"
 version = "0.5.162"
 dependencies = [
- "airhouse",
  "anyhow",
  "async-stream",
  "async-trait",

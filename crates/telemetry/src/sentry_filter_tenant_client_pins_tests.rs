@@ -19,6 +19,8 @@ fn the_tenant_client_keeps_its_sentry_class_after_the_move() {
     for module in [
         "oxy_cameras::airhouse",
         "oxy_cameras::airhouse::client",
+        // The camera domain's adapter over this client (domain wave D).
+        "oxy_api_cameras::airhouse",
         "airhouse::tenant",
         "airhouse::tenant::client",
         "airhouse::tenant::escape",

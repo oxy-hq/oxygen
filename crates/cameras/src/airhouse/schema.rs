@@ -8,9 +8,8 @@
 //! on DuckLake's predicate pushdown over partitioned parquet, not on
 //! catalog-level indexes.
 
-use tokio_postgres::Client;
-
 use super::AirhouseError;
+use crate::ports::airhouse::AirhouseSession;
 
 pub const CREATE_EVENTS_TABLE: &str = r#"
 CREATE TABLE IF NOT EXISTS oxy_cam_events (
@@ -198,7 +197,7 @@ pub const ALL_DDL: &[&str] = &[
 /// Run the camera-fleet DDL inside a tenant. Idempotent; safe to call
 /// on every ingest, but the [`super::connect_and_ensure`] cache means
 /// in practice we only call it once per (workspace_id, process).
-pub async fn ensure(client: &Client) -> Result<(), AirhouseError> {
+pub async fn ensure(client: &dyn AirhouseSession) -> Result<(), AirhouseError> {
     for stmt in ALL_DDL {
         client.simple_query(stmt).await.map_err(|e| {
             // Capture the server-side SQLSTATE + message when present —
@@ -206,7 +205,7 @@ pub async fn ensure(client: &Client) -> Result<(), AirhouseError> {
             // which leaves operators staring at the offending SQL with
             // no idea why DuckLake rejected it. The DbError source has
             // code / detail / hint that's much more actionable.
-            let detail = super::pg_error_text(&e);
+            let detail = e.to_string();
             AirhouseError::Ddl(format!("{detail}: {stmt}"))
         })?;
     }

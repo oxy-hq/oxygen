@@ -171,8 +171,8 @@ async fn seed_camera(
 // ── Test plumbing ───────────────────────────────────────────────────────────
 
 /// The test router mounts:
-/// - `routes::router(db)` at the root (the edge `/control/*` tree).
-/// - `routes::workspace_routes(db, alerts)` nested under `/{workspace_id}`,
+/// - `routes::router(db, airhouse)` at the root (the edge `/control/*` tree).
+/// - `routes::workspace_routes(db, alerts, airhouse)` nested under `/{workspace_id}`,
 ///   mirroring how `crates/server/src/router/workspace.rs` wires
 ///   it. In production this subtree is also behind
 ///   `workspace_middleware` (cloud) / `local_context_middleware`
@@ -185,10 +185,13 @@ fn router(db: DatabaseConnection) -> axum::Router {
 /// [`router`] with the `AlertSender` fake the caller inspects.
 fn router_with_alerts(db: DatabaseConnection, alerts: Arc<RecordingAlerts>) -> axum::Router {
     axum::Router::new()
-        .merge(routes::router::<()>(db.clone()))
+        .merge(routes::router::<()>(
+            db.clone(),
+            oxy_api_cameras::airhouse::shared(),
+        ))
         .nest(
             "/{workspace_id}",
-            routes::workspace_routes::<()>(db, alerts),
+            routes::workspace_routes::<()>(db, alerts, oxy_api_cameras::airhouse::shared()),
         )
 }
 
@@ -215,10 +218,15 @@ async fn register_box_unbound(db: &DatabaseConnection, workspace_id: Uuid, site_
         image_tag: None,
         cohort: None,
     };
-    oxy_cameras::service::registration::register_edge_box(db, workspace_id, input)
-        .await
-        .expect("register edge box")
-        .edge_box_id
+    oxy_cameras::service::registration::register_edge_box(
+        db,
+        &oxy_api_cameras::airhouse::TenantAirhouse,
+        workspace_id,
+        input,
+    )
+    .await
+    .expect("register edge box")
+    .edge_box_id
 }
 
 /// Convenience: register one edge box for a site in `workspace_id`,

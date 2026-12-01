@@ -18,6 +18,7 @@ pub mod custom_app_environment;
 pub mod db_pool_metrics;
 pub mod domain;
 pub mod duckdb_s3;
+pub mod ducklake_sql;
 pub mod duration_opt;
 pub mod email;
 pub mod errors;

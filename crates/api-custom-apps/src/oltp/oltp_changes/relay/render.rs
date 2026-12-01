@@ -20,8 +20,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use ::airhouse::tenant::escape::sql_str;
 use chrono::{DateTime, SecondsFormat, Utc};
-use oxy_cameras::airhouse::escape::sql_str;
 use oxy_oltp::changes::RESERVED_COLUMNS;
 use serde_json::value::RawValue;
 use uuid::Uuid;

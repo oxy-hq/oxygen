@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::routes::errors::map as map_err;
+use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
 use oxy_cameras::service::fleet::{
     self, AnnounceInput, AnnounceOutcome, BootstrapInput, decode_signature,
 };
@@ -125,6 +126,7 @@ struct BootstrapResponse {
 }
 
 async fn bootstrap(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
     Path(device_id): Path<Uuid>,
     Json(body): Json<BootstrapBody>,
@@ -143,7 +145,7 @@ async fn bootstrap(
         timestamp: body.timestamp,
         signature: &sig,
     };
-    match fleet::bootstrap_device(&db, input).await {
+    match fleet::bootstrap_device(&db, &*airhouse, input).await {
         Ok(out) => Json(BootstrapResponse {
             workspace_id: out.workspace_id,
             edge_box_id: out.edge_box_id,

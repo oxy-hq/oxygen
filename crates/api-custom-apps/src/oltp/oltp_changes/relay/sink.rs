@@ -51,7 +51,7 @@ const MISSING_STATES: [&str; 2] = ["[42P01] ", "[3F000] "];
 
 /// DuckLake's catalog errors for a missing table or schema. Airhouse reports
 /// them under `XX000`, with no SQLSTATE precise enough to match on
-/// (`oxy_cameras::airhouse::is_missing_table`), so the message's own form is
+/// (`::airhouse::tenant::is_missing_table`), so the message's own form is
 /// matched, and only at the start of a statement's error.
 const MISSING_CATALOG: [&str; 2] = [
     "[XX000] Catalog Error: Table with name ",
@@ -205,11 +205,11 @@ pub struct AirhouseSink;
 
 impl AirhouseSink {
     async fn connect(workspace_id: Uuid, role: airhouse::UserRole) -> Result<Client, SinkError> {
-        oxy_cameras::airhouse::connect(
+        ::airhouse::tenant::connect(
             workspace_id,
             role,
             airhouse::SystemPurpose::OltpChanges,
-            oxy_cameras::airhouse::ingest_ttl(),
+            ::airhouse::tenant::ingest_ttl(),
         )
         .await
         .map_err(connect_failed)

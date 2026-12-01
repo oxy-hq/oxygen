@@ -3,4 +3,5 @@
 //! `oxy-api-cameras`, and `oxy-server` or the routes hand them in as
 //! required arguments (domain phase, wave D).
 
+pub mod airhouse;
 pub mod unifi;

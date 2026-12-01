@@ -37,6 +37,7 @@
 //! as the log reader.
 
 use crate::entities::{edge_boxes, sites};
+use crate::ports::airhouse::{CameraAirhouse, SharedCameraAirhouse};
 use crate::service::{ServiceError, ServiceResult};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use sea_orm::{DatabaseConnection, EntityTrait, QuerySelect};
@@ -123,14 +124,18 @@ fn parse_env_days(name: &str, default: i64) -> i64 {
 /// report per-bucket counts. `received_at` is the source of
 /// truth — `ts` is what the device claims and can be skewed if
 /// its clock is off.
-pub async fn sweep_workspace(workspace_id: Uuid, policy: Policy) -> ServiceResult<SweepStats> {
+pub async fn sweep_workspace(
+    airhouse: &dyn CameraAirhouse,
+    workspace_id: Uuid,
+    policy: Policy,
+) -> ServiceResult<SweepStats> {
     let now = Utc::now();
     let info_cutoff = now - ChronoDuration::days(policy.info_days);
     let warn_cutoff = now - ChronoDuration::days(policy.warn_days);
 
     // Dedicated one-shot connection (not the persistent ingest one) so a large
     // retention DELETE can't head-of-line-block live ingest for this tenant.
-    let client = match crate::airhouse::connect_for_retention(workspace_id).await {
+    let client = match crate::airhouse::connect_for_retention(airhouse, workspace_id).await {
         Ok(c) => c,
         Err(crate::airhouse::AirhouseError::Disabled) => {
             tracing::debug!(
@@ -143,14 +148,14 @@ pub async fn sweep_workspace(workspace_id: Uuid, policy: Policy) -> ServiceResul
     };
 
     let info_deleted = run_delete(
-        &client,
+        client.as_ref(),
         workspace_id,
         "debug/info",
         &info_bucket_sql(info_cutoff),
     )
     .await?;
     let warn_deleted = run_delete(
-        &client,
+        client.as_ref(),
         workspace_id,
         "warn/error",
         &warn_bucket_sql(warn_cutoff),
@@ -172,14 +177,18 @@ pub async fn sweep_workspace(workspace_id: Uuid, policy: Policy) -> ServiceResul
 /// completed cleanly. The per-workspace breakdown is in the log
 /// stream rather than the return value because the loop just needs
 /// a top-level number for its operator-facing line.
-pub async fn sweep_all(db: &DatabaseConnection, policy: Policy) -> ServiceResult<SweepStats> {
+pub async fn sweep_all(
+    db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
+    policy: Policy,
+) -> ServiceResult<SweepStats> {
     let workspace_ids = workspaces_with_edge_boxes(db).await?;
     if workspace_ids.is_empty() {
         return Ok(SweepStats::default());
     }
     let mut agg = SweepStats::default();
     for wid in workspace_ids {
-        match sweep_workspace(wid, policy).await {
+        match sweep_workspace(airhouse, wid, policy).await {
             Ok(s) => {
                 if s.total() > 0 {
                     info!(
@@ -213,7 +222,7 @@ pub async fn sweep_all(db: &DatabaseConnection, policy: Policy) -> ServiceResult
 ///
 /// Exits cleanly on `shutdown` cancellation, same contract as
 /// [`crate::service::stale::spawn`].
-pub fn spawn(db: DatabaseConnection, shutdown: CancellationToken) {
+pub fn spawn(db: DatabaseConnection, airhouse: SharedCameraAirhouse, shutdown: CancellationToken) {
     let interval = parse_env_hours(
         "OXY_CAMERA_LOG_SWEEP_INTERVAL_HOURS",
         DEFAULT_SWEEP_INTERVAL,
@@ -241,7 +250,7 @@ pub fn spawn(db: DatabaseConnection, shutdown: CancellationToken) {
                     return;
                 }
                 _ = ticker.tick() => {
-                    match sweep_all(&db, policy).await {
+                    match sweep_all(&db, airhouse.as_ref(), policy).await {
                         Ok(s) if s.total() > 0 => info!(
                             info_deleted = s.info_deleted,
                             warn_deleted = s.warn_deleted,
@@ -275,7 +284,7 @@ fn warn_bucket_sql(cutoff: DateTime<Utc>) -> String {
 }
 
 async fn run_delete(
-    client: &tokio_postgres::Client,
+    client: &dyn crate::ports::airhouse::AirhouseSession,
     workspace_id: Uuid,
     bucket: &str,
     sql: &str,
@@ -283,7 +292,7 @@ async fn run_delete(
     let msgs = match client.simple_query(sql).await {
         Ok(m) => m,
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_device_logs") {
                 // Fresh workspace, no device has ever shipped a log —
                 // nothing to retain, nothing to delete.

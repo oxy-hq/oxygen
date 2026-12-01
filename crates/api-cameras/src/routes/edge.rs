@@ -21,6 +21,7 @@ use crate::routes::dto::{
 use crate::routes::errors::map as map_err;
 use oxy_cameras::auth::EdgeContextExtractor;
 use oxy_cameras::entities::edge_boxes;
+use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
 use oxy_cameras::service::{
     clips, compliance, config, ingest, ingest_buffer, logs, packs, updates,
 };
@@ -103,6 +104,7 @@ async fn get_config(
 // ── Health (stub — pending step 10) ─────────────────────────────────────────
 
 async fn post_box_health(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<sea_orm::DatabaseConnection>,
     EdgeContextExtractor(ctx): EdgeContextExtractor,
     Path(box_id): Path<Uuid>,
@@ -146,7 +148,7 @@ async fn post_box_health(
         image_tag: body.image_tag,
         containers_running: body.containers_running,
     };
-    match ingest_buffer::push_box_health(ctx.workspace_id, vec![payload]).await {
+    match ingest_buffer::push_box_health(&*airhouse, ctx.workspace_id, vec![payload]).await {
         // 202 Accepted: rows are buffered, not yet durable in airhouse (the
         // flusher writes them on its next window) — honest ACK-before-durable.
         Ok(accepted) => (StatusCode::ACCEPTED, Json(AcceptedResponse { accepted })).into_response(),
@@ -222,6 +224,7 @@ async fn post_box_bandwidth(
 }
 
 async fn post_camera_health(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     EdgeContextExtractor(_ctx): EdgeContextExtractor,
     Path(cam_id): Path<Uuid>,
     Json(body): Json<CameraHealthBody>,
@@ -236,7 +239,7 @@ async fn post_camera_health(
         reconnect_count: body.reconnect_count,
     };
     let workspace_id = _ctx.workspace_id;
-    match ingest_buffer::push_camera_health(workspace_id, vec![payload]).await {
+    match ingest_buffer::push_camera_health(&*airhouse, workspace_id, vec![payload]).await {
         // 202 Accepted: rows are buffered, not yet durable in airhouse (the
         // flusher writes them on its next window) — honest ACK-before-durable.
         Ok(accepted) => (StatusCode::ACCEPTED, Json(AcceptedResponse { accepted })).into_response(),
@@ -247,10 +250,11 @@ async fn post_camera_health(
 // ── Events (stub — pending step 10) ─────────────────────────────────────────
 
 async fn post_events(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     EdgeContextExtractor(ctx): EdgeContextExtractor,
     Json(batch): Json<EventBatch>,
 ) -> Response {
-    match ingest_buffer::push_events(ctx.workspace_id, batch.events).await {
+    match ingest_buffer::push_events(&*airhouse, ctx.workspace_id, batch.events).await {
         // 202 Accepted: rows are buffered, not yet durable in airhouse (the
         // flusher writes them on its next window) — honest ACK-before-durable.
         Ok(accepted) => (StatusCode::ACCEPTED, Json(AcceptedResponse { accepted })).into_response(),
@@ -261,10 +265,11 @@ async fn post_events(
 // ── Compliance reports (stub — pending step 10) ─────────────────────────────
 
 async fn post_compliance_reports(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     EdgeContextExtractor(ctx): EdgeContextExtractor,
     Json(batch): Json<ComplianceBatch>,
 ) -> Response {
-    match compliance::write_reports(ctx.workspace_id, batch.reports).await {
+    match compliance::write_reports(&*airhouse, ctx.workspace_id, batch.reports).await {
         Ok(r) => Json(AcceptedResponse {
             accepted: r.accepted,
         })
@@ -303,6 +308,7 @@ async fn post_sign_clip(
 /// defense-in-depth check as the other per-box endpoints; a
 /// rogue or buggy box can't dump rows attributed to a neighbor.
 async fn post_logs(
+    Extension(airhouse): Extension<SharedCameraAirhouse>,
     EdgeContextExtractor(ctx): EdgeContextExtractor,
     Path(box_id): Path<Uuid>,
     Json(batch): Json<LogBatch>,
@@ -310,7 +316,7 @@ async fn post_logs(
     if box_id != ctx.edge_box_id {
         return StatusCode::FORBIDDEN.into_response();
     }
-    match logs::write_batch(ctx.workspace_id, ctx.edge_box_id, batch.logs).await {
+    match logs::write_batch(&*airhouse, ctx.workspace_id, ctx.edge_box_id, batch.logs).await {
         Ok(r) => Json(AcceptedResponse {
             accepted: r.accepted,
         })

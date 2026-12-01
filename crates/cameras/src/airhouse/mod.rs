@@ -5,22 +5,20 @@
 //! 1. **Schema DDL** (`schema`) — `CREATE TABLE IF NOT EXISTS` for the
 //!    per-tenant tables (`oxy_cam_events`, `oxy_cam_camera_health`,
 //!    `oxy_cam_box_health`, `oxy_cam_compliance_reports`, `oxy_cam_device_logs`).
-//! 2. **Connections** (`client`) — **persistent, per-tenant** pgwire clients,
-//!    now `airhouse::tenant` (re-exported here for one release).
-//!    Cameras are tenant-based (each workspace is its own Airhouse tenant with
-//!    its own minted credentials), so the [`client`] registry keeps one
-//!    long-lived `tokio_postgres::Client` per `(workspace_id, role, purpose)`
-//!    and reuses it across writes. This is the fix for the edge-ingest session
-//!    churn that OOM'd Airhouse: a fresh connection per write spawned a fresh
-//!    server-side DuckDB session each time. The ephemeral credential is still
-//!    minted per-tenant via the SA broker (`SystemPurpose::EdgeIngest`).
+//! 2. **Sessions** — through the domain's port
+//!    ([`crate::ports::airhouse::CameraAirhouse`]), whose adapter
+//!    (`oxy_api_cameras::airhouse`) keeps the **persistent, per-tenant**
+//!    pgwire clients of `airhouse::tenant`: one long-lived connection per
+//!    `(workspace_id, role, purpose)`, reused across writes. That reuse is the
+//!    fix for the edge-ingest session churn that OOM'd Airhouse: a fresh
+//!    connection per write spawned a fresh server-side DuckDB session each time.
 //! 3. **Ensure cache** — a lazy "we've already created the tables in this
 //!    tenant" set so the DDL only runs on the first ingest per
 //!    (workspace_id, process lifetime).
 //!
 //! Service-layer entry points (`service::ingest`, `service::compliance`)
-//! call `connect_and_ensure(workspace_id)` to get a ready-to-use, reused
-//! [`TenantClient`], then build a multi-row INSERT via simple-query (DuckLake
+//! call `connect_and_ensure(airhouse, workspace_id)` to get a ready-to-use,
+//! reused session, then build a multi-row INSERT via simple-query (DuckLake
 //! doesn't speak prepared statements / `$N` placeholders).
 
 pub mod schema;
@@ -29,19 +27,18 @@ use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
 
 use tokio::sync::RwLock;
-use tokio_postgres::Client;
 use uuid::Uuid;
 
-use airhouse::{SystemPurpose, UserRole};
+pub use crate::ports::airhouse::{AirhouseError, QueryError};
+use crate::ports::airhouse::{AirhouseSession, CameraAirhouse, SessionKind};
 
-// The generic tenant client lives in `airhouse::tenant` (crate-tiers stage
-// D1). Re-exported at its old paths for one release, so
-// `oxy_cameras::airhouse::{client, escape, connect, ..}` keep resolving; the
-// leading `::` names the crate, not this module.
-pub use ::airhouse::tenant::{
-    AirhouseError, TenantClient, client, connect, connect_timeout, escape, ingest_ttl,
-    insert_chunk_rows, is_missing_table, max_reconnect_attempts, pg_error_text, read_ttl,
-};
+/// SQL-literal formatting for the statements built here (the kernel's
+/// DuckLake helpers).
+pub use oxy_shared::ducklake_sql as escape;
+pub use oxy_shared::ducklake_sql::is_missing_table;
+
+/// A session as the services hold it.
+pub type Session = Arc<dyn AirhouseSession>;
 
 /// In-process record of which workspace tenants have had the
 /// camera-fleet DDL applied this process lifetime. Keyed by
@@ -53,123 +50,74 @@ fn ensured() -> &'static RwLock<HashSet<Uuid>> {
 }
 
 /// Ensure the camera-fleet DDL has been applied to this workspace's tenant at
-/// least once this process, then return the **reused** Writer ingest client.
+/// least once this process, then return the **reused** ingest session.
 ///
-/// **Where the DDL actually runs:** in production, the
-/// `airhouse::register_post_provision_hook` registered at app startup
-/// (see `crates/server/src/commands/serve.rs`) fires this same
-/// `ensure_schema` from `TenantProvisioner::provision`, so by the time
-/// any edge box hits us the tables already exist. This function's
-/// `ensured()` short-circuit + idempotent `CREATE TABLE IF NOT EXISTS`
-/// then makes the ingest path's contribution effectively zero on the
-/// hot path.
-///
-/// **The fallback case:** kept for safety in two scenarios:
-///   1. Tenants provisioned before the hook was registered (one-time —
-///      solved automatically the first time ingest runs against any such
-///      tenant).
-///   2. A post-provision hook failure (logged but non-fatal — see
-///      `airhouse::post_provision::invoke_all`).
+/// The DDL normally runs earlier, on camera intent (UniFi import, edge-box
+/// registration, bootstrap; see `ensure_schema`'s callers). This function's
+/// `ensured()` short-circuit + idempotent `CREATE TABLE IF NOT EXISTS` then
+/// makes the ingest path's contribution effectively zero on the hot path, and
+/// covers a tenant whose eager ensure failed (logged, non-fatal).
 ///
 /// **Role split**: DDL runs with **Admin** (Writer cannot `CREATE TABLE` in
 /// DuckLake — fails with `42501 Permission denied`). INSERTs run with
-/// **Writer** (least privilege for ingest). The two roles are separate
-/// persistent connections (and separate broker cache keys), so the Writer
-/// reuse doesn't churn the Admin path.
-pub async fn connect_and_ensure(workspace_id: Uuid) -> Result<Arc<TenantClient>, AirhouseError> {
+/// **Writer** (least privilege for ingest). The two are separate sessions
+/// ([`SessionKind::Schema`] and [`SessionKind::Ingest`]), so the Writer reuse
+/// doesn't churn the Admin path.
+pub async fn connect_and_ensure(
+    airhouse: &dyn CameraAirhouse,
+    workspace_id: Uuid,
+) -> Result<Session, AirhouseError> {
     // Fast path: schema already ensured for this workspace this process.
     let already_ensured = ensured().read().await.contains(&workspace_id);
     if !already_ensured {
-        ensure_schema(workspace_id).await?;
+        ensure_schema(airhouse, workspace_id).await?;
         ensured().write().await.insert(workspace_id);
     }
-    client::tenant_client(
-        workspace_id,
-        UserRole::Writer,
-        SystemPurpose::EdgeIngest,
-        ingest_ttl(),
-        client::Pool::Serving,
-    )
-    .await
+    airhouse.open(workspace_id, SessionKind::Ingest).await
 }
 
 /// Read-side companion to [`connect_and_ensure`]. Used by service-layer
-/// SELECTs (e.g. the Compliance tab pulling reports for a camera).
+/// SELECTs (the Compliance tab, health summary, cost, logs, rollup).
 ///
-/// Differences from the write path:
-///   - Audited as [`SystemPurpose::ComplianceReportsRead`] so the audit log
-///     can separate UI traffic from bulk edge ingest.
-///   - Mints with [`UserRole::Reader`] — read-only, can SELECT but not
-///     INSERT / DDL.
-///   - Shorter credential TTL ([`read_ttl`]).
-///   - Does NOT run schema DDL. If the table doesn't exist (no edge box ever
-///     wrote to it), the SELECT just returns an empty set or errors as
-///     `undefined_table`, both of which are accurate.
-///   - Routed to the **analytics** DP pool ([`client::Pool::Analytics`]) when
-///     one is configured. Every camera dashboard read — health-summary,
-///     compliance, cost, logs, rollup — funnels through here, so this is the
-///     one place that decides it.
-///
-/// Why the analytics pool: these are UI SELECTs that scan DuckLake, and they
-/// were sharing the serving DP with edge ingest. That coupled them in both
-/// directions — dashboard scans competing with hot writes, and, worse, a
-/// write-path fault taking the dashboard down with it. Each DP has its own
-/// circuit breaker: on 2026-07-15 rejected `oxy_cam_*` writes tripped the
-/// serving DP's breaker, and because reads lived on that same pool the
-/// dashboard went down with the ingest. On the analytics pool a write-path
-/// fault costs writes only.
-///
-/// Falls back to the serving endpoint when `AIRHOUSE_ANALYTICS_WIRE_HOST` is
-/// unset, so deployments without a separate analytics pool are unchanged.
-///
-/// Like the write path, the underlying connection is **persistent and reused**
-/// per tenant rather than opened per request.
-pub async fn connect_for_reads(workspace_id: Uuid) -> Result<Arc<TenantClient>, AirhouseError> {
-    client::tenant_client(
-        workspace_id,
-        UserRole::Reader,
-        SystemPurpose::ComplianceReportsRead,
-        read_ttl(),
-        client::Pool::Analytics,
-    )
-    .await
+/// Differences from the write path ([`SessionKind::Reads`]): Reader
+/// credentials, audited as compliance-report reads, a shorter TTL, and the
+/// **analytics** DP pool when one is configured, so a write-path fault (a
+/// tripped serving-DP breaker, as on 2026-07-15) costs writes only. Does NOT
+/// run schema DDL: a table no edge box ever wrote to reads as empty or
+/// `undefined_table`, both accurate.
+pub async fn connect_for_reads(
+    airhouse: &dyn CameraAirhouse,
+    workspace_id: Uuid,
+) -> Result<Session, AirhouseError> {
+    airhouse.open(workspace_id, SessionKind::Reads).await
 }
 
-/// One-shot connection for the log-retention sweep.
+/// One-shot session for the log-retention sweep ([`SessionKind::Retention`]).
 ///
-/// Retention runs infrequently (hourly+, `OXY_CAMERA_LOG_SWEEP_INTERVAL_HOURS`)
-/// and issues large `DELETE`s. Deliberately **not** routed through the
-/// persistent `(Writer, EdgeIngest)` ingest connection: the server-side DuckDB
-/// session executes serially, so a slow retention `DELETE` sharing that
-/// connection could head-of-line-block live edge ingest for the tenant. A
-/// dedicated one-shot connection (audited under [`SystemPurpose::Scheduler`])
-/// isolates it; being one-shot is also cheaper than holding a second persistent
-/// session per tenant for an operation that runs a couple times a day. No DDL —
-/// a missing table is handled by the caller as "nothing to retain".
-pub async fn connect_for_retention(workspace_id: Uuid) -> Result<Client, AirhouseError> {
-    connect(
-        workspace_id,
-        UserRole::Writer,
-        SystemPurpose::Scheduler,
-        ingest_ttl(),
-    )
-    .await
+/// Deliberately **not** the persistent ingest session: the server-side DuckDB
+/// session executes serially, so a slow retention `DELETE` sharing it could
+/// head-of-line-block live edge ingest for the tenant. No DDL — a missing
+/// table is handled by the caller as "nothing to retain".
+pub async fn connect_for_retention(
+    airhouse: &dyn CameraAirhouse,
+    workspace_id: Uuid,
+) -> Result<Session, AirhouseError> {
+    airhouse.open(workspace_id, SessionKind::Retention).await
 }
 
-/// One-shot Admin-credentialled DDL run. The Admin client is created, used
-/// for the `CREATE TABLE IF NOT EXISTS` statements, and dropped immediately —
-/// no long-lived Admin handle in process memory. DDL is rare (gated by
-/// `ensured()`), so this path intentionally does **not** join the persistent
-/// registry.
-pub async fn ensure_schema(workspace_id: Uuid) -> Result<(), AirhouseError> {
-    let admin_client = connect(
-        workspace_id,
-        UserRole::Admin,
-        SystemPurpose::EdgeIngest,
-        ingest_ttl(),
-    )
-    .await?;
-    schema::ensure(&admin_client).await?;
-    drop(admin_client);
+/// One-shot Admin DDL run ([`SessionKind::Schema`]): the session is opened,
+/// used for the `CREATE TABLE IF NOT EXISTS` statements, and dropped — no
+/// long-lived Admin handle in process memory.
+pub async fn ensure_schema(
+    airhouse: &dyn CameraAirhouse,
+    workspace_id: Uuid,
+) -> Result<(), AirhouseError> {
+    let admin = airhouse.open(workspace_id, SessionKind::Schema).await?;
+    schema::ensure(admin.as_ref()).await?;
+    drop(admin);
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

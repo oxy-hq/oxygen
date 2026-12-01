@@ -33,9 +33,11 @@ Camera fleet domain crate. Owns:
 - **Allowed**: `oxy-shared`, `sea-orm`, `axum`, plus whatever the
   existing platform crates use (`reqwest`, `serde`, etc.).
 - **Infrastructure crates go through a port** (`src/ports/`), never a
-  dependency: UniFi is `ports::unifi`, its adapter `oxy_api_cameras::unifi`.
-  The `[domain_edges]` backlog in `scripts/ci/crate-layers.toml` lists
-  what is left (`airhouse`, `oxy-platform`).
+  dependency: UniFi is `ports::unifi` (adapter `oxy_api_cameras::unifi`),
+  the Airhouse tenant `ports::airhouse` (adapter `oxy_api_cameras::airhouse`).
+  Services take the port as a required argument; the routes get it from a
+  layer, the loops from `spawn`. The `[domain_edges]` backlog in
+  `scripts/ci/crate-layers.toml` lists what is left (`oxy-platform`).
 - **Forbidden**: imports from `agentic-*` (per
   `backend-architecture.md` — platform crates never import agentic).
 - **Cross-aggregate refs**: `sites.workspace_id` is a loose `Uuid`
@@ -56,8 +58,10 @@ Camera fleet domain crate. Owns:
 | `box_health` | Airhouse | Moderate time-series |
 | `camera_compliance_reports` | Airhouse | Analytics access pattern |
 
-Writes to Airhouse go through `AirhouseTokenBroker.mint_for_system(workspace_id,
-SystemPurpose::EdgeIngest)` — no Airhouse credentials on the edge.
+Writes to Airhouse go through the `ports::airhouse` port; its adapter mints
+per tenant with `AirhouseTokenBroker.mint_for_system(workspace_id,
+SystemPurpose::EdgeIngest)` — no Airhouse credentials on the edge. The SQL
+literal helpers are the kernel's (`oxy_shared::ducklake_sql`).
 
 ## Reference
 

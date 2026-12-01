@@ -237,7 +237,11 @@ impl ServeBoot {
         // (default: info/debug 7d, warn+ 30d). Honors
         // OXY_CAMERA_LOG_SWEEP_INTERVAL_HOURS=0 to disable it; this loop
         // is the only sweep (the `oxy cameras sweep-logs` CLI was deleted).
-        oxy_cameras::service::log_retention::spawn(db.clone(), shutdown.clone());
+        oxy_cameras::service::log_retention::spawn(
+            db.clone(),
+            oxy_api_cameras::airhouse::shared(),
+            shutdown.clone(),
+        );
 
         // OTA rollout supervisor (P1 OTA #3). Advances `camera_rollout_plans`
         // rows through pending → canary → promoting → complete, auto-aborts
@@ -253,6 +257,7 @@ impl ServeBoot {
         oxy_cameras::service::alerts::spawn(
             db.clone(),
             oxy_api_cameras::camera_alerts::sender(),
+            oxy_api_cameras::airhouse::shared(),
             shutdown.clone(),
         );
 
@@ -262,7 +267,10 @@ impl ServeBoot {
         // edge POST. No-op (synchronous writes) under
         // OXY_CAMERAS_INGEST_BUFFER_DISABLED. Same shutdown token as the other
         // camera loops (final-drains on SIGTERM).
-        oxy_cameras::service::ingest_buffer::spawn(shutdown.clone());
+        oxy_cameras::service::ingest_buffer::spawn(
+            oxy_api_cameras::airhouse::shared(),
+            shutdown.clone(),
+        );
 
         // The world-model live feed's tailer and reaper, and the bridge that puts
         // camera domain events on it, are `oxy-api-world-model`'s: started above

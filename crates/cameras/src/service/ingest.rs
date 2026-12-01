@@ -10,9 +10,10 @@
 //! The connection returned by [`crate::airhouse::connect_and_ensure`] is a
 //! **persistent, per-tenant** handle reused across every ingest call, so a
 //! fleet of edge boxes no longer churns one Airhouse DuckDB session per POST.
-//! Large batches are split into [`crate::airhouse::insert_chunk_rows`]-sized
+//! Large batches are split into `CameraAirhouse::insert_chunk_rows`-sized
 //! INSERTs to bound the SQL string and the server-side row group.
 
+use crate::ports::airhouse::CameraAirhouse;
 use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
@@ -82,21 +83,20 @@ pub struct IngestResult {
 // ── Writers ─────────────────────────────────────────────────────────────────
 
 pub async fn write_events(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     events: &[EventPayload],
 ) -> ServiceResult<IngestResult> {
     if events.is_empty() {
         return Ok(IngestResult { accepted: 0 });
     }
-    let client = crate::airhouse::connect_and_ensure(workspace_id).await?;
+    let client = crate::airhouse::connect_and_ensure(airhouse, workspace_id).await?;
 
     let mut accepted = 0;
-    for chunk in events.chunks(crate::airhouse::insert_chunk_rows()) {
+    for chunk in events.chunks(airhouse.insert_chunk_rows()) {
         let sql = build_events_insert(chunk);
         client.simple_query(&sql).await.map_err(|e| {
-            ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(
-                crate::airhouse::pg_error_text(&e),
-            ))
+            ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(e.to_string()))
         })?;
         accepted += chunk.len();
     }
@@ -134,21 +134,20 @@ fn build_events_insert(events: &[EventPayload]) -> String {
 }
 
 pub async fn write_camera_health(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     rows: &[CameraHealthPayload],
 ) -> ServiceResult<IngestResult> {
     if rows.is_empty() {
         return Ok(IngestResult { accepted: 0 });
     }
-    let client = crate::airhouse::connect_and_ensure(workspace_id).await?;
+    let client = crate::airhouse::connect_and_ensure(airhouse, workspace_id).await?;
 
     let mut accepted = 0;
-    for chunk in rows.chunks(crate::airhouse::insert_chunk_rows()) {
+    for chunk in rows.chunks(airhouse.insert_chunk_rows()) {
         let sql = build_camera_health_insert(chunk);
         client.simple_query(&sql).await.map_err(|e| {
-            ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(
-                crate::airhouse::pg_error_text(&e),
-            ))
+            ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(e.to_string()))
         })?;
         accepted += chunk.len();
     }
@@ -181,21 +180,20 @@ fn build_camera_health_insert(rows: &[CameraHealthPayload]) -> String {
 }
 
 pub async fn write_box_health(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     rows: &[BoxHealthPayload],
 ) -> ServiceResult<IngestResult> {
     if rows.is_empty() {
         return Ok(IngestResult { accepted: 0 });
     }
-    let client = crate::airhouse::connect_and_ensure(workspace_id).await?;
+    let client = crate::airhouse::connect_and_ensure(airhouse, workspace_id).await?;
 
     let mut accepted = 0;
-    for chunk in rows.chunks(crate::airhouse::insert_chunk_rows()) {
+    for chunk in rows.chunks(airhouse.insert_chunk_rows()) {
         let sql = build_box_health_insert(chunk);
         client.simple_query(&sql).await.map_err(|e| {
-            ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(
-                crate::airhouse::pg_error_text(&e),
-            ))
+            ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(e.to_string()))
         })?;
         accepted += chunk.len();
     }

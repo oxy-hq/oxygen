@@ -18,6 +18,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::entities::{cameras, edge_boxes, sites};
+use crate::ports::airhouse::CameraAirhouse;
 use crate::ports::unifi::{UnifiDevice, UnifiHost, UnifiInventory};
 
 use super::ServiceResult;
@@ -113,6 +114,7 @@ pub struct ImportResult {
 /// workspace mapping in the UI.)
 pub async fn import(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     unifi: &dyn UnifiInventory,
     input: ImportInput,
 ) -> ServiceResult<ImportResult> {
@@ -340,7 +342,7 @@ pub async fn import(
     // the Postgres import. UI flow should guide users to set up
     // Airhouse before UniFi so this rarely needs to fire late.
     if result.sites_upserted > 0
-        && let Err(e) = crate::airhouse::ensure_schema(input.workspace_id).await
+        && let Err(e) = crate::airhouse::ensure_schema(airhouse, input.workspace_id).await
     {
         tracing::warn!(
             workspace_id = %input.workspace_id,

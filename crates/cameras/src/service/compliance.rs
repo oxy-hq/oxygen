@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::airhouse::escape::{sql_opt_i32, sql_opt_str, sql_str, sql_ts};
 use crate::entities::{cameras, edge_boxes, sites};
+use crate::ports::airhouse::CameraAirhouse;
 
 use super::{ServiceError, ServiceResult};
 
@@ -89,13 +90,14 @@ pub struct ComplianceIngestResult {
 }
 
 pub async fn write_reports(
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     reports: Vec<CompliancePayload>,
 ) -> ServiceResult<ComplianceIngestResult> {
     if reports.is_empty() {
         return Ok(ComplianceIngestResult { accepted: 0 });
     }
-    let client = crate::airhouse::connect_and_ensure(workspace_id).await?;
+    let client = crate::airhouse::connect_and_ensure(airhouse, workspace_id).await?;
 
     let mut sql = String::from(
         "INSERT INTO oxy_cam_compliance_reports \
@@ -145,9 +147,7 @@ pub async fn write_reports(
         );
     }
     client.simple_query(&sql).await.map_err(|e| {
-        ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(
-            crate::airhouse::pg_error_text(&e),
-        ))
+        ServiceError::Airhouse(crate::airhouse::AirhouseError::Insert(e.to_string()))
     })?;
 
     // Live fan-out (world-model SSE) once the rows are durably inserted.
@@ -225,6 +225,20 @@ pub struct ComplianceReportRow {
 pub const DEFAULT_LIST_LIMIT: u32 = 50;
 pub const MAX_LIST_LIMIT: u32 = 500;
 
+/// Which reports a list reads: `received_at >= since` when set, newest
+/// first, at most `limit` (clamped to `1..=MAX_LIST_LIMIT`).
+#[derive(Debug, Clone, Copy)]
+pub struct ListWindow {
+    pub since: Option<DateTime<Utc>>,
+    pub limit: u32,
+}
+
+impl ListWindow {
+    pub fn new(since: Option<DateTime<Utc>>, limit: u32) -> Self {
+        Self { since, limit }
+    }
+}
+
 /// List compliance reports for one camera, newest first.
 ///
 /// Workspace ownership is enforced before any Airhouse traffic — a
@@ -242,11 +256,12 @@ pub const MAX_LIST_LIMIT: u32 = 500;
 /// shouldn't blow up just because the schema is lazy.
 pub async fn list_for_camera(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     camera_id: Uuid,
-    since: Option<DateTime<Utc>>,
-    limit: u32,
+    window: ListWindow,
 ) -> ServiceResult<Vec<ComplianceReportRow>> {
+    let ListWindow { since, limit } = window;
     // Workspace ownership check first — mirror the preview proxy
     // chain so probing a foreign camera doesn't even reach Airhouse.
     let cam = cameras::Entity::find_by_id(camera_id)
@@ -265,7 +280,7 @@ pub async fn list_for_camera(
 
     let effective_limit = limit.clamp(1, MAX_LIST_LIMIT);
 
-    let client = crate::airhouse::connect_for_reads(workspace_id)
+    let client = crate::airhouse::connect_for_reads(airhouse, workspace_id)
         .await
         .map_err(|e| {
             tracing::warn!(
@@ -298,7 +313,7 @@ pub async fn list_for_camera(
             // "Table doesn't exist yet" is normal for a fresh workspace.
             // DuckLake doesn't ship a structured SQLSTATE we can match
             // on cleanly, so we fall back to substring sniffing.
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_compliance_reports") {
                 tracing::debug!(
                     workspace_id = %workspace_id,
@@ -480,6 +495,7 @@ pub struct CameraComplianceSummary {
 /// need for a temp table or values-list join.
 pub async fn summary_for_site(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     site_id: Uuid,
     since: Option<DateTime<Utc>>,
@@ -562,7 +578,7 @@ pub async fn summary_for_site(
          GROUP BY camera_id"
     );
 
-    let client = crate::airhouse::connect_for_reads(workspace_id)
+    let client = crate::airhouse::connect_for_reads(airhouse, workspace_id)
         .await
         .map_err(|e| {
             tracing::warn!(
@@ -579,7 +595,7 @@ pub async fn summary_for_site(
             // Same "schema not provisioned yet → empty" treatment as
             // `list_for_camera`. The cameras still show up below with
             // zeroes.
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_compliance_reports") {
                 tracing::debug!(
                     workspace_id = %workspace_id,
@@ -700,11 +716,12 @@ async fn cameras_in_fleet_scope(
 /// Detections page.
 pub async fn list_for_fleet(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     site_id: Option<Uuid>,
-    since: Option<DateTime<Utc>>,
-    limit: u32,
+    window: ListWindow,
 ) -> ServiceResult<Vec<ComplianceReportRow>> {
+    let ListWindow { since, limit } = window;
     let cams = cameras_in_fleet_scope(db, workspace_id, site_id).await?;
     if cams.is_empty() {
         return Ok(Vec::new());
@@ -729,7 +746,7 @@ pub async fn list_for_fleet(
     }
     let _ = write!(sql, " ORDER BY received_at DESC LIMIT {effective_limit}");
 
-    let client = crate::airhouse::connect_for_reads(workspace_id)
+    let client = crate::airhouse::connect_for_reads(airhouse, workspace_id)
         .await
         .map_err(|e| {
             tracing::warn!(
@@ -743,7 +760,7 @@ pub async fn list_for_fleet(
     let msgs = match client.simple_query(&sql).await {
         Ok(m) => m,
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_compliance_reports") {
                 tracing::debug!(
                     workspace_id = %workspace_id,
@@ -776,6 +793,7 @@ pub async fn list_for_fleet(
 /// fan-out of [`summary_for_site`]).
 pub async fn summary_for_fleet(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     site_id: Option<Uuid>,
     since: Option<DateTime<Utc>>,
@@ -828,7 +846,7 @@ pub async fn summary_for_fleet(
          GROUP BY camera_id"
     );
 
-    let client = crate::airhouse::connect_for_reads(workspace_id)
+    let client = crate::airhouse::connect_for_reads(airhouse, workspace_id)
         .await
         .map_err(|e| {
             tracing::warn!(
@@ -842,7 +860,7 @@ pub async fn summary_for_fleet(
     let msgs = match client.simple_query(&sql).await {
         Ok(m) => m,
         Err(e) => {
-            let s = crate::airhouse::pg_error_text(&e);
+            let s = e.to_string();
             if crate::airhouse::is_missing_table(&s, "oxy_cam_compliance_reports") {
                 tracing::debug!(
                     workspace_id = %workspace_id,
@@ -904,47 +922,5 @@ pub async fn summary_for_fleet(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use chrono::TimeZone;
-
-    #[test]
-    fn parse_ducklake_ts_handles_every_shape_we_see_in_the_wild() {
-        // Expected value built once via chrono so we don't hand-compute
-        // the epoch.
-        let expect = Utc.with_ymd_and_hms(2026, 5, 28, 0, 55, 40).unwrap();
-
-        // Naive SQL-style (what DuckLake actually returns over pgwire —
-        // the shape that triggered the original `premature end of input`
-        // bug on the Compliance tab read path).
-        assert_eq!(parse_ducklake_ts("2026-05-28 00:55:40"), Some(expect));
-
-        // With fractional seconds.
-        let expect_ms = Utc
-            .with_ymd_and_hms(2026, 5, 28, 0, 55, 40)
-            .unwrap()
-            .with_timezone(&Utc)
-            + chrono::Duration::milliseconds(123);
-        assert_eq!(
-            parse_ducklake_ts("2026-05-28 00:55:40.123"),
-            Some(expect_ms)
-        );
-
-        // RFC 3339 (what our INSERT path writes via sql_ts).
-        assert_eq!(parse_ducklake_ts("2026-05-28T00:55:40Z"), Some(expect));
-
-        // SQL-style with offset variants — they're all the same instant
-        // in UTC, just rendered differently.
-        for shape in [
-            "2026-05-28 00:55:40+00",
-            "2026-05-28 00:55:40+0000",
-            "2026-05-28 00:55:40+00:00",
-        ] {
-            assert_eq!(parse_ducklake_ts(shape), Some(expect), "shape: {shape}");
-        }
-
-        // Garbage stays None instead of panicking.
-        assert!(parse_ducklake_ts("not a timestamp").is_none());
-        assert!(parse_ducklake_ts("").is_none());
-    }
-}
+#[path = "compliance_tests.rs"]
+mod tests;

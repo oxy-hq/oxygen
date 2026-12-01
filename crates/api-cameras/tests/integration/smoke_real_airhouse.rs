@@ -70,6 +70,11 @@ const REQUIRED_ENV: &[&str] = &[
 
 /// The provisioner as `airhouse::provisioner_for` builds it, on the
 /// production platform port.
+/// The edge tree over the real tenant client, as `oxy-server` mounts it.
+fn edge_router(db: DatabaseConnection) -> axum::Router {
+    routes::router::<()>(db, oxy_api_cameras::airhouse::shared())
+}
+
 fn provisioner(db: DatabaseConnection, client: AirhouseAdminClient) -> TenantProvisioner {
     TenantProvisioner::new(
         db,
@@ -405,12 +410,10 @@ async fn ingest_one_event_through_real_airhouse() {
     // operator workspace tree under `/{workspace_id}/...`. Production
     // wraps the latter in `workspace_middleware` — irrelevant here
     // since we already seeded the workspace and trust the URL.
-    let app: axum::Router = axum::Router::new()
-        .merge(routes::router::<()>(db.clone()))
-        .nest(
-            "/{workspace_id}",
-            crate::alerts_fake::workspace_routes(db.clone()),
-        );
+    let app: axum::Router = axum::Router::new().merge(edge_router(db.clone())).nest(
+        "/{workspace_id}",
+        crate::alerts_fake::workspace_routes(db.clone()),
+    );
     let event_id = Uuid::new_v4();
 
     let result = async {
@@ -559,12 +562,10 @@ async fn ddl_gated_on_camera_intent() {
         }
 
         // 2. Register an edge box via the public route — signals intent.
-        let app: axum::Router = axum::Router::new()
-            .merge(routes::router::<()>(db.clone()))
-            .nest(
-                "/{workspace_id}",
-                crate::alerts_fake::workspace_routes(db.clone()),
-            );
+        let app: axum::Router = axum::Router::new().merge(edge_router(db.clone())).nest(
+            "/{workspace_id}",
+            crate::alerts_fake::workspace_routes(db.clone()),
+        );
         let resp = app
             .oneshot(
                 Request::builder()

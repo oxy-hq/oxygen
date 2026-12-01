@@ -12,6 +12,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::entities::{edge_boxes, sites};
+use crate::ports::airhouse::CameraAirhouse;
 
 use super::{ServiceError, ServiceResult};
 
@@ -46,6 +47,7 @@ pub struct RegisterEdgeBoxOutput {
 /// is a loose Uuid column with no FK, so the DB doesn't catch this).
 pub async fn register_edge_box(
     db: &DatabaseConnection,
+    airhouse: &dyn CameraAirhouse,
     workspace_id: Uuid,
     input: RegisterEdgeBoxInput,
 ) -> ServiceResult<RegisterEdgeBoxOutput> {
@@ -102,7 +104,7 @@ pub async fn register_edge_box(
     // lands fast. Soft-fail (logged) so a misconfigured Airhouse
     // doesn't break a Postgres registration — the lazy ensure on the
     // ingest path will retry next event.
-    if let Err(e) = crate::airhouse::ensure_schema(workspace_id).await {
+    if let Err(e) = crate::airhouse::ensure_schema(airhouse, workspace_id).await {
         tracing::warn!(
             workspace_id = %workspace_id,
             edge_box_id = %edge_box_id,

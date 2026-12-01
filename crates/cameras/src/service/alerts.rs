@@ -45,6 +45,7 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::entities::sites;
+use crate::ports::airhouse::{CameraAirhouse, SharedCameraAirhouse};
 use crate::service::{ServiceError, ServiceResult, camera_health};
 
 /// Delivers an operator alert to a Slack channel as the org's bot.
@@ -331,7 +332,12 @@ struct AlertState {
 /// Spawn the alerter on the current Tokio runtime. Same shutdown
 /// contract as `stale::spawn` / `rollouts::spawn` so it exits cleanly
 /// on SIGTERM with the rest of the camera-domain loops.
-pub fn spawn(db: DatabaseConnection, sender: SharedAlertSender, shutdown: CancellationToken) {
+pub fn spawn(
+    db: DatabaseConnection,
+    sender: SharedAlertSender,
+    airhouse: SharedCameraAirhouse,
+    shutdown: CancellationToken,
+) {
     tokio::spawn(async move {
         info!(
             tick_secs = ALERTER_TICK_INTERVAL.as_secs(),
@@ -350,7 +356,7 @@ pub fn spawn(db: DatabaseConnection, sender: SharedAlertSender, shutdown: Cancel
                     return;
                 }
                 _ = ticker.tick() => {
-                    if let Err(e) = alerter_tick(&db, sender.as_ref(), &mut state).await {
+                    if let Err(e) = alerter_tick(&db, sender.as_ref(), airhouse.as_ref(), &mut state).await {
                         warn!(error = %e, "cameras.alerter: tick failed");
                     }
                 }
@@ -383,6 +389,7 @@ fn warn_is_due(
 pub async fn alerter_tick(
     db: &DatabaseConnection,
     sender: &dyn AlertSender,
+    airhouse: &dyn CameraAirhouse,
     state: &mut AlertState,
 ) -> ServiceResult<()> {
     let now = Instant::now();
@@ -406,7 +413,8 @@ pub async fn alerter_tick(
         .collect();
 
     for workspace_id in workspace_ids {
-        let summary = match camera_health::summarize_for_workspace(db, workspace_id).await {
+        let summary = match camera_health::summarize_for_workspace(db, airhouse, workspace_id).await
+        {
             Ok(rows) => rows,
             Err(e) => {
                 // Once an hour per workspace at `warn`; the tick is every

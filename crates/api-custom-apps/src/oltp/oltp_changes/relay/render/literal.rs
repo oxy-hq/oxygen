@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use oxy_cameras::airhouse::escape::sql_str;
+use ::airhouse::tenant::escape::sql_str;
 use serde_json::value::RawValue;
 use uuid::Uuid;
 

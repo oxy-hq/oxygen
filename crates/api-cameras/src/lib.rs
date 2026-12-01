@@ -8,6 +8,8 @@
 //!   entities and the device-token auth, and no route.
 //! - [`camera_alerts`]: the `AlertSender` adapter (Slack `chat.postMessage`),
 //!   up from `oxy-server`, where it sat until this crate existed.
+//! - [`airhouse`]: the `ports::airhouse` adapter (the `airhouse::tenant`
+//!   sessions), handed to the routes and the camera loops by `oxy-server`.
 //! - [`unifi`]: the `ports::unifi` adapter (the `oxy-unifi` client), which
 //!   the operator routes build per request from the workspace's API key.
 //!
@@ -21,6 +23,7 @@
 // queries here (as in `oxy-cameras`, where these routes came from).
 #![recursion_limit = "256"]
 
+pub mod airhouse;
 pub mod camera_alerts;
 pub mod routes;
 pub mod unifi;
