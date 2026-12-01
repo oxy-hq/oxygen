@@ -44,8 +44,10 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
   terminal `error`. Never spawn a start. Port errors come back unchanged and map to the same
   status and terminal event as before. `workspace-runtime`'s `analytics_start_failure_sse` pins
   each pre-loop failure kind.
-- **Never import `oxy::*`.** Host-project state comes via `Extension<Arc<dyn PlatformContext>>`
-  (`agentic_ports::platform`); the DB connection lives on `AgenticState::db`.
+- **No `oxy::*` imports today.** Host-project state comes via `Extension<Arc<dyn PlatformContext>>`
+  (`agentic_ports::platform`); the DB connection lives on `AgenticState::db`. The tiers would
+  permit `oxy` here (this crate is T3, `oxy` T2), but `oxy` is the config adapter, and
+  `oxy-server` wires it.
 - **Never import `entity` crate.** Thread ownership queries go through `AgenticState::thread_owner` (`ThreadOwnerLookup`).
 - `db.rs` is pure re-exports from runtime — no custom logic.
 - `sse.rs` is domain-agnostic — `UiEvent`, `squash_deltas`, `is_terminal` only.

@@ -1,23 +1,29 @@
-# `oxy` — Core Platform Library (`crates/core`)
+# `oxy` — the config adapter (`crates/core`)
 
-The published core library (crate name **`oxy`**, path `crates/core`, ~39k LOC). It is the
-shared platform layer that the `oxy` binary (`oxy-server`) and most other crates build on:
-config/project modeling, warehouse connectors, the execution engine, the semantic loader,
-templating, and cross-cutting services (secrets, DB pool, observability). It is a **library
-only** — no CLI, no Axum server (those live in `oxy-server` and the `api-*` surfaces).
+The published library crate **`oxy`** (path `crates/core`, ~26k lines). Since wave G it is
+the **config adapter**: it implements the `oxy-config` ports (`oxy_config::workspace_source`,
+in `adapters::workspace::source`) over its loader (`ConfigManager`, `WorkspaceManager`, the
+secrets manager, warehouse connectors, the semantic loader), and holds the
+workspace-manager extractors (`adapters::workspace::extract`). The config types and the
+ports themselves live in `oxy-config`. It is a **library only**: no CLI, no Axum server
+(those live in `oxy-server` and the `api-*` surfaces).
 
 ## Layering
 
-`oxy` sits below the transport/agentic layers and above `oxy-shared`:
+`oxy` is a T2 crate (depth G6; `scripts/ci/crate-layers.toml`). Only T3 surfaces
+(`oxy-api-*`, `oxy-airform`) and `oxy-server` depend on it:
 
 ```
-oxy-server, api-*      ┐
-agentic-pipeline/http   ┤── may import →  oxy  ── imports →  oxy-shared, entity, external
-other domain crates     ┘
+oxy-server, api-*, airform  ── may import →  oxy (T2)  ── imports →  oxy-config, oxy-compile,
+                                                                     oxy-git, oxy-platform,
+                                                                     oxy-semantic (T1), kernel
 ```
 
+- **Inner tiers take ports from `oxy-config`, never the `oxy` adapter; adapters are wired
+  by `oxy-server` or a surface.** The tiers enforce it: a T0/T1 crate or another T2 crate
+  that depends on `oxy` fails the layering check.
 - **`oxy` must NOT import any `agentic-*` crate** (Platform → Agentic is banned; see
-  `internal-docs/backend-architecture.md`). Agentic crates depend on `oxy`, never the reverse.
+  `internal-docs/backend-architecture.md`).
 - Cross-cutting utilities and error types live in `oxy-shared` (re-exported here as
   `oxy::shared`). Prefer extending `oxy-shared` over adding another leaf crate.
 - Use `OxyError` (`oxy_shared::errors`) + `thiserror`; `tracing` (`info!`/`warn!`/`debug!`),
@@ -28,16 +34,16 @@ other domain crates     ┘
 
 | Module | Owns |
 | ------ | ---- |
-| `config` (~6.6k) | Project/workspace config model + `ConfigManager` (`resolve_*`, `default_model`, path resolution). `config/model.rs` is the 3k-line schema — the biggest file in the crate. |
-| `connector` (~5.1k) | Warehouse backends (DuckDB, Snowflake, BigQuery via connectorx, Postgres/MySQL, ClickHouse). Empty-result + result-cap short-circuits live here (see product-context gotchas). |
-| `exec_runtime` (~1.3k) | Execution runtime the pre-agentic executor left behind: `ExecutionContext`, `renderer`, `writer`, `formatters`. The type vocabulary is the sibling `oxy::exec_types` (Phase 3). The `execute` module + its dead pipeline were fully retired (old-executor-retirement Phases 4a–4c). |
-| `service` (~4.8k) | Cross-cutting services: `secret_manager.rs`, DB pool, project services. |
-| `adapters` (~3.2k) | External-system adapters. |
+| `config` (~6.4k) | `ConfigManager` (`resolve_*`, `default_model`, path resolution), scanning and the served revision. The config schema (`model.rs`) is `oxy-config`'s since wave G. |
+| `connector` (~6.1k) | Warehouse backends (DuckDB, Snowflake, BigQuery via connectorx, Postgres/MySQL, ClickHouse). Empty-result + result-cap short-circuits live here (see product-context gotchas). |
+| `exec_runtime` (~0.6k) | Execution runtime the pre-agentic executor left behind: `ExecutionContext`, `renderer`, `writer`, `formatters`. The type vocabulary is the sibling `oxy::exec_types` (Phase 3). The `execute` module + its dead pipeline were fully retired (old-executor-retirement Phases 4a–4c). |
+| `service` (~1.8k) | `secret_manager.rs`, the task manager, sync, formatters. |
+| `adapters` (~1.6k) | The `oxy-config` port implementations (`workspace::source`), the workspace manager and its extractors (`workspace::extract`), secrets and vector-store adapters. |
 | `semantic` (~2.5k) | Semantic-model file discovery + `loader.rs` (skips hidden/build dirs — stray copies cause "duplicate view" errors). Compilation itself is `oxy-semantic`/airlayer. |
-| `metrics` (~1.3k) | Metrics plumbing. |
-| `github` (~0.9k) | GitHub API helpers. |
-| `observability` (~0.9k) | Core observability hooks (distinct from the `oxy-observability` crate). |
-| `tools`, `types`, `database`, `render`, `state_dir` | Tool defs, shared types, DB helpers, client renderer (`render_stream`), state-dir resolution. `theme` (`StyledText`) is `oxy-shared`'s since 2026-11-21, re-exported here; `execution_analytics` (the exec-analytics response types and storage) is `oxy-observability`'s since 2026-11-27; import it from there (the re-export is gone). |
+| `metrics` (~0.2k) | Metrics plumbing. |
+| `github` (~0.1k) | GitHub API helpers. |
+| `observability` (~0.7k) | Core observability hooks (distinct from the `oxy-observability` crate). |
+| `types`, `database`, `render`, `state_dir` | Shared types, DB helpers, client renderer (`render_stream`), state-dir resolution. `theme` (`StyledText`) is `oxy-shared`'s since 2026-11-21, re-exported here; `execution_analytics` (the exec-analytics response types and storage) is `oxy-observability`'s since 2026-11-27; import it from there (the re-export is gone). |
 
 ## Key entry points
 
@@ -50,8 +56,9 @@ other domain crates     ┘
 
 ## Conventions
 
-- Keep files ≤ ~400 lines and functions ≤ ~60 lines (`config/model.rs` and the connector
-  files are legacy exceptions, not a license to add more). New surface → new module.
+- Size and complexity limits are `bca.toml`'s (`backend-architecture.md`, "Function & File
+  Size"); the connector files are legacy offenders, not a license to add more. New surface →
+  new module.
 - Warehouse code paths must respect the DuckDB pool's serialized init (concurrent open →
   SIGSEGV) and each connector must short-circuit its empty-result shape.
 - Run `cargo check -p oxy` after edits; the `oxy` binary (CLI and server) is `cargo check -p oxy-server`.

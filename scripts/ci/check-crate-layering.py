@@ -261,7 +261,6 @@ def main(argv: list[str]) -> int:
 
 _LAYERS = {
     "platform": frozenset({"oxy", "oxy-shared"}),
-    "platform_upper": frozenset({"oxy", "oxy-project"}),
     "agentic_core": frozenset({"agentic-core"}),
     "agentic_runtime": frozenset({"agentic-runtime"}),
     "agentic_infra": frozenset({"agentic-connector", "agentic-llm"}),
@@ -283,7 +282,7 @@ def _edge(source: str, target: str) -> dict[str, frozenset[str]]:
 def _self_test_rules() -> int:
     """Each rule fires on a forbidden edge, and on no legal one.
 
-    A flat table of 31 cases. ABC counts each case's assignments and
+    A flat table of 20 cases. ABC counts each case's assignments and
     conditions, so the score tracks how many rules are covered, which is the
     opposite of a warning. Splitting it further to get under the limit would
     move the number without making anything clearer — the exact gaming the
@@ -321,16 +320,9 @@ def _self_test_rules() -> int:
          _edge("agentic-runtime", "agentic-analytics"), "runtime-above-core-only")
     case("airlayer outside its owner", _edge("oxy", "airlayer"),
          "airlayer-has-one-owner")
-    # Core, runtime, infrastructure and the domains may never take `oxy`. Without
-    # a rule for it, any of them could take `oxy` and the step stayed green.
-    case("core importing oxy", _edge("agentic-core", "oxy"),
-         "one-upward-dependency")
-    case("runtime importing oxy-project", _edge("agentic-runtime", "oxy-project"),
-         "one-upward-dependency")
-    case("a domain importing oxy", _edge("agentic-analytics", "oxy"),
-         "one-upward-dependency")
-    case("infrastructure importing oxy", _edge("agentic-llm", "oxy"),
-         "one-upward-dependency")
+    # No name rule covers `oxy` / `oxy-project` any more (depth G6): the tiers
+    # refuse them to core, runtime, infrastructure and the domains, which
+    # _self_test_shipped_tiers checks against the shipped tier map.
 
     # Allowed edges. Each of these is a real edge in the workspace today, so a
     # rule that flags one would fail the build on correct code.
@@ -352,6 +344,37 @@ def _self_test_rules() -> int:
          _edge("agentic-analytics", "agentic-connector"), None)
     case("airlayer in its owner", _edge("oxy-airlayer-compat", "airlayer"), None)
     case("an unmapped crate", _edge("oxy-cameras", "oxy-shared"), None)
+    return passed
+
+
+def _self_test_shipped_tiers() -> int:
+    """The shipped tier map refuses `oxy` and `oxy-project` to the inner tiers.
+
+    These were the cases of the retired "one-upward-dependency" name rule. The
+    tiers hold the same line now, so the cases run against the real map: moving
+    `oxy` or `oxy-project` down a tier, or an agentic crate up one, fails here.
+    """
+    with open(RULES_PATH, "rb") as f:
+        config = crate_tiers.load_tiers(tomllib.load(f))
+    passed = 0
+    refused = [
+        ("agentic-core", "oxy"),  # core importing oxy
+        ("agentic-runtime", "oxy-project"),  # runtime importing oxy-project
+        ("agentic-analytics", "oxy"),  # a domain importing oxy, sideways
+        ("agentic-automation", "oxy-project"),  # a domain importing oxy-project
+        ("agentic-llm", "oxy"),  # infrastructure importing oxy
+        ("oxy-config", "oxy"),  # the port importing its adapter
+    ]
+    for source, target in refused:
+        found = crate_tiers.tier_violations(config, _edge(source, target))
+        assert found == [(source, target)], f"{source} -> {target}: {found}"
+        assert (source, target) not in config.allowed, (source, target)
+        passed += 1
+    # The composition and the transport sit above `oxy`, so they may take it.
+    for source in ("agentic-pipeline", "agentic-http", "oxy-server"):
+        found = crate_tiers.tier_violations(config, _edge(source, "oxy"))
+        assert found == [], f"{source} -> oxy: {found}"
+        passed += 1
     return passed
 
 
@@ -460,7 +483,8 @@ def _self_test_config() -> int:
 
 
 def _self_test() -> int:
-    passed = _self_test_rules() + _self_test_parsing() + _self_test_config()
+    passed = _self_test_rules() + _self_test_shipped_tiers()
+    passed += _self_test_parsing() + _self_test_config()
     passed += crate_tiers.self_test() + crate_kernel.self_test()
     with open(RULES_PATH, "rb") as f:
         raw = tomllib.load(f)

@@ -75,21 +75,24 @@ state goes through three traits declared in [`platform`]:
 | `platform::PlatformContext` | `agentic_ports::platform::PlatformContext`, re-exported: `ProjectContext` plus the three workspace pieces (`ConnectorProvider`, `SemanticWorkspace`, `WorkspaceHost`). Automation's `WorkspaceContext` is **not** a supertrait since depth agentic-4 A1, so `dyn PlatformContext` does not upcast to it: pass `workspace_of(&platform)` (an `Arc<dyn WorkspaceContext>`) or `&PlatformAsWorkspace(&*platform)` (a `&dyn WorkspaceContext`). `PlatformAsWorkspace` forwards every piece method (`as_workspace_tests`). |
 
 Adapters live in the host. For Oxy they live in
-[`app::agentic_wiring`](../../app/src/agentic_wiring/) — `OxyProjectContext`
+[`oxy-workspace-runtime`](../../workspace-runtime/) — `OxyProjectContext`
 implements `PlatformContext`, `OxyThreadOwnerLookup` implements
 `ThreadOwnerLookup`.
 Platform-refactor work happens there, not here.
 
 When adding a new platform touchpoint, add a method to the relevant port
-trait in this crate and an impl in the host adapter. Do not add `oxy` as a
-dependency to this crate.
+trait in this crate and an impl in the host adapter, rather than adding `oxy`
+as a dependency. This crate takes no `oxy` today; the tiers would permit it
+(this crate is T3, `oxy` T2), but `oxy` is the config adapter, and `oxy-server`
+wires adapters (`internal-docs/backend-architecture.md`, the onion line).
 
 ## Rules
 
 - This crate MAY import all agentic crates — it's the composition layer.
-- **`src/` MUST NOT import** `oxy`, `oxy-project`, or any other platform crate
-  besides `entity` and `oxy-shared` (which is below everything, so every crate
-  may depend on it: `internal-docs/backend-architecture.md`). It **does** depend on `entity` (a real `Cargo.toml`
+- **`src/` imports no platform crate** besides `entity` and `oxy-shared` (which
+  is below everything, so every crate may depend on it:
+  `internal-docs/backend-architecture.md`); no `oxy` or `oxy-project` today, which
+  the tiers would permit here (T3) but the port design does not need. It **does** depend on `entity` (a real `Cargo.toml`
   dependency) — imported with `use entity::` in exactly two files,
   `airway_config.rs` (`entity::airway_source_config`) and `backfill.rs`
   (`entity::backfill_checkpoints`, `entity::backfill_ranges`). The stage-2

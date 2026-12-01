@@ -108,7 +108,7 @@ They never see `oxy::*` types.
 - **Production adapters live here.** This is the only crate that implements
   the agentic port traits over a served workspace (read through the
   `oxy_config::workspace_source` ports; never add `oxy` back as a normal
-  dependency, which would undo depth G5b's non-agentic depth 4)
+  dependency: since depth G6 both crates are T2, so the tier check refuses it)
   (`ProjectContext`, `WorkspaceContext`, `ThreadOwnerLookup`,
   `MetricTreeRunner`). Do not add adapters in other crates. The one exception
   is the compile worker's: `OxyCompileDispatcher`, its factory and

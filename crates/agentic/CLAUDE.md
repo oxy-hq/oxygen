@@ -27,9 +27,15 @@ call between domains is shaped, is stated once in
 | **Runtime** | `agentic-runtime` | `core` | analytics, workflow, connector, llm, pipeline, http |
 | **Infrastructure** | `agentic-connector`, `agentic-llm` | `core`, `oxy-shared` (the bottom platform crate: `oxy_shared::http` is the one `reqwest` client) | analytics, workflow, runtime, pipeline, http |
 | **Domains** | `agentic-analytics`, `agentic-automation`, `agentic-airway` | `core`, `runtime`, `connector`, `llm`, `semantic` | Each other, ports, pipeline, http |
-| **Pipeline** (the composition, T3) | `agentic-pipeline` | All agentic crates but `http` | `http`, `oxy`; and no crate but `oxy-server` may depend on it (tests aside) |
+| **Pipeline** (the composition, T3) | `agentic-pipeline` | All agentic crates but `http` | `http`; and no crate but `oxy-server` may depend on it (tests aside). Takes no `oxy` today |
 | **Ports** (T2) | `agentic-ports` | `core`, `runtime`, `connector`, `llm`, `semantic`, `oxy-shared`, `oxy-airlayer-compat` | analytics, automation, airway, pipeline, http |
 | **HTTP** | `agentic-http` | `ports` (the driver ports, since depth agentic-4 B5), `runtime`, `oxy-auth` | pipeline, analytics, automation, airway, connector, llm, core, entity |
+
+Core, runtime, infrastructure, the domains and the ports never take `oxy`, the config
+adapter (T2 since depth G6): inner tiers take ports from `oxy-config` (or
+`agentic-ports`), and `oxy-server` or a surface wires the adapter. The tiers enforce it;
+there is no separate name rule. The pipeline and the transport (T3) take no `oxy` today,
+though the tiers would permit it.
 
 `agentic-automation` is a sibling domain alongside analytics — no
 domain imports another. The cross-domain "subrun" contract
