@@ -284,6 +284,7 @@ mod tests {
                 compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                tenancy: crate::workspace_ports::tenancy_membership(),
             },
         ));
         for decl in workspace_route_roles() {
@@ -328,6 +329,7 @@ mod tests {
                 compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                tenancy: crate::workspace_ports::tenancy_membership(),
             },
         ));
         let id = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";

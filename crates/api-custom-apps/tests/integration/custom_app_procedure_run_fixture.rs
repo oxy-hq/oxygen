@@ -171,6 +171,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
         workspace_opener: crate::workspace_ports::workspace_opener(),
         local_duckdb: crate::workspace_ports::local_duckdb(),
+        tenancy: crate::workspace_ports::tenancy_membership(),
     };
     Router::new()
         .route(START_ROUTE, post(start_automation_run))

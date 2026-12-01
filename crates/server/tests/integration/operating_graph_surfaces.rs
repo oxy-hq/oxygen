@@ -99,11 +99,18 @@ async fn both_surfaces_compose_the_same_reach() {
         member: false,
         ..as_member
     };
+    // The membership port over this test's own database, as `AppState`
+    // carries it over the process pool.
+    let membership = oxy_tenancy::membership::OrgMembership::new(db.clone());
+    let reads = oxy_custom_apps::reach::StandingReads {
+        db: &db,
+        tenancy: &membership,
+    };
     for (who, standing) in [(office, as_member), (nia, as_worker), (boss, as_member)] {
         let viewer: oxy_server_authz::contract::Caller =
             oxy_server_authz::Caller::without_credential(who, "viewer@example.com").into();
         let gates = oxy_api_custom_apps::custom_apps_gates::reach_of_viewer(
-            &db,
+            reads,
             fx.org,
             &viewer,
             Uuid::new_v4(),
@@ -111,7 +118,7 @@ async fn both_surfaces_compose_the_same_reach() {
         )
         .await;
         let world_model = oxy_api_world_model::customer_app::reach_of_viewer(
-            &db,
+            reads,
             fx.org,
             &viewer,
             Uuid::new_v4(),

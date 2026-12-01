@@ -289,6 +289,7 @@ fn app(user: AuthenticatedUser) -> Router {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            tenancy: crate::workspace_ports::tenancy_membership(),
         });
     let previews = previews_tree(&state);
     let databases = get(database_names).with_state(oxy_app_core::pods::FleetState(state.clone()));

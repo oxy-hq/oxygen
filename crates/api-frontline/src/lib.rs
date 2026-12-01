@@ -293,6 +293,7 @@ mod tests {
                 compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                tenancy: crate::workspace_ports::tenancy_membership(),
             });
         let public = public_routes().with_state(state.clone());
         let org = Router::new()

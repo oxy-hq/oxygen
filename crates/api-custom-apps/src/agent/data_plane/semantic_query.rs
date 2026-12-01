@@ -192,7 +192,15 @@ pub async fn run_semantic_query(
                     v.get("app")
                         .and_then(|a| a.as_str().and_then(|a| a.parse().ok()))
                 });
-            Some(crate::custom_apps_gates::viewer_reach(&ctx, project_id, app).await)
+            Some(
+                crate::custom_apps_gates::viewer_reach(
+                    &ctx,
+                    app_state.tenancy.as_ref(),
+                    project_id,
+                    app,
+                )
+                .await,
+            )
         }
         Some(other) => {
             return err_with_code(

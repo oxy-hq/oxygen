@@ -61,6 +61,9 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
+# names the tenancy membership adapter (domain K6).
+oxy-tenancy = { workspace = true }
 # The previews e2e fixtures build workspace managers (`WorkspaceBuilder`,
 # `WorkspaceManagerReadOnly`); the crate itself no longer names `oxy`.
 oxy = { workspace = true }

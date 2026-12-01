@@ -97,6 +97,22 @@ pub struct AppState {
     /// (`crates/server/src/workspace_ports.rs`). `'static`: the pool is the
     /// process's, and the connect policies that carry it stay `Copy`.
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+    /// The tenancy membership port (`oxy_shared::domain::tenancy`, domain K6):
+    /// what a domain asks "is this person in this org, and as what" through,
+    /// instead of reading `org_members` itself. Required like the compile
+    /// ports; the host wires `oxy-tenancy`'s adapter over the process pool
+    /// (`crates/server/src/workspace_ports.rs`).
+    pub tenancy: std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
+}
+
+/// The tenancy membership port for a handler that takes only it from router
+/// state (`custom_apps_shell_context::get_shell_context`, domain K6).
+impl axum::extract::FromRef<AppState>
+    for std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>
+{
+    fn from_ref(state: &AppState) -> Self {
+        state.tenancy.clone()
+    }
 }
 
 /// The compile ports for an extractor that takes them from router state
@@ -158,6 +174,7 @@ pub struct BareAppStateParts {
     pub compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     pub workspace_opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+    pub tenancy: std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
 }
 
 /// An `AppState` carrying nothing but its caches. The router needs a state value
@@ -174,6 +191,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         compiled_revisions,
         workspace_opener,
         local_duckdb,
+        tenancy,
     } = parts;
     AppState {
         enterprise: false,
@@ -193,6 +211,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         compiled_revisions,
         workspace_opener,
         local_duckdb,
+        tenancy,
     }
 }
 
@@ -239,6 +258,7 @@ mod tests {
             compiled_revisions: crate::app_state::compiled_revisions(),
             workspace_opener: workspace_ports::workspace_opener(),
             local_duckdb: workspace_ports::local_duckdb(),
+            tenancy: workspace_ports::tenancy_membership(),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

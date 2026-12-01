@@ -122,7 +122,7 @@ pub async fn get_world_model_instances(
     // connection, no second workspace read. Reach only when asked, and it
     // goes into the scan rather than over the page.
     let reach = if q.scope.as_deref() == Some("reach") {
-        Some(super::viewer_reach(&app, project_id, q.app_id()).await)
+        Some(super::viewer_reach(&app, app_state.tenancy.as_ref(), project_id, q.app_id()).await)
     } else {
         None
     };

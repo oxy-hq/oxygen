@@ -167,6 +167,9 @@ clap = { workspace = true, features = ["derive", "env"] }
 include_dir = { workspace = true }
 mime_guess = { workspace = true }
 oxy-auth = { workspace = true }
+# The tenancy membership adapter `workspace_ports` wires into `AppState`
+# (domain K6).
+oxy-tenancy = { workspace = true }
 oxy-shared = { workspace = true }
 sea-orm = { workspace = true }
 # The health probes and route discovery (`core_routes`): their bodies, their

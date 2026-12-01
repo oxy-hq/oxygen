@@ -9,6 +9,12 @@ edition.workspace = true
 
 [dependencies]
 entity = { workspace = true }
+# `membership`: the driven adapter behind the kernel's membership port
+# (`oxy_shared::domain::tenancy`), reading `org_members` through a connection
+# or a connector it is handed (oxy-server hands it the pool).
+oxy-shared = { workspace = true }
+
+async-trait = { workspace = true }
 
 http = { workspace = true }
 sea-orm = { workspace = true }

@@ -223,7 +223,9 @@ async fn the_checker_reads_the_shells_bootstrap_with_no_viewer_in_it() {
         let query = ShellContextQuery {
             app: Some(app_id.to_string()),
         };
-        let response = get_shell_context(Path(workspace), Query(query), None, headers).await;
+        let tenancy = axum::extract::State(crate::workspace_ports::tenancy_membership());
+        let response =
+            get_shell_context(tenancy, Path(workspace), Query(query), None, headers).await;
         let status = response.status();
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await

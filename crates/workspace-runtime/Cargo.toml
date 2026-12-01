@@ -117,6 +117,9 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
+# names the tenancy membership adapter (domain K6).
+oxy-tenancy = { workspace = true }
 # Tests only (depth G5b): `src/` reads a workspace through the
 # `oxy_config::workspace_source` ports and opens one through the host's
 # `WorkspaceOpener`, so it names no `oxy` type. The tests build the real

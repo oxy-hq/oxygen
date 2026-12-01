@@ -41,8 +41,10 @@
 //! reads only: the published-apps list the viewer may see, their reach, and
 //! their light/dark mode (one primary-key read, `appearance`).
 
+use std::sync::Arc;
+
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use entity::prelude::Organizations;
@@ -54,6 +56,7 @@ use crate::custom_apps_cache::{cached_org, set_cached_org};
 use crate::custom_apps_gates::{CustomAppContext, check_custom_app_read_gates};
 use crate::workspace_custom_apps::published_app_summaries;
 use oxy_app_core::custom_apps_host_dispatch::{admin_base_url, parse_subdomain};
+use oxy_shared::domain::tenancy::TenancyMembership;
 
 #[derive(Serialize)]
 pub struct ShellContextResponse {
@@ -237,13 +240,14 @@ fn only_the_checked_app(
 /// bundle a crew member (it has no address) and an account row of its own.
 async fn viewer_part(
     ctx: &CustomAppContext,
+    tenancy: &dyn TenancyMembership,
     project_id: Uuid,
     app: Option<Uuid>,
 ) -> (Option<ShellUser>, Option<Option<&'static str>>) {
     if ctx.as_checker {
         return (None, None);
     }
-    let reach = crate::custom_apps_gates::viewer_reach(ctx, project_id, app).await;
+    let reach = crate::custom_apps_gates::viewer_reach(ctx, tenancy, project_id, app).await;
     let user = ShellUser {
         name: ctx.user.name.clone(),
         // The address itself, or empty: `useIdentity()` reads an empty
@@ -262,6 +266,7 @@ async fn viewer_part(
 }
 
 pub async fn get_shell_context(
+    State(tenancy): State<Arc<dyn TenancyMembership>>,
     Path(project_id): Path<Uuid>,
     axum::extract::Query(query): axum::extract::Query<ShellContextQuery>,
     on_domain: Option<axum::Extension<oxy_app_core::custom_domain_host::CustomDomainCtx>>,
@@ -312,7 +317,7 @@ pub async fn get_shell_context(
         .collect();
 
     let ws_root = format!("{base}/{}/workspaces/{}", org.slug, project_id);
-    let (user, mode) = viewer_part(&ctx, project_id, query.app_id()).await;
+    let (user, mode) = viewer_part(&ctx, tenancy.as_ref(), project_id, query.app_id()).await;
     let body = ShellContextResponse {
         workspace: ShellWorkspace {
             id: ctx.workspace.id,

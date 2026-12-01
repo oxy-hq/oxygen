@@ -430,6 +430,7 @@ mod tests {
                 compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                tenancy: crate::workspace_ports::tenancy_membership(),
             });
         for (tree, router) in [
             ("workspace", workspace_routes().with_state(state.clone())),
@@ -511,6 +512,7 @@ mod tests {
                 compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                tenancy: crate::workspace_ports::tenancy_membership(),
             },
         ));
         for decl in public_route_roles() {

@@ -117,11 +117,20 @@ pub async fn enter_semantic_boundary(
 
 /// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the
 /// credential the request arrived with, as the domain built it before it took
-/// a caller (`Caller::from_user`).
-pub async fn viewer_reach(ctx: &CustomAppContext, project_id: Uuid, app_id: Option<Uuid>) -> Reach {
+/// a caller (`Caller::from_user`). Org membership is asked through `tenancy`,
+/// the kernel's membership port router state carries (`AppState::tenancy`).
+pub async fn viewer_reach(
+    ctx: &CustomAppContext,
+    tenancy: &dyn oxy_shared::domain::tenancy::TenancyMembership,
+    project_id: Uuid,
+    app_id: Option<Uuid>,
+) -> Reach {
     let viewer = oxy_server_authz::Caller::from_user(&ctx.user);
     reach_of_viewer(
-        &ctx.db,
+        oxy_custom_apps::reach::StandingReads {
+            db: &ctx.db,
+            tenancy,
+        },
         ctx.org_id,
         viewer.as_contract(),
         project_id,
@@ -135,7 +144,7 @@ pub async fn viewer_reach(ctx: &CustomAppContext, project_id: Uuid, app_id: Opti
 /// composes the two: a failed positions read is nowhere, as it always was. The
 /// operating-graph tests pin it against `oxy_api_world_model::customer_app::reach_of_viewer`.
 pub async fn reach_of_viewer(
-    db: &sea_orm::DatabaseConnection,
+    reads: oxy_custom_apps::reach::StandingReads<'_>,
     org_id: Uuid,
     viewer: &contracts_authz::Caller,
     project_id: Uuid,
@@ -143,8 +152,8 @@ pub async fn reach_of_viewer(
 ) -> Reach {
     use oxy_app_core::operating_graph::reach::{Caller, held_by, reach_of};
     let (standing, held) = tokio::join!(
-        oxy_custom_apps::reach::viewer_standing(db, org_id, viewer, project_id, app_id),
-        held_by(db, org_id, viewer.user_id),
+        oxy_custom_apps::reach::viewer_standing(reads, org_id, viewer, project_id, app_id),
+        held_by(reads.db, org_id, viewer.user_id),
     );
     match held {
         Ok(held) => reach_of(

@@ -1,7 +1,8 @@
 //! The two workspace ports the composition root wires (depth G5b, wave G):
 //! what opens a workspace, and the process's local-directory DuckDB pool.
 //! `AppState`, `TaskDeps` and every `RuntimeHost` carry both as required
-//! values; this module is their one production implementation.
+//! values; this module is their one production implementation. Beside them,
+//! the tenancy membership port `AppState` carries (domain K6).
 //!
 //! Test crates `#[path]`-include this file (as they include
 //! `test-utils/harness/no_compiles.rs`), so the hosts and states a test builds
@@ -36,4 +37,25 @@ impl agentic_connector::LocalDuckDb for OxyLocalDuckDb {
         let conn = oxy::connector::checkout_local_connection(file_search_path)?;
         Ok(Arc::new(agentic_connector::DuckDbConnector::new(conn)))
     }
+}
+
+/// The tenancy membership port (`oxy_shared::domain::tenancy`): `oxy-tenancy`'s
+/// adapter over `org_members`, taking a connection from the process pool per
+/// call as the request handlers do.
+pub fn tenancy_membership() -> Arc<dyn oxy_shared::domain::tenancy::TenancyMembership> {
+    Arc::new(oxy_tenancy::membership::ConnectingOrgMembership::new(
+        pooled_connection,
+    ))
+}
+
+/// The process pool, as `ConnectingOrgMembership` asks for a connection.
+#[allow(clippy::type_complexity)]
+fn pooled_connection() -> std::pin::Pin<
+    Box<
+        dyn std::future::Future<
+                Output = Result<sea_orm::DatabaseConnection, oxy_shared::errors::OxyError>,
+            > + Send,
+    >,
+> {
+    Box::pin(oxy_platform::db::establish_connection())
 }
