@@ -1,5 +1,6 @@
-//! Camera fleet domain — sites, edge boxes, cameras, and the control-plane
-//! endpoints that connect them to the rest of Oxy.
+//! Camera fleet domain — sites, edge boxes, cameras, and the services behind
+//! the control-plane endpoints that connect them to the rest of Oxy. The
+//! endpoints themselves (axum routes) are `oxy-api-cameras`'.
 //!
 //! See `crates/cameras/CLAUDE.md` for the data split (Postgres vs Airhouse)
 //! and `internal-docs/video-processing-fleet-architecture.md` for the full design.
@@ -13,7 +14,6 @@ pub mod airhouse;
 pub mod auth;
 pub mod entities;
 pub mod migration;
-pub mod routes;
 pub mod secrets;
 pub mod service;
 

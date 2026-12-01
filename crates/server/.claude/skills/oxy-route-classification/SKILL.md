@@ -92,7 +92,7 @@ A static list can only cover the routes someone remembered. Both of these are ze
 
 - A route that reads only the compile boundary / Postgres / S3 — `FleetOk` by design; do **not** pin it to the singleton. If it 404s on serve because the data isn't compiled, the fix is the compile boundary (`oxy-compile-boundary` skill), not IdeOnly. If it's a read inside a sub-router crate's IdeOnly surface, declare it FleetOk beside the route in that crate (above).
 - IDE-editor / git-write routes — removed with the IDE (2026-11-09); do not add one back.
-- Routes the router does not mount itself. A merge at a tree's ROOT has no prefix to hang a declaration on, so `oxy-cameras` and `airhouse` go through `merge_undeclared` with a reason and fall to `classify`'s default. That is the one hole left; if you add a working-copy route there, nothing catches it.
+- Routes the router does not mount itself. A merge at a tree's ROOT has no prefix to hang a declaration on, so `oxy-api-cameras` and `airhouse` go through `merge_undeclared` with a reason and fall to `classify`'s default. That is the one hole left; if you add a working-copy route there, nothing catches it.
 
 ## Related
 

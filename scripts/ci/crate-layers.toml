@@ -126,7 +126,7 @@ t3 = [
   # manager, the DuckDB pool) and nothing depends on it, so it takes the tier
   # of what it adapts rather than a port. Kept, not deleted (user, 2026-11-30).
   "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
-  "oxy-api-billing", "oxy-api-custom-apps", "oxy-api-data-plane",
+  "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-data-plane",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
   "oxy-api-identity", "oxy-api-metric-monitoring", "oxy-api-notifications",
@@ -200,7 +200,6 @@ allowed = [
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2
   "oxy-cameras -> airhouse",                    # D
-  "oxy-cameras -> oxy-auth",                    # S5
   "oxy-cameras -> oxy-platform",                # D
   "oxy-cameras -> oxy-unifi",                   # D
   "oxy-compile-runtime -> agentic-runtime",     # S6

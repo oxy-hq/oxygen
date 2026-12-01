@@ -65,8 +65,9 @@ oxy-workspace-runtime = { workspace = true }
 # `serve`'s boot jobs (`commands::serve_background`): the camera-fleet loops and
 # compile-boundary maintenance, started by `serve` since decompose BL-W.
 oxy-cameras = { workspace = true }
-# The camera alert's adapter (`camera_alerts`), until oxy-api-cameras exists.
-oxy-slack-client = { workspace = true }
+# The camera-fleet surface: its routes (mounted in `router::{entry, workspace}`)
+# and the alert's adapter (`camera_alerts`) the alerter loop takes.
+oxy-api-cameras = { path = "../api-cameras" }
 oxy-compile-runtime = { workspace = true }
 # The background drivers (`src/drivers`, up from `oxy-app` in decompose BL1):
 # the periodic tick's claim and monitor bootstrap read `entity` rows and stamp

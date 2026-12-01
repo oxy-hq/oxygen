@@ -1,8 +1,8 @@
 //! Business logic for the camera fleet aggregate.
 //!
 //! Each submodule covers one operational surface. Route handlers in
-//! `crates/cameras/src/routes/` are thin parsing + auth wrappers around
-//! these functions.
+//! `oxy-api-cameras` (`crates/api-cameras/src/routes/`) are thin parsing +
+//! auth wrappers around these functions.
 //!
 //! ## Modules
 //!

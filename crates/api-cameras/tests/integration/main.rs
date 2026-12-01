@@ -1,4 +1,5 @@
-//! Integration tests for `oxy-cameras`, in ONE binary.
+//! Integration tests for `oxy-api-cameras` (the camera routes over the
+//! `oxy-cameras` domain), in ONE binary.
 //!
 //! Cargo compiles every `tests/*.rs` into its own executable, each statically
 //! linking the whole dependency graph — so a test *file* costs a link, not just

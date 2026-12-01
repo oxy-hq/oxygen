@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
-use crate::service::ServiceError;
+use oxy_cameras::service::ServiceError;
 
 #[derive(Debug, Serialize)]
 pub struct ApiErrorBody {
@@ -32,7 +32,7 @@ pub fn map(err: ServiceError) -> Response {
             (StatusCode::TOO_MANY_REQUESTS, "unifi_rate_limited")
         }
         ServiceError::Unifi(_) => (StatusCode::BAD_GATEWAY, "unifi_error"),
-        ServiceError::Airhouse(crate::airhouse::AirhouseError::Disabled) => {
+        ServiceError::Airhouse(oxy_cameras::airhouse::AirhouseError::Disabled) => {
             (StatusCode::SERVICE_UNAVAILABLE, "airhouse_disabled")
         }
         ServiceError::Airhouse(_) => (StatusCode::BAD_GATEWAY, "airhouse_error"),

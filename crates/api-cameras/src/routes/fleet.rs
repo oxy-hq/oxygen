@@ -34,7 +34,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::routes::errors::map as map_err;
-use crate::service::fleet::{
+use oxy_cameras::service::fleet::{
     self, AnnounceInput, AnnounceOutcome, BootstrapInput, decode_signature,
 };
 
@@ -78,7 +78,7 @@ async fn announce(
     let sig = match decode_signature(&body.signature_b64) {
         Ok(b) => b,
         Err(_) => {
-            return map_err(crate::service::ServiceError::InvalidInput(
+            return map_err(oxy_cameras::service::ServiceError::InvalidInput(
                 "signature_b64 must be base64 (no padding)".into(),
             ));
         }
@@ -132,7 +132,7 @@ async fn bootstrap(
     let sig = match decode_signature(&body.signature_b64) {
         Ok(b) => b,
         Err(_) => {
-            return map_err(crate::service::ServiceError::InvalidInput(
+            return map_err(oxy_cameras::service::ServiceError::InvalidInput(
                 "signature_b64 must be base64 (no padding)".into(),
             ));
         }

@@ -6,7 +6,7 @@
 //!
 //! That is safe today for a reason nothing was checking: neither crate reaches
 //! the workspace working copy, `.git`, or the local state dir at all. Measured
-//! when this file was written — `oxy-cameras` mounts 75 routes and `airhouse` 6,
+//! when this file was written — `oxy-cameras` (now `oxy-api-cameras`) mounts 75 routes and `airhouse` 6,
 //! and the count of workspace-FS accesses across both crates is zero.
 //!
 //! So the guard is not "classify these routes correctly", it is "keep them
@@ -143,6 +143,11 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
     let mut files_scanned = 0;
 
     for crate_dir in [
+        // The camera routes, `oxy-api-cameras`' since domain phase wave D, and
+        // the domain they call into (its services, entities and device auth):
+        // both stay scanned, since a handler reaching disk through a service
+        // is the same hole.
+        "../api-cameras/src",
         "../cameras/src",
         "../airhouse/src",
         // The `/airhouse/me/*` and `/oltp/me/*` routers themselves, merged

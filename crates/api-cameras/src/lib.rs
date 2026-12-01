@@ -1,0 +1,23 @@
+//! Camera-fleet HTTP surface: the axum routes over the `oxy-cameras` domain,
+//! and the adapters that domain's ports take.
+//!
+//! - [`routes`]: the edge `/control/*` and `/fleet/*` tree, the
+//!   workspace-scoped operator tree, and the two EXTERNAL API subtrees
+//!   (live streams, clip playback). Moved out of `oxy-cameras` (domain phase,
+//!   wave D, design F9(a)), so the domain crate holds the service layer, the
+//!   entities and the device-token auth, and no route.
+//! - [`camera_alerts`]: the `AlertSender` adapter (Slack `chat.postMessage`),
+//!   up from `oxy-server`, where it sat until this crate existed.
+//!
+//! Mounted by `oxy-server` exactly as before: the edge tree merged at the app
+//! root, the operator tree `merge_undeclared` inside the `/{workspace_id}`
+//! nest, the stream tree nested FleetOk and the clip route merged undeclared
+//! in the external tree.
+
+// SeaORM 2.0's query types nest deeper generically than 1.1's, and rustc's
+// default query depth is not enough to lay out the async fns that build
+// queries here (as in `oxy-cameras`, where these routes came from).
+#![recursion_limit = "256"]
+
+pub mod camera_alerts;
+pub mod routes;

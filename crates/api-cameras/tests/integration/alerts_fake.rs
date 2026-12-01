@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use oxy_cameras::routes;
+use oxy_api_cameras::routes;
 use oxy_cameras::service::alerts::AlertSender;
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;

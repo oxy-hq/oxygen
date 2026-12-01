@@ -9,7 +9,7 @@
 //!
 //! ```bash
 //! set -a; . internal_demo/.env; set +a   # AIRHOUSE_BASE_URL + friends
-//! cargo nextest run -p oxy-cameras --test integration -E 'test(smoke_real_airhouse)' \
+//! cargo nextest run -p oxy-api-cameras --test integration -E 'test(smoke_real_airhouse)' \
 //!     --run-ignored only --no-capture
 //! ```
 //!
@@ -54,9 +54,9 @@ use tower::ServiceExt;
 use uuid::Uuid;
 use webpki_roots::TLS_SERVER_ROOTS;
 
+use oxy_api_cameras::routes;
 use oxy_cameras::CamerasMigrator;
 use oxy_cameras::entities::sites;
-use oxy_cameras::routes;
 
 // Required env vars — fail-fast if missing rather than silently skip,
 // because someone who invokes `--run-ignored only` clearly *intends* to

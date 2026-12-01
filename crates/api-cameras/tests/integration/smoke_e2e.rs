@@ -25,7 +25,7 @@
 //! - Pgwire / DuckLake schema-compatibility issues
 //! - Token broker / SA mint behavior
 //!
-//! Run with `cargo nextest run -p oxy-cameras --test integration -E 'test(smoke_e2e)'`.
+//! Run with `cargo nextest run -p oxy-api-cameras --test integration -E 'test(smoke_e2e)'`.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header::AUTHORIZATION};
@@ -41,9 +41,9 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
 
+use oxy_api_cameras::routes;
 use oxy_cameras::CamerasMigrator;
 use oxy_cameras::entities::{cameras, sites};
-use oxy_cameras::routes;
 use std::sync::Arc;
 
 use crate::alerts_fake::RecordingAlerts;
@@ -4524,7 +4524,7 @@ async fn get_clip_url_rejects_cross_workspace_key() {
 
 #[tokio::test]
 async fn external_clip_route_mounted_and_rejects_cross_workspace_key() {
-    // Guards `oxy_cameras::routes::external_clip_routes` — the builder the app
+    // Guards `oxy_api_cameras::routes::external_clip_routes` — the builder the app
     // crate merges into the EXTERNAL API surface so customer apps (not just the
     // operator UI) can play clips. Asserts the /cameras/clips/{id}/url route is
     // present AND keeps the operator route's cross-tenant guard. (The app-crate
@@ -4545,7 +4545,7 @@ async fn external_clip_route_mounted_and_rejects_cross_workspace_key() {
     // build_external_workspace_routes mounts it — no auth/db layer.
     let app = axum::Router::<()>::new().nest(
         "/{workspace_id}",
-        oxy_cameras::routes::external_clip_routes::<()>(),
+        oxy_api_cameras::routes::external_clip_routes::<()>(),
     );
     let foreign_key = format!("compliance/{}/2026-05-30/abc.mp4", ws_b);
     let report_id = Uuid::new_v4();

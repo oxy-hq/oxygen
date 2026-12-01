@@ -307,7 +307,7 @@ mod tests {
                 "request failed"
             );
             tracing::error!(
-                target: "oxy_cameras::routes::errors",
+                target: "oxy_api_cameras::routes::errors",
                 status = 502,
                 "cameras request failed"
             );

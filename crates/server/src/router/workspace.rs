@@ -42,11 +42,11 @@ pub(super) fn build_workspace_routes(
         // is mounted separately at the app root (bearer auth resolves
         // workspace_id from the device token).
         .merge_undeclared(
-            oxy_cameras::routes::workspace_routes::<AppState>(
+            oxy_api_cameras::routes::workspace_routes::<AppState>(
                 agentic_state.db.clone(),
-                crate::camera_alerts::sender(),
+                oxy_api_cameras::camera_alerts::sender(),
             ),
-            "oxy-cameras owns these paths; every one reads Postgres or S3",
+            "oxy-api-cameras owns these paths; every one reads Postgres or S3",
         )
         // Legacy `/workflows` and `/automations` routes have been retired.
         // Workflow execution + the single-file fetch live under
@@ -200,7 +200,7 @@ pub(super) fn build_external_workspace_routes(
         .nest_all(
             "/world-model/camera-stream",
             RouteRole::FleetOk,
-            oxy_cameras::routes::external_stream_routes::<AppState>(agentic_state.db.clone()),
+            oxy_api_cameras::routes::external_stream_routes::<AppState>(agentic_state.db.clone()),
             "camera streaming signals against Postgres + the media edge",
         )
         // Evidence/compliance clip playback for standalone apps — mints a
@@ -213,8 +213,8 @@ pub(super) fn build_external_workspace_routes(
         // exact path. Don't "tidy" it under the stream prefix; that silently
         // re-breaks playback and would need a coordinated app+server deploy.
         .merge_undeclared(
-            oxy_cameras::routes::external_clip_routes::<AppState>(),
-            "oxy-cameras clip playback mints a presigned S3 GET",
+            oxy_api_cameras::routes::external_clip_routes::<AppState>(),
+            "oxy-api-cameras clip playback mints a presigned S3 GET",
         )
         // The anomaly inbox (list, scan, preview, status, explain) the SDK's
         // `client.anomalies.*` calls here is `oxy-api-metric-monitoring`'s,

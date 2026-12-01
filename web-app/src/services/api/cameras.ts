@@ -1,6 +1,6 @@
 import { apiClient } from "./axios";
 
-// ── Response types (mirror crates/cameras/src/routes/dto.rs) ────────────────
+// ── Response types (mirror crates/api-cameras/src/routes/dto.rs) ────────────────
 
 export type Site = {
   id: string;
@@ -190,7 +190,7 @@ export type CameraSummary = Camera & {
 
 /**
  * One row of the Compliance tab. Mirrors `ComplianceReportDto` in
- * crates/cameras/src/routes/dto.rs. Timestamps arrive as ISO-8601
+ * crates/api-cameras/src/routes/dto.rs. Timestamps arrive as ISO-8601
  * strings (chrono::DateTime<Utc>); the UI parses them on demand.
  */
 export type ComplianceReport = {
@@ -290,7 +290,7 @@ export type ComplianceListParams = {
 
 /**
  * One row of the site-rollup endpoint: per-camera incident counts.
- * Mirrors `CameraComplianceSummaryDto` in crates/cameras/src/routes/dto.rs.
+ * Mirrors `CameraComplianceSummaryDto` in crates/api-cameras/src/routes/dto.rs.
  *
  * Cameras with zero reports still appear (with `total_reports: 0` /
  * `violations: 0` / `last_received_at: null`) so the UI can show
@@ -299,7 +299,7 @@ export type ComplianceListParams = {
  */
 /**
  * Per-session WebRTC configuration. Mirrors `WebrtcSessionDto` in
- * crates/cameras/src/routes/dto.rs. The browser uses `whep_url` to
+ * crates/api-cameras/src/routes/dto.rs. The browser uses `whep_url` to
  * POST its SDP offer and `ice_servers` on the `RTCPeerConnection`
  * constructor for NAT traversal / TURN-over-TLS via Tailscale
  * Funnel.
@@ -1347,7 +1347,7 @@ export type BudgetStatus = {
   percent_projected: number | null;
 };
 
-// ── Domain pack types (mirror crates/cameras/src/routes/dto.rs) ─────────────
+// ── Domain pack types (mirror crates/api-cameras/src/routes/dto.rs) ─────────────
 
 /**
  * One role within a domain pack. `prompt` is a Jinja2 template

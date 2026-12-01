@@ -9591,6 +9591,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-api-cameras"
+version = "0.5.162"
+dependencies = [
+ "airhouse",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "entity",
+ "migration",
+ "oxy-auth",
+ "oxy-cameras",
+ "oxy-platform",
+ "oxy-shared",
+ "oxy-slack-client",
+ "oxy-test-utils",
+ "oxy-unifi",
+ "rustls 0.23.46",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "tokio",
+ "tokio-postgres",
+ "tokio-postgres-rustls",
+ "tower 0.5.3",
+ "tracing",
+ "uuid",
+ "webpki-roots 1.0.12",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-api-custom-apps"
 version = "0.5.162"
 dependencies = [
@@ -10805,35 +10838,27 @@ dependencies = [
  "entity",
  "hex",
  "hmac 0.13.0",
- "migration",
  "minijinja",
- "oxy-auth",
  "oxy-http",
  "oxy-migration-tolerance",
  "oxy-platform",
  "oxy-shared",
- "oxy-test-utils",
  "oxy-unifi",
  "rand 0.10.4",
  "reqwest 0.13.5",
- "rustls 0.23.46",
  "sea-orm",
  "sea-orm-migration",
  "serde",
  "serde_json",
- "serde_with",
  "serial_test",
  "sha1 0.11.0",
  "sha2 0.11.2",
  "thiserror 2.0.21",
  "tokio",
  "tokio-postgres",
- "tokio-postgres-rustls",
  "tokio-util",
- "tower 0.5.3",
  "tracing",
  "uuid",
- "webpki-roots 1.0.12",
  "workspace-hack",
 ]
 
@@ -11416,6 +11441,7 @@ dependencies = [
  "oxy-api-airway",
  "oxy-api-automations",
  "oxy-api-billing",
+ "oxy-api-cameras",
  "oxy-api-custom-apps",
  "oxy-api-data-plane",
  "oxy-api-documents",
@@ -11459,7 +11485,6 @@ dependencies = [
  "oxy-semantic",
  "oxy-server-authz",
  "oxy-shared",
- "oxy-slack-client",
  "oxy-telemetry",
  "oxy-tenancy",
  "oxy-test-utils",

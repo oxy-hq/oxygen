@@ -114,7 +114,8 @@ test-group = "serial-db"
 # behind a retry.
 retries = 2
 
-# `oxy-cameras`' integration group: every `smoke_e2e` test migrates a database
+# `oxy-api-cameras`' integration group (the camera router tests, which left
+# `oxy-cameras` with the routes in domain phase wave D): every `smoke_e2e` test migrates a database
 # of its own (`containers::fresh_db_url`), and `smoke_real_airhouse` is
 # `#[ignore]` and does the same; nothing in the crate reaches the shared
 # `OXY_DATABASE_URL`. It sat in `serial-db` with the packages above all the
@@ -123,7 +124,7 @@ retries = 2
 # partition: the last ~25s of each ran nothing else
 # (scripts/ci/nextest_timeline.py over that day's JUnit reports).
 [[profile.default.overrides]]
-filter = "kind(test) & package(=oxy-cameras)"
+filter = "kind(test) & package(=oxy-api-cameras)"
 test-group = "db-per-test"
 retries = 2
 

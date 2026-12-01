@@ -290,13 +290,13 @@ pub async fn api_router_with_state(
 
     // Camera-fleet routes split across two mounting points:
     //   - Edge /control/* tree mounts here at the top level; the
-    //     device-token middleware (inside oxy_cameras::routes::router)
+    //     device-token middleware (inside oxy_api_cameras::routes::router)
     //     resolves workspace_id from the bearer.
     //   - Operator workspace tree (cameras/edge-boxes, cameras/{id}/zones,
     //     integrations/unifi/*) is merged into build_workspace_routes,
     //     so it sits behind workspace_middleware + auth_middleware and
     //     trusts the URL's workspace_id.
-    let camera_routes = oxy_cameras::routes::router::<AppState>(agentic.state.db.clone());
+    let camera_routes = oxy_api_cameras::routes::router::<AppState>(agentic.state.db.clone());
     // The function runtime, for the handlers that run a function on a
     // person's behalf (a notification's function action), built here over the
     // process's driver ports, since a function's `ctx.airway` seeds through

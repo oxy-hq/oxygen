@@ -6,7 +6,7 @@
 //!   edge worker calls. The device-token middleware verifies a
 //!   per-device JWT (signed with the device's HMAC secret from
 //!   `device_registry`), resolves the active `device_claims` row, and
-//!   injects the [`EdgeContext`](crate::auth::EdgeContext) (with
+//!   injects the [`EdgeContext`](oxy_cameras::auth::EdgeContext) (with
 //!   `workspace_id`) into request extensions. Mounted at the *root* of
 //!   the app router because edge boxes don't know their workspace_id
 //!   — the JWT alone identifies them.
@@ -31,7 +31,7 @@ pub mod operator;
 use axum::{Extension, Router, middleware};
 use sea_orm::DatabaseConnection;
 
-use crate::auth::require_device_token;
+use oxy_cameras::auth::require_device_token;
 
 /// Edge-facing `/control/*` tree. Mount at the top level of the app
 /// router (no workspace prefix — the device token resolves
@@ -48,7 +48,7 @@ use crate::auth::require_device_token;
 ///
 /// ```ignore
 /// let db = agentic_state.db.clone();
-/// app_router = app_router.merge(oxy_cameras::routes::router::<AppState>(db));
+/// app_router = app_router.merge(oxy_api_cameras::routes::router::<AppState>(db));
 /// ```
 pub fn router<S>(db: DatabaseConnection) -> Router<S>
 where
@@ -77,7 +77,7 @@ where
 ///
 /// ```ignore
 /// // crates/server/src/router/workspace.rs
-/// .merge(oxy_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts))
+/// .merge(oxy_api_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts))
 /// ```
 ///
 /// Each route here trusts `workspace_id` from the URL — the upstream
@@ -89,7 +89,7 @@ where
 /// sends through (see `service::alerts`).
 pub fn workspace_routes<S>(
     db: DatabaseConnection,
-    alerts: std::sync::Arc<dyn crate::service::alerts::AlertSender>,
+    alerts: std::sync::Arc<dyn oxy_cameras::service::alerts::AlertSender>,
 ) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,

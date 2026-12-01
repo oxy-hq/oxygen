@@ -259,6 +259,8 @@ AREAS = [
     ("crates/app/src/server/api/experiment",              "Experiments"),
     ("web-app/src/pages/ide/Experiments",                 "Experiments"),
     ("crates/airform",                                    "Airform (modeling)"),
+    # The camera routes moved into crates/api-cameras 2026-12-01 (domain wave D).
+    ("crates/api-cameras",                                "Cameras / edge / video"),
     ("crates/cameras",                                    "Cameras / edge / video"),
     ("crates/airhouse",                                   "Airhouse (warehouse+connector)"),
     ("crates/agentic/connector",                          "Warehouse connector"),

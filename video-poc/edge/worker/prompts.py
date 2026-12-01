@@ -1,7 +1,7 @@
 """VLM prompt rendering driven by the active domain pack.
 
 The backend ships the workspace's active pack inline in
-`GET /control/boxes/{id}/config` (see `crates/cameras/src/routes/dto.rs`
+`GET /control/boxes/{id}/config` (see `crates/api-cameras/src/routes/dto.rs`
 `EdgeConfigDto`). `main._fetch_config` installs the pack here via
 [`set_active_pack`] after each successful poll; [`render_prompt`]
 reads it at VLM-call time so the most-recent operator edits take

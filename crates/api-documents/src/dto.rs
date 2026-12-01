@@ -277,7 +277,7 @@ pub struct CreateDocument {
 /// bare `Option<Option<T>>` deserialises both "absent" and `null` to `None` and
 /// `Some(None)` is unreachable — which made every clearing path here dead code
 /// under a doc comment promising it worked. `double_option` is the adapter that
-/// makes the distinction real; `crates/cameras/src/routes/operator.rs` uses it
+/// makes the distinction real; `crates/api-cameras/src/routes/operator.rs` uses it
 /// for the same reason.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

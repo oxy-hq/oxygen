@@ -355,6 +355,7 @@ internal-docs/experiments*.md                      @haitrr @luong-komorebi
 
 # Cameras / edge / video analytics fleet
 crates/cameras/                                    @hotay @luong-komorebi
+crates/api-cameras/                                @hotay @luong-komorebi
 # The UniFi camera list and the weather moved out of oxy-app on 2026-11-15
 # (was `crates/app/src/server/api/video.rs`); same owners (last match wins).
 crates/api-world-model/src/video.rs                @hotay @luong-komorebi

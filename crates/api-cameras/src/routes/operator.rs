@@ -30,11 +30,11 @@ use crate::routes::dto::{
     WebrtcSessionDto, WorkspacePath,
 };
 use crate::routes::errors::map as map_err;
-use crate::service::{
-    audit, budget, camera_health, clips, compliance, config, cost, fleet, listing, logs,
+use oxy_auth::extractor::OptionalUserExtractor;
+use oxy_cameras::service::{
+    self, audit, budget, camera_health, clips, compliance, config, cost, fleet, listing, logs,
     onboarding, packs, preview, provisioning, updates, webrtc,
 };
-use oxy_auth::extractor::OptionalUserExtractor;
 use oxy_unifi::UnifiClient;
 
 /// All workspace-scoped operator endpoints.
@@ -317,12 +317,12 @@ async fn patch_site(
     }): Path<WorkspaceSitePath>,
     Json(body): Json<PatchSiteBody>,
 ) -> Response {
-    let input = crate::service::sites::UpdateSiteInput {
+    let input = service::sites::UpdateSiteInput {
         public_ip: body.public_ip,
         region: body.region,
         timezone: body.timezone,
     };
-    match crate::service::sites::update_site(&db, workspace_id, site_id, input).await {
+    match service::sites::update_site(&db, workspace_id, site_id, input).await {
         Ok(site) => Json(SiteDto::from(site)).into_response(),
         Err(e) => map_err(e),
     }
@@ -339,9 +339,9 @@ async fn post_site_bulk_rtsp_rewrite(
         workspace_id,
         site_id,
     }): Path<WorkspaceSitePath>,
-    Json(body): Json<crate::service::sites::BulkRewriteInput>,
+    Json(body): Json<service::sites::BulkRewriteInput>,
 ) -> Response {
-    match crate::service::sites::bulk_rewrite_camera_rtsp(&db, workspace_id, site_id, body).await {
+    match service::sites::bulk_rewrite_camera_rtsp(&db, workspace_id, site_id, body).await {
         Ok(result) => Json(result).into_response(),
         Err(e) => map_err(e),
     }
@@ -367,9 +367,7 @@ async fn post_site_resync_public_ip(
     body: Option<Json<ResyncPublicIpBody>>,
 ) -> Response {
     let api_key = body.and_then(|Json(b)| b.api_key);
-    match crate::service::sites::resync_public_ip_from_unifi(&db, workspace_id, site_id, api_key)
-        .await
-    {
+    match service::sites::resync_public_ip_from_unifi(&db, workspace_id, site_id, api_key).await {
         Ok(result) => Json(result).into_response(),
         Err(e) => map_err(e),
     }
@@ -388,9 +386,7 @@ async fn put_unifi_credentials(
     Json(body): Json<PutUnifiCredentialsBody>,
 ) -> Response {
     let actor = user.as_ref().map(|u| u.id);
-    match crate::service::unifi_credentials::set_api_key(&db, workspace_id, &body.api_key, actor)
-        .await
-    {
+    match service::unifi_credentials::set_api_key(&db, workspace_id, &body.api_key, actor).await {
         Ok(status) => Json(status).into_response(),
         Err(e) => map_err(e),
     }
@@ -402,7 +398,7 @@ async fn get_unifi_credentials_status(
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match crate::service::unifi_credentials::get_status(&db, workspace_id).await {
+    match service::unifi_credentials::get_status(&db, workspace_id).await {
         Ok(status) => Json(status).into_response(),
         Err(e) => map_err(e),
     }
@@ -414,7 +410,7 @@ async fn delete_unifi_credentials(
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match crate::service::unifi_credentials::delete_api_key(&db, workspace_id).await {
+    match service::unifi_credentials::delete_api_key(&db, workspace_id).await {
         Ok(()) => axum::http::StatusCode::NO_CONTENT.into_response(),
         Err(e) => map_err(e),
     }
@@ -441,12 +437,12 @@ async fn put_arbitration(
     OptionalUserExtractor(user): OptionalUserExtractor,
     Json(body): Json<PutArbitrationBody>,
 ) -> Response {
-    let verdict = match crate::service::arbitrations::ArbitrationVerdict::parse(&body.verdict) {
+    let verdict = match service::arbitrations::ArbitrationVerdict::parse(&body.verdict) {
         Ok(v) => v,
         Err(e) => return map_err(e),
     };
     let actor = user.as_ref().map(|u| u.id);
-    match crate::service::arbitrations::upsert(
+    match service::arbitrations::upsert(
         &db,
         workspace_id,
         body.report_id,
@@ -475,12 +471,8 @@ async fn list_arbitrations(
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Query(query): Query<ListArbitrationsQuery>,
 ) -> Response {
-    match crate::service::arbitrations::list_for_workspace(
-        &db,
-        workspace_id,
-        query.limit.unwrap_or(50),
-    )
-    .await
+    match service::arbitrations::list_for_workspace(&db, workspace_id, query.limit.unwrap_or(50))
+        .await
     {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
@@ -502,7 +494,7 @@ async fn get_arbitration(
         report_id,
     }): Path<ArbitrationPath>,
 ) -> Response {
-    match crate::service::arbitrations::get_for_report(&db, workspace_id, &report_id).await {
+    match service::arbitrations::get_for_report(&db, workspace_id, &report_id).await {
         Ok(Some(row)) => Json(row).into_response(),
         Ok(None) => axum::http::StatusCode::NOT_FOUND.into_response(),
         Err(e) => map_err(e),
@@ -518,7 +510,7 @@ async fn delete_arbitration(
         report_id,
     }): Path<ArbitrationPath>,
 ) -> Response {
-    match crate::service::arbitrations::delete_for_report(&db, workspace_id, &report_id).await {
+    match service::arbitrations::delete_for_report(&db, workspace_id, &report_id).await {
         Ok(()) => axum::http::StatusCode::NO_CONTENT.into_response(),
         Err(e) => map_err(e),
     }
@@ -549,7 +541,7 @@ async fn get_site_compliance_summary(
         Some(s) => match chrono::DateTime::parse_from_rfc3339(&s) {
             Ok(dt) => Some(dt.with_timezone(&chrono::Utc)),
             Err(e) => {
-                return map_err(crate::service::ServiceError::InvalidInput(format!(
+                return map_err(service::ServiceError::InvalidInput(format!(
                     "invalid `since` (expected RFC 3339): {e}"
                 )));
             }
@@ -603,7 +595,7 @@ async fn get_dashboard_rollup(
     let since = query
         .since
         .unwrap_or_else(|| chrono::Utc::now() - chrono::Duration::hours(24));
-    match crate::service::dashboard::rollup(&db, workspace_id, query.site_id, since).await {
+    match service::dashboard::rollup(&db, workspace_id, query.site_id, since).await {
         Ok(rollup) => Json(rollup).into_response(),
         Err(e) => map_err(e),
     }
@@ -637,15 +629,9 @@ async fn list_fleet_compliance_reports(
 ) -> Response {
     let limit = query
         .limit
-        .unwrap_or(crate::service::compliance::DEFAULT_LIST_LIMIT);
-    match crate::service::compliance::list_for_fleet(
-        &db,
-        workspace_id,
-        query.site_id,
-        query.since,
-        limit,
-    )
-    .await
+        .unwrap_or(service::compliance::DEFAULT_LIST_LIMIT);
+    match service::compliance::list_for_fleet(&db, workspace_id, query.site_id, query.since, limit)
+        .await
     {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
@@ -666,13 +652,8 @@ async fn get_fleet_compliance_summary(
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     axum::extract::Query(query): axum::extract::Query<FleetComplianceSummaryQuery>,
 ) -> Response {
-    match crate::service::compliance::summary_for_fleet(
-        &db,
-        workspace_id,
-        query.site_id,
-        query.since,
-    )
-    .await
+    match service::compliance::summary_for_fleet(&db, workspace_id, query.site_id, query.since)
+        .await
     {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
@@ -689,7 +670,7 @@ async fn get_recent_alerts(
     axum::extract::Query(query): axum::extract::Query<RecentAlertsQuery>,
 ) -> Response {
     let limit = query.limit.unwrap_or(20);
-    match crate::service::alerts::recent_alerts(&db, workspace_id, query.site_id, limit).await {
+    match service::alerts::recent_alerts(&db, workspace_id, query.site_id, limit).await {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
     }
@@ -704,10 +685,10 @@ async fn get_recent_alerts(
 /// Slack" CTA instead of a red error toast.
 async fn post_test_alert(
     Extension(db): Extension<DatabaseConnection>,
-    Extension(sender): Extension<crate::service::alerts::SharedAlertSender>,
+    Extension(sender): Extension<service::alerts::SharedAlertSender>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match crate::service::alerts::send_test_alert(&db, sender.as_ref(), workspace_id).await {
+    match service::alerts::send_test_alert(&db, sender.as_ref(), workspace_id).await {
         Ok(delivered) => Json(serde_json::json!({ "delivered": delivered })).into_response(),
         Err(e) => map_err(e),
     }
@@ -743,7 +724,7 @@ async fn create_rollout_plan(
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Json(body): Json<CreateRolloutBody>,
 ) -> Response {
-    let input = crate::service::rollouts::CreatePlanInput {
+    let input = service::rollouts::CreatePlanInput {
         workspace_id,
         target_image_tag: body.target_image_tag,
         canary_cohort: body.canary_cohort,
@@ -751,7 +732,7 @@ async fn create_rollout_plan(
         failure_threshold_pct: body.failure_threshold_pct,
         actor_user_id: user.map(|u| u.0.id),
     };
-    match crate::service::rollouts::create_plan(&db, input).await {
+    match service::rollouts::create_plan(&db, input).await {
         Ok(plan) => Json(plan).into_response(),
         Err(e) => map_err(e),
     }
@@ -761,7 +742,7 @@ async fn list_rollout_plans(
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match crate::service::rollouts::list_plans(&db, workspace_id).await {
+    match service::rollouts::list_plans(&db, workspace_id).await {
         Ok(plans) => Json(plans).into_response(),
         Err(e) => map_err(e),
     }
@@ -788,7 +769,7 @@ async fn abort_rollout_plan(
     Json(body): Json<AbortRolloutBody>,
 ) -> Response {
     let reason = body.reason.as_deref().unwrap_or("operator aborted");
-    match crate::service::rollouts::abort_plan(&db, workspace_id, plan_id, reason).await {
+    match service::rollouts::abort_plan(&db, workspace_id, plan_id, reason).await {
         Ok(plan) => Json(plan).into_response(),
         Err(e) => map_err(e),
     }
@@ -806,7 +787,7 @@ async fn get_rollout_convergence(
         plan_id,
     }): Path<RolloutPath>,
 ) -> Response {
-    match crate::service::rollouts::plan_convergence(&db, workspace_id, plan_id).await {
+    match service::rollouts::plan_convergence(&db, workspace_id, plan_id).await {
         Ok(rows) => Json(rows).into_response(),
         Err(e) => map_err(e),
     }
@@ -1421,7 +1402,7 @@ async fn post_webrtc_session(
 ) -> Response {
     let secret = std::env::var(TURN_AUTH_SECRET_ENV).unwrap_or_default();
     if secret.is_empty() {
-        return map_err(crate::service::ServiceError::Unavailable(
+        return map_err(service::ServiceError::Unavailable(
             "WebRTC session unavailable: OXY_CAMERAS_TURN_AUTH_SECRET is not set",
         ));
     }
@@ -1456,7 +1437,7 @@ async fn list_compliance_reports(
         Some(s) => match chrono::DateTime::parse_from_rfc3339(&s) {
             Ok(dt) => Some(dt.with_timezone(&chrono::Utc)),
             Err(e) => {
-                return map_err(crate::service::ServiceError::InvalidInput(format!(
+                return map_err(service::ServiceError::InvalidInput(format!(
                     "invalid `since` (expected RFC 3339): {e}"
                 )));
             }
@@ -1643,7 +1624,7 @@ async fn put_pack_body(
     let parsed = match serde_json::from_value::<packs::body::PackBody>(body.body) {
         Ok(b) => b,
         Err(e) => {
-            return map_err(crate::service::ServiceError::InvalidInput(format!(
+            return map_err(service::ServiceError::InvalidInput(format!(
                 "pack body did not parse: {e}"
             )));
         }
@@ -2052,8 +2033,7 @@ async fn unifi_preview(
 ) -> Response {
     let body_key = body.and_then(|Json(b)| b.api_key);
     let api_key =
-        match crate::service::unifi_credentials::resolve_api_key(&db, workspace_id, body_key).await
-        {
+        match service::unifi_credentials::resolve_api_key(&db, workspace_id, body_key).await {
             Ok(k) => k,
             Err(e) => return map_err(e),
         };
@@ -2075,9 +2055,7 @@ async fn unifi_import(
     Json(body): Json<UnifiImportBody>,
 ) -> Response {
     let api_key =
-        match crate::service::unifi_credentials::resolve_api_key(&db, workspace_id, body.api_key)
-            .await
-        {
+        match service::unifi_credentials::resolve_api_key(&db, workspace_id, body.api_key).await {
             Ok(k) => k,
             Err(e) => return map_err(e),
         };
@@ -2172,7 +2150,7 @@ async fn list_stream_compliance_reports(
         Some(s) => match chrono::DateTime::parse_from_rfc3339(&s) {
             Ok(dt) => Some(dt.with_timezone(&chrono::Utc)),
             Err(e) => {
-                return map_err(crate::service::ServiceError::InvalidInput(format!(
+                return map_err(service::ServiceError::InvalidInput(format!(
                     "invalid `since` (expected RFC 3339): {e}"
                 )));
             }

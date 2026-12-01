@@ -8,6 +8,7 @@ members = [
   "crates/api-tenancy",
   "crates/api-documents",
   "crates/api-frontline",
+  "crates/api-cameras",
   "crates/api-identity",
   "crates/api-operating-graph",
   "crates/api-custom-apps",

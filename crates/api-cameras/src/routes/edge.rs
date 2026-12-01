@@ -1,8 +1,8 @@
 //! Device-token-authenticated routes for edge boxes.
 //!
 //! Every handler in this module pulls the resolved
-//! [`EdgeContext`](crate::auth::EdgeContext) via
-//! [`EdgeContextExtractor`](crate::auth::EdgeContextExtractor). The
+//! [`EdgeContext`](oxy_cameras::auth::EdgeContext) via
+//! [`EdgeContextExtractor`](oxy_cameras::auth::EdgeContextExtractor). The
 //! middleware in [`crate::routes::router`] runs before each handler.
 
 use axum::extract::Path;
@@ -13,15 +13,17 @@ use axum::{Extension, Json, Router};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use crate::auth::EdgeContextExtractor;
-use crate::entities::edge_boxes;
 use crate::routes::dto::{
     AcceptedResponse, BoxBandwidthBody, BoxHealthBody, CameraConfigDto, CameraHealthBody,
     ComplianceBatch, EdgeConfigDto, EventBatch, LogBatch, SignClipBody,
     TargetView as TargetViewDto,
 };
 use crate::routes::errors::map as map_err;
-use crate::service::{clips, compliance, config, ingest, ingest_buffer, logs, packs, updates};
+use oxy_cameras::auth::EdgeContextExtractor;
+use oxy_cameras::entities::edge_boxes;
+use oxy_cameras::service::{
+    clips, compliance, config, ingest, ingest_buffer, logs, packs, updates,
+};
 use sea_orm::{EntityTrait, Set};
 
 pub fn routes<S>() -> Router<S>

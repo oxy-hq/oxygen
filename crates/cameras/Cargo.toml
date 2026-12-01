@@ -18,11 +18,6 @@ oxy-unifi = { workspace = true }
 # rather than wiring its own AES dep so rotation/key-mgmt has one
 # code path.
 oxy-platform = { workspace = true }
-# Pull AuthenticatedUser from request extensions so the audit
-# log can stamp `actor_user_id` on every mutating operator
-# endpoint. Cameras doesn't initiate auth — it consumes the
-# context populated by app's auth middleware.
-oxy-auth = { workspace = true }
 airhouse = { workspace = true, features = ["tenant"] }
 
 # Presigned S3 URLs for compliance clip archival (Tier B #6).
@@ -48,9 +43,6 @@ bytes = "1"
 # Serialization
 serde = { workspace = true }
 serde_json = { workspace = true }
-# `double_option` pattern for PATCH bodies — lets us distinguish
-# `{ "field": null }` (clear it) from absent `{ }` (leave it).
-serde_with = { workspace = true }
 
 # Template rendering for domain-pack prompts. We validate prompt
 # templates at PUT time by rendering against a dummy context;
@@ -84,29 +76,15 @@ tracing = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-oxy-test-utils = { workspace = true }
-# Smoke tests:
-#   - tests/integration/smoke_e2e.rs (Tier A, hermetic): testcontainers Postgres +
-#     tower::oneshot. Airhouse intentionally disabled — the 503 is the
-#     success signal. Runs in CI.
-#   - tests/integration/smoke_real_airhouse.rs (Tier B, real Airhouse): provisions
-#     a fresh tenant, drives the same /control/* flow, verifies via
-#     pgwire SELECT. #[ignore] by default; run with --run-ignored only
-#     after exporting AIRHOUSE_BASE_URL / ADMIN_TOKEN / WIRE_HOST / WIRE_PORT.
+# The router smoke tests (`smoke_e2e`, `smoke_real_airhouse`) moved to
+# oxy-api-cameras with the routes they drive. What is left here is unit tests.
 #
 # serial_test: six modules here call set_var/remove_var in tests. That mutates
 # process-global state and is not thread-safe, while cargo runs tests on
 # parallel threads — so the env tests must serialize against EACH OTHER, which
 # per-module locks cannot do.
 serial_test = { workspace = true }
-# `smoke_real_airhouse` connects over TLS the way `airhouse::tenant` does.
-tokio-postgres-rustls = { workspace = true }
-rustls = { workspace = true }
-webpki-roots = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros"] }
-tower = { workspace = true, features = ["util"] }
-entity = { workspace = true }
-migration = { workspace = true }
 
 [lints]
 workspace = true

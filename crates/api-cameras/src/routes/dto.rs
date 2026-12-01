@@ -99,8 +99,8 @@ pub struct DomainPackDto {
     pub updated_at: chrono::DateTime<chrono::FixedOffset>,
 }
 
-impl From<crate::entities::domain_packs::Model> for DomainPackDto {
-    fn from(m: crate::entities::domain_packs::Model) -> Self {
+impl From<oxy_cameras::entities::domain_packs::Model> for DomainPackDto {
+    fn from(m: oxy_cameras::entities::domain_packs::Model) -> Self {
         Self {
             id: m.id,
             pack_key: m.pack_key,
@@ -144,8 +144,8 @@ pub struct DomainPackSummaryDto {
     pub updated_at: chrono::DateTime<chrono::FixedOffset>,
 }
 
-impl From<crate::entities::domain_packs::Model> for DomainPackSummaryDto {
-    fn from(m: crate::entities::domain_packs::Model) -> Self {
+impl From<oxy_cameras::entities::domain_packs::Model> for DomainPackSummaryDto {
+    fn from(m: oxy_cameras::entities::domain_packs::Model) -> Self {
         Self {
             id: m.id,
             pack_key: m.pack_key,
@@ -183,10 +183,11 @@ pub struct PostPackForkBody {
 /// entry maps a role_key (or [`VARIABLES_ACTION_KEY`]) to the
 /// operator's choice. Missing entries default to "keep mine."
 ///
-/// [`VARIABLES_ACTION_KEY`]: crate::service::packs::updates::VARIABLES_ACTION_KEY
+/// [`VARIABLES_ACTION_KEY`]: oxy_cameras::service::packs::updates::VARIABLES_ACTION_KEY
 #[derive(Debug, Deserialize)]
 pub struct ApplyUpdateBody {
-    pub actions: std::collections::HashMap<String, crate::service::packs::updates::UpdateAction>,
+    pub actions:
+        std::collections::HashMap<String, oxy_cameras::service::packs::updates::UpdateAction>,
 }
 
 // ── Fleet claims (operator-facing) ──────────────────────────────────────────
@@ -393,12 +394,12 @@ pub struct WorkspacePath {
 
 #[derive(Debug, Deserialize)]
 pub struct EventBatch {
-    pub events: Vec<crate::service::ingest::EventPayload>,
+    pub events: Vec<oxy_cameras::service::ingest::EventPayload>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct ComplianceBatch {
-    pub reports: Vec<crate::service::compliance::CompliancePayload>,
+    pub reports: Vec<oxy_cameras::service::compliance::CompliancePayload>,
 }
 
 /// Body for `POST /control/boxes/{id}/logs`. Sent by the edge
@@ -406,7 +407,7 @@ pub struct ComplianceBatch {
 /// hits first).
 #[derive(Debug, Deserialize)]
 pub struct LogBatch {
-    pub logs: Vec<crate::service::logs::LogPayload>,
+    pub logs: Vec<oxy_cameras::service::logs::LogPayload>,
 }
 
 /// Body for `POST /control/clips/sign` — worker asks for a
@@ -466,8 +467,8 @@ pub struct TargetView {
     pub held_until: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-impl From<crate::service::updates::TargetView> for TargetView {
-    fn from(v: crate::service::updates::TargetView) -> Self {
+impl From<oxy_cameras::service::updates::TargetView> for TargetView {
+    fn from(v: oxy_cameras::service::updates::TargetView) -> Self {
         Self {
             target_image_tag: v.target_image_tag,
             current_image_tag: v.current_image_tag,
@@ -523,8 +524,8 @@ pub struct SiteDto {
     pub updated_at: chrono::DateTime<chrono::FixedOffset>,
 }
 
-impl From<crate::entities::sites::Model> for SiteDto {
-    fn from(m: crate::entities::sites::Model) -> Self {
+impl From<oxy_cameras::entities::sites::Model> for SiteDto {
+    fn from(m: oxy_cameras::entities::sites::Model) -> Self {
         Self {
             id: m.id,
             workspace_id: m.workspace_id,
@@ -580,8 +581,8 @@ pub struct EdgeBoxDto {
     pub updated_at: chrono::DateTime<chrono::FixedOffset>,
 }
 
-impl From<crate::entities::edge_boxes::Model> for EdgeBoxDto {
-    fn from(m: crate::entities::edge_boxes::Model) -> Self {
+impl From<oxy_cameras::entities::edge_boxes::Model> for EdgeBoxDto {
+    fn from(m: oxy_cameras::entities::edge_boxes::Model) -> Self {
         Self {
             id: m.id,
             site_id: m.site_id,
@@ -618,8 +619,8 @@ pub struct EdgeBoxSummaryDto {
     pub site_name: String,
 }
 
-impl From<crate::service::listing::EdgeBoxWithSite> for EdgeBoxSummaryDto {
-    fn from(v: crate::service::listing::EdgeBoxWithSite) -> Self {
+impl From<oxy_cameras::service::listing::EdgeBoxWithSite> for EdgeBoxSummaryDto {
+    fn from(v: oxy_cameras::service::listing::EdgeBoxWithSite) -> Self {
         Self {
             edge_box: v.edge_box.into(),
             site_name: v.site_name,
@@ -648,8 +649,8 @@ pub struct FleetMemberDto {
     pub last_announce_at: Option<chrono::DateTime<chrono::FixedOffset>>,
 }
 
-impl From<crate::service::listing::FleetMemberRow> for FleetMemberDto {
-    fn from(v: crate::service::listing::FleetMemberRow) -> Self {
+impl From<oxy_cameras::service::listing::FleetMemberRow> for FleetMemberDto {
+    fn from(v: oxy_cameras::service::listing::FleetMemberRow) -> Self {
         Self {
             edge_box: v.edge_box.map(Into::into),
             site_id: v.site_id,
@@ -696,8 +697,8 @@ pub struct CameraDto {
     pub updated_at: chrono::DateTime<chrono::FixedOffset>,
 }
 
-impl From<crate::entities::cameras::Model> for CameraDto {
-    fn from(m: crate::entities::cameras::Model) -> Self {
+impl From<oxy_cameras::entities::cameras::Model> for CameraDto {
+    fn from(m: oxy_cameras::entities::cameras::Model) -> Self {
         Self {
             id: m.id,
             site_id: m.site_id,
@@ -741,8 +742,8 @@ pub struct CameraSummaryDto {
     pub edge_box_status: Option<String>,
 }
 
-impl From<crate::service::listing::CameraWithJoins> for CameraSummaryDto {
-    fn from(v: crate::service::listing::CameraWithJoins) -> Self {
+impl From<oxy_cameras::service::listing::CameraWithJoins> for CameraSummaryDto {
+    fn from(v: oxy_cameras::service::listing::CameraWithJoins) -> Self {
         Self {
             camera: v.camera.into(),
             site_name: v.site_name,
@@ -776,8 +777,8 @@ pub struct ComplianceReportDto {
     pub received_at: chrono::DateTime<chrono::Utc>,
 }
 
-impl From<crate::service::compliance::ComplianceReportRow> for ComplianceReportDto {
-    fn from(r: crate::service::compliance::ComplianceReportRow) -> Self {
+impl From<oxy_cameras::service::compliance::ComplianceReportRow> for ComplianceReportDto {
+    fn from(r: oxy_cameras::service::compliance::ComplianceReportRow) -> Self {
         Self {
             report_id: r.report_id,
             camera_id: r.camera_id,
@@ -809,8 +810,10 @@ pub struct CameraComplianceSummaryDto {
     pub last_received_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-impl From<crate::service::compliance::CameraComplianceSummary> for CameraComplianceSummaryDto {
-    fn from(s: crate::service::compliance::CameraComplianceSummary) -> Self {
+impl From<oxy_cameras::service::compliance::CameraComplianceSummary>
+    for CameraComplianceSummaryDto
+{
+    fn from(s: oxy_cameras::service::compliance::CameraComplianceSummary) -> Self {
         Self {
             camera_id: s.camera_id,
             camera_name: s.camera_name,
@@ -840,8 +843,8 @@ pub struct IceServerDto {
     pub credential: String,
 }
 
-impl From<crate::service::webrtc::WebrtcSession> for WebrtcSessionDto {
-    fn from(s: crate::service::webrtc::WebrtcSession) -> Self {
+impl From<oxy_cameras::service::webrtc::WebrtcSession> for WebrtcSessionDto {
+    fn from(s: oxy_cameras::service::webrtc::WebrtcSession) -> Self {
         Self {
             whep_url: s.whep_url,
             ice_servers: s

@@ -31,7 +31,6 @@ pub mod driver_seams;
 // Outside `core_routes/` on purpose: `oxy-route-catalog`'s build script watches
 // that directory, and the health probes are not its only reader.
 pub mod build_identity;
-mod camera_alerts;
 #[cfg(test)]
 mod catalog_tests;
 // The one-shot commands (`compile`, `migrate`, `migrate-agents`, the stubs) and

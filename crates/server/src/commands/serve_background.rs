@@ -252,7 +252,7 @@ impl ServeBoot {
         // Slack installation.
         oxy_cameras::service::alerts::spawn(
             db.clone(),
-            crate::camera_alerts::sender(),
+            oxy_api_cameras::camera_alerts::sender(),
             shutdown.clone(),
         );
 

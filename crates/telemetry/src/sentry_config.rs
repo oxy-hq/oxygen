@@ -429,11 +429,11 @@ mod tests {
             tracing_location(&[
                 (
                     "module_path",
-                    serde_json::Value::from("oxy_cameras::routes::errors"),
+                    serde_json::Value::from("oxy_api_cameras::routes::errors"),
                 ),
                 (
                     "file",
-                    serde_json::Value::from("crates/cameras/src/routes/errors.rs"),
+                    serde_json::Value::from("crates/api-cameras/src/routes/errors.rs"),
                 ),
                 ("line", serde_json::Value::from(50)),
             ]),
@@ -448,11 +448,11 @@ mod tests {
         assert!(event.threads.values.is_empty());
         assert_eq!(
             event.culprit.as_deref(),
-            Some("oxy_cameras::routes::errors:50")
+            Some("oxy_api_cameras::routes::errors:50")
         );
         assert_eq!(
             event.fingerprint.as_ref(),
-            ["oxy_cameras::routes::errors", "50"],
+            ["oxy_api_cameras::routes::errors", "50"],
             "grouping must be per call site, not per message string"
         );
     }

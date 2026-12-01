@@ -6861,25 +6861,25 @@ metric = "abc"
 value = 71.0
 
 [[entry]]
-path = "crates/cameras/src/routes/errors.rs"
+path = "crates/api-cameras/src/routes/errors.rs"
 qualified = "map"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/cameras/src/routes/operator.rs"
+path = "crates/api-cameras/src/routes/operator.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1621.0
 
 [[entry]]
-path = "crates/cameras/src/routes/operator.rs"
+path = "crates/api-cameras/src/routes/operator.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2269.0
 
 [[entry]]
-path = "crates/cameras/src/routes/operator.rs"
+path = "crates/api-cameras/src/routes/operator.rs"
 qualified = "routes"
 metric = "abc"
 value = 123.0
@@ -7131,85 +7131,85 @@ metric = "abc"
 value = 58.63446085707619
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "fork_then_activate_round_trip"
 metric = "abc"
 value = 60.63827174318213
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "list_edge_boxes_filters_out_unifi_controllers"
 metric = "abc"
 value = 64.77653896280658
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "patch_consent_flips_the_flag"
 metric = "abc"
 value = 43.174066289845804
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "patch_role_writes_and_validates"
 metric = "abc"
 value = 45.89117562233506
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "prepared_device_can_bootstrap_directly"
 metric = "abc"
 value = 41.10960958218893
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "put_pack_body_validates_and_persists"
 metric = "abc"
 value = 42.44997055358225
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "remove_member_revokes_pending_claim"
 metric = "abc"
 value = 42.20189569201838
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "seed_site"
 metric = "abc"
 value = 48.16637831516918
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "starter_updates_flow_lists_and_applies"
 metric = "abc"
 value = 55.08175741568164
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_e2e.rs"
+path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
 qualified = "update_channel_set_target_then_device_reads_then_reports_back"
 metric = "abc"
 value = 45.16635916254486
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
 qualified = "ddl_gated_on_camera_intent"
 metric = "abc"
 value = 52.076866265166146
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
 qualified = "ingest_one_event_through_real_airhouse"
 metric = "abc"
 value = 69.23871749245504
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
 qualified = "list_camera_tables"
 metric = "abc"
 value = 40.755367744629666
 
 [[entry]]
-path = "crates/cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
 qualified = "verify_event_landed"
 metric = "abc"
 value = 40.69397989875161

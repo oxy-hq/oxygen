@@ -38,7 +38,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{Router, post};
 use serde::Deserialize;
 
-use crate::service::webrtc;
+use oxy_cameras::service::webrtc;
 
 /// Env var holding the HMAC secret shared with the WHEP minting
 /// path. Same secret as the TURN credential mint — we deliberately

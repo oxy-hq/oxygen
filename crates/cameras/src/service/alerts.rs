@@ -26,9 +26,9 @@
 //! sideways (domain phase, wave D). Choosing the installation, the
 //! bot token and the channel stays here; the sender only posts.
 //! The adapter (`chat.postMessage` through `oxy-slack-client`) is
-//! `oxy-server`'s `camera_alerts::SlackAlertSender` until the camera
-//! surface crate exists, and `oxy-server` hands it to [`spawn`] and to
-//! `routes::workspace_routes` as a required argument.
+//! `oxy_api_cameras::camera_alerts::SlackAlertSender`, in the camera
+//! surface crate, and `oxy-server` hands it to [`spawn`] and to
+//! `oxy_api_cameras::routes::workspace_routes` as a required argument.
 
 use std::collections::HashMap;
 use std::sync::Arc;

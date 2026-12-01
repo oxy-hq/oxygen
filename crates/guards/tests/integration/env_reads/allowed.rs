@@ -230,12 +230,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CAMERAS_TURN_AUTH_SECRET",
-        "crates/cameras/src/routes/mtx_auth.rs",
+        "crates/api-cameras/src/routes/mtx_auth.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_TURN_AUTH_SECRET",
-        "crates/cameras/src/routes/operator.rs",
+        "crates/api-cameras/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
@@ -535,7 +535,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_EDGE_INSTALL_URL",
-        "crates/cameras/src/routes/operator.rs",
+        "crates/api-cameras/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
@@ -555,7 +555,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FLEET_CLAIM_SALT",
-        "crates/cameras/src/routes/operator.rs",
+        "crates/api-cameras/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
@@ -850,7 +850,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_PUBLIC_URL",
-        "crates/cameras/src/routes/operator.rs",
+        "crates/api-cameras/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (

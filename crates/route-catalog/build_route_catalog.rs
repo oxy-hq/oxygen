@@ -284,7 +284,7 @@ const SEEDS: &[Seed] = &[
     Seed {
         surface: "cameras",
         prefix: "/api",
-        module: "oxy_cameras::routes",
+        module: "oxy_api_cameras::routes",
         function: "router",
     },
     Seed {
@@ -706,7 +706,7 @@ const SEEDS: &[Seed] = &[
 /// `crates/api-metric-monitoring/src`, `crates/api-observability/src`,
 /// `crates/api-automations/src`, `crates/api-workspace-config/src`,
 /// `crates/api-threads/src`, `crates/api-workspaces/src`,
-/// `crates/api-semantic/src`, `crates/api-eval/src` and `crates/api-data-plane/src`, none of
+/// `crates/api-semantic/src`, `crates/api-eval/src`, `crates/api-cameras/src` and `crates/api-data-plane/src`, none of
 /// which `oxy-app` depended on (`oxy-server` mounts them as siblings). Editing
 /// one re-runs this build script, ~2 s in series before `oxy-server`'s lib.
 /// It is the price of listing their routes at all: not watching them means
@@ -726,7 +726,9 @@ pub const DOC_DIRS: &[&str] = &[
     "crates/server/src/core_routes",
     "crates/server/src/router",
     "crates/agentic/http/src",
-    "crates/cameras/src",
+    // The camera routes left `oxy-cameras` for this surface crate (domain
+    // phase wave D); the domain's own tree holds no handler.
+    "crates/api-cameras/src",
     "crates/api-data-plane/src",
     "crates/oltp/src",
     "crates/api-admin/src",
@@ -770,7 +772,7 @@ pub const SOURCE_DIRS: &[&str] = &[
     // console's `routing::router()`, moved to `oxy-api-admin` (seeded above),
     // and `admin::router` now merges only the sections surfaces hand in.
     "crates/agentic/http/src",
-    "crates/cameras/src/routes",
+    "crates/api-cameras/src/routes",
     "crates/api-data-plane/src",
     "crates/api-admin/src",
     "crates/api-billing/src",

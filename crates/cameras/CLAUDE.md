@@ -4,8 +4,10 @@ Camera fleet domain crate. Owns:
 
 - **Postgres entities + migrator** for the `Fleet` aggregate
   (Site → EdgeBox, Site → Camera).
-- **Control-plane HTTP routes** under `/control/*` consumed by edge
-  workers and the operator UI.
+- **The services behind the control-plane HTTP routes** (`/control/*`,
+  consumed by edge workers, and the operator UI's). The axum routes
+  themselves live in `oxy-api-cameras` (`crates/api-cameras`), with
+  the router smoke tests and the domain's adapters.
 - **Service layer** — registration, config fetch, event ingest,
   zone PATCH, UniFi onboarding.
 - **Airhouse-side DDL** for the high-volume time-series tables
@@ -21,7 +23,7 @@ Camera fleet domain crate. Owns:
 | Per-domain migrator | `migration.rs` → `seaql_migrations_cameras` |
 | Postgres business logic | `src/service/` |
 | Airhouse ingest + DDL | `src/airhouse/` |
-| Axum routes (mounted via app) | `src/routes/` |
+| Axum routes (mounted by oxy-server) | `crates/api-cameras/src/routes/` (`oxy-api-cameras`) |
 | Per-device JWT auth | `src/auth/` |
 | Vendor onboarding logic | `src/service/onboarding.rs` (uses `oxy-unifi`) |
 

@@ -112,7 +112,7 @@ export function rangeToSince(value: string): string | undefined {
  * Lift the actual server error body out of an axios failure.
  *
  * The compliance routes return JSON with `{ code, message }` on 4xx
- * and 5xx (see `crates/cameras/src/routes/errors.rs`). Without this
+ * and 5xx (see `crates/api-cameras/src/routes/errors.rs`). Without this
  * helper the UI shows axios's generic "Request failed with status
  * code 502", which is useless for debugging — the real message
  * (e.g. "airhouse error: connect failed: …") sits on `.response.data`.
