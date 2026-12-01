@@ -77,12 +77,19 @@ fn custom_apps_public_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Ro
     oxy_api_custom_apps::public_routes(drivers)
 }
 
-fn airway_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
-    oxy_api_airway::routes(drivers)
+/// `oxy-api-airway`'s and `oxy-api-automations`' routers, each over its own
+/// state (domain S1): the platform database port their role guards read
+/// through, copied out of `state` here and applied inside the surface. Lifted
+/// into `AppState`'s tree with the unit state, as `documents_routes` is.
+fn airway_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<AppState> {
+    oxy_api_airway::routes(drivers, state.platform_db.clone()).with_state(())
 }
 
-fn automations_workspace_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
-    oxy_api_automations::workspace_routes(drivers)
+fn automations_workspace_routes(
+    drivers: &AgenticDrivers,
+    state: &AppState,
+) -> axum::Router<AppState> {
+    oxy_api_automations::workspace_routes(drivers, state.platform_db.clone()).with_state(())
 }
 
 /// [`DRIVER_SEAMS`]' routers, built.

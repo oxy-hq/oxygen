@@ -58,14 +58,27 @@ fn custom_apps_public_routes() -> Router<oxy_app_core::AppState> {
     oxy_api_custom_apps::public_routes(&oxy_server::agentic_surface::detached_drivers())
 }
 
+/// The api seam's surfaces whose routers are concrete over their own state
+/// (domain S1), each applied inside the surface: `oxy-api-github` and
+/// `oxy-api-frontline` over the platform database port, org chat
+/// (`oxy-api-threads`' since 2026-11-16; was `build_global_routes`, which
+/// `flat_api_surface` still builds) and assume-role (`oxy-api-admin`'s since
+/// the admin split, 2026-11-20; was `build_global_routes`), which
+/// `assume_binding` drives, over none.
+fn concrete_api_surfaces(platform: &oxy_server_authz::PlatformDatabase) -> Router {
+    oxy_api_github::routes(platform.clone())
+        .merge(oxy_api_frontline::routes(platform.clone()))
+        .merge(oxy_api_threads::routes())
+        .merge(oxy_api_admin::routes(platform))
+}
+
 /// The flat tree as `oxy-server` serves it: `oxy-app`'s global routes plus the
 /// surfaces its `api` and `public` seams merge in and its staff-console sections
 /// — the same crates, in the same order, as `api_seam_routes` and
 /// `public_seam_routes` in `lib.rs`.
 pub(crate) fn flat_api() -> Router {
     let platform = crate::workspace_ports::platform_db();
-    let api_seam = oxy_api_github::routes(&platform)
-        .merge(oxy_api_tenancy::routes(&platform))
+    let api_seam = oxy_api_tenancy::routes(&platform)
         .merge(
             oxy_api_tenancy::partner_console::routes().layer(axum::Extension(std::sync::Arc::new(
                 oxy_api_custom_apps::app_lifecycle::Lifecycle,
@@ -74,25 +87,22 @@ pub(crate) fn flat_api() -> Router {
         )
         .merge(oxy_api_tenancy::onboarding::routes(&platform))
         .merge(documents_routes())
-        .merge(oxy_api_frontline::routes(&platform))
         .merge(oxy_api_identity::routes(&platform))
         .merge(oxy_api_operating_graph::routes(&platform))
         .merge(oxy_api_notifications::routes())
-        // Org chat, `oxy-api-threads`' since 2026-11-16 (was
-        // `build_global_routes`, which `flat_api_surface` still builds).
-        .merge(oxy_api_threads::routes())
+        // The surfaces whose routers are concrete over their own state
+        // (domain S1), lifted into the tree once.
+        .merge(concrete_api_surfaces(&platform).with_state(()))
         // An org's workspace list, delete and rename, `oxy-api-workspaces`'
         // since 2026-11-16 (was `build_org_routes` inside
         // `build_global_routes`).
         .merge(oxy_api_workspaces::routes(&platform))
-        // Assume-role, `oxy-api-admin`'s since the admin split (2026-11-20;
-        // was `build_global_routes`), which `assume_binding` drives.
-        .merge(oxy_api_admin::routes(&platform))
         .merge(
             oxy_api_custom_apps::routes(&platform)
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         );
     let public_seam = oxy_api_frontline::public_routes()
+        .with_state(())
         .merge(oxy_api_identity::public_routes())
         .merge(custom_apps_public_routes());
     oxy_server::router::flat_api_surface(

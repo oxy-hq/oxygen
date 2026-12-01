@@ -46,7 +46,6 @@ pub use source_upload::{ReportFields, UploadedReport, store_report, store_report
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
-use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 use source_upload::{MAX_REPORT_BYTES, upload_report};
@@ -105,7 +104,16 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// leases (`AirwayRuns`): `oxy-server` builds this router once it has them (its
 /// `driver_seams`, depth agentic-4 B4), on the same workspace seam, with the
 /// same roles ([`route_roles`]).
-pub fn routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the lease handlers' `WorkspaceAdmin` and the upload's `WorkspaceEditor`
+/// read their facts through, is the one piece of router state they take. It is
+/// applied here, so the router never names `AppState`; `oxy-server` hands it
+/// over from its `AppState` at the mount.
+pub fn routes(
+    drivers: &agentic_ports::drivers::AgenticDrivers,
+    platform: oxy_server_authz::PlatformDatabase,
+) -> Router {
     Router::new()
         .route("/airway-pipelines", get(pipelines::list_pipelines))
         // Static connector metadata for the New Pipeline wizard's marketplace
@@ -126,10 +134,11 @@ pub fn routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppSta
             delete(leases::release_lease_with(drivers.airway.clone())),
         )
         .merge(upload_routes())
+        .with_state(platform)
 }
 
 /// The upload, with the body limit it needs and the reads do not.
-fn upload_routes() -> Router<AppState> {
+fn upload_routes() -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route("/source-uploads/reports", post(upload_report))
         // Without this, axum 0.8's 2 MiB default governs and the handler's own
@@ -176,7 +185,8 @@ fn upload_routes() -> Router<AppState> {
 pub fn admin_sections() -> Vec<oxy_app_core::seams::AdminSection> {
     vec![oxy_app_core::seams::AdminSection {
         capability: oxy_authz::Action::PlatformOperate,
-        routes: admin_routes(),
+        // Lifted into the console's tree: the routes need no router state.
+        routes: admin_routes().with_state(()),
         decls: Vec::new(),
     }]
 }
@@ -185,7 +195,10 @@ pub fn admin_sections() -> Vec<oxy_app_core::seams::AdminSection> {
 /// and the chain is written here rather than delegated to `admin::router()`:
 /// the catalog's walker resolves a call by module suffix, and `admin::router`
 /// also names `oxy-app`'s whole staff console, so it walked the wrong one.
-pub fn admin_routes() -> Router<AppState> {
+///
+/// Needs no router state (domain S1): no handler or extractor here reads any,
+/// so the router is `Router<()>` and never names `AppState`.
+pub fn admin_routes() -> Router {
     use admin::{deployment, handlers, preview};
     use axum::routing::put;
 
@@ -252,7 +265,7 @@ mod tests {
         use axum::routing::get;
         async fn h() {}
 
-        let airway: Router<AppState> = Router::new()
+        let airway: Router = Router::new()
             .route("/runs", get(h).post(h))
             .route("/runs/{id}/events", get(h))
             .route("/runs/{id}/cancel", post(h))
@@ -264,11 +277,13 @@ mod tests {
             .route("/reset-schema", post(h))
             .route("/reset-cursors", post(h))
             .route("/resource-cursors", get(h));
-        let _: Router<AppState> = Router::new()
+        let _: Router = Router::new()
             .route("/details", get(h))
             .nest("/agentic-airway", airway)
             .merge(routes(
                 &agentic_pipeline::drivers::PipelineDrivers::detached(),
+                std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
+                    as oxy_server_authz::PlatformDatabase,
             ));
     }
 }

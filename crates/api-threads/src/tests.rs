@@ -123,20 +123,7 @@ fn persisted_data_reads_are_declared_fleet_ok() {
 /// without running a handler.
 #[tokio::test]
 async fn every_workspace_route_is_mounted() {
-    let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        },
-    ));
+    let router = workspace_routes(crate::workspace_ports::platform_db());
     for uri in WORKSPACE_MOUNTED {
         assert_eq!(
             trace(&router, uri).await,
@@ -229,20 +216,7 @@ fn every_chat_route_is_declared_fleet_ok_exactly_once() {
 
 #[tokio::test]
 async fn every_chat_route_is_mounted() {
-    let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        },
-    ));
+    let router = routes();
     for uri in CHAT_MOUNTED {
         assert_eq!(
             trace(&router, uri).await,

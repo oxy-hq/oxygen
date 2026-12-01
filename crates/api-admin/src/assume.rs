@@ -86,7 +86,6 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
 use oxy_app_core::audit::{self, AuditEntry};
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_server_authz::assume::may_act_as;
@@ -125,7 +124,7 @@ mod authz {
 /// internal port too, and never behind the staff door or the acting block. It
 /// declares nothing: Postgres rows only, so the FleetOk default is the truth, as
 /// it was for the undeclared merge in `oxy-app`.
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/assume", post(start).delete(end))
         .route("/assume/current", get(current))

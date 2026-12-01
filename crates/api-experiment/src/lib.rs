@@ -50,7 +50,6 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::{GlobalTickSeam, TaskDeps, TaskSeam, TickPass};
 use oxy_shared::fleet_role::RouteRoleDecl;
 
@@ -76,7 +75,20 @@ use api::{experiment as experiment_api, simulation as simulation_api};
 /// warehouse queries run on the worker, so the POSTs are FleetOk like the
 /// simulation POST. The one exception is write-back apply — see
 /// [`workspace_route_roles`].
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the `Experiment*` role guards read their facts through, is the one
+/// piece of router state the handlers take. It is applied here, so the router
+/// never names `AppState`.
+pub fn workspace_routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
+    Router::new()
+        .merge(declared_world_routes())
+        .merge(experiment_record_routes())
+        .with_state(platform)
+}
+
+/// The declared worlds and their runs, in [`workspace_routes`].
+fn declared_world_routes() -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route("/simulations", get(simulation_api::list_simulations))
         .route(
@@ -93,6 +105,11 @@ pub fn workspace_routes() -> Router<AppState> {
             "/simulations/{name}/race",
             get(simulation_api::get_profit_race),
         )
+}
+
+/// The experiments, in [`workspace_routes`].
+fn experiment_record_routes() -> Router<oxy_server_authz::PlatformDatabase> {
+    Router::new()
         .route(
             "/experiments",
             get(experiment_api::list_experiments).post(experiment_api::create_experiment),
@@ -275,20 +292,7 @@ mod tests {
     /// eagerly on `.route`, which would otherwise surface only as a boot panic.
     #[test]
     fn the_workspace_routes_compose() {
-        let _: Router<()> = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let _: Router<()> = workspace_routes(crate::workspace_ports::platform_db());
     }
 
     /// Every route is mounted — the half of "declared by a mount" that the
@@ -305,22 +309,10 @@ mod tests {
         use axum::http::{Request, StatusCode};
         use tower::ServiceExt;
 
-        let router: Router<()> = Router::new()
-            .nest("/{workspace_id}", workspace_routes())
-            .with_state(oxy_app_core::app_state::bare_app_state(
-                oxy_app_core::app_state::BareAppStateParts {
-                    authz: oxy_server_authz::enforcer(),
-                    compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    compile_dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    tenancy: crate::workspace_ports::tenancy_membership(),
-                    platform_db: crate::workspace_ports::platform_db(),
-                },
-            ));
+        let router: Router<()> = Router::new().nest(
+            "/{workspace_id}",
+            workspace_routes(crate::workspace_ports::platform_db()),
+        );
         let ws = uuid::Uuid::nil();
         let id = uuid::Uuid::nil();
         for (method, path) in [
@@ -385,12 +377,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

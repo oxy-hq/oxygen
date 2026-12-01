@@ -48,20 +48,6 @@ fn admin_tree() -> Router {
         // `route_layer`, not `layer`: it wraps matched routes only, so an
         // unregistered path still reaches the router's own 404.
         .route_layer(middleware::from_fn(stop_before_the_handler))
-        .with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ))
 }
 
 #[tokio::test]

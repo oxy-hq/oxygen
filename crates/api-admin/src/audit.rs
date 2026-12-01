@@ -18,10 +18,9 @@ use oxy_platform::db::establish_connection;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
 use oxy_app_core::audit::{self, AuditEventDto, AuditFilter};
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/audit", get(list_audit))
         // Makes the tamper-evident chain actually falsifiable (review #9): walks

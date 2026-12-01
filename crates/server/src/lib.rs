@@ -120,8 +120,12 @@ type SeamRouter = axum::Router<router::AppState>;
 ///
 /// `platform` is the platform database port the surfaces' guards are mounted
 /// with (`from_fn_with_state`): the same one `AppState::platform_db` carries.
+/// A surface whose router is concrete over its own state (domain S1) takes it
+/// as that state too, and its applied `Router<()>` is lifted into this tree
+/// with `.with_state(())`.
 fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
-    oxy_api_github::routes(platform)
+    oxy_api_github::routes(platform.clone())
+        .with_state(())
         .merge(oxy_api_tenancy::routes(platform))
         // The partner console publishes a client's app through the custom-app
         // surface's `AppLifecycle`, which this root hands it (a surface may not
@@ -132,12 +136,12 @@ fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter 
         )
         .merge(oxy_api_tenancy::onboarding::routes(platform))
         // `oxy-api-documents` needs the driver ports: `driver_seams`.
-        .merge(oxy_api_frontline::routes(platform))
+        .merge(oxy_api_frontline::routes(platform.clone()).with_state(()))
         .merge(oxy_api_identity::routes(platform))
         .merge(oxy_api_operating_graph::routes(platform))
         .merge(oxy_api_notifications::routes())
         .merge(oxy_api_slack::routes(platform))
-        .merge(oxy_api_threads::routes())
+        .merge(oxy_api_threads::routes().with_state(()))
         .merge(oxy_api_workspaces::routes(platform))
         // Assume-role (`/assume*`), `oxy-api-admin`'s since the admin split
         // (2026-11-20): at this root, NOT behind the staff door, because acting
@@ -146,7 +150,7 @@ fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter 
         // since 2026-11-21, the org member's flag read
         // (`/orgs/{org_id}/feature-flags`): `org_middleware` re-applied, as
         // `build_org_routes` mounted it, declared FleetOk.
-        .merge(oxy_api_admin::routes(platform))
+        .merge(oxy_api_admin::routes(platform).with_state(()))
         // The environment planes writes pin a semantic branch through a port
         // this crate implements (a surface may not depend on another). The
         // staff console's "Test notifications" reads an app's kinds through a
@@ -162,7 +166,7 @@ fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter 
 /// The sibling crates merged beside the public tree, outside the auth stack.
 fn public_seam_routes() -> SeamRouter {
     core_routes::public_routes()
-        .merge(oxy_api_frontline::public_routes())
+        .merge(oxy_api_frontline::public_routes().with_state(()))
         .merge(oxy_api_identity::public_routes())
         // The custom-app public tree (its one-shot ask) and Slack's webhooks
         // need the driver ports: `driver_seams`.
@@ -175,21 +179,23 @@ fn public_seam_routes() -> SeamRouter {
         .merge(oxy_api_workspace_config::public_routes())
 }
 
-/// The sibling crates merged inside the `/{workspace_id}` nest.
-fn workspace_seam_routes() -> SeamRouter {
+/// The sibling crates merged inside the `/{workspace_id}` nest. `platform` is
+/// the platform database port, as [`api_seam_routes`] takes it: the state of
+/// the surfaces concrete over it (domain S1).
+fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
     oxy_api_tenancy::onboarding::workspace_routes()
         .merge(oxy_api_tenancy::workspace_routes())
         // Airway's leases and the schedules' fires need the driver ports:
         // `driver_seams`.
         .merge(oxy_api_custom_apps::workspace_routes())
-        .merge(oxy_api_experiment::workspace_routes())
+        .merge(oxy_api_experiment::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_world_model::workspace_routes())
         .merge(oxy_api_metric_monitoring::workspace_routes())
         .merge(oxy_api_observability::workspace_routes())
         .merge(oxy_api_workspace_config::workspace_routes())
         .merge(oxy_api_previews::workspace_routes())
         .merge(oxy_api_identity::workspace_routes())
-        .merge(oxy_api_threads::workspace_routes())
+        .merge(oxy_api_threads::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_workspaces::workspace_routes())
         .merge(oxy_api_semantic::workspace_routes())
         .merge(oxy_api_eval::workspace_routes())
@@ -380,7 +386,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .collect(),
         },
         workspace: SurfaceSeam {
-            routes: workspace_seam_routes(),
+            routes: workspace_seam_routes(&workspace_ports::platform_db()),
             decls: oxy_api_tenancy::onboarding::workspace_route_roles()
                 .iter()
                 .chain(oxy_api_tenancy::workspace_route_roles())

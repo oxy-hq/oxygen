@@ -91,7 +91,10 @@ async fn no_simulation_route_fails_on_its_own_extractors() {
             // below the unmounted 404 this test exists to distinguish.
             oxy_app_core::seams::SurfaceSeams {
                 workspace: oxy_app_core::seams::SurfaceSeam {
-                    routes: oxy_api_experiment::workspace_routes(),
+                    routes: oxy_api_experiment::workspace_routes(
+                        crate::workspace_ports::platform_db(),
+                    )
+                    .with_state(()),
                     decls: oxy_api_experiment::workspace_route_roles().to_vec(),
                 },
                 ..oxy_app_core::seams::SurfaceSeams::empty()

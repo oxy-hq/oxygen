@@ -59,7 +59,6 @@ pub mod thread;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::BackgroundSeam;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -72,7 +71,10 @@ pub use admin::{admin_sections, route_roles as admin_route_roles};
 /// functions only, and a delegating `admin::routes()` would resolve to another
 /// crate's same-named builder (the walker breaks a tie by directory, and this
 /// file shares none with either).
-pub fn admin_routes() -> Router<AppState> {
+///
+/// Needs no router state (domain S1): no handler or extractor in the Explorer
+/// reads any, so the router is `Router<()>` and never names `AppState`.
+pub fn admin_routes() -> Router {
     admin::explorer::router()
 }
 
@@ -88,7 +90,10 @@ pub fn admin_routes() -> Router<AppState> {
 /// die on every deploy, and it would only work at all for whoever happened to
 /// be routed to the ide. This is the "reads must stay HA" half of that skill,
 /// and a conversation is the most read-shaped thing in the product.
-pub fn routes() -> Router<AppState> {
+///
+/// Needs no router state (domain S1): no chat handler or extractor reads any,
+/// so the router is `Router<()>` and never names `AppState`.
+pub fn routes() -> Router {
     Router::new()
         .route(
             "/chat/channels",
@@ -161,7 +166,12 @@ pub fn background() -> Vec<BackgroundSeam> {
 /// prefix answers exactly what it did (the list is its `/`). No comment sits
 /// directly above a `.route(`: the route catalog would read one as the route's
 /// note, and these routes had none.
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the thread handlers' `WorkspaceEditor` guard reads its facts through,
+/// is the one piece of router state they take. It is applied here, so the
+/// router never names `AppState`.
+pub fn workspace_routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
     Router::new()
         .nest("/threads", thread_routes())
         .nest("/agents", agent_routes())
@@ -172,9 +182,10 @@ pub fn workspace_routes() -> Router<AppState> {
             "/results/files/{file_id}",
             get(result_files::get_result_file).delete(result_files::delete_result_file),
         )
+        .with_state(platform)
 }
 
-fn thread_routes() -> Router<AppState> {
+fn thread_routes() -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route(
             "/",
@@ -190,7 +201,7 @@ fn thread_routes() -> Router<AppState> {
         .route("/{id}/stop", post(thread::stop_thread))
 }
 
-fn agent_routes() -> Router<AppState> {
+fn agent_routes() -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new().route("/", get(agent::get_agents))
 }
 
@@ -230,8 +241,12 @@ const WORKSPACE_ROUTE_ROLES: &[RouteRoleDecl] = &[
 /// composition root through `SurfaceSeams::openapi`. The same nine
 /// `oxy-app`'s `openapi_router` listed: the agent listing, the thread routes
 /// and the run logs.
+///
+/// Over the same state [`workspace_routes`] is (domain S1): the documented
+/// thread operations take `WorkspaceEditor`, which reads the platform database
+/// port from it.
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa_axum::router::OpenApiRouter::<AppState>::new()
+    utoipa_axum::router::OpenApiRouter::<oxy_server_authz::PlatformDatabase>::new()
         .routes(utoipa_axum::routes!(agent::get_agents))
         .routes(utoipa_axum::routes!(thread::get_threads))
         .routes(utoipa_axum::routes!(thread::get_thread))
@@ -247,12 +262,6 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 #[cfg(test)]
 mod tests;
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

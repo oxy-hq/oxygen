@@ -40,7 +40,7 @@ pub mod webhook;
 /// Org-scoped routes → `/orgs/{org_id}/github/*`. The leading `{org_id}` segment
 /// is captured here (the delete handler reads `Path<(Uuid, Uuid)>` = `(org_id,
 /// id)`), so it must stay in the path when mounted.
-fn org_github_routes() -> Router<AppState> {
+fn org_github_routes() -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route("/repositories", get(namespaces::list_repositories))
         .route("/branches", get(namespaces::list_branches))
@@ -55,7 +55,7 @@ fn org_github_routes() -> Router<AppState> {
 
 /// Per-user routes → `/user/github/*`. Auth only (inherited from the seam); no
 /// org context, so `org_id` travels in the query/body/signed-state instead.
-fn user_github_routes() -> Router<AppState> {
+fn user_github_routes() -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route(
             "/account",
@@ -75,18 +75,27 @@ fn user_github_routes() -> Router<AppState> {
 ///
 /// The org half sits behind `org_middleware`, which inserts the `OrgContext`
 /// its handlers' guards read, as in oxy-app's `build_org_routes`.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port, is the one piece of router state the handlers take (`OrgAdmin` reads
+/// its facts through it), and it is applied here, so the router never names
+/// `AppState`. `org_middleware` is mounted with the same port.
+pub fn routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
     let org = Router::new()
         .nest("/orgs/{org_id}/github", org_github_routes())
         .layer(from_fn_with_state(platform.clone(), org_middleware));
     let user = Router::new().nest("/user/github", user_github_routes());
-    org.merge(user)
+    org.merge(user).with_state(platform)
 }
 
 /// The unauthenticated half, for the composition root to mount via the
 /// `SurfaceSeams::public` seam: the GitHub App's webhook receiver. Relative to
 /// `/api`, outside the auth stack — the handler verifies GitHub's signature
 /// over the raw body before it reads anything.
+///
+/// Still over `AppState` (domain S1): the handler takes `State<CompileHost>`,
+/// and the public seam is built before `AppState` exists, so converting it
+/// needs a state-taking seam builder (`domain/s1_appstate.md`).
 pub fn public_routes() -> Router<AppState> {
     Router::new().route("/webhooks/github", post(webhook::github_webhook))
 }
@@ -178,7 +187,7 @@ mod tests {
     /// pattern within this surface — no server, no DB, no state.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes(&crate::workspace_ports::platform_db());
+        let _ = routes(crate::workspace_ports::platform_db());
     }
 
     /// The seam merges `routes()` into oxy-app's protected tree, which already
@@ -206,7 +215,7 @@ mod tests {
             )
             .nest("/user", Router::new().route("/settings", get(h)));
         let _merged: Router<AppState> =
-            protected.merge(routes(&crate::workspace_ports::platform_db()));
+            protected.merge(routes(crate::workspace_ports::platform_db()).with_state(()));
     }
 }
 

@@ -39,7 +39,7 @@ use std::collections::HashMap;
 
 use axum::Json;
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::routing::{delete, get};
 use entity::prelude::AppAdmins;
@@ -53,13 +53,12 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
 use oxy_app_core::audit;
 use oxy_server_authz::globals::invalidate_admin_cache;
 use oxy_server_authz::staff::delegation;
 use oxy_server_authz::staff::stored_grant::delegatable;
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/app-admins", get(list_app_admins).post(create_app_admin))
         .route("/app-admins/{id}", delete(delete_app_admin))
@@ -211,7 +210,6 @@ fn requested_role(role: Option<&str>) -> Result<PlatformRole, StatusCode> {
 }
 
 pub async fn create_app_admin(
-    State(_): State<AppState>,
     actor: oxy_app_core::audit::RequestActor,
     Json(body): Json<CreateAppAdminBody>,
 ) -> Result<Json<AppAdminResponse>, delegation::Refusal> {

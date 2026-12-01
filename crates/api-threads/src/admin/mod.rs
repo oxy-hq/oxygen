@@ -23,7 +23,8 @@ pub const CAPABILITY: Action = Action::PlatformExplorer;
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![AdminSection {
         capability: CAPABILITY,
-        routes: crate::admin_routes(),
+        // Lifted into the console's tree: the Explorer needs no router state.
+        routes: crate::admin_routes().with_state(()),
         decls: route_roles().to_vec(),
     }]
 }
@@ -77,20 +78,7 @@ mod tests {
     /// without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = crate::admin_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = crate::admin_routes();
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,

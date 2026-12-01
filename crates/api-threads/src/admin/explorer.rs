@@ -45,12 +45,11 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::{connect, db_err};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_server_authz::staff::scope::{list_scope, org_scope_clause};
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router {
     Router::new()
         .route("/explorer/threads", get(search_threads))
         .route("/explorer/runs", get(search_runs))

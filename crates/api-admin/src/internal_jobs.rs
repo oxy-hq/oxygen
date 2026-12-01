@@ -52,7 +52,6 @@ pub use super::internal_jobs_fleet::{
 };
 use super::internal_jobs_reach::{listing_scope, run_scope_clause};
 pub use super::internal_jobs_rows::QueueRowDto;
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::{connect, db_err, error_body};
 
 /// The internal-jobs routes, relative to `/admin/internal-jobs`. They are
@@ -60,7 +59,7 @@ use oxy_app_core::admin_db::{connect, db_err, error_body};
 /// the tree to `oxy-app`, whose `router::global` nests it at
 /// `/admin/internal-jobs` behind the staff door, the refusal while acting
 /// and `PlatformOperate`, without bringing the rest of `/admin/*` along.
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/queue-stats", get(queue_stats))
         .route("/recent-failures", get(recent_failures))

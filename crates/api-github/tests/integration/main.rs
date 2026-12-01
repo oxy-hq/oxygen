@@ -24,10 +24,6 @@ mod installation_fixture;
 mod installation_new_url;
 mod webhook_push;
 
-#[path = "../../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[path = "../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]

@@ -56,7 +56,6 @@ mod internal_jobs_rows;
 pub mod routing;
 
 use axum::Router;
-use oxy_app_core::AppState;
 use oxy_app_core::pods::role_manifest::RouteRole;
 use oxy_app_core::seams::{AdminNest, AdminSection};
 use oxy_authz::Action;
@@ -87,7 +86,13 @@ use oxy_shared::fleet_role::RouteRoleDecl;
 /// Declared FleetOk in [`route_roles`], as `route_fleet` declared it there.
 ///
 /// `platform` is the platform database port `org_middleware` reads through.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+///
+/// Needs no router state (domain S1): no handler or extractor here reads any
+/// (`org_middleware` is handed its port directly), so the router is
+/// `Router<()>` and never names `AppState`. The same holds for every router
+/// below: each section and nest is lifted into the console's tree with
+/// `.with_state(())` where it is built.
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router {
     assume::router().merge(feature_flags::org_routes(platform))
 }
 
@@ -120,7 +125,7 @@ pub fn admin_nests() -> Vec<AdminNest> {
     vec![AdminNest {
         prefix: "/internal-jobs",
         capability: Action::PlatformOperate,
-        routes: internal_jobs::router(),
+        routes: internal_jobs::router().with_state(()),
         role: RouteRole::FleetOk,
         why: "job admin reads the task queue tables",
     }]
@@ -165,22 +170,22 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: Action::PlatformAudit,
-            routes: audit::router(),
+            routes: audit::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformGrants,
-            routes: app_admins::router(),
+            routes: app_admins::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformOperate,
-            routes: feature_flags::router(),
+            routes: feature_flags::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformOperate,
-            routes: routing::router(),
+            routes: routing::router().with_state(()),
             decls: Vec::new(),
         },
     ]

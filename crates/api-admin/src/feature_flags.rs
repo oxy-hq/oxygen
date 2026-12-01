@@ -25,7 +25,6 @@ use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch};
 use chrono::{DateTime, Utc};
-use oxy_app_core::AppState;
 use oxy_app_core::audit::{AuditEntry, RequestActor, record_best_effort};
 use oxy_server_authz::org_context::OrgContextExtractor;
 use oxy_server_authz::org_context::org_middleware;
@@ -98,7 +97,7 @@ pub struct OrgFlagsResponse {
 /// The staff half, relative to `/admin`: `oxy-app`'s console merges it
 /// behind `PlatformOperate` and the refusal while acting
 /// (`crate::admin_sections`).
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/feature-flags", get(list))
         .route("/feature-flags/evaluate", get(evaluate))
@@ -109,7 +108,7 @@ pub fn router() -> Router<AppState> {
 /// `/orgs/{org_id}`, behind `org_middleware` and NOT the subscription guard,
 /// as `build_org_routes` mounted it: the shell reads it on every page, the
 /// paywall included.
-pub fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+pub fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router {
     Router::new().nest(
         "/orgs/{org_id}",
         Router::new()

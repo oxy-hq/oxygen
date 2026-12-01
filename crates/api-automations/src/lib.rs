@@ -40,14 +40,22 @@ pub mod schedules;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`. `drivers`
 /// fires a schedule now or over a backfill window (`ScheduleFire`):
 /// `oxy-server` builds this router once it has them (its `driver_seams`, depth
 /// agentic-4 B4), on the same workspace seam, with the same roles.
-pub fn workspace_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the schedule handlers' `WorkspaceAdmin` guard reads its facts through,
+/// is the one piece of router state they take. It is applied here, so the
+/// router never names `AppState`; `oxy-server` hands it over from its
+/// `AppState` at the mount.
+pub fn workspace_routes(
+    drivers: &agentic_ports::drivers::AgenticDrivers,
+    platform: oxy_server_authz::PlatformDatabase,
+) -> Router {
     Router::new()
         // From the compile boundary, so the customer-nav sidebar renders on a
         // stateless serve replica with no working copy (`/agentic-workflows`
@@ -60,9 +68,12 @@ pub fn workspace_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Rou
         // Nested, as `oxy-app` nested it, so the prefix answers exactly what
         // it did (the list and create are its `/`).
         .nest("/agentic-schedules", schedule_routes(drivers))
+        .with_state(platform)
 }
 
-fn schedule_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
+fn schedule_routes(
+    drivers: &agentic_ports::drivers::AgenticDrivers,
+) -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route("/", get(schedules::list).post(schedules::create))
         .route(
@@ -193,21 +204,10 @@ mod tests {
     /// one, without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = workspace_routes(&agentic_pipeline::drivers::PipelineDrivers::detached())
-            .with_state(oxy_app_core::app_state::bare_app_state(
-                oxy_app_core::app_state::BareAppStateParts {
-                    authz: oxy_server_authz::enforcer(),
-                    compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    compile_dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    tenancy: crate::workspace_ports::tenancy_membership(),
-                    platform_db: crate::workspace_ports::platform_db(),
-                },
-            ));
+        let router = workspace_routes(
+            &agentic_pipeline::drivers::PipelineDrivers::detached(),
+            crate::workspace_ports::platform_db(),
+        );
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,
@@ -223,12 +223,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

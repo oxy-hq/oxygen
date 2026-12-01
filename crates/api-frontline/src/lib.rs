@@ -48,7 +48,6 @@ pub mod frontline_kiosk_mode;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post, put};
-use oxy_app_core::AppState;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -58,7 +57,10 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 /// `devices/bind` is the one-time enrol link an admin opens on the tablet — GET
 /// shows a confirm page, POST binds, because the link travels through things
 /// that unfurl URLs.
-pub fn public_routes() -> Router<AppState> {
+///
+/// Needs no router state (domain S1): no handler or extractor here reads any,
+/// so the router is `Router<()>` and never names `AppState`.
+pub fn public_routes() -> Router {
     Router::new()
         .route("/frontline/roster", get(frontline::roster))
         .route("/frontline/login", post(frontline::login))
@@ -77,13 +79,19 @@ pub fn public_routes() -> Router<AppState> {
 ///
 /// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdmin` reads, as
 /// these routes were inside oxy-app's `build_org_routes`.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the `OrgAdmin` guards read their facts through, is the one piece of
+/// router state the handlers take. It is applied here, so the router never
+/// names `AppState`; `org_middleware` is mounted with the same port.
+pub fn routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
     Router::new()
         .nest("/orgs/{org_id}/frontline", org_frontline_routes())
         .layer(from_fn_with_state(platform.clone(), org_middleware))
+        .with_state(platform)
 }
 
-fn org_frontline_routes() -> Router<AppState> {
+fn org_frontline_routes() -> Router<oxy_server_authz::PlatformDatabase> {
     Router::new()
         .route(
             "/workers",
@@ -218,7 +226,7 @@ mod tests {
     /// surface — no server, no DB, no state.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes(&crate::workspace_ports::platform_db());
+        let _ = routes(crate::workspace_ports::platform_db());
         let _ = public_routes();
     }
 
@@ -230,14 +238,14 @@ mod tests {
     fn merges_into_the_two_seam_trees_without_conflict() {
         async fn h() {}
 
-        let public: Router<AppState> = Router::new()
+        let public: Router = Router::new()
             .route("/auth/magic-link/request", post(h))
             .route("/health", get(h))
             .merge(public_routes());
 
-        let root: Router<AppState> = Router::new()
+        let root: Router = Router::new()
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
-            .merge(routes(&crate::workspace_ports::platform_db()));
+            .merge(routes(crate::workspace_ports::platform_db()));
 
         let _ = (public, root);
     }
@@ -284,23 +292,10 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let state =
-            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            });
-        let public = public_routes().with_state(state.clone());
+        let public = public_routes();
         let org = Router::new()
             .nest(org_prefix(), org_frontline_routes())
-            .with_state(state);
+            .with_state(crate::workspace_ports::platform_db());
         let probes = [(public, public_route_roles()), (org, route_roles())];
         for (router, decls) in probes {
             for decl in decls {
@@ -380,12 +375,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
