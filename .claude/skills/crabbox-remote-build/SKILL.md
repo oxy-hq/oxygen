@@ -48,16 +48,48 @@ It prints a NOTE when the cache does not match your tree: another Rust version (
 Edit locally, then:
 
 ```bash
-crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- build -p oxy-server
-crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/stop-app.sh
-crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/run-app.sh
+crabbox run --id <slug> --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'
 ```
 
-The first command syncs the tree and rebuilds. Run every cargo command on the box through `cargo.sh` (`-- check -p oxy-server`, `-- test -p oxy-auth`, and so on), never as bare `cargo`. Bare cargo is correct but slow: it misses `CARGO_PROFILE_DEV_DEBUG=0`, so it shares nothing with the artifacts on the box and compiles all 1,100 crates, and it skips the mtime step below, so after any sync it rebuilds every workspace crate (311 s measured).
+That one run syncs the tree, rebuilds `oxy-server` through `cargo.sh` and restarts the backend. It is one run because every `crabbox run` costs about 20 s on top of its command; as three runs (build, stop, start) the same edit took 119 s, as one it takes 70 s. `rebuild-app.sh`:
 
-If the web app changed, replace the first command with `crabbox run --id <slug> --no-hydrate --script scripts/crabbox/build-app.sh` (no `--no-sync`, so the edit reaches the box), which rebuilds the web bundle and then the binary.
+- builds while the backend keeps serving the old binary. If the build fails, the run exits with cargo's exit code and the old backend is still up.
+- restarts the backend only when the build produced a new binary. Postgres and its data are kept.
+- ends with the line `rebuild-app: build <n>s, restart <n>s`.
 
-Every command that syncs costs 20-27 s even when nothing changed, and every `crabbox run` costs 15-20 s on top of its command. Pass `--no-sync` whenever no local file changed since the last sync.
+If the web app changed, pass `--web` (`--shell 'scripts/crabbox/rebuild-app.sh --web'`). It then runs `build-app.sh`, which rebuilds the web bundle before the binary.
+
+Measured 2026-12-01 on one m8gd.2xlarge box, on the laptop's clock:
+
+| Case | One run | Of which |
+| ---- | ---- | ---- |
+| One-line edit in `crates/server` | 70 s and 71 s | sync 27 s, cargo 9 s, restart 9 s |
+| Nothing changed | 55 s | sync 25 s, cargo 1 s, no restart |
+| One-line edit in `crates/core` | 80 s | sync 23 s, cargo 20 s, restart 9 s |
+| A build that fails | 60 s, exit 101 | the old backend still answered `/api/version` |
+| `--web`, edits in `web-app` and `crates/server` | 95 s | sync 32 s, web build and cargo 30 s, restart 9 s |
+
+The rest of each run, about 20 s, is what Crabbox spends before and after the command: a run of `true` with `--no-sync` took 20 s, and with a sync 47 s. The 9 s restart is 5 s for the backend to exit, 2 s until `/api/ready` answers and 2 s of seeding.
+
+Run every other cargo command on the box through `cargo.sh`, never as bare `cargo`:
+
+```bash
+crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- test -p oxy-auth
+```
+
+Bare cargo is correct but slow: it misses `CARGO_PROFILE_DEV_DEBUG=0`, so it shares nothing with the artifacts on the box and compiles all 1,100 crates, and it skips the mtime step below, so after any sync it rebuilds every workspace crate (311 s measured).
+
+Every command that syncs costs 20-27 s even when nothing changed. Pass `--no-sync` whenever no local file changed since the last sync.
+
+To stop the app, or to start it again on an empty database, run `stop-app.sh` (it removes the Postgres container) and `run-app.sh`, each with `crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/<name>`.
+
+`crabbox watch` runs the same script once and then again after every local save:
+
+```bash
+crabbox watch --id <slug> --no-hydrate --idle-exit 30m --shell -- scripts/crabbox/rebuild-app.sh
+```
+
+Measured the same day: 63 s from a save to the restarted app (63, 63 and 66 s), so 7 s less than a separate run. A failed build was reported 52 s after the save and the next save ran again. It exits by itself once `--idle-exit` has passed without a local change; the period also runs while a build is going, and the default is the lease's idle timeout (60 m). Its docs say it rejects `--script` and `--no-sync`. Stopping it with Ctrl-C was not tested. An agent is better served by one run per edit, which returns the exit code.
 
 How long the rebuild takes depends on which crate the edit is in. Measured 2026-11-30 on an 8 vCPU m8g.2xlarge box that had built everything itself, so no cache was restored on it, with `main` merged in (74 crates). Each edit appended one public function that nothing calls, then ran `cargo build -p oxy-server`; three runs per crate:
 
@@ -69,7 +101,7 @@ How long the rebuild takes depends on which crate the edit is in. Measured 2026-
 | `oxy` (`crates/core`) | 23 s | 31 |
 | `oxy-shared` | 25-38 s | 69 |
 
-Stopping and starting the app again, seed included, took 35 s. An edit that changes a type many crates use was not measured and will take longer than these.
+Stopping and starting the app again with `stop-app.sh` and `run-app.sh`, Postgres and seed included, took 35 s. An edit that changes a type many crates use was not measured and will take longer than these.
 
 These are separate from the numbers under "Timings", which come from boxes restored from the cache (m8gd.2xlarge, the tree before that merge): there a one-line edit in `crates/core` rebuilt in 21-22 s as part of `up.sh`, together with the freshly built web bundle (42 crates), and one in `crates/server` in 2.7 s. The table above was not repeated on a restored box.
 
@@ -146,13 +178,16 @@ Edit loop on a box restored from the cache: a one-line edit in `crates/server`, 
 
 A whole session from `main` (ec3a7a729), 2026-11-30, on a fresh box right after `refresh-cache.sh`, with nothing changed on the tree: `up.sh` 183 s (warmup 33 s, `prepare-workdir.sh` 26 s, sync, setup, build and start 120 s, of which cargo 6 s). Then a one-line edit in `crates/server`: sync and rebuild 48 s on the laptop's clock, `stop-app.sh` and `run-app.sh` 26 s each, and `/api/version` returned the edited text through the tunnel that was already open. `down.sh` took 10 s. `refresh-cache.sh` itself took 15 minutes (cargo 592 s).
 
-The same day, with a cache built six hours earlier and `main` 14 commits further on (21 of the 74 workspace crates touched, no third-party version changed): `up.sh` 511 s, of which cargo 254 s.
+The edit loop as one run, 2026-12-01 (`main` at ecc6b4d9a, cache from ec3a7a729, nine commits behind): 70 s for a one-line edit in `crates/server`, against 119 s on the same box for the three runs it replaced (63 s sync and build, 28 s stop, 28 s start). The table under "Edit loop" has the other cases. `up.sh` took 381 s and 375 s on those two boxes, of which cargo 177 s and 180 s.
+
+The same day as the whole session above, with a cache built six hours earlier and `main` 14 commits further on (21 of the 74 workspace crates touched, no third-party version changed): `up.sh` 511 s, of which cargo 254 s.
 
 Other cargo numbers, m8g.2xlarge: a one-line edit in `crates/core` at another workspace path, 202 s; all 82 workspace crates with every dependency cached, 311 s. On 2026-11-29, before the cache existed, an 8 vCPU box built cold in 10m41s and a 16 vCPU box (m8g.4xlarge) in about 9 minutes.
 
 ## Known limits
 
 - The first sync is now the largest step (about a minute). Crabbox sends the first sync as one tar stream only into a lease directory it has just created (29 s measured); `prepare-workdir.sh` has to run before the sync, so the sync goes through rsync file by file.
+- Every sync is a full pass over the 11,400 files, changed or not (20-27 s, 5-9 s of it listing the files on the laptop). Per its docs, Crabbox skips an unchanged sync only when the directory on the box has Git metadata, and the box cannot fetch this private repo. `sync.gitSeedSource: local` would send the metadata from the laptop, together with the repo's whole history; it was not tried.
 - The cache goes stale as `main` moves, and nothing rebuilds it on a schedule. `up.sh` prints a NOTE; whoever sees it runs `refresh-cache.sh`.
 - Without a cache in the bucket (or without the bucket), `up.sh` says so and builds everything: 858 s measured on m8gd.2xlarge.
 - The web bundle is rebuilt on every `up.sh` (20 s) and comes out with different file names each time, so `crates/server`, which embeds it, always recompiles (about 3 s).

@@ -101,4 +101,5 @@ fi
 echo "Total ${SECONDS}s."
 echo "View it:  crabbox tunnel --id $slug --local-port 3000 3000"
 echo "          then open http://127.0.0.1:3000/dev-login?as=staff"
+echo "After an edit: crabbox run --id $slug --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'"
 echo "Stop it:  $stop_cmd"
