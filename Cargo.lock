@@ -347,7 +347,9 @@ version = "0.5.162"
 dependencies = [
  "async-stream",
  "async-trait",
+ "chrono",
  "futures-core",
+ "reqwest 0.13.5",
  "sentry-core",
  "serde",
  "serde_json",
@@ -491,7 +493,6 @@ dependencies = [
  "futures",
  "oxy-migration-tolerance",
  "oxy-test-utils",
- "reqwest 0.13.5",
  "rustls 0.23.46",
  "sea-orm",
  "sea-orm-migration",
@@ -11296,7 +11297,6 @@ version = "0.5.162"
 dependencies = [
  "agentic-connector",
  "agentic-core",
- "agentic-runtime",
  "agentic-semantic",
  "async-trait",
  "chrono",
@@ -11698,8 +11698,8 @@ dependencies = [
 name = "oxy-usage-report"
 version = "0.5.162"
 dependencies = [
+ "agentic-core",
  "agentic-llm",
- "agentic-runtime",
  "chrono",
  "entity",
  "handlebars",

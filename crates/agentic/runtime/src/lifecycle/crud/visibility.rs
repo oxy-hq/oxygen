@@ -41,59 +41,17 @@ use uuid::Uuid;
 
 use crate::lifecycle::entity::run;
 
-/// The `metadata` key naming the custom-app environment a run was queued in
-/// (`staging`, `dev-<handle>`). Absent on every production run: the seeder
-/// stamps it only for a named non-production environment.
-pub const RUN_ENVIRONMENT_KEY: &str = "environment";
-
-/// The `metadata` key a run started on a preview-pinned request carries —
-/// `{"workspace_preview": {"revision_id": …}}`, plus `"app_id"` for a custom
-/// app's staging ask. Agentic-pipeline's `preview_stamp` writes it under
-/// this name (its `RUN_STAMP` is this constant).
-pub const PREVIEW_STAMP_KEY: &str = "workspace_preview";
-
-/// Whether a run's `metadata` carries the [`PREVIEW_STAMP_KEY`] stamp, with a
-/// non-null value. Moved down from `agentic_pipeline::platform::preview_stamp`
-/// (depth E6), which re-exports it as `is_stamped`.
-pub fn is_preview_stamped(metadata: Option<&serde_json::Value>) -> bool {
-    metadata
-        .and_then(|m| m.get(PREVIEW_STAMP_KEY))
-        .is_some_and(|v| !v.is_null())
-}
-
-/// What [`RUN_ENVIRONMENT_KEY`] would say for production, were it stamped —
-/// so a row that names production outright is still the customer's.
-const PRODUCTION_ENVIRONMENT: &str = "production";
-
-/// SQL for "not queued in a non-production app environment", for a
-/// hand-written statement over `agentic_runs`. `alias` qualifies the column
-/// where the statement joins the table (`"r."`), and is empty otherwise; it
-/// is the calling code's own text, never a request's.
-fn in_production_sql_for(alias: &str) -> String {
-    format!(
-        "COALESCE({alias}metadata->>'{RUN_ENVIRONMENT_KEY}', '{PRODUCTION_ENVIRONMENT}') = \
-         '{PRODUCTION_ENVIRONMENT}'"
-    )
-}
+// The metadata keys and the SQL rules over them are vocabulary: in the kernel
+// (`agentic_core::customer_runs`) since domain R1, re-exported at their old
+// paths so `crud::customer_run_sql` and the rest keep resolving.
+pub use agentic_core::customer_runs::{
+    PREVIEW_STAMP_KEY, RUN_ENVIRONMENT_KEY, customer_run_sql, in_production_sql_for,
+    is_preview_stamped,
+};
 
 /// [`in_production_sql_for`] an unaliased `agentic_runs`.
 pub(super) fn in_production_sql() -> String {
     in_production_sql_for("")
-}
-
-/// SQL for "this run is the customer's own work": not a preview's dry run,
-/// not a preview-pinned run, and not a check run queued outside production.
-/// `alias` as in [`in_production_sql_for`].
-///
-/// `IS DISTINCT FROM` keeps runs with no metadata (a bare `<>` would drop
-/// them), and so do the `IS NULL` and the `COALESCE`: an untagged run is the
-/// customer's.
-pub fn customer_run_sql(alias: &str) -> String {
-    format!(
-        "({alias}metadata->>'trigger' IS DISTINCT FROM 'preview') AND \
-         ({alias}metadata->'{PREVIEW_STAMP_KEY}' IS NULL) AND ({})",
-        in_production_sql_for(alias)
-    )
 }
 
 /// Keeps a non-production check run out of what a workspace's members read.

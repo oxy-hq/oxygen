@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
-use agentic_runtime::preagg_event::PreaggEvent;
+use agentic_core::preagg_event::PreaggEvent;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
 use crate::generation::{GenerationSweep, resolve_failed_rollup};
@@ -109,7 +109,7 @@ mod tests {
     use std::collections::HashSet;
     use std::sync::{Arc, RwLock};
 
-    use agentic_runtime::preagg_event::PreaggEvent;
+    use agentic_core::preagg_event::PreaggEvent;
     use agentic_semantic::refresh_key_cache::RefreshKeyCache;
     use oxy_compile::preagg_ledger::RollupLedger;
 

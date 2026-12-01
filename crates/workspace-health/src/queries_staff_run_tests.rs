@@ -149,7 +149,7 @@ async fn a_dead_check_task_outside_production_is_not_the_workspaces_dead_letter(
 fn the_exclusion_is_the_runtimes_customer_run_rule() {
     for alias in ["", "r."] {
         let sql = exclude_daemon_runs(alias);
-        let rule = agentic_runtime::crud::customer_run_sql(alias);
+        let rule = agentic_core::customer_runs::customer_run_sql(alias);
         assert!(sql.ends_with(&format!(" AND {rule}")), "{alias:?}: {sql}");
     }
     assert!(

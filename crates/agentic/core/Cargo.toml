@@ -13,6 +13,8 @@ storage = []
 [dependencies]
 async-stream = { workspace = true }
 async-trait = { workspace = true }
+# `airway_request::StartAirwayRequest::logical_date` (domain R1).
+chrono = { workspace = true, features = ["serde"] }
 futures-core = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
@@ -34,6 +36,8 @@ tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync
 # `sentry_core::test::with_captured_events` for the `hub_task` carry tests.
 sentry-core = { workspace = true, features = ["test"] }
 tempfile = { workspace = true }
+# `preview_names`' test: a scoped method must not parse as an HTTP method.
+reqwest = { workspace = true }
 
 [lints]
 workspace = true

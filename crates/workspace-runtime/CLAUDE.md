@@ -8,7 +8,7 @@ into the agentic port traits, all of which sit below the facade:
 
 - the three pieces of `agentic_automation::WorkspaceContext`
   (`agentic_connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`,
-  `agentic_runtime::workspace_host::WorkspaceHost`; depth E7), which
+  `agentic_core::workspace_host::WorkspaceHost`; depth E7, kernel since R1), which
   automation's blanket impl turns into a `WorkspaceContext`, so `src/` never
   names agentic-automation;
 - the four pieces of `agentic_pipeline::platform::ProjectContext` (`agentic-ports`' since depth agentic-4 A1, re-exported there)

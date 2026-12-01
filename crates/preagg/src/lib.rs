@@ -37,8 +37,9 @@
 //! `agentic-connector`), bound on directly with no adapter: `get_connector` is
 //! the only workspace call this crate makes. It used to name automation's
 //! `WorkspaceContext` for that one method; depth P1 dropped it, and the cycle's
-//! `PreaggEvent` moved to `agentic-runtime`, so this crate no longer depends on
-//! `agentic-automation` (a T2 -> T2 line).
+//! `PreaggEvent` moved to `agentic-runtime` (and on to `agentic-core` in domain
+//! R1), so this crate no longer depends on `agentic-automation` (a T2 -> T2
+//! line) or `agentic-runtime`.
 //!
 //! [`ConnectorProvider`]: agentic_connector::ConnectorProvider
 

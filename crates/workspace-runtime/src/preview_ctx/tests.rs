@@ -363,7 +363,7 @@ const WORKSPACE_PIECES: [(&str, &str, usize); 3] = [
         8,
     ),
     (
-        "../agentic/runtime/src/workspace_host.rs",
+        "../agentic/core/src/workspace_host.rs",
         "pub trait WorkspaceHost",
         12,
     ),

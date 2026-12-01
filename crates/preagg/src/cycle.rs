@@ -12,7 +12,7 @@ use std::sync::{Arc, RwLock};
 
 use agentic_connector::ConnectorProvider;
 use agentic_core::delegation::TaskOutcome;
-use agentic_runtime::preagg_event::PreaggEvent;
+use agentic_core::preagg_event::PreaggEvent;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;

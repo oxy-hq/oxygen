@@ -660,7 +660,7 @@ fn the_notes_task_is_a_platform_daemon_the_fleet_is_handed() {
             "pub const SYSTEM_SOURCE_TYPES: &[&str] = &[",
         ),
         (
-            "../agentic/runtime/src/customer_runs.rs",
+            "../agentic/core/src/customer_runs.rs",
             "const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[",
         ),
         (

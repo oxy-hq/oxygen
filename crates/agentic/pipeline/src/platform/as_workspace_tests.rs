@@ -34,7 +34,7 @@ const PIECES: [(&str, &str); 3] = [
         "SemanticWorkspace",
     ),
     (
-        include_str!("../../../runtime/src/workspace_host.rs"),
+        include_str!("../../../core/src/workspace_host.rs"),
         "WorkspaceHost",
     ),
 ];

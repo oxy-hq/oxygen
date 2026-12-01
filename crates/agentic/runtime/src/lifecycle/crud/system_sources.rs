@@ -9,7 +9,7 @@
 /// Must stay in sync with the frontend constant of the same name.
 ///
 /// Not the same list as `NON_WORKSPACE_RUN_SOURCES` in
-/// `oxy-app`'s `server::api::admin::workspace_health::queries`, and not a
+/// `agentic_core::customer_runs`, and not a
 /// superset of it: this one answers "hide from the run feed?", that one answers
 /// "does a failure here indict the tenant?". `health_eval_workspace` is excluded
 /// there but stays visible here on purpose. A new daemon `source_type` should be

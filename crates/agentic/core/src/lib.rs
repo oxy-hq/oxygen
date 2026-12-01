@@ -19,7 +19,14 @@
 //! [`DomainSolver`] to provide the async logic for each stage.  Then wrap
 //! everything in an [`Orchestrator`] and call [`Orchestrator::run`].
 
+/// [`airway_request::StartAirwayRequest`], the inputs to start an airway run,
+/// and [`airway_request::ResolvedPipelineDestination`] (domain R1, from
+/// `agentic-runtime`, which re-exports this and the other vocabulary modules).
+pub mod airway_request;
 pub mod back_target;
+/// [`customer_runs::exclude_daemon_runs`] and [`customer_runs::customer_run_sql`],
+/// which `agentic_runs` rows are a customer's own work, as SQL predicates.
+pub mod customer_runs;
 pub mod delegation;
 pub mod domain;
 pub mod evaluator;
@@ -27,14 +34,29 @@ pub mod events;
 pub mod hub_task;
 pub mod human_input;
 pub mod orchestrator;
+/// [`preagg_event::PreaggEvent`], the events a `preagg_cycle` task emits.
+pub mod preagg_event;
+/// Preview-scoped names: `preview:<run_id>:<name>`.
+pub mod preview_names;
+/// [`preview_scope::PreviewScope`], the preview a platform drives, and
+/// [`preview_scope::AirwayStepMode`].
+pub mod preview_scope;
 pub mod react;
+/// [`requester::Requester`], who a run was started for.
+pub mod requester;
 pub mod result;
 pub mod solver;
 pub mod state;
+/// [`step_review::HttpReview`] and [`step_review::SqlReview`], a host's
+/// answers about a step's side effect before it runs.
+pub mod step_review;
 pub mod subrun;
 pub mod tools;
 pub mod transport;
 pub mod ui_stream;
+/// [`workspace_host::WorkspaceHost`], what a run asks of the workspace it
+/// runs in (paths, compiled artifacts, integrations, secrets, reviews).
+pub mod workspace_host;
 
 pub use evaluator::{ConsistencyEvaluator, EvalError, EvalResult};
 

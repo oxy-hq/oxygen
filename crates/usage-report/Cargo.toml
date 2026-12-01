@@ -12,10 +12,10 @@ entity = { workspace = true }
 oxy-authz = { workspace = true }              # `Scope`, the reader's reach a report is narrowed to
 oxy-shared = { workspace = true }
 
-# `customer_runs` (re-exported from agentic-runtime) and `llm_usage`: the
+# `customer_runs` (re-exported from agentic-core) and `llm_usage`: the
 # customer-run predicate and the token rate table.
 agentic-llm = { workspace = true }
-agentic-runtime = { workspace = true }
+agentic-core = { workspace = true }
 
 chrono = { workspace = true }
 handlebars = { workspace = true }             # `email::template`, the mail body

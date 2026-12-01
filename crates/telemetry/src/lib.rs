@@ -127,6 +127,12 @@ mod sentry_filter_g_pins_tests;
 #[cfg(test)]
 mod sentry_filter_f2_pins_tests;
 
+// Sentry pins for domain R1's move (the agentic runtime vocabulary out of
+// `agentic-runtime` into `agentic-core`), kept out of the over-budget
+// `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_r1_pins_tests;
+
 // Sentry pins for depth agentic-4 A1's move (the platform handle out of
 // `agentic_pipeline::platform` into `agentic_ports::platform`), kept out of the
 // over-budget `sentry_filter.rs`.

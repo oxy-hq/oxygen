@@ -17,8 +17,7 @@ oxy-airlayer-compat = { workspace = true }   # semantic query requests
 oxy-observability = { workspace = true }     # custom-app availability burn rate
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
-agentic-core = { workspace = true }          # query result cells
-agentic-runtime = { workspace = true }       # customer_runs, the customer-run predicate
+agentic-core = { workspace = true }          # query result cells; customer_runs, the customer-run predicate
 entity = { workspace = true }
 
 async-trait = { workspace = true }
@@ -39,7 +38,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 # The in-source DB tests share the harness in `oxy_test_utils::db`, which runs
 # the central and runtime migrators against `OXY_DATABASE_URL`; the runtime
-# migrator comes from here (agentic-runtime, a normal dependency).
+# migrator comes from here (test-only since domain R1).
+agentic-runtime = { workspace = true }
 oxy-test-utils = { workspace = true }
 serde_yaml = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }

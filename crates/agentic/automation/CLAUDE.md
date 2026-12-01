@@ -82,7 +82,8 @@ runner stays decoupled from `oxy::*` types.
 
 `WorkspaceContext` is three pieces, each in the crate that owns its types:
 `agentic_connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`
-and `agentic_runtime::workspace_host::WorkspaceHost`. A blanket impl in
+and `agentic_core::workspace_host::WorkspaceHost` (re-exported at
+`agentic_runtime::workspace_host`). A blanket impl in
 `src/workspace.rs` makes any type with all three a `WorkspaceContext`,
 forwarding every method (defaults too). That is how the Oxy host,
 `oxy_workspace_runtime::project_ctx::OxyProjectContext`, implements it without depending

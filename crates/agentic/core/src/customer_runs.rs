@@ -3,9 +3,62 @@
 //! Workspace Health and `ctx.platform.facts()` count runs with
 //! [`exclude_daemon_runs`], so the two cannot disagree on what a customer run is.
 //!
-//! Here, beside [`crate::crud::customer_run_sql`], since depth F2 (out of
-//! `oxy-usage-report`, which re-exports it at its old path), so
-//! `oxy-workspace-health` reads it without depending on another domain.
+//! [`exclude_daemon_runs`] composes [`customer_run_sql`], the rule the
+//! coordinator run feed hides staff's runs with, so the two cannot drift. Both
+//! are pure text over `agentic_runs`, so they sit in the kernel (domain R1,
+//! from `agentic-runtime`, which re-exports this module and the metadata keys
+//! at their old paths); `oxy-usage-report` re-exports it at its own old path
+//! (depth F2).
+
+/// The `metadata` key naming the custom-app environment a run was queued in
+/// (`staging`, `dev-<handle>`). Absent on every production run: the seeder
+/// stamps it only for a named non-production environment.
+pub const RUN_ENVIRONMENT_KEY: &str = "environment";
+
+/// The `metadata` key a run started on a preview-pinned request carries —
+/// `{"workspace_preview": {"revision_id": …}}`, plus `"app_id"` for a custom
+/// app's staging ask. Agentic-pipeline's `preview_stamp` writes it under
+/// this name (its `RUN_STAMP` is this constant).
+pub const PREVIEW_STAMP_KEY: &str = "workspace_preview";
+
+/// Whether a run's `metadata` carries the [`PREVIEW_STAMP_KEY`] stamp, with a
+/// non-null value. Moved down from `agentic_pipeline::platform::preview_stamp`
+/// (depth E6), which re-exports it as `is_stamped`; in the kernel since domain R1.
+pub fn is_preview_stamped(metadata: Option<&serde_json::Value>) -> bool {
+    metadata
+        .and_then(|m| m.get(PREVIEW_STAMP_KEY))
+        .is_some_and(|v| !v.is_null())
+}
+
+/// What [`RUN_ENVIRONMENT_KEY`] would say for production, were it stamped —
+/// so a row that names production outright is still the customer's.
+const PRODUCTION_ENVIRONMENT: &str = "production";
+
+/// SQL for "not queued in a non-production app environment", for a
+/// hand-written statement over `agentic_runs`. `alias` qualifies the column
+/// where the statement joins the table (`"r."`), and is empty otherwise; it
+/// is the calling code's own text, never a request's.
+pub fn in_production_sql_for(alias: &str) -> String {
+    format!(
+        "COALESCE({alias}metadata->>'{RUN_ENVIRONMENT_KEY}', '{PRODUCTION_ENVIRONMENT}') = \
+         '{PRODUCTION_ENVIRONMENT}'"
+    )
+}
+
+/// SQL for "this run is the customer's own work": not a preview's dry run,
+/// not a preview-pinned run, and not a check run queued outside production.
+/// `alias` as in [`in_production_sql_for`].
+///
+/// `IS DISTINCT FROM` keeps runs with no metadata (a bare `<>` would drop
+/// them), and so do the `IS NULL` and the `COALESCE`: an untagged run is the
+/// customer's.
+pub fn customer_run_sql(alias: &str) -> String {
+    format!(
+        "({alias}metadata->>'trigger' IS DISTINCT FROM 'preview') AND \
+         ({alias}metadata->'{PREVIEW_STAMP_KEY}' IS NULL) AND ({})",
+        in_production_sql_for(alias)
+    )
+}
 
 /// Run `source_type`s the health signal must ignore: platform daemon runs the
 /// workspace never asked for.
@@ -96,7 +149,7 @@ const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
 /// they are told apart by what their seeder stamped on `metadata`. A staffer's
 /// dry run of a branch, or check of an unpromoted build, failing says nothing
 /// about the workspace production serves. That rule is not restated here: it
-/// is `agentic_runtime`'s `customer_run_sql`, the predicate the coordinator
+/// is [`customer_run_sql`], the predicate the coordinator
 /// run feed hides the same runs with, so the two cannot drift. A production
 /// `app_function` run carries no environment and is counted as before.
 ///
@@ -119,6 +172,6 @@ pub fn exclude_daemon_runs(alias: &str) -> String {
         .join(", ");
     format!(
         " AND ({col} IS NULL OR {col} NOT IN ({list})) AND {}",
-        crate::crud::customer_run_sql(alias)
+        customer_run_sql(alias)
     )
 }

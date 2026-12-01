@@ -34,44 +34,34 @@
 /// [`agentic_state::AgenticState`], the state the host shares with every
 /// agentic route, and the [`agentic_state::ThreadOwnerLookup`] port it holds.
 pub mod agentic_state;
-/// [`airway_request::StartAirwayRequest`], the inputs to start an airway run,
-/// and [`airway_request::ResolvedPipelineDestination`].
-pub mod airway_request;
 /// An automation run's `source_type`, its error and its ref validator.
 pub mod automation_run;
 pub mod compile_dispatch;
 pub mod cron;
-/// [`customer_runs::exclude_daemon_runs`], which `agentic_runs` rows are a
-/// customer's own work, as a SQL predicate (depth F2, from `oxy-usage-report`).
-pub mod customer_runs;
 pub mod lifecycle;
 pub mod migration;
 /// [`monitor_scan::MonitorScanPort`], the host port a workspace anomaly scan runs through.
 pub mod monitor_scan;
 pub mod orchestrator;
-/// [`preagg_event::PreaggEvent`], the events a `preagg_cycle` task emits
-/// (depth P1, from `agentic_automation::preagg_event`).
-pub mod preagg_event;
-/// Preview-scoped names: `preview:<run_id>:<name>`.
-pub mod preview_names;
 /// The workspace-preview Airway sample's task kind and sandbox source.
 pub mod preview_sample;
-/// [`preview_scope::PreviewScope`], the preview a platform drives, and
-/// [`preview_scope::AirwayStepMode`].
-pub mod preview_scope;
 /// [`project_host::ProjectHost`], the host piece of the facade's
 /// `ProjectContext` (depth E6).
 pub mod project_host;
 pub mod react;
-/// [`requester::Requester`], who a run was started for.
-pub mod requester;
 pub mod schedules;
-/// [`step_review::HttpReview`] and [`step_review::SqlReview`], a host's
-/// answers about a step's side effect before it runs.
-pub mod step_review;
-/// [`workspace_host::WorkspaceHost`], what a run asks of the workspace it
-/// runs in (paths, compiled artifacts, integrations, secrets, reviews).
-pub mod workspace_host;
+
+// ── The runtime vocabulary, in `agentic-core` since domain R1 ──────────────
+//
+// What a run asks of its host, who it runs for, the preview it runs in, the
+// airway start request, the preagg cycle's events and the customer-run
+// predicate: types, traits and pure functions, so they live in the kernel and
+// a domain names them without depending on this crate. Re-exported at their
+// old `agentic_runtime::<module>` paths so existing callers keep resolving.
+pub use agentic_core::{
+    airway_request, customer_runs, preagg_event, preview_names, preview_scope, requester,
+    step_review, workspace_host,
+};
 
 // ── Back-compat top-level paths ────────────────────────────────────────────
 //
