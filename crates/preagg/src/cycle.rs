@@ -96,6 +96,12 @@ pub trait CycleWorkspace: Send + Sync {
     /// Whether `name` resolves to a configured database.
     fn is_database_configured(&self, name: &str) -> bool;
 
+    /// Whether `name` is an Airhouse database (`airhouse` or
+    /// `airhouse_managed`): a warehouse whose tenant belongs to this
+    /// workspace, so the only one whose rollup schema the leftover-table
+    /// sweep may clear (`crate::leftover_tables`).
+    fn is_airhouse_database(&self, name: &str) -> bool;
+
     /// Every declared view, paired with its database: `database_override`
     /// when set, else the view's own `datasource`, else `"default"`.
     async fn load_views(
@@ -225,11 +231,11 @@ pub async fn run_preagg_task(
     // whose dimensions were edited, or one deleted outright — is never written
     // again and never removed, while every status poll re-reads the file. Once
     // per cycle, under the publish lock, drop what the workspace no longer has.
-    {
-        let publish = config.manifest_write_lock.lock().await;
-        preagg_ledger::prune(&cache_dir, built.union(&declared).cloned().collect()).await;
-        drop(publish);
-    }
+    prune_ledger(&config, &cache_dir, &built, &declared).await;
+
+    // Before the rebuilds, and on the up-to-date path too, so a quiet
+    // workspace still clears what older builds left in its warehouse.
+    crate::leftover_tables::sweep_workspace(&host, &config, &views, &request, &cancel).await;
 
     let mut sweep = if generation_stale {
         GenerationSweep::new(
@@ -654,6 +660,19 @@ pub async fn run_preagg_task(
 }
 
 // ── Helpers (moved from preagg_worker.rs) ────────────────────────────────────
+
+/// Drop the ledger entries of hashes neither built nor declared, under the
+/// publish lock.
+async fn prune_ledger(
+    config: &PreaggWorkerConfig,
+    cache_dir: &std::path::Path,
+    built: &std::collections::HashSet<String>,
+    declared: &std::collections::HashSet<String>,
+) {
+    let publish = config.manifest_write_lock.lock().await;
+    preagg_ledger::prune(cache_dir, built.union(declared).cloned().collect()).await;
+    drop(publish);
+}
 
 /// Build the human-readable "(N skipped: …)" suffix for a cycle outcome
 /// message. Returns an empty string when nothing was skipped.

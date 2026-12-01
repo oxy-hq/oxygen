@@ -91,6 +91,13 @@ pub async fn rebuild_rollup(
     rebuild_ctx: RebuildContext,
     cache: Arc<RwLock<RefreshKeyCache>>,
 ) -> RebuildOutcome {
+    // Claimed before the CTAS, so a twin build in this process that finishes
+    // first leaves the table for this one to pull (see `built_table`).
+    let claim = crate::built_table::BuiltTable::enter(
+        &rebuild_ctx.database_name,
+        &rebuild_ctx.schema,
+        &crate::built_table::built_table_name(&view.name, &rollup.hash, &date_str),
+    );
     let mut budget = rebuild_ctx.pull_timeout;
     let (permits, cancel) = (&rebuild_ctx.permits, &rebuild_ctx.cancel);
     let prepare = async {
@@ -113,11 +120,61 @@ pub async fn rebuild_rollup(
             .map_err(|e| e.to_string())?;
         Ok::<_, String>((connector, entry, cache_dir))
     };
+    // A halt here drops `claim`, which releases it: either the CTAS never ran,
+    // or it failed and what it left is the sweep's (`leftover_tables`).
     let (connector, entry, cache_dir) =
         match bounded::run_phase(permits, &mut budget, cancel, prepare).await {
             Ok(prepared) => prepared,
             Err(halt) => return halted(halt),
         };
+    let outcome = pull_and_publish(
+        Built {
+            view_name: view.name,
+            rollup_name: rollup.name,
+            rollup_hash: rollup.hash,
+            current_refresh_key_value,
+            entry,
+            cache_dir,
+        },
+        &connector,
+        budget,
+        &rebuild_ctx,
+        cache,
+    )
+    .await;
+    // Pulled, published or failed, the build is done with its warehouse table:
+    // nothing reads it again (the module doc of `built_table`).
+    claim.finish(Some(&connector)).await;
+    outcome
+}
+
+/// A rollup whose CTAS ran: what the pull and the publish need of it.
+struct Built {
+    view_name: String,
+    rollup_name: String,
+    rollup_hash: String,
+    current_refresh_key_value: Option<String>,
+    entry: oxy_airlayer_compat::preagg::ManifestEntry,
+    cache_dir: std::path::PathBuf,
+}
+
+/// Lock, pull, publish: the half of [`rebuild_rollup`] after the CTAS.
+async fn pull_and_publish(
+    built: Built,
+    connector: &Arc<dyn DatabaseConnector>,
+    mut budget: Duration,
+    rebuild_ctx: &RebuildContext,
+    cache: Arc<RwLock<RefreshKeyCache>>,
+) -> RebuildOutcome {
+    let (permits, cancel) = (&rebuild_ctx.permits, &rebuild_ctx.cancel);
+    let Built {
+        view_name,
+        rollup_name,
+        rollup_hash,
+        current_refresh_key_value,
+        entry,
+        cache_dir,
+    } = built;
 
     // The per-workspace lock spans pull → hot-swap → manifest → ledger. A
     // workspace's pulls and publishes therefore run one at a time, and each
@@ -137,7 +194,7 @@ pub async fn rebuild_rollup(
         };
     // On a timeout or cancel the guard drops with this function and the
     // staging file with the pull.
-    let pull = pull_to_staging(&entry, &connector, &cache_dir, &rebuild_ctx);
+    let pull = pull_to_staging(&entry, connector, &cache_dir, rebuild_ctx);
     let staged = match bounded::run_phase(permits, &mut budget, cancel, pull).await {
         Ok(staged) => staged,
         Err(halt) => return halted(halt),
@@ -148,12 +205,12 @@ pub async fn rebuild_rollup(
         publish::Publish {
             staged,
             entry,
-            view_name: view.name,
-            rollup_name: rollup.name,
-            rollup_hash: rollup.hash,
+            view_name,
+            rollup_name,
+            rollup_hash,
             current_refresh_key_value,
             cache_dir,
-            database_name: rebuild_ctx.database_name,
+            database_name: rebuild_ctx.database_name.clone(),
             builder_generation: rebuild_ctx.builder_generation,
             cache,
         },

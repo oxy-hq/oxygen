@@ -183,6 +183,20 @@ impl CycleWorkspace for PreaggViews {
         OxyProjectContext::is_database_configured(&self.0, name)
     }
 
+    fn is_airhouse_database(&self, name: &str) -> bool {
+        use oxy_config::model::DatabaseType;
+        use oxy_config::workspace_source::WorkspaceConfig as _;
+        self.0
+            .workspace_manager()
+            .resolve_database(name)
+            .is_ok_and(|db| {
+                matches!(
+                    db.database_type,
+                    DatabaseType::Airhouse(_) | DatabaseType::AirhouseManaged(_)
+                )
+            })
+    }
+
     /// Load every declared view, fleet-safe: the compile boundary first (works on
     /// any node, including one with no working copy — a `serve`/`worker`-only node
     /// draining this Custom task), the workspace's FS second (works only when this

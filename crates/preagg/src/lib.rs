@@ -5,6 +5,9 @@
 //! - [`freshness`] decides whether a rollup is STALE (an `every:` cadence or a
 //!   `sql:` probe, through the in-memory cache, the manifest and the ledger).
 //! - [`rebuild`] rebuilds one stale rollup: CTAS, pull, manifest and cache.
+//!   `built_table` drops the warehouse table the build made once it is done
+//!   with it, and `leftover_tables` sweeps an Airhouse rollup schema of the
+//!   ones earlier builds left.
 //! - [`retract`] removes a rollup's artifacts (a zero-row rebuild, a wrong
 //!   builder) under the manifest's publish lock.
 //! - [`generation`] is the builder-generation lever: the sweep that retracts
@@ -39,11 +42,16 @@
 //!
 //! [`ConnectorProvider`]: agentic_connector::ConnectorProvider
 
+pub(crate) mod built_table;
 pub mod cycle;
 pub mod freshness;
 pub mod generation;
+pub(crate) mod leftover_tables;
 pub mod manifest_lock;
 pub mod rebuild;
 pub mod retract;
 pub mod warehouse;
 pub mod worker_config;
+
+#[cfg(test)]
+mod warehouse_table_tests;

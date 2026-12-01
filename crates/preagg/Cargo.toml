@@ -32,6 +32,8 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# A real DuckDB warehouse for the rebuild-drop and leftover-sweep tests.
+agentic-connector = { workspace = true, features = ["duckdb"] }
 serde_yaml = { workspace = true }
 tempfile = { workspace = true }
 # `start_paused` tests: rebuild time budgets checked on an exact clock.
