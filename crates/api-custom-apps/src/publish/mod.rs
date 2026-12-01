@@ -11,8 +11,6 @@ pub mod custom_apps_build_history;
 /// production's pointer for every writer.
 pub mod custom_apps_promote;
 pub mod custom_apps_publish;
-/// Every publish, failed ones included, and how long each of its stages took.
-pub mod custom_apps_publish_attempts;
 /// The audit row of a bundle publish, and what one says of a publish token.
 pub(crate) mod custom_apps_publish_audit;
 pub mod custom_apps_publish_form;

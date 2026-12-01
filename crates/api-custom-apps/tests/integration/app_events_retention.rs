@@ -842,7 +842,7 @@ async fn retiring_an_environment_deletes_its_outbox_mark() {
             .expect("create the sandbox");
     }
     for environment in ["dev-r1", "production"] {
-        oxy_api_custom_apps::app_events::marks::mark_published(&t.db, t.org_id, environment)
+        oxy_custom_apps::events::marks::mark_published(&t.db, t.org_id, environment)
             .await
             .expect("mark");
     }

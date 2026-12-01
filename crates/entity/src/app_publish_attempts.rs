@@ -4,7 +4,7 @@
 //! that failed part way is undone (`custom_apps_publish::orphan`) and leaves
 //! no build row. This table is the other half: every attempt, success or
 //! failure, with the stage it failed at, the error it failed with, and how long
-//! each stage took (`custom_apps_publish_attempts`). Bounded per app by a
+//! each stage took (`oxy_custom_apps::publish_attempts`). Bounded per app by a
 //! keep-newest-N per outcome, pruned after each attempt, as builds are GC'd
 //! after each publish.
 

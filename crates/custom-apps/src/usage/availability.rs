@@ -3,7 +3,7 @@
 //!
 //! ## How this differs from `/health`, which it does not replace
 //!
-//! [`custom_apps_health`](crate::custom_apps_health) answers a **deployment
+//! `custom_apps_health` (in `oxy-api-custom-apps`) answers a **deployment
 //! integrity** question from Postgres: is this app registered, published, does
 //! it have a build, does that build have an entrypoint. It is a static ladder,
 //! and a perfectly green one is entirely compatible with every request to the
@@ -19,7 +19,7 @@
 //! The per-app route `GET /customer-apps/{org}/{app}/availability` that used to
 //! serve this reading was retired once the list rows carried it
 //! (`internal-docs/legacy-removal.md` §4); the list
-//! ([`crate::admin::apps::list_availability`]) is the one reader.
+//! (`oxy-api-custom-apps`'s `admin::apps::list_availability`) is the one reader.
 //!
 //! See `internal-docs/2026-09-04-custom-app-observability-design.md` §3 Layer 2.
 
@@ -40,7 +40,7 @@ pub struct WindowReport {
 
 /// Everything the availability answer says about one app **except who the app
 /// is**: the `availability` field on the `/customer-apps` list rows
-/// ([`crate::admin::apps::list_availability`]), built by
+/// (`oxy-api-custom-apps`'s `admin::apps::list_availability`), built by
 /// [`AvailabilityReading::from_windows`].
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct AvailabilityReading {
@@ -58,8 +58,8 @@ pub struct AvailabilityReading {
     pub objective: f64,
     pub windows: Vec<WindowReport>,
     /// Recent sessions on the live build vs older builds — whether open tabs
-    /// have picked up the last publish. See `oxy_custom_apps::open_builds`.
-    pub open_builds: oxy_custom_apps::open_builds::OpenBuilds,
+    /// have picked up the last publish. See `crate::open_builds`.
+    pub open_builds: crate::open_builds::OpenBuilds,
 }
 
 impl AvailabilityReading {
@@ -68,7 +68,7 @@ impl AvailabilityReading {
     /// `no_opinion`, never `healthy`.
     pub fn from_windows(
         windows: &[AppAvailabilityWindow],
-        open_builds: oxy_custom_apps::open_builds::OpenBuilds,
+        open_builds: crate::open_builds::OpenBuilds,
     ) -> Self {
         let cfg = SloConfig::default();
         let mut reading = Self {
@@ -152,7 +152,7 @@ mod tests {
     /// burning, and `no_opinion` carries none of them.
     #[test]
     fn the_reading_keeps_its_wire_shape() {
-        use oxy_custom_apps::open_builds::OpenBuilds;
+        use crate::open_builds::OpenBuilds;
         let body = |windows: &[AppAvailabilityWindow]| {
             serde_json::to_value(AvailabilityReading::from_windows(
                 windows,

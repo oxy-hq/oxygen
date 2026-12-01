@@ -77,21 +77,21 @@ pub mod usage;
 
 pub use self::bundles::{
     asset_manifest, build_provenance, build_store, bundle_cache, bundle_validation,
-    function_schema, precompress, updates,
+    function_schema, precompress, publish_attempts, updates,
 };
 pub use self::core::{
     agent, agent_built, app_check, auth, authenticate, automation_run, build_state, cache, calls,
     catalog, custom_domains, env_resolve, environments, events, function_trigger, gate,
     github_oidc_keys, manifest, non_production, platform_access, publish_authz, reach, resolve,
-    sandbox_instance, sandbox_reach, secret_audit, secret_grants, secret_scope, source,
-    staging_pin, sync, thread_source, workspace_actions, write_record,
+    sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_grants,
+    secret_scope, source, staging_pin, sync, thread_source, workspace_actions, write_record,
 };
 pub use self::planes::storage;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{
-    call_trace, call_trace_store, open_builds, telemetry, tracking, usage_airhouse, usage_backfill,
-    usage_probe, usage_queue, usage_reads, usage_rows, usage_writes,
+    availability, call_trace, call_trace_store, open_builds, telemetry, tracking, usage_airhouse,
+    usage_backfill, usage_probe, usage_queue, usage_reads, usage_rows, usage_writes,
 };
 
 /// The auth port every `oxy-auth` entry point in this crate is handed: this

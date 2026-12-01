@@ -77,7 +77,7 @@
 //! ([`enqueue_relay`]), and a pass that claimed a full batch queues the next
 //! one itself, so a backlog drains without waiting for the sweep. Every
 //! publish also marks its (org, environment) in the platform
-//! ([`marks`](super::marks)), and a pass that claimed less than a full batch
+//! ([`marks`](oxy_custom_apps::events::marks)), and a pass that claimed less than a full batch
 //! marks it drained as of when it began claiming — unless, in its claim's own
 //! snapshot, it left rows waiting (another pass holds them), when the mark
 //! stays due and its wait (`pending_since`) follows the oldest row actually
@@ -143,12 +143,12 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::marks;
 use super::stores::is_relayed;
 use super::subscriptions::{Listener, listeners};
 use super::table_watch;
 use crate::custom_apps_functions::function_task_policy;
 use crate::custom_apps_sandboxes::activity::is_past_idle_expiry;
+use oxy_custom_apps::events::marks;
 use oxy_custom_apps::events::table::is_table_event_type;
 
 // Which store an environment's events wait in, and what a store vouches for.

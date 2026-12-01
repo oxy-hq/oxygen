@@ -3,7 +3,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::*;
-use crate::custom_apps_publish_attempts::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, clamp_limit};
+use oxy_custom_apps::publish_attempts::{DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, clamp_limit};
 
 /// An attempt row as the table stores it. `stage_ms` is JSONB: it comes back
 /// in no particular key order.

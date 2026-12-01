@@ -28,7 +28,7 @@
 //! * [`oltp_task`] — the sandbox's own schema on the org's OLTP staging
 //!   branch, seeded and migrated, queued; [`oltp_home`] its steps and
 //!   [`oltp_state`] what the row records of it;
-//! * [`retention`] — which builds a publish may prune, sandbox builds apart;
+//! * [`oxy_custom_apps::sandbox_retention`] — which builds a publish may prune, sandbox builds apart;
 //! * [`teardown`] — the second half of a delete, on the worker fleet;
 //! * [`maintenance`] — the loop that expires idle sandboxes (and those 30 days
 //!   past a fork that copied production rows) and retries teardowns that did
@@ -61,14 +61,12 @@ pub mod oltp_task;
 pub mod ops;
 mod orphan_branches;
 pub mod outbox;
-pub(crate) mod own;
 pub mod planes;
 pub(crate) mod planes_pin;
 pub(crate) mod publish;
 pub mod reset;
 mod reset_arms;
 mod reset_oltp;
-pub(crate) mod retention;
 pub mod teardown;
 mod teardown_branch;
 mod teardown_executor;

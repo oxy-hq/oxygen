@@ -2,7 +2,7 @@
 //! attempts, newest first: the newest `limit` that failed beside the newest
 //! `limit` that landed (each outcome is kept, and read, in a window of its
 //! own), each with how long its stages took and, for a failure, the stage and
-//! the error (`custom_apps_publish_attempts`).
+//! the error (`oxy_custom_apps::publish_attempts`).
 //!
 //! Beside `GET /{id}/builds` and under the same guard stack: the build ledger
 //! answers what landed, this what was tried. Every environment's attempts, as
@@ -20,7 +20,7 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::custom_apps_publish_attempts::{self as attempts, StageTiming, timings_from_json};
+use oxy_custom_apps::publish_attempts::{self as attempts, StageTiming, timings_from_json};
 
 /// `?limit=` on the listing: how many attempts of each outcome, newest first.
 /// Defaults to [`attempts::DEFAULT_LIST_LIMIT`], capped at

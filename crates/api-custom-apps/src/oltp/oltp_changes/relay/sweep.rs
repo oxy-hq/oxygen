@@ -22,8 +22,8 @@ use super::{
     PRODUCTION, REDRAIN_EVERY, REDRAIN_MARGIN, SWEEP_INTERVAL, WEEKLY_INTERVAL, enqueue_relay,
     health, marks,
 };
-use crate::app_events::marks::platform_now;
 use crate::oltp_changes::owner::CHANGES_STEP;
+use oxy_custom_apps::events::marks::platform_now;
 
 /// The `fleet_job_claims` row the 5 s sweep claims each interval.
 pub const SWEEP_JOB: &str = "oltp_changes_relay_sweep";

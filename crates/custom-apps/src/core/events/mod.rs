@@ -15,7 +15,13 @@
 //!   function's `events.publish` and `on` keys.
 
 pub mod catalog;
+/// The platform's nudge and drain marks of the event relay (domain CA2, moved
+/// down from `oxy-api-custom-apps`'s `app_events`).
+pub mod marks;
 pub mod table;
+/// What a build may declare to watch, checked at publish (domain CA2, moved
+/// down from `oxy-api-custom-apps`'s `app_events::table_watch::declare`).
+pub mod table_declare;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

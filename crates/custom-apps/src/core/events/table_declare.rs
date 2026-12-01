@@ -1,7 +1,7 @@
 //! What a build may declare to watch (app events design §7.1), checked at
 //! publish: each `on: { table }` entry of each function.
 //!
-//! The shape is [`oxy_custom_apps::events::table::TableRef::parse`]'s. Two
+//! The shape is [`crate::events::table::TableRef::parse`]'s. Two
 //! more things a manifest cannot say:
 //!
 //! * **An environment's copy is never named.** `app_x__staging.lines` is where
@@ -10,8 +10,8 @@
 //! * **Nothing the app could not read itself** ([`check_readable`]), and only a
 //!   function that declares the `airhouse` capability.
 
+use crate::events::table::{TableRef, function_table_watches};
 use airhouse::app_schema::is_environment_schema;
-use oxy_custom_apps::events::table::{TableRef, function_table_watches};
 use serde_json::Value;
 
 /// Whether the app's own `ctx.airhouse.query` could read `table`: the same

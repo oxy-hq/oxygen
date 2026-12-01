@@ -4,7 +4,7 @@
 //!
 //! | Part | What |
 //! | --- | --- |
-//! | [`declare`] | what a build may declare to watch, checked at publish |
+//! | `oxy_custom_apps::events::table_declare` | what a build may declare to watch, checked at publish |
 //! | [`cursors`] | one cursor per (workspace, environment, table): the last snapshot delivered, the table's columns, the state |
 //! | [`reader`] | `table_changes`, the snapshot catalog and the columns, read as a platform Reader |
 //! | [`track`] | one pass over an environment's cursors: read, publish, move |
@@ -38,7 +38,6 @@
 
 pub mod breaker;
 pub mod cursors;
-pub mod declare;
 pub mod loop_guard;
 pub mod migrations;
 pub mod publish;

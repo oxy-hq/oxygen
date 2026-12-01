@@ -218,7 +218,7 @@ pub(crate) async fn move_pointer(
     let txn = db.begin().await.map_err(db_err)?;
     let moved = async {
         if let Some(token) = mover.own
-            && !super::own::lock_own(&txn, app_id, environment, token).await?
+            && !oxy_custom_apps::sandbox_own::lock_own(&txn, app_id, environment, token).await?
         {
             return Err(DbErr::RecordNotFound(format!(
                 "app {app_id} has no sandbox {environment} this token created"

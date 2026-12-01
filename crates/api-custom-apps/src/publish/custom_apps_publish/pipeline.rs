@@ -13,7 +13,7 @@
 //! Each stage is clocked under its [`Stage`] name, and every publish whose
 //! caller is authorized for the app — landed or refused — leaves one attempt
 //! row with the timings and, for a refusal, the stage and the error
-//! (`custom_apps_publish_attempts`). A caller refused authorization leaves
+//! (`oxy_custom_apps::publish_attempts`). A caller refused authorization leaves
 //! none: nothing it sends is written into an app it may not publish. The app
 //! row's upsert is the first write, and is clocked as part of `store`.
 //!
@@ -46,8 +46,8 @@ use super::{
     staging_task, store,
 };
 use crate::app_events::subscriptions;
-use crate::custom_apps_publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_custom_apps::publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
 
 /// `make()`'s future, built in this frame and moved to the heap (module
 /// docs): the caller's poll frame keeps a pointer and nothing of the future.
@@ -566,3 +566,7 @@ fn warm_cache(app_id: Uuid, input: &PublishInput, inflated: &Inflated) {
         cache::seed(app_id, &input.build_id, path, bytes.clone());
     }
 }
+
+#[cfg(test)]
+#[path = "pipeline_tests.rs"]
+mod tests;

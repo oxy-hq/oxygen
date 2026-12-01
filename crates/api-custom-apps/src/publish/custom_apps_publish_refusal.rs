@@ -31,7 +31,7 @@ use axum::response::{IntoResponse, Response};
 use crate::custom_apps_agent_body::Refusal;
 use crate::custom_apps_promote::Blocker;
 use crate::custom_apps_publish::PublishError;
-use crate::custom_apps_publish_attempts::Stage;
+use oxy_custom_apps::publish_attempts::Stage;
 
 /// The response header naming the pipeline stage a publish was refused at.
 pub const STAGE_HEADER: &str = "x-oxy-publish-stage";

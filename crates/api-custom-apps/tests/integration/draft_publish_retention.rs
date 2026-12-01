@@ -1,5 +1,5 @@
 //! A draft never spends a rollback slot: the builds production served are
-//! kept in a retention window of their own (`custom_apps_sandboxes::retention`),
+//! kept in a retention window of their own (`oxy_custom_apps::sandbox_retention`),
 //! so no number of draft publishes prunes one production could roll back to —
 //! and the drafts' window and the sandboxes' are what they were.
 

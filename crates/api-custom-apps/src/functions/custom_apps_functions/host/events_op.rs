@@ -35,7 +35,7 @@
 //!
 //! **Outside a transaction** the row is written in a one-shot transaction on
 //! the writer connection, then the org's outbox is marked in the platform
-//! (`app_events::marks`) and the relay is queued. **On a `ctx.oltp.tx`
+//! (`oxy_custom_apps::events::marks`) and the relay is queued. **On a `ctx.oltp.tx`
 //! handle** it is written on the handle's own connection and the outbox
 //! marked at once (a rolled-back publish leaves a harmless mark); when that
 //! transaction commits (`tx_finish`) it is marked again — a relay pass that
@@ -422,7 +422,8 @@ impl ProjectFunctionHost {
     async fn mark_published(&self) {
         let environment = self.policy.environment().name();
         if let Err(e) =
-            crate::app_events::marks::mark_published(&self.db, self.org_id, &environment).await
+            oxy_custom_apps::events::marks::mark_published(&self.db, self.org_id, &environment)
+                .await
         {
             tracing::warn!(
                 org_id = %self.org_id,

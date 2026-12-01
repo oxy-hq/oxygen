@@ -73,7 +73,6 @@ pub mod appearance;
 pub mod beacon;
 pub mod client;
 pub mod custom_apps_activity;
-pub mod custom_apps_availability;
 pub mod custom_apps_debug;
 pub mod custom_apps_gates;
 pub mod custom_apps_shell_context;

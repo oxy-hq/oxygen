@@ -140,7 +140,7 @@ async fn track_cursor(
     }
     // What the app's own `ctx.airhouse.query` could not read is never read by
     // the platform on its behalf, whatever put the watch there.
-    if let Err(why) = super::declare::check_readable(&table) {
+    if let Err(why) = oxy_custom_apps::events::table_declare::check_readable(&table) {
         set_state(db, cursor.id, BROKEN, Some(&why))
             .await
             .map_err(db_err)?;

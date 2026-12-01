@@ -11,7 +11,8 @@
 //! schema checks share it without naming each other): gate 1's byte-level
 //! checks (`bundle_validation`), the function-schema subset
 //! (`function_schema`), and the rule for whether a build records where its
-//! code came from (`build_provenance`).
+//! code came from (`build_provenance`); and the record of every publish
+//! attempt (`publish_attempts`).
 
 pub mod asset_manifest;
 pub mod build_provenance;
@@ -20,4 +21,6 @@ pub mod bundle_cache;
 pub mod bundle_validation;
 pub mod function_schema;
 pub mod precompress;
+/// Every publish, failed ones included, and how long each of its stages took.
+pub mod publish_attempts;
 pub mod updates;

@@ -28,7 +28,7 @@ use uuid::Uuid;
 use super::Failure;
 use crate::custom_apps_agent_body::Refusal;
 use crate::custom_apps_env_resolve::may_open_environment;
-use crate::custom_apps_sandboxes::own::lock_own;
+use oxy_custom_apps::sandbox_own::lock_own;
 
 /// The sandbox agent token `user` authenticated with, if that is their
 /// credential.

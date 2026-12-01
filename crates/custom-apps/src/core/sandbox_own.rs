@@ -12,14 +12,14 @@
 //! A delete does the same on the lock it already takes (`delete`).
 
 use entity::app_environments;
-use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_shared::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
 /// Lock the sandbox's row for the rest of `txn`, and answer whether it is a
 /// live sandbox `token` created. `false` when the row is another creator's,
 /// is being torn down, or is gone.
-pub(crate) async fn lock_own<C: ConnectionTrait>(
+pub async fn lock_own<C: ConnectionTrait>(
     txn: &C,
     app_id: Uuid,
     environment: &AppEnvironment,

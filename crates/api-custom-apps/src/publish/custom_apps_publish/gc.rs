@@ -5,16 +5,18 @@ use entity::{app_builds, apps};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, ModelTrait, QueryFilter, QueryOrder};
 use uuid::Uuid;
 
-use super::{retention, store};
+use oxy_custom_apps::sandbox_retention as retention;
+
+use super::store;
 
 /// How many builds to retain per app **in each retention window**
-/// (`custom_apps_sandboxes::retention`). Older builds (not currently pointed
+/// (`oxy_custom_apps::sandbox_retention`). Older builds (not currently pointed
 /// at by either channel) are GC'd from the DB and S3 after each publish.
 const KEEP_BUILDS: usize = 10;
 
 /// Delete builds beyond retention — the newest `KEEP_BUILDS` builds production
 /// served, the newest `KEEP_BUILDS` only a sandbox ever served, and the newest
-/// `KEEP_BUILDS` of the rest (`custom_apps_sandboxes::retention`) — never touching a build a channel pointer
+/// `KEEP_BUILDS` of the rest (`oxy_custom_apps::sandbox_retention`) — never touching a build a channel pointer
 /// or an `app_environments` row references. Row before bytes; best-effort on the S3 side.
 pub(super) async fn gc_builds(db: &DatabaseConnection, app_id: Uuid, protect: &[Uuid]) {
     let Some(protect) = gc_protected(db, app_id, protect).await else {

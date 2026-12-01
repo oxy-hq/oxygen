@@ -45,7 +45,7 @@ use crate::custom_apps_publish_form::PublishForm;
 use crate::custom_apps_publish_refusal::PublishRefusal;
 use crate::custom_apps_sandboxes::{
     agent_draft as sandbox_agent_draft, agent_publish as sandbox_agent_publish,
-    publish as sandbox_publish, retention,
+    publish as sandbox_publish,
 };
 use crate::{
     custom_apps_asset_manifest as asset_manifest, custom_apps_auth,
@@ -268,7 +268,7 @@ pub struct PublishResult {
     /// How long each pipeline stage took, in order (`oxyc publish` prints
     /// them). Omitted when empty, as `warnings` is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub stages: Vec<crate::custom_apps_publish_attempts::StageTiming>,
+    pub stages: Vec<oxy_custom_apps::publish_attempts::StageTiming>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -1423,11 +1423,11 @@ fn check_events(manifest: Option<&serde_json::Value>) -> Result<(), PublishError
 }
 
 /// The tables the manifest's functions watch (`on: { table }`), checked
-/// (`app_events::table_watch::declare`): a malformed or unwatchable table
+/// (`oxy_custom_apps::events::table_declare`): a malformed or unwatchable table
 /// refuses the publish as a 422 naming the function.
 #[inline(never)] // its frame stays out of the publish future, which tests run on a small stack
 fn check_table_watches(manifest: Option<&serde_json::Value>) -> Result<(), PublishError> {
-    crate::app_events::table_watch::declare::declared_watches(manifest)
+    oxy_custom_apps::events::table_declare::declared_watches(manifest)
         .map(|_| ())
         .map_err(|message| {
             PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
@@ -1620,8 +1620,8 @@ pub async fn publish_staged(
     input: PublishInput,
     target: PublishTarget,
     options: PublishOptions,
-) -> Result<PublishResult, crate::custom_apps_publish_attempts::Failed<PublishError>> {
-    use crate::custom_apps_publish_attempts::Failed;
+) -> Result<PublishResult, oxy_custom_apps::publish_attempts::Failed<PublishError>> {
+    use oxy_custom_apps::publish_attempts::Failed;
     let agent =
         sandbox_agent_publish::AgentPublish::of(&input, &target).map_err(Failed::unstaged)?;
     let published = pipeline::store_and_point(input, target, options).await;

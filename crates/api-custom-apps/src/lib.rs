@@ -19,7 +19,7 @@
 //!   [`admin::apps::guarded`], and the CI publish tokens,
 //!   `/api/admin/app-publish-tokens`, on the admin seam ([`admin_sections`]).
 //! - [`custom_apps_activity`], [`custom_apps_shell_context`],
-//!   [`custom_apps_threads`], [`custom_apps_availability`] (the reading the
+//!   [`custom_apps_threads`], `oxy_custom_apps::availability` (the reading the
 //!   list rows carry),
 //!   [`custom_apps_debug`], [`workspace_custom_apps`], [`me_apps`]: the reads
 //!   a bundle and the launcher make.
@@ -89,15 +89,15 @@ pub use oltp::{custom_apps_migrations, oltp_changes};
 pub(crate) use publish::custom_apps_publish_audit;
 pub use publish::{
     custom_app_template, custom_apps_build_history, custom_apps_promote, custom_apps_publish,
-    custom_apps_publish_attempts, custom_apps_publish_form, custom_apps_publish_oidc,
-    custom_apps_publish_refusal, custom_apps_scaffold, custom_apps_secrets,
+    custom_apps_publish_form, custom_apps_publish_oidc, custom_apps_publish_refusal,
+    custom_apps_scaffold, custom_apps_secrets,
 };
 pub(crate) use serve::invocation_placement;
 pub use serve::{
-    app_lifecycle, appearance, beacon, client, custom_apps_activity, custom_apps_availability,
-    custom_apps_debug, custom_apps_gates, custom_apps_shell_context, custom_apps_tail,
-    custom_domains, health, home_widgets, html_cache, logs, me_apps, org_directory, sourcemap,
-    workspace_custom_apps, write_record_audit,
+    app_lifecycle, appearance, beacon, client, custom_apps_activity, custom_apps_debug,
+    custom_apps_gates, custom_apps_shell_context, custom_apps_tail, custom_domains, health,
+    home_widgets, html_cache, logs, me_apps, org_directory, sourcemap, workspace_custom_apps,
+    write_record_audit,
 };
 
 // ── the names the moved modules reach their neighbours by ─────────────────────

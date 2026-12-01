@@ -1,11 +1,11 @@
 //! Every publish that reaches the pipeline leaves one `app_publish_attempts`
-//! row (`custom_apps_publish_attempts`), landed or refused, with its stage
+//! row (`oxy_custom_apps::publish_attempts`), landed or refused, with its stage
 //! timings; a refusal names the stage it came from and keeps its error. Driven
 //! through the real `publish()` against a per-test database, and read back
 //! through the console's handler (`GET /customer-apps/{id}/publishes`).
 //!
 //! The row a failure at **each** stage writes is pinned by the unit tests in
-//! `custom_apps_publish_attempts::record`; here the refusals reachable without
+//! `oxy_custom_apps::publish_attempts::record`; here the refusals reachable without
 //! an OLTP or object-store fault are driven end to end: `admit` (a reused
 //! build id) and `inflate` (a bundle that is not a gzip).
 
@@ -16,7 +16,7 @@ use oxy_api_custom_apps::admin::apps::publishes::{PublishesQuery, list_publishes
 use oxy_api_custom_apps::custom_apps_publish::{
     PublishOptions, PublishTarget, Publisher, publish, publish_staged,
 };
-use oxy_api_custom_apps::custom_apps_publish_attempts::{KEEP_ATTEMPTS, Stage};
+use oxy_custom_apps::publish_attempts::{KEEP_ATTEMPTS, Stage};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
     QueryFilter, QueryOrder,

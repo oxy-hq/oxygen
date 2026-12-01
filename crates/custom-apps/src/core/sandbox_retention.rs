@@ -47,7 +47,7 @@ use uuid::Uuid;
 /// The builds of `app_id` published to a sandbox that no other environment
 /// has pointed at (the module docs' *sandbox-only*). One read of the app's
 /// builds and their events.
-pub(crate) async fn sandbox_only_builds<C: ConnectionTrait>(
+pub async fn sandbox_only_builds<C: ConnectionTrait>(
     db: &C,
     app_id: Uuid,
 ) -> Result<HashSet<Uuid>, DbErr> {
@@ -74,7 +74,7 @@ pub(crate) async fn sandbox_only_builds<C: ConnectionTrait>(
 /// first**: all but the newest `keep` sandbox-only builds, and all but the
 /// newest `keep` of the rest. What is returned may still be protected — a
 /// build an environment points at is never deleted, whatever its age.
-pub(crate) fn beyond_retention(
+pub fn beyond_retention(
     newest_first: &[Uuid],
     sandbox_only: &HashSet<Uuid>,
     keep: usize,
@@ -98,7 +98,7 @@ pub(crate) fn beyond_retention(
 /// The builds of `app_id` production has served: the target of a promote, a
 /// rollback, or the backfill of a pointer that predates events. One read of
 /// the app's events.
-pub(crate) async fn production_served_builds<C: ConnectionTrait>(
+pub async fn production_served_builds<C: ConnectionTrait>(
     db: &C,
     app_id: Uuid,
 ) -> Result<HashSet<Uuid>, DbErr> {
@@ -118,7 +118,7 @@ pub(crate) async fn production_served_builds<C: ConnectionTrait>(
 /// [`beyond_retention`] with the builds production served kept in a window of
 /// their own: all but the newest `keep` of those, and what `beyond_retention`
 /// answers for the rest. Newest first, as it was given.
-pub(crate) fn beyond_windows(
+pub fn beyond_windows(
     newest_first: &[Uuid],
     sandbox_only: &HashSet<Uuid>,
     production_served: &HashSet<Uuid>,
@@ -141,7 +141,7 @@ pub(crate) fn beyond_windows(
 /// **newest first**: the three windows of the module docs, read from the
 /// app's pointer events. `Err` when the events cannot be read — the caller
 /// skips the prune rather than guess which window a build is in.
-pub(crate) async fn beyond<C: ConnectionTrait>(
+pub async fn beyond<C: ConnectionTrait>(
     db: &C,
     app_id: Uuid,
     newest_first: &[Uuid],
@@ -158,7 +158,7 @@ pub(crate) async fn beyond<C: ConnectionTrait>(
 }
 
 #[cfg(test)]
-#[path = "retention_windows_tests.rs"]
+#[path = "sandbox_retention_windows_tests.rs"]
 mod windows_tests;
 
 #[cfg(test)]
