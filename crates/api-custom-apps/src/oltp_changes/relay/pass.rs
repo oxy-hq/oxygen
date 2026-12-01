@@ -98,10 +98,11 @@ enum Batch {
     Rewound,
 }
 
-/// The writer holds a pass checks again: a restore (batch step 3) and a
-/// missing target (step 2). Each is lifted once its check passes. The other
-/// writer hold, the ceiling's, waits for a resync.
-const CHECKED_AGAIN: [HoldKind; 2] = [HoldKind::Restore, HoldKind::Target];
+/// The writer holds a pass checks again: a restore (batch step 3), and a
+/// missing target or another org's claim on the target's schema (step 2).
+/// Each is lifted once its check passes. The other writer hold, the
+/// ceiling's, waits for a resync.
+const CHECKED_AGAIN: [HoldKind; 3] = [HoldKind::Restore, HoldKind::Target, HoldKind::Tenant];
 
 /// Ship `waiting`'s batches. A held writer ships nothing, unless what held
 /// it is checked again ([`CHECKED_AGAIN`]) and now passes. Nor does one with

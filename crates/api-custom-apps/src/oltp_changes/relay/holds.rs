@@ -21,6 +21,10 @@ pub enum HoldKind {
     /// A writer with no app or no Airhouse to ship to. The first pass that
     /// finds both lifts it.
     Target,
+    /// A writer whose schema another org already ships into the same
+    /// Airhouse tenant ([`super::tenant_writers`]). The first pass that finds
+    /// the claim its org's lifts it.
+    Tenant,
 }
 
 impl HoldKind {
@@ -31,6 +35,7 @@ impl HoldKind {
             HoldKind::Ceiling => "ceiling",
             HoldKind::Restore => "restore",
             HoldKind::Target => "target",
+            HoldKind::Tenant => "tenant",
         }
     }
 
@@ -39,6 +44,7 @@ impl HoldKind {
             "ceiling" => HoldKind::Ceiling,
             "restore" => HoldKind::Restore,
             "target" => HoldKind::Target,
+            "tenant" => HoldKind::Tenant,
             _ => HoldKind::Table,
         }
     }

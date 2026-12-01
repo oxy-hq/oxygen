@@ -7,6 +7,8 @@ fn a_row_keeps_the_kind_it_was_written_with() {
     assert_eq!(HoldKind::of_row("", "restore", "why"), HoldKind::Restore);
     assert_eq!(HoldKind::of_row("", "ceiling", "why"), HoldKind::Ceiling);
     assert_eq!(HoldKind::of_row("", "target", "why"), HoldKind::Target);
+    assert_eq!(HoldKind::of_row("", "tenant", "why"), HoldKind::Tenant);
+    assert_eq!(HoldKind::Tenant.as_str(), "tenant");
     assert_eq!(HoldKind::of_row("orders", "table", "why"), HoldKind::Table);
 }
 

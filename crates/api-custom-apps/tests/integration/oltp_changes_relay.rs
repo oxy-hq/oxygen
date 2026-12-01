@@ -35,6 +35,10 @@
 //!   ceiling is baselined whole.
 //! - `target`: a writer whose app's workspace has no Airhouse is held, and
 //!   once the Airhouse exists the next pass lifts the hold and ships.
+//! - `tenant`: two orgs whose workspaces share one Airhouse tenant, with one
+//!   writer: the first ships, the second is held naming the tenant and the
+//!   owner and nothing of it lands, through a resync of the owner; one writer
+//!   in two tenants ships from both.
 //! - `lease_desk`: the `customer-apps/examples/lease-desk` example's own
 //!   manifest, migration and function, end to end: every version of a lease
 //!   and each lease as it stands reach Airhouse, an excluded column never
@@ -71,6 +75,7 @@ mod lease_desk;
 mod resync;
 mod shapes;
 mod target;
+mod tenant;
 
 use duck::DuckSink;
 

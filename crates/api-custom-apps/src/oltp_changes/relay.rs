@@ -8,6 +8,7 @@
 //!   only ever gain columns.
 //! - [`marks`]: the platform's nudge and drain marks and the single-writer lease.
 //! - [`holds`]: the tables or writers the relay must stop shipping, with a reason.
+//! - [`tenant_writers`]: which org ships each writer's schema into each Airhouse tenant.
 //! - [`render`]: that plan as SQL: the schema, the change tables and their
 //!   `ALTER`s, each batch's idempotent `INSERT`, and `_progress`.
 //! - [`sink`]: the workspace Airhouse, behind a trait tests replace.
@@ -85,6 +86,10 @@
 //!    writer held for that whose app and Airhouse now exist has its hold
 //!    lifted, and ships; its baselines, which waited behind the hold, go on
 //!    in the same pass.
+//!    The writer's schema in that Airhouse's tenant is claimed for the org
+//!    ([`tenant_writers`]); a tenant another org's workspace shares, whose
+//!    claim on the writer is that org's, holds the writer for it
+//!    (`tenant`), naming the owner, until the claim is this org's.
 //! 3. **Restore check** ([`check`]), before any read or DDL, under the lease
 //!    renewed at the batch's start (a lost lease stops the pass): Airhouse's
 //!    `_progress` against the store's `oxy_changes.progress`. A restore bumps
@@ -203,6 +208,7 @@ pub mod sink;
 mod store;
 pub mod sweep;
 pub mod table;
+pub mod tenant_writers;
 
 pub use executor::{RelayExecutor, enqueue_relay};
 

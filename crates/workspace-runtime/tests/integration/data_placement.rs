@@ -650,6 +650,14 @@ const TABLES: &[(&str, Placement)] = &[
         ),
     ),
     (
+        "oltp_change_tenant_writers",
+        Control(
+            "per Airhouse tenant and writer, which org's change stream relay ships the \
+             oltp_<writer> schema there, so two orgs sharing a tenant never interleave one \
+             schema: ids, a name and a timestamp, never a row",
+        ),
+    ),
+    (
         "oltp_change_relays",
         Control(
             "per org and environment, when the change stream was nudged and last drained, the \
