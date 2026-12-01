@@ -43,7 +43,7 @@ const NEW_ACCOUNT = "__new__";
 
 const ROLE_LABELS: Record<ServiceAccountRole, string> = { member: "Member", admin: "Admin" };
 
-export interface SecretAppRef {
+interface SecretAppRef {
   name: string;
   slug: string;
 }

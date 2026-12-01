@@ -1,5 +1,3 @@
-import { decodeBase64 } from "@/libs/encoding";
-
 export enum FileType {
   PROCEDURE = "procedure",
   AUTOMATION = "automation",
@@ -85,12 +83,4 @@ export const detectFileType = (filePath: string): FileType => {
   }
 
   return FileType.DEFAULT;
-};
-
-export const decodeFilePath = (pathb64: string): string => {
-  try {
-    return decodeBase64(pathb64);
-  } catch {
-    return "";
-  }
 };

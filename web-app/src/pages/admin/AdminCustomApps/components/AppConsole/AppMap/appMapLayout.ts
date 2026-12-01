@@ -31,14 +31,14 @@ export interface Box {
   height: number;
 }
 
-export interface GroupHeading {
+interface GroupHeading {
   group: TargetGroup;
   label: string;
   x: number;
   y: number;
 }
 
-export interface EdgeLabel {
+interface EdgeLabel {
   /** The target it sits beside: one label per target, where its edges converge. */
   target: string;
   text: string;

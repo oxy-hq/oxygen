@@ -215,7 +215,7 @@ Inside the scope the shadcn tokens a component already reads (`--background`, `-
 `--border`, `--muted-foreground`, `--radius`, …) resolve to the reference's values and every
 corner goes square, and the shared shadcn pieces (`components/ui/shadcn`) follow the SDK's
 `ui` recipes. `components/ui/reference/tokens.ts` holds the class recipes (`card`, `tile`,
-`eyebrow`, `note`, `btnCompact*`, `segment*`, `sectionLink*`, `focusRing`), named after the
+`eyebrow`, `note`, `btnText`, `segment*`, `sectionLink*`, `focusRing`), named after the
 SDK's so a screen can be checked against the reference screen it copies.
 
 Colour goes through roles, never a palette literal:

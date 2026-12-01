@@ -20,7 +20,7 @@ import { CostUsageMap } from "./CostUsageMap";
 import { IdleList, RankedList } from "./RankedList";
 
 /** Rows the list shows before it folds the rest. */
-export const LIST_TOP = 11;
+const LIST_TOP = 11;
 
 /**
  * The fleet, ranked by cost to serve: one sentence that states the total, a

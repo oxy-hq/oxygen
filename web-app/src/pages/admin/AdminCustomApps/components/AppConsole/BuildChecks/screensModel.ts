@@ -32,7 +32,7 @@ export function screenName(path: string): string {
 }
 
 /** One viewport of one screen, as its line says it. */
-export interface ViewportReading {
+interface ViewportReading {
   name: string;
   /** The app said it was ready at this viewport. */
   ready: boolean;
@@ -43,7 +43,7 @@ export interface ViewportReading {
 }
 
 /** Something a screen showed, and at which viewports. */
-export interface ScreenNote<T> {
+interface ScreenNote<T> {
   viewports: string[];
   value: T;
 }

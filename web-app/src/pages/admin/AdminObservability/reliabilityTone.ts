@@ -17,7 +17,7 @@ import type { AdminTone } from "../components/adminTone";
  * dash. An org with no requests has **no opinion** about reliability, and
  * drawing it green says the opposite.
  */
-export const RELIABILITY_WARN_AT = 0.01;
+const RELIABILITY_WARN_AT = 0.01;
 export const RELIABILITY_DANGER_AT = 0.05;
 
 export function reliabilityTone(failureRate: number | null | undefined): AdminTone {

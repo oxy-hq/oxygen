@@ -13,7 +13,7 @@ import type { AppFunctionSummary, FunctionInvocation } from "@/types/apps";
 
 /** The timezone a schedule row gets when the manifest names none
  *  (`custom_apps_env_schedules::reconcile`). */
-export const DEFAULT_TIMEZONE = "UTC";
+const DEFAULT_TIMEZONE = "UTC";
 
 export interface ScheduledFunction {
   name: string;
@@ -48,7 +48,7 @@ export function scheduledFunctions(fns: readonly AppFunctionSummary[]): Schedule
 
 /** How long after the soonest next run the functions are read again: long enough
  *  for the server's clock, which computes the next one, to be past it too. */
-export const NEXT_RUN_GRACE_MS = 5_000;
+const NEXT_RUN_GRACE_MS = 5_000;
 /** Never re-read sooner than this, so a browser clock ahead of the server's cannot
  *  spin the panel; never wait longer than this, which also keeps the wait inside
  *  `setTimeout`'s range for a monthly cron. */

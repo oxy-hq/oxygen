@@ -18,8 +18,3 @@ export const OBJECT_FILE_TYPES = [
   FileType.TOPIC,
   FileType.TEST
 ];
-
-export enum FilesSubViewMode {
-  OBJECTS = "objects",
-  FILES = "files"
-}

@@ -12,7 +12,7 @@
 export type OxygenActionStatus = "pending" | "approved" | "approved_unused";
 
 /** One pipeline an upload names, with its own status. */
-export interface OxygenTarget {
+interface OxygenTarget {
   name: string;
   status: OxygenActionStatus;
   approved_at: string | null;
@@ -35,7 +35,7 @@ export interface OxygenAction {
 }
 
 /** Who put the live build there: who the approver is trusting. */
-export interface OxygenLiveBuild {
+interface OxygenLiveBuild {
   build_id: string;
   published_at: string;
   published_by: string | null;

@@ -11,7 +11,7 @@ import { cn } from "@/libs/shadcn/utils";
  * 90 is here because a monthly cycle needs more than one month to show itself;
  * 7 because an incident this week is not visible under a 30-day average.
  */
-export const WINDOWS = [7, 30, 90] as const;
+const WINDOWS = [7, 30, 90] as const;
 export type WindowDays = (typeof WINDOWS)[number];
 
 export const DEFAULT_WINDOW: WindowDays = 30;

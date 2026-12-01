@@ -51,7 +51,7 @@ export interface AppEventTypes {
   types: AppEventType[];
 }
 
-export interface AppEventAttempt {
+interface AppEventAttempt {
   attempt: number;
   /** `running` while open, else its outcome. */
   status: string;
@@ -90,7 +90,7 @@ export interface AppEventDead {
   truncated: boolean;
 }
 
-export interface AppEventFeedItem {
+interface AppEventFeedItem {
   kind: "published" | "delivery";
   at: string;
   eventId: string;

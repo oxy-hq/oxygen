@@ -39,7 +39,7 @@ function attentionTone(hasUnhealthy: boolean): { tag: string; dot: string } {
  * `ADMIN_NAV_GROUPS` heading, only the entries this person's standing reaches, and on
  * Workspace health how many workspaces want a person.
  */
-export function useAdminRail(): { groups: RailItem[][]; groupTitles: string[] } {
+function useAdminRail(): { groups: RailItem[][]; groupTitles: string[] } {
   const location = useLocation();
   const navigate = useNavigate();
   // The directory's active entity type, so the tenant nav shortcuts light up in

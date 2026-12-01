@@ -3,7 +3,7 @@ import { AppEventsService } from "@/services/api/appEvents";
 import queryKeys from "../queryKey";
 
 /** How often the Events page re-reads: the queue moves, so the numbers should too. */
-export const EVENTS_REFRESH_MS = 30_000;
+const EVENTS_REFRESH_MS = 30_000;
 
 /**
  * Every event type of the app's org, each listener's queue health read live from its

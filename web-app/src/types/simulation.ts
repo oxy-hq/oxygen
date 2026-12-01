@@ -69,10 +69,6 @@ interface BaselineSpecInput {
   budget_jitter_sd: number;
 }
 
-/** Mirrors `DEFAULT_BUDGET_JITTER_SD` in `crates/simulation/src/spec.rs` —
- *  enough movement to identify a slope on an otherwise well-behaved world. */
-export const DEFAULT_BUDGET_JITTER_SD = 0.12;
-
 interface CalibrateSpecInput {
   /** Reference spend, as a share of baseline daily sales. */
   anchor_spend_share: number;
@@ -82,7 +78,7 @@ interface CalibrateSpecInput {
   optimum_at: number;
 }
 
-export interface MechanismSpecInput {
+interface MechanismSpecInput {
   /** Bare column name — becomes the generated CSV column and the matching
    *  measure. Must match `^[A-Za-z_][A-Za-z0-9_]*$` (mirrors
    *  `is_bare_identifier` in `crates/simulation/src/spec.rs`: the value is
@@ -104,7 +100,7 @@ export interface MechanismSpecInput {
   calibrate: CalibrateSpecInput;
 }
 
-export interface LeverSpecInput {
+interface LeverSpecInput {
   /** Floor on spend, as a multiple of the anchor. Must be > 0 (a zero floor is
    *  absorbing under a multiplicative step) and below `max_multiple`. */
   min_multiple: number;
@@ -115,23 +111,6 @@ export interface LeverSpecInput {
   /** Log-space spread of the `machine+explore` jitter across entities. */
   explore_jitter_sd: number;
 }
-
-/** Mirrors `LeverSpec::default()` in `crates/simulation/src/spec.rs`. */
-export const DEFAULT_LEVER: LeverSpecInput = {
-  min_multiple: 0.1,
-  max_multiple: 5.0,
-  max_move_per_period: 0.25,
-  explore_jitter_sd: 0.15
-};
-
-/** Reserved by every generated world's view/CSV (`world_dir::view_yml`) —
- *  `driver`/`target` may not collide with these. */
-export const RESERVED_COLUMN_NAMES = ["entity_id", "date", "prime_cost"] as const;
-
-/** Mirrors `MIN_FIT_OBSERVATIONS` in the airlayer fitter — used to compute a
- *  live "N paired observations" hint. The backend `validate` call is still the
- *  authority; this only lets the form warn before that round trip. */
-export const MIN_FIT_OBSERVATIONS = 30;
 
 export interface ValidateResponse {
   ok: boolean;

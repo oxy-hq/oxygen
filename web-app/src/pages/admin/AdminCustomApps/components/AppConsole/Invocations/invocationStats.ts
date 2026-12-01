@@ -47,7 +47,7 @@ export function percentile(values: readonly number[], p: number): number | null 
   return sorted[Math.max(0, rank - 1)];
 }
 
-export interface LatencyBucket {
+interface LatencyBucket {
   /** Inclusive lower edge, ms. */
   from: number;
   /** Exclusive upper edge, ms (inclusive for the last bucket). */

@@ -171,8 +171,8 @@ export function describeKeySource(issuer: OidcIssuer): string {
 // ── Claim conditions ────────────────────────────────────────────────────────
 
 /** Claims no condition may name, as the server refuses them. */
-export const NOT_CONDITIONS = ["iss", "exp", "iat", "nbf", "jti"];
-export const MAX_CONDITIONS = 16;
+const NOT_CONDITIONS = ["iss", "exp", "iat", "nbf", "jti"];
+const MAX_CONDITIONS = 16;
 
 /** An exact value, or a prefix ending in one `*`. */
 export function conditionValueError(raw: string): string | null {
@@ -187,7 +187,7 @@ export function conditionValueError(raw: string): string | null {
   return null;
 }
 
-export function claimError(raw: string): string | null {
+function claimError(raw: string): string | null {
   const claim = raw.trim();
   if (!claim) return "Name a top-level claim of the token.";
   if (claim.length > 128 || /\s/.test(claim)) return "A claim name, with no spaces.";

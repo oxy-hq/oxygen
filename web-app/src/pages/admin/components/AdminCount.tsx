@@ -12,7 +12,7 @@ import { cn } from "@/libs/shadcn/utils";
  * `null` is not zero: it is "not measured", the third outcome this console keeps
  * apart from both. It renders as a muted dash, and the caller says why somewhere once.
  */
-export const isQuiet = (value: number | null | undefined): boolean =>
+const isQuiet = (value: number | null | undefined): boolean =>
   value === null || value === undefined || value === 0;
 
 export const AdminCount = ({

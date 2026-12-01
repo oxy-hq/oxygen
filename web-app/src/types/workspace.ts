@@ -2,7 +2,7 @@ import type { WorkspaceRole } from "@/types/organization";
 
 type GitMode = "none" | "local" | "connected";
 
-export interface GitCapabilities {
+interface GitCapabilities {
   can_commit: boolean;
   can_browse_history: boolean;
   can_reset_to_commit: boolean;
@@ -68,7 +68,7 @@ export interface Workspace {
 
 type BranchOrigin = "local_only" | "remote_only" | "both";
 
-export interface WorkspaceBranch {
+interface WorkspaceBranch {
   name: string;
   revision: string;
   id: string;
@@ -79,10 +79,6 @@ export interface WorkspaceBranch {
    *  `remote_only` requires the server to create a local tracking branch
    *  before the worktree can be created. */
   origin: BranchOrigin;
-}
-
-export interface WorkspaceBranchesResponse {
-  branches: WorkspaceBranch[];
 }
 
 /**

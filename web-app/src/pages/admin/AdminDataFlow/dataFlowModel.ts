@@ -16,7 +16,7 @@ import type {
 } from "@/types/dataFlow";
 
 /** Left to right: where data enters, what moves it, where it rests, who uses it. */
-export const COLUMN: Record<DataFlowNodeType, number> = {
+const COLUMN: Record<DataFlowNodeType, number> = {
   source: 0,
   pipeline: 1,
   store: 2,
@@ -44,7 +44,7 @@ export type FlowLink = {
   backward: boolean;
 };
 
-export const edgeId = (edge: Pick<DataFlowEdge, "from" | "to" | "kind">) =>
+const edgeId = (edge: Pick<DataFlowEdge, "from" | "to" | "kind">) =>
   `${edge.kind}:${edge.from}->${edge.to}`;
 
 /**
@@ -388,10 +388,6 @@ export function countFlow(flow: Pick<DataFlow, "nodes" | "edges">) {
     edges: flow.edges.length
   };
 }
-
-/** `app:<id>` → the app's id, for the console link. */
-export const appIdOf = (node: DataFlowNode) =>
-  node.type === "app" ? node.id.slice("app:".length) : undefined;
 
 /**
  * A placement that cannot fail: each node in its column, stacked in the order the

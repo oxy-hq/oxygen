@@ -1,7 +1,7 @@
 import { apiClient } from "./axios";
 
 /** What a compiled file is (`oxy::config::RevisionFileKind`). */
-export type RevisionFileKind =
+type RevisionFileKind =
   | "config"
   | "agent"
   | "view"

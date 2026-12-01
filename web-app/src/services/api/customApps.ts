@@ -721,7 +721,7 @@ export interface AppEnvironment {
 }
 
 /** A sandbox's own OLTP database branch, cut from production. */
-export interface EnvironmentOltpBranch {
+interface EnvironmentOltpBranch {
   /** `branch` (production's rows as of `fork_at`) | `empty` (structure only). */
   mode: string;
   /** `cutting` | `migrating` | `ready` | `resetting` | `failed`; only `ready` serves. */

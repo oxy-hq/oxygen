@@ -16,7 +16,7 @@ import { apiClient } from "./axios";
  */
 
 /** Window totals. Tokens are always real; dollars cover only priced models. */
-export interface CostTotals {
+interface CostTotals {
   cost_usd: number;
   input_tokens: number;
   output_tokens: number;
@@ -49,7 +49,7 @@ export interface CostBucket {
   share: number | null;
 }
 
-export interface CostDerived {
+interface CostDerived {
   monthly_run_rate_usd: number | null;
   cost_per_run_usd: number | null;
   cache_hit_share: number | null;
@@ -57,7 +57,7 @@ export interface CostDerived {
 }
 
 /** The org a per-org response is about — enough to name it and build links. */
-export interface OrgIdentity {
+interface OrgIdentity {
   org_id: string;
   name: string;
   slug: string;
@@ -79,7 +79,7 @@ export interface OrgCost {
   by_attendance: CostBucket[];
 }
 
-export interface AppTotals {
+interface AppTotals {
   requests: number;
   failed: number;
   sessions: number;
@@ -98,14 +98,14 @@ export interface AppTotals {
 }
 
 /** One failure class and cause. `share` is of ALL traffic, not of all failures. */
-export interface AppFailure {
+interface AppFailure {
   outcome: string;
   error_kind: string;
   requests: number;
   share: number | null;
 }
 
-export interface AppDay {
+interface AppDay {
   day: string;
   requests: number;
   failed: number;
@@ -115,7 +115,7 @@ export interface AppDay {
   failure_rate: number | null;
 }
 
-export interface AppRow {
+interface AppRow {
   app_id: string;
   name: string;
   /** Empty when the app is no longer in the catalog but its events survive. */
@@ -130,7 +130,7 @@ export interface AppRow {
   failure_rate: number | null;
 }
 
-export interface AppRoute {
+interface AppRoute {
   app_id: string;
   app_name: string;
   route: string;
@@ -173,7 +173,7 @@ export interface Meter {
 }
 
 /** What every figure on the Resources panel assumes. */
-export interface ResourceBasis {
+interface ResourceBasis {
   /** The isolate ceiling GB·s are computed at. `null` when disabled. */
   provisioned_memory_mb: number | null;
   fleet_cost_usd_month: number | null;
@@ -264,7 +264,7 @@ export interface Fleet {
 }
 
 /** Why a fleet response carries no comparison with the window before. */
-export type PriorMissing = "retention" | "read_failed" | "incomparable";
+type PriorMissing = "retention" | "read_failed" | "incomparable";
 
 export const AdminObservabilityService = {
   async fleet(days: number): Promise<Fleet> {

@@ -211,7 +211,7 @@ export class SemanticService {
 }
 
 /** One view or topic of the served revision: its name and workspace-relative path. */
-export interface SemanticObject {
+interface SemanticObject {
   name: string;
   path: string;
 }

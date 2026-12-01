@@ -26,11 +26,6 @@ import { cn } from "@/libs/shadcn/utils";
 const ActionsSlotContext = createContext<{ slot: HTMLElement | null } | undefined>(undefined);
 const HeadingIdContext = createContext<string | undefined>(undefined);
 
-/** The id of the heading the content region is labelled by, for `aria-labelledby`. */
-export function useSectionHeadingId(): string | undefined {
-  return useContext(HeadingIdContext);
-}
-
 export interface SectionChromeProps {
   title: string;
   description?: string;

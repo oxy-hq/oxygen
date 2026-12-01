@@ -38,7 +38,7 @@ export type ViewOptions = {
 };
 
 /** A group's members, and how many of them carry a flag, at the worst tone among them. */
-export type GroupInfo = {
+type GroupInfo = {
   members: string[];
   flagged: number;
   tone: NodeFlag["tone"] | null;

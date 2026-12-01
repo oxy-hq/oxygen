@@ -88,7 +88,7 @@ export const WorkspaceService = {
   }
 };
 
-export type WorkspaceStatus = "ready" | "cloning" | "failed" | "not_oxy_project";
+type WorkspaceStatus = "ready" | "cloning" | "failed" | "not_oxy_project";
 
 export interface WorkspaceSummary {
   id: string;

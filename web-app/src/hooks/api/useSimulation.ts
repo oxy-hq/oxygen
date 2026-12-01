@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import queryKeys from "@/hooks/api/queryKey";
 import useCurrentProjectBranch from "@/hooks/useCurrentProjectBranch";
 import { SimulationService } from "@/services/api/simulation";
-import type { Policy, SimulationSpecInput } from "@/types/simulation";
+import type { Policy } from "@/types/simulation";
 
 /** The grid of declared worlds. Stable for a revision, so cache it hard. */
 export function useSimulations() {
@@ -54,19 +54,6 @@ export function useSimulationRun(runId: string | undefined) {
       const status = query.state.data?.run.status;
       return status === "running" || status === "queued" ? 2000 : false;
     }
-  });
-}
-
-/**
- * Checks a candidate world without writing anything — the form's "is this
- * coherent" gate, called right before the create/edit form persists.
- */
-export function useValidateSimulationSpec() {
-  const { project } = useCurrentProjectBranch();
-  const projectId = project?.id ?? "";
-
-  return useMutation({
-    mutationFn: (spec: SimulationSpecInput) => SimulationService.validateSpec(projectId, spec)
   });
 }
 

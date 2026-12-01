@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
  */
 
 /** The canvas the icon is read on, square. */
-export const GLYPH_PX = 96;
+const GLYPH_PX = 96;
 
 /** Where the ground is sampled: the edges' midpoints and the corners' diagonals,
  *  inset far enough to clear a rounded tile's corners and a frame's stroke. */

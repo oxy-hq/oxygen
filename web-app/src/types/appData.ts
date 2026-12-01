@@ -5,7 +5,7 @@
  */
 
 /** How a column's values render. */
-export type AppDataColumnKind = "text" | "json" | "bytes" | "other";
+type AppDataColumnKind = "text" | "json" | "bytes" | "other";
 
 export interface AppDataColumn {
   name: string;
@@ -33,7 +33,7 @@ export type AppDataStore =
   | { state: "absent"; code: string; reason: string };
 
 /** The caps every read is made under. */
-export interface AppDataCaps {
+interface AppDataCaps {
   max_rows: number;
   text_chars: number;
   bytes_shown: number;
@@ -58,7 +58,7 @@ export type AppDataCell =
   | { json: unknown }
   | { hex: string; size: number; truncated: boolean };
 
-export type AppDataDir = "asc" | "desc";
+type AppDataDir = "asc" | "desc";
 
 export interface AppDataOrderTerm {
   column: string;

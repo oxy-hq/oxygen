@@ -83,7 +83,7 @@ export interface Topic {
 }
 
 /** One compiled artifact: its name, workspace-relative path and parsed YAML. */
-export interface ContextGraphArtifact {
+interface ContextGraphArtifact {
   name: string;
   path: string;
   definition: Record<string, unknown>;

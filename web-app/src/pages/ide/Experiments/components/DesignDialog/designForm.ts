@@ -31,7 +31,7 @@ export interface FilterRow {
   values: string[];
 }
 /** The side of an anomaly guardrail's band that trips it; "" = the server's default (the side that hurts). */
-export type GuardDirection = "" | "increase" | "decrease" | "both";
+type GuardDirection = "" | "increase" | "decrease" | "both";
 export interface GuardrailRow {
   kind: GuardrailKind;
   measure: string;

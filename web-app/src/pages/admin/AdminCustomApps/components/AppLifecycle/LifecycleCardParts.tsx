@@ -90,7 +90,7 @@ export const RollbackMenu = ({
 );
 
 /** Production's smoke in one chip, linking to its evidence when the surface has it. */
-export const SmokePill = ({ line, to }: { line: SmokeLine; to?: string }) => {
+const SmokePill = ({ line, to }: { line: SmokeLine; to?: string }) => {
   const pill = <AdminStatusPill tone={line.tone} label={line.label} />;
   return to ? (
     <Link

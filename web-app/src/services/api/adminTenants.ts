@@ -255,7 +255,7 @@ interface AdminUserWorkspaceMembership {
 }
 
 /** Values the `role` filter accepts: a specific platform role, or any staff standing. */
-export type UserRoleFilter = PlatformRoleId | "staff";
+type UserRoleFilter = PlatformRoleId | "staff";
 
 export interface ListUsersQuery {
   search?: string;

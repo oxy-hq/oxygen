@@ -10,7 +10,7 @@
  * kinds, and the console renders one it does not know by its label and findings.
  */
 
-export type BuildCheckKind =
+type BuildCheckKind =
   | "validation"
   | "functions"
   | "loads"
@@ -21,9 +21,9 @@ export type BuildCheckKind =
   | "design_audit";
 /** Where an attempt ran. Absent on a request, the server reads staging. */
 export type BuildChecksEnvironment = "staging" | "production";
-export type BuildCheckStatus = "queued" | "running" | "passed" | "failed" | "error" | "skipped";
+type BuildCheckStatus = "queued" | "running" | "passed" | "failed" | "error" | "skipped";
 /** The roll-up over the non-advisory rows. `none`: the build was never checked. */
-export type BuildChecksState = "none" | "running" | "passed" | "failed";
+type BuildChecksState = "none" | "running" | "passed" | "failed";
 
 export interface BuildCheckFinding {
   severity: "error" | "warning" | "info" | string;
@@ -83,13 +83,6 @@ export interface BuildCheckViewport {
   refused_off_origin?: unknown[];
 }
 
-/** One screen of `smoke` / `production_smoke`: an app-relative path (`""` is the
- *  root), opened at each viewport. */
-export interface BuildCheckScreen {
-  path: string;
-  viewports: BuildCheckViewport[];
-}
-
 /** One screen at one viewport of `changes`: the two pictures (file names under
  *  `GET …/checks/files/{name}`), the diff when they differ, and the share of pixels
  *  that does. */
@@ -147,7 +140,7 @@ export interface BuildCheckDetail {
    *  Read through `screensModel.unlistedScreens`. */
   screens_unlisted?: unknown;
   screens_unlisted_total?: number;
-  /** `smoke` / `production_smoke`: `BuildCheckScreen[]`. `changes`:
+  /** `smoke` / `production_smoke`: `{path, viewports}[]`. `changes`:
    *  `BuildCheckChangedScreen[]`. Two shapes under one name, so it is read through
    *  `screensModel`, never directly. */
   screens?: unknown;
@@ -186,7 +179,7 @@ export interface BuildCheck {
   duration_ms: number | null;
 }
 
-export interface BuildChecksCounts {
+interface BuildChecksCounts {
   total: number;
   queued: number;
   running: number;
@@ -206,7 +199,7 @@ export interface BuildChecksRunner {
 
 /** Why an attempt got no answer in time: no runner claimed it, or the one that did
  *  stopped before it finished. */
-export type BuildChecksStalled = "no_runner" | "runner_stopped";
+type BuildChecksStalled = "no_runner" | "runner_stopped";
 
 export interface BuildChecks {
   app_id: string;

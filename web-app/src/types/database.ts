@@ -126,7 +126,7 @@ interface SnowflakeConfig {
 /** `type: airhouse_managed` — the workspace's own Airhouse tenant; nothing to configure. */
 type AirhouseManagedConfig = Record<string, never>;
 
-export type DatabaseConfigType =
+type DatabaseConfigType =
   | "postgres"
   | "redshift"
   | "mysql"
@@ -146,7 +146,7 @@ type DatabaseConfigValue =
   | SnowflakeConfig
   | AirhouseManagedConfig;
 
-export interface WarehouseConfig {
+interface WarehouseConfig {
   type: DatabaseConfigType;
   name?: string;
   config: DatabaseConfigValue;

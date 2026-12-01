@@ -1,27 +1,3 @@
-export enum EvalEventState {
-  Started = "Started",
-  Progress = "Progress",
-  Finished = "Finished"
-}
-
-export interface TestStreamMessage {
-  error: string | null;
-  event: EvalEvent | null;
-}
-
-type EvalEvent =
-  | { type: EvalEventState.Started }
-  | {
-      type: EvalEventState.Progress;
-      id: string;
-      progress: number;
-      total: number;
-    }
-  | {
-      type: EvalEventState.Finished;
-      metric: Metric;
-    };
-
 export interface Record {
   cot: string;
   choice: string;
@@ -40,13 +16,6 @@ export interface RecallRecord {
   pass: boolean;
   retrieved_contexts: string[];
   reference_contexts: string[];
-}
-
-export interface RunStats {
-  /** Total runs attempted, including those that errored out */
-  total_attempted: number;
-  /** Runs that produced output (didn't crash) */
-  answered: number;
 }
 
 export interface TestResult {
@@ -78,10 +47,4 @@ type CorrectnessMetric = {
   records: Record[];
 };
 
-export type MetricValue = SimilarityMetric | RecallMetric | CorrectnessMetric;
-
-type Metric = {
-  errors: string[];
-  metrics: MetricValue[];
-  stats: RunStats;
-};
+type MetricValue = SimilarityMetric | RecallMetric | CorrectnessMetric;

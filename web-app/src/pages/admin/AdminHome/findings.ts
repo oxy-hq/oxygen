@@ -307,7 +307,7 @@ export function findStaleOrgs(orgs: AdminOrgMeta[], days = 90, now = Date.now())
 }
 
 /** Active users who belong to no org — signed up, and landed nowhere. */
-export function findOrglessUsers(users: AdminUserRow[]): AdminUserRow[] {
+function findOrglessUsers(users: AdminUserRow[]): AdminUserRow[] {
   return users.filter((u) => u.org_count === 0 && u.status === "active");
 }
 

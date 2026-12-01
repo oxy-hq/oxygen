@@ -20,7 +20,7 @@ interface UsageTotals {
   priced_run_count: number;
 }
 
-export interface DayCost {
+interface DayCost {
   day: string;
   cost_usd: number;
   input_tokens: number;

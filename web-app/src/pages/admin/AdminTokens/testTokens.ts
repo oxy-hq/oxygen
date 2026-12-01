@@ -4,9 +4,9 @@ import type { Grant, Token, TokenOwner } from "@/types/apiToken";
 
 const HOUR = 60 * 60 * 1000;
 export const inHours = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
-export const inDays = (days: number) => inHours(days * 24 + 12);
+const inDays = (days: number) => inHours(days * 24 + 12);
 
-export const workspaceGrant = (org: string, workspace: string | null): Grant => ({
+const workspaceGrant = (org: string, workspace: string | null): Grant => ({
   id: `g-${org}-${workspace ?? "all"}`,
   kind: "workspace",
   org_id: `o-${org}`,
@@ -19,9 +19,8 @@ export const workspaceGrant = (org: string, workspace: string | null): Grant => 
   revoked_at: null
 });
 
-export const ADA: TokenOwner = { type: "user", id: "u-ada", label: "ada@oxy.tech" };
-export const LIN: TokenOwner = { type: "user", id: "u-lin", label: "lin@oxy.tech" };
-export const JO: TokenOwner = { type: "user", id: "u-jo", label: "jo@harbor.example" };
+const ADA: TokenOwner = { type: "user", id: "u-ada", label: "ada@oxy.tech" };
+const JO: TokenOwner = { type: "user", id: "u-jo", label: "jo@harbor.example" };
 
 /** What `oxyc login` makes for a staff member: all-access, staff standing, 90 days. */
 export const token = (over: Partial<Token> = {}): Token => ({

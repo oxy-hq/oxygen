@@ -69,7 +69,7 @@ function navItem(entry: NavEntry, navigate: NavigateFunction): RailItem {
  * moving between HQ and apps reads as one product. Never hosted inside HQ:
  * apps-first-shell.md § 4.1.
  */
-export function appRailItems(apps: readonly CustomAppSummary[]): RailItem[] {
+function appRailItems(apps: readonly CustomAppSummary[]): RailItem[] {
   return [...apps]
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
     .map((app) => ({

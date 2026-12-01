@@ -64,18 +64,8 @@ export const segmentOff =
 // ─── Buttons ────────────────────────────────────────────────────────────
 const btn =
   "inline-flex shrink-0 items-center justify-center border border-transparent font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
-/** The compact control: 32px, 14px text. Add a fill below. */
-export const btnCompact = `${btn} min-h-8 gap-1.5 px-3 ${textMd} ${focusRing}`;
-/** The action a surface exists to offer, one per surface, in the brand fill. */
-export const btnCompactPrimary = "bg-brand text-inverse-foreground enabled:hover:bg-brand-hover";
-/** Everything else beside it: the button surface on a hairline. */
-export const btnCompactSecondary =
-  "border-border-subtle bg-btn-surface text-foreground enabled:hover:bg-btn-surface-hover";
 /** A text action: no fill, no border, no side padding; dim ink going to full. */
 export const btnText = `${btn} min-h-8 w-fit justify-start gap-1.5 border-0 px-0 ${textMd} text-dim-foreground enabled:hover:text-foreground ${focusRing}`;
-
-/** The compact select: a native select on the field surface, 32px. */
-export const select = `select-chevron h-8 border border-field-border bg-field pr-8 pl-3 ${textMd} text-foreground ${focusRing}`;
 
 // ─── Rows ───────────────────────────────────────────────────────────────
 /** A row in a navigation column: selected is a neutral fill and full ink, no border. */

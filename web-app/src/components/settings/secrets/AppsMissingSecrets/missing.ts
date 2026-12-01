@@ -2,7 +2,7 @@ import type { Secret } from "@/types/secret";
 import type { SharedSecretsResponse } from "@/types/sharedSecrets";
 
 /** One key an app lacks, and the workspace secret of that name if there is one. */
-export interface MissingKeyRow {
+interface MissingKeyRow {
   key: string;
   required: boolean;
   description?: string;

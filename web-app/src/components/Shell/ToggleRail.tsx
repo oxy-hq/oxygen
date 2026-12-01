@@ -31,7 +31,7 @@ import { isPlainClick, type RailItem, RailMark } from "./RailItem";
 /** Where this browser remembers the rail open: the SDK rail's key and format
  *  (`"true"` / `"false"`, `@oxy-hq/sdk/shell` `RAIL_EXPANDED_KEY`), so an app
  *  served from this origin opens its rail as it was left here, and back. */
-export const RAIL_EXPANDED_KEY = "oxy.shell-rail.expanded";
+const RAIL_EXPANDED_KEY = "oxy.shell-rail.expanded";
 
 function readOpen(): boolean {
   try {

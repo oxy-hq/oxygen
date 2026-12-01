@@ -161,7 +161,7 @@ export interface UserTokenListResponse {
   tokens: Token[];
 }
 
-export interface TokenOptionWorkspace {
+interface TokenOptionWorkspace {
   workspace_id: string;
   name: string;
   /** The caller's own role there: a grant can't lift the token above it. */
@@ -225,7 +225,7 @@ export interface TokenOptions {
 }
 
 /** One row of `GET /{workspaceId}/api-tokens`: a token that can reach this workspace. */
-export type WorkspaceTokenRow = Pick<
+type WorkspaceTokenRow = Pick<
   Token,
   | "id"
   | "name"

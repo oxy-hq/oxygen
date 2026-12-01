@@ -14,7 +14,7 @@ export interface RecentTraces {
   functions: FunctionTraces[];
 }
 
-export interface FunctionTraces {
+interface FunctionTraces {
   function: string;
   /** Newest first. */
   traces: TraceDigest[];

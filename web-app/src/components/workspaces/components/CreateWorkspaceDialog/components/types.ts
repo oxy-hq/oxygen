@@ -51,7 +51,7 @@ interface GithubSetupMissingVar {
 }
 
 /** A warehouse declared in config.yml with missing credential secrets. */
-export interface GithubSetupWarehouse {
+interface GithubSetupWarehouse {
   name: string;
   dialect: string;
   missing_vars: GithubSetupMissingVar[];
@@ -61,20 +61,20 @@ export interface GithubSetupWarehouse {
  * Result of inspecting the imported repo's `config.yml` for secrets that
  * still need to be provided before the user can query the workspace.
  */
-export interface GithubSetup {
+interface GithubSetup {
   missing_llm_key_vars: GithubSetupKeyVar[];
   warehouses: GithubSetupWarehouse[];
 }
 
-export type LlmProvider = "anthropic" | "openai";
-export type WarehouseType = "bigquery" | "snowflake" | "clickhouse" | "duckdb";
+type LlmProvider = "anthropic" | "openai";
+type WarehouseType = "bigquery" | "snowflake" | "clickhouse" | "duckdb";
 
-export type ConnectionStatus = "idle" | "testing" | "success" | "failed";
+type ConnectionStatus = "idle" | "testing" | "success" | "failed";
 
-export type BuildPhase = "semantic_layer" | "config" | "agent";
-export type PhaseStatus = "running" | "done" | "failed";
+type BuildPhase = "semantic_layer" | "config" | "agent";
+type PhaseStatus = "running" | "done" | "failed";
 
-export interface SchemaInfo {
+interface SchemaInfo {
   schema: string;
   /**
    * Tables discovered so far. Empty until the user expands the schema in the
@@ -208,153 +208,4 @@ export interface OnboardingState {
   createdFiles?: string[];
   /** Sample questions extracted from the app builder output (persisted for reload). */
   sampleQuestions?: string[];
-}
-
-// ── Message Model ───────────────────────────────────────────────────────────
-
-export type OnboardingInputBlock =
-  | { type: "selection_cards"; options: SelectionOption[]; collapseAfter?: number }
-  | {
-      type: "secure_input";
-      label: string;
-      placeholder: string;
-      buttonLabel?: string;
-      /** Disables the input + submit while a validation call is in flight. */
-      busy?: boolean;
-      /** Inline error surfaced under the input (e.g. invalid API key). */
-      errorMessage?: string;
-    }
-  | {
-      type: "credential_form";
-      fields: CredentialField[];
-      buttonLabel?: string;
-      initialValues?: Record<string, string>;
-      /**
-       * Pre-populated uploaded paths per `file_upload` field key. Used when the
-       * user navigates back to a credentials step after a previous upload so
-       * the form remembers what was already sent and the CTA is not blocked by
-       * an empty file list. The backend rejects re-uploading the same name, so
-       * these surface as a confirmed list rather than re-prompting for picks.
-       */
-      initialUploadedFiles?: Record<string, string[]>;
-      /** Disables the form while a submission is in flight. */
-      busy?: boolean;
-      /** Inline error surfaced under the form (e.g. failed connection test). */
-      errorMessage?: string;
-    }
-  | { type: "table_selector" }
-  | { type: "confirm_button"; label: string }
-  | { type: "none" }; // No input needed (e.g., working/status messages)
-
-export interface SelectionOption {
-  id: string;
-  label: string;
-  description: string;
-  icon?: string;
-}
-
-export interface CredentialField {
-  key: string;
-  label: string;
-  placeholder: string;
-  type: "text" | "password" | "number" | "textarea" | "file_upload";
-  required?: boolean;
-  defaultValue?: string;
-  /** For `file_upload`: comma-separated accept list (e.g. ".csv,.parquet"). */
-  accept?: string;
-  /** For `file_upload`: whether multiple files may be selected. */
-  multiple?: boolean;
-  /** For `file_upload`: secondary descriptive text shown under the field. */
-  helperText?: string;
-  /** For `textarea`: number of visible rows. Defaults to 4. */
-  rows?: number;
-  /**
-   * Optional client-side validation. `"json"` parses the value as JSON and
-   * surfaces an inline error when malformed; an empty value defers to
-   * `required`. Failed validation also blocks the submit button.
-   */
-  validateAs?: "json";
-}
-
-export interface OnboardingMessage {
-  id: string;
-  role: "assistant" | "user";
-  content: string;
-  inputBlock?: OnboardingInputBlock;
-  status?: "working" | "complete" | "error" | "pending";
-  userSelection?: string; // What the user chose (for display after answering)
-  /** If set, shows a "go back" link that navigates to this step. */
-  goBackStep?: OnboardingStep;
-  goBackLabel?: string;
-  /**
-   * When true, renders a "Skip for now" link next to the input block. Used
-   * in GitHub mode where any individual prompt can be skipped — the message
-   * id tells the thread which advance action to dispatch.
-   */
-  allowSkip?: boolean;
-}
-
-// ── Right Rail Model ────────────────────────────────────────────────────────
-
-export interface Milestone {
-  id: string;
-  label: string;
-  status: "pending" | "active" | "complete" | "error";
-  detail?: string;
-  children?: Milestone[];
-}
-
-interface ConnectedService {
-  type: "llm" | "warehouse";
-  name: string;
-  status: "connected" | "pending";
-}
-
-export interface GeneratedArtifact {
-  filePath: string;
-  description: string;
-  type: "view" | "topic" | "app" | "agent" | "agentic" | "config";
-}
-
-export interface ExpectedFile {
-  name: string;
-  type: GeneratedArtifact["type"];
-}
-
-export interface OnboardingRailState {
-  milestones: Milestone[];
-  connectedServices: ConnectedService[];
-  selectedTables: string[];
-  generatedArtifacts: GeneratedArtifact[];
-  /** Ordered list of expected files to create (config + views + agent). */
-  expectedFiles: ExpectedFile[];
-  /** Whether any build phase is currently running. */
-  isBuildRunning: boolean;
-  /** True when the build has finished (step === "complete"). */
-  isBuildComplete?: boolean;
-}
-
-// ── Per-phase timing / progress ─────────────────────────────────────────────
-
-/** Sub-phases shown in the right rail build progress. */
-export type SubPhaseKey = "semantic" | "agent";
-
-/** Wall-clock start/end timestamps for a sub-phase. */
-interface PhaseTiming {
-  start: number;
-  end?: number;
-}
-
-export type PhaseTimings = Partial<Record<SubPhaseKey, PhaseTiming>>;
-
-/** Progress snapshot for a single sub-phase (used for thread progress bars). */
-export interface PhaseProgress {
-  /** 0..1 progress ratio. */
-  ratio: number;
-  /** Pre-computed elapsed seconds (ticks with wall clock for running phases). */
-  elapsedSeconds: number;
-  /** Estimated total duration for this phase, seconds. */
-  estimatedSeconds: number;
-  /** True when the phase is still in flight. */
-  isRunning: boolean;
 }

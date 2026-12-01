@@ -22,12 +22,6 @@ export interface GitHubNamespace {
   name: string;
 }
 
-export interface ProjectStatus {
-  required_secrets?: string[];
-  is_config_valid: boolean;
-  error?: string;
-}
-
 export type GitHubAccount = {
   connected: boolean;
   github_login?: string;

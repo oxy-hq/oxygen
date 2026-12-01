@@ -45,7 +45,7 @@ import AutomationPageHeader from "./Header";
 // initial run-page render doesn't pay for it on slow networks.
 const AutomationDiagram = lazy(() => import("@/components/automation/AutomationDiagram"));
 
-export const Automation: React.FC<{
+const Automation: React.FC<{
   pathb64: string;
   runId?: string;
   /**

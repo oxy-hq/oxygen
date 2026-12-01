@@ -1,8 +1,8 @@
 import { apiClient } from "./axios";
 
-export type FlagUnit = "org" | "user";
+type FlagUnit = "org" | "user";
 
-export type Fallthrough =
+type Fallthrough =
   | { type: "variant"; variant: string }
   /** Basis points per variant; the weights sum to 10000. */
   | { type: "split"; weights: Record<string, number> };
@@ -45,13 +45,7 @@ export interface FeatureFlagPatch {
   targeting?: Targeting | null;
 }
 
-export type EvaluationReason =
-  | "STATIC"
-  | "DISABLED"
-  | "TARGETING_MATCH"
-  | "SPLIT"
-  | "DEFAULT"
-  | "ERROR";
+type EvaluationReason = "STATIC" | "DISABLED" | "TARGETING_MATCH" | "SPLIT" | "DEFAULT" | "ERROR";
 
 export interface FlagEvaluation {
   key: string;

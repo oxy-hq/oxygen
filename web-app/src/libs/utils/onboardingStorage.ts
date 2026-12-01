@@ -10,7 +10,6 @@
  */
 
 import type {
-  OnboardingMode,
   OnboardingState,
   OnboardingStep
 } from "@/components/workspaces/components/CreateWorkspaceDialog/components/types";
@@ -22,7 +21,7 @@ const STORAGE_KEY_PREFIX = "oxy_onboarding_state:";
  * the redirect doesn't disturb any in-progress step the user may resume.
  */
 const DISMISS_KEY_PREFIX = "oxy_onboarding_dismissed:";
-export const LEGACY_GLOBAL_KEY = "oxy_onboarding_state";
+const LEGACY_GLOBAL_KEY = "oxy_onboarding_state";
 /** Pre-`storage_key` local-mode entries were keyed under the nil UUID. */
 const LEGACY_LOCAL_NIL_UUID_KEY = `${STORAGE_KEY_PREFIX}00000000-0000-0000-0000-000000000000`;
 
@@ -35,9 +34,9 @@ function dismissKey(storageKeyId: string): string {
 }
 
 /** Fields safe to persist (no credentials). */
-export type PersistableState = Omit<OnboardingState, "llmApiKey" | "warehouseCredentials">;
+type PersistableState = Omit<OnboardingState, "llmApiKey" | "warehouseCredentials">;
 
-export const VALID_STEPS: ReadonlySet<OnboardingStep> = new Set<OnboardingStep>([
+const VALID_STEPS: ReadonlySet<OnboardingStep> = new Set<OnboardingStep>([
   "welcome",
   "llm_provider",
   "llm_model",
@@ -54,31 +53,6 @@ export const VALID_STEPS: ReadonlySet<OnboardingStep> = new Set<OnboardingStep>(
   "github_connection_test",
   "complete"
 ]);
-
-export function initOnboardingStateForStorageKey(
-  storageKeyId: string,
-  mode: OnboardingMode = "new"
-): void {
-  if (!storageKeyId) return;
-  try {
-    // Demo workspaces reuse the github flow's "inspect existing config.yml,
-    // collect missing secrets" shape — the only difference is that the demo
-    // is always DuckDB so the warehouse step is filtered out at fetch time.
-    const reusesGithubFlow = mode === "github" || mode === "demo";
-    const step: OnboardingStep = reusesGithubFlow ? "github_loading" : "welcome";
-    const seeded: PersistableState = {
-      step,
-      storageKey: storageKeyId,
-      mode,
-      connectionStatus: "idle",
-      discoveredSchemas: [],
-      selectedTables: []
-    };
-    localStorage.setItem(storageKey(storageKeyId), JSON.stringify(seeded));
-  } catch {
-    // localStorage may be unavailable
-  }
-}
 
 function getPersistedStepForStorageKey(storageKeyId: string): OnboardingStep | undefined {
   if (!storageKeyId) return undefined;
@@ -97,18 +71,6 @@ function getPersistedStepForStorageKey(storageKeyId: string): OnboardingStep | u
 export function hasPendingOnboardingForStorageKey(storageKeyId: string): boolean {
   const step = getPersistedStepForStorageKey(storageKeyId);
   return step !== undefined && step !== "complete";
-}
-
-export function clearOnboardingStateForStorageKey(storageKeyId: string): void {
-  if (!storageKeyId) return;
-  try {
-    localStorage.removeItem(storageKey(storageKeyId));
-    // Keep the two in sync: clearing wizard state (e.g. "Start over") should
-    // re-enable the setup redirect rather than leave a stale dismissal.
-    localStorage.removeItem(dismissKey(storageKeyId));
-  } catch {
-    // ignore
-  }
 }
 
 /**
@@ -136,8 +98,7 @@ export function markOnboardingDismissedForStorageKey(storageKeyId: string): void
  * hitting an ide-pinned route on every visit with no setup left to finish.
  * Home clears it once the workspace is provably ready.
  *
- * Deliberately NOT `clearOnboardingStateForStorageKey`, which also drops the
- * wizard state and would break a resume.
+ * Deliberately leaves the wizard state alone: dropping it would break a resume.
  */
 export function clearOnboardingDismissedForStorageKey(storageKeyId: string): void {
   if (!storageKeyId) return;

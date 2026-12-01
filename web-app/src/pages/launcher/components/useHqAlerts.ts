@@ -4,8 +4,6 @@ import ROUTES from "@/libs/utils/routes";
 import useCurrentOrg from "@/stores/useCurrentOrg";
 import { type AlertSeverity, type HqSignalSeed, healthSeeds } from "./healthSeeds";
 
-export type { AlertSeverity } from "./healthSeeds";
-
 export interface HqSignal {
   id: string;
   severity: AlertSeverity;

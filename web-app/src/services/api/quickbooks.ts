@@ -5,10 +5,6 @@ import { apiClient } from "./axios";
  *  before trusting it. */
 export const QB_CONNECT_MESSAGE = "quickbooks-connected";
 
-/** sessionStorage key the wizard uses to preserve its form across a
- *  full-page OAuth redirect (mobile / popup-blocked mode). */
-export const QB_WIZARD_STASH_KEY = "qb-pipeline-wizard-stash";
-
 export interface QuickBooksAuthorizeBody {
   client_id: string;
   /** Plaintext secret to store under `client_secret_var`; omit to reuse an

@@ -10,7 +10,7 @@ interface CanProps {
 
 /**
  * Declarative role gates that mirror the backend role guards 1:1
- * (OrgOwner, OrgAdmin, WorkspaceAdmin, WorkspaceEditor). Using them as JSX
+ * (OrgOwner, OrgAdmin, WorkspaceAdmin). Using them as JSX
  * wrappers makes the permission intent self-documenting and grep-auditable:
  * `grep "<Can" src` lists every gated UI surface.
  *
@@ -30,9 +30,4 @@ export function CanOrgAdmin({ children, fallback = null }: CanProps) {
 export function CanWorkspaceAdmin({ children, fallback = null }: CanProps) {
   const { is } = useRole();
   return <>{is.workspaceAdmin ? children : fallback}</>;
-}
-
-export function CanWorkspaceEditor({ children, fallback = null }: CanProps) {
-  const { is } = useRole();
-  return <>{is.workspaceEditor ? children : fallback}</>;
 }

@@ -9,7 +9,7 @@ import type { Grant, Token, TokenOwner } from "@/types/apiToken";
 export type TokenFilter = "all" | "active" | "expiring" | "ended";
 
 /** How close to lapsing counts as expiring. Matches the expiry notice. */
-export const EXPIRING_DAYS = 7;
+const EXPIRING_DAYS = 7;
 
 export const FILTER_LABELS: Record<TokenFilter, string> = {
   all: "All",
@@ -32,7 +32,7 @@ export interface Searchable extends Pick<Token, "status" | "expires_at" | "name"
   grants?: Grant[];
 }
 
-export const matchesFilter = (
+const matchesFilter = (
   token: Pick<Searchable, "status" | "expires_at">,
   filter: TokenFilter,
   now = new Date()

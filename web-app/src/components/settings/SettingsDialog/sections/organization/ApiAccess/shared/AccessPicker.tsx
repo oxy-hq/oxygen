@@ -20,7 +20,7 @@ import {
 } from "../utils/grants";
 import { ChoiceRow } from "./FormField";
 
-export interface PickableItem {
+interface PickableItem {
   id: string;
   name: string;
 }

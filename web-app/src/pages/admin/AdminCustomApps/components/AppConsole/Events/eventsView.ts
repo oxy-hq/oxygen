@@ -42,7 +42,7 @@ export type EventsView = {
   totals: QueueCounts;
 };
 
-export const EMPTY_COUNTS: QueueCounts = {
+const EMPTY_COUNTS: QueueCounts = {
   pending: 0,
   retrying: 0,
   dead: 0,

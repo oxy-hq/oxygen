@@ -4,9 +4,6 @@ export const getAgentNameFromPath = (path: string) => {
   return parts.join(" - ");
 };
 
-// eslint-disable-next-line sonarjs/pseudo-random
-export const randomKey = () => Math.random().toString(36).substring(2, 15);
-
 export const getShortTitle = (message: string) => {
   const words = message.trim().split(/\s+/);
   const baseTitle = words.slice(0, 8).join(" ");

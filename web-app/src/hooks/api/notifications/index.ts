@@ -1,5 +1,5 @@
 export { useEnablePushOnThisDevice } from "./useEnablePushOnThisDevice";
-export { useLatestUnreadByApp } from "./useLatestUnreadByApp";
+
 export { useMarkAllNotificationsRead } from "./useMarkAllNotificationsRead";
 export { useMarkNotificationRead } from "./useMarkNotificationRead";
 export { useNotificationCatalog } from "./useNotificationCatalog";

@@ -1,6 +1,6 @@
 import type { RevisionFileEntry } from "@/services/api/revisionFiles";
 
-export interface FileNode {
+interface FileNode {
   type: "file";
   name: string;
   entry: RevisionFileEntry;
@@ -14,7 +14,7 @@ export interface FolderNode {
   children: TreeNode[];
 }
 
-export type TreeNode = FileNode | FolderNode;
+type TreeNode = FileNode | FolderNode;
 
 /** Folders first, then files, each by name. */
 const byFolderThenName = (a: TreeNode, b: TreeNode) =>

@@ -52,7 +52,7 @@ export type TargetGroup =
 
 /** Top to bottom on the right: data first, then the outside world, then the app's
  *  own plumbing. */
-export const TARGET_GROUPS: readonly TargetGroup[] = [
+const TARGET_GROUPS: readonly TargetGroup[] = [
   "warehouse",
   "tables",
   "oltp",

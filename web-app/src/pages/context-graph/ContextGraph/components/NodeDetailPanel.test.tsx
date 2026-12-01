@@ -13,12 +13,6 @@ vi.mock("@/hooks/useCurrentProjectBranch", () => ({
   default: () => ({ project: { id: "test-project" }, branchName: "main" })
 }));
 
-vi.mock("@/services/api/files", () => ({
-  FileService: {
-    getFile: vi.fn(() => new Promise(() => {})) // never resolves by default
-  }
-}));
-
 vi.mock("react-syntax-highlighter", () => ({
   Prism: ({ children }: { children: string }) => (
     <pre data-testid='syntax-highlighter'>{children}</pre>

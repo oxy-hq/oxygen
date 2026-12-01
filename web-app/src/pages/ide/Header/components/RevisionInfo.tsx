@@ -8,7 +8,7 @@ import { githubCommitUrl } from "../githubRepoUrl";
  * Whether `sha` is a git commit. A workspace compiled from a directory with no
  * git (`oxy dev seed`, single-process mode) records `local-<uuid>` instead.
  */
-export const isCommitSha = (sha: string) => /^[0-9a-f]{7,64}$/i.test(sha);
+const isCommitSha = (sha: string) => /^[0-9a-f]{7,64}$/i.test(sha);
 
 /** "3 hours ago", or "" for a missing or unreadable time. */
 export function compiledAgo(compiledAt: string | null, now = new Date()): string {

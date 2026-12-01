@@ -12,7 +12,7 @@ export interface SharedSecret {
 }
 
 /** A key an app's production build declares that nothing provides yet. */
-export interface MissingAppKey {
+interface MissingAppKey {
   key: string;
   required: boolean;
   description?: string;

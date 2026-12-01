@@ -105,7 +105,7 @@ function startErrorMessage(err: unknown): string {
 
 /* ───────────────────────── Pipeline page ───────────────────────── */
 
-export const AirwayPipelinePage: React.FC<{
+const AirwayPipelinePage: React.FC<{
   pathb64: string;
   hideHeader?: boolean;
   /** Embedded master-detail opens the run via local state; standalone
@@ -192,7 +192,7 @@ export const AirwayPipelinePage: React.FC<{
 
 /* ──────────────────────── Run detail page ──────────────────────── */
 
-export const AirwayRunDetailPage: React.FC<{
+const AirwayRunDetailPage: React.FC<{
   pathb64: string;
   runId: string;
   hideHeader?: boolean;

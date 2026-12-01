@@ -7,7 +7,7 @@ import type { BuildChecksEnvironment } from "@/types/appBuildChecks";
  * place so a link that opens the panel and the panel that reads it cannot disagree.
  */
 export const CHECKS_PARAM = "checks";
-export const CHECKS_ENV_PARAM = "checks_env";
+const CHECKS_ENV_PARAM = "checks_env";
 
 /** What a link adds to open the panel on `build` (its `build_id` or row id), and on
  *  its production attempt when asked. */

@@ -8,7 +8,7 @@ import type { FailureGroup } from "@/services/api/internalJobs";
 const HOUR_MS = 60 * 60 * 1000;
 
 /** A cause still producing failures within this long reads as ongoing, not historic. */
-export const ONGOING_WITHIN_MS = 24 * HOUR_MS;
+const ONGOING_WITHIN_MS = 24 * HOUR_MS;
 
 /**
  * Danger when any job in the group exhausted its retries — nothing will try again — or the

@@ -29,10 +29,7 @@ export interface Toasts {
  * toast for one action; a failure is always reported here, naming the secret
  * and saying why in the server's words ("Secret with name 'X' already exists").
  */
-export const useCreateSecret = ({
-  toastOnSuccess = true,
-  toastOnError = true
-}: Toasts = {}) => {
+export const useCreateSecret = ({ toastOnSuccess = true, toastOnError = true }: Toasts = {}) => {
   const queryClient = useQueryClient();
   const { project } = useCurrentProjectBranch();
   const projectId = project.id;
@@ -82,10 +79,7 @@ export const useUpdateSecret = () => {
   });
 };
 
-export const useDeleteSecret = ({
-  toastOnSuccess = true,
-  toastOnError = true
-}: Toasts = {}) => {
+export const useDeleteSecret = ({ toastOnSuccess = true, toastOnError = true }: Toasts = {}) => {
   const queryClient = useQueryClient();
   const { project } = useCurrentProjectBranch();
   const projectId = project.id;

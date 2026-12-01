@@ -65,7 +65,6 @@ const dependencies = {
     "@radix-ui/react-avatar",
     "@radix-ui/react-checkbox",
     "@radix-ui/react-collapsible",
-    "@radix-ui/react-context-menu",
     "@radix-ui/react-dialog",
     "@radix-ui/react-dropdown-menu",
     "@radix-ui/react-label",
@@ -77,8 +76,7 @@ const dependencies = {
     "@radix-ui/react-tabs",
     "@radix-ui/react-toggle",
     "@radix-ui/react-toggle-group",
-    "@radix-ui/react-tooltip",
-    "@radix-ui/react-visually-hidden"
+    "@radix-ui/react-tooltip"
   ],
 
   // Data visualization - large but specific use case

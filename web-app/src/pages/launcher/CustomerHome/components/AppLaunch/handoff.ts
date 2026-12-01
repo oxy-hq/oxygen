@@ -11,7 +11,7 @@ import type { CustomAppSummary } from "@/types/apps";
  * Everything the runtime needs is in the note, measured from the home as drawn,
  * so the two screens match to the pixel and the app document loads nothing for it.
  */
-export const LAUNCH_HANDOFF_KEY = "oxy.launch";
+const LAUNCH_HANDOFF_KEY = "oxy.launch";
 
 export type LaunchHandoff = {
   /** The app's root path: the runtime ignores a note for any other app. */

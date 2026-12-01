@@ -16,11 +16,10 @@ export {
   type UnifiPreviewResult
 } from "./cameras";
 export { DatabaseService } from "./database";
-export { FileService } from "./files";
+
 export { FrontlineService } from "./frontline";
 export { GitHubApiService } from "./github";
 export { ArtifactService, ChartService } from "./misc";
-export { OnboardingService } from "./onboarding";
+
 export { ThreadService } from "./threads";
 export { UserService } from "./users";
-export { WorkspaceService } from "./workspaces";

@@ -52,7 +52,7 @@ export function isPlainClick(e: {
 
 /** An item's mark: the app image (falling back to its letter on a load
  *  error), else its icon, else its letter. Shared with `ShellNavSheet`. */
-export function RailItemIcon({ item }: { item: RailItem }) {
+function RailItemIcon({ item }: { item: RailItem }) {
   const [imageFailed, setImageFailed] = useState(false);
   if (item.imageUrl && !imageFailed) {
     return (
