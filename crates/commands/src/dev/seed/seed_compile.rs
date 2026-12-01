@@ -4,13 +4,17 @@
 //! In-process, through the same entry point as
 //! `oxy compile --workspace-id <id> --promote --skip-migrations`: one code path
 //! for the revision write, the config gate, and the OLTP apply-then-promote
-//! settle — a second copy here is how the two would drift.
+//! settle — a second copy here is how the two would drift. That entry point is
+//! `oxy-server`'s (`cli::run_compile`), so it comes in as [`CompileSeeded`]
+//! (domain G-root-a, 2026-12-01).
 //!
 //! Every target is attempted even after one fails, and the failures come back as
 //! one error at the end: a wrapper script (`just up`) must exit non-zero, but a
 //! bad file in one workspace should not hide whether the other nine compile.
 
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 
 use entity::prelude::Workspaces;
 use oxy::theme::StyledText;
@@ -18,8 +22,16 @@ use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
-// `oxy-app`'s compile command, the dev `compile`'s entry point.
-use crate::cli::{CompileArgs, run_compile};
+/// Compile + promote one seeded workspace's working copy: `oxy compile
+/// --workspace-path <path> --workspace-id <id> --promote --skip-migrations`,
+/// in-process. `oxy-server`'s (`dev::seed::compile_seeded_workspace`, over
+/// `cli::run_compile`), handed to the seed as a required argument. The seed
+/// just wrote rows through its own connection, so the schema is there and
+/// the migrations are skipped.
+pub type CompileSeeded = fn(
+    workspace_path: PathBuf,
+    workspace_id: Uuid,
+) -> Pin<Box<dyn Future<Output = Result<(), OxyError>> + Send>>;
 
 /// One workspace row the seed owns — the unit both the compile and the LLM-key
 /// copy act on.
@@ -68,7 +80,10 @@ enum Outcome {
 
 /// Compile + promote every target, print one line per workspace, and fail at the
 /// end if any compile did.
-pub(crate) async fn compile_seeded(targets: &[SeededWorkspace]) -> Result<(), OxyError> {
+pub(crate) async fn compile_seeded(
+    targets: &[SeededWorkspace],
+    compile: CompileSeeded,
+) -> Result<(), OxyError> {
     println!(
         "{} compiling + promoting {} seeded workspace{} (skip with --no-compile)",
         "🛠️".info(),
@@ -77,7 +92,7 @@ pub(crate) async fn compile_seeded(targets: &[SeededWorkspace]) -> Result<(), Ox
     );
     let mut results = Vec::with_capacity(targets.len());
     for target in targets {
-        results.push((target, compile_one(target).await));
+        results.push((target, compile_one(target, compile).await));
     }
 
     println!("{} compile results:", "📋".info());
@@ -103,24 +118,12 @@ pub(crate) async fn compile_seeded(targets: &[SeededWorkspace]) -> Result<(), Ox
     )))
 }
 
-async fn compile_one(target: &SeededWorkspace) -> Outcome {
+async fn compile_one(target: &SeededWorkspace, compile: CompileSeeded) -> Outcome {
     let path = match working_copy(target.path.as_deref()) {
         Ok(path) => path,
         Err(why) => return Outcome::Skipped(why),
     };
-    let args = CompileArgs {
-        workspace_path: Some(path),
-        workspace_id: Some(target.id),
-        git_sha: None,
-        branch: None,
-        // The seed just wrote rows through this connection, so the schema is there.
-        skip_migrations: true,
-        json: false,
-        promote: true,
-        // Only selects a migration set, and migrations are skipped.
-        enterprise: false,
-    };
-    match run_compile(args).await {
+    match compile(path, target.id).await {
         Ok(()) => Outcome::Compiled,
         Err(e) => Outcome::Failed(e.to_string()),
     }

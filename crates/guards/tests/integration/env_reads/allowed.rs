@@ -465,7 +465,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_URL",
-        "crates/server/src/dev/seed/seed_partners.rs",
+        "crates/commands/src/dev/seed/seed_partners.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (
@@ -600,7 +600,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_GLOBAL_ADMINS",
-        "crates/server/src/dev/seed/seed.rs",
+        "crates/commands/src/dev/seed/seed.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (
@@ -640,12 +640,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_IDE_DEFER_AIRWAY",
-        "crates/server/src/drivers/drive_policy.rs",
+        "crates/commands/src/drivers/drive_policy.rs",
         "the ide's queue-selection rollout gates; make them `Rollout` registry flags when next touched (worker-fleet.md)",
     ),
     (
         "OXY_IDE_DEFER_QUEUE_WORK",
-        "crates/server/src/drivers/drive_policy.rs",
+        "crates/commands/src/drivers/drive_policy.rs",
         "the ide's queue-selection rollout gates; make them `Rollout` registry flags when next touched (worker-fleet.md)",
     ),
     (
@@ -660,17 +660,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_INPROC_GLOBAL_WORKER",
-        "crates/server/src/drivers/recovery.rs",
+        "crates/commands/src/drivers/recovery.rs",
         "#3990 edits this file: migrate with it",
     ),
     (
         "OXY_INPROC_GLOBAL_WORKER_INTERVAL_SECS",
-        "crates/server/src/drivers/recovery.rs",
+        "crates/commands/src/drivers/recovery.rs",
         "#3990 edits this file: migrate with it",
     ),
     (
         "OXY_LATENCY_WORKER_INTERVAL_MS",
-        "crates/server/src/drivers/recovery.rs",
+        "crates/commands/src/drivers/recovery.rs",
         "#3990 edits this file: migrate with it",
     ),
     (
@@ -885,7 +885,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_SEED_ALLOW_REMOTE",
-        "crates/server/src/dev/seed/seed_partners.rs",
+        "crates/commands/src/dev/seed/seed_partners.rs",
         "CLI command switch read at the call site; migrate with the command's next change",
     ),
     (

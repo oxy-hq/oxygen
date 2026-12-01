@@ -130,8 +130,14 @@ t3 = [
   # OLTP and telemetry; promote and reconcile), behind `oxy-compile`'s
   # `CompileHost` ports. Only oxy-server names it; a surface asks through the
   # host it takes from `AppState`.
+  # oxy-commands sits here since domain G-root-a (2026-12-01): the bodies of
+  # oxy-server's long-running work that need no AppState (the global driver's
+  # loops, the local-mode and demo seeds), named by oxy-server alone. It names
+  # no tier-3 crate: what the driver calls in agentic-pipeline, the compile
+  # runtime and the surfaces comes in through its `DriverHost` port, which
+  # oxy-server implements.
   "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
-  "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
+  "oxy-api-admin", "oxy-api-airway", "oxy-api-automations", "oxy-commands",
   "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-data-plane",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",

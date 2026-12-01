@@ -1,5 +1,6 @@
-//! `oxy dev …`: the hidden group of dev tooling — `seed` (this crate's,
-//! [`seed`], up from oxy-app in decompose SD), the dev `compile` (`crate::cli`'s)
+//! `oxy dev …`: the hidden group of dev tooling — `seed` ([`seed`], up from
+//! oxy-app in decompose SD; its body `oxy-commands`' since domain G-root-a),
+//! the dev `compile` (`crate::cli`'s)
 //! and `test` (oxy-api-eval's). They write straight into a database or a local
 //! checkout, so they are compiled only with the `dev-tools` feature: on by
 //! default (debug builds, `just up`, CI's agentic job, the fleet image), off in

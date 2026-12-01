@@ -211,6 +211,13 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
 /// before counting, so a mention cannot stand in for a call. The periodic
 /// tick's entry point lives in `drivers/periodic/mod.rs` since the cloud tick
 /// moved out of `recovery.rs`, so both files are read.
+///
+/// Four, not five, since domain G-root-a (2026-12-01): the driver loops moved
+/// to `oxy-commands`, which cannot name `agentic-pipeline` and reaches the
+/// entry points only through `oxy-server`'s `DriverHost` in `recovery.rs`. The
+/// startup pass's two call sites (local and per-workspace) became the one
+/// `resume_active_runs`, so every entry point a driver can reach is still in
+/// these two files, each handed the resolver.
 #[test]
 fn every_recovery_entry_point_is_handed_the_caller_resolver() {
     let code: String = [
@@ -229,9 +236,27 @@ fn every_recovery_entry_point_is_handed_the_caller_resolver() {
         + code.matches("recover_stranded_runs(").count()
         + code.matches("recover_pending_global_runs(").count();
     assert_eq!(
-        entry_points, 5,
+        entry_points, 4,
         "recovery.rs / periodic/mod.rs call a recovery entry point somewhere this test does not know about"
     );
+    // The loops themselves (`oxy-commands`) reach the entry points only through
+    // the host above: a direct call there would skip the resolver.
+    let loops: String = read_repo_file("crates/commands/src/drivers/recovery.rs")
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    for entry_point in [
+        "recover_active_runs(",
+        "recover_stranded_runs(",
+        "recover_pending_global_runs(",
+    ] {
+        assert!(
+            !loops.contains(entry_point),
+            "oxy-commands' driver loops call `{entry_point}` directly; they must go through \
+             oxy-server's `DriverHost`, which hands every entry point the resolver"
+        );
+    }
     assert_eq!(
         code.matches("super::run_resolver(db),").count(),
         entry_points,

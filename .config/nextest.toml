@@ -360,9 +360,10 @@ retries = 2
 # `oxy-server` (decompose BL1, 2026-11-23): unit tests of its library now (a bin
 # until decompose LT gave it one: `kind(lib)`, not `kind(bin)`), each
 # owning a fresh database (`oxy_test_utils::containers::fresh_db_url`), so they
-# keep the group and retries they had under `platform`.
+# keep the group and retries they had under `platform`. `run_retention` is
+# `oxy-commands`' since domain G-root-a (2026-12-01), at the same module path.
 [[profile.default.overrides]]
-filter = "package(=oxy-server) & kind(lib) & test(/^drivers::(periodic::claim|run_retention)::db_tests::/)"
+filter = "(package(=oxy-server) & kind(lib) & test(/^drivers::periodic::claim::db_tests::/)) | (package(=oxy-commands) & kind(lib) & test(/^drivers::run_retention::db_tests::/))"
 test-group = "db-per-test"
 retries = 2
 
@@ -575,7 +576,7 @@ test-group = "serial-db"
 # a workspace of their own on the shared `OXY_DATABASE_URL`, each seeded with no
 # `path`. The latency worker `commands::serve_background::tests` starts (cloud
 # mode, above) retires exactly that run: `classify_workspace` in
-# `crates/server/src/drivers/recovery.rs` takes a path-less workspace as
+# `crates/commands/src/drivers/recovery.rs` takes a path-less workspace as
 # unrunnable, and `retire_orphaned_runs` cancels its queue row and fails the
 # run. A requeued check then reads `failed`/`cancelled` instead of
 # `running`/`queued`, and a settle poll closes a row its claim still holds.

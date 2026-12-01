@@ -35,12 +35,14 @@ custom-app-functions = ["oxy-api-custom-apps/custom-app-functions"]
 # custom-app-functions`, so a shipped binary cannot seed. `oxy dev test` is
 # oxy-api-eval's command, registered only under this feature (`src/dev.rs`);
 # the crate itself is linked in every build for its eval-run routes and task.
-# The seed itself (`src/dev/seed`, up from oxy-app in decompose SD) is this
-# crate's, and the dependencies only it uses come with the feature. The dev
-# `compile` (`src/cli/commands/dev.rs`) is gated on it too, since decompose CLI
-# brought it up from oxy-app (deleted in decompose DEL).
+# The seed itself (up from oxy-app in decompose SD) is `oxy-commands`'
+# `dev::seed` since domain G-root-a, behind that crate's own `dev-tools`, with
+# the dependencies only it uses; `src/dev/seed.rs` keeps its paths and hands it
+# the compile entry point. The dev `compile` (`src/cli/commands/dev.rs`) is
+# gated on it too, since decompose CLI brought it up from oxy-app (deleted in
+# decompose DEL).
 dev-tools = [
-    "dep:oxy-authz",
+    "oxy-commands/dev-tools",
 ]
 
 [dependencies]
@@ -97,8 +99,13 @@ agentic-semantic = { workspace = true }
 oxy-project = { workspace = true }
 async-trait = { workspace = true }
 oxy-route-catalog = { path = "../route-catalog" }
-# `oxy dev seed` (`src/dev/seed`, `dev-tools` only): the staff grants' roles.
-oxy-authz = { workspace = true, optional = true }
+# The bodies of the long-running work that need no `AppState` (domain
+# G-root-a): the global driver's loops (`drivers::recovery` implements their
+# host), the local-mode seed `serve` runs on boot (`commands::local_seed`), and
+# the demo seed (`dev::seed`, `dev-tools`).
+# default-features off so this crate's `dev-tools` is the one switch for the
+# seed (the release build leaves it off).
+oxy-commands = { path = "../commands", default-features = false }
 # The one-shot commands (`src/cli`, up from oxy-app in decompose CLI,
 # 2026-11-25), in every build: `oxy compile` (`oxy-compile`), `oxy migrate`
 # (every migrator: `migration`; the advisory lock's own connection and its
@@ -156,9 +163,9 @@ agentic-pipeline = { workspace = true }
 # `AgenticDrivers`, which this root builds and hands to the surfaces (depth
 # agentic-4, B1).
 agentic-ports = { workspace = true }
-# `import`: `oxy dev seed` loads the demo workspace's data files into its
-# tenant (`src/dev/seed/seed_airhouse.rs`; oxy-app's until decompose SD).
-airhouse = { workspace = true, features = ["sql-rules", "preview-sql", "import"] }
+# (`import`, the demo seed's data-file load, is `oxy-commands`' since domain
+# G-root-a moved the seed there.)
+airhouse = { workspace = true, features = ["sql-rules", "preview-sql"] }
 # `cli::commands::prepare` installs `ProcessPlatformDb` as the platform port airhouse's broker
 # and provisioner, and oltp's sealed credentials, forward to (`ProcessPlatformDb::install`),
 # and the platform port every `oxy_auth::ports::AuthPlatform` is built on.

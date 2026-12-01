@@ -7,8 +7,8 @@
 //! two cannot filter on different rules. The predicate itself is
 //! `agentic_pipeline::recovery::may_drive`.
 
-use agentic_pipeline::backfill_task::AIRWAY_BACKFILL_RANGE_KIND;
-use agentic_pipeline::recovery::{DrivePolicy, STRANDED_GRACE_SECS};
+use agentic_ports::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
+use agentic_ports::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS};
 use agentic_runtime::coordinator::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 
 use oxy_app_core::pods::role_manifest::{Role, current_process_role};
@@ -83,7 +83,7 @@ const FACTORY_ONLY_KINDS: &[&str] = &[COMPILE_SOURCE_TYPE];
 
 /// The two `ide` deferral gates, as set for this process.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct IdeDeferral {
+pub struct IdeDeferral {
     /// [`IDE_DEFER_AIRWAY_ENV`].
     pub airway: bool,
     /// [`IDE_DEFER_QUEUE_WORK_ENV`].
@@ -118,7 +118,7 @@ impl IdeDeferral {
 /// merely wastes a workspace visit, while a probe that skips **more** hides
 /// work the gate would have driven, and nothing fails — it just silently stops
 /// running.
-pub(super) fn drive_policy() -> DrivePolicy {
+pub fn drive_policy() -> DrivePolicy {
     drive_policy_for(current_process_role(), IdeDeferral::from_env())
 }
 
@@ -178,7 +178,7 @@ pub(super) fn drive_policy() -> DrivePolicy {
 /// a fallback — *nobody took this for thirty seconds* — so either gate on a
 /// deployment whose worker fleet is missing or wedged degrades to slower
 /// placement, not a stall.
-pub(super) fn drive_policy_for(role: Role, defer: IdeDeferral) -> DrivePolicy {
+pub fn drive_policy_for(role: Role, defer: IdeDeferral) -> DrivePolicy {
     // The chunked backfill's outer task drives every chunk in the process
     // that claims it, so the airway gate defers it with the runs it seeds.
     const AIRWAY_ONLY: &[&str] = &[AIRWAY_SOURCE_TYPE, AIRWAY_BACKFILL_RANGE_KIND];
@@ -204,7 +204,7 @@ pub(super) fn drive_policy_for(role: Role, defer: IdeDeferral) -> DrivePolicy {
 /// deferral gates have a deployment prerequisite (a worker fleet should
 /// exist), so an operator who set one on a fleetless install needs to be able
 /// to find this in the boot log.
-pub(super) fn announce(policy: DrivePolicy) {
+pub fn announce(policy: DrivePolicy) {
     let role = current_process_role().as_str();
     match policy {
         DrivePolicy::Except([]) => {}

@@ -155,6 +155,9 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // The run drivers and the periodic tick, `oxy-server`'s `drivers`
         // since 2026-11-23 (decompose BL1, out of `src/server/router`).
         manifest.join("../server/src/drivers"),
+        // The global driver's loops, `oxy-commands`' `drivers` since domain
+        // G-root-a (2026-12-01, out of the line above).
+        manifest.join("../commands/src/drivers"),
         // The router assembly, its middlewares and the local `/setup` handlers,
         // and the admin console shell, `oxy-server`'s since 2026-11-23
         // (decompose LIFT, out of `src/server/{router,api}`, walked above).
@@ -163,6 +166,9 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // The demo seed (`oxy dev seed`), `oxy-server`'s `dev/seed` since
         // 2026-11-24 (decompose SD, out of `src/cli/commands/seed*`, walked above).
         manifest.join("../server/src/dev"),
+        // The demo seed's body, `oxy-commands`' `dev` since domain G-root-a
+        // (2026-12-01, out of the line above).
+        manifest.join("../commands/src/dev"),
         // The one-shot commands (`oxy compile`, `migrate`, `migrate-agents`),
         // `oxy-server`'s `cli` since 2026-11-25 (decompose CLI,
         // out of `src/cli/commands`, walked above until then).

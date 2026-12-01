@@ -25,6 +25,8 @@ crates/
                             #   assembly) that mounts the API surfaces, the CLI commands, the
                             #   background drivers, and the long-lived commands serve/start/worker.
                             #   Default member.
+  commands/                 # (oxy-commands) recovery drivers + local/dev seeding moved out of oxy-server;
+                            #   only oxy-server depends on it (T3)
   api-<context>/            # (oxy-api-*) HTTP surface crates oxy-server mounts — one bounded context
                             #   each (github, tenancy, documents, frontline, custom-apps, airway,
                             #   experiment); no surface depends on another. Placement rules S1–S7 and the

@@ -68,14 +68,17 @@ pub struct SeedOptions {
 }
 
 /// Seed rows only — the fixture integration tests drive. See [`seed_demo_with`].
-pub async fn seed_demo(workspace_path: Option<PathBuf>) -> Result<(), OxyError> {
+pub async fn seed_demo(
+    workspace_path: Option<PathBuf>,
+    compile: super::CompileSeeded,
+) -> Result<(), OxyError> {
     let rows_only = SeedOptions {
         compile: false,
         llm_keys: false,
         fixtures: false,
         airhouse: false,
     };
-    seed_demo_with(workspace_path, rows_only, None).await
+    seed_demo_with(workspace_path, rows_only, None, compile).await
 }
 
 /// Run the full demo seed. `workspace_path` defaults to `./examples`.
@@ -90,6 +93,9 @@ pub async fn seed_demo_with(
     workspace_path: Option<PathBuf>,
     options: SeedOptions,
     example_apps: Option<ExampleAppsSeam>,
+    // What compiles a seeded workspace (`oxy-server`'s `cli::run_compile`),
+    // run only when `options.compile` is set.
+    compile: super::CompileSeeded,
 ) -> Result<(), OxyError> {
     let resolved = resolve_workspace_path(workspace_path)?;
     let resolved_str = resolved.to_string_lossy().to_string();
@@ -113,7 +119,7 @@ pub async fn seed_demo_with(
             println!("{} LLM keys not stored: {e}", "⚠️".warning());
         }
         if options.compile {
-            compiled = super::seed_compile::compile_seeded(&targets).await;
+            compiled = super::seed_compile::compile_seeded(&targets, compile).await;
         }
     }
 

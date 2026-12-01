@@ -8,7 +8,13 @@
 //! the demo fixture) is `oxy-api-custom-apps`', reached through the
 //! `ExampleAppsSeam` the composition root builds. What that half needs to know
 //! about the seed goes to it as an argument ([`facts`]), so the surface never
-//! depends on the seed. [`fixture`] composes the two for the integration tests.
+//! depends on the seed. `oxy-server`'s `dev::seed::fixture` composes the two
+//! for the integration tests.
+//!
+//! `oxy-server`'s `dev::seed` until domain G-root-a (2026-12-01), which moved
+//! it here, out of the composition root. What it took from there, the compile
+//! entry point, comes in as [`CompileSeeded`]; `oxy-server`'s `dev::seed`
+//! re-exports this module and keeps its old signatures over it.
 //!
 //! The files keep the names they had in `oxy-app` (`seed.rs`, `seed_partners.rs`,
 //! …), so the `super::seed_*` paths between them did not change in the move.
@@ -28,6 +34,7 @@ use oxy_app_core::seams::{DemoSeedFacts, ExampleAppsSeam};
 use oxy_shared::errors::OxyError;
 
 pub use seed::{SeedOptions, clear_demo, seed_demo, seed_demo_with, seeded_persona_emails};
+pub use seed_compile::CompileSeeded;
 
 /// What the seed knows that its custom-app half asks
 /// (`ExampleAppsSeam::{deploy, fixtures}`): the three lookups
@@ -37,38 +44,6 @@ pub fn facts() -> DemoSeedFacts {
         is_local_db: seed_partners::is_local_db,
         seeded_workspace_id: seed_partners::seeded_workspace_id,
         unscoped_app_operator_email: seed_platform_grants::unscoped_app_operator_email,
-    }
-}
-
-/// The fixture the integration tests are built on, in `oxy-api-custom-apps`,
-/// `oxy-api-workspace-config` and here: the demo seed with the example apps
-/// (`oxy_api_custom_apps::seed::example_apps`). They were that crate's own
-/// `seed::{seed_demo, clear_demo}` until decompose SD, when the seed they wrap
-/// moved above it.
-pub mod fixture {
-    use oxy_shared::errors::OxyError;
-
-    pub use super::facts;
-
-    /// Drop the demo workspace row and every seeded example app (`oxy dev seed --clear`).
-    pub async fn clear_demo() -> Result<(), OxyError> {
-        super::clear_demo(Some(oxy_api_custom_apps::seed::example_apps())).await
-    }
-
-    /// The demo seed's rows and the example apps, no compile, no LLM keys and
-    /// no Airhouse tenants. [`super::seed_demo`] seeds the rows alone.
-    pub async fn seed_demo(workspace_path: Option<std::path::PathBuf>) -> Result<(), OxyError> {
-        super::seed_demo_with(
-            workspace_path,
-            super::SeedOptions {
-                compile: false,
-                llm_keys: false,
-                fixtures: false,
-                airhouse: false,
-            },
-            Some(oxy_api_custom_apps::seed::example_apps()),
-        )
-        .await
     }
 }
 
@@ -115,9 +90,12 @@ pub struct SeedArgs {
     pub retire_extra_workspaces: bool,
 }
 
-pub(crate) async fn handle_seed_command(
+/// `oxy dev seed`. `compile` compiles a seeded workspace (`oxy-server`'s
+/// `cli::run_compile`), run unless `--no-compile`.
+pub async fn handle_seed_command(
     seed_args: SeedArgs,
     example_apps: Option<ExampleAppsSeam>,
+    compile: CompileSeeded,
 ) -> Result<(), OxyError> {
     if seed_args.retire_extra_workspaces {
         return retire_workspaces::retire_extra_workspaces()
@@ -147,23 +125,6 @@ pub(crate) async fn handle_seed_command(
             fixtures: seed_args.fixtures,
             airhouse: true,
         };
-        seed_demo_with(seed_args.workspace_path, options, example_apps).await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    /// The dev sign-in's persona table (`oxy-api-identity`) names the emails
-    /// this seed creates. The table is compiled in; the seed is generated from
-    /// name pools and partner operator counts. Derive the same answers from the
-    /// seed itself. `oxy-api-identity`'s until decompose SD, when the seed it
-    /// reads came up here: a surface's `src` may not take `oxy-server`.
-    #[test]
-    fn seeded_personas_match_the_seed() {
-        for (name, email) in super::seeded_persona_emails() {
-            let persona = oxy_api_identity::sign_in::dev_login_persona_email(name)
-                .unwrap_or_else(|| panic!("seed names unknown persona {name}"));
-            assert_eq!(persona, Some(email.as_str()), "{name}");
-        }
+        seed_demo_with(seed_args.workspace_path, options, example_apps, compile).await
     }
 }

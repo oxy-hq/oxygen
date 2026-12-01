@@ -45,6 +45,7 @@ members = [
   "crates/authz",
   "crates/contracts-authz",
   "crates/server-authz",
+  "crates/commands",
   "crates/cameras",
   "crates/core",
   "crates/entity",

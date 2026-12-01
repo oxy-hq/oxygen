@@ -6,8 +6,9 @@
 
 pub mod args;
 // The local-mode org/workspace/guest seed `serve` runs on boot (was
-// `airhouse::local_seed`). Not under `dev`: that is `dev-tools`-only.
-mod local_seed;
+// `airhouse::local_seed`, then this module's own until domain G-root-a moved
+// it to `oxy-commands`). Not under `dev`: that is `dev-tools`-only.
+use oxy_commands::local_seed;
 pub mod serve;
 pub(crate) mod serve_background;
 mod start;

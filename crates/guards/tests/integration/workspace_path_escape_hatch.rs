@@ -179,7 +179,11 @@ fn server_files() -> Vec<(String, String)> {
     // `oxy-server`, the whole crate: the health probes and route discovery
     // (2026-11-16, its `core_routes`) and the run drivers and the periodic tick
     // (2026-11-23, decompose BL1, its `drivers`, out of `src/server/router`).
-    walk(&manifest.join("../server/src"), &manifest, &mut out);
+    // And `oxy-commands`, the whole crate: the global driver's loops and the
+    // seeds, out of `oxy-server`'s `src` in domain G-root-a (2026-12-01).
+    for crate_src in ["../server/src", "../commands/src"] {
+        walk(&manifest.join(crate_src), &manifest, &mut out);
+    }
     // The conversation surface (2026-11-16), served by this binary from
     // `oxy-api-threads`.
     walk(&manifest.join("../api-threads/src"), &manifest, &mut out);

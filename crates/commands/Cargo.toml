@@ -1,0 +1,70 @@
+[package]
+name = "oxy-commands"
+version.workspace = true
+authors.workspace = true
+description = "The bodies of the oxy binary's long-running work that need no AppState: the global run driver, the local-mode seed and the dev demo seed"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Tier 3, named by `oxy-server` alone (domain G-root-a, 2026-12-01): code that
+# was `oxy-server`'s own and so recompiled with every edit that reached the
+# composition root. It names nothing at tier 3, so what it needs from
+# `agentic-pipeline` and the surfaces comes in through `drivers::host`, which
+# `oxy-server` implements.
+
+[features]
+# On by default so this crate built alone (`-p oxy-commands`, `just unit
+# oxy-commands`) compiles and runs the seed's tests. `oxy-server` takes the
+# crate with `default-features = false` and turns `dev-tools` on from its own
+# `dev-tools`, so the release build (no `dev-tools`) still cannot seed.
+default = ["dev-tools"]
+# `oxy dev seed` (`dev::seed`): demo rows written straight into a database.
+dev-tools = ["dep:oxy-authz", "dep:clap"]
+
+[dependencies]
+# `drivers`: the global driver's loops, the startup pass and the shutdown hooks.
+agentic-runtime = { workspace = true }
+# `DrivePolicy` and the backfill kind the drive policy names.
+agentic-ports = { workspace = true }
+async-trait = { workspace = true }
+oxy-app-core = { workspace = true }
+oxy-workspace-runtime = { workspace = true }
+# The preview step of every driver pass (`drivers::preview_tick`).
+oxy-previews = { workspace = true }
+oxy-custom-apps = { workspace = true }
+# The tenant sweeper (`workspace_delete`), the local org id, and the demo
+# seed's data-file import (`import`).
+airhouse = { workspace = true, features = ["import"] }
+entity = { workspace = true }
+sea-orm = { workspace = true }
+oxy-shared = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+# `local_seed` and the demo seed: the guest user, the database connection.
+oxy = { workspace = true }
+oxy-auth = { workspace = true }
+# The demo seed (`dev-tools`): its threads' run metadata, the LLM-key copy's
+# `config.yml` read, the org workspace's minimal config, the staff grants'
+# roles and the command's arguments.
+agentic-analytics = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+oxy-project = { workspace = true }
+oxy-authz = { workspace = true, optional = true }
+clap = { workspace = true, features = ["derive"], optional = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+# `drivers::run_retention::db_tests`: a fresh database per test, migrated the
+# way `oxy serve` starts.
+oxy-test-utils = { workspace = true }
+migration = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

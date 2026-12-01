@@ -466,6 +466,9 @@ const GATE_ENTRY_POINTS: [&str; 5] = [
 fn oxy_server_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
     rust_files(&crate_root.join("../server/src/core_routes"), files);
     rust_files(&crate_root.join("../server/src/drivers"), files);
+    // The global driver's loops and the drive policy, `oxy-commands`'
+    // `drivers` since domain G-root-a (2026-12-01, out of the walk above).
+    rust_files(&crate_root.join("../commands/src/drivers"), files);
     rust_files(&crate_root.join("../server/src/router"), files);
     rust_files(&crate_root.join("../server/src/admin"), files);
     for file in [

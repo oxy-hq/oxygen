@@ -180,6 +180,12 @@ mod sentry_filter_sd_pins_tests;
 #[cfg(test)]
 mod sentry_filter_cli_pins_tests;
 
+// Sentry pins for domain G-root-a (the global driver's loops and the seeds out
+// of `oxy-server` into `oxy-commands`), kept out of the over-budget
+// `sentry_filter.rs`.
+#[cfg(test)]
+mod sentry_filter_groot_a_pins_tests;
+
 /// Framework crates whose `info`/`debug` output is wire-level chatter, not
 /// something an operator acts on: HTTP frames, raw SQL, TLS handshakes. Both
 /// the stderr layers and the OTLP layers append this to whatever level the

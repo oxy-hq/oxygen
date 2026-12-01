@@ -563,6 +563,10 @@ crates/server/tests/integration/local_mode_router.rs @luong-komorebi @NTtanh
 # binary on 2026-11-23 (decompose BL1), with the audit anchor loop and the
 # token-usage flush (which had no row of their own).
 crates/server/src/drivers/                         @luong-komorebi @NTtanh
+# Their loops (recovery, the drive policy, run retention, the preview step) went
+# on down into oxy-commands on 2026-12-01 (domain G-root-a), with the local-mode
+# and demo seeds; the drivers' owners keep them.
+crates/commands/                                   @luong-komorebi @NTtanh
 # The surfaces' route-role tests, moved up from their crates on 2026-11-23
 # (decompose TR): route classification, so the router's owners; onboarding's
 # keeps the owner its old path had.

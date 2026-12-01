@@ -294,6 +294,11 @@ fn source_files() -> Vec<(String, String)> {
     // on 2026-11-23 (decompose BL1). None of it names `compiled_reader`.
     let server = crate::guards_root().join("../server/src");
     walk(&server, &server, "../server/src/", &mut out);
+    // `oxy-commands`, the whole crate: the drivers' loops and the seeds, out
+    // of `oxy-server` in domain G-root-a (2026-12-01). None of it names
+    // `compiled_reader`.
+    let commands = crate::guards_root().join("../commands/src");
+    walk(&commands, &commands, "../commands/src/", &mut out);
     // `oxy-api-threads`: the conversation surface moved there from
     // `src/server/api` on 2026-11-16. The whole crate.
     let threads = crate::guards_root().join("../api-threads/src");

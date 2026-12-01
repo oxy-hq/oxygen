@@ -2737,7 +2737,7 @@ metric = "abc"
 value = 52.1344415909483
 
 [[entry]]
-path = "crates/server/src/commands/local_seed.rs"
+path = "crates/commands/src/local_seed.rs"
 qualified = "ensure_local_org_seeded"
 metric = "abc"
 value = 74.30343195303969
@@ -9682,37 +9682,37 @@ metric = "abc"
 value = 93.1074647920348
 
 [[entry]]
-path = "crates/server/src/dev/seed/seed.rs"
+path = "crates/commands/src/dev/seed/seed.rs"
 qualified = "bind_org_admin_emails"
 metric = "abc"
 value = 40.13726448077895
 
 [[entry]]
-path = "crates/server/src/dev/seed/seed.rs"
+path = "crates/commands/src/dev/seed/seed.rs"
 qualified = "ensure_demo_workspace"
 metric = "abc"
 value = 43.3358973600409
 
 [[entry]]
-path = "crates/server/src/dev/seed/seed_partners.rs"
+path = "crates/commands/src/dev/seed/seed_partners.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 794.0
 
 [[entry]]
-path = "crates/server/src/dev/seed/seed_partners.rs"
+path = "crates/commands/src/dev/seed/seed_partners.rs"
 qualified = "ensure_workspace"
 metric = "abc"
 value = 50.457903246171455
 
 [[entry]]
-path = "crates/server/src/dev/seed/seed_platform_grants.rs"
+path = "crates/commands/src/dev/seed/seed_platform_grants.rs"
 qualified = "upsert_grant"
 metric = "abc"
 value = 45.05552130427524
 
 [[entry]]
-path = "crates/server/src/dev/seed/seed_threads/mod.rs"
+path = "crates/commands/src/dev/seed/seed_threads/mod.rs"
 qualified = "ensure_thread"
 metric = "abc"
 value = 77.34339015067803
@@ -9724,13 +9724,13 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1019.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1618.0
@@ -9742,49 +9742,49 @@ metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "recover_all_workspaces"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "recover_local"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "run_recovery"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "spawn_latency_worker"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "spawn_recovery"
 metric = "abc"
 value = 48.2078831727758
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "tick_cloud"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "tick_cloud"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/server/src/drivers/recovery.rs"
+path = "crates/commands/src/drivers/recovery.rs"
 qualified = "tick_local"
 metric = "nargs"
 value = 8.0

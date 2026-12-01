@@ -98,9 +98,10 @@ const ALLOWED: &[(&str, &str)] = &[
          invalidation) and renames only the display `name`, never the slug",
     ),
     (
-        // Was `airhouse/src/local_seed.rs` until crate-depth B2. Not under
-        // `server/src/dev/seed/` (SEED_PREFIXES): `serve` runs it on boot.
-        "server/src/commands/local_seed.rs",
+        // Was `airhouse/src/local_seed.rs` until crate-depth B2, then
+        // `server/src/commands/local_seed.rs` until domain G-root-a. Not under
+        // `commands/src/dev/seed/` (SEED_PREFIXES): `serve` runs it on boot.
+        "commands/src/local_seed.rs",
         "creates the nil-UUID local-mode org only if it is missing — a miss is \
          never cached, and it never updates a slug or deletes a row",
     ),
@@ -155,9 +156,10 @@ const DELEGATED: &[(&str, &str, &str)] = &[(
 /// seed (`seed_apps.rs`) moved out of `app/src/cli/commands/` with the
 /// custom-apps vertical, so it is named here by its exact path in its crate.
 /// The rest of the seed went up from `app/src/cli/commands/seed*` into
-/// `oxy-server`'s `dev/seed/` directory in decompose SD (2026-11-24).
+/// `oxy-server`'s `dev/seed/` directory in decompose SD (2026-11-24), and on
+/// down into `oxy-commands`' `dev/seed/` in domain G-root-a (2026-12-01).
 const SEED_PREFIXES: &[&str] = &[
-    "server/src/dev/seed/",
+    "commands/src/dev/seed/",
     "api-custom-apps/src/admin/seed_apps.rs",
 ];
 

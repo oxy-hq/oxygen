@@ -2,14 +2,17 @@
 //! process that runs workers, started by `oxy serve`'s boot
 //! (`commands::serve_background`) and by `oxy worker`.
 //!
-//! - [`recovery`]: the global driver. The startup pass, the periodic loop, the
-//!   latency worker, the TaskSpec registry, the shutdown-hook registry and the
-//!   in-process gate (`OXY_INPROC_GLOBAL_WORKER`).
+//! - [`recovery`]: the global driver's composition. Its loops (the startup
+//!   pass, the periodic loop, the latency worker, the shutdown-hook registry
+//!   and the in-process gate, `OXY_INPROC_GLOBAL_WORKER`), with which kinds
+//!   this process drives (`drive_policy`), the run retention sweep and the
+//!   preview step, are `oxy-commands`' `drivers` since domain G-root-a
+//!   (2026-12-01). What stays here is what they call at tier 3, behind the
+//!   `oxy_commands::drivers::host::DriverHost` this module implements: the
+//!   TaskSpec registry, the run resolver and `agentic-pipeline`'s entry points.
 //! - [`periodic`]: the cloud periodic tick. It claims due workspaces from
 //!   `workspace_periodic_ticks` and drives each one; `periodic::metrics` is what
 //!   the worker's `GET /metrics` appends.
-//! - `drive_policy`: which queued kinds this process drives.
-//! - `run_retention`: deletes finished runs past `OXY_RUN_RETENTION_DAYS`.
 //! - [`fleet_jobs`]: the once-per-interval jobs, with the audit anchor
 //!   (`audit_anchor`) as the binary's own.
 //! - [`token_usage_flush`]: this process's per-token usage counters, written
@@ -23,13 +26,10 @@
 //! the same relative paths.
 
 mod audit_anchor;
-mod drive_policy;
 pub(crate) mod driver_tasks;
 pub(crate) mod fleet_jobs;
 pub(crate) mod periodic;
-mod preview_tick;
 pub(crate) mod recovery;
-mod run_retention;
 #[cfg(test)]
 mod test_support;
 pub(crate) mod token_usage_flush;
@@ -38,6 +38,10 @@ pub(crate) mod token_usage_flush;
 // Named here so the drivers' `super::workspace_cache::…` paths read as they did
 // under `oxy-app`'s `router`.
 use oxy_workspace_runtime::workspace_cache;
+// `oxy-commands`' since G-root-a. Named here so the recovery tests'
+// `super::super::drive_policy::…` paths read as they did.
+#[cfg(test)]
+use oxy_commands::drivers::drive_policy;
 
 /// Where a preview run's managed-Airhouse writes go, for every resolver that
 /// drives one (`CallerRunResolver::shared`): the workspace's own Airhouse
