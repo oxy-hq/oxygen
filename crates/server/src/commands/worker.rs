@@ -36,8 +36,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use clap::Parser;
-use oxy::database::client::{DatabaseAuthMode, IamConfig};
 use oxy::theme::StyledText;
+use oxy_platform::db::{DatabaseAuthMode, IamConfig};
 use oxy_shared::errors::OxyError;
 use tokio::signal;
 use tokio::task::JoinHandle;

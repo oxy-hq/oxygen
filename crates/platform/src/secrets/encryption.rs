@@ -119,9 +119,8 @@ fn signing_text(variable: Option<String>, installed: Option<[u8; 32]>) -> Option
 
 /// Look up oxy's state directory.
 ///
-/// Mirrors `oxy::state_dir::get_state_dir` — duplicated here (rather than
-/// imported) because that function lives in the `oxy` crate, which depends
-/// on `oxy-platform`. Pulling it in would invert the dependency direction.
+/// Mirrors `oxy_shared::state_dir::get_state_dir`, duplicated here rather
+/// than imported.
 fn get_state_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("OXY_STATE_DIR") {
         return PathBuf::from(dir);

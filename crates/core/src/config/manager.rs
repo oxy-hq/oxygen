@@ -126,7 +126,7 @@ pub struct WorkingCopy {
 impl WorkingCopy {
     pub(super) fn new(storage: FsStorage) -> Self {
         let root = storage.project_path().to_path_buf();
-        let state_dir = crate::state_dir::state_dir_path(Some(root.join(".oxy_state")));
+        let state_dir = oxy_shared::state_dir::state_dir_path(Some(root.join(".oxy_state")));
         Self {
             root,
             state_dir,
@@ -585,7 +585,7 @@ impl<S: DiskSlot> ConfigManager<S> {
     pub async fn agent_by_ref(
         &self,
         agent_ref: &str,
-    ) -> Result<Option<super::AgentRef>, ArtifactError> {
+    ) -> Result<Option<super::artifacts::AgentRef>, ArtifactError> {
         if let Origin::Compiled { revision_id, .. } = self.origin {
             return super::agent_ref::compiled(revision_id, agent_ref).await;
         }
@@ -596,7 +596,7 @@ impl<S: DiskSlot> ConfigManager<S> {
         Ok(self
             .definition_from_disk(&entry.file_path)
             .await?
-            .map(|definition| super::AgentRef {
+            .map(|definition| super::artifacts::AgentRef {
                 name: entry.name.clone(),
                 file_path: entry.file_path.clone(),
                 definition,
@@ -615,7 +615,7 @@ impl<S: DiskSlot> ConfigManager<S> {
     async fn agent_off_listing(
         &self,
         agent_ref: &str,
-    ) -> Result<Option<super::AgentRef>, ArtifactError> {
+    ) -> Result<Option<super::artifacts::AgentRef>, ArtifactError> {
         for path in super::agent_ref::candidate_paths(agent_ref) {
             if !super::agent_ref::EXTENSIONS
                 .iter()
@@ -633,7 +633,7 @@ impl<S: DiskSlot> ConfigManager<S> {
                     .and_then(|v| v.as_str())
                     .map(str::to_string)
                     .unwrap_or_else(|| super::agent_ref::candidate_name(&path).to_string());
-                return Ok(Some(super::AgentRef {
+                return Ok(Some(super::artifacts::AgentRef {
                     name,
                     file_path: path,
                     definition,
@@ -999,7 +999,7 @@ impl<S: DiskSlot> ConfigManager<S> {
     /// was already stopped from doing this; the creating resolver put it back
     /// one call later.
     pub fn runtime_state_dir(&self) -> PathBuf {
-        crate::state_dir::resolve_state_dir_with_fallback(
+        oxy_shared::state_dir::resolve_state_dir_with_fallback(
             self.working_copy()
                 .filter(|fs| fs.root().is_dir())
                 .map(|fs| fs.state_dir().to_path_buf()),

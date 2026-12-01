@@ -86,7 +86,7 @@ async fn resolving_a_workspace_path_on_a_replica_is_recorded() {
         ..fake_workspace()
     };
 
-    let resolved = oxy::adapters::workspace::effective_workspace_path(&row, None)
+    let resolved = oxy_git::workspace_path::effective_workspace_path(&row, None)
         .await
         .expect("resolving a path never fails — that is the whole problem");
 
@@ -117,7 +117,7 @@ async fn the_same_resolution_is_silent_on_a_node_that_owns_files() {
         path: Some("/nonexistent/workspace/oxy".to_string()),
         ..fake_workspace()
     };
-    let _ = oxy::adapters::workspace::effective_workspace_path(&row, None).await;
+    let _ = oxy_git::workspace_path::effective_workspace_path(&row, None).await;
 
     assert_eq!(
         leaks(),

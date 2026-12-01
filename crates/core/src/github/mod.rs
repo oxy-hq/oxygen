@@ -1,17 +1,9 @@
 // The GitHub REST client moved to `oxy_git::github` in depth G0d (wave G,
-// G-DESIGN F7); its modules are re-exported here at their old paths for one
-// release. `GitHubEnv` stays here, and token resolution moved down in depth
-// G3a (F7 option A); its no-connection forms are wrappers below.
-pub use oxy_git::github::{app_auth, branch_head, client, default_branch, tarball, types};
+// G-DESIGN F7). `GitHubEnv` stays here, and token resolution moved down in
+// depth G3a (F7 option A); its no-connection forms are wrappers below.
 pub mod auth;
 
-pub use app_auth::*;
 pub use auth::*;
-pub use branch_head::BranchHeadError;
-pub use client::*;
-pub use default_branch::DefaultBranchError;
-pub use tarball::{TarballError, transport_error};
-pub use types::*;
 
 use oxy_git::cli::CliGitClient;
 use oxy_shared::errors::OxyError;
@@ -24,10 +16,7 @@ pub fn default_git_client() -> CliGitClient {
     CliGitClient::new()
 }
 
-pub use oxy_git::github::workspace_token::{
-    github_token_for_namespace, no_git_connection_error, token_lookup_needs_database,
-    unlinked_remote_failure,
-};
+use oxy_git::github::workspace_token::{no_git_connection_error, token_lookup_needs_database};
 
 /// Resolve an optional GitHub token for a workspace, with no requesting user.
 /// [`oxy_git::github::workspace_token::github_token_for_workspace`] over the

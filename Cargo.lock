@@ -11375,6 +11375,7 @@ dependencies = [
  "axum-server",
  "chrono",
  "clap",
+ "contracts-authz",
  "dashmap",
  "dotenv",
  "entity",

@@ -5,11 +5,11 @@ use axum::Router;
 use oxy::{
     config::resolve_local_workspace_path,
     database::{client::establish_connection, docker},
-    state_dir::get_state_dir,
     theme::StyledText,
 };
 use oxy_shared::errors::OxyError;
 use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
+use oxy_shared::state_dir::get_state_dir;
 use std::future::IntoFuture;
 use std::net::SocketAddr;
 use tokio::signal;

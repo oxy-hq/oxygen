@@ -11,10 +11,7 @@ use std::collections::HashMap;
 
 use crate::config::ResolveWorkspaceFile;
 use crate::{
-    adapters::{
-        secrets::SecretsManager,
-        session_filters::{FilterProcessor, SessionFilters},
-    },
+    adapters::secrets::SecretsManager,
     config::{
         ConfigManager,
         model::{
@@ -23,6 +20,7 @@ use crate::{
         },
     },
 };
+use oxy_config::session_filters::{FilterProcessor, SessionFilters};
 use oxy_shared::errors::OxyError;
 
 mod clickhouse;

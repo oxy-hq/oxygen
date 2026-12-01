@@ -24,8 +24,8 @@ oxy-server, api-*, airform  ── may import →  oxy (T2)  ── imports → 
   that depends on `oxy` fails the layering check.
 - **`oxy` must NOT import any `agentic-*` crate** (Platform → Agentic is banned; see
   `internal-docs/backend-architecture.md`).
-- Cross-cutting utilities and error types live in `oxy-shared` (re-exported here as
-  `oxy::shared`). Prefer extending `oxy-shared` over adding another leaf crate.
+- Cross-cutting utilities and error types live in `oxy-shared`; import `oxy_shared`
+  directly (the `oxy::shared` re-export is gone). Prefer extending `oxy-shared` over adding another leaf crate.
 - Use `OxyError` (`oxy_shared::errors`) + `thiserror`; `tracing` (`info!`/`warn!`/`debug!`),
   never `println!`; CLI-facing strings via the `StyledText` trait from `oxy_shared::theme`
   (re-exported as `oxy::theme`).
@@ -43,7 +43,7 @@ oxy-server, api-*, airform  ── may import →  oxy (T2)  ── imports → 
 | `metrics` (~0.2k) | Metrics plumbing. |
 | `github` (~0.1k) | GitHub API helpers. |
 | `observability` (~0.7k) | Core observability hooks (distinct from the `oxy-observability` crate). |
-| `types`, `database`, `render`, `state_dir` | Shared types, DB helpers, client renderer (`render_stream`), state-dir resolution. `theme` (`StyledText`) is `oxy-shared`'s since 2026-11-21, re-exported here; `execution_analytics` (the exec-analytics response types and storage) is `oxy-observability`'s since 2026-11-27; import it from there (the re-export is gone). |
+| `types`, `database`, `render` | Shared types, DB helpers, client renderer (`render_stream`). State-dir resolution is `oxy_shared::state_dir` (the `oxy::state_dir` re-export is gone). `theme` (`StyledText`) is `oxy-shared`'s since 2026-11-21, re-exported here; `execution_analytics` (the exec-analytics response types and storage) is `oxy-observability`'s since 2026-11-27; import it from there (the re-export is gone). |
 
 ## Key entry points
 
@@ -52,7 +52,6 @@ oxy-server, api-*, airform  ── may import →  oxy (T2)  ── imports → 
 - `oxy::exec_types` — execution/result type vocabulary; the result-truncation flag is `is_result_truncated` (`exec_types/reference.rs`).
 - `oxy::service::secret_manager` — project-scoped secret lookups (must filter by project — tenant isolation invariant).
 - `oxy::render::{render_stream, ClientRenderer}` — streaming render surface.
-- `oxy::state_dir::get_state_dir` — local state directory (used by the binary).
 
 ## Conventions
 

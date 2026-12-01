@@ -12,16 +12,16 @@ use airform_loader::LoadState;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 
 use oxy::adapters::secrets::SecretsManager;
-use oxy::config::ConfigManager;
 use oxy::config::model::{
     BigQuery, BigQueryKey, ClickHouse, Database, DatabaseType, DuckDB, DuckDBOptions, MotherDuck,
     Mysql, Postgres, Redshift, Snowflake,
 };
+use oxy::config::{ConfigManager, WorkingCopy};
 use oxy::connector::checkout_file_connection;
+use oxy_shared::file_duckdb_limits;
 
 use crate::config::OxyProjectConfig;
 use crate::error::AirformIntegrationError;
-use oxy::config::WorkingCopy;
 
 /// Build an airform `WarehouseAdapter` from a resolved Oxy `Database`.
 pub async fn build_adapter_from_db(
@@ -40,7 +40,7 @@ pub async fn build_adapter_from_db(
             Ok(Box::new(BigQueryAdapter::from_target(&target)?))
         }
         DatabaseType::DuckDB(duckdb) => {
-            refuse_file_duckdb_target(&db.name, duckdb, oxy::file_duckdb_limits::limits_apply())?;
+            refuse_file_duckdb_target(&db.name, duckdb, file_duckdb_limits::limits_apply())?;
             let target = duckdb_to_dbt_target(duckdb, config_manager, target_schema).await?;
             // For file-backed DuckDB, reuse the process-wide pool connection
             // rather than opening a fresh `duckdb_database` handle. Two
@@ -109,7 +109,7 @@ fn refuse_file_duckdb_target(
     );
     if limits_apply && is_file {
         return Err(anyhow::anyhow!(
-            oxy::file_duckdb_limits::write_refused_error(database, "an Airform run").to_string()
+            file_duckdb_limits::write_refused_error(database, "an Airform run").to_string()
         ));
     }
     Ok(())

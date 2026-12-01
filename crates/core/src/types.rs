@@ -7,9 +7,9 @@ use crate::{
         ReferenceKind, Table, Usage,
         event::{ArtifactKind, SandboxInfo, Step},
     },
-    types::tool_params::OmniQueryParams,
     utils::get_file_stem,
 };
+use oxy_config::tool_params::OmniQueryParams;
 
 pub mod agent;
 pub mod block;
@@ -18,8 +18,6 @@ pub mod message;
 pub mod pagination;
 pub mod run;
 pub mod task;
-/// Moved to `oxy-config` in depth G1 (wave G); re-exported at the old path.
-pub use oxy_config::tool_params;
 
 // Re-export commonly used types
 pub use agent::{ArtifactInfo, AskAgentResponse, LogItem, LogType};

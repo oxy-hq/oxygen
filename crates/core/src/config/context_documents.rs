@@ -112,7 +112,8 @@ pub(super) async fn read(files: Vec<DocumentFile>) -> Result<Vec<ContextDocument
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{ConfigBuilder, ContextDocuments, OnMissing, Origin};
+    use crate::config::{ConfigBuilder, OnMissing, Origin};
+    use oxy_config::artifacts::ContextDocuments;
 
     fn write(root: &std::path::Path, rel: &str, body: &str) {
         let path = root.join(rel);

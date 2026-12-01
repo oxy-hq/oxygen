@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 use tokio::fs;
 
-use crate::state_dir::resolve_state_dir_with_fallback;
 use oxy_compile::context_documents::{ContextPatterns, DocumentFile};
 use oxy_shared::errors::OxyError;
+use oxy_shared::state_dir::resolve_state_dir_with_fallback;
 
 use super::artifacts::{
     AgentEntry, AutomationEntry, EvalTestEntry, PipelineEntry, SimulationEntry,

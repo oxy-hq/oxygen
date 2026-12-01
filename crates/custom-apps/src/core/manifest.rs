@@ -793,8 +793,3 @@ mod oltp_changes_tests {
         assert!(message.contains("unknown field `mode`"), "{message}");
     }
 }
-
-/// A tar entry path is safe iff it's relative and contains no `..`
-/// component. The check is the kernel's, since a compile's commit tarball
-/// applies it too; re-exported here under its old name.
-pub use oxy_shared::utils::relative_path::is_safe_relative_path;

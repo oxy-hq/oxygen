@@ -6,7 +6,8 @@ use minijinja::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::types::{LookerQuery, SemanticQuery, tool_params::OmniQueryParams};
+use crate::types::{LookerQuery, SemanticQuery};
+use oxy_config::tool_params::OmniQueryParams;
 use oxy_shared::errors::OxyError;
 
 use super::{Document, Prompt, SQL, Table, output_container::Data, table::TableReference};

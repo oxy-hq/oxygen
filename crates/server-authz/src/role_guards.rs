@@ -23,8 +23,8 @@ use entity::workspace_members::WorkspaceRole;
 use std::future::Future;
 use std::marker::PhantomData;
 
-use crate::org_context::OrgContext;
-use crate::workspace_role::EffectiveWorkspaceRole;
+use contracts_authz::org_context::OrgContext;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 // The guards call `authz::enforce_guard(..)` / `authz::Action` / `authz::Resource`.
 // In `oxy-app` `authz` was `crate::server::authz`; here that surface IS this crate's
 // root (`enforce_guard` is defined in lib.rs; `Action`/`Resource` come from the

@@ -202,7 +202,7 @@ impl ArtifactTracker {
         children: &[Block],
         topic: String,
     ) -> Result<Option<ArtifactContent>, OxyError> {
-        let _default_params = crate::types::tool_params::OmniQueryParams {
+        let _default_params = oxy_config::tool_params::OmniQueryParams {
             fields: vec![],
             limit: None,
             sorts: None,
@@ -254,8 +254,8 @@ impl ArtifactTracker {
                     (
                         k.clone(),
                         match v {
-                            crate::types::tool_params::OrderType::Ascending => "asc".to_string(),
-                            crate::types::tool_params::OrderType::Descending => "desc".to_string(),
+                            oxy_config::tool_params::OrderType::Ascending => "asc".to_string(),
+                            oxy_config::tool_params::OrderType::Descending => "desc".to_string(),
                         },
                     )
                 })

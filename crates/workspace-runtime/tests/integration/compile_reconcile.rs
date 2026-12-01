@@ -400,10 +400,10 @@ mod default_branch {
     use super::*;
     use std::time::Duration;
 
-    use oxy::github::{BranchHeadError, DefaultBranchError};
     use oxy_compile_runtime::reconcile::default_branch::{
         DefaultBranchSource, MAX_PER_TICK, record_missing_with,
     };
+    use oxy_git::github::{branch_head::BranchHeadError, default_branch::DefaultBranchError};
 
     const BUDGET: Duration = Duration::from_secs(5);
 

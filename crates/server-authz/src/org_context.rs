@@ -25,11 +25,11 @@ use uuid::Uuid;
 
 use crate::Caller;
 
-/// The context itself is the port crate's (`contracts_authz::org_context`), so a
-/// crate that only reads it from the request (app-core's paywall) needs no
-/// dependency on this one. The same type: the extension this middleware inserts
-/// is the one they read.
-pub use contracts_authz::org_context::OrgContext;
+// The context itself is the port crate's (`contracts_authz::org_context`), so a
+// crate that only reads it from the request (app-core's paywall) needs no
+// dependency on this one. The same type: the extension this middleware inserts
+// is the one they read.
+use contracts_authz::org_context::OrgContext;
 
 pub struct OrgContextExtractor(pub OrgContext);
 

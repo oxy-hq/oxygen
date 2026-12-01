@@ -29,7 +29,7 @@ pub struct BlockHandler {
     pub usage: Arc<Mutex<Usage>>,
     streaming_message_persister: Option<Arc<StreamingMessagePersister>>,
     logs_persister: Option<Arc<LogsPersister>>,
-    current_omni_query: Option<crate::types::tool_params::OmniQueryParams>,
+    current_omni_query: Option<oxy_config::tool_params::OmniQueryParams>,
 }
 
 impl BlockHandler {
@@ -369,7 +369,7 @@ impl BlockHandler {
                             let (table_2d_array, is_truncated) = table.to_2d_array()?;
                             let query_params =
                                 self.current_omni_query.clone().unwrap_or_else(|| {
-                                    crate::types::tool_params::OmniQueryParams {
+                                    oxy_config::tool_params::OmniQueryParams {
                                         fields: vec![],
                                         limit: None,
                                         sorts: None,
@@ -383,10 +383,10 @@ impl BlockHandler {
                                         (
                                             k.clone(),
                                             match v {
-                                                crate::types::tool_params::OrderType::Ascending => {
+                                                oxy_config::tool_params::OrderType::Ascending => {
                                                     "asc".to_string()
                                                 }
-                                                crate::types::tool_params::OrderType::Descending => {
+                                                oxy_config::tool_params::OrderType::Descending => {
                                                     "desc".to_string()
                                                 }
                                             },

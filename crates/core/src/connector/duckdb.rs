@@ -78,7 +78,7 @@ impl DuckDB {
             }
             DuckDBOptions::File { path } => {
                 let path = path.clone();
-                let read_only = crate::file_duckdb_limits::limits_apply();
+                let read_only = oxy_shared::file_duckdb_limits::limits_apply();
                 tokio::task::spawn_blocking(move || checkout_file_blocking(&path, read_only))
                     .await
                     .map_err(|e| OxyError::DBError(format!("DuckDB checkout join error: {e}")))?
@@ -232,7 +232,7 @@ fn checkout_local_blocking(file_search_path: &str) -> Result<Connection, OxyErro
 /// situation that bypasses OS advisory locking and causes SIGSEGV in
 /// DuckDB's native code.
 pub fn checkout_file_connection(path: &str) -> Result<Connection, OxyError> {
-    checkout_file_blocking(path, crate::file_duckdb_limits::limits_apply())
+    checkout_file_blocking(path, oxy_shared::file_duckdb_limits::limits_apply())
 }
 
 /// Check out a pooled connection for a local directory database (CSV/Parquet
@@ -286,7 +286,7 @@ pub fn release_local_connection(dataset_dir: impl AsRef<Path>) {
 
 /// Synchronous body of [`DuckDB::init_connection`] for `File` mode.
 ///
-/// `read_only` is set on the cloud roles (`oxy::file_duckdb_limits`): there a
+/// `read_only` is set on the cloud roles (`oxy_shared::file_duckdb_limits`): there a
 /// file DuckDB is deprecated and only revisions compiled before its refusal
 /// still reach it, and opening it read-only makes a write fail at DuckDB rather
 /// than land in a file nobody else reads. The single-process role opens it read-write, as it always has.

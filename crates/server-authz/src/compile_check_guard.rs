@@ -15,8 +15,8 @@ use axum::http::request::Parts;
 use entity::workspace_members::WorkspaceRole;
 use std::future::Future;
 
-use crate::workspace_role::EffectiveWorkspaceRole;
 use crate::{Action, Caller, Resource, enforce, request_facts};
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 
 const LABEL: &str = "guard.compile_check";
 

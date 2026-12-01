@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::config::model::Config;
 
-pub use oxy_compile::servability::{PinRefusal, check_revision, load_config_value};
+use oxy_compile::servability::PinRefusal;
 
 /// [`oxy_compile::servability::check_pinnable`] over [`Config`].
 pub async fn check_pinnable(

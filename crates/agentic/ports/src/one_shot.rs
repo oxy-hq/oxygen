@@ -6,7 +6,7 @@
 
 mod images;
 
-pub use images::{ImageInput, ImageLimits, ImageMediaType, ImageRequest, OneShotImageError};
+pub use images::OneShotImageError;
 
 use agentic_llm::LlmClient;
 

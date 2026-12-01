@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 use entity::workspaces::WorkspaceStatus;
 use entity::{eval_test_definitions, organizations, workspaces};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::{EvalTest, EvalTests, ReadOnly};
+use oxy::config::ReadOnly;
+use oxy_config::artifacts::{EvalTest, EvalTests};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, EntityTrait, QueryFilter, Statement,

@@ -41,8 +41,8 @@ use crate::caller::Caller;
 
 // `PlatformFlags` and `Checked` are the enforcement port's vocabulary since C2, so a
 // domain that reads standing through `contracts_authz::AuthzEnforcer` names the same
-// types. Re-exported so every `globals::{PlatformFlags, Checked}` path still resolves.
-pub use contracts_authz::{Checked, PlatformFlags};
+// types.
+use contracts_authz::{Checked, PlatformFlags};
 
 /// Is the caller Oxy's root, **as this credential carries it**? The owner allow-list
 /// is an env read with no DB, so sync callers that need only this half don't have to

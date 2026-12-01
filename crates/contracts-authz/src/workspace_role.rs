@@ -6,7 +6,7 @@
 //! The writer and every reader (`oxy_server_authz::role_guards` and the surfaces)
 //! must name one type, so it lives in the port crate, and its extractor impls
 //! come with it (the orphan rule). Moved here from `oxy_server_authz` in C3a
-//! (2026-11-28), which re-exports it at `oxy_server_authz::workspace_role`. It is
+//! (2026-11-28); import it from here. It is
 //! the reason this crate depends on `axum`.
 
 use axum::extract::{FromRequestParts, OptionalFromRequestParts};

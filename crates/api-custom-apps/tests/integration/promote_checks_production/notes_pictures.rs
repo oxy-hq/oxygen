@@ -3,7 +3,7 @@
 //! request carries. With the stub of `notes` in the model's place.
 
 use agentic_core::delegation::TaskOutcome;
-use agentic_pipeline::one_shot::ImageLimits;
+use agentic_llm::ImageLimits;
 use oxy_api_custom_apps::custom_apps_build_checks::ai::executor::run_guarded;
 
 use super::notes::{

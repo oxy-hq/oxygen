@@ -122,8 +122,7 @@ where
 }
 
 // `EffectiveWorkspaceRole` and its extension-reading extractors live in the
-// authorization port (`contracts_authz::workspace_role`, since C3a; also
-// re-exported at `oxy_server_authz::workspace_role`, one type either way). The
+// authorization port (`contracts_authz::workspace_role`, since C3a). The
 // workspace middleware below still resolves and inserts it; re-exported here so
 // the original `middlewares::workspace_context::EffectiveWorkspaceRole` path
 // keeps resolving.

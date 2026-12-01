@@ -36,10 +36,8 @@ use uuid::Uuid;
 pub use drift::{SemanticPinNotice, pin_drift};
 pub use environment::{EnvironmentPin, NotReadyCause, PinNotReady, effective_pin, environment_pin};
 // The pin rule itself is `oxy_compile::servability`'s (since depth G0b), as a
-// workspace preview (`oxy-previews`) applies it too; re-exported under its old
-// names for one release (`internal-docs/crate-tiers.md`, stage C follow-ups).
-pub use oxy_compile::servability::PinRefusal;
-use oxy_compile::servability::check_revision;
+// workspace preview (`oxy-previews`) applies it too.
+use oxy_compile::servability::{PinRefusal, check_revision};
 
 /// [`oxy_compile::servability::check_pinnable`] over this binary's config type,
 /// the non-generic form this module has always exported (depth G2d). It reads

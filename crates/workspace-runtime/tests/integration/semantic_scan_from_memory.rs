@@ -15,9 +15,8 @@
 
 use entity::{semantic_topics, semantic_views};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::scan::{
-    ScanDirParse, SemanticEntity, SemanticTarget, read_semantic_entity, scan_dir,
-};
+use oxy::config::scan::{ScanDirParse, SemanticTarget, read_semantic_entity, scan_dir};
+use oxy_config::scan_dir::SemanticEntity;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
 use uuid::Uuid;

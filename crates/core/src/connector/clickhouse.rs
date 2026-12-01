@@ -7,14 +7,12 @@ use std::io::Cursor;
 use uuid::Uuid;
 
 use crate::{
-    adapters::{
-        secrets::SecretsManager,
-        session_filters::{FilterProcessor, SessionFilters},
-    },
+    adapters::secrets::SecretsManager,
     config::model::{
         ClickHouse as ConfigClickHouse, ClickHouseConnectionOverride, ConnectionOverride,
     },
 };
+use oxy_config::session_filters::{FilterProcessor, SessionFilters};
 use oxy_shared::errors::OxyError;
 
 use super::constants::LOAD_RESULT;

@@ -259,7 +259,7 @@ tasks: []
         let automation: Automation = parse_yaml(yaml).expect("Should parse at serde level");
 
         let config = create_test_config();
-        let context = oxy::config::validate::ValidationContext { config };
+        let context = oxy_config::validate::ValidationContext { config };
 
         let result = automation.validate_with(&context);
         assert!(result.is_err(), "Empty tasks should fail garde validation");

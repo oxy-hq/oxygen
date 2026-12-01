@@ -4,9 +4,7 @@ pub mod apps_helpers;
 // G-DESIGN §3); re-exported here at the old `oxy::config::*` paths for one
 // release. `parser` and `test_expect` were private and stay so there.
 use garde::Validate;
-pub use oxy_config::{
-    auth, health_check, model, preagg_check, schema_type_converter, test_config, validate,
-};
+pub use oxy_config::{model, test_config};
 mod agent_census;
 /// Moved to `oxy_config::artifacts` in depth G4a; kept as a private path so
 /// this crate's modules name it unchanged.
@@ -16,7 +14,7 @@ mod artifacts {
 mod agent_ref;
 mod builder;
 mod compiled;
-pub use oxy_config::constants;
+pub(crate) use oxy_config::constants;
 mod context_documents;
 mod context_graph;
 mod manager;
@@ -31,8 +29,8 @@ mod storage;
 
 use model::Config;
 
+use oxy_config::validate::ValidationContext;
 use std::fs;
-use validate::ValidationContext;
 
 use oxy_shared::errors::OxyError;
 
@@ -41,13 +39,8 @@ pub use builder::{ConfigBuilder, OnMissing};
 pub use context_graph::{ContextGraphSources, GraphArtifact};
 pub use manager::{ConfigManager, DiskSlot, Origin, ReadOnly, ResolveWorkspaceFile, WorkingCopy};
 pub use naming::artifact_name;
-pub use oxy_config::artifacts::{
-    AgentEntry, AgentRef, ArtifactError, AutomationEntry, CompiledArtifact, ContextDocument,
-    ContextDocuments, EvalTest, EvalTestEntry, EvalTests, PipelineEntry, QuickBooksSource,
-    SimulationEntry, VerifiedQueryEntry, pipeline_quickbooks_source, pipeline_source_kind,
-};
 pub use revision_files::{RevisionFile, RevisionFileEntry, RevisionFileKind};
-pub use scan::{CompiledSemanticFiles, ScanDir, SemanticEntity, SemanticFile, SemanticTarget};
+pub use scan::SemanticTarget;
 pub use served_revision::ServedRevision;
 
 pub fn parse_config(config_path: &PathBuf, project_path: PathBuf) -> Result<Config, OxyError> {

@@ -1,4 +1,4 @@
-use crate::utils::get_encryption_key;
+use oxy_platform::secrets::get_encryption_key;
 
 /// Environment variables for GitHub integration
 pub struct GitHubEnv;

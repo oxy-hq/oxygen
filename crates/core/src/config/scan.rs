@@ -53,13 +53,12 @@ use super::storage::ConfigStorage;
 // `SemanticFile` and the two reader-order helpers moved to
 // `oxy_config::semantic_files` in depth G3 (wave G), so the compile-time
 // semantic gate (now compile-runtime's) parses with the scan's own pieces.
-pub use oxy_config::semantic_files::SemanticFile;
-use oxy_config::semantic_files::{reader_order, relative_scan_path};
+use oxy_config::semantic_files::{SemanticFile, reader_order, relative_scan_path};
 
-/// `ScanDir`, `CompiledSemanticFiles`, `SemanticEntity` and the materialised
-/// tempdirs moved to `oxy_config::scan_dir` in depth G4a (wave G) so the
-/// workspace ports can name them; re-exported here at their old paths.
-pub use oxy_config::scan_dir::{
+// `ScanDir`, `CompiledSemanticFiles`, `SemanticEntity` and the materialised
+// tempdirs moved to `oxy_config::scan_dir` in depth G4a (wave G) so the
+// workspace ports can name them.
+use oxy_config::scan_dir::{
     CompiledSemanticFiles, MaterialisedContext, MaterialisedMonitorConfig, ScanDir, SemanticEntity,
 };
 

@@ -5,7 +5,7 @@
 use std::sync::Mutex;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_pipeline::one_shot::{ImageInput, ImageLimits};
+use agentic_llm::{ImageInput, ImageLimits};
 use agentic_runtime::worker::TaskExecutor;
 use async_trait::async_trait;
 use entity::app_builds;

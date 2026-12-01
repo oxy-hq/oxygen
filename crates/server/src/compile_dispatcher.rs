@@ -144,7 +144,7 @@ impl OxyCompileDispatcher {
                 "compile: branch {branch:?} has no worktree on this node — re-run the staging compile"
             ));
         }
-        oxy::adapters::workspace::effective_workspace_path(&row, Some(branch))
+        oxy_git::workspace_path::effective_workspace_path(&row, Some(branch))
             .await
             .map_err(|e| format!("compile: {e}"))
     }

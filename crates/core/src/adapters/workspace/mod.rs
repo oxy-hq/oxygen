@@ -16,8 +16,8 @@ use uuid::Uuid;
 
 use crate::config::resolve_local_workspace_path;
 use crate::database::client::establish_connection;
-use crate::state_dir::get_state_dir;
 use oxy_shared::errors::OxyError;
+use oxy_shared::state_dir::get_state_dir;
 
 /// Canonical on-disk root for a workspace: `<state_dir>/workspaces/<workspace_id>`.
 ///
@@ -30,10 +30,9 @@ pub fn workspace_root_path(workspace_id: Uuid) -> PathBuf {
         .join(workspace_id.to_string())
 }
 
-/// The working copy `(workspace, branch)` resolves to. Moved to
-/// `oxy_git::workspace_path` in depth G3a (wave G); re-exported here for one
-/// release.
-pub use oxy_git::workspace_path::effective_workspace_path;
+// The working copy `(workspace, branch)` resolves to: `oxy_git::workspace_path`'s
+// since depth G3a (wave G).
+use oxy_git::workspace_path::effective_workspace_path;
 
 pub async fn resolve_workspace_path(workspace_id: Uuid) -> Result<PathBuf, OxyError> {
     if workspace_id.is_nil() {

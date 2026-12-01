@@ -21,7 +21,7 @@
 //! other role (`ide`, `serve`, `worker`) refuses to start, naming each setting
 //! it is missing, instead of booting into a state that fails later and
 //! somewhere else. Such a process also may never create the key file later
-//! (`oxy::utils::forbid_key_file_creation`).
+//! (`oxy_platform::secrets::forbid_key_file_creation`).
 //!
 //! A key that is set is not yet the right key. [`check_encryption_key`] runs
 //! after migrations, in every role including `all`, and refuses a key that
@@ -43,7 +43,7 @@ struct Requirement {
 fn requirements() -> [Requirement; 3] {
     [
         Requirement {
-            var: oxy::utils::ENCRYPTION_KEY_VAR,
+            var: oxy_platform::secrets::ENCRYPTION_KEY_VAR,
             why: "the AES key for stored secrets; base64 of 32 bytes, e.g. `openssl rand -base64 32`. \
                   Every node must hold the same value. Not needed in Kubernetes once the key \
                   is in server_keys row `master_key`, sealed by KMS",
@@ -78,12 +78,13 @@ pub fn check(
     let mut problems = Vec::new();
     for req in requirements() {
         let value = read(req.var).filter(|v| !v.trim().is_empty());
-        let key_may_be_stored = req.var == oxy::utils::ENCRYPTION_KEY_VAR && in_kubernetes;
+        let key_may_be_stored =
+            req.var == oxy_platform::secrets::ENCRYPTION_KEY_VAR && in_kubernetes;
         match value {
             None if key_may_be_stored => {}
             None => problems.push(problem_not_set(&req)),
-            Some(v) if req.var == oxy::utils::ENCRYPTION_KEY_VAR => {
-                if let Err(e) = oxy::utils::parse_encryption_key(&v) {
+            Some(v) if req.var == oxy_platform::secrets::ENCRYPTION_KEY_VAR => {
+                if let Err(e) = oxy_platform::secrets::parse_encryption_key(&v) {
                     problems.push(format!(
                         "  {}: set but unusable ({e}). {}",
                         req.var, req.why
@@ -123,7 +124,7 @@ fn check_key_after_load(role: Role, key_loaded: bool, variable_set: bool) -> Res
     }
     let key = requirements()
         .into_iter()
-        .find(|r| r.var == oxy::utils::ENCRYPTION_KEY_VAR)
+        .find(|r| r.var == oxy_platform::secrets::ENCRYPTION_KEY_VAR)
         .expect("the key is a requirement");
     Err(refusal(role, &[problem_not_set(&key)]))
 }
@@ -133,7 +134,7 @@ fn check_key_after_load(role: Role, key_loaded: bool, variable_set: bool) -> Res
 /// its own for the rest of its life.
 pub fn check_process_env(role: Role) -> Result<(), String> {
     if role != Role::All {
-        oxy::utils::forbid_key_file_creation(format!("OXY_ROLE={}", role.as_str()));
+        oxy_platform::secrets::forbid_key_file_creation(format!("OXY_ROLE={}", role.as_str()));
     }
     check(
         role,
@@ -172,8 +173,9 @@ async fn master_key_db() -> Result<sea_orm::DatabaseConnection, String> {
 pub async fn check_encryption_key() -> Result<(), String> {
     check_key_after_load(
         oxy_app_core::process_role::current_process_role(),
-        oxy::utils::installed_master_key().is_some(),
-        std::env::var(oxy::utils::ENCRYPTION_KEY_VAR).is_ok_and(|v| !v.trim().is_empty()),
+        oxy_platform::secrets::installed_master_key().is_some(),
+        std::env::var(oxy_platform::secrets::ENCRYPTION_KEY_VAR)
+            .is_ok_and(|v| !v.trim().is_empty()),
     )?;
     let db = oxy::database::client::establish_connection()
         .await

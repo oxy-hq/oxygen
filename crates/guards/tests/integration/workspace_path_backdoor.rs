@@ -1,8 +1,8 @@
 //! The one way to reach the working copy without asking the type system.
 //!
 //! `ConfigManager<ReadOnly>` cannot hand out a workspace path. But
-//! `oxy::adapters::workspace::{resolve_workspace_path, effective_workspace_path}`
-//! (the second `oxy_git::workspace_path`'s since depth G3, re-exported there)
+//! `oxy::adapters::workspace::resolve_workspace_path` and
+//! `oxy_git::workspace_path::effective_workspace_path` (moved there in depth G3)
 //! are free functions that return a `PathBuf` from a database column, with no
 //! capability involved and — importantly — **without stat-ing it**. A handler
 //! that calls one gets a path that always resolves and, on a stateless replica,
@@ -99,7 +99,7 @@ const ALLOWED: &[(&str, &str)] = &[
 fn resolves_a_workspace_path(src: &str) -> bool {
     // The DB-backed resolvers, qualified or imported from `oxy::adapters::workspace`,
     // or from `oxy_git::workspace_path`, where `effective_workspace_path` lives
-    // since depth G3 (`oxy` re-exports it). Missing the new home would let a
+    // since depth G3. Missing the new home would let a
     // caller reach the path unseen and leave its allowlist entry looking stale.
     let imports_adapter =
         src.contains("oxy::adapters::workspace") || src.contains("oxy_git::workspace_path");

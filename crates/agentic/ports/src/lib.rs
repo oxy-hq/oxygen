@@ -10,7 +10,7 @@
 //! - [`platform`]: [`platform::ProjectContext`] and
 //!   [`platform::PlatformContext`], the full handle a run is given, plus
 //!   [`platform::RunPlatformResolver`] (A1).
-//! - Run vocabulary (A2): [`thinking_mode`], [`errors`], [`source_types`],
+//! - Run vocabulary (A2): [`thinking_mode`], [`errors`],
 //!   [`run_metadata`], [`automation_request`], [`app_function_task`].
 //! - Domain-free run behaviour (A2): [`automation_seed`],
 //!   [`function_schedule`] and [`app_function_queue`] seed queued runs, [`queued_answer`] queues a
@@ -47,6 +47,5 @@ pub mod queued_run;
 pub mod retry;
 pub mod run_metadata;
 pub mod schedule_fire;
-pub mod source_types;
 pub mod thinking_mode;
 pub mod usage;

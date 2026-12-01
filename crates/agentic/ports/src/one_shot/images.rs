@@ -12,9 +12,7 @@
 //! recorded on the inference span, and a request marked `private` records no
 //! prompt and no answer either.
 
-pub use agentic_llm::{ImageInput, ImageLimits, ImageMediaType, ImageRequest};
-
-use agentic_llm::ImageCompletionError;
+use agentic_llm::{ImageCompletionError, ImageLimits, ImageRequest};
 
 use super::OneShotCompleter;
 
@@ -86,7 +84,7 @@ impl OneShotCompleter {
 #[cfg(test)]
 mod tests {
     use agentic_llm::LlmError;
-    use agentic_llm::{LlmVendor, ResolvedModelInfo};
+    use agentic_llm::{ImageInput, LlmVendor, ResolvedModelInfo};
     use serde_json::{Value, json};
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};

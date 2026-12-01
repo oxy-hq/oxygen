@@ -26,15 +26,6 @@ use tokio_util::sync::CancellationToken;
 pub const MAX_DISPLAY_ROWS: usize = 100;
 pub const MAX_OUTPUT_LENGTH: usize = 1000;
 
-/// Re-export of [`oxy_platform::secrets::get_encryption_key`] for source
-/// compatibility — the implementation moved to the `oxy-platform` crate so
-/// `airhouse` and other leaf integrations can use it without pulling in the
-/// full `oxy` crate.
-pub use oxy_platform::secrets::{
-    ENCRYPTION_KEY_VAR, forbid_key_file_creation, get_encryption_key, installed_master_key,
-    parse_encryption_key,
-};
-
 pub fn truncate_with_ellipsis(s: &str, max_width: Option<usize>) -> String {
     // We should truncate at grapheme-boundary and compute character-widths,
     // yet the dependencies on unicode-segmentation and unicode-width are

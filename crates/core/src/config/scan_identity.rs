@@ -10,7 +10,7 @@
 
 use sha2::{Digest, Sha256};
 
-use super::scan::CompiledSemanticFiles;
+use oxy_config::scan_dir::CompiledSemanticFiles;
 
 /// SHA-256 over the scan's files, length-prefixed so no two different file
 /// lists can hash alike by moving a boundary.
@@ -34,8 +34,9 @@ fn put(hasher: &mut Sha256, part: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::scan::{CompiledSemanticFiles, SemanticFile};
     use super::*;
+    use oxy_config::scan_dir::CompiledSemanticFiles;
+    use oxy_config::semantic_files::SemanticFile;
 
     fn file(path: &str, yaml: &str) -> SemanticFile {
         SemanticFile {

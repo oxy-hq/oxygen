@@ -192,7 +192,7 @@ pub enum EventKind {
         is_verified: bool,
     },
     OmniQueryGenerated {
-        query: crate::types::tool_params::OmniQueryParams,
+        query: oxy_config::tool_params::OmniQueryParams,
         is_verified: bool,
     },
     ArtifactFinished {

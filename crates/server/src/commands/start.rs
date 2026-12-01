@@ -1,9 +1,9 @@
 use super::args::StartArgs;
 use super::serve::start_server_and_web_app;
 use oxy::database::docker;
-use oxy::state_dir::get_state_dir;
 use oxy::theme::StyledText;
 use oxy_shared::errors::OxyError;
+use oxy_shared::state_dir::get_state_dir;
 
 pub async fn start_database_and_server(
     args: StartArgs,

@@ -9,12 +9,12 @@ use std::sync::Arc;
 use tokio::sync::mpsc;
 
 use crate::adapters::secrets::SecretsManager;
-use crate::adapters::session_filters::{FilterProcessor, SessionFilters};
 use crate::config::model::{ConnectionOverride, SnowflakeAuthType};
 use crate::config::{
     ConfigManager,
     model::{Snowflake as SnowflakeConfig, SnowflakeConnectionOverride},
 };
+use oxy_config::session_filters::{FilterProcessor, SessionFilters};
 use oxy_shared::errors::OxyError;
 
 use super::constants::{CREATE_CONN, EXECUTE_QUERY, SNOWFLAKE_SESSION_VAR_LIMIT};

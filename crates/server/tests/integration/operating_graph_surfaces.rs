@@ -107,7 +107,7 @@ async fn both_surfaces_compose_the_same_reach() {
         tenancy: &membership,
     };
     for (who, standing) in [(office, as_member), (nia, as_worker), (boss, as_member)] {
-        let viewer: oxy_server_authz::contract::Caller =
+        let viewer: contracts_authz::Caller =
             oxy_server_authz::Caller::without_credential(who, "viewer@example.com").into();
         let gates = oxy_api_custom_apps::custom_apps_gates::reach_of_viewer(
             reads,

@@ -18,16 +18,6 @@
 
 pub use oxy_authz::*;
 
-/// The enforcement driver port this crate implements ([`enforcer`]). Re-exported
-/// so `oxy-app-core` names the trait it holds on `AppState` over its existing
-/// dependency on this crate, not over a new T1 → T1 one (until D5 re-tiers it).
-pub use contracts_authz as contract;
-
-/// The pure Factory checks (`may_use_factory`, `may_check_compile`,
-/// `may_use_factory_in_org`), moved to the model crate in C3a. Named here so
-/// `oxy_server_authz::factory::..` keeps resolving.
-pub use oxy_authz::factory;
-
 pub mod app_scope_guard;
 pub mod assume;
 pub mod assume_authority;
@@ -47,7 +37,6 @@ pub mod platform_cap_guard;
 mod preview_guard;
 pub mod role_guards;
 pub mod staff;
-pub mod workspace_role;
 
 #[cfg(test)]
 mod differential;
