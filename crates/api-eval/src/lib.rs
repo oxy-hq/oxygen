@@ -39,15 +39,21 @@ mod test_command;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
+use oxy_compile::CompileHost;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The workspace seam's share, merged inside `/api/{workspace_id}`: the eval
 /// runs ([`runs`]).
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): the compile ports `create_run`
+/// reads the served revision through, which `oxy-server` copies out of
+/// `AppState::compile_host` at the mount (`state_seams`) and which are applied
+/// here.
+pub fn workspace_routes(compile: CompileHost) -> Router {
     Router::new()
         .route("/evals/runs", post(runs::handlers::create_run))
         .route("/evals/runs/{run_id}", get(runs::handlers::get_run))
+        .with_state(compile)
 }
 
 const fn fleet(path: &'static str) -> RouteRoleDecl {

@@ -49,16 +49,20 @@ pub mod metric_tree;
 pub mod metric_tree_probe;
 pub mod metric_tree_projection;
 mod runtime_pool;
+mod state;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 pub use anomaly_notify::tasks;
+pub use state::MetricMonitoringState;
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`.
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1), applied here: `oxy-server` builds
+/// [`MetricMonitoringState`] from `AppState` at the mount (`state_seams`).
+pub fn workspace_routes(state: MetricMonitoringState) -> Router {
     Router::new()
         // Metric tree — structure + pure analysis ops over the semantic model.
         // Merged as its own sub-router so the diagnostic probe layers over
@@ -68,6 +72,7 @@ pub fn workspace_routes() -> Router<AppState> {
         // answer on `/semantic/monitors/`, which nothing calls.
         .route("/semantic/monitors", get(metric_anomalies::list_monitors))
         .nest("/semantic/anomalies", anomaly_routes())
+        .with_state(state)
 }
 
 /// The external seam's share: merged inside `/external/api/{workspace_id}`.
@@ -78,8 +83,10 @@ pub fn workspace_routes() -> Router<AppState> {
 /// long-running (a scan waits up to 55 s before answering `pending: true`; an
 /// uncached explain runs a 20-30 s recursive search) but bounded by the same
 /// `timeout_middleware` the rest of that tree carries.
-pub fn external_routes() -> Router<AppState> {
-    Router::new().nest("/semantic/anomalies", anomaly_routes())
+pub fn external_routes(state: MetricMonitoringState) -> Router {
+    Router::new()
+        .nest("/semantic/anomalies", anomaly_routes())
+        .with_state(state)
 }
 
 /// Metric-tree structure + analysis ops, carrying the diagnostic probe.
@@ -94,7 +101,7 @@ pub fn external_routes() -> Router<AppState> {
 /// secrets — so a replica answers these. The outage behind that is
 /// oxy-hq/oxygen#878 (every call 500'd on the serve fleet when these read
 /// `semantics_scan_path()` directly).
-fn metric_tree_routes() -> Router<AppState> {
+fn metric_tree_routes() -> Router<MetricMonitoringState> {
     Router::new()
         .route("/semantic/metric-tree", get(metric_tree::get_metric_tree))
         .route(
@@ -137,7 +144,7 @@ fn metric_tree_routes() -> Router<AppState> {
 }
 
 /// The anomaly inbox, nested at `/semantic/anomalies` on both trees.
-fn anomaly_routes() -> Router<AppState> {
+fn anomaly_routes() -> Router<MetricMonitoringState> {
     Router::new()
         .route("/", get(metric_anomalies::list_anomalies))
         // Reads `.monitor.yml` and the semantic model from the compiled
@@ -208,6 +215,16 @@ mod tests {
     use axum::http::{Method, Request, StatusCode};
     use tower::ServiceExt;
 
+    /// The surface state over the real ports, as `oxy-server` builds it from
+    /// `AppState` at the mount.
+    fn test_state() -> MetricMonitoringState {
+        MetricMonitoringState {
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+            run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        }
+    }
+
     /// The routes came from `oxy-app`, where `route_fleet`'s type proved the
     /// role. Here the role is a declaration, so hold it: each route is DECLARED
     /// FleetOk exactly once — not merely unclassified, which `classify` also
@@ -275,20 +292,7 @@ mod tests {
     /// one, without running a handler.
     #[tokio::test]
     async fn every_declared_route_is_mounted() {
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = workspace_routes(test_state());
         for decl in workspace_route_roles() {
             let uri = decl
                 .path
@@ -322,20 +326,7 @@ mod tests {
     /// tree is `served_router_tests`' business.)
     #[tokio::test]
     async fn the_external_tree_carries_the_full_anomaly_inbox() {
-        let router = external_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = external_routes(test_state());
         let id = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
         for path in [
             "/semantic/anomalies".to_string(),
@@ -376,12 +367,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

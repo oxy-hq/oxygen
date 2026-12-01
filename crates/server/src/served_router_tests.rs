@@ -4190,7 +4190,10 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
 fn the_composition_carries_the_compile_console_nest() {
     use oxy_app_core::pods::role_manifest::RouteRole;
     use oxy_server_authz::Action;
-    let seams = surface_seams();
+    // The compile console is built over the state (`state_seams`), appended
+    // after the seam's own nests.
+    let seams =
+        crate::state_seams::with_state_routes(surface_seams(), &crate::router::bare_app_state());
     let nests: Vec<_> = seams
         .admin_nests
         .iter()
@@ -5111,7 +5114,8 @@ async fn the_composition_carries_assume_role_on_the_api_seam() {
             .expect("oneshot")
             .status()
     }
-    let seams = surface_seams();
+    let seams =
+        crate::state_seams::with_state_routes(surface_seams(), &crate::router::bare_app_state());
     for uri in ["/assume", "/assume/current", "/assume/history"] {
         assert_eq!(
             trace(&seams.api.routes, uri).await,
@@ -5568,7 +5572,10 @@ async fn the_composition_carries_no_billing_on_any_seam() {
             .expect("oneshot")
             .status()
     }
-    let seams = surface_seams();
+    // With the state seams' routers merged in, as at boot: the GitHub webhook
+    // (the control below) is built over the state (`state_seams`).
+    let seams =
+        crate::state_seams::with_state_routes(surface_seams(), &crate::router::bare_app_state());
     assert!(
         seams
             .admin

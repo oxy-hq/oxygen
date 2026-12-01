@@ -67,16 +67,17 @@ pub mod revisions;
 pub mod runs;
 pub mod sample;
 pub mod service;
+mod state;
 
 use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::{BackgroundSeam, TaskSeam};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 pub use admin::admin_nests;
+pub use state::PreviewsState;
 
 /// The previews routes, relative to `/{workspace_id}/previews`.
 ///
@@ -88,7 +89,10 @@ pub use admin::admin_nests;
 /// to read; and a request carrying the preview header must still be able to
 /// manage previews, which the read-only guard inside `workspace_middleware`
 /// would refuse.
-pub fn routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1), applied here: `oxy-server` builds
+/// [`PreviewsState`] from `AppState` at the mount (`state_seams`).
+pub fn routes(state: PreviewsState) -> Router {
     Router::new()
         .route(
             "/",
@@ -108,6 +112,7 @@ pub fn routes() -> Router<AppState> {
             "/sources",
             get(handlers::list_sources).put(handlers::put_source),
         )
+        .with_state(state)
 }
 
 /// Every path in [`routes`], FleetOk for every method, as `route_fleet`
@@ -145,7 +150,9 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// branch is and queues a compile of that commit; the status reads
 /// Postgres. Both FleetOk. A branch GitHub does not have is refused
 /// with the reason.
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Over [`PreviewsState`] as [`routes`] is, applied here.
+pub fn workspace_routes(state: PreviewsState) -> Router {
     Router::new()
         .route(
             "/compile/staging",
@@ -155,6 +162,7 @@ pub fn workspace_routes() -> Router<AppState> {
             "/compile/staging/status",
             get(compile_staging::staging_compile_status),
         )
+        .with_state(state)
 }
 
 /// Pod placement for [`workspace_routes`], relative to the workspace tree:
@@ -322,20 +330,10 @@ mod tests {
         use axum::body::Body;
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = workspace_routes(PreviewsState {
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            platform: crate::workspace_ports::platform_db(),
+        });
         for (uri, want) in [
             ("/compile/staging", StatusCode::METHOD_NOT_ALLOWED),
             ("/compile/staging/status", StatusCode::METHOD_NOT_ALLOWED),
@@ -358,12 +356,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

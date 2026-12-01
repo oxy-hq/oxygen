@@ -25,7 +25,7 @@ oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
 oxy = { workspace = true }
 entity = { workspace = true }
 agentic-analytics = { workspace = true }       # the `MetricTreeRunner` trait, anomaly periods
-agentic-runtime = { workspace = true }         # `AgenticState`, the anomaly handlers' database handle; the manual scan's run row; `TaskExecutor`; `DurableRunQueue`, the delivery's `RunQueue` adapter
+agentic-runtime = { workspace = true }         # `AgenticState`, the anomaly handlers' database handle; the manual scan's run row; `TaskExecutor` (and the tests' `DurableRunQueue`; `src` takes the `RunQueue` port from its state)
 agentic-core = { workspace = true }            # the delivery task's spec and outcome
 async-trait = { workspace = true }
 futures = { workspace = true }

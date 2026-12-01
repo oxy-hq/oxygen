@@ -69,6 +69,7 @@ mod served_router_tests;
 #[cfg(test)]
 mod shared_state_boot_tests;
 mod shared_state_check;
+pub mod state_seams;
 mod static_assets;
 mod worker_health;
 mod worker_metrics;
@@ -171,7 +172,8 @@ fn public_seam_routes() -> SeamRouter {
         // The custom-app public tree (its one-shot ask) and Slack's webhooks
         // need the driver ports: `driver_seams`.
         .merge(oxy_api_world_model::public_routes())
-        .merge(oxy_api_github::public_routes())
+        // The GitHub App's webhook takes the `CompileHost` from the state:
+        // `state_seams`.
         // The OAuth callbacks (`/quickbooks/oauth/callback`,
         // `/oauth/{provider}/callback`), `oxy-api-workspace-config`'s since
         // 2026-11-21: the vendor redirects a bare browser here, and the
@@ -190,23 +192,21 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
         .merge(oxy_api_custom_apps::workspace_routes())
         .merge(oxy_api_experiment::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_world_model::workspace_routes())
-        .merge(oxy_api_metric_monitoring::workspace_routes())
+        // Metric monitoring, the staging compile (`oxy-api-previews`) and the
+        // eval runs are built over the state: `state_seams`.
         .merge(oxy_api_observability::workspace_routes())
         .merge(oxy_api_workspace_config::workspace_routes())
-        .merge(oxy_api_previews::workspace_routes())
         .merge(oxy_api_identity::workspace_routes())
         .merge(oxy_api_threads::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_workspaces::workspace_routes())
         .merge(oxy_api_semantic::workspace_routes())
-        .merge(oxy_api_eval::workspace_routes())
 }
 
 /// The sibling crates merged into the curated `/external/api/{workspace_id}`
-/// tree standalone apps call.
+/// tree standalone apps call. The metric-monitoring anomaly inbox is built
+/// over the state: `state_seams`.
 fn external_seam_routes() -> SeamRouter {
-    oxy_api_world_model::external_routes()
-        .merge(oxy_api_metric_monitoring::external_routes())
-        .merge(oxy_api_semantic::external_routes())
+    oxy_api_world_model::external_routes().merge(oxy_api_semantic::external_routes())
 }
 
 /// Every surface this composition root mounts, by seam. `cli` forwards it into
@@ -408,9 +408,10 @@ pub fn surface_seams() -> SurfaceSeams {
                 .collect(),
         },
         // Workspace previews, beside the workspace tree behind the access
-        // check alone.
+        // check alone. The routes are built over the state (`state_seams`);
+        // their declarations ride here.
         previews: SurfaceSeam {
-            routes: oxy_api_previews::routes(),
+            routes: axum::Router::new(),
             decls: oxy_api_previews::route_roles().to_vec(),
         },
         public: SurfaceSeam {
@@ -467,11 +468,9 @@ pub fn surface_seams() -> SurfaceSeams {
         // door, the refusal while acting and the capability it names, in
         // the order `oxy-app` nested them: the task fleet's console
         // (`/admin/internal-jobs`, `oxy-api-admin`'s), then the compile
-        // console (`/admin/compiles`, `oxy-api-previews`').
-        admin_nests: oxy_api_admin::admin_nests()
-            .into_iter()
-            .chain(oxy_api_previews::admin_nests())
-            .collect(),
+        // console (`/admin/compiles`, `oxy-api-previews`'), which is built
+        // over the state and appended after these (`state_seams`).
+        admin_nests: oxy_api_admin::admin_nests(),
         // Operations the surfaces document, merged into the served OpenAPI
         // document (`oxyc schema` reads it).
         openapi: vec![

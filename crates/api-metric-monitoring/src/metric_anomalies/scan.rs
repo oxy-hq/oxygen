@@ -4,7 +4,7 @@
 
 use agentic_runtime::agentic_state::AgenticState;
 use agentic_runtime::lifecycle::crud::runs::{insert_run, update_run_done, update_run_failed};
-use axum::extract::{Extension, Json, Query};
+use axum::extract::{Extension, Json, Query, State};
 use chrono::{TimeZone, Utc};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_metric_monitoring as monitoring;
@@ -98,9 +98,11 @@ pub async fn run_scan(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
+    State(run_queue): State<Arc<monitoring::notify::DeliveryQueue>>,
     preagg_ctx: PreaggCacheCtx,
     Query(q): Query<ScanQuery>,
 ) -> Result<Json<ScanResponse>, AnomalyError> {
+    // bca: suppress(nargs) -- an axum handler: each extractor is a parameter
     let workspace_id = workspace_manager.workspace_id;
 
     // Everything that can refuse comes before the debounce claims the slot: a
@@ -219,7 +221,7 @@ pub async fn run_scan(
             if !backdated {
                 oxy_metric_monitoring::notify::enqueue_if_due(
                     &db_bg,
-                    &agentic_runtime::run_queue::DurableRunQueue,
+                    &*run_queue,
                     workspace_id,
                     result.notify.as_ref(),
                 )

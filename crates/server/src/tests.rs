@@ -49,15 +49,26 @@ fn a_dev_tools_build_has_the_dev_group_and_not_the_old_spellings() {
 
 /// Composing the seams panics on a path collision between sibling crates,
 /// which would otherwise surface only as a boot panic. The driver seams'
-/// routers merge into the same seams at boot (`driver_seams`), so they are
-/// composed with them here.
+/// routers merge into the same seams at boot (`driver_seams`), and so do the
+/// state seams' (`state_seams`), so they are composed with them here.
 #[test]
 fn the_seams_compose_without_conflict() {
     let drivers = agentic_pipeline::drivers::PipelineDrivers::detached();
-    let built = crate::driver_seams::DRIVER_SEAMS.build(&drivers, &crate::router::bare_app_state());
+    let state = crate::router::bare_app_state();
+    let built = crate::driver_seams::DRIVER_SEAMS.build(&drivers, &state);
+    let composed = crate::state_seams::STATE_SEAMS.merged_into(
+        &state,
+        crate::state_seams::SeamRouters {
+            workspace: workspace_seam_routes(&crate::workspace_ports::platform_db())
+                .merge(built.workspace),
+            previews: axum::Router::new(),
+            public: public_seam_routes().merge(built.public),
+            external: external_seam_routes(),
+            admin_nests: oxy_api_admin::admin_nests(),
+        },
+    );
     let _ = api_seam_routes(&crate::workspace_ports::platform_db()).merge(built.api);
-    let _ = workspace_seam_routes(&crate::workspace_ports::platform_db()).merge(built.workspace);
-    let _ = public_seam_routes().merge(built.public);
+    let _ = composed;
 }
 
 /// `oxy-app` serves whatever table it is handed and an empty one is valid

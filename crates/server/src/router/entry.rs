@@ -212,6 +212,24 @@ pub async fn api_router_with_state(
         &agentic,
         &app_state,
     );
+    // ...and the state seams' (`crate::state_seams`), built from the state
+    // itself, before any seam is layered or nested.
+    let crate::state_seams::SeamRouters {
+        workspace: extra_workspace_routes,
+        previews: preview_routes,
+        public: extra_public_routes,
+        external: extra_external_routes,
+        admin_nests,
+    } = crate::state_seams::STATE_SEAMS.merged_into(
+        &app_state,
+        crate::state_seams::SeamRouters {
+            workspace: extra_workspace_routes,
+            previews: preview_routes,
+            public: extra_public_routes,
+            external: extra_external_routes,
+            admin_nests,
+        },
+    );
 
     // Built here rather than at the merge below because `install_declarations`
     // sets a OnceLock: there is exactly one install, and a declaration that
@@ -425,6 +443,24 @@ pub async fn internal_api_router(
         extra_public_routes,
         &agentic,
         &app_state,
+    );
+    // The state seams' routers too (`crate::state_seams`). The internal
+    // router mounts no external tree, so theirs is dropped.
+    let crate::state_seams::SeamRouters {
+        workspace: extra_workspace_routes,
+        previews: preview_routes,
+        public: extra_public_routes,
+        external: _,
+        admin_nests,
+    } = crate::state_seams::STATE_SEAMS.merged_into(
+        &app_state,
+        crate::state_seams::SeamRouters {
+            workspace: extra_workspace_routes,
+            previews: preview_routes,
+            public: extra_public_routes,
+            external: Router::new(),
+            admin_nests,
+        },
     );
 
     // The internal API is an internal-auth MIRROR of the main app, so it mounts

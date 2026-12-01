@@ -1,0 +1,178 @@
+//! The surfaces whose routers are built from the router state (domain S1).
+//!
+//! `SurfaceSeams` (`oxy-app-core`) carries routers the composition builds in
+//! `main`, before any `AppState` exists. A surface whose router is concrete
+//! over its own state (`routes(state: <Surface>State) -> Router`) cannot be
+//! built there without a second, stateless copy of the ports it takes
+//! (`reconcile::enqueue::compile_host()`, `workspace_ports::platform_db()`),
+//! which could drift from what `AppState` carries. So such a surface hands
+//! this root a **builder** instead, `fn(&AppState) -> Router<AppState>`, and
+//! the router assembly (`router::entry`) calls it once `AppState` exists,
+//! merging the result into the seam the router used to arrive on, before the
+//! seam's layers are applied. Path, middleware order and the route's pod
+//! declaration (still in `SurfaceSeams`) are unchanged: only when the router
+//! is built moves.
+//!
+//! One source: a builder copies its surface state out of `AppState`'s own
+//! fields, through the `FromRef` sub-states where one fits, and returns the
+//! router with it applied, lifted into `AppState`'s tree with the unit state
+//! (which the applied router ignores). A surface that also needs the driver
+//! ports is a driver seam (`crate::driver_seams`), whose builders take the
+//! state too.
+
+use axum::extract::FromRef;
+use oxy_app_core::seams::AdminNest;
+use oxy_compile::CompileHost;
+use oxy_server_authz::PlatformDatabase;
+
+use crate::router::AppState;
+
+/// A surface's router, built over the router state.
+pub type StateRoutes = fn(&AppState) -> axum::Router<AppState>;
+
+/// A surface's staff-console nests, built over the router state.
+pub type StateNests = fn(&AppState) -> Vec<AdminNest>;
+
+/// The builders, by the seam their router merges into.
+pub struct StateSeams {
+    /// Merged with `SurfaceSeams::workspace`, inside `/{workspace_id}`, before
+    /// the workspace middleware.
+    pub workspace: &'static [StateRoutes],
+    /// Merged with `SurfaceSeams::previews`, beside the workspace tree.
+    pub previews: &'static [StateRoutes],
+    /// Merged with `SurfaceSeams::public`, beside the public tree.
+    pub public: &'static [StateRoutes],
+    /// Merged with `SurfaceSeams::external`, the curated
+    /// `/external/api/{workspace_id}` tree.
+    pub external: &'static [StateRoutes],
+    /// Appended to `SurfaceSeams::admin_nests`, after the seam's own.
+    pub admin_nests: &'static [StateNests],
+}
+
+/// The surfaces built over the state. A surface joins here, not in
+/// `surface_seams()`, in the PR that makes its router concrete over its own
+/// state.
+pub const STATE_SEAMS: StateSeams = StateSeams {
+    workspace: &[
+        metric_monitoring_workspace_routes,
+        previews_workspace_routes,
+        eval_workspace_routes,
+    ],
+    previews: &[previews_routes],
+    // The GitHub App's webhook receiver hands a verified push to the
+    // `CompileHost`.
+    public: &[github_public_routes],
+    // The anomaly inbox, for standalone apps.
+    external: &[metric_monitoring_external_routes],
+    // The compile console (`/admin/compiles`), after `oxy-api-admin`'s task
+    // fleet console, the order `oxy-app` nested them in.
+    admin_nests: &[previews_admin_nests],
+};
+
+/// `oxy-api-metric-monitoring`'s state: the compile ports and the DuckDB pool
+/// its extractors take, from `AppState`, and the runtime's `RunQueue` adapter
+/// a manual scan queues its Insights delivery through (domain R2), which only
+/// this root names.
+fn metric_monitoring_state(state: &AppState) -> oxy_api_metric_monitoring::MetricMonitoringState {
+    oxy_api_metric_monitoring::MetricMonitoringState {
+        compile_host: CompileHost::from_ref(state),
+        local_duckdb: state.local_duckdb,
+        run_queue: crate::runtime_host::run_queue(),
+    }
+}
+
+fn metric_monitoring_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_metric_monitoring::workspace_routes(metric_monitoring_state(state)).with_state(())
+}
+
+fn metric_monitoring_external_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_metric_monitoring::external_routes(metric_monitoring_state(state)).with_state(())
+}
+
+/// `oxy-api-previews`' state: the compile ports and the platform database
+/// port its role guards read through.
+fn previews_state(state: &AppState) -> oxy_api_previews::PreviewsState {
+    oxy_api_previews::PreviewsState {
+        compile_host: CompileHost::from_ref(state),
+        platform: PlatformDatabase::from_ref(state),
+    }
+}
+
+fn previews_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_previews::routes(previews_state(state)).with_state(())
+}
+
+fn previews_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_previews::workspace_routes(previews_state(state)).with_state(())
+}
+
+fn previews_admin_nests(state: &AppState) -> Vec<AdminNest> {
+    oxy_api_previews::admin_nests(CompileHost::from_ref(state))
+}
+
+fn eval_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_eval::workspace_routes(CompileHost::from_ref(state)).with_state(())
+}
+
+fn github_public_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_github::public_routes(CompileHost::from_ref(state)).with_state(())
+}
+
+/// The seam routers [`StateSeams::merged_into`] adds to: the ones
+/// `SurfaceSeams` carried in.
+pub struct SeamRouters {
+    pub workspace: axum::Router<AppState>,
+    pub previews: axum::Router<AppState>,
+    pub public: axum::Router<AppState>,
+    pub external: axum::Router<AppState>,
+    pub admin_nests: Vec<AdminNest>,
+}
+
+impl StateSeams {
+    /// Every builder, over `state`, merged into the seam routers it rides.
+    /// Called by the router assembly before any of them is layered or nested,
+    /// so the built routes inherit exactly what the seam's own routes do.
+    pub fn merged_into(&self, state: &AppState, seams: SeamRouters) -> SeamRouters {
+        let merged = |router: axum::Router<AppState>, builders: &[StateRoutes]| {
+            builders
+                .iter()
+                .fold(router, |router, build| router.merge(build(state)))
+        };
+        let mut admin_nests = seams.admin_nests;
+        admin_nests.extend(self.admin_nests.iter().flat_map(|build| build(state)));
+        SeamRouters {
+            workspace: merged(seams.workspace, self.workspace),
+            previews: merged(seams.previews, self.previews),
+            public: merged(seams.public, self.public),
+            external: merged(seams.external, self.external),
+            admin_nests,
+        }
+    }
+}
+
+/// `seams` with [`STATE_SEAMS`]' routers merged in over `state`, as the router
+/// assembly merges them at boot: what a test that inspects the composed seams
+/// directly, rather than through the served router, reads.
+#[cfg(test)]
+pub(crate) fn with_state_routes(
+    mut seams: oxy_app_core::seams::SurfaceSeams,
+    state: &AppState,
+) -> oxy_app_core::seams::SurfaceSeams {
+    let take = |router: &mut axum::Router<AppState>| std::mem::replace(router, axum::Router::new());
+    let built = STATE_SEAMS.merged_into(
+        state,
+        SeamRouters {
+            workspace: take(&mut seams.workspace.routes),
+            previews: take(&mut seams.previews.routes),
+            public: take(&mut seams.public.routes),
+            external: take(&mut seams.external),
+            admin_nests: std::mem::take(&mut seams.admin_nests),
+        },
+    );
+    seams.workspace.routes = built.workspace;
+    seams.previews.routes = built.previews;
+    seams.public.routes = built.public;
+    seams.external = built.external;
+    seams.admin_nests = built.admin_nests;
+    seams
+}

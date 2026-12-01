@@ -25,7 +25,6 @@ use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, post};
 
-use oxy_app_core::AppState;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -93,11 +92,13 @@ pub fn routes(platform: oxy_server_authz::PlatformDatabase) -> Router {
 /// `/api`, outside the auth stack — the handler verifies GitHub's signature
 /// over the raw body before it reads anything.
 ///
-/// Still over `AppState` (domain S1): the handler takes `State<CompileHost>`,
-/// and the public seam is built before `AppState` exists, so converting it
-/// needs a state-taking seam builder (`domain/s1_appstate.md`).
-pub fn public_routes() -> Router<AppState> {
-    Router::new().route("/webhooks/github", post(webhook::github_webhook))
+/// Concrete over its own state (domain S1): `compile`, the compile ports the
+/// handler hands a verified push to, is applied here. `oxy-server` copies it
+/// out of `AppState::compile_host` at the mount (`state_seams`).
+pub fn public_routes(compile: oxy_compile::CompileHost) -> Router {
+    Router::new()
+        .route("/webhooks/github", post(webhook::github_webhook))
+        .with_state(compile)
 }
 
 /// Pod placement for [`public_routes`], relative to `/api`: method `*`,
@@ -147,20 +148,7 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = public_routes(oxy_compile_runtime::reconcile::enqueue::compile_host());
         for (uri, want) in [
             ("/webhooks/github", StatusCode::METHOD_NOT_ALLOWED),
             ("/webhooks/nothing-mounts-this", StatusCode::NOT_FOUND),
@@ -206,6 +194,7 @@ mod tests {
     fn merges_into_protected_tree_without_conflict() {
         use axum::routing::{delete, get};
         async fn h() {}
+        use oxy_app_core::AppState;
         let protected: Router<AppState> = Router::new()
             .nest(
                 "/orgs/{org_id}",
@@ -219,12 +208,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

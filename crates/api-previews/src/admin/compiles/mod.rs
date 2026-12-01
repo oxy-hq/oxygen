@@ -37,10 +37,10 @@ use sea_orm::{
 use serde::Serialize;
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use oxy_compile::CompileHost;
 use oxy_server_authz::staff::scope;
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router<CompileHost> {
     Router::new()
         .route("/", get(crud::list_compiles))
         .route("/workspaces", get(workspaces::list_workspaces))

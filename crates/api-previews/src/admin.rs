@@ -12,17 +12,22 @@ pub mod compiles;
 use oxy_app_core::pods::role_manifest::RouteRole;
 use oxy_app_core::seams::AdminNest;
 use oxy_authz::Action;
+use oxy_compile::CompileHost;
 
 /// The compile operator surface, nested at `/api/admin/compiles` behind the
 /// staff door, the refusal while acting and `PlatformOperate` — compile history
 /// is platform machinery. FleetOk: every handler reads or writes Postgres rows
 /// (the revisions tables and the task queue); a working-copy compile is queued
 /// only where this process owns one.
-pub fn admin_nests() -> Vec<AdminNest> {
+///
+/// `compile` is the one piece of router state its handlers take (domain S1),
+/// applied here; `oxy-server` copies it out of `AppState::compile_host` at the
+/// mount (`state_seams`).
+pub fn admin_nests(compile: CompileHost) -> Vec<AdminNest> {
     vec![AdminNest {
         prefix: "/compiles",
         capability: Action::PlatformOperate,
-        routes: compiles::router(),
+        routes: compiles::router().with_state::<()>(compile).with_state(()),
         role: RouteRole::FleetOk,
         why: "the compile operator surface reads the revisions tables",
     }]
