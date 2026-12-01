@@ -167,6 +167,9 @@ jobs:
               - "package.json"
               - "turbo.json"
               - "biome.json"
+              # Read by web-app's railGlyph.drift.test.ts (Web unit tests): an
+              # sdk-only edit to the cutter must run the test that compares it.
+              - "sdk/typescript/src/shell/railGlyph.ts"
             # The pnpm packages under sdk/, gated on their own so an
             # sdk-only change does not drag the whole web-app pipeline in and,
             # more importantly, so the reverse cannot happen either: the sdk
