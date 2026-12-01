@@ -6,8 +6,8 @@
 //! which injects into the protected tree BEFORE `apply_middleware` — so these
 //! routes inherit the standard auth stack (auth / api-key / timeout /
 //! publish-token-scope). Only the org-scoped inner middleware
-//! (`org_middleware` + `subscription_guard`) is re-applied here, matching the
-//! original nesting inside oxy-app's `build_org_routes`.
+//! (`org_middleware`) is re-applied here, matching the original nesting inside
+//! oxy-app's `build_org_routes`.
 //!
 //! The GitHub App's webhook receiver ([`webhook`], `POST /webhooks/github`)
 //! rides the other side of the auth stack: [`public_routes`] is merged beside
@@ -26,7 +26,6 @@ use axum::middleware::from_fn;
 use axum::routing::{delete, get, post};
 
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -74,15 +73,11 @@ fn user_github_routes() -> Router<AppState> {
 /// The full GitHub surface, for the composition root to mount via the
 /// `SurfaceSeams::api` seam.
 ///
-/// `org_middleware` must run before `subscription_guard` (the guard reads the
-/// `OrgContext` the middleware inserts). axum applies the last-declared `.layer`
-/// as the outermost, so `.layer(subscription_guard).layer(org_middleware)`
-/// yields request order `org_middleware → subscription_guard → handler` — the
-/// same order as oxy-app's `build_org_routes`.
+/// The org half sits behind `org_middleware`, which inserts the `OrgContext`
+/// its handlers' guards read, as in oxy-app's `build_org_routes`.
 pub fn routes() -> Router<AppState> {
     let org = Router::new()
         .nest("/orgs/{org_id}/github", org_github_routes())
-        .layer(from_fn(subscription_guard_middleware))
         .layer(from_fn(org_middleware));
     let user = Router::new().nest("/user/github", user_github_routes());
     org.merge(user)

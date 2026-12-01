@@ -11,8 +11,8 @@
 //! in `admin::partners::membership`). Detaching likewise — a partner must not be
 //! able to orphan a customer.
 //!
-//! Everything here is one transaction: org → membership → billing row →
-//! attachment → audit (via `record_in_txn`). A half-created client is not a
+//! Everything here is one transaction: org → membership → attachment → audit
+//! (via `record_in_txn`). A half-created client is not a
 //! state we allow. The org gets no workspace: its GitHub import creates one.
 
 use axum::Json;
@@ -167,22 +167,6 @@ pub async fn create_org(
     } else {
         "none"
     };
-
-    // The SubscriptionGuard expects this row to exist for every org. Today a
-    // partner-created org bills for itself, exactly like any other — who pays is
-    // a business decision we deliberately deferred (design §6).
-    entity::org_billing::ActiveModel {
-        id: ActiveValue::Set(Uuid::new_v4()),
-        org_id: ActiveValue::Set(org_id),
-        status: ActiveValue::Set(entity::org_billing::BillingStatus::Incomplete),
-        seats_paid: ActiveValue::Set(0),
-        created_at: ActiveValue::Set(now),
-        updated_at: ActiveValue::Set(now),
-        ..Default::default()
-    }
-    .insert(&txn)
-    .await
-    .map_err(internal("insert billing"))?;
 
     partner_orgs::ActiveModel {
         id: ActiveValue::Set(Uuid::new_v4()),

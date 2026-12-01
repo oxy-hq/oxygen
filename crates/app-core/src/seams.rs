@@ -29,9 +29,6 @@ use tokio_util::sync::CancellationToken;
 use crate::AppState;
 use crate::preagg_cache_ctx::PreaggCacheCtx;
 
-mod subscription_gate;
-pub use subscription_gate::SubscriptionGate;
-
 /// One surface seam: routes and their placement declarations, which travel
 /// together. A route without a declaration takes the FleetOk default.
 #[derive(Clone)]
@@ -463,7 +460,7 @@ pub struct SurfaceSeams {
     /// (cloud mode), so these routes inherit the standard auth stack (auth /
     /// api-key / timeout / publish-token-scope); on the internal port they sit
     /// behind internal auth. A surface still re-applies its own inner
-    /// middleware (e.g. org_middleware + subscription_guard). Cloud-only:
+    /// middleware (e.g. org_middleware). Cloud-only:
     /// local mode never mounts the org/global tree and drops this seam.
     pub api: SurfaceSeam,
     /// AUTHENTICATED, workspace-scoped. Merged INSIDE the `/{workspace_id}`
@@ -551,10 +548,6 @@ pub struct SurfaceSeams {
     /// The notifications surface's boot hooks; `serve` and `worker` refuse to
     /// start without them.
     pub notifications: Option<NotificationsSeam>,
-    /// Billing's answers to the paywall (`oxy-api-billing`'s). Required, not an
-    /// `Option`: an absent gate would let every org past the paywall. Layered
-    /// onto the API tree as an `Extension` the subscription guard reads.
-    pub subscription_gate: SubscriptionGate,
 }
 
 /// The `TaskSpec::Custom` kinds `oxy-app`'s own enqueue sites queue for custom
@@ -696,7 +689,7 @@ pub fn require_task_kinds(tasks: &[TaskSeam]) -> Result<(), String> {
 }
 
 impl SurfaceSeams {
-    /// No extracted surfaces at all, and billing switched off.
+    /// No extracted surfaces at all.
     pub fn empty() -> Self {
         Self {
             api: SurfaceSeam::empty(),
@@ -716,7 +709,6 @@ impl SurfaceSeams {
             post_migrate: None,
             example_apps: None,
             notifications: None,
-            subscription_gate: SubscriptionGate::billing_off(),
         }
     }
 

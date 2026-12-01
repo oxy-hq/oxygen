@@ -40,9 +40,9 @@ const GrantedAt = ({ value }: { value: string }) => (
  * `/admin/app-admins` — management of **platform grants**.
  *
  * A grant is `(role × scope)`: which capabilities, over which organizations.
- * `Global Admin` reaches the whole console except the Billing queue; `App Operator`
+ * `Global Admin` reaches the whole console; `App Operator`
  * ships and develops custom apps and holds nothing else — no org deletion, member
- * management, billing, or infrastructure.
+ * management, or infrastructure.
  *
  * Open to anyone holding `manage_platform_grants` (the Owner, and Global Admins),
  * then bounded **per row**: a write is admissible only against a grant strictly

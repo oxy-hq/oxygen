@@ -334,8 +334,8 @@ pub async fn start_server_and_web_app(
 pub(super) async fn init_feature_flags() -> Result<(), OxyError> {
     // `cache::init` opens its own connection (through `establish_connection`,
     // its `FlagDb` port), starts the refresh, and does the first load. FAIL-FAST
-    // (`?`): an unloaded cache reads the registry default for `billing` (OFF =
-    // paywall skipped for every org), so serve must not take requests then.
+    // (`?`): an unloaded cache reads the registry default for every flag,
+    // whatever an operator stored, so serve must not take requests then.
     oxy_feature_flags::cache::init(establish_connection).await
 }
 

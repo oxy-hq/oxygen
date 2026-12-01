@@ -208,7 +208,6 @@ pub mod slack_threads;
 pub mod slack_user_links;
 pub mod slack_user_preferences;
 pub mod staff_notification_preferences;
-pub mod stripe_webhook_events;
 pub mod test_case_human_verdicts;
 pub mod test_project_runs;
 pub mod test_run_cases;

@@ -6,7 +6,7 @@ import ROUTES from "@/libs/utils/routes";
 
 /**
  * Wraps non-admin auth-gated routes and bounces OXY_OWNER users back to the
- * admin shell. The login callbacks already pick the admin queue as the
+ * admin shell. The login callbacks already pick the admin console as the
  * destination via `handlePostLoginOrgs`, so this only catches manual
  * navigation (typing a URL, browser back, or stale links). The server-side
  * `oxy_owner_guard` middleware remains the authoritative gate for admin
@@ -17,7 +17,7 @@ import ROUTES from "@/libs/utils/routes";
  * only through that session, `AdminLayout` sends an acting operator *to* the
  * tenant (`useActingSession().landing`), and staff-only tools that live in the
  * product — workspace previews — are used from there. Bouncing an acting owner
- * back to the queue made that a loop (admin → tenant → admin) and left the
+ * back to the console made that a loop (admin → tenant → admin) and left the
  * Global Owner the one staff member who could never reach a preview. Without a
  * session nothing changes: the owner still lands in the admin console.
  */
@@ -37,7 +37,7 @@ export default function OwnerRedirect() {
   }
 
   if (isOwner && !acting.isActing) {
-    return <Navigate to={ROUTES.ADMIN.BILLING_QUEUE} replace />;
+    return <Navigate to={ROUTES.ADMIN.CUSTOMER_APPS} replace />;
   }
 
   return <Outlet />;

@@ -130,7 +130,6 @@ const ROUTES = {
   ADMIN: {
     /** The console home — the attention rollup every staff member can open. */
     ROOT: "/admin",
-    BILLING_QUEUE: "/admin/billing/queue",
     FEATURE_FLAGS: "/admin/feature-flags",
     INTERNAL_JOBS: "/admin/internal-jobs",
     COMPILES: "/admin/compiles",
@@ -196,10 +195,6 @@ const ROUTES = {
       WORKSPACES: `${base}/workspaces`,
       MEMBERS: `${base}/members`,
       SETTINGS: `${base}/settings`,
-      BILLING: {
-        CHECKOUT_SUCCESS: `${base}/billing/checkout-success`,
-        CHECKOUT_CANCELLED: `${base}/billing/checkout-cancelled`
-      },
 
       /**
        * The org's pages, at `/<org>/<page>`. An org has one workspace, so the

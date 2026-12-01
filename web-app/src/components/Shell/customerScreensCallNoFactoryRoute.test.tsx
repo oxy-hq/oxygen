@@ -73,7 +73,7 @@ vi.mock("@/hooks/api/users/useCurrentUser", () => ({
   default: () => ({ data: { is_owner: false, is_app_admin: false, partner_memberships: [] } })
 }));
 
-const authConfig = { billing_enabled: false, mode: "cloud" } as never;
+const authConfig = { mode: "cloud" } as never;
 
 const requested: string[] = [];
 

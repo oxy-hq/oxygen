@@ -61,6 +61,8 @@ describe("targetFromId", () => {
   it("drops anything the surface does not have", () => {
     expect(targetFromId("organization.crews")).toBeNull();
     expect(targetFromId("admin.billing")).toBeNull();
+    // A link to the retired Billing page falls back like any other unknown section.
+    expect(targetFromId("organization.billing")).toBeNull();
     expect(targetFromId("organization.api_tokens.billing")).toBeNull();
     expect(targetFromId("organization.crew.workers")).toBeNull();
     expect(targetFromId("account.tokens.personal")).toBeNull();

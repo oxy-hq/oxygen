@@ -5,7 +5,7 @@
 //! `AuthenticatedUserExtractor`, no `role_guards::*`, and for the two airway
 //! `DELETE`s not even a body to reject. The only thing between a request and
 //! the handler is the capability layer `oxy-server`'s `admin::extracted_sections`
-//! puts on each section (or, for the Billing queue, the strict owner guard).
+//! puts on each section.
 //! Drop that layer and the handler serves anyone the staff door admits, which
 //! is any platform standing at all. `oxy-api-airway`'s `admin_mount` test
 //! builds the section bare and cannot see the layer; this one can.
@@ -14,8 +14,7 @@
 //!
 //! * the guest, who is not staff: 403, the staff door;
 //! * the guest with a grant that lacks the route's capability (an App Operator
-//!   for `PlatformOperate` and `PlatformPartners`; an App Operator and a Global
-//!   Admin for the owner-only Billing queue): 403, the section's layer. A
+//!   for `PlatformOperate` and `PlatformPartners`): 403, the section's layer. A
 //!   positive control proves the door admitted the grant, so the 403 is the
 //!   section's and not the door's;
 //! * the guest as the Global Owner, TRACE only: 405, so each path is mounted
@@ -27,8 +26,7 @@
 //! the same route layer answers: axum layers a route's method-not-allowed
 //! fallback with its methods, so TRACE is refused exactly where the write is,
 //! and no handler takes it. Each write path here is mounted by one section
-//! only, so its fallback is that section's. (`/admin/orgs` is two sections'
-//! path, which is why its Billing verb, a read, is sent as itself.) The airway
+//! only, so its fallback is that section's. The airway
 //! source kind is one no other test writes, not `toast`.
 //!
 //! What it writes: only the guest's own grant row, inserted and removed around
@@ -110,44 +108,6 @@ const NO_EXTRACTOR_ROUTES: &[(&str, &str, Action)] = &[
     // `oxy-api-tenancy`: the partner registry's `list_partners` / `get_partner`.
     ("GET", "/admin/partners", Action::PlatformPartners),
     ("GET", "/admin/partners/{p}", Action::PlatformPartners),
-    // `oxy-api-billing`'s `admin/billing.rs`: the Billing queue's nine.
-    ("GET", "/admin/orgs", Action::PlatformOwnerOnly),
-    ("GET", "/admin/billing/prices", Action::PlatformOwnerOnly),
-    (
-        "GET",
-        "/admin/orgs/{o}/billing/subscription",
-        Action::PlatformOwnerOnly,
-    ),
-    (
-        "POST",
-        "/admin/orgs/{o}/billing/provision-subscription",
-        Action::PlatformOwnerOnly,
-    ),
-    (
-        "POST",
-        "/admin/orgs/{o}/billing/provision-checkout",
-        Action::PlatformOwnerOnly,
-    ),
-    (
-        "GET",
-        "/admin/orgs/{o}/billing/checkout",
-        Action::PlatformOwnerOnly,
-    ),
-    (
-        "POST",
-        "/admin/orgs/{o}/billing/checkout/resend",
-        Action::PlatformOwnerOnly,
-    ),
-    (
-        "POST",
-        "/admin/orgs/{o}/billing/checkout/cancel",
-        Action::PlatformOwnerOnly,
-    ),
-    (
-        "POST",
-        "/admin/orgs/{o}/billing/resync",
-        Action::PlatformOwnerOnly,
-    ),
 ];
 
 /// A staff grant and where the door demonstrably admits it: a TRACE to a
@@ -162,20 +122,6 @@ const APP_OPERATOR: StaffWithout = StaffWithout {
     // `oxy-api-custom-apps`' CI publish tokens, behind `PlatformApps`.
     admitted_at: "/admin/app-publish-tokens",
 };
-
-const GLOBAL_ADMIN: StaffWithout = StaffWithout {
-    role: "global_admin",
-    admitted_at: "/admin/feature-flags",
-};
-
-/// The staff roles that lack `guard`. A Global Admin holds every capability,
-/// so only the owner-only ring refuses it.
-fn lacking(guard: Action) -> &'static [StaffWithout] {
-    match guard {
-        Action::PlatformOwnerOnly => &[APP_OPERATOR, GLOBAL_ADMIN],
-        _ => &[APP_OPERATOR],
-    }
-}
 
 /// `{k}`, `{w}`, `{o}` and `{p}` filled in. The ids exist nowhere.
 fn concrete(path: &str) -> String {
@@ -320,24 +266,21 @@ async fn no_extractor_admin_handlers_refuse_callers_without_their_guard() {
     );
     assert_refused("non-staff", &answers(&router, &routes).await);
 
-    for staff in [APP_OPERATOR, GLOBAL_ADMIN] {
-        let refused: Vec<_> = routes
-            .iter()
-            .filter(|(_, _, guard)| lacking(*guard).iter().any(|s| s.role == staff.role))
-            .cloned()
-            .collect();
-        let (control, got) = as_staff(&router, &db, staff.role, staff.admitted_at, &refused).await;
-        assert_eq!(
-            control,
-            StatusCode::METHOD_NOT_ALLOWED,
-            "{}: the door must admit the grant at TRACE {}, or the refusals below are \
-             the door's and prove nothing about the section's guard",
-            staff.role,
-            staff.admitted_at
-        );
-        assert!(!got.is_empty(), "{}: no route lacks its grant", staff.role);
-        assert_refused(staff.role, &got);
-    }
+    // An App Operator lacks every capability named here. (A Global Admin holds
+    // every capability, so only an owner-only section refuses one; the Billing
+    // queue was the only such section, and that case went with billing.)
+    let staff = APP_OPERATOR;
+    let (control, got) = as_staff(&router, &db, staff.role, staff.admitted_at, &routes).await;
+    assert_eq!(
+        control,
+        StatusCode::METHOD_NOT_ALLOWED,
+        "{}: the door must admit the grant at TRACE {}, or the refusals below are \
+         the door's and prove nothing about the section's guard",
+        staff.role,
+        staff.admitted_at
+    );
+    assert!(!got.is_empty(), "{}: no route lacks its grant", staff.role);
+    assert_refused(staff.role, &got);
 
     let owner = OwnerEnv::set(GUEST);
     let mut mounted = Vec::new();

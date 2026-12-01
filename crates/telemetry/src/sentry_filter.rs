@@ -660,17 +660,6 @@ mod tests {
             "oxy_usage_report::view",
             // What stayed: the anchor loop's own log line.
             "oxy_app::server::audit_anchor",
-            // What stayed of billing when its routes left (PR 9): the service
-            // gate and the past-due dispatcher's lines.
-            "oxy_app::server::api::billing",
-            "oxy_app::server::api::billing::notify",
-            // The service gate's line, down from `oxy_app::server::api::billing`
-            // into `oxy_billing::gate` (decompose B1): kept, as it was there.
-            "oxy_billing::gate",
-            // The past-due dispatcher's lines, out of
-            // `oxy_app::server::api::billing::notify` into `oxy-api-billing`
-            // (decompose B2): kept, as they were there.
-            "oxy_api_billing::billing::notify",
         ] {
             assert_eq!(
                 sentry_disposition(module, &Level::ERROR),
@@ -775,20 +764,18 @@ mod tests {
     /// out of `oxy_app::server::api::{middlewares, admin::assume}` into
     /// `oxy_app_core::{guards, assume}` (the decompose's G2). They were platform
     /// code there, kept and not the data plane (no rule named them), and are
-    /// pinned so here: a guard that cannot read the database or an org's billing
-    /// row is real signal. (`app_scope_guard`'s refusals log under the explicit
-    /// `authz` target, which the move does not change.)
+    /// pinned so here: a guard that cannot read the database is real signal.
+    /// (`app_scope_guard`'s refusals log under the explicit `authz` target,
+    /// which the move does not change. The subscription guard, which was
+    /// pinned here too, went with billing.)
     #[test]
     fn the_request_guards_keep_their_sentry_lines_after_the_move() {
         for module in [
-            "oxy_app_core::guards",
             "oxy_server_authz::org_context",
-            "oxy_app_core::guards::subscription_guard",
             "oxy_server_authz::app_scope_guard",
             "oxy_server_authz::assume",
             // The old paths, as they classified on main.
             "oxy_app::server::api::middlewares::org_context",
-            "oxy_app::server::api::middlewares::subscription_guard",
             "oxy_app::server::api::middlewares::app_scope_guard",
             "oxy_app::server::api::admin::assume",
         ] {
@@ -1332,20 +1319,6 @@ mod tests {
             "oxy_api_billing::usage_report::handlers",
             "oxy_api_billing::usage_report::job",
             "oxy_api_billing::usage_report::recipients",
-            // The admin split (PR 9): the Billing queue, the tenant's billing
-            // routes and the Stripe webhook, Oxy's own Postgres, Stripe and
-            // the mail provider, kept and not the data plane as they were at
-            // `oxy_app::server::api::admin::billing` and
-            // `oxy_app::server::api::billing` (which keeps the service gate and
-            // the past-due dispatcher).
-            "oxy_api_billing::admin",
-            "oxy_api_billing::admin::billing",
-            "oxy_api_billing::billing",
-            "oxy_api_billing::billing::handlers",
-            "oxy_api_billing::billing::webhook",
-            // Decompose B2: the past-due dispatcher, out of
-            // `oxy_app::server::api::billing::notify`, kept as it was there.
-            "oxy_api_billing::billing::notify",
             // The admin split (2026-11-20): the grant table, Oxy's own
             // Postgres only, kept and not the data plane as it was at
             // `oxy_app::server::api::admin::app_admins`.
@@ -1899,19 +1872,6 @@ mod tests {
             "oxy_api_billing::usage_report::handlers",
             "oxy_api_billing::usage_report::job",
             "oxy_api_billing::usage_report::recipients",
-            // The admin split (PR 9): the Billing queue, the tenant's billing
-            // routes and the Stripe webhook. They read and write the Stripe
-            // customer, subscription and webhook-event rows and call Stripe;
-            // no warehouse query.
-            "oxy_api_billing::admin",
-            "oxy_api_billing::admin::billing",
-            "oxy_api_billing::billing",
-            "oxy_api_billing::billing::handlers",
-            "oxy_api_billing::billing::webhook",
-            // Decompose B2: the past-due dispatcher. It writes the owners'
-            // inbox notice to Oxy's own Postgres and mails one owner; no
-            // warehouse query.
-            "oxy_api_billing::billing::notify",
             // The admin split (2026-11-20): the grant table. It reads and
             // writes `app_admins`; no warehouse query.
             "oxy_api_admin::app_admins",

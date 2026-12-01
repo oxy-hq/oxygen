@@ -63,7 +63,7 @@ jobs:
       # SHOWCASE_USER in tests/showcase/types.ts: a Global Admin, the highest role
       # that can still enter the product — OXY_OWNER would be higher, but
       # OwnerRedirect sends a Global Owner from every workspace page to the admin
-      # billing queue. OXY_GLOBAL_ADMINS also makes `oxy dev seed` give it the Local
+      # console. OXY_GLOBAL_ADMINS also makes `oxy dev seed` give it the Local
       # org and its Demo workspace, and a release build honours only
       # OXY_DEV_LOGIN_EMAILS.
       OXY_GLOBAL_ADMINS: showcase-staff@oxy.test

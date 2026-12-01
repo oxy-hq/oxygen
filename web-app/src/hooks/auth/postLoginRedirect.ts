@@ -94,7 +94,7 @@ export function handlePostLoginOrgs(user: UserInfo, orgs: OrgInfo[]): string {
   }
 
   if (user.is_owner) {
-    return ROUTES.ADMIN.BILLING_QUEUE;
+    return ROUTES.ADMIN.CUSTOMER_APPS;
   }
 
   if (orgs.length === 0) {

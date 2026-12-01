@@ -22,7 +22,6 @@ import {
   PulseIcon,
   ScrollIcon,
   ShieldCheckIcon,
-  TrayIcon,
   UsersIcon,
   WarehouseIcon
 } from "@phosphor-icons/react";
@@ -210,15 +209,6 @@ export const ADMIN_NAV: AdminNavItem[] = [
     capability: "operate_platform",
     group: "cost"
   },
-  // Billing queue is strict Global Owner — "billing adjustment" per the
-  // server-side route_layer in admin/mod.rs (OXY_OWNER env-var allow-list).
-  {
-    to: ROUTES.ADMIN.BILLING_QUEUE,
-    label: "Billing queue",
-    icon: TrayIcon,
-    ownerOnly: true,
-    group: "cost"
-  },
 
   // ── Access ────────────────────────────────────────────────────────────────
   // "Global admins" manages the `app_admins` table itself — "promotion /
@@ -375,7 +365,7 @@ export function canReachAdminRoute(pathname: string, standing: Standing): boolea
  * landed somewhere they cannot be.
  *
  * `AdminLayout` bounced to Custom apps, which is itself gated on `manage_apps`. Every
- * role shipping today holds it (Global Admin via `Cap::ALL - ManageBilling`, App Operator
+ * role shipping today holds it (Global Admin via `Cap::ALL`, App Operator
  * by definition), so the bounce lands. But the point of this branch is that a narrower
  * preset is now cheap to add, and the first one that omits `manage_apps` — an audit-only
  * or grants-only role — would `Navigate` to a page the guard immediately bounces it off

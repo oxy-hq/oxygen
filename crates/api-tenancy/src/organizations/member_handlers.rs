@@ -363,16 +363,5 @@ pub async fn remove_member(
         .await;
     }
 
-    // Sync Stripe seat quantity (decrement). Same best-effort pattern as
-    // accept_invitation — reconciliation catches any failure.
-    if let Ok(svc) = oxy_billing::billing_service().await {
-        let org_id_bg = ctx.org.id;
-        tokio::spawn(async move {
-            if let Err(e) = svc.sync_seats(org_id_bg).await {
-                tracing::warn!(?e, ?org_id_bg, "sync_seats failed after remove_member");
-            }
-        });
-    }
-
     Ok(StatusCode::NO_CONTENT)
 }

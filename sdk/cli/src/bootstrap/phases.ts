@@ -19,11 +19,10 @@
  *   `automation`  whether `oxyc` does it, does part of it, only verifies it, or
  *                 merely reads a state nobody performs. `manual` needs a reason
  *                 in `manualBecause`, and the only reasons accepted are "a
- *                 person must buy a paid resource", "the authority is
- *                 owner-only", "a credential's VALUE has to come from a human"
- *                 and "somebody has to hold the physical device". "Nobody wrote
- *                 it" is not one, which is why there are four `manual` rows and
- *                 not nine.
+ *                 person must buy a paid resource", "a credential's VALUE has
+ *                 to come from a human" and "somebody has to hold the physical
+ *                 device". "Nobody wrote it" is not one, which is why there are
+ *                 three `manual` rows and not nine.
  *   `idempotent`  what a SECOND run does. `"conflicts"` is the dangerous class:
  *                 the call succeeds and leaves a duplicate. A half-finished
  *                 standup is the common case, so every write `run` performs is
@@ -34,7 +33,6 @@
 export const PHASE_IDS = [
   "repo",
   "org",
-  "billing",
   "oltp",
   "git-link",
   "workspace",
@@ -127,20 +125,6 @@ export const PHASES: readonly Phase[] = [
     needs: []
   },
   {
-    id: "billing",
-    title: "a subscription, so the org's own routes stop answering 402",
-    surface: "admin",
-    automation: "manual",
-    how: "`POST /api/admin/orgs/{org_id}/billing/provision-subscription`. A new org is created billing-`Incomplete`, and `Incomplete` does not grant access",
-    who: "the Global Owner only — the billing routes escalate to a stricter guard than the rest of the admin surface",
-    idempotent: true,
-    wrong:
-      'every org-scoped and workspace-scoped route behind `subscription_guard` answers `402 {code: "subscription_required"}` — including the GitHub import that gives a workspace its remote. On a deployment with no Stripe configuration, or with the `billing` flag off, the guard short-circuits and this phase does not apply',
-    manualBecause:
-      "the authority is owner-only by design, and the act commits the account to a price",
-    needs: ["org"]
-  },
-  {
     id: "oltp",
     title: "the org's OLTP Postgres, its writers, and the shared staging branch",
     surface: "admin",
@@ -164,7 +148,7 @@ export const PHASES: readonly Phase[] = [
     idempotent: false,
     wrong:
       "the workspace has `git_remote_url: null` — **the only path that records a remote is this import**. It creates the org's workspace, which an org does not have until then. An org has one workspace: a second import answers `409 org_has_workspace` instead of creating `Default 2`",
-    needs: ["org", "billing"]
+    needs: ["org"]
   },
   {
     id: "workspace",
@@ -229,7 +213,7 @@ export const PHASES: readonly Phase[] = [
     manualBecause:
       "binding a kiosk requires someone to open a one-time link on the physical tablet, and a PIN is a credential",
     crewsOnly: true,
-    needs: ["billing", "workspace"]
+    needs: ["workspace"]
   }
 ];
 

@@ -5,7 +5,6 @@ import type { Workspace } from "@/types/workspace";
 import AccountNotifications from "../sections/account/Notifications";
 import ApiTokens from "../sections/organization/ApiAccess";
 import OrgAppAccess from "../sections/organization/AppAccess";
-import Billing from "../sections/organization/Billing";
 import OrgCrew from "../sections/organization/Crew";
 import General from "../sections/organization/General";
 import Integration from "../sections/organization/Integration";
@@ -47,8 +46,8 @@ export type ActiveSectionProps = {
  * A section's own `Can*` wrapper is defence-in-depth on top of that, not the
  * primary gate, and coverage is uneven: General, Databases, Apps, Secrets
  * and API tokens' admin tabs carry one; Integration, Teams and App access do not
- * (they hide mutations via `viewerRole`/`canManage` instead). Billing and Oxy
- * access get their wrapper here because they have none internally. Anything
+ * (they hide mutations via `viewerRole`/`canManage` instead). Oxy
+ * access gets its wrapper here because they have none internally. Anything
  * added below inherits the nav gate — give it a `requires` entry in `nav.ts`.
  */
 export function ActiveSection({ activeSection, org, role, workspace, close }: ActiveSectionProps) {
@@ -81,15 +80,6 @@ export function ActiveSection({ activeSection, org, role, workspace, close }: Ac
       )}
       {/* Local mode lists Secrets too, and has no org: the workspace is what it needs. */}
       {workspace && activeSection === "organization.secrets" && <Secrets />}
-      {org && role && activeSection === "organization.billing" && (
-        <CanOrgAdmin
-          fallback={
-            <NoAccessNotice>You need organization admin access to manage billing.</NoAccessNotice>
-          }
-        >
-          <Billing org={org} onClose={close} />
-        </CanOrgAdmin>
-      )}
       {org && activeSection === "organization.integration" && <Integration org={org} />}
 
       {workspace && activeSection === "workspace.members" && <WorkspaceMembers />}

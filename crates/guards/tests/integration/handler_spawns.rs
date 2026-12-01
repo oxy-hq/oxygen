@@ -128,13 +128,6 @@ const ALLOWED: &[(&str, &str)] = &[
          socket, then dispatches it. Per-process by nature, like the socket; \
          the dispatched run is the same backlog as `webhooks/events.rs`",
     ),
-    (
-        // `oxy-api-billing` since decompose B2 (was
-        // `app/src/server/api/billing/notify.rs`).
-        "api-billing/src/billing/notify.rs",
-        "backlog: sends the past-due email off the billing tick. Same shape as the \
-         magic link: one email, best effort, should be a durable delivery task",
-    ),
     // ---- oxy-app: the handler layer ----
     (
         // `oxy-api-threads` since 2026-11-16 (was `app/src/server/api/chat/`),
@@ -311,14 +304,8 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     (
         "api-tenancy/src/organizations/invitation_handlers.rs",
-        "backlog: two invitation-email sends and a Stripe `sync_seats` after accepting \
-         an invitation. `sync_seats` is on worker-fleet.md's racy-singletons list; the \
-         reconciliation loop is its safety net today",
-    ),
-    (
-        "api-tenancy/src/organizations/member_handlers.rs",
-        "backlog: Stripe `sync_seats` after removing a member — the same best-effort \
-         pattern as `accept_invitation`, same fix",
+        "backlog: the two invitation-email sends, each spawned off its handler so the \
+         request does not wait on the mail provider. They should be durable delivery tasks",
     ),
     (
         "api-tenancy/src/partner_console/orgs.rs",

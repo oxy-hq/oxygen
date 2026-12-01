@@ -90,6 +90,10 @@ describe("handlePostLoginOrgs", () => {
     expect(handlePostLoginOrgs(user({ is_app_admin: true }), [])).toBe("/admin/apps");
   });
 
+  it("sends a Global Owner to the admin console", () => {
+    expect(handlePostLoginOrgs(user({ is_owner: true }), [acme])).toBe("/admin/apps");
+  });
+
   it("sends a member of an org to the dispatcher", () => {
     expect(handlePostLoginOrgs(user({ is_app_admin: true }), [acme])).toBe("/");
   });

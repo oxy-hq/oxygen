@@ -183,10 +183,6 @@ fn an_oxygen_node_follows_each_kinds_fixed_channels() {
         None
     );
     assert_eq!(
-        check_one(json!({ "scope": "billing", "channels": { "push": false } })),
-        Some("critical_only")
-    );
-    assert_eq!(
         check_one(json!({ "kind": "oxy.test", "channels": { "push": false } })),
         Some("unknown_node"),
         "a test notice has no switch"

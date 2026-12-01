@@ -25,9 +25,8 @@ import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import type { AppAdmin, PlatformRoleId } from "@/types/access";
 
 const ROLE_BLURB: Record<PlatformRoleId, string> = {
-  global_admin:
-    "Reaches the whole admin console except the Billing queue — including deleting organizations.",
-  app_operator: "Ships and develops custom apps. No org deletion, members, billing or settings."
+  global_admin: "Reaches the whole admin console — including deleting organizations.",
+  app_operator: "Ships and develops custom apps. No org deletion, members or settings."
 };
 
 /**

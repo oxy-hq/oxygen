@@ -49,7 +49,6 @@ use axum::Router;
 use axum::middleware::from_fn;
 use axum::routing::{get, patch, post, put};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -76,15 +75,11 @@ pub fn public_routes() -> Router<AppState> {
 /// public by necessity and these are the opposite: an org admin adding a person
 /// to their org, which belongs with the rest of member management.
 ///
-/// `org_middleware` must run BEFORE `subscription_guard` (the guard reads the
-/// `OrgContext` the middleware inserts, and `OrgAdmin` needs it too). axum
-/// applies the last-declared `.layer` as outermost, so this yields request order
-/// `org_middleware → subscription_guard → handler` — the same order these routes
-/// had inside oxy-app's `build_org_routes`.
+/// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdmin` reads, as
+/// these routes were inside oxy-app's `build_org_routes`.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .nest("/orgs/{org_id}/frontline", org_frontline_routes())
-        .layer(from_fn(subscription_guard_middleware))
         .layer(from_fn(org_middleware))
 }
 

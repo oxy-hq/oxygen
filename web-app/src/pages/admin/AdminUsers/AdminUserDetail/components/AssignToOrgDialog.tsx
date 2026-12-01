@@ -32,8 +32,8 @@ import type { OrgRoleId } from "@/services/api/adminTenants";
 
 /** What each role actually grants, in the operator's words rather than the model's. */
 const ROLE_BLURB: Record<OrgRoleId, string> = {
-  owner: "Full control, including billing, deleting the org, and transferring ownership.",
-  admin: "Manages members, workspaces and settings. No billing, no deleting the org.",
+  owner: "Full control, including deleting the org and transferring ownership.",
+  admin: "Manages members, workspaces and settings. No deleting the org.",
   member: "Ordinary access to the org's workspaces and apps."
 };
 

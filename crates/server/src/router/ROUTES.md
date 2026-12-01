@@ -45,7 +45,7 @@ The `/orgs/{org_id}/github/*` and `/user/github/*` subtrees below are no longer
 defined here: they live in the sibling `oxy-api-github` crate and are injected by
 the composition root (`oxy-server`) through `api_router`'s `SurfaceSeams::api` seam,
 merged into the protected tree before `apply_middleware` (cloud mode only). They
-re-apply their own `org_middleware` + `subscription_guard`; oxy-app no longer
+re-apply their own `org_middleware`; oxy-app no longer
 depends on them. Its GitHub App webhook receiver (`POST /webhooks/github`) left
 `public.rs` on 2026-11-15 for the same crate, merged beside the public tree
 through `SurfaceSeams::public` (role in its `public_route_roles()`).
@@ -86,7 +86,7 @@ the surfaces import directly.
 The operating graph — `/work`, `/work/{id}` and
 `/orgs/{org_id}/{locations,roles,assignments}*` — is `oxy-api-operating-graph`'s
 (2026-11-14), served at the same paths through the `api` seam (the org half
-re-applies `org_middleware` + `subscription_guard`; roles in its `route_roles()`).
+re-applies `org_middleware`; roles in its `route_roles()`).
 
 ## Route tree
 

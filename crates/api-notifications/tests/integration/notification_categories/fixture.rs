@@ -23,7 +23,7 @@ pub(super) struct World {
     pub stranger: AuthenticatedUser,
     /// An owner of the org: every audience admits them.
     pub owner: AuthenticatedUser,
-    /// An admin: an operator and an officer, but not an owner, so no Billing.
+    /// An admin: an operator and an officer, but not an owner.
     pub admin: AuthenticatedUser,
     /// A plain org member holding a Factory grant on `workspace`: an operator
     /// with no standing in the org at all.

@@ -77,7 +77,6 @@ use axum::Router;
 use axum::middleware::from_fn;
 use axum::routing::{delete, get, patch, post};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_app_core::seams::{AdminSection, GlobalTickSeam, TickPass};
 use oxy_server_authz::Action;
 use oxy_server_authz::org_context::org_middleware;
@@ -168,15 +167,11 @@ pub fn token_routes() -> Router<AppState> {
 
 /// Organization → API access (design §8 Phase 3), at `/orgs/{org_id}/*`.
 ///
-/// `org_middleware` must run BEFORE `subscription_guard` (the guard reads the
-/// `OrgContext` the middleware inserts, and `OrgAdminFor` needs it too). axum
-/// applies the last-declared `.layer` as outermost, so this yields request
-/// order `org_middleware → subscription_guard → handler`: the order these
-/// routes had inside oxy-app's `build_org_routes`.
+/// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdminFor` reads,
+/// as these routes were inside oxy-app's `build_org_routes`.
 pub fn org_routes() -> Router<AppState> {
     Router::new()
         .nest("/orgs/{org_id}", org_api_access_routes())
-        .layer(from_fn(subscription_guard_middleware))
         .layer(from_fn(org_middleware))
 }
 

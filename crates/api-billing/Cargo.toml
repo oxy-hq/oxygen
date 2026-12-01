@@ -5,33 +5,27 @@ authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
 # tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
-description = "Billing's HTTP surface: the weekly custom-app usage report's console routes, recipients, delivery and weekly job (out of oxy-app's api::admin::usage_report), the staff Billing queue (out of api::admin::billing), and the tenant billing routes with the Stripe webhook (out of api::billing) — a sibling crate mounted by oxy-server"
+description = "The weekly custom-app usage report's HTTP surface: the console's routes, recipients, delivery and weekly job. Named for billing, which it also held until billing was removed."
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
 
 [dependencies]
 # No oxy-app (decompose R1, 2026-11-23). The seam types (`seams::{AdminSection,
-# GlobalTickSeam, TickPass}`) and `org_middleware` are oxy-app-core's, the
-# capability they name (`Action`) and the org role guards oxy-server-authz's,
-# and billing's base (`billing_service`) oxy-billing's.
-oxy-app-core = { workspace = true }     # AppState, admin_db, audit, emails::usage_report, the console's base url, seams, org_middleware
+# GlobalTickSeam, TickPass}`) are oxy-app-core's, and the capability they name
+# (`Action`) oxy-server-authz's.
+oxy-app-core = { workspace = true }     # AppState, admin_db, audit, emails::usage_report, the console's base url, seams
 oxy-usage-report = { workspace = true } # the report's domain half: period, store, model, email, view
 oxy-custom-apps = { workspace = true }  # `usage_reads`, the Postgres-or-Airhouse usage reads `usage_report::collect` runs
 oxy-auth = { workspace = true }         # the authenticated-user extractor
-oxy-feature-flags = { workspace = true } # the `billing` switch
 oxy-authz = { workspace = true }        # `Cap` (the audience), `Scope` (a reader's reach)
 oxy-server-authz = { workspace = true } # staff::scope (the reader's reach), globals (who holds the audience)
-oxy-billing = { workspace = true }      # the Billing queue's and the tenant routes' Stripe service and DTOs
-oxy-platform = { workspace = true }     # billing::notify's connection (`db::establish_connection`)
-oxy-shared = { workspace = true }       # fleet_role: the tenant routes' and the webhook's FleetOk rows
-entity = { workspace = true }           # org_billing::BillingCycle
 axum = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 futures = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }       # the Stripe webhook's payload
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
@@ -68,9 +62,11 @@ oxy-test-utils = { workspace = true }   # the harness takes its Postgres from he
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }  # the harness runs its migrator
 # The cases' own fakes: the mail provider that keeps what it is given, and
-# the in-memory Airhouse. (Their seeds' `entity` rows and `oxy-shared` are
-# normal dependencies since PR 9.)
+# the in-memory Airhouse, and their seeds' `entity` rows and `oxy-shared`.
 async-trait = { workspace = true }
+entity = { workspace = true }
+oxy-shared = { workspace = true }
+oxy-platform = { workspace = true }     # the harness installs the process's platform database
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 
 [lints]

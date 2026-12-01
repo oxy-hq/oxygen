@@ -159,12 +159,6 @@ export interface AuthConfigResponse {
    */
   observability_enabled: boolean;
   /**
-   * Mirror of the backend `billing` feature flag. When false the FE hides
-   * the org Billing settings tab and the admin Billing queue renders a
-   * "Billing is disabled" notice instead of calling endpoints that 503.
-   */
-  billing_enabled: boolean;
-  /**
    * Whether the dev-only sign-in bypass is reachable **by this caller** — the
    * server computes it per request, not once per process. An allow-list
    * inferred from the staff roster (debug builds, no `OXY_DEV_LOGIN_EMAILS`)

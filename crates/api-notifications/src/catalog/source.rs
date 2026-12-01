@@ -39,10 +39,10 @@ impl Source {
 
 /// Who a kind is for.
 ///
-/// Four of the five nest by standing — `Everyone` ⊃ `Operators` ⊃ `Officers` ⊃
-/// `Owners` — because every owner is an officer, every officer reaches the
-/// Factory (`Ring::Factory`'s officer term), and every operator is in the org.
-/// So one comparison orders them and no two partly overlap.
+/// Three of the four nest by standing — `Everyone` ⊃ `Operators` ⊃ `Officers`
+/// — because every officer reaches the Factory (`Ring::Factory`'s officer
+/// term) and every operator is in the org. So one comparison orders them and
+/// no two partly overlap.
 ///
 /// [`Audience::Addressed`] is outside that order: the kind is only ever sent to
 /// specifically named individuals, never to a role, so no standing admits it. An
@@ -67,8 +67,6 @@ pub enum Audience {
     /// kept because it is the ring the Factory's officer term names, so a future
     /// "owners and admins" kind has a value waiting.
     Officers,
-    /// An owner of the org, and nobody else.
-    Owners,
     /// Only the individuals the sender named.
     Addressed,
 }

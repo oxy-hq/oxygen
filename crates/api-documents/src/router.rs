@@ -10,7 +10,6 @@ use axum::Router;
 use axum::middleware::from_fn;
 use axum::routing::{get, patch, post};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::RouteRoleDecl;
 
@@ -97,11 +96,8 @@ fn read_routes(drivers: &AgenticDrivers) -> Router<AppState> {
 /// reads THIS function and every signature it names — being inside it is what
 /// puts a handler under that rule.
 ///
-/// Carries `org_middleware` + `subscription_guard`, mirroring oxy-app's
-/// `build_org_routes` (where these used to live). `org_middleware` must run
-/// BEFORE the guard, which reads the `OrgContext` it inserts; axum applies the
-/// last-declared `.layer` outermost, so this order yields
-/// `org_middleware → subscription_guard → handler`.
+/// Carries `org_middleware`, as oxy-app's `build_org_routes` (where these used
+/// to live) did: it inserts the `OrgContext` the `OrgAdmin` extractor reads.
 fn org_routes() -> Router<AppState> {
     Router::new()
         .route("/document-folders", post(manage::create_folder))
@@ -137,7 +133,6 @@ fn org_routes() -> Router<AppState> {
             "/documents/{document_id}/versions/{version_no}/confirm",
             post(versions::confirm),
         )
-        .layer(from_fn(subscription_guard_middleware))
         .layer(from_fn(org_middleware))
 }
 

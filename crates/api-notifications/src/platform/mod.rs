@@ -10,12 +10,11 @@
 //!   inbox is read or a channel delivers. Nothing is stored that says what
 //!   happened, so a platform notice needs no org OLTP store, unlike an app's.
 //! - [`people`] — who, by standing in the org or a workspace.
-//! - [`preferences`] — mutes per (kind, channel); billing and a test notice
-//!   cannot be muted.
+//! - [`preferences`] — mutes per (kind, channel); a test notice cannot be
+//!   muted.
 //! - the sources: [`run_failed`] (installed into `agentic-runtime`; told once
 //!   per failing streak, then daily, by [`run_streak`]),
-//!   [`workspace_ready`] (called by onboarding's clone), billing's
-//!   `billing/notify.rs`, the anomaly delivery task's people
+//!   [`workspace_ready`] (called by onboarding's clone), the anomaly delivery task's people
 //!   (`oxy-api-metric-monitoring`'s `anomaly_notify::people`), [`cli_approval`] (a CLI naming who must
 //!   approve its device-code request), [`self_test`] (a person testing their
 //!   own push, `POST /api/notifications/test`), [`ask_finished`] (an Ask

@@ -9546,11 +9546,9 @@ dependencies = [
  "oxy-app-core",
  "oxy-auth",
  "oxy-authz",
- "oxy-billing",
  "oxy-cameras",
  "oxy-compile-runtime",
  "oxy-custom-apps",
- "oxy-feature-flags",
  "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
@@ -9616,7 +9614,6 @@ dependencies = [
  "oxy-app-core",
  "oxy-auth",
  "oxy-authz",
- "oxy-billing",
  "oxy-cameras",
  "oxy-compile",
  "oxy-compile-runtime",
@@ -10326,7 +10323,6 @@ dependencies = [
  "oxy-app-core",
  "oxy-auth",
  "oxy-authz",
- "oxy-billing",
  "oxy-cameras",
  "oxy-compile-runtime",
  "oxy-config",
@@ -10698,31 +10694,6 @@ version = "0.5.162"
 dependencies = [
  "tracing",
  "uuid",
-]
-
-[[package]]
-name = "oxy-billing"
-version = "0.5.162"
-dependencies = [
- "chrono",
- "entity",
- "hex",
- "hmac 0.13.0",
- "http 1.5.0",
- "oxy-feature-flags",
- "oxy-platform",
- "oxy-shared",
- "reqwest 0.13.5",
- "sea-orm",
- "serde",
- "serde_json",
- "sha2 0.11.2",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "url",
- "uuid",
- "workspace-hack",
 ]
 
 [[package]]
@@ -11355,7 +11326,6 @@ dependencies = [
  "oxy-app-core",
  "oxy-auth",
  "oxy-authz",
- "oxy-billing",
  "oxy-cameras",
  "oxy-cli-shim",
  "oxy-compile",
@@ -11686,7 +11656,6 @@ dependencies = [
  "oxy-app-core",
  "oxy-auth",
  "oxy-authz",
- "oxy-billing",
  "oxy-cameras",
  "oxy-compile",
  "oxy-compile-runtime",

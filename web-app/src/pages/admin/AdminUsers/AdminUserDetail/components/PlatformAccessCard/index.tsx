@@ -19,9 +19,8 @@ import { GrantDialog } from "./components/GrantDialog";
 
 /** What each role actually buys, in the operator's words rather than the model's. */
 const ROLE_BLURB: Record<string, string> = {
-  global_admin:
-    "Reaches the whole admin console except the Billing queue — including deleting organizations.",
-  app_operator: "Ships and develops custom apps. No org deletion, members, billing or settings."
+  global_admin: "Reaches the whole admin console — including deleting organizations.",
+  app_operator: "Ships and develops custom apps. No org deletion, members or settings."
 };
 
 /**

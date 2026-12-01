@@ -164,8 +164,8 @@ describe("Account → Notifications tree", () => {
     }
     expect(note("kind-temp_alarm")).toHaveTextContent("Critical — always delivered");
     expect(screen.queryByTestId(id("kind-temp_alarm", "menu"))).toBeNull();
-    expect(await control("cat-billing", "push", "oxygen")).toBeDisabled();
-    expect(screen.queryByTestId(id("cat-billing", "menu", "oxygen"))).toBeNull();
+    expect(await control("cat-tokens", "push", "oxygen")).toBeDisabled();
+    expect(screen.queryByTestId(id("cat-tokens", "menu", "oxygen"))).toBeNull();
   });
 
   it("shows a kind under a floor above its level as inbox only, its switches off", async () => {

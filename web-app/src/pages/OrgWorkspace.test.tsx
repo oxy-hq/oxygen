@@ -27,7 +27,6 @@ let appCounts: Record<string, number>;
 vi.mock("@/components/useResolveOrgForGuard", () => ({
   useResolveOrgForGuard: (slug: keyof typeof ORGS) => ({
     org: ORGS[slug],
-    isGlobalOverride: false,
     isPending: false
   })
 }));

@@ -36,7 +36,6 @@ pub mod forwarded;
 pub mod function_answer;
 pub mod function_seam;
 pub mod gate_response;
-pub mod guards;
 pub mod http_cache;
 pub mod internal_orgs;
 pub mod listener;

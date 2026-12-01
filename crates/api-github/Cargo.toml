@@ -12,7 +12,7 @@ edition.workspace = true
 
 [dependencies]
 # No oxy-app dependency, normal or dev (decompose R1 S10): the route mount's
-# org-scoped inner middleware (org_middleware + subscription_guard) and the
+# org-scoped inner middleware (org_middleware) and the
 # test router state (`bare_app_state`) are oxy-app-core's, and the webhook hands
 # a verified push to oxy-compile-runtime's `reconcile::push`. Auth is inherited
 # from the seam's apply_middleware, not re-applied here.

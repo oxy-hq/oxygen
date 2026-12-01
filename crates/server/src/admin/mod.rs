@@ -1,10 +1,11 @@
 //! `/api/admin/*` — Oxy-staff admin surface. The outer guard in
 //! `router::global` is `oxy_owner_or_app_admin_guard_middleware` so both
 //! OXY_OWNER staff and members of the `app_admins` table can reach most
-//! admin features. One subset — billing operations, `oxy-api-billing`'s
-//! section since the admin split's PR 9 — escalates to a strict OXY_OWNER
-//! guard via `route_layer` in [`extracted_sections`]; that inner layer runs
-//! after the outer permissive check and denies app-admin callers with 403.
+//! admin features. A section naming `Action::PlatformOwnerOnly` escalates to
+//! a strict OXY_OWNER guard via `route_layer` in [`extracted_sections`]; that
+//! inner layer runs after the outer permissive check and denies app-admin
+//! callers with 403. (The Billing queue was the one such section; none is
+//! mounted since billing was removed on 2026-11-30.)
 //! Every other section escalates to the capability its surface is about,
 //! including the airway admission config (`Action::PlatformOperate`).
 
@@ -17,10 +18,6 @@ pub use oxy_server_authz::assume;
 // `audit` (`/audit*`, the platform audit log) is `oxy-api-admin`'s since
 // the admin split's audit move (2026-11-20): a section behind
 // `PlatformAudit`, arriving through `extracted`.
-// `billing` (`/orgs`, `/billing/prices`, `/orgs/{org_id}/billing/*`, the
-// Billing queue) is `oxy-api-billing`'s since the admin split's PR 9: a
-// section naming `PlatformOwnerOnly`, arriving through `extracted` and gated
-// by the strict owner guard there.
 // The feature-flag console (`/feature-flags*`) is `oxy-api-admin`'s since
 // 2026-11-21 (out of `server::feature_flags::routes`): a section behind
 // `PlatformOperate`, arriving through `extracted`.
@@ -54,15 +51,6 @@ use oxy_server_authz::platform_cap_guard;
 
 /// Admin routes are flat under `/api/admin/*` after the 2026-04-28 redesign.
 /// Endpoints:
-///   - GET    /admin/orgs?status=...
-///   - GET    /admin/billing/prices
-///   - GET    /admin/orgs/{org_id}/billing/subscription
-///   - POST   /admin/orgs/{org_id}/billing/provision-subscription
-///   - POST   /admin/orgs/{org_id}/billing/provision-checkout
-///   - GET    /admin/orgs/{org_id}/billing/checkout
-///   - POST   /admin/orgs/{org_id}/billing/checkout/resend
-///   - POST   /admin/orgs/{org_id}/billing/checkout/cancel
-///   - POST   /admin/orgs/{org_id}/billing/resync
 ///   - GET    /admin/feature-flags
 ///   - GET    /admin/feature-flags/evaluate
 ///   - PATCH  /admin/feature-flags/{key}
@@ -137,16 +125,16 @@ use oxy_server_authz::platform_cap_guard;
 /// via `route_layer` — the inner layer runs after the outer one, so a request that
 /// passed the door still gets a 403 here without the capability.
 ///
-/// That per-section escalation is not new machinery: `billing` and `app_admins` have
-/// always escalated to strict OXY_OWNER this way. What changed is that the *rest* of
+/// That per-section escalation is not new machinery: `billing` (removed 2026-11-30)
+/// and `app_admins` always escalated to strict OXY_OWNER this way. What changed is that the *rest* of
 /// the console used to escalate to nothing, so any staff standing reached all of it —
 /// which is why an app publisher had the same authority as someone entitled to delete
 /// a tenant. `require(Action::Platform*)` generalises the pattern that was already here.
 ///
-/// One gate remains owner-only rather than capability-gated, deliberately:
-/// * `billing` — the Billing queue, `Ring::GlobalOwnerOnly`. `oxy-api-billing`'s
-///   section since the admin split's PR 9: it names `Action::PlatformOwnerOnly`,
-///   and [`extracted_sections`] gates that name with the strict owner guard.
+/// One gate is owner-only rather than capability-gated, deliberately: a
+/// section naming `Action::PlatformOwnerOnly` (`Ring::GlobalOwnerOnly`), which
+/// [`extracted_sections`] gates with the strict owner guard. The Billing queue
+/// was that section until billing was removed on 2026-11-30; none names it now.
 ///
 /// `app_admins` — the **grant table itself** — used to be the second. It is
 /// capability-gated (`PlatformGrants`) and row-fenced instead, and since the admin
@@ -161,8 +149,8 @@ use oxy_server_authz::platform_cap_guard;
 /// Airway's section (now `oxy-api-airway`, through the admin seam) is deliberately *not* a
 /// third owner-only gate: it is deployment-wide operational config, so it takes
 /// `Action::PlatformOperate` beside `workspace_health` / `routing` / `metrics`. The two
-/// exceptions above are exceptions for reasons that do not apply to it — billing is
-/// `Ring::GlobalOwnerOnly`, and `app_admins` is the grant table itself, where a capability
+/// exceptions above are exceptions for reasons that do not apply to it — an owner-only
+/// section is `Ring::GlobalOwnerOnly`, and `app_admins` is the grant table itself, where a capability
 /// could widen its own holder.
 ///
 /// `/admin/internal-jobs` (`oxy-api-admin`'s since the admin split's PR 7)
@@ -185,8 +173,8 @@ use oxy_server_authz::platform_cap_guard;
 /// and on to `oxy-api-data-plane` in crate-depth B2. In PR 5: the user directory (`/users*`, `PlatformUsers`) is
 /// `oxy-api-identity`'s.
 pub(crate) fn router(extracted: Vec<AdminSection>) -> Router<AppState> {
-    // route_layer applied per section (in `extracted_sections`) so only
-    // billing gets the strict owner guard; everything else escalates to a
+    // route_layer applied per section (in `extracted_sections`) so only an
+    // owner-only section gets the strict owner guard; everything else escalates to a
     // capability, and anything not named here runs only under the outer
     // permissive guard.
 
@@ -234,10 +222,6 @@ pub(crate) fn router(extracted: Vec<AdminSection>) -> Router<AppState> {
         // The weekly custom-app usage report (`PlatformOperate`) and who gets it
         // (`PlatformGrants`) moved to `oxy-api-billing` (admin split, PR 8b) and
         // arrive through `extracted` above, behind the capabilities they had here.
-        // The Billing queue (`/orgs`, `/billing/prices`, `/orgs/{org_id}/billing/*`)
-        // moved to `oxy-api-billing` (admin split, PR 9) and arrives through
-        // `extracted` above, naming `PlatformOwnerOnly`: the strict owner guard
-        // it had here, applied by `extracted_sections`.
         // The grant table (`/app-admins*`, `PlatformGrants`) moved to
         // `oxy-api-admin` (admin split, 2026-11-20) and arrives through
         // `extracted` above, behind the capability it had here.
@@ -259,9 +243,8 @@ pub(crate) fn router(extracted: Vec<AdminSection>) -> Router<AppState> {
 /// section cannot reach the console without one.
 ///
 /// One name takes a different guard: `Action::PlatformOwnerOnly`
-/// (`Ring::GlobalOwnerOnly`, the Billing queue's ring) is gated by the strict
-/// owner guard (`oxy_owner_guard`) that `billing` carried in-tree before the
-/// admin split's PR 9, not by the capability guard. Both admit the Global
+/// (`Ring::GlobalOwnerOnly`) is gated by the strict owner guard
+/// (`oxy_owner_guard`), not by the capability guard. Both admit the Global
 /// Owner only, but they do not refuse alike: the owner guard reads no
 /// database and answers a non-owner 403, where the capability guard loads
 /// platform facts and answers 500 when it cannot. The section keeps the guard
@@ -304,7 +287,8 @@ pub(crate) fn router_roles() -> &'static [RouteRoleDecl] {
 
 #[cfg(test)]
 mod tests {
-    //! Regression tests for the route-layer escalation pattern used by `billing`.
+    //! Regression tests for the route-layer escalation an owner-only section gets
+    //! (the Billing queue's, until billing was removed).
     //! These pin the property that even when the outer permissive layer in
     //! `router::global` admits a Global Admin (a non-Owner staff member), a route
     //! nested under `route_layer(oxy_owner_guard_middleware)` still rejects with 403.
@@ -316,11 +300,10 @@ mod tests {
     //! lives in `crates/guards/tests/integration/app_scope_boundary.rs` as a source scan of
     //! `oxy-api-admin`'s `admin_sections`.
     //! A fixture that mounts its own probe under `strict` proves the *middleware* works
-    //! and nothing whatsoever about what ships. The billing probe is therefore mounted
-    //! through `extracted_sections`, as `oxy-api-billing`'s section is (admin split,
-    //! PR 9); that the shipped section names `PlatformOwnerOnly` is pinned in that
-    //! crate, and that the served router answers as `main` did in `oxy-server`'s
-    //! `served_router_tests`.
+    //! and nothing whatsoever about what ships. The owner-only probe is therefore
+    //! mounted through `extracted_sections`, as a real section naming
+    //! `PlatformOwnerOnly` would be. No shipped section names it today, which
+    //! `served_router_tests` pins (`the_composition_carries_no_billing_on_any_seam`).
     //!
     //! The escalation does NOT touch the database — `oxy_owner_guard`
     //! consults only the `OXY_OWNER` env var — so we can pin the layering
@@ -372,16 +355,15 @@ mod tests {
     /// handlers (DB-heavy). One stub handler per surface so we can assert
     /// per-path response codes.
     ///
-    /// The billing probe goes through [`extracted_sections`] as a section
-    /// naming `PlatformOwnerOnly`, the way `oxy-api-billing`'s Billing queue
-    /// arrives since the admin split's PR 9, so these tests pin the guard that
-    /// name gets: the strict owner guard, which needs no database. Gated by the
+    /// The owner-only probe goes through [`extracted_sections`] as a section
+    /// naming `PlatformOwnerOnly`, so these tests pin the guard that name
+    /// gets: the strict owner guard, which needs no database. Gated by the
     /// capability guard instead, the non-owner below would read 500 here (no
     /// database to load platform facts from), not 403.
     fn test_router() -> Router {
-        let billing = extracted_sections(vec![AdminSection {
+        let owner_only = extracted_sections(vec![AdminSection {
             capability: Action::PlatformOwnerOnly,
-            routes: Router::new().route("/billing/probe", get(|| async { StatusCode::OK })),
+            routes: Router::new().route("/owner-only/probe", get(|| async { StatusCode::OK })),
             decls: Vec::new(),
         }])
         .with_state(test_app_state());
@@ -393,7 +375,7 @@ mod tests {
             .route("/feature-flags/probe", get(|| async { StatusCode::OK }))
             .route("/partners/probe", get(|| async { StatusCode::OK }))
             .route("/app-admins/probe", get(|| async { StatusCode::OK }));
-        Router::new().merge(billing).merge(open)
+        Router::new().merge(owner_only).merge(open)
     }
 
     async fn request_as(router: Router, path: &str, user: Option<AuthenticatedUser>) -> StatusCode {
@@ -426,19 +408,19 @@ mod tests {
         );
     }
 
-    /// A non-owner caller gets 403 on billing, but 200 on the non-escalated paths.
+    /// A non-owner caller gets 403 on the owner-only section, but 200 on the non-escalated paths.
     /// This pins the route_layer escalation itself.
     #[tokio::test]
-    async fn strict_layer_rejects_non_owner_on_billing() {
+    async fn strict_layer_rejects_non_owner_on_an_owner_only_section() {
         let _g = EnvGuard::set("OXY_OWNER", "owner@example.com");
         let app = test_router();
 
         let admin = stub_user("admin@example.com");
 
         assert_eq!(
-            request_as(app.clone(), "/billing/probe", Some(admin.clone())).await,
+            request_as(app.clone(), "/owner-only/probe", Some(admin.clone())).await,
             StatusCode::FORBIDDEN,
-            "Global Admin must NOT reach billing through the strict route_layer"
+            "Global Admin must NOT reach an owner-only section through the strict route_layer"
         );
         assert_eq!(
             request_as(app.clone(), "/app-admins/probe", Some(admin.clone())).await,
@@ -467,7 +449,7 @@ mod tests {
         let owner = stub_user("owner@example.com");
 
         for path in [
-            "/billing/probe",
+            "/owner-only/probe",
             "/app-admins/probe",
             "/feature-flags/probe",
         ] {
@@ -487,7 +469,7 @@ mod tests {
         let app = test_router();
 
         assert_eq!(
-            request_as(app, "/billing/probe", None).await,
+            request_as(app, "/owner-only/probe", None).await,
             StatusCode::UNAUTHORIZED
         );
     }

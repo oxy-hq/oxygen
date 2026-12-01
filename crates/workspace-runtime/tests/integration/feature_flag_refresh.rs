@@ -8,6 +8,11 @@ use oxy_feature_flags::{cache, is_enabled, store};
 
 use crate::common;
 
+/// The flag these cases flip: a registered on/off flag that defaults off. Which
+/// one does not matter (it was `billing` until billing was removed); every case
+/// is about the cache and the stored row, not about what the flag gates.
+const FLAG: &str = oxy_feature_flags::APP_EVENTS;
+
 /// A flag flipped in the DB — as a PATCH on ANOTHER instance would leave it —
 /// reaches this process's cache within a refresh interval.
 ///
@@ -36,21 +41,21 @@ async fn a_db_change_propagates_to_the_cache_via_the_refresh() {
         .await
         .expect("feature flag cache init");
     assert!(
-        !is_enabled("billing"),
-        "cache loaded and the DB has no billing row, so it reads the default (off)"
+        !is_enabled(FLAG),
+        "cache loaded and the DB has no row for the flag, so it reads the default (off)"
     );
 
     // Another instance flips it on (its PATCH commits this row + updates ITS
     // cache; ours only sees the row).
-    store::upsert(&db, "billing", true)
+    store::upsert(&db, FLAG, true)
         .await
-        .expect("upsert billing=true");
+        .expect("upsert the flag on");
 
     // Our cache still reads off until a refresh tick picks the row up.
     let mut flipped = false;
     for _ in 0..40 {
         tokio::time::sleep(Duration::from_millis(100)).await;
-        if is_enabled("billing") {
+        if is_enabled(FLAG) {
             flipped = true;
             break;
         }
@@ -62,35 +67,40 @@ async fn a_db_change_propagates_to_the_cache_via_the_refresh() {
     );
 }
 
-/// A row for a flag the registry no longer declares — `oltp`, removed when
-/// per-org OLTP went always-on, still sits in staging and prod — is ignored at
-/// load rather than failing it. A failed load is fatal for serve, so choking on
-/// a leftover row would stop every instance from booting.
+/// A row for a flag the registry no longer declares is ignored at load rather
+/// than failing it: `oltp`, removed when per-org OLTP went always-on, and
+/// `billing`, removed with billing, both still sit in staging and prod. A
+/// failed load is fatal for serve, so choking on a leftover row would stop
+/// every instance from booting.
 #[tokio::test]
 async fn a_row_for_a_removed_flag_does_not_break_the_load() {
     let db = common::test_db().await;
-    store::upsert(&db, "oltp", true)
-        .await
-        .expect("upsert the leftover oltp row");
+    for removed in ["oltp", "billing"] {
+        store::upsert(&db, removed, true)
+            .await
+            .expect("upsert the leftover row");
+    }
 
     cache::init(oxy::database::client::establish_connection)
         .await
         .expect("a leftover row must not fail the load");
     assert!(
-        !is_enabled("billing"),
+        !is_enabled(FLAG),
         "the registered flag still reads its own value (default off)"
     );
-    assert!(
-        !is_enabled("oltp"),
-        "an unregistered key reads false, whatever its row says"
-    );
+    for removed in ["oltp", "billing"] {
+        assert!(
+            !is_enabled(removed),
+            "{removed}: an unregistered key reads false, whatever its row says"
+        );
+    }
 }
 
 /// A failed load must be REPORTABLE — `cache::init` returns `Err`. That is the
-/// property that lets `serve` `?` it and refuse to boot with an unknown billing
-/// state; the regression it guards (init made infallible, so the paywall could
-/// silently open) shipped one commit before it was caught. Revert the `?` or
-/// widen the signature back and this fails.
+/// property that lets `serve` `?` it and refuse to boot with every flag at an
+/// unknown value; the regression it guards (init made infallible, so a process
+/// could silently run on registry defaults) shipped one commit before it was
+/// caught. Revert the `?` or widen the signature back and this fails.
 #[tokio::test]
 async fn a_failed_load_is_reported_so_serve_can_fail_fast() {
     // An invalid DSN, so the load fails deterministically and instantly. A
@@ -106,29 +116,22 @@ async fn a_failed_load_is_reported_so_serve_can_fail_fast() {
             .await
             .is_err(),
         "a failed flag load must surface as Err — serve `?`s it rather than accept \
-         requests with an unknown billing state"
+         requests with every flag at an unknown value"
     );
 }
 
 /// Before any init the cache is unloaded, and `is_enabled` returns the registry
-/// default — billing OFF, i.e. the paywall SKIPPED. This is the exact fail-open
-/// hazard that makes `cache::init` fallible: an un-inited process would let every
-/// org past the paywall, so serve must not serve until the load succeeds. Named
-/// for that reason, and it breaks loudly if someone flips `billing`'s default to
-/// on to "fix" the unloaded read instead.
+/// default, whatever the stored row says. That is why `cache::init` is fallible:
+/// an un-inited process would run with every flag at its default, so serve must
+/// not serve until the load succeeds.
 #[tokio::test]
-async fn an_unloaded_cache_reads_billing_off_so_the_paywall_would_skip() {
+async fn an_unloaded_cache_reads_the_registry_default() {
     // No `cache::init` in this (isolated) process: INITIALIZED stays false, so
     // reads fall through to the registry default.
     assert!(
-        !is_enabled("billing"),
-        "unloaded cache must read billing OFF (registry default) — the fail-open \
-         posture serve avoids by treating init as fatal"
-    );
-    assert!(
-        oxy_billing::billing_disabled(),
-        "and the gate the subscription guard consults reads disabled, so an \
-         un-inited process would skip the paywall for every org"
+        !is_enabled(FLAG),
+        "an unloaded cache must read the registry default (off), the posture \
+         serve avoids by treating init as fatal"
     );
 }
 
@@ -142,7 +145,7 @@ async fn a_targeted_flag_reads_as_its_default_to_a_binary_without_targeting() {
     use oxy_feature_flags::{FlagContext, is_enabled_for, registry};
 
     let db = common::test_db().await;
-    let def = registry::get("billing").expect("billing is registered");
+    let def = registry::get(FLAG).expect("the flag is registered");
     let held_back = uuid::Uuid::new_v4();
     let targeting = Targeting {
         users: Default::default(),
@@ -154,7 +157,7 @@ async fn a_targeted_flag_reads_as_its_default_to_a_binary_without_targeting() {
     };
     let row = store::write(&db, def, true, Some(&targeting))
         .await
-        .expect("write targeted billing");
+        .expect("write the targeted flag");
     assert_eq!(
         row.enabled, def.default_enabled,
         "the legacy column must read the default while rules are set"
@@ -164,13 +167,13 @@ async fn a_targeted_flag_reads_as_its_default_to_a_binary_without_targeting() {
     cache::init(oxy::database::client::establish_connection)
         .await
         .expect("feature flag cache init");
-    assert!(is_enabled("billing"), "everyone else gets on");
+    assert!(is_enabled(FLAG), "everyone else gets on");
     assert!(
-        !is_enabled_for("billing", &FlagContext::org(held_back)),
+        !is_enabled_for(FLAG, &FlagContext::org(held_back)),
         "the held-back org gets off"
     );
 
-    let cleared = store::upsert(&db, "billing", false)
+    let cleared = store::upsert(&db, FLAG, false)
         .await
         .expect("a plain write clears the rules");
     assert!(cleared.targeting.is_none());
@@ -187,7 +190,7 @@ async fn a_switch_an_older_binary_wrote_wins_on_roll_forward() {
     use sea_orm::ConnectionTrait;
 
     let db = common::test_db().await;
-    let def = registry::get("billing").expect("billing is registered");
+    let def = registry::get(FLAG).expect("the flag is registered");
     let targeting = Targeting {
         users: Default::default(),
         orgs: Default::default(),
@@ -198,31 +201,31 @@ async fn a_switch_an_older_binary_wrote_wins_on_roll_forward() {
     };
     store::write(&db, def, true, Some(&targeting))
         .await
-        .expect("write targeted billing");
+        .expect("write the targeted flag");
     assert!(
-        billing_switch(&db).await,
+        flag_switch(&db).await,
         "read back from Postgres, the document's own write is not mistaken for a later one"
     );
 
     // What the older binary's upsert does: set the column and `updated_at`, nothing else.
     for enabled in [true, false] {
         db.execute_unprepared(&format!(
-            "UPDATE feature_flags SET enabled = {enabled}, updated_at = now() WHERE key = 'billing'"
+            "UPDATE feature_flags SET enabled = {enabled}, updated_at = now() WHERE key = '{FLAG}'"
         ))
         .await
         .expect("older binary write");
     }
     assert!(
-        !billing_switch(&db).await,
+        !flag_switch(&db).await,
         "the admin's last choice on the older binary was off"
     );
 }
 
-/// Billing's kill switch as this binary reads the stored row.
-async fn billing_switch(db: &sea_orm::DatabaseConnection) -> bool {
-    let row = store::fetch(db, "billing")
+/// The flag's kill switch as this binary reads the stored row.
+async fn flag_switch(db: &sea_orm::DatabaseConnection) -> bool {
+    let row = store::fetch(db, FLAG)
         .await
         .unwrap()
-        .expect("billing row");
+        .expect("the flag's row");
     store::decode(&row).enabled
 }

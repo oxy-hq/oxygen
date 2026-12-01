@@ -5,8 +5,7 @@
 //! `oxy-app`'s routes together with the extracted surface crates (`/orgs` and the
 //! rest of tenancy is `oxy-api-tenancy`'s), behind the one `/api` auth stack.
 //! Only this crate depends on both — which is also why the notification tests
-//! that span the custom-app and notifications surfaces live here, and billing's
-//! past-due notice, which spans billing's and notifications'. So are the
+//! that span the custom-app and notifications surfaces live here. So are the
 //! surfaces' route-role tests (`route_roles`), which install the real router's
 //! declarations beside each surface's own.
 //!
@@ -17,8 +16,6 @@
 
 #[path = "../../../test-utils/harness/mod.rs"]
 mod common;
-#[path = "../../../api-notifications/tests/integration/platform_notices/fixture.rs"]
-mod notices_fixture;
 #[path = "../../../api-notifications/tests/integration/notification_categories/fixture.rs"]
 mod notification_fixture;
 #[path = "../../../test-utils/harness/oltp_fx.rs"]
@@ -42,10 +39,6 @@ mod notification_function_action;
 // `oxy compile`'s two `#[ignore]`d CLI smoke tests, from `oxy-app`'s `platform`
 // group (decompose T-small, 2026-11-24): this crate builds the binary.
 mod compile;
-// Billing's past-due notice (decompose B2): `oxy-api-billing` sends it, and
-// the notifications surface delivers it, honours (or here, refuses) a mute and
-// renders it in the inbox.
-mod billing_past_due_notice;
 // `oxy-route-catalog`'s tests that build the real router (decompose RT): no
 // database, carved out of `db-per-test` in `.config/nextest.toml`.
 mod route_catalog;

@@ -561,23 +561,6 @@ const cameraKeys = {
     [...cameraKeys.all, "unifiCredentialStatus", workspaceId] as const
 };
 
-const billingKeys = {
-  all: ["billing"] as const,
-  org: (orgId: string) => [...billingKeys.all, "org", orgId] as const,
-  status: (orgId: string) => [...billingKeys.all, "status", orgId] as const,
-  invoices: (orgId: string) => [...billingKeys.all, "invoices", orgId] as const,
-  checkoutSession: (orgId: string, sessionId: string) =>
-    [...billingKeys.all, "checkoutSession", orgId, sessionId] as const
-};
-
-const adminBillingKeys = {
-  all: ["admin", "billing"] as const,
-  orgs: (status?: string) => [...adminBillingKeys.all, "orgs", status ?? "all"] as const,
-  prices: () => [...adminBillingKeys.all, "prices"] as const,
-  subscription: (orgId: string) => [...adminBillingKeys.all, "subscription", orgId] as const,
-  pendingCheckout: (orgId: string) => [...adminBillingKeys.all, "pendingCheckout", orgId] as const
-};
-
 const customAppKeys = {
   // Broad union root — invalidating this refreshes every custom-app query,
   // including the workspace-scoped `list` used by the HQ launcher + rail.
@@ -1249,8 +1232,6 @@ const queryKeys = {
   airhouse: airhouseKeys,
   oltp: oltpKeys,
   camera: cameraKeys,
-  billing: billingKeys,
-  adminBilling: adminBillingKeys,
   customApps: customAppKeys,
   appAdmins: appAdminKeys,
   publishTokens: publishTokenKeys,

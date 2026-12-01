@@ -2,10 +2,7 @@
 //! more: the OAuth callbacks (`/quickbooks/oauth/callback`,
 //! `/oauth/{provider}/callback`) are `oxy-api-workspace-config`'s since
 //! 2026-11-21, merged beside this tree through `SurfaceSeams::public`,
-//! declared `*` FleetOk there as `route_fleet` declared them here. The Stripe
-//! webhook (`POST /webhooks/stripe`) is `oxy-api-billing`'s since the admin
-//! split's PR 9, merged beside this tree through `SurfaceSeams::public`,
-//! declared `*` FleetOk there as `route_fleet` declared it here. The health probes (`/health`, `/ready`, `/live`,
+//! declared `*` FleetOk there as `route_fleet` declared them here. The health probes (`/health`, `/ready`, `/live`,
 //! `/version`) are `oxy-server`'s (`core_routes`, 2026-11-16), merged beside
 //! this tree through `SurfaceSeams::public`. The other provider-originated receivers —
 //! Slack, Toast (`oxy-api-world-model`), GitHub (`oxy-api-github`) and the
@@ -51,9 +48,6 @@ pub(super) fn build_public_routes(app_state: &AppState) -> RoleRouter {
     // handshakes (`oxyc login`'s exchange, the device flow, the ticket
     // redeem, the OIDC exchange, leak reports). The frontline PIN sign-in
     // and kiosk binding are `oxy-api-frontline`'s, through the same seam.
-    // Stripe's webhook (`POST /webhooks/stripe`) is `oxy-api-billing`'s
-    // (admin split, PR 9), merged beside this tree through
-    // `SurfaceSeams::public`, declared `*` FleetOk there.
     // The GitHub App's webhook (`POST /webhooks/github`: a push to a
     // default branch queues a commit compile) is `oxy-api-github`'s
     // (`webhook`, 2026-11-15), merged beside this tree through

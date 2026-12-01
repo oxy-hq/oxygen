@@ -9,6 +9,7 @@ import {
   adminSettingsReachable,
   canReachAdminRoute,
   firstReachableAdminRoute,
+  itemReachable,
   navItemReachable,
   usageReportRecipientsReachable
 } from "./adminNav";
@@ -30,8 +31,7 @@ const nobody = staff();
 
 // Paths come from the route table, never typed out here: an invented path matches no
 // entry and the guard admits unknown paths, so a typo turns every assertion in its test
-// into a vacuous `expect(true).toBe(true)`. `/admin/billing-queue` was such a typo — the
-// real constant is `/admin/billing/queue`.
+// into a vacuous `expect(true).toBe(true)`.
 
 describe("canReachAdminRoute", () => {
   it("admits the tenants directory to any ONE of its three capabilities", () => {
@@ -50,13 +50,11 @@ describe("canReachAdminRoute", () => {
   });
 
   it("gates an owner-only room on the boolean, not a capability", () => {
-    expect(canReachAdminRoute(ROUTES.ADMIN.BILLING_QUEUE, owner)).toBe(true);
+    const rule = { ownerOnly: true };
+    expect(itemReachable(rule, owner)).toBe(true);
     // Holding every capability is still not being root.
     expect(
-      canReachAdminRoute(
-        ROUTES.ADMIN.BILLING_QUEUE,
-        staff("manage_platform_grants", "operate_platform", "view_tenants")
-      )
+      itemReachable(rule, staff("manage_platform_grants", "operate_platform", "view_tenants"))
     ).toBe(false);
   });
 

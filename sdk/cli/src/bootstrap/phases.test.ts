@@ -138,7 +138,7 @@ describe("--phase", () => {
       expect(error.message).toContain('"warehouse" is not a phase');
       // The hint, not the message: `usageError` keeps "what to type instead"
       // in its own channel so the renderer can set it apart.
-      expect(error.hint).toContain("one of: repo, org, billing");
+      expect(error.hint).toContain("one of: repo, org, oltp");
       expect(error.code).toBe(ExitCode.USAGE);
     }
   });

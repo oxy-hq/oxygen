@@ -110,8 +110,8 @@ pub struct OxyPlatformOrg {
     pub internal: bool,
     /// The partner that manages this org (`partner_orgs`).
     pub partner_org_id: Option<Uuid>,
-    /// Every `org_members` row, staff who belong to the org included: billing's
-    /// seat count (`oxy_billing::billable_seats`), not the customer's people.
+    /// Every `org_members` row, staff who belong to the org included: the seat
+    /// count billing used, not the customer's people.
     pub members: u64,
     pub workspaces: u64,
     pub billing: OxyPlatformBilling,

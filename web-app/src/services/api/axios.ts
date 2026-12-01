@@ -13,7 +13,6 @@ import {
   readPreviewReadOnlyBody,
   reportPreviewServed
 } from "@/libs/utils/preview";
-import { usePaywallStore } from "@/stores/usePaywallStore";
 import { apiBaseURL } from "../env";
 
 const publicAPIPaths = [
@@ -111,8 +110,6 @@ const makeResponseErrorHandler = () => {
       data?: {
         code?: string;
         message?: string;
-        status?: "incomplete" | "unpaid" | "canceled";
-        contact_required?: boolean;
       };
     };
     config?: { url?: string; method?: string };
@@ -203,12 +200,6 @@ const makeResponseErrorHandler = () => {
           toast.error("You don't have permission to do this.");
         }
       }
-    }
-
-    if (status === 402 && error.response?.data?.code === "subscription_required") {
-      const billingStatus = error.response.data.status ?? "incomplete";
-      const contactRequired = error.response.data.contact_required !== false;
-      usePaywallStore.getState().show(billingStatus, contactRequired);
     }
 
     // The developer-environment singleton is unreachable: the serving replica

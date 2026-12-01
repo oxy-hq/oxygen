@@ -78,19 +78,6 @@ pub struct FlagDef {
 
 pub static FLAGS: &[FlagDef] = &[
     FlagDef {
-        key: "billing",
-        description: "Master switch for billing & subscription enforcement. \
-                      When off, paywall and subscription guards are skipped \
-                      for all orgs.",
-        default_enabled: false,
-        variants: BOOLEAN,
-        unit: Unit::Org,
-        per_org: false,
-        client: false,
-        kind: FlagKind::Product,
-        sunset: None,
-    },
-    FlagDef {
         key: super::APP_EVENTS,
         description: "App events for an org: its apps' Oxy Functions may publish typed events \
                       (ctx.events.publish, tx.events.publish) into the org's OLTP outbox. Off, \

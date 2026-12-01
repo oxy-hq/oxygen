@@ -26,8 +26,8 @@ import type { AppAdmin, PlatformRoleId } from "@/types/access";
  * row's real capability list is rendered from the server's response, not from here.
  */
 const ROLE_BLURB: Record<PlatformRoleId, string> = {
-  app_operator: "Ships and develops custom apps. No orgs, members, billing, or infrastructure.",
-  global_admin: "The whole admin console except Billing queue and this page."
+  app_operator: "Ships and develops custom apps. No orgs, members, or infrastructure.",
+  global_admin: "The whole admin console except this page."
 };
 
 /**

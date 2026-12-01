@@ -9,7 +9,6 @@ use axum::Router;
 use axum::middleware::from_fn;
 use axum::routing::{delete, get, patch, put};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -99,11 +98,8 @@ fn work_routes() -> Router<AppState> {
 /// so the `OrgAdmin` extractor can see the org it is guarding — a body-carried
 /// org is invisible to a path-resolved guard.
 ///
-/// Carries `org_middleware` + `subscription_guard`, mirroring oxy-app's
-/// `build_org_routes` (where these used to live). `org_middleware` must run
-/// BEFORE the guard, which reads the `OrgContext` it inserts; axum applies the
-/// last-declared `.layer` outermost, so this order yields
-/// `org_middleware → subscription_guard → handler`.
+/// Carries `org_middleware`, as oxy-app's `build_org_routes` (where these used
+/// to live) did: it inserts the `OrgContext` the `OrgAdmin` extractor reads.
 fn org_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -128,7 +124,6 @@ fn org_routes() -> Router<AppState> {
             get(assignments::list).post(assignments::create),
         )
         .route("/assignments/{id}", delete(assignments::delete))
-        .layer(from_fn(subscription_guard_middleware))
         .layer(from_fn(org_middleware))
 }
 

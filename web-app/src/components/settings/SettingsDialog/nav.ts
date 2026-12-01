@@ -3,7 +3,6 @@ import {
   BellIcon,
   BriefcaseIcon,
   CircleHalfIcon,
-  CreditCardIcon,
   DatabaseIcon,
   EyeIcon,
   GearIcon,
@@ -50,7 +49,7 @@ interface NavItem {
   /**
    * One sentence: what this page is for. The shell renders it under the title for every
    * section, so a section never has to draw its own header and none can be missing one —
-   * General, Billing and Integration each shipped with no heading at all.
+   * General and Integration each shipped with no heading at all.
    *
    * House style: sentence case, 20 words or fewer, no file names and no code identifiers.
    */
@@ -63,8 +62,6 @@ interface NavItem {
   keywords?: readonly string[];
   /** Omit to show the item to every member of the org/workspace. */
   requires?: NavGate;
-  /** When set, only render this item if the matching authConfig flag is true. */
-  requiresBilling?: boolean;
   /**
    * The section writes the workspace's config (databases, linked repositories,
    * secrets, connections), which is the Oxygen Nexus's: its routes refuse a
@@ -161,16 +158,6 @@ export const CLOUD_NAV: NavGroup[] = [
         description: "Your organization's name, logo and web address.",
         keywords: ["name", "logo", "slug", "url", "rename", "delete", "danger zone"],
         requires: "orgAdmin",
-        needsOrg: true
-      },
-      {
-        value: "organization.billing",
-        label: "Billing",
-        icon: CreditCardIcon,
-        description: "Your plan, payment method and past invoices.",
-        keywords: ["plan", "invoice", "card", "payment", "subscription", "seats", "upgrade"],
-        requires: "orgAdmin",
-        requiresBilling: true,
         needsOrg: true
       },
       {
@@ -538,7 +525,6 @@ export interface NavVisibilityContext {
    * the field.
    */
   canUseFactory?: boolean;
-  billingEnabled: boolean;
   hasOrg: boolean;
   hasWorkspace: boolean;
   orgName?: string;
@@ -584,8 +570,7 @@ export function visibleNavGroups(ctx: NavVisibilityContext): VisibleNavGroup[] {
           gateSatisfied(i.requires, ctx) &&
           (!i.requiresFactory || ctx.isLocalMode || ctx.canUseFactory !== false) &&
           (!i.needsOrg || ctx.hasOrg) &&
-          (!i.needsWorkspace || ctx.hasWorkspace) &&
-          (!i.requiresBilling || ctx.billingEnabled)
+          (!i.needsWorkspace || ctx.hasWorkspace)
       )
     }))
     .filter((g) => g.items.length > 0);

@@ -49,7 +49,6 @@ crates/
   workspace-fs/             # (oxy-workspace-fs) Workspace filesystem helpers (thin)
   git/                      # (oxy-git) Git client / worktree ops
   platform/                 # (oxy-platform) Platform services
-  billing/                  # (oxy-billing) Stripe billing
   metric-monitoring/        # (oxy-metric-monitoring) Anomaly monitors / metric tree
   observability/            # (oxy-observability) Customer-facing observability backend
   telemetry/                # (oxy-telemetry) Platform telemetry: OTLP traces+logs → cluster OTel

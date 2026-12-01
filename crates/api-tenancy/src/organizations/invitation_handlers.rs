@@ -634,18 +634,6 @@ pub async fn accept_invitation(
     // A role that can make the caller an app admin changed: drop the no-role memo.
     oxy_custom_apps::auth::invalidate_access_cache();
 
-    // Sync the Stripe seat quantity to reflect the newly added member. Spawned
-    // so the user-facing request doesn't block on Stripe; the reconciliation
-    // loop is the safety net if this fails.
-    if let Ok(svc) = oxy_billing::billing_service().await {
-        let org_id_bg = invitation.org_id;
-        tokio::spawn(async move {
-            if let Err(e) = svc.sync_seats(org_id_bg).await {
-                tracing::warn!(?e, ?org_id_bg, "sync_seats failed after accept_invitation");
-            }
-        });
-    }
-
     // Return org details.
     let org = Organizations::find_by_id(invitation.org_id)
         .one(&db)

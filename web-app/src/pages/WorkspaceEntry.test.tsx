@@ -17,7 +17,6 @@ let orgPending: boolean;
 vi.mock("@/components/useResolveOrgForGuard", () => ({
   useResolveOrgForGuard: () => ({
     org: orgPending ? undefined : { id: "org-1", slug: "acme", name: "Acme" },
-    isGlobalOverride: false,
     isPending: orgPending
   })
 }));

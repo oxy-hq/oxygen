@@ -89,9 +89,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("OwnerRedirect", () => {
-  it("bounces an owner with no assume session to the admin queue", () => {
+  it("bounces an owner with no assume session to the admin console", () => {
     renderAt();
-    expect(screen.getByTestId("location").textContent).toBe("/admin/billing/queue");
+    expect(screen.getByTestId("location").textContent).toBe("/admin/apps");
     expect(screen.queryByTestId("workspace")).toBeNull();
   });
 
@@ -105,7 +105,7 @@ describe("OwnerRedirect", () => {
   it("waits for the session list before deciding for an owner", () => {
     mocks.assumePending = true;
     renderAt();
-    // Neither the product nor the admin queue: an acting owner must not be
+    // Neither the product nor the admin console: an acting owner must not be
     // bounced on the first render just because the list hasn't answered yet.
     expect(screen.queryByTestId("workspace")).toBeNull();
     expect(screen.queryByTestId("location")).toBeNull();

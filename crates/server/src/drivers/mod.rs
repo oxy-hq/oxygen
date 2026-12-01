@@ -14,7 +14,6 @@
 //!   (`audit_anchor`) as the binary's own.
 //! - [`token_usage_flush`]: this process's per-token usage counters, written
 //!   once a minute and on shutdown.
-//! - `billing_reconciler`: the Stripe seat reconciler, disabled.
 //!
 //! All of it was `oxy-app`'s (`server::router::{recovery, periodic,
 //! drive_policy, run_retention, fleet_jobs}` and `server::{audit_anchor,
@@ -24,7 +23,6 @@
 //! the same relative paths.
 
 mod audit_anchor;
-mod billing_reconciler;
 mod drive_policy;
 pub(crate) mod driver_tasks;
 pub(crate) mod fleet_jobs;

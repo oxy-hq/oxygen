@@ -121,11 +121,11 @@ crates/previews/                                   @luong-komorebi @hotay
 # (mod.rs); assume-role's authority went down to crates/app-core/src/assume.rs
 # on 2026-11-22, and on to crates/server-authz/src/assume.rs in depth D5.
 crates/api-admin/                                  @hotay @luong-komorebi
-# Billing's surface crate (`oxy-api-billing`), 2026-11-20 (admin split PR 8b):
-# the usage report's routes, delivery and weekly job out of
-# crates/app/src/server/api/admin/usage_report/; the staff Billing queue and
-# the tenant billing routes followed it in PR 9 (the tenant routes keep their
-# owners: see Billing / Stripe below).
+# The usage report's surface crate (`oxy-api-billing`), 2026-11-20 (admin split
+# PR 8b): its routes, delivery and weekly job out of
+# crates/app/src/server/api/admin/usage_report/. Named for billing, which it
+# also held (the staff Billing queue, the tenant billing routes, the Stripe
+# webhook) until billing was removed on 2026-11-30.
 crates/api-billing/                                @hotay @luong-komorebi
 # Usage reporting's domain crate (`oxy-usage-report`), 2026-11-20 (admin split
 # PR 8a): the usage report's pure half out of crates/app/src/server/api/admin/,
@@ -450,15 +450,6 @@ internal-docs/site-scout.md                        @nresh @hotay
 # Mars (@NTtanh) primary
 # ═══════════════════════════════════════════════════════════════════════════
 
-# Billing / Stripe
-crates/billing/                                    @NTtanh @luong-komorebi
-# The tenant's billing routes and the Stripe webhook, out of
-# crates/app/src/server/api/billing/ into oxy-api-billing (admin split PR 9):
-# their owners follow them, over the crate's row above, and so do the
-# past-due dispatcher's (billing/notify.rs, decompose B2). (The Billing queue,
-# out of crates/app/src/server/api/admin/, takes the crate's owners.)
-crates/api-billing/src/billing/                    @NTtanh @luong-komorebi
-web-app/src/pages/billing/                         @NTtanh @luong-komorebi
 
 # Multi-tenancy / multi-org foundation. Moved into oxy-api-tenancy 2026-10-03
 # (#3460) — kept here, below the crates/api-tenancy/ rule, so this override wins.
@@ -567,8 +558,7 @@ crates/server/tests/integration/routing/           @luong-komorebi @NTtanh
 crates/server/tests/integration/local_mode_router.rs @luong-komorebi @NTtanh
 # The run drivers and the periodic tick moved up out of router/ above into the
 # binary on 2026-11-23 (decompose BL1), with the audit anchor loop and the
-# token-usage flush (which had no row of their own) and the dead billing
-# reconciler (out of router/entry.rs).
+# token-usage flush (which had no row of their own).
 crates/server/src/drivers/                         @luong-komorebi @NTtanh
 # The surfaces' route-role tests, moved up from their crates on 2026-11-23
 # (decompose TR): route classification, so the router's owners; onboarding's

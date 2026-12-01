@@ -146,10 +146,11 @@ async fn notification_categories_a_scope_mute_is_checked_against_the_live_catalo
             Err(StatusCode::NOT_FOUND),
             "an app that cannot tell this person anything is not theirs to mute"
         );
-        // Oxygen: `app_id: null`. Billing is critical-only.
+        // Oxygen: `app_id: null`. A path its catalogue does not have.
         assert_eq!(
             mute(&w.member, None, "billing").await,
-            Err(StatusCode::BAD_REQUEST)
+            Err(StatusCode::BAD_REQUEST),
+            "no such category"
         );
         assert_eq!(
             mute(&w.member, None, "runs").await,

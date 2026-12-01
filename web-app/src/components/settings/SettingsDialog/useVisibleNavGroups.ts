@@ -13,7 +13,7 @@ import { type VisibleNavGroup, visibleNavGroups } from "./nav";
  * whether the viewer could follow that link, so the two never disagree.
  */
 export function useVisibleNavGroups(): VisibleNavGroup[] {
-  const { isLocalMode, authConfig } = useAuth();
+  const { isLocalMode } = useAuth();
   const { org } = useCurrentOrg();
   const role = useCurrentOrg((s) => s.role);
   const { workspace } = useCurrentWorkspace();
@@ -26,7 +26,6 @@ export function useVisibleNavGroups(): VisibleNavGroup[] {
     isWorkspaceAdmin: is.workspaceAdmin,
     isStaff,
     canUseFactory: canUseFactory(workspace),
-    billingEnabled: authConfig.billing_enabled,
     hasOrg: !!org && !!role,
     hasWorkspace: !!workspace,
     orgName: org?.name

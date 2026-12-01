@@ -39,7 +39,7 @@ use super::protected::{
 use super::public::build_public_routes;
 use super::{AppState, build_cors_layer};
 use oxy_app_core::function_seam::FunctionRuntime;
-use oxy_app_core::seams::{SubscriptionGate, SurfaceSeam, SurfaceSeams};
+use oxy_app_core::seams::{SurfaceSeam, SurfaceSeams};
 
 /// Builds the main API router (mounted under `/api`) and, alongside it, the
 /// external API router (`/external/api`). The external one is returned
@@ -145,7 +145,6 @@ pub async fn api_router_with_state(
         openapi: _,
         // Run by `serve` and `worker` at boot, around migrations.
         notifications: _,
-        subscription_gate,
     } = seams;
     // Boot cleanup only where the startup pass runs: a `serve` replica
     // (`--no-workers`) resumes nothing, so every row it would reconcile belongs
@@ -227,14 +226,6 @@ pub async fn api_router_with_state(
 
     let protected_routes = match mode {
         ServeMode::Cloud => {
-            // Billing applies to cloud mode only. The reconciliation job no-ops
-            // when Stripe isn't configured (STRIPE_SECRET_KEY absent), so the
-            // spawn is always safe. Spawning once at router construction keeps
-            // it tied to server lifetime without adding a separate hook.
-            // Disabled for now; will re-enable later. (The reconciler is
-            // `oxy-server`'s `drivers::billing_reconciler` since decompose BL1.)
-            // spawn_billing_reconciler().await;
-            //
             // Surface crates mounted by the composition root (`oxy-server`) —
             // e.g. `oxy-api-github`, `oxy-api-partner-console`, `oxy-api-onboarding`
             // — are merged into the protected tree HERE, before `apply_middleware`,
@@ -242,7 +233,7 @@ pub async fn api_router_with_state(
             // timeout / publish-token-scope) rather than re-applying it themselves
             // (a reproduction that could drift into an auth bypass). A surface
             // still re-applies its own inner middleware (e.g. github's org routes
-            // carry org_middleware + subscription_guard).
+            // carry org_middleware).
             //
             // `extra_api_decls` is what keeps the seam honest: most of these mount
             // Postgres-only routes and the FleetOk default is right for them, but
@@ -309,12 +300,10 @@ pub async fn api_router_with_state(
     // The function runtime, for the handlers that run a function on a
     // person's behalf (a notification's function action), built here over the
     // process's driver ports, since a function's `ctx.airway` seeds through
-    // them (depth agentic-4 B4b; a `SurfaceSeams` field before). And billing's
-    // answers, for the subscription guard.
+    // them (depth agentic-4 B4b; a `SurfaceSeams` field before).
     let app_routes = layer_seam_extensions(
         public_router.merge(protected_routes).merge(camera_routes),
         crate::custom_apps_seams::function_runtime(&agentic.drivers),
-        subscription_gate,
     );
 
     // External API surface (`/external/api`): curated routes, API-key-only
@@ -327,7 +316,6 @@ pub async fn api_router_with_state(
         agentic.clone(),
         mode,
         extra_external_routes,
-        subscription_gate,
     );
 
     // The Layer-1 cache is handed back so the caller can reach the surfaces it
@@ -397,7 +385,6 @@ pub async fn internal_api_router(
         // Documentation only — `build_openapi_doc` merges it, not the router.
         openapi: _,
         notifications: _,
-        subscription_gate,
     } = seams;
     let app_state = AppState {
         enterprise,
@@ -465,24 +452,17 @@ pub async fn internal_api_router(
     let app_routes = build_public_routes(&app_state)
         .into_router()
         .merge(extra_public_routes)
-        .merge(protected_routes)
-        // The paywall's answers, as `api_router` layers them.
-        .layer(axum::Extension(subscription_gate));
+        .merge(protected_routes);
 
     Ok((finalize_router(app_routes, app_state), agentic.state))
 }
 
-/// The request extensions on the API tree: the function runtime, and billing's
-/// answers for the subscription guard every org- and workspace-scoped tree
-/// re-applies (`SurfaceSeams::subscription_gate`).
+/// The request extensions on the API tree: the function runtime.
 fn layer_seam_extensions(
     routes: Router<AppState>,
     function_runtime: Arc<dyn FunctionRuntime>,
-    subscription_gate: SubscriptionGate,
 ) -> Router<AppState> {
-    routes
-        .layer(axum::Extension(function_runtime))
-        .layer(axum::Extension(subscription_gate))
+    routes.layer(axum::Extension(function_runtime))
 }
 
 /// The node's Layer-1 (per-query) preagg refresh-key cache: one when the

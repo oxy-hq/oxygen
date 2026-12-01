@@ -9,7 +9,6 @@ use axum::Router;
 use axum::middleware;
 
 use crate::admin;
-use oxy_app_core::guards::subscription_guard;
 use oxy_server_authz::org_context;
 use oxy_server_authz::{oxy_owner_or_app_admin_guard, platform_cap_guard};
 
@@ -79,9 +78,8 @@ pub(super) fn build_global_routes(
         // exit cannot live behind the door it locks.
         // `/admin/*` runs under the permissive owner-or-app-admin guard so
         // app admins can reach feature flags, custom apps, orgs / users /
-        // workspaces management, and internal jobs. The sensitive subset —
-        // billing operations (`oxy-api-billing`'s section since the admin
-        // split's PR 9) — escalates to strict OXY_OWNER via `route_layer`
+        // workspaces management, and internal jobs. A section naming
+        // `PlatformOwnerOnly` escalates to strict OXY_OWNER via `route_layer`
         // inside `admin::router()`. The `app_admins` table
         // itself takes `PlatformGrants` plus a per-row bound instead
         // (`oxy-api-admin`'s section since 2026-11-20).
@@ -148,36 +146,31 @@ fn staff_nest(routes: Router<AppState>, capability: oxy_server_authz::Action) ->
 }
 
 fn build_org_routes(app_state: &AppState) -> RoleRouter {
-    // Two sub-routers under the same `org_middleware`:
-    //   - `gated` covers everything that requires an active subscription
-    //     (members, invitations, onboarding, workspace CRUD, github)
-    //   - `bypass` covered `/billing/*`, the only org-scoped tree the user
-    //     can hit while paywalled (so they can subscribe / open the portal).
-    //     It is `oxy-api-billing`'s since the admin split's PR 9, merged
-    //     through `SurfaceSeams::api` with `org_middleware` re-applied and no
-    //     subscription guard, declared FleetOk there as `nest_all` declared it.
-    let gated = RoleRouter::new(app_state.clone())
+    // Everything org-scoped that is still mounted in-tree, under
+    // `org_middleware`. (A subscription guard was layered here too until
+    // billing was removed.)
+    let org = RoleRouter::new(app_state.clone())
         // The org-scoped frontline routes (`/frontline/workers*`,
         // `/frontline/devices*`, `/frontline/device/leave`) and every handler
         // behind them live in the `oxy-api-frontline` sibling crate, which
-        // re-applies this tree's `org_middleware` + subscription guard and
+        // re-applies this tree's `org_middleware` and
         // declares them FleetOk.
         // The client's partner-publish consent switch
         // (`/partner-publish-consent`) is `oxy-api-tenancy`'s since 2026-11-16,
-        // in its org tree with this tree's `org_middleware` + subscription
-        // guard re-applied, declared FleetOk there.
+        // in its org tree with this tree's `org_middleware`
+        // re-applied, declared FleetOk there.
         // Organization → API access (service accounts, their tokens, the
         // inventory of every token reaching the org, its token policy) is
         // `oxy-api-identity`'s, merged through `SurfaceSeams::api` with this
-        // tree's `org_middleware` + subscription guard re-applied.
+        // tree's `org_middleware` re-applied.
         // The operating graph — locations, their hierarchy and per-integration
         // ids, the positions vocabulary (`/roles`) and assignments — is
         // `oxy-api-operating-graph`'s (2026-11-14), merged through
-        // `SurfaceSeams::api` with this tree's `org_middleware` + subscription
-        // guard re-applied. `internal-docs/operating-graph.md`.
+        // `SurfaceSeams::api` with this tree's `org_middleware`
+        // re-applied. `internal-docs/operating-graph.md`.
         // Documents — manage side — moved to `oxy-api-documents`, which nests
-        // them at `/orgs/{org_id}` itself and re-applies `org_middleware` +
-        // `subscription_guard`, the two layers this function wraps them in.
+        // them at `/orgs/{org_id}` itself and re-applies `org_middleware`, the
+        // layer this function wraps them in.
         // The three workspace-creating onboarding routes moved to the
         // `oxy-api-onboarding` sibling crate. They CREATE a checkout on disk
         // through raw `std::fs` and git rather than an extractor, so no type
@@ -187,23 +180,15 @@ fn build_org_routes(app_state: &AppState) -> RoleRouter {
         // The org's workspace list, delete and rename (`/workspaces`,
         // `/workspaces/{id}`, `/workspaces/{id}/rename`) are
         // `oxy-api-workspaces`' since 2026-11-16, merged through
-        // `SurfaceSeams::api` with this tree's `org_middleware` + subscription
-        // guard re-applied, still FleetOk.
+        // `SurfaceSeams::api` with this tree's `org_middleware`
+        // re-applied, still FleetOk.
         // Slack installation management (`/slack/install`, `/slack/installation`)
         // is `oxy-api-slack`'s, merged through `SurfaceSeams::api` with this
-        // tree's `org_middleware` + subscription guard re-applied.
-        .map_router(|r| {
-            r.layer(middleware::from_fn(
-                subscription_guard::subscription_guard_middleware,
-            ))
-        });
+        // tree's `org_middleware` re-applied.
+        ;
 
-    // `/billing/*` (`oxy-api-billing`'s since the admin split's PR 9, above) is
-    // the only org-scoped tree a paywalled user may reach, so it sits outside
-    // the subscription guard above. So does `/feature-flags`, `oxy-api-admin`'s
-    // since 2026-11-21, merged through `SurfaceSeams::api` with `org_middleware`
-    // re-applied and no subscription guard, declared FleetOk there as
-    // `route_fleet` declared it: the shell reads it on every page, the paywall
-    // included.
-    gated.map_router(|r| r.layer(middleware::from_fn(org_context::org_middleware)))
+    // `/feature-flags` is `oxy-api-admin`'s since 2026-11-21, merged through
+    // `SurfaceSeams::api` with `org_middleware` re-applied, declared FleetOk
+    // there as `route_fleet` declared it: the shell reads it on every page.
+    org.map_router(|r| r.layer(middleware::from_fn(org_context::org_middleware)))
 }

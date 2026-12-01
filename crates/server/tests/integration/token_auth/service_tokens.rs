@@ -182,11 +182,6 @@ async fn a_global_admin_service_reaches_what_a_global_admin_token_reaches() {
         StatusCode::FORBIDDEN,
         "a service cannot grant standing"
     );
-    assert_eq!(
-        get_with_key(FERRET_TOKEN, "/admin/billing/prices").await,
-        StatusCode::FORBIDDEN,
-        "owner-only stays owner-only"
-    );
 }
 
 #[tokio::test]

@@ -43,9 +43,8 @@ pub mod workspace_provisioning;
 
 use axum::Router;
 use axum::middleware::from_fn;
-use axum::routing::{delete, get, patch, post, put};
+use axum::routing::{delete, get, patch, post};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_app_core::seams::AdminSection;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
@@ -62,10 +61,9 @@ pub(crate) fn caller_of(actor: &oxy_app_core::audit::RequestActor) -> oxy_server
 /// under `/orgs/{org_id}`.
 ///
 /// Moved out of `oxy-app`'s `build_global_routes` / `build_org_routes` with
-/// their middleware unchanged: the org subtree runs `org_middleware` (which
-/// resolves `{org_id}` into the `OrgContext` the guards read) and then the
-/// subscription guard — `.layer` is outermost-last, so the order below is the
-/// request order reversed. All Postgres, so all FleetOk. The routes moved
+/// their middleware: the org subtree runs `org_middleware` (which resolves
+/// `{org_id}` into the `OrgContext` the guards read). All Postgres, so all
+/// FleetOk. The routes moved
 /// in by #3460 take the FleetOk default; the consent switch, which left
 /// `oxy-app` later, keeps the declaration `route_fleet` gave it
 /// ([`route_roles`]).
@@ -82,7 +80,6 @@ pub fn routes() -> Router<AppState> {
         .merge(
             Router::new()
                 .nest("/orgs/{org_id}", org_routes())
-                .layer(from_fn(subscription_guard_middleware))
                 .layer(from_fn(org_middleware)),
         )
 }

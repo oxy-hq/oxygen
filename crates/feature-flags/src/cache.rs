@@ -69,11 +69,10 @@ fn parse_refresh_interval(raw: Option<&str>) -> Duration {
 /// failed load is fatal.
 ///
 /// **Fallible on purpose, because the uninitialized fallback is not safe.**
-/// While the cache is unloaded, `is_enabled` returns the registry default, and
-/// that is OFF for `billing` — paywall enforcement SKIPPED for every org. So an
-/// unloaded cache is fail-OPEN on the money flag, and `serve` treats this
-/// `Result` as fatal (`?`): it will not accept requests with an unknown billing
-/// state.
+/// While the cache is unloaded, `is_enabled` returns the registry default for
+/// every flag, whatever an operator stored. So `serve` treats this `Result` as
+/// fatal (`?`): it will not accept requests with every flag at an unknown
+/// value.
 ///
 /// The refresh is spawned UNCONDITIONALLY, before the fallible load, so a
 /// caller that tolerates a failed load still self-heals on a later tick. Takes

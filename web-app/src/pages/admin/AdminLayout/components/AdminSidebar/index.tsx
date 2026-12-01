@@ -61,8 +61,8 @@ export function useAdminRail(): { groups: RailItem[][]; groupTitles: string[] } 
   const hasUnhealthy = health?.workspaces.some((ws) => ws.status === "unhealthy") ?? false;
 
   // One rule per item, in the same order the server applies them: owner-only rooms are
-  // a boolean the capability model deliberately cannot reach (the Billing queue and the
-  // grant table itself); everything else asks for a capability. An item with neither is
+  // a boolean the capability model deliberately cannot reach (the grant table
+  // itself); everything else asks for a capability. An item with neither is
   // open to any staff member who got through the console door.
   // Per item, deliberately — `canReachAdminRoute` answers a different question (see its
   // doc): on `/admin/tenants` any one of three capabilities admits you to the page, but

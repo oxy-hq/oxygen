@@ -60,7 +60,6 @@ use axum::Router;
 use axum::middleware::from_fn;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -90,10 +89,7 @@ pub fn public_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router
 /// The org half, at `/orgs/{org_id}/slack/*`: start an install, read and
 /// remove the org's installation.
 ///
-/// `org_middleware` must run BEFORE `subscription_guard` (the guard and
-/// `OrgAdmin` read the `OrgContext` it inserts). axum applies the
-/// last-declared `.layer` as outermost, so request order is
-/// `org_middleware → subscription_guard → handler`.
+/// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdmin` reads.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -104,7 +100,6 @@ pub fn routes() -> Router<AppState> {
             "/orgs/{org_id}/slack/installation",
             get(oauth::status::get_status).delete(oauth::disconnect::disconnect),
         )
-        .layer(from_fn(subscription_guard_middleware))
         .layer(from_fn(org_middleware))
 }
 

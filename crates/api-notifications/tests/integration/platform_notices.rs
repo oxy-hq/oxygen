@@ -2,10 +2,7 @@
 //! source tells, that each person is told once per subject, that the words are
 //! rendered from Oxy's records with no org OLTP store, that platform mutes
 //! apply per kind and channel, and that a failing pipeline tells once per
-//! streak, then daily (`run_failed_streak`). Billing's notice (every owner,
-//! once per episode, and that it cannot be muted) is driven by
-//! `oxy-api-billing`, so its cases are `oxy-server`'s
-//! (`billing_past_due_notice`, decompose B2); they share [`fixture`].
+//! streak, then daily (`run_failed_streak`).
 //!
 //! Run with:
 //! `cargo nextest run -p oxy-api-notifications --test integration -E 'test(platform_notices)'`

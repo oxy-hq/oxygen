@@ -92,10 +92,6 @@ pub struct AuthConfigResponse {
     /// "local" when the server is running `oxy serve --local`, "cloud" otherwise.
     /// Frontend uses this to pick a route tree.
     pub mode: &'static str,
-    /// Mirror of the backend `billing` feature flag. When false the FE hides
-    /// the org Billing settings tab and the admin Billing queue surfaces a
-    /// "Billing is disabled" notice instead of a misleading empty state.
-    pub billing_enabled: bool,
     /// True when `OXY_DEV_LOGIN_EMAILS` is set, i.e. the dev sign-in bypass is
     /// available. Drives the "Dev sign-in" button on the login page — the one
     /// affordance a browser-automation tool can click without OAuth or email.

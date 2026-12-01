@@ -20,7 +20,6 @@ use axum::extract::DefaultBodyLimit;
 use axum::middleware::from_fn;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -30,18 +29,11 @@ pub use ops::MAX_UPLOAD_BODY_BYTES;
 /// Org-scoped onboarding routes: connect the org's GitHub repository. There
 /// is no demo or blank workspace: a workspace exists only once a repository
 /// backs it (`internal-docs/factory-retirement.md` phase 6). These live at `/orgs/{org_id}/onboarding/*` and
-/// carry `org_middleware` + `subscription_guard`, mirroring oxy-app's
-/// `build_org_routes` (where they used to live): `org_middleware` reads the
-/// `{org_id}` path param and inserts the `OrgContext` that `OrgWorkspaceProvisioner` — and
-/// `setup_github`'s cross-org namespace check — depend on, and the guard keeps
-/// workspace creation paywall-gated.
-///
-/// `org_middleware` must run BEFORE `subscription_guard` (the guard reads the
-/// `OrgContext` the middleware inserts). axum applies the last-declared `.layer`
-/// as outermost, so `.layer(subscription_guard).layer(org_middleware)` yields
-/// request order `org_middleware → subscription_guard → handler` — the same order
-/// as `build_org_routes`. Merged at the protected-tree root by `oxy-server` via
-/// the `SurfaceSeams::api` seam.
+/// carry `org_middleware`, mirroring oxy-app's `build_org_routes` (where they
+/// used to live): it reads the `{org_id}` path param and inserts the
+/// `OrgContext` that `OrgWorkspaceProvisioner` — and `setup_github`'s cross-org
+/// namespace check — depend on. Merged at the protected-tree root by
+/// `oxy-server` via the `SurfaceSeams::api` seam.
 ///
 /// Every route this crate mounts, and which pod may serve it.
 ///
@@ -98,7 +90,6 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 pub fn routes() -> Router<AppState> {
     Router::new()
         .nest("/orgs/{org_id}/onboarding", global_onboarding_routes())
-        .layer(from_fn(subscription_guard_middleware))
         .layer(from_fn(org_middleware))
 }
 

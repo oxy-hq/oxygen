@@ -8,10 +8,7 @@
 //!
 //! What stays and is not flagged: `new_agentic_state` (the task-router listener,
 //! the reaper and the boot cleanup), which the routes need the state for and
-//! which leaves with the router-assembly lift. The dead
-//! `spawn_billing_reconciler` left `entry.rs` for `oxy-server`'s
-//! `drivers::billing_reconciler` in decompose BL1; its needle stays below, so a
-//! builder that called one again would still fail.
+//! which leaves with the router-assembly lift.
 
 /// `entry.rs` up to its first column-0 `#[cfg(test)]`, so this file's own
 /// needles are never read as calls, with whole-line comments dropped: a comment
@@ -62,7 +59,6 @@ const BOOT_CALLS: &[&str] = &[
     "spawn_compile_maintenance(",
     "spawn_audit_prune_loop(",
     "spawn_token_usage_flush(",
-    "spawn_billing_reconciler(",
     "(job.start)(",
     "oxy_cameras::service::",
 ];

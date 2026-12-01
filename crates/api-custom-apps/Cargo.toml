@@ -95,7 +95,6 @@ agentic-airway = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }   # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through
-oxy-billing = { workspace = true }
 oxy-tenancy = { workspace = true }
 oxy-identity = { workspace = true }
 oxy-slack-client = { workspace = true }

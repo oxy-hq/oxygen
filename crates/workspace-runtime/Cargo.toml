@@ -197,7 +197,6 @@ agentic-http = { workspace = true }
 # Three of those tests' fake platforms implement automation's `WorkspaceContext`
 # directly, as test fakes do; `src/` fills its three pieces instead (depth E7).
 agentic-automation = { workspace = true }
-oxy-billing = { workspace = true }
 # `compile_from_git`'s harness support packs a commit tarball (the unpack itself
 # is `oxy-compile-runtime`'s).
 flate2 = { workspace = true }

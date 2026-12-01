@@ -1,15 +1,14 @@
 //! `/api/admin/orgs/*` — staff meta surface for organizations.
 //!
-//! Adds to the existing `/admin/orgs` listing endpoint (defined in
-//! `admin::billing`) the bits the admin UI needs to provision and operate on a
-//! single organization: create (+ onboard its owner), detail view, rename,
-//! transfer ownership, and delete.
+//! The bits the admin UI needs to provision and operate on a single
+//! organization: create (+ onboard its owner), detail view, rename, transfer
+//! ownership, and delete.
 //!
 //! These routes are merged into `admin::staff_surface`, which sits behind the
 //! **permissive** outer guard (`oxy_owner_or_app_admin_guard_middleware`) plus
 //! `block_admin_while_acting` — so they are reachable by Global Owners **and**
 //! Global Admins (Oxy ops), matching the `adminOrAppAdmin` Tenants UI that
-//! fronts them. Only `billing`/`app_admins` escalate to owner-strict. Handlers
+//! fronts them. Only `app_admins` escalates to owner-strict. Handlers
 //! therefore assume a staff caller, not necessarily an OXY_OWNER.
 
 use std::collections::HashMap;
@@ -22,7 +21,7 @@ use chrono::Utc;
 use entity::org_invitations::InviteStatus;
 use entity::org_members::OrgRole;
 use entity::workspaces::WorkspaceStatus;
-use entity::{org_billing, org_invitations, org_members, organizations, users, workspaces};
+use entity::{org_invitations, org_members, organizations, users, workspaces};
 use oxy::database::client::establish_connection;
 use oxy::database::filters::UserQueryFilterExt;
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
@@ -100,8 +99,7 @@ fn plan_owner_seeding(existing_user_id: Option<Uuid>, email: &str) -> OwnerSeed 
 ///
 /// If `owner_email` is a known user they are seeded as `Owner`; otherwise an
 /// `Owner`-role invitation is created and emailed (7-day expiry). The org is
-/// created billing-`Incomplete` (admin provisions the subscription separately)
-/// and with no workspace: it gets one when its repository is connected
+/// created with no workspace: it gets one when its repository is connected
 /// (`POST /orgs/{org_id}/onboarding/github`). Until then the org lands on its
 /// setup screen. Postgres only, so any replica serves it.
 ///
@@ -214,21 +212,6 @@ pub async fn create_org(
     .insert(&tx)
     .await
     .map_err(map_insert_conflict)?;
-
-    // Eager-insert the org_billing row so `SubscriptionGuard` always finds one
-    // (the same invariant every create-org path upholds). Starts `Incomplete`.
-    org_billing::ActiveModel {
-        id: Set(Uuid::new_v4()),
-        org_id: Set(org_id),
-        status: Set(org_billing::BillingStatus::Incomplete),
-        seats_paid: Set(0),
-        created_at: Set(now),
-        updated_at: Set(now),
-        ..Default::default()
-    }
-    .insert(&tx)
-    .await
-    .map_err(internal)?;
 
     // Onboard the owner: seed an existing user, or stage an Owner invitation.
     let mut pending_invite: Option<(String, String)> = None;

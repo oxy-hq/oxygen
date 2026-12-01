@@ -67,8 +67,8 @@ async fn notification_categories_the_catalogue_lists_each_source_as_a_tree() {
         );
         assert_eq!(oxygen["unread"], 1);
         // A plain member sees Workspaces — "your apps are ready" is for
-        // everyone — and the failed run they were actually told about. Billing,
-        // Monitoring, Ask and Access are not theirs, and no longer appear just
+        // everyone — and the failed run they were actually told about. Monitoring,
+        // Ask and Access are not theirs, and no longer appear just
         // because one Oxygen notice did.
         assert_eq!(oxygen_paths(oxygen), vec!["runs", "workspaces"]);
         let run = &oxygen["categories"][0]["kinds"][0];
@@ -153,7 +153,7 @@ fn oxygen_paths(oxygen: &Json) -> Vec<&str> {
 /// The question the whole segmentation exists to answer: a crew member and the
 /// contractor who writes that chain's pipelines had the same tree, and one
 /// `oxy.workspace_ready` — which every member of an org's first workspace gets
-/// — used to unlock Billing and Automations switches for both of them for good.
+/// — used to unlock Automations switches for both of them for good.
 #[tokio::test]
 async fn notification_categories_oxygens_tree_is_cut_to_who_each_person_is() {
     with_fx_on(Schema::All, |fx| async move {
@@ -199,20 +199,18 @@ async fn notification_categories_oxygens_tree_is_cut_to_who_each_person_is() {
         assert_eq!(member, vec!["workspaces"], "a crew member: the one notice");
         // The point of the whole change, said once: the categories an operator
         // sees and a crew member does not.
-        assert!(!member.contains(&"billing".to_string()));
         assert!(!member.contains(&"runs".to_string()));
         assert_eq!(member_operator, Some(false), "and no stream tabs");
 
         let (owner, owner_operator) = seen("owner", &w.owner).await;
-        assert_eq!(owner, vec!["billing", "runs", "workspaces"]);
+        assert_eq!(owner, vec!["runs", "workspaces"]);
         assert_eq!(owner_operator, Some(true));
 
         let (admin, admin_operator) = seen("admin", &w.admin).await;
         assert_eq!(
             admin,
             vec!["runs", "workspaces"],
-            "billing_past_due goes to owners only, so an admin gets no \
-             switch for a notice they can never receive"
+            "no kind is for owners alone, so an admin sees what an owner sees"
         );
         assert_eq!(admin_operator, Some(true));
 

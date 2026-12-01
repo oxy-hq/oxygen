@@ -123,7 +123,7 @@ const MetricsPage = React.lazy(() => import("./pages/ide/observability/metrics/M
 const TraceDetailPage = React.lazy(() => import("./pages/ide/observability/trace"));
 const TracesPage = React.lazy(() => import("./pages/ide/observability/traces"));
 
-// Admin and Stripe return URLs are visited rarely; defer their bundles too.
+// Admin is visited rarely; defer its bundles too.
 const AdminLayout = React.lazy(() => import("./pages/admin/AdminLayout"));
 const AdminHome = React.lazy(() => import("./pages/admin/AdminHome"));
 // Partner console — same shell as admin, fewer capabilities.
@@ -132,7 +132,6 @@ const PartnerClients = React.lazy(() => import("./pages/partners/PartnerClients"
 const PartnerCustomApps = React.lazy(() => import("./pages/partners/PartnerCustomApps"));
 const PartnerTeam = React.lazy(() => import("./pages/partners/PartnerTeam"));
 const PartnerActivity = React.lazy(() => import("./pages/partners/PartnerActivity"));
-const AdminBillingQueue = React.lazy(() => import("./pages/admin/AdminBillingQueue"));
 const AdminFeatureFlags = React.lazy(() => import("./pages/admin/AdminFeatureFlags"));
 const AdminInternalJobs = React.lazy(() => import("./pages/admin/AdminInternalJobs"));
 const AdminCompiles = React.lazy(() => import("./pages/admin/AdminCompiles"));
@@ -165,9 +164,7 @@ const AdminDataFlow = React.lazy(() => import("./pages/admin/AdminDataFlow"));
 const AdminObservability = React.lazy(() => import("./pages/admin/AdminObservability"));
 const AdminSettings = React.lazy(() => import("./pages/admin/AdminSettings"));
 
-const CheckoutSuccessPage = React.lazy(() => import("./pages/billing/CheckoutSuccess"));
 const OxygenAccessPage = React.lazy(() => import("./pages/oxygen-access"));
-const CheckoutCancelledPage = React.lazy(() => import("./pages/billing/CheckoutCancelled"));
 
 const RouteFallback = () => (
   <div className='flex h-full w-full items-center justify-center'>
@@ -660,7 +657,6 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
                 question is "does anything need me?", and answering it meant visiting
                 four pages. AdminHome asks all four sources at once. */}
             <Route path='admin' element={<AdminHome />} />
-            <Route path='admin/billing/queue' element={<AdminBillingQueue />} />
             <Route path='admin/feature-flags' element={<AdminFeatureFlags />} />
             <Route path='admin/internal-jobs' element={<AdminInternalJobs />} />
             <Route path='admin/compiles' element={<AdminCompiles />} />
@@ -751,7 +747,7 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
           {/* "Manage this tablet" — where a kiosk's admin sign-in lands, and where
               an org admin takes a browser out of kiosk mode. Outside
               `OwnerRedirect` so a Global Owner holding a store's tablet is not
-              bounced to the billing queue, and a static path so it wins over
+              bounced to the admin console, and a static path so it wins over
               `:orgSlug` (hence "kiosk" is a reserved org slug). */}
           <Route path='kiosk' element={<KioskManagePage />} />
 
@@ -772,7 +768,7 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
             <Route path='activity' element={<PartnerActivity />} />
           </Route>
 
-          {/* User-facing routes — owners get bounced to the admin queue. */}
+          {/* User-facing routes — owners get bounced to the admin console. */}
           <Route element={<OwnerRedirect />}>
             {/* Top-level: smart dispatcher picks no-org page / org root / last or first workspace */}
             <Route index element={<PostLoginDispatcher />} />
@@ -781,26 +777,6 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
 
             {/* Org-scoped routes */}
             <Route path=':orgSlug' element={<OrgGuard />}>
-              {/* Stripe Checkout return URLs. The path includes `/billing/`,
-                  which is the `OrgGuard` paywall bypass — these pages
-                  render even while billing.status is `incomplete`. */}
-              <Route
-                path='billing/checkout-success'
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <CheckoutSuccessPage />
-                  </Suspense>
-                }
-              />
-              <Route
-                path='billing/checkout-cancelled'
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <CheckoutCancelledPage />
-                  </Suspense>
-                }
-              />
-
               {/* Org root sends everyone to the org home; an org with nothing
                   ready shows "being set up" */}
               {/* Settings is a page now, not a dialog: `/settings/<area>/<page>[/<tab>]`.

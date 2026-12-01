@@ -13,8 +13,8 @@ import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
  * the loudest element in an otherwise monochrome topbar.
  *
  * Two platform tiers (they are NOT the same, and the difference is load-bearing):
- *   - Global Owner (OXY_OWNER)  — everything, incl. Billing + Global-admin mgmt.
- *   - Global Admin (app_admins) — most of admin, but NOT Billing and NOT
+ *   - Global Owner (OXY_OWNER)  — everything, incl. Global-admin mgmt.
+ *   - Global Admin (app_admins) — most of admin, but NOT
  *     Global-admin management, and cannot grant a partner billing/secrets.
  */
 export function AdminIdentity() {
@@ -58,8 +58,8 @@ export function AdminIdentity() {
         </p>
         <p className='mt-1 text-muted-foreground text-xs'>
           {isOwner
-            ? "Full platform authority, including Billing and Global-admin management. You can grant partners the sensitive billing/secrets capabilities."
-            : "Most of the admin surface, but NOT Billing and NOT Global-admin management. You cannot grant a partner the billing/secrets capabilities."}
+            ? "Full platform authority, including Global-admin management. You can grant partners the sensitive billing/secrets capabilities."
+            : "Most of the admin surface, but NOT Global-admin management. You cannot grant a partner the billing/secrets capabilities."}
         </p>
         <p className='mt-1 text-muted-foreground text-xs'>
           Everything you do here is cross-tenant and written to the audit log.

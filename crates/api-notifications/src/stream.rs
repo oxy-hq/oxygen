@@ -4,12 +4,11 @@
 //! | Stream | Holds |
 //! | --- | --- |
 //! | Activity | every app notice, plus Oxygen's `Everyone` and `Addressed` kinds |
-//! | Operations | Oxygen's `Operators`, `Officers` and `Owners` kinds |
+//! | Operations | Oxygen's `Operators` and `Officers` kinds |
 //!
 //! Activity is what happened *to you*: your apps' notices, the answer you asked
 //! for, an anomaly a monitor named you in, your own device-code approval.
-//! Operations is what happened *to the workspace*: a failed run, an unpaid
-//! invoice. The split means one hourly pipeline failing does not inflate the
+//! Operations is what happened *to the workspace*: a failed run. The split means one hourly pipeline failing does not inflate the
 //! badge a crew member watches.
 //!
 //! Nothing is stored, so there is nothing to backfill and nothing a previous
@@ -37,9 +36,7 @@ impl Stream {
         match (source, audience) {
             (Source::App, _) => Stream::Activity,
             (Source::Oxygen, Audience::Everyone | Audience::Addressed) => Stream::Activity,
-            (Source::Oxygen, Audience::Operators | Audience::Officers | Audience::Owners) => {
-                Stream::Operations
-            }
+            (Source::Oxygen, Audience::Operators | Audience::Officers) => Stream::Operations,
         }
     }
 
@@ -84,13 +81,11 @@ pub fn operations_kinds() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::platform::kinds::{BILLING_PAST_DUE, KINDS, RUN_FAILED};
+    use crate::platform::kinds::{KINDS, RUN_FAILED};
 
     #[test]
-    fn operations_is_the_two_standing_based_kinds_and_activity_is_everything_else() {
-        let mut operations = operations_kinds();
-        operations.sort();
-        assert_eq!(operations, vec![BILLING_PAST_DUE, RUN_FAILED]);
+    fn operations_is_the_standing_based_kind_and_activity_is_everything_else() {
+        assert_eq!(operations_kinds(), vec![RUN_FAILED]);
     }
 
     #[test]

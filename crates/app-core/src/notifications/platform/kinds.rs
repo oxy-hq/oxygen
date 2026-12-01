@@ -6,13 +6,12 @@
 //! row from a newer binary, rendered as a plain "Oxygen notice" rather than
 //! guessed at.
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::notifications::input::RESERVED_KIND_PREFIX;
 
-pub const BILLING_PAST_DUE: &str = "oxy.billing_past_due";
 pub const WORKSPACE_READY: &str = "oxy.workspace_ready";
 pub const RUN_FAILED: &str = "oxy.run_failed";
 pub const ANOMALY: &str = "oxy.anomaly";
@@ -34,8 +33,7 @@ pub const ASK_WAITING: &str = "oxy.ask_waiting";
 pub const PRODUCTION_CHECK_FAILED: &str = "oxy.production_check_failed";
 
 /// Every kind the platform sends.
-pub const KINDS: [&str; 10] = [
-    BILLING_PAST_DUE,
+pub const KINDS: [&str; 9] = [
     WORKSPACE_READY,
     RUN_FAILED,
     ANOMALY,
@@ -52,16 +50,17 @@ pub fn is_platform_kind(kind: &str) -> bool {
     kind.starts_with(RESERVED_KIND_PREFIX) && KINDS.contains(&kind)
 }
 
-/// A critical kind ignores mutes. Only billing: an owner who muted it would
-/// learn of a failed payment when the org is suspended.
-pub fn is_critical(kind: &str) -> bool {
-    kind == BILLING_PAST_DUE
+/// A critical kind ignores mutes. No platform kind is one today: the only one
+/// was the past-due bill, which went with billing. An app's catalog can still
+/// mark its own kinds critical (`catalog::parse`).
+pub fn is_critical(_kind: &str) -> bool {
+    false
 }
 
 /// Whether a person's mutes apply to `kind`. Not to a critical kind, and not
 /// to a test notice: it exists to show whether push reaches this device, so a
 /// mute that silenced it would make the button report success and deliver
-/// nothing. Unlike billing it is not critical — it asks for nothing urgent.
+/// nothing. It is not critical either: it asks for nothing urgent.
 /// It has no settings switch either (`preferences::kinds` in `oxy-api-notifications`).
 pub fn is_mutable(kind: &str) -> bool {
     !is_critical(kind) && kind != TEST
@@ -71,13 +70,11 @@ pub fn is_mutable(kind: &str) -> bool {
 /// switches can change. Push always.
 ///
 /// Email only for a failed run: someone has to act, possibly away from
-/// Oxygen. Billing already sends the owner its own past-due email
-/// (`billing/notify.rs`), so asking for another would tell them twice.
+/// Oxygen.
 ///
-/// A Slack DM, where the org connected Slack, for the three a person has to
-/// act on: a failed run, a past-due bill, and an anomaly someone was named
-/// for (a monitor's own `slack_channel` post is the broadcast; this is the
-/// named person). A CLI approval asks for all three channels: the person is
+/// A Slack DM, where the org connected Slack, for the two a person has to
+/// act on: a failed run, and an anomaly someone was named for (a monitor's
+/// own `slack_channel` post is the broadcast; this is the named person). A CLI approval asks for all three channels: the person is
 /// away from the terminal that is waiting on them, so push, email and Slack
 /// are each a way to reach their phone. So does a failed production check: a
 /// build that just went live is showing errors to the app's users, and the
@@ -88,7 +85,7 @@ pub fn is_mutable(kind: &str) -> bool {
 pub fn channels(kind: &str) -> &'static [&'static str] {
     match kind {
         RUN_FAILED | CLI_APPROVAL | PRODUCTION_CHECK_FAILED => &["push", "email", "slack"],
-        BILLING_PAST_DUE | ANOMALY => &["push", "slack"],
+        ANOMALY => &["push", "slack"],
         _ => &["push"],
     }
 }
@@ -96,14 +93,12 @@ pub fn channels(kind: &str) -> &'static [&'static str] {
 /// The record a notice is about, by kind and id — never its text.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Subject {
-    /// `billing`, `workspace`, `automation_run`, `airway_run`, `anomaly` or
+    /// `workspace`, `automation_run`, `airway_run`, `anomaly` or
     /// `cli_device_request`.
     pub kind: &'static str,
     pub id: String,
 }
 
-/// A past-due episode of the signal's org, by the end of its grace period.
-pub const SUBJECT_BILLING: &str = "billing";
 pub const SUBJECT_WORKSPACE: &str = "workspace";
 pub const SUBJECT_AUTOMATION_RUN: &str = "automation_run";
 pub const SUBJECT_AIRWAY_RUN: &str = "airway_run";
@@ -125,7 +120,6 @@ pub const SUBJECT_APP_BUILD_CHECK: &str = "app_build_check";
 /// a name this binary does not know.
 pub fn subject_kind(stored: &str) -> Option<&'static str> {
     [
-        SUBJECT_BILLING,
         SUBJECT_WORKSPACE,
         SUBJECT_AUTOMATION_RUN,
         SUBJECT_AIRWAY_RUN,
@@ -141,8 +135,8 @@ pub fn subject_kind(stored: &str) -> Option<&'static str> {
 }
 
 /// What a test notice is about: the test itself. Stored as the subject id
-/// (JSON), so the notice renders with no record to look up, as billing's
-/// episode does. A moment and an id, never text: like every platform notice,
+/// (JSON), so the notice renders with no record to look up. A moment and an
+/// id, never text: like every platform notice,
 /// a test stores nothing it says.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TestSubject {
@@ -192,13 +186,6 @@ impl SuspensionSubject {
 /// Oxy records it is rendered from, and nothing a person wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlatformNotice {
-    /// The org's subscription payment failed. The grace period's end names
-    /// the episode: it is set once when the org enters past due, so a second
-    /// episode months later is a new notice while a replayed webhook is not.
-    BillingPastDue {
-        org_id: Uuid,
-        grace_ends_at: DateTime<Utc>,
-    },
     /// A workspace finished setting up and can be opened.
     WorkspaceReady { org_id: Uuid, workspace_id: Uuid },
     /// An automation run failed for good: no retry is coming.
@@ -263,7 +250,6 @@ pub enum PlatformNotice {
 impl PlatformNotice {
     pub fn kind(&self) -> &'static str {
         match self {
-            Self::BillingPastDue { .. } => BILLING_PAST_DUE,
             Self::WorkspaceReady { .. } => WORKSPACE_READY,
             Self::AutomationRunFailed { .. } | Self::AirwayRunFailed { .. } => RUN_FAILED,
             Self::Anomaly { .. } => ANOMALY,
@@ -278,8 +264,7 @@ impl PlatformNotice {
 
     pub fn org_id(&self) -> Uuid {
         match self {
-            Self::BillingPastDue { org_id, .. }
-            | Self::WorkspaceReady { org_id, .. }
+            Self::WorkspaceReady { org_id, .. }
             | Self::AutomationRunFailed { org_id, .. }
             | Self::AirwayRunFailed { org_id, .. }
             | Self::Anomaly { org_id, .. }
@@ -296,7 +281,7 @@ impl PlatformNotice {
     /// org-level notice, which records it under the org's oldest workspace.
     pub fn workspace_id(&self) -> Option<Uuid> {
         match self {
-            Self::BillingPastDue { .. } | Self::CliApproval { .. } | Self::Test { .. } => None,
+            Self::CliApproval { .. } | Self::Test { .. } => None,
             Self::WorkspaceReady { workspace_id, .. }
             | Self::AutomationRunFailed { workspace_id, .. }
             | Self::AirwayRunFailed { workspace_id, .. }
@@ -311,11 +296,6 @@ impl PlatformNotice {
     /// What it is about. With the kind, the dedupe key per recipient.
     pub fn subject(&self) -> Subject {
         match self {
-            // The episode, not the org: the org has many past-due spells.
-            Self::BillingPastDue { grace_ends_at, .. } => Subject {
-                kind: SUBJECT_BILLING,
-                id: grace_ends_at.to_rfc3339_opts(SecondsFormat::Secs, true),
-            },
             Self::WorkspaceReady { workspace_id, .. } => Subject {
                 kind: SUBJECT_WORKSPACE,
                 id: workspace_id.to_string(),
@@ -375,14 +355,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_kind_is_in_the_reserved_namespace_and_only_billing_is_critical() {
+    fn every_kind_is_in_the_reserved_namespace_and_none_is_critical() {
         for kind in KINDS {
             assert!(kind.starts_with(RESERVED_KIND_PREFIX), "{kind}");
             assert!(is_platform_kind(kind));
-            assert_eq!(is_critical(kind), kind == BILLING_PAST_DUE, "{kind}");
+            assert!(!is_critical(kind), "{kind}");
         }
         assert!(!is_platform_kind("oxy.something_new"));
-        assert!(!is_platform_kind("billing_past_due"));
+        assert!(!is_platform_kind("workspace_ready"));
+        // The past-due bill went with billing: a stored row of that kind is one
+        // this binary no longer names, and renders as a plain Oxygen notice.
+        assert!(!is_platform_kind("oxy.billing_past_due"));
     }
 
     #[test]
@@ -448,32 +431,10 @@ mod tests {
     }
 
     #[test]
-    fn a_billing_notice_is_keyed_by_its_episode_not_its_org() {
-        let org = Uuid::new_v4();
-        let at = |s| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
-        let a = PlatformNotice::BillingPastDue {
-            org_id: org,
-            grace_ends_at: at("2026-10-21T09:00:00Z"),
-        };
-        let b = PlatformNotice::BillingPastDue {
-            org_id: org,
-            grace_ends_at: at("2027-02-03T09:00:00Z"),
-        };
-        assert_ne!(a.subject(), b.subject());
-        assert_eq!(a.subject().id, "2026-10-21T09:00:00Z");
-        assert!(a.critical());
-        assert!(
-            !a.emailed(),
-            "billing keeps its own email; the notice must not repeat it"
-        );
-        assert_eq!(a.workspace_id(), None);
-    }
-
-    #[test]
     fn test_notice_is_push_only_and_no_mute_applies_though_it_is_not_critical() {
         assert_eq!(channels(TEST), &["push"]);
         assert!(!is_critical(TEST));
-        assert!(!is_mutable(TEST) && !is_mutable(BILLING_PAST_DUE));
+        assert!(!is_mutable(TEST));
         assert!(is_mutable(WORKSPACE_READY) && is_mutable(RUN_FAILED) && is_mutable(ANOMALY));
     }
 

@@ -47,8 +47,7 @@ vi.mock("@/contexts/AuthContext", () => ({
       okta: { client_id: "okta-client", domain: "acme.okta.com" },
       github: { client_id: "github-client" },
       dev_login: true,
-      observability_enabled: false,
-      billing_enabled: false
+      observability_enabled: false
     },
     login: vi.fn()
   })

@@ -1247,17 +1247,16 @@ Shared flags: `--name <display>`, `--repo <owner/repo>`, `--app <slug>`,
 `--phase <id>` (repeatable). `run` also takes `--owner`, `--dry-run` and
 `--yes`.
 
-The phases are `repo`, `org`, `billing`, `oltp`, `git-link`, `workspace`,
-`airhouse`, `app`, `secrets` and — with `--crews` — `frontline`.
+The phases are `repo`, `org`, `oltp`, `git-link`, `workspace`, `airhouse`,
+`app`, `secrets` and — with `--crews` — `frontline`.
 
 **`run` is safe to re-run**, which is the point: a half-finished standup is the
 common case. It reads each phase before it writes and writes only what is
 missing. It performs exactly two things — creating the org
 (`POST /api/admin/orgs`) and provisioning or reconciling the workspace's
 Airhouse tenant — and prints a checklist for everything else. It never
-provisions the OLTP store (a billable project at a paid provider), never
-provisions a subscription (Global Owner only), never sets a secret's value and
-never enrols a worker.
+provisions the OLTP store (a billable project at a paid provider), never sets a
+secret's value and never enrols a worker.
 
 **It works one surface at a time.** `/api/admin` is refused while an
 `oxyc assume` session is live, and the GitHub import that gives a workspace its

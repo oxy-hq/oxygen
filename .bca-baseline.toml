@@ -2881,12 +2881,6 @@ metric = "abc"
 value = 79.83107164506812
 
 [[entry]]
-path = "crates/api-billing/src/billing/webhook.rs"
-qualified = "stripe_webhook"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
 path = "crates/api-billing/tests/integration/usage_report.rs"
 qualified = "one_report_is_written_per_week_and_each_reader_is_mailed_their_slice_once"
 metric = "abc"
@@ -6799,36 +6793,6 @@ path = "crates/authz/src/token_tests.rs"
 qualified = "a_token_of_ceiling_c_on_role_r_decides_like_a_session_of_role_min_r_c"
 metric = "cognitive"
 value = 23.0
-
-[[entry]]
-path = "crates/billing/src/service/checkout.rs"
-qualified = "BillingService::create_checkout_session"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/billing/src/service/helpers/format.rs"
-qualified = "format_amount_display"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
-path = "crates/billing/src/service/provision.rs"
-qualified = "BillingService::provision_subscription"
-metric = "abc"
-value = 53.39475629684998
-
-[[entry]]
-path = "crates/billing/src/service/seats.rs"
-qualified = "BillingService::sync_seats"
-metric = "abc"
-value = 50.48762224545735
-
-[[entry]]
-path = "crates/billing/src/service/webhook_apply.rs"
-qualified = "BillingService::apply_subscription_snapshot"
-metric = "abc"
-value = 55.10898293381942
 
 [[entry]]
 path = "crates/airhouse/src/tenant/client.rs"
@@ -11681,21 +11645,21 @@ value = 21.0
 
 [[entry]]
 path = "sdk/cli/src/commands/bootstrap.test.ts"
-qualified = "<anon@L120>::<anon@L121>::<anon@L126>"
+qualified = "<anon@L116>::<anon@L117>::<anon@L122>"
 metric = "abc"
-value = 60.778285596090974
+value = 56.639209034025185
 
 [[entry]]
 path = "sdk/cli/src/commands/bootstrap.test.ts"
-qualified = "<anon@L120>::<anon@L121>::<anon@L126>"
+qualified = "<anon@L116>::<anon@L117>::<anon@L122>"
 metric = "cognitive"
-value = 128.0
+value = 114.0
 
 [[entry]]
 path = "sdk/cli/src/commands/bootstrap.test.ts"
-qualified = "<anon@L120>::<anon@L121>::<anon@L126>"
+qualified = "<anon@L116>::<anon@L117>::<anon@L122>"
 metric = "cyclomatic"
-value = 46.0
+value = 43.0
 
 [[entry]]
 path = "sdk/cli/src/commands/bootstrap.ts"
@@ -13714,24 +13678,6 @@ metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "web-app/src/components/billing/PaywallScreen.tsx"
-qualified = "PaywallScreen"
-metric = "abc"
-value = 50.21951811795888
-
-[[entry]]
-path = "web-app/src/components/billing/PaywallScreen.tsx"
-qualified = "PaywallScreen"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
-path = "web-app/src/components/billing/SubscriptionItemsList.tsx"
-qualified = "SubscriptionItemsList::<anon@L15>"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
 path = "web-app/src/components/settings/SettingsDialog/components/ActiveSection.tsx"
 qualified = "ActiveSection"
 metric = "abc"
@@ -13927,18 +13873,6 @@ value = 1045.0
 path = "web-app/src/components/settings/SettingsDialog/sections/organization/ApiAccess/utils/issuerTrustForm.ts"
 qualified = "validateTrustPolicyForm"
 metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "web-app/src/components/settings/SettingsDialog/sections/organization/Billing/index.tsx"
-qualified = "BillingSection"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "web-app/src/components/settings/SettingsDialog/sections/organization/Billing/index.tsx"
-qualified = "BillingSection"
-metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
@@ -14510,24 +14444,6 @@ path = "web-app/src/pages/admin/AdminAudit/index.tsx"
 qualified = "AdminAudit"
 metric = "abc"
 value = 50.299105359837164
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminBillingQueue/components/ProvisionSubscriptionDialog/index.tsx"
-qualified = "ProvisionSubscriptionDialog"
-metric = "abc"
-value = 66.94027188471824
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminBillingQueue/components/ProvisionSubscriptionDialog/index.tsx"
-qualified = "ProvisionSubscriptionDialog"
-metric = "cognitive"
-value = 25.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminBillingQueue/components/ProvisionSubscriptionDialog/index.tsx"
-qualified = "ProvisionSubscriptionDialog"
-metric = "cyclomatic"
-value = 19.0
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminCompiles/components/BulkActionBar.tsx"
@@ -15112,18 +15028,6 @@ metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminOrgs/AdminOrgDetail/components/OrgBillingTab.tsx"
-qualified = "OrgBillingTab"
-metric = "abc"
-value = 52.32590180780452
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminOrgs/AdminOrgDetail/components/OrgBillingTab.tsx"
-qualified = "OrgBillingTab"
-metric = "cognitive"
-value = 19.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminOrgs/AdminOrgDetail/components/OrgOverviewTab.tsx"
 qualified = "OrgOverviewTab"
 metric = "abc"
@@ -15488,12 +15392,6 @@ path = "web-app/src/pages/automation/index.tsx"
 qualified = "Automation"
 metric = "cyclomatic"
 value = 16.0
-
-[[entry]]
-path = "web-app/src/pages/billing/CheckoutSuccess/index.tsx"
-qualified = "CheckoutSuccessPage"
-metric = "cyclomatic"
-value = 18.0
 
 [[entry]]
 path = "web-app/src/pages/context-graph/ContextGraph/useGraphFocus.ts"
@@ -17489,15 +17387,15 @@ value = 17.0
 
 [[entry]]
 path = "web-app/src/services/api/axios.ts"
-qualified = "makeResponseErrorHandler::<anon@L107>"
+qualified = "makeResponseErrorHandler::<anon@L106>"
 metric = "cognitive"
-value = 44.0
+value = 40.0
 
 [[entry]]
 path = "web-app/src/services/api/axios.ts"
-qualified = "makeResponseErrorHandler::<anon@L107>"
+qualified = "makeResponseErrorHandler::<anon@L106>"
 metric = "cyclomatic"
-value = 47.0
+value = 42.0
 
 [[entry]]
 path = "web-app/src/services/api/cameras.ts"

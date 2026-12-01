@@ -1,4 +1,4 @@
-/** Tabs on the org-360 surface. `billing` is owner-only (see AdminOrgDetail). */
+/** Tabs on the org-360 surface. */
 export type OrgTabId =
   | "overview"
   | "members"
@@ -6,5 +6,4 @@ export type OrgTabId =
   | "activity"
   | "compiles"
   | "oltp"
-  | "billing"
   | "settings";

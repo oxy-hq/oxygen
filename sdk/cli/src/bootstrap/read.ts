@@ -315,9 +315,6 @@ export async function readAll(
     );
   }
 
-  if (wanted.has("billing"))
-    put(await adminReading(facts, "billing", () => billingReading(ctx, target, facts)));
-
   if (wanted.has("oltp"))
     put(await adminReading(facts, "oltp", () => oltpReading(ctx, target, facts)));
 
@@ -360,85 +357,6 @@ export async function readAll(
   if (wanted.has("frontline")) put(await frontlineReading(ctx, facts));
 
   return { facts, readings };
-}
-
-async function billingReading(
-  ctx: Context,
-  target: BootstrapTarget,
-  facts: Facts
-): Promise<Reading> {
-  if (!facts.orgId) {
-    return { id: "billing", landed: "unknown", detail: "no org to read a subscription for" };
-  }
-  const { status, body } = await getStatus(
-    ctx,
-    `/api/admin/orgs/${encodeURIComponent(facts.orgId)}/billing/subscription`
-  );
-  if (status === 404) {
-    return {
-      id: "billing",
-      landed: "no",
-      detail:
-        "no subscription — the org is billing-Incomplete, so every route behind subscription_guard answers 402 (including the GitHub import)",
-      next: `the Global Owner provisions one: oxyc api /api/admin/orgs/${facts.orgId}/billing/provision-subscription -X POST   (Admin → Billing)`
-    };
-  }
-  if (facts.assuming > 0 && (status === 401 || status === 403)) {
-    // `block_admin_while_acting` answers 403 on every /api/admin/* route during
-    // a session, so this refusal is the session, not the caller's role.
-    return closedByAssume(facts, "billing");
-  }
-  if (status === 401 || status === 403) {
-    // This route is behind `oxy_owner_guard_middleware`, which refuses
-    // everyone but the Global Owner. The person standing an account up holds
-    // `PlatformOrgCreate` and is usually a Global Admin, so this is the NORMAL
-    // case — and it must not read as "probably does not apply", because this
-    // is the phase that answers 402 on the GitHub import.
-    return {
-      id: "billing",
-      landed: "unknown",
-      detail: `only the Global Owner can read a subscription (${status}) — this says nothing about whether the org has one`,
-      next: `ask the Global Owner, or test it directly: oxyc api /api/orgs/${facts.orgId}/workspaces --env ${ctx.flags.env ?? "production"}   — a 402 means the subscription is missing`
-    };
-  }
-  if (status < 200 || status >= 300) {
-    // A deployment with no Stripe configuration cannot answer this, and on one
-    // like that `subscription_guard` short-circuits — so the phase does not
-    // apply rather than having failed. Only for a 5xx: a refusal is handled
-    // above, and conflating the two told an admin the opposite of the truth.
-    return {
-      id: "billing",
-      landed: "unknown",
-      detail: `the billing service did not answer (${status}) — on a deployment with no Stripe configuration, or with the \`billing\` flag off, subscription_guard short-circuits and this phase does not apply`,
-      next: `oxyc api /api/orgs/${facts.orgId}/workspaces --env ${ctx.flags.env ?? "production"}   — a 402 means it does apply`
-    };
-  }
-  const detail = (parseJson(body) ?? {}) as { status?: string; cancel_at_period_end?: boolean };
-  const subscriptionStatus = detail.status ?? "unknown";
-  const grants = subscriptionStatus === "active" || subscriptionStatus === "trialing";
-  // The server's access rule (`grants_access`) also grants `past_due`
-  // while it is inside `grace_period_ends_at`, and that window is not on this
-  // response — so a paying org in grace must not be reported `no`, which
-  // would exit 9 on an account that is working.
-  const mayStillGrant = subscriptionStatus === "past_due";
-  if (!grants && mayStillGrant) {
-    return {
-      id: "billing",
-      landed: "unknown",
-      detail: `subscription past_due — still granting access if it is inside its grace window, which this response does not carry`,
-      next: `Admin → Billing for ${target.slug} for the grace deadline, or test it: oxyc api /api/orgs/${facts.orgId}/workspaces --env ${ctx.flags.env ?? "production"}   — a 402 means the grace window has closed`
-    };
-  }
-  return {
-    id: "billing",
-    landed: grants ? "yes" : "no",
-    detail: `subscription ${subscriptionStatus}${detail.cancel_at_period_end ? ", cancelling at period end" : ""}`,
-    ...(grants
-      ? {}
-      : {
-          next: `Admin → Billing for ${target.slug}: a status other than active does not grant access`
-        })
-  };
 }
 
 interface OltpInfo {

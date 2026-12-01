@@ -69,8 +69,8 @@ oxy-compile-runtime = { workspace = true }
 # The background drivers (`src/drivers`, up from `oxy-app` in decompose BL1):
 # the periodic tick's claim and monitor bootstrap read `entity` rows and stamp
 # `chrono` times, the global driver sweeps the preview queue (`oxy-previews`),
-# the monitor bootstrap is `oxy-metric-monitoring`'s, the audit anchor writes to
-# S3, and the dead Stripe seat reconciler calls `oxy-billing`.
+# the monitor bootstrap is `oxy-metric-monitoring`'s, and the audit anchor
+# writes to S3.
 entity = { workspace = true }
 chrono = { workspace = true }
 oxy-previews = { workspace = true }
@@ -79,7 +79,6 @@ oxy-previews = { workspace = true }
 oxy-git = { workspace = true }
 oxy-metric-monitoring = { workspace = true }
 aws-sdk-s3 = { workspace = true }
-oxy-billing = { workspace = true }
 # The feature-flag cache `serve` and `worker` load at boot.
 oxy-feature-flags = { workspace = true }
 # The router assembly (`src/router`, `src/admin`, `role_manifest`,

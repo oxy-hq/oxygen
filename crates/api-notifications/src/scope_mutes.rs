@@ -181,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn oxygen_refuses_a_channel_its_subtree_never_uses_and_a_billing_mute() {
+    fn oxygen_refuses_a_channel_its_subtree_never_uses() {
         use crate::platform::kinds::{KINDS, channels, is_critical};
         let c = oxygen();
         let kinds = c.kinds_with(std::iter::empty());
@@ -207,11 +207,6 @@ mod tests {
             check(&c, &kinds, "workspaces", Channel::Email, true),
             Err(StatusCode::BAD_REQUEST),
             "a ready workspace is never emailed"
-        );
-        assert_eq!(
-            check(&c, &kinds, "billing", Channel::Push, true),
-            Err(StatusCode::BAD_REQUEST),
-            "billing is critical-only"
         );
         assert_eq!(check(&c, &kinds, "runs", Channel::Email, true), Ok(()));
     }

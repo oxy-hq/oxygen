@@ -25,7 +25,6 @@ use crate::router::middlewares::timeout::timeout_middleware;
 use crate::router::middlewares::token_grant_scope::token_grant_scope_middleware;
 use crate::router::middlewares::token_usage::token_usage_middleware;
 use oxy_app_core::agent_body::shape_for_agent;
-use oxy_app_core::guards::subscription_guard::workspace_subscription_guard_middleware;
 use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::request::workspace_context::{
     workspace_access_middleware, workspace_middleware,
@@ -84,16 +83,15 @@ pub(super) fn build_protected_routes(
     let workspace = build_workspace_routes(app_state.clone(), agentic, false)
         .merge_declared(extra_workspace_routes, &extra_workspace_decls)
         .map_router(|r| {
-            r.layer(middleware::from_fn(workspace_subscription_guard_middleware))
-                .layer(middleware::from_fn_with_state(
-                    oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                        crate::workspace_request_state::from_app_state(&app_state),
-                        crate::runtime_host::runtime_host(),
-                        crate::platform_publisher::PipelinePlatformPublisher::shared(),
-                        crate::ide_forwarder::IdeProxyForwarder::shared(),
-                    ),
-                    workspace_middleware,
-                ))
+            r.layer(middleware::from_fn_with_state(
+                oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                    crate::workspace_request_state::from_app_state(&app_state),
+                    crate::runtime_host::runtime_host(),
+                    crate::platform_publisher::PipelinePlatformPublisher::shared(),
+                    crate::ide_forwarder::IdeProxyForwarder::shared(),
+                ),
+                workspace_middleware,
+            ))
         });
 
     let (router, decls, _) = root
@@ -294,8 +292,6 @@ pub(super) fn build_external_api_router(
     // standalone apps, merged here so they get the same workspace context, auth
     // and CORS as the curated routes beside them.
     extra_external_routes: Router<AppState>,
-    // Billing's answers, for the workspace subscription guard below.
-    subscription_gate: oxy_app_core::seams::SubscriptionGate,
 ) -> Router {
     let extra_external_routes = with_agentic_state(extra_external_routes, &agentic.state);
     let curated = build_external_workspace_routes(&app_state, agentic)
@@ -305,17 +301,15 @@ pub(super) fn build_external_api_router(
     // Resolve the `{workspace_id}` context exactly as the main surface does,
     // per mode. Runs AFTER auth (it needs the authenticated user).
     let with_context = match mode {
-        ServeMode::Cloud => curated
-            .layer(middleware::from_fn(workspace_subscription_guard_middleware))
-            .layer(middleware::from_fn_with_state(
-                oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
-                    crate::workspace_request_state::from_app_state(&app_state),
-                    crate::runtime_host::runtime_host(),
-                    crate::platform_publisher::PipelinePlatformPublisher::shared(),
-                    crate::ide_forwarder::IdeProxyForwarder::shared(),
-                ),
-                workspace_middleware,
-            )),
+        ServeMode::Cloud => curated.layer(middleware::from_fn_with_state(
+            oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
+                crate::workspace_request_state::from_app_state(&app_state),
+                crate::runtime_host::runtime_host(),
+                crate::platform_publisher::PipelinePlatformPublisher::shared(),
+                crate::ide_forwarder::IdeProxyForwarder::shared(),
+            ),
+            workspace_middleware,
+        )),
         ServeMode::Local => curated.route_layer(middleware::from_fn_with_state(
             app_state.clone(),
             local_context_middleware,
@@ -330,7 +324,6 @@ pub(super) fn build_external_api_router(
         // (below) still runs first, so unauth misses stay 401.
         .fallback(external_api_not_found);
     external_auth_layers(routes)
-        .layer(axum::Extension(subscription_gate))
         .layer(super::build_external_cors_layer())
         .with_state(app_state)
 }

@@ -47,9 +47,9 @@ describe("sourceLine", () => {
   });
 
   it("is Oxygen for a platform notice", () => {
-    expect(
-      sourceLine(item({ app: null, category: { path: "billing", labels: ["Billing"] } }))
-    ).toBe("Oxygen · Billing");
+    expect(sourceLine(item({ app: null, category: { path: "runs", labels: ["Runs"] } }))).toBe(
+      "Oxygen · Runs"
+    );
   });
 
   it("leaves out the implicit General category", () => {

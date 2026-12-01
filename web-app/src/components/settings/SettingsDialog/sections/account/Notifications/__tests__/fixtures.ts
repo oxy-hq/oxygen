@@ -42,7 +42,7 @@ export const category = (
 });
 
 /**
- * Oxygen: billing (critical, push only) and runs (push and email).
+ * Oxygen: tokens (critical, push only) and runs (push and email).
  */
 export const oxygen = (): SettingsSource => ({
   source: "oxygen",
@@ -52,12 +52,12 @@ export const oxygen = (): SettingsSource => ({
   unread: 0,
   categories: [
     category({
-      path: "billing",
-      label: "Billing",
+      path: "tokens",
+      label: "API tokens",
       kinds: [
         kind({
-          kind: "oxy.billing_past_due",
-          label: "Payment past due",
+          kind: "oxy.token_expiring",
+          label: "Token expiring",
           level: "critical",
           critical: true,
           channels: ["push"]

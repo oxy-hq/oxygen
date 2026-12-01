@@ -28,10 +28,9 @@
  *   4/5/6/7 as everywhere else — the credential, the org, the request, the server
  *
  * WHAT IT WILL NOT DO. It never provisions the OLTP store (a billable project
- * at a paid provider — `internal-docs/data-placement.md`), never provisions a
- * subscription (owner-only), never sets a secret's value, and never enrols a
- * worker. Those four are `manual` in the table with their reasons, and `run`
- * prints and verifies them instead.
+ * at a paid provider — `internal-docs/data-placement.md`), never sets a
+ * secret's value, and never enrols a worker. Those three are `manual` in the
+ * table with their reasons, and `run` prints and verifies them instead.
  */
 
 import { type Phase, type PhaseId, phasesFor, stages } from "../bootstrap/phases.js";
@@ -146,7 +145,7 @@ export async function runBootstrapRun(
         `there is a live assume-role session on ${ctx.target()}, and it closes /admin`,
         {
           detail:
-            "the admin phases (org, billing, oltp, airhouse, app, secrets) and the tenant phases (git-link, frontline) cannot be done in one session — that is the sequence, not a limitation of this command",
+            "the admin phases (org, oltp, airhouse, app, secrets) and the tenant phases (git-link, frontline) cannot be done in one session — that is the sequence, not a limitation of this command",
           remedy: "oxyc assume end, then re-run; `oxyc bootstrap plan` shows the stage boundaries"
         }
       );
@@ -193,7 +192,7 @@ async function createOrg(
 ): Promise<void> {
   process.stderr.write(
     `On ${ctx.target()}:\n` +
-      `  org       a NEW organization ${target.name} (${target.slug}), billing Incomplete\n` +
+      `  org       a NEW organization ${target.name} (${target.slug})\n` +
       `  owner     ${target.ownerEmail} — added as Owner if the account exists, otherwise sent an Owner invitation that expires in 7 days\n` +
       "  workspace none — an org gets its workspace when `git-link` connects its repository\n"
   );

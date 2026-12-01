@@ -2,9 +2,8 @@
 //! §3.3), driven through the served routers.
 //!
 //! What a service account must never be is asserted against the real
-//! enumerations, not a model of them: the member list route, the seat count
-//! the Stripe sync pushes, the app-audience resolution, an invitation, and the
-//! identity lookup every login path ends in.
+//! enumerations, not a model of them: the member list route, the app-audience
+//! resolution, an invitation, and the identity lookup every login path ends in.
 
 use axum::http::StatusCode;
 use entity::org_members::{self, OrgRole};
@@ -261,13 +260,6 @@ async fn a_service_account_is_a_user_with_no_email_and_no_membership() {
         .map(|m| m["user_id"].as_str().unwrap())
         .collect();
     assert_eq!(listed, [fx.user.id.to_string().as_str()]);
-
-    // The seat count the Stripe sync pushes: one person, however many accounts.
-    create_account(&fx, "second-bot", "member").await;
-    let seats = oxy_billing::service::billable_seats(&fx.db, fx.org_id)
-        .await
-        .unwrap();
-    assert_eq!(seats, 1, "a service account is not a seat");
 
     // An app's audience — what `ctx.org.people()` may name.
     let app = published_app(&fx.db, fx.org_id, fx.workspace_id).await;

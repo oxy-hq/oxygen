@@ -12,7 +12,7 @@
 //! per source. The second half is what keeps the change from losing anything: a
 //! notice already in someone's inbox always has a switch, whatever its
 //! audience. A category with nothing left under it is not drawn at all, so a
-//! crew member sees no empty "Billing".
+//! crew member sees no empty "Automations and pipelines".
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -282,7 +282,7 @@ mod tests {
     #[test]
     fn a_crew_member_who_got_one_workspace_ready_sees_workspaces_and_nothing_else() {
         // The bug this exists to fix: one legitimate "your apps are ready"
-        // used to unlock Billing, Automations and pipelines, Monitoring and
+        // used to unlock Automations and pipelines, Monitoring and
         // Access switches for good.
         let roots = oxygen_tree(
             &received(&[crate::platform::kinds::WORKSPACE_READY]),
@@ -303,7 +303,7 @@ mod tests {
         let roots = oxygen_tree(&received(&[ANOMALY, ASK_FINISHED]), member);
         let paths = paths_of(&roots);
         assert!(paths.contains(&"monitoring".to_string()) && paths.contains(&"ask".to_string()));
-        assert!(!paths.contains(&"billing".to_string()), "still not theirs");
+        assert!(!paths.contains(&"runs".to_string()), "still not theirs");
     }
 
     #[test]
@@ -325,12 +325,11 @@ mod tests {
         let operator = Standing {
             operator: true,
             officer: true,
-            owner: true,
         };
         for standing in [operator, Standing::EVERYTHING] {
             let paths = paths_of(&oxygen_tree(&received(&[]), standing));
             assert!(
-                paths.contains(&"billing".to_string()) && paths.contains(&"runs".to_string()),
+                paths.contains(&"runs".to_string()) && paths.contains(&"workspaces".to_string()),
                 "{standing:?} sees the operator categories"
             );
             // Addressed kinds are still not drawn by standing alone.
@@ -339,32 +338,18 @@ mod tests {
     }
 
     #[test]
-    fn an_org_admin_who_is_not_an_owner_gets_automations_and_not_billing() {
-        // `billing_past_due` goes to owners only, so an admin seeing a Billing
-        // switch would be a switch over a notice they can never receive.
-        let admin = Standing {
-            operator: true,
-            officer: true,
-            owner: false,
-        };
-        let paths = paths_of(&oxygen_tree(&received(&[]), admin));
-        assert_eq!(paths, vec!["runs", "workspaces"], "no billing");
-    }
-
-    #[test]
     fn a_kind_carries_the_stream_the_inbox_files_it_under() {
-        use crate::platform::kinds::{BILLING_PAST_DUE, RUN_FAILED, WORKSPACE_READY};
+        use crate::platform::kinds::{RUN_FAILED, WORKSPACE_READY};
         let streams: Vec<(String, &str)> = oxygen_tree(&received(&[]), Standing::EVERYTHING)
             .iter()
             .flat_map(|root| root.kinds.iter())
             .map(|k| (k.kind.clone(), k.stream))
             .collect();
-        // The two standing-based kinds are Operations; "your apps are ready" is
+        // The standing-based kind is Operations; "your apps are ready" is
         // for everyone, so it is Activity even in an operator's tree.
         assert_eq!(
             streams,
             vec![
-                (BILLING_PAST_DUE.to_string(), "operations"),
                 (RUN_FAILED.to_string(), "operations"),
                 (WORKSPACE_READY.to_string(), "activity"),
             ]

@@ -10,7 +10,7 @@
 //! `crates/app/tests/authz/authz_boundaries.rs` would fail the build if there
 //! were.
 //!
-//! The answer is a [`Standing`]: three booleans, each the question an
+//! The answer is a [`Standing`]: two booleans, each the question an
 //! [`Audience`] asks, resolved **globally** over the person's own orgs. Global
 //! because the inbox is global — it spans every org a person belongs to — so an
 //! admin in one org and a plain member in another is an operator, and filtering
@@ -35,9 +35,9 @@ use uuid::Uuid;
 use crate::catalog::source::Audience;
 
 /// What a person stands as somewhere — each field the question one [`Audience`]
-/// asks. Copy, because every source of their catalogue asks the same three.
+/// asks. Copy, because every source of their catalogue asks the same two.
 ///
-/// The three nest (`owner` → `officer` → `operator`), which
+/// The two nest (`officer` → `operator`), which
 /// [`Standing::nests`] asserts rather than assumes: they are computed
 /// independently so that a change to the authority model shows up as a failing
 /// test instead of a silently wrong tree.
@@ -48,8 +48,6 @@ pub struct Standing {
     pub operator: bool,
     /// Owner or admin of at least one of their orgs.
     pub officer: bool,
-    /// Owner of at least one of their orgs.
-    pub owner: bool,
 }
 
 impl Standing {
@@ -63,7 +61,6 @@ impl Standing {
     pub const EVERYTHING: Self = Self {
         operator: true,
         officer: true,
-        owner: true,
     };
 
     /// Whether this standing admits someone to `audience`.
@@ -76,16 +73,15 @@ impl Standing {
             Audience::Everyone => true,
             Audience::Operators => self.operator,
             Audience::Officers => self.officer,
-            Audience::Owners => self.owner,
             Audience::Addressed => false,
         }
     }
 
-    /// Whether the three nest as the lattice says. Asserted by the tests here
+    /// Whether the two nest as the lattice says. Asserted by the tests here
     /// and by nothing else: no behaviour depends on it.
     #[cfg(test)]
     fn nests(self) -> bool {
-        (!self.owner || self.officer) && (!self.officer || self.operator)
+        !self.officer || self.operator
     }
 }
 
@@ -133,7 +129,7 @@ async fn granted_workspaces(
         .collect())
 }
 
-/// The three questions, over facts already loaded. Pure, so the whole lattice
+/// The two questions, over facts already loaded. Pure, so the whole lattice
 /// is testable without a database.
 fn standing_from(facts: &PrincipalFacts, granted: &[(Uuid, Uuid)]) -> Standing {
     let in_own_orgs = |ask: &dyn Fn(Uuid) -> bool| facts.member_orgs.iter().copied().any(ask);
@@ -150,9 +146,6 @@ fn standing_from(facts: &PrincipalFacts, granted: &[(Uuid, Uuid)]) -> Standing {
         // `Ring::OrgAdminStrict` is the officer term itself: a person whose
         // `org_members` role is owner or admin, as far as their token reaches.
         officer: in_own_orgs(&|org| allows(facts, Action::OrgBilling, &Resource::org(org))),
-        // `Ring::OwnerOnly`. Its staff term requires NOT being a member, and
-        // only member orgs are probed, so this is a real owner and nobody else.
-        owner: in_own_orgs(&|org| allows(facts, Action::OrgOwnerManage, &Resource::org(org))),
     }
 }
 
@@ -167,10 +160,7 @@ mod tests {
 
     fn standing(facts: &PrincipalFacts, granted: &[(Uuid, Uuid)]) -> Standing {
         let got = standing_from(facts, granted);
-        assert!(
-            got.nests(),
-            "{got:?} must nest owner -> officer -> operator"
-        );
+        assert!(got.nests(), "{got:?} must nest officer -> operator");
         got
     }
 
@@ -204,16 +194,14 @@ mod tests {
             standing(&owner(), &[]),
             Standing {
                 operator: true,
-                officer: true,
-                owner: true
+                officer: true
             }
         );
         assert_eq!(
             standing(&admin(), &[]),
             Standing {
                 operator: true,
-                officer: true,
-                owner: false
+                officer: true
             }
         );
         assert_eq!(standing(&member(), &[]), Standing::default());
@@ -225,8 +213,7 @@ mod tests {
             standing(&granted, &[(WS, ORG)]),
             Standing {
                 operator: true,
-                officer: false,
-                owner: false
+                officer: false
             },
             "the Factory in one workspace, and no standing in the org at all"
         );
@@ -257,7 +244,7 @@ mod tests {
             ..Default::default()
         };
         let got = standing(&admin_elsewhere, &[]);
-        assert!(got.operator && got.officer && !got.owner);
+        assert!(got.operator && got.officer);
     }
 
     #[test]
@@ -282,7 +269,6 @@ mod tests {
             Audience::Everyone,
             Audience::Operators,
             Audience::Officers,
-            Audience::Owners,
             Audience::Addressed,
         ] {
             assert!(
@@ -299,6 +285,6 @@ mod tests {
             ..Default::default()
         };
         assert!(operator.admits(Audience::Operators));
-        assert!(!operator.admits(Audience::Officers) && !operator.admits(Audience::Owners));
+        assert!(!operator.admits(Audience::Officers));
     }
 }

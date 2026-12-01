@@ -135,7 +135,7 @@ describe("settingsPatchApplies", () => {
   it("refuses turning off a node of only critical kinds", () => {
     expect(
       settingsPatchApplies(doc(), {
-        nodes: [{ app_id: null, scope: "billing", channels: { push: false } }]
+        nodes: [{ app_id: null, scope: "tokens", channels: { push: false } }]
       })
     ).toBe(false);
   });

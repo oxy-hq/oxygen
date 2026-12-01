@@ -90,8 +90,8 @@ export function AssumeRoleDialog({
             acting as a tenant is a mode, not a badge. You'll come back to it when you stop.
           </p>
           <p>
-            Billing, admin-promotion and secrets stay blocked while acting as a tenant — and if this
-            org has locked Oxy staff out of its apps, that lockdown still holds.
+            Admin-promotion and secrets stay blocked while acting as a tenant — and if this org has
+            locked Oxy staff out of its apps, that lockdown still holds.
           </p>
         </div>
 

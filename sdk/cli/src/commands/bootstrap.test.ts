@@ -36,9 +36,6 @@ interface World {
   assuming: boolean;
   /** Make every `/api/admin/*` read answer this status, for the failure paths. */
   adminStatus?: number;
-  /** Status for the billing route alone — it has its own guard (Global Owner). */
-  billingStatus?: number;
-  subscription: "active" | "none" | "past_due";
   oltpProvisioned: boolean;
   stagingBranch: boolean;
   workspaceWithRemote: boolean;
@@ -58,7 +55,6 @@ function fresh(): World {
   return {
     orgExists: true,
     assuming: false,
-    subscription: "active",
     oltpProvisioned: true,
     stagingBranch: true,
     workspaceWithRemote: true,
@@ -170,18 +166,6 @@ beforeAll(async () => {
           org: { id: ORG_ID, slug: SLUG, name: "Poke House" },
           owner_status: "invited",
           owner_email: "ops@poke.example"
-        });
-      }
-      if (path === `/api/admin/orgs/${ORG_ID}/billing/subscription`) {
-        // `oxy_owner_guard_middleware` refuses everyone but the Global Owner,
-        // so this route answers 403 even to a caller the rest of `/admin`
-        // serves — which is why it has its own switch.
-        if (world.billingStatus) return json(res, { error: "owner only" }, world.billingStatus);
-        if (world.subscription === "none") return json(res, { code: "no_subscription" }, 404);
-        return json(res, {
-          id: "sub_1",
-          status: world.subscription,
-          cancel_at_period_end: false
         });
       }
       if (method === "GET" && path === `/api/admin/orgs/${ORG_ID}/oltp`) {
@@ -311,7 +295,6 @@ describe("bootstrap plan", () => {
     for (const phase of [
       "repository",
       "organization",
-      "subscription",
       "OLTP Postgres",
       "workspace that is the customer's repository",
       "Airhouse tenant",
@@ -338,7 +321,7 @@ describe("bootstrap plan", () => {
   it("states why each manual phase is manual", async () => {
     const r = await oxyc("bootstrap", "plan", SLUG);
     expect(r.stdout).toContain("manual because it buys a billable project");
-    expect(r.stdout).toContain("manual because the authority is owner-only");
+    expect(r.stdout).toContain("manual because the value is a credential a human");
   });
 
   it("checks the invocation before anything else", async () => {
@@ -368,7 +351,6 @@ describe("bootstrap verify", () => {
     const seen = requests.map((q) => `${q.method} ${q.url.split("?")[0]}`);
     expect(seen).toContain("GET /api/assume/current");
     expect(seen).toContain("GET /api/admin/orgs-meta");
-    expect(seen).toContain(`GET /api/admin/orgs/${ORG_ID}/billing/subscription`);
     expect(seen).toContain(`GET /api/admin/orgs/${ORG_ID}/oltp`);
     expect(seen).toContain(`GET /api/admin/orgs/${ORG_ID}/oltp/branches/staging`);
     expect(seen).toContain("GET /api/admin/workspaces-meta");
@@ -385,14 +367,6 @@ describe("bootstrap verify", () => {
     expect(r.stdout).toContain("git-link");
     expect(r.stderr).toContain("not one with a remote");
     expect(r.stderr).toContain("onboarding/github");
-  });
-
-  it("calls out a missing subscription as the thing that 402s the import", async () => {
-    world.subscription = "none";
-    const r = await oxyc("bootstrap", "verify", SLUG);
-    expect(r.status).toBe(ExitCode.CHECK_FAILED);
-    expect(r.stderr).toContain("billing-Incomplete");
-    expect(r.stderr).toContain("provision-subscription");
   });
 
   it("separates 'no tenant' from 'tenant with no service account'", async () => {
@@ -442,10 +416,8 @@ describe("bootstrap verify", () => {
     const r = await oxyc("bootstrap", "verify", SLUG, "--phase", "airhouse");
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain("airhouse");
-    expect(r.stdout).not.toContain("billing");
-    expect(requests.map((q) => q.url)).not.toContain(
-      `/api/admin/orgs/${ORG_ID}/billing/subscription`
-    );
+    expect(r.stdout).not.toContain("oltp");
+    expect(requests.map((q) => q.url)).not.toContain(`/api/admin/orgs/${ORG_ID}/oltp`);
   });
 });
 
@@ -502,7 +474,7 @@ describe("bootstrap run", () => {
     };
     const phase = (id: string) => doc.phases.find((p) => p.id === id);
     expect(phase("org")?.landed).toBe("yes");
-    for (const id of ["oltp", "git-link", "billing"]) {
+    for (const id of ["oltp", "git-link"]) {
       expect(phase(id)?.landed, id).toBe("unknown");
       expect(phase(id)?.detail, id).toContain("assume-role session");
     }
@@ -517,27 +489,6 @@ describe("bootstrap run", () => {
     const r = await oxyc("bootstrap", "run", SLUG, "--owner", "ops@poke.example", "--yes");
     expect(r.status).toBe(ExitCode.UNAVAILABLE);
     expect(requests.some((q) => q.method === "POST" && q.url === "/api/admin/orgs")).toBe(false);
-  });
-
-  /**
-   * The subscription route is Global-Owner-only, so a 403 is the normal case
-   * for the person standing an account up — and it must not read as "no
-   * Stripe configuration, so this phase does not apply", which is the
-   * opposite of the truth for the one phase that 402s the GitHub import.
-   */
-  it("says only the Global Owner can read a subscription, rather than blaming Stripe", async () => {
-    world.billingStatus = 403;
-    const r = await oxyc("bootstrap", "verify", SLUG);
-    expect(r.stdout + r.stderr).toContain("only the Global Owner can read a subscription");
-    expect(r.stdout + r.stderr).not.toContain("no Stripe configuration");
-  });
-
-  /** `grants_access` grants `past_due` inside its grace window, which this response omits. */
-  it("does not call a past_due subscription missing", async () => {
-    world.subscription = "past_due";
-    const r = await oxyc("bootstrap", "verify", SLUG, "--json");
-    const doc = JSON.parse(r.stdout) as { phases: Array<{ id: string; landed: string }> };
-    expect(doc.phases.find((p) => p.id === "billing")?.landed).toBe("unknown");
   });
 
   it("creates the org when it is absent, and warns that an invited owner cannot sign in", async () => {

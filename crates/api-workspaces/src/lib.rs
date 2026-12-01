@@ -42,7 +42,6 @@ use axum::Router;
 use axum::middleware::from_fn;
 use axum::routing::{delete, get, patch, put};
 use oxy_app_core::AppState;
-use oxy_app_core::guards::subscription_guard::subscription_guard_middleware;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -50,18 +49,14 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 /// `/orgs/{org_id}`, merged at the protected root (`/api`) where
 /// `build_global_routes` nested `build_org_routes`.
 ///
-/// Carries `org_middleware` + `subscription_guard`, as `build_org_routes`
-/// wrapped them. `org_middleware` must run BEFORE the guard, which reads the
-/// `OrgContext` it inserts; axum applies the last-declared `.layer` outermost,
-/// so this order yields `org_middleware → subscription_guard → handler`.
+/// Carries `org_middleware`, as `build_org_routes` wrapped them: it inserts the
+/// `OrgContext` the handlers' guards read.
 pub fn routes() -> Router<AppState> {
     Router::new().nest("/orgs/{org_id}", org_routes())
 }
 
 fn org_routes() -> Router<AppState> {
-    org_handlers()
-        .layer(from_fn(subscription_guard_middleware))
-        .layer(from_fn(org_middleware))
+    org_handlers().layer(from_fn(org_middleware))
 }
 
 /// The org routes without their two layers, so the mount test can reach the

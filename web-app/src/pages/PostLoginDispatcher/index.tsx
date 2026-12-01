@@ -40,7 +40,7 @@ import type { Organization } from "@/types/organization";
  *
  * The no-workspace branches hand off to the org root rather than render the
  * "being set up" screen here: under OrgGuard the org store is primed (the
- * workspace creator's GitHub import reads it) and the billing paywall applies.
+ * workspace creator's GitHub import reads it).
  *
  * The chosen org follows (a) last-org-slug from localStorage, else (b) the
  * first org returned by the API. Navigable means `status === "ready"` or

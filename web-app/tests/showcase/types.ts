@@ -9,8 +9,8 @@
  * needed) and alone in OXY_DEV_LOGIN_EMAILS, which a release build needs.
  *
  * NOT OXY_OWNER: `OwnerRedirect` sends a Global Owner from every product route
- * — `/`, every `/<org>/…` workspace page — to the admin billing queue, so every
- * capture outside /admin would film that queue.
+ * — `/`, every `/<org>/…` workspace page — to the admin console, so every
+ * capture outside /admin would film the console.
  */
 export const SHOWCASE_USER = "showcase-staff@oxy.test";
 

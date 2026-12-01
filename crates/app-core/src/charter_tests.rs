@@ -47,7 +47,6 @@ const CHARTER: &[(&str, Kind)] = &[
     ("forwarded", Request),
     ("function_seam", Seam),
     ("gate_response", Authz),
-    ("guards", Authz),
     ("http_cache", Service),
     ("listener", Service),
     ("member_authz", Authz),

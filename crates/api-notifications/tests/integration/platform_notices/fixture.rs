@@ -1,9 +1,6 @@
 //! The seed and read helpers `platform_notices` and its modules share: an
 //! org with two owners, an admin and a member (and no OLTP store), its
-//! workspaces, and who was told. `oxy-server`'s `billing_past_due_notice`
-//! includes this file by path (`#[path]`): billing's notice is driven by
-//! `oxy-api-billing` and read back through this surface, and a surface may not
-//! depend on another, not even for its tests.
+//! workspaces, and who was told.
 
 use chrono::Utc;
 use entity::org_members::OrgRole;

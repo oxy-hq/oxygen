@@ -7,35 +7,25 @@
 //!
 //! It also declares each kind's [`Audience`] — who it is for. That one
 //! statement decides what a person's catalogue and settings draw and which
-//! stream the kind is in (`crate::stream`), so a crew member is not shown a
-//! Billing switch for a notice only an owner ever receives.
+//! stream the kind is in (`crate::stream`), so a crew member is not shown an
+//! Automations switch for a failure only an operator can act on.
 
 use std::collections::BTreeMap;
 
 use super::model::{Action, Catalogue, CategoryDef, KindDef, Level};
 use super::source::{Audience, Source, SourceCatalogue};
 use crate::platform::kinds::{
-    ANOMALY, ASK_FAILED, ASK_FINISHED, ASK_WAITING, BILLING_PAST_DUE, CLI_APPROVAL,
-    PRODUCTION_CHECK_FAILED, RUN_FAILED, TEST, WORKSPACE_READY,
+    ANOMALY, ASK_FAILED, ASK_FINISHED, ASK_WAITING, CLI_APPROVAL, PRODUCTION_CHECK_FAILED,
+    RUN_FAILED, TEST, WORKSPACE_READY,
 };
 use crate::platform::self_test::TITLE as TEST_TITLE;
 
 /// (kind, label, category, category label, level, audience).
 ///
 /// The audience of each is the standing its **recipients already hold**, never a
-/// wish: `billing_past_due` is `Owners` because `api-billing` sends it to owners
-/// and nobody else, and the unit test below asserts that pairing rather than
-/// trusting this comment.
-const PLATFORM: [(&str, &str, &str, &str, Level, Audience); 9] = [
-    (
-        BILLING_PAST_DUE,
-        "Payment past due",
-        "billing",
-        "Billing",
-        Level::Critical,
-        // `billing/notify.rs` sends it to `OrgRole::Owner` and nobody else.
-        Audience::Owners,
-    ),
+/// wish: the unit test below asserts each pairing against where the kind's
+/// recipients are chosen, rather than trusting a comment.
+const PLATFORM: [(&str, &str, &str, &str, Level, Audience); 8] = [
     (
         WORKSPACE_READY,
         "Workspace ready",
@@ -200,15 +190,10 @@ mod tests {
     /// source actually sends to is the failure this whole segmentation would
     /// create rather than fix: a switch for a notice you can never receive, or
     /// worse, a category hidden from someone who is receiving one. The first
-    /// draft of the design classified billing as "owners and admins" when
-    /// `api-billing` sends it to owners alone, and nothing would have caught
-    /// it. Changing a row means going and reading the named file first.
-    const RECIPIENTS: [(&str, Audience, &str); 10] = [
-        (
-            BILLING_PAST_DUE,
-            Audience::Owners,
-            "api-billing's billing/notify.rs: org_members_from(.., OrgRole::Owner)",
-        ),
+    /// draft of the design classified a kind as "owners and admins" when it
+    /// was sent to owners alone, and nothing would have caught it. Changing a
+    /// row means going and reading the named file first.
+    const RECIPIENTS: [(&str, Audience, &str); 9] = [
         (
             WORKSPACE_READY,
             Audience::Everyone,
@@ -309,7 +294,7 @@ mod tests {
     }
 
     #[test]
-    fn every_platform_kind_is_placed_and_only_billing_is_critical() {
+    fn every_platform_kind_is_placed_and_no_platform_kind_is_critical() {
         let c = oxygen();
         for kind in KINDS {
             let info = c.describe(kind);
@@ -331,7 +316,6 @@ mod tests {
             "no mute applies to a test"
         );
         assert!(c.describe(WORKSPACE_READY).mutable);
-        assert!(!c.describe(BILLING_PAST_DUE).mutable && c.describe(BILLING_PAST_DUE).has_switch());
         let run = c.describe(RUN_FAILED);
         assert_eq!(run.category_labels, vec!["Automations and pipelines"]);
         assert_eq!(run.level, Level::TimeSensitive);

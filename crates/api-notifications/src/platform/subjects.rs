@@ -4,9 +4,8 @@
 //! one for their failing streaks), Ask runs by id, Ask suspensions by run (one
 //! query for the runs, one for their suspensions), anomaly buckets by event,
 //! CLI device requests by user code, failed production checks by row (with
-//! their apps and builds). A billing episode needs no query — its id is the
-//! end of the grace period, which is the one fact the notice states — and a
-//! test notice needs one only to name the token that sent it.
+//! their apps and builds). A test notice needs one only to name the token that
+//! sent it.
 
 use std::collections::{HashMap, HashSet};
 
@@ -19,8 +18,8 @@ use uuid::Uuid;
 
 use super::kinds::{
     SUBJECT_AIRWAY_RUN, SUBJECT_ANALYTICS_RUN, SUBJECT_ANALYTICS_SUSPENSION, SUBJECT_ANOMALY,
-    SUBJECT_APP_BUILD_CHECK, SUBJECT_AUTOMATION_RUN, SUBJECT_BILLING, SUBJECT_CLI_DEVICE_REQUEST,
-    SUBJECT_TEST, SUBJECT_WORKSPACE,
+    SUBJECT_APP_BUILD_CHECK, SUBJECT_AUTOMATION_RUN, SUBJECT_CLI_DEVICE_REQUEST, SUBJECT_TEST,
+    SUBJECT_WORKSPACE,
 };
 use super::render::About;
 use super::run_streak::Streak;
@@ -28,9 +27,6 @@ use super::run_streak::Streak;
 /// A loaded subject.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Record {
-    Billing {
-        grace_ends_at: DateTime<Utc>,
-    },
     Workspace {
         id: Uuid,
         name: String,
@@ -144,16 +140,6 @@ pub async fn load(
             .collect()
     };
     let mut out = HashMap::new();
-    for id in ids(SUBJECT_BILLING) {
-        if let Ok(at) = DateTime::parse_from_rfc3339(&id) {
-            out.insert(
-                (SUBJECT_BILLING, id),
-                Record::Billing {
-                    grace_ends_at: at.with_timezone(&Utc),
-                },
-            );
-        }
-    }
     for (id, record) in workspaces_by_id(db, ids(SUBJECT_WORKSPACE)).await? {
         out.insert((SUBJECT_WORKSPACE, id), record);
     }

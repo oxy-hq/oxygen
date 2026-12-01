@@ -18,11 +18,10 @@ use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use super::kinds::{
-    self, ANOMALY, ASK_FAILED, ASK_FINISHED, ASK_WAITING, BILLING_PAST_DUE, CLI_APPROVAL,
-    PRODUCTION_CHECK_FAILED, RUN_FAILED, SUBJECT_AIRWAY_RUN, SUBJECT_ANALYTICS_RUN,
-    SUBJECT_ANALYTICS_SUSPENSION, SUBJECT_ANOMALY, SUBJECT_APP_BUILD_CHECK, SUBJECT_AUTOMATION_RUN,
-    SUBJECT_BILLING, SUBJECT_CLI_DEVICE_REQUEST, SUBJECT_TEST, SUBJECT_WORKSPACE, TEST,
-    WORKSPACE_READY,
+    self, ANOMALY, ASK_FAILED, ASK_FINISHED, ASK_WAITING, CLI_APPROVAL, PRODUCTION_CHECK_FAILED,
+    RUN_FAILED, SUBJECT_AIRWAY_RUN, SUBJECT_ANALYTICS_RUN, SUBJECT_ANALYTICS_SUSPENSION,
+    SUBJECT_ANOMALY, SUBJECT_APP_BUILD_CHECK, SUBJECT_AUTOMATION_RUN, SUBJECT_CLI_DEVICE_REQUEST,
+    SUBJECT_TEST, SUBJECT_WORKSPACE, TEST, WORKSPACE_READY,
 };
 use super::subjects;
 
@@ -128,7 +127,6 @@ pub async fn message(
 /// The sentence a notice reads as when its record cannot be found.
 pub fn fallback(kind: &str) -> Rendered {
     let title = match kind {
-        BILLING_PAST_DUE => "Your subscription payment is past due",
         WORKSPACE_READY => "A workspace is ready",
         RUN_FAILED => "A run failed",
         ANOMALY => "A monitor found an anomaly",
@@ -181,17 +179,6 @@ fn words(about: &About, org: Option<&OrgNames>, record: &subjects::Record) -> Op
     use subjects::Record;
     let slug = org.map(|o| o.slug.as_str());
     match (about.subject_kind, record) {
-        (SUBJECT_BILLING, Record::Billing { grace_ends_at }) => Some(Rendered {
-            title: format!(
-                "Payment past due for {}",
-                org.map(|o| o.name.as_str()).unwrap_or("your organization")
-            ),
-            body: Some(format!(
-                "Update the payment method by {} to keep editing. Reading keeps working.",
-                grace_ends_at.format("%B %-d, %Y")
-            )),
-            href: slug.map(|s| format!("/{s}?settings=organization.billing")),
-        }),
         (SUBJECT_WORKSPACE, Record::Workspace { id, name }) => Some(Rendered {
             title: format!("{name} is ready"),
             body: Some("It finished setting up and can be opened.".to_string()),
@@ -275,24 +262,6 @@ mod tests {
             name: "Acme".into(),
             slug: "acme".into(),
         }
-    }
-
-    #[test]
-    fn billing_links_to_the_billing_settings_and_names_the_deadline() {
-        let r = words(
-            &about(BILLING_PAST_DUE, SUBJECT_BILLING),
-            Some(&acme()),
-            &subjects::Record::Billing {
-                grace_ends_at: Utc.with_ymd_and_hms(2026, 10, 21, 9, 0, 0).unwrap(),
-            },
-        )
-        .unwrap();
-        assert_eq!(r.title, "Payment past due for Acme");
-        assert!(r.body.unwrap().contains("October 21, 2026"));
-        assert_eq!(
-            r.href.as_deref(),
-            Some("/acme?settings=organization.billing")
-        );
     }
 
     #[test]
@@ -421,9 +390,13 @@ mod tests {
         let r = words(
             &about(WORKSPACE_READY, SUBJECT_WORKSPACE),
             Some(&acme()),
-            &subjects::Record::Billing {
-                grace_ends_at: Utc::now(),
-            },
+            &subjects::Record::Test(super::super::self_test::TestRecord {
+                subject: crate::platform::kinds::TestSubject {
+                    at: Utc::now(),
+                    via: None,
+                },
+                token_name: None,
+            }),
         );
         assert_eq!(r, None);
         assert_eq!(fallback(WORKSPACE_READY).href, None);

@@ -139,8 +139,9 @@ fn a_long_title_is_cut_to_two_hundred_characters() {
 
 #[test]
 fn a_record_of_another_shape_has_no_words() {
-    let other = Record::Billing {
-        grace_ends_at: at(9, 0),
+    let other = Record::Workspace {
+        id: uuid::Uuid::nil(),
+        name: "Acme".into(),
     };
     assert_eq!(words(&other, at(14, 0)), None);
 }

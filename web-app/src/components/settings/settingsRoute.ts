@@ -16,7 +16,6 @@ export type SettingsSection =
   | "organization.positions"
   | "organization.api_tokens"
   | "organization.secrets"
-  | "organization.billing"
   | "organization.integration"
   | "workspace.members"
   | "workspace.databases"

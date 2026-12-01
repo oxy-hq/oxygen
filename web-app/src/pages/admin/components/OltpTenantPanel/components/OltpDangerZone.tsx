@@ -20,7 +20,7 @@ import type { OltpConnectionInfo } from "@/services/api/oltp";
  * itself a statement of intent.
  *
  * Typing the database name back, rather than an "are you sure": on a managed
- * provider this deletes a real billing resource and cannot be undone from here
+ * provider this deletes a real database and cannot be undone from here
  * — the same bar the CLI sets with `--yes`.
  *
  * Rendered for every tenant that has a row, not only `active` ones. A `failed`

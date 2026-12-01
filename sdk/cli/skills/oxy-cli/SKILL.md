@@ -139,9 +139,8 @@ sees.
 
 `oxyc bootstrap` is the sequence a new customer account goes through, and the part of
 it a command can do. **Staff only, and it says so rather than failing oddly:** most
-phases read or write the admin surface, creating the organization needs the
-org-creation capability, and the subscription phase is the Global Owner's alone. A
-customer's own agent cannot run this and should not try.
+phases read or write the admin surface, and creating the organization needs the
+org-creation capability. A customer's own agent cannot run this and should not try.
 
     oxyc bootstrap plan   <customer> [--crews]        # the whole sequence; reads nothing, writes nothing
     oxyc bootstrap run    <customer> --owner <email>  # do the phases oxyc can, print the rest
@@ -150,15 +149,14 @@ customer's own agent cannot run this and should not try.
 Shared flags: `--name <display>`, `--repo <owner/repo>`, `--app <slug>`, `--writer
 app:<slug>|pipeline:<source>` (repeatable), `--crews`, `--phase <id>` (repeatable).
 `run` also takes `--owner`, `--dry-run` and `--yes`. The phases are `repo`, `org`,
-`billing`, `oltp`, `git-link`, `workspace`, `airhouse`, `app`, `secrets` and — with
-`--crews` — `frontline`.
+`oltp`, `git-link`, `workspace`, `airhouse`, `app`, `secrets` and — with `--crews` —
+`frontline`.
 
 **`run` is safe to re-run**, which is the whole point: a half-finished standup is the
 common case. It reads every phase before it writes, and writes only what is missing —
 exactly two things, the organization and the workspace's Airhouse tenant — then prints
 a checklist for the rest. It never buys the OLTP store (a billable project at a paid
-provider), never provisions a subscription, never sets a secret's value and never
-enrols a worker.
+provider), never sets a secret's value and never enrols a worker.
 
 **It works one surface at a time.** The admin surface is refused while an
 `oxyc assume` session is live, and the import that gives a workspace its git remote is

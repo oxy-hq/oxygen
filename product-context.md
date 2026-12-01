@@ -39,7 +39,7 @@ design behavior around it.
 ## Roles (the same word means different things at different levels)
 
 - **Platform standing is a grant, not a rank** — an `app_admins` row carries a **role** and a **scope** (all orgs, or a list). `is_app_admin` says only *that* someone is staff; nothing may authorize from it.
-- **Global Owner** (`OXY_OWNER`) is root, incl. Billing and Global-admin management; **Global Admin** is Oxy ops minus those two. **App Operator** ships custom apps and **nothing else**, optionally org-scoped; out-of-scope answers **not found**, so an admin 404 may be a scope boundary.
+- **Global Owner** (`OXY_OWNER`) is root, incl. Global-admin management; **Global Admin** is Oxy ops minus that. **App Operator** ships custom apps and **nothing else**, optionally org-scoped; out-of-scope answers **not found**, so an admin 404 may be a scope boundary.
 - **Partner** (capability-gated, **not** org membership) — a distributor that manages its downstream orgs and their apps; no general platform reach.
 - **Org Owner / Admin / Member** — tenant-internal only. Workspace role is derived separately, so an org Member can be a workspace Admin. Airhouse settings are open to every member *by design* (the credential is their own, read-only).
 - **Frontline worker** — a PIN-holding crew identity, deliberately **not** org membership. App access is always an *explicit* grant, `ctx.user.email` is `null`, and a PIN works only on an enrolled kiosk — elsewhere it's refused exactly as a wrong PIN.

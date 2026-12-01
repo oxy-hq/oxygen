@@ -2,8 +2,6 @@ use async_trait::async_trait;
 use oxy_shared::errors::OxyError;
 
 pub mod app_emailer;
-pub mod billing_checkout;
-pub mod billing_past_due;
 pub mod local_test;
 mod mime;
 pub mod notification;

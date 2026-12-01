@@ -6,7 +6,7 @@ import { cn } from "@/libs/shadcn/utils";
  * The header every settings section gets, drawn by the shell rather than by the section.
  *
  * **Why the shell owns it.** Each section used to render its own `SectionHeader`, and the
- * consequences were all visible on screen: General, Billing and Integration rendered none at
+ * consequences were all visible on screen: General and Integration rendered none at
  * all, so those pages opened with no heading; `workspace/Members` repeated the same call in
  * its loading, error and loaded branches, so the title appeared only after the fetch and the
  * page jumped; and the title, the nav label and the mobile header could disagree, which they

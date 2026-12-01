@@ -69,7 +69,7 @@ interface CategoryTreeProps {
  * sidebar and the phone's filter sheet both draw this.
  *
  * With a `stream`, only that stream's categories are drawn, so the tree beside
- * the Operations tab is Billing and Automations and nothing else. Selecting a
+ * the Operations tab is Automations and nothing else. Selecting a
  * node keeps the stream (it is part of the filter the page holds), which is why
  * there is no category here that belongs to the other tab.
  */

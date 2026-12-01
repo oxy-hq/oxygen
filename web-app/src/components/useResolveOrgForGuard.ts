@@ -6,13 +6,6 @@ import type { Organization } from "@/types/organization";
 
 export interface ResolvedOrg {
   org: Organization | undefined;
-  /**
-   * True when the org was resolved via the Global Owner / Global Admin
-   * fallback below — i.e. the caller is NOT a real member. `OrgGuard` uses
-   * this to skip the billing paywall (an operator inspecting a tenant
-   * shouldn't be blocked by that tenant's subscription state).
-   */
-  isGlobalOverride: boolean;
   isPending: boolean;
 }
 
@@ -46,14 +39,13 @@ export function useResolveOrgForGuard(orgSlug: string | undefined): ResolvedOrg 
   const adminOrg = needFallback ? adminOrgs?.find((o) => o.slug === orgSlug) : undefined;
 
   if (member) {
-    return { org: member, isGlobalOverride: false, isPending };
+    return { org: member, isPending };
   }
   if (adminOrg) {
-    return { org: toOrganization(adminOrg), isGlobalOverride: true, isPending: false };
+    return { org: toOrganization(adminOrg), isPending: false };
   }
   return {
     org: undefined,
-    isGlobalOverride: false,
     isPending: isPending || (needFallback && adminPending)
   };
 }

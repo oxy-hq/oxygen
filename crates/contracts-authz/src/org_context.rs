@@ -2,8 +2,7 @@
 //! caller's membership in it. `oxy_server_authz::org_context::org_middleware`
 //! loads it into the request's extensions, and its extractor and the role
 //! guards read it there. The type sits in the port crate (depth D5) so a crate
-//! that only reads it (app-core's `subscription_guard`) needs no dependency on
-//! `oxy-server-authz`.
+//! that only reads it needs no dependency on `oxy-server-authz`.
 
 #[derive(Clone, Debug)]
 pub struct OrgContext {

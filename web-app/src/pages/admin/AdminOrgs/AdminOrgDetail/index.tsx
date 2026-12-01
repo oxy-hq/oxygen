@@ -32,7 +32,6 @@ import {
   useDeleteAdminOrg,
   useRenameAdminOrg
 } from "@/hooks/api/adminTenants/useAdminOrgs";
-import useCurrentUser from "@/hooks/api/users/useCurrentUser";
 import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
 import GrantPartnershipDialog from "@/pages/admin/AdminTenantsCockpit/components/GrantPartnershipDialog";
@@ -48,7 +47,6 @@ import { AdminSectionLabel } from "../../components/AdminSectionLabel";
 import { AdminStatusPill } from "../../components/AdminStatusPill";
 import { ADMIN_TONE } from "../../components/adminTone";
 import { OrgActivityTab } from "./components/OrgActivityTab";
-import { OrgBillingTab } from "./components/OrgBillingTab";
 import { OrgCompilesTab } from "./components/OrgCompilesTab";
 import { OrgOverviewTab } from "./components/OrgOverviewTab";
 import { RoleBadge, WorkspaceStatusPill } from "./components/StatusBadges";
@@ -64,7 +62,7 @@ const ageDays = (iso: string) =>
  * `/admin/orgs/:orgId` — the **Tenant 360**: the operator's single surface for
  * investigating one organization. Spine of the unified tenants console — the
  * org page IS the org's user list, workspace list, activity feed, cost
- * snapshot, and (for owners) billing, all cross-linked. The active tab is
+ * snapshot, all cross-linked. The active tab is
  * mirrored to `?tab=` so the command palette and the overview's "needs
  * attention" feed can deep-link straight to the right section.
  */
@@ -88,12 +86,9 @@ export default function AdminOrgDetail({
 
   const org = useAdminOrgDetail(orgId);
   const detail = org.data;
-  const { data: currentUser } = useCurrentUser();
   const usage = useAdminOrgUsage(orgId, USAGE_DAYS);
   const rename = useRenameAdminOrg();
   const remove = useDeleteAdminOrg();
-
-  const isOwner = currentUser?.is_owner ?? false;
 
   // De-tabbed: every section is on one scrolling page, so an operator sees (and
   // acts on) everything without a single tab click. The overview's triage alerts
@@ -354,13 +349,6 @@ export default function AdminOrgDetail({
         <OltpTenantPanel orgId={detail.id} />
       </section>
 
-      {isOwner ? (
-        <section id='org-section-billing' className='scroll-mt-4 space-y-3'>
-          <AdminSectionLabel>Billing</AdminSectionLabel>
-          <OrgBillingTab orgId={detail.id} />
-        </section>
-      ) : null}
-
       <section id='org-section-settings' className='scroll-mt-4 space-y-4'>
         <AdminSectionLabel>Settings</AdminSectionLabel>
         <section className='space-y-4 border border-border/60 bg-card p-6'>
@@ -431,8 +419,8 @@ export default function AdminOrgDetail({
           <div className='space-y-1'>
             <h3 className='font-semibold text-destructive text-md'>Danger zone</h3>
             <p className='text-destructive/80 text-xs'>
-              Removing this organization deletes every workspace, member, billing record, and
-              history. This cannot be undone.
+              Removing this organization deletes every workspace, member, and history. This cannot
+              be undone.
             </p>
           </div>
           <Button
@@ -497,8 +485,8 @@ export default function AdminOrgDetail({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete organization?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{detail.name}</strong> and all of its workspaces, members, and billing history
-              will be removed. This action cannot be undone.
+              <strong>{detail.name}</strong> and all of its workspaces and members will be removed.
+              This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

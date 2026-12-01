@@ -20,7 +20,6 @@ const CLOUD_BASE: NavVisibilityContext = {
   isLocalMode: false,
   isOrgAdmin: false,
   isWorkspaceAdmin: false,
-  billingEnabled: true,
   hasOrg: true,
   hasWorkspace: true,
   orgName: "Acme"
@@ -60,7 +59,6 @@ describe("visibleNavGroups", () => {
         "organization.locations",
         "organization.positions",
         "organization.secrets",
-        "organization.billing",
         "organization.integration",
         "workspace.databases",
         "workspace.apps",
@@ -158,7 +156,6 @@ describe("visibleNavGroups", () => {
     it("withholds org-axis sections from that same user", () => {
       const sections = sectionsFor({ isWorkspaceAdmin: true });
       expect(sections).not.toContain("organization.general");
-      expect(sections).not.toContain("organization.billing");
       // Oxy staff access is the tenant's kill switch, so it stays on the org axis
       // however its section id is spelled.
       expect(sections).not.toContain("workspace.oxy_access");
@@ -173,7 +170,6 @@ describe("visibleNavGroups", () => {
         "preferences.appearance",
         "workspace.activity_logs",
         "organization.general",
-        "organization.billing",
         "workspace.oxy_access",
         "organization.members",
         "workspace.members",
@@ -217,18 +213,6 @@ describe("visibleNavGroups", () => {
       // both flags arrive true together; the gate must still read the axis it
       // was given rather than inferring one from the other.
       expect(sectionsFor({ isOrgAdmin: true })).not.toContain("organization.secrets");
-    });
-  });
-
-  describe("billing", () => {
-    it("is hidden when the deployment has billing disabled", () => {
-      expect(sectionsFor({ isOrgAdmin: true, billingEnabled: false })).not.toContain(
-        "organization.billing"
-      );
-    });
-
-    it("is shown to an org admin when billing is enabled", () => {
-      expect(sectionsFor({ isOrgAdmin: true })).toContain("organization.billing");
     });
   });
 
@@ -335,7 +319,7 @@ describe("the taxonomy itself", () => {
 
   it("gives every item a description, because the shell renders one for every section", () => {
     // The shell draws the header from these. A missing one is a section that opens with a
-    // bare title — which is how General, Billing and Integration shipped with no heading.
+    // bare title — which is how General and Integration shipped with no heading.
     for (const group of [...CLOUD_NAV, ...LOCAL_NAV]) {
       for (const item of group.items) {
         expect(item.description, `${group.label} → ${item.label}`).toBeTruthy();
@@ -388,11 +372,10 @@ describe("filterNavGroups", () => {
     expect(found("dark mode")).toEqual(["preferences.appearance"]);
     expect(found("snowflake")).toEqual(["workspace.databases"]);
     expect(found("kiosk")).toEqual(["organization.crew"]);
-    expect(found("invoice")).toEqual(["organization.billing"]);
   });
 
   it("matches the label and the group heading too", () => {
-    expect(found("billing")).toContain("organization.billing");
+    expect(found("locations")).toContain("organization.locations");
     expect(found("frontline")).toEqual([
       "organization.crew",
       "organization.locations",
@@ -489,7 +472,6 @@ describe("sections that moved", () => {
       "organization.positions",
       "organization.api_tokens",
       "organization.secrets",
-      "organization.billing",
       "organization.integration",
       "workspace.members",
       "workspace.databases",

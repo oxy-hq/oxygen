@@ -8,7 +8,7 @@ import { SETTINGS_PARAM, settingsHref, targetFromId } from "./settingsRoute";
  *
  * Settings used to be a dialog this parameter opened. It is a route now, but the parameter is
  * **not** a legacy of the web app alone: the Rust backend writes it into notification emails
- * already sent (billing, token hygiene, the notifications digest), published `oxyc` versions
+ * already sent (token hygiene, the notifications digest), published `oxyc` versions
  * print it for `tokens` and `init-ci`, and the custom-app shell emits it. Those links cannot
  * be reissued, so this redirect is permanent, not a migration step.
  *

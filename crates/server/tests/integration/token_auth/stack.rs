@@ -76,27 +76,18 @@ pub(crate) fn flat_api() -> Router {
         // Assume-role, `oxy-api-admin`'s since the admin split (2026-11-20;
         // was `build_global_routes`), which `assume_binding` drives.
         .merge(oxy_api_admin::routes())
-        // The tenant's billing, `oxy-api-billing`'s since the admin split's
-        // PR 9 (was `build_org_routes` inside `build_global_routes`).
-        .merge(oxy_api_billing::routes())
         .merge(
             oxy_api_custom_apps::routes()
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         );
     let public_seam = oxy_api_frontline::public_routes()
         .merge(oxy_api_identity::public_routes())
-        .merge(custom_apps_public_routes())
-        // Stripe's webhook, `oxy-api-billing`'s since the admin split's PR 9
-        // (was `build_public_routes`, which `flat_api_surface` still builds).
-        .merge(oxy_api_billing::public_routes());
+        .merge(custom_apps_public_routes());
     oxy_server::router::flat_api_surface(
         api_seam,
         public_seam,
         // `oxy-api-billing`'s first, as `surface_seams` chains it: the usage
-        // report's two sections (admin split PR 8b) and the Billing queue
-        // (PR 9), which `service_tokens` reads as owner-only. First, because
-        // the queue's `GET /orgs` shares a method router with tenancy's
-        // `POST /orgs`, whose wrong-verb answer is the later router's.
+        // report's two sections (admin split PR 8b).
         oxy_api_billing::admin_sections()
             .into_iter()
             .chain(oxy_api_tenancy::admin_sections())

@@ -32,7 +32,6 @@ const MODULES: &[&str] = &[
     "dev",
     "drivers",
     "drivers::audit_anchor",
-    "drivers::billing_reconciler",
     "drivers::drive_policy",
     "drivers::fleet_jobs",
     "drivers::periodic",

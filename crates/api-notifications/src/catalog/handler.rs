@@ -11,7 +11,7 @@
 //! Oxygen's tree is then cut to what this person is for: every kind states its
 //! [`Audience`](super::source::Audience), and one asked of
 //! `operators::standing_of` decides which of them they see. So one
-//! `oxy.workspace_ready` no longer unlocks Billing and Automations switches for
+//! `oxy.workspace_ready` no longer unlocks Automations and Monitoring switches for
 //! a crew member for good — the bug this segmentation exists to fix. The
 //! response also says whether they stand as an operator at all
 //! ([`CatalogResponse::operator`]), which is what the page's stream tabs hang

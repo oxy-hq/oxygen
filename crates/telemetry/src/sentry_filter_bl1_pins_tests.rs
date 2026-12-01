@@ -1,8 +1,7 @@
 //! Sentry classification pins for the background drivers, which went up from
 //! `oxy-app` (`server::router::{recovery, periodic, drive_policy,
 //! run_retention, fleet_jobs}` and `server::{audit_anchor, token_usage_flush}`)
-//! into `oxy-server`'s `drivers` in decompose BL1 (2026-11-23), with the dead
-//! billing reconciler out of `server::router::entry`. Beside
+//! into `oxy-server`'s `drivers` in decompose BL1 (2026-11-23). Beside
 //! `sentry_filter.rs` rather than inside it: that file is over its size budget,
 //! and these tests read only its public API.
 //!
@@ -43,10 +42,6 @@ fn moved_pairs() -> Vec<(String, String)> {
             format!("oxy_server::drivers::{module}"),
         ));
     }
-    pairs.push((
-        "oxy_app::server::router::entry".to_string(),
-        "oxy_server::drivers::billing_reconciler".to_string(),
-    ));
     pairs
 }
 
