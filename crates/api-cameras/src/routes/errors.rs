@@ -5,6 +5,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
+use oxy_cameras::ports::unifi::UnifiError;
 use oxy_cameras::service::ServiceError;
 
 #[derive(Debug, Serialize)]
@@ -22,13 +23,9 @@ pub fn map(err: ServiceError) -> Response {
         ServiceError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
         ServiceError::Upstream(_) => (StatusCode::BAD_GATEWAY, "upstream_error"),
         ServiceError::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "database_error"),
-        ServiceError::Unifi(oxy_unifi::UnifiError::Forbidden(_)) => {
-            (StatusCode::FORBIDDEN, "unifi_forbidden")
-        }
-        ServiceError::Unifi(oxy_unifi::UnifiError::NotFound(_)) => {
-            (StatusCode::NOT_FOUND, "unifi_not_found")
-        }
-        ServiceError::Unifi(oxy_unifi::UnifiError::RateLimited { .. }) => {
+        ServiceError::Unifi(UnifiError::Forbidden(_)) => (StatusCode::FORBIDDEN, "unifi_forbidden"),
+        ServiceError::Unifi(UnifiError::NotFound(_)) => (StatusCode::NOT_FOUND, "unifi_not_found"),
+        ServiceError::Unifi(UnifiError::RateLimited { .. }) => {
             (StatusCode::TOO_MANY_REQUESTS, "unifi_rate_limited")
         }
         ServiceError::Unifi(_) => (StatusCode::BAD_GATEWAY, "unifi_error"),

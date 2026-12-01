@@ -18,9 +18,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::entities::{cameras, edge_boxes, sites};
-use oxy_unifi::UnifiClient;
-use oxy_unifi::devices::Device;
-use oxy_unifi::hosts::Host;
+use crate::ports::unifi::{UnifiDevice, UnifiHost, UnifiInventory};
 
 use super::ServiceResult;
 
@@ -46,7 +44,7 @@ pub struct SitePreview {
 /// Read-only: enumerate the UniFi fleet without writing anything.
 /// Useful for showing the operator what would be imported before they
 /// commit.
-pub async fn preview(unifi: &UnifiClient) -> ServiceResult<OnboardingPreview> {
+pub async fn preview(unifi: &dyn UnifiInventory) -> ServiceResult<OnboardingPreview> {
     let hosts = unifi.list_hosts().await?;
     let device_groups = unifi.list_devices().await?;
 
@@ -59,7 +57,7 @@ pub async fn preview(unifi: &UnifiClient) -> ServiceResult<OnboardingPreview> {
             .find(|g| g.host_id == h.id)
             .map(|g| g.devices.as_slice())
             .unwrap_or(&[]);
-        let cams: Vec<&Device> = devs.iter().filter(|d| d.is_camera()).collect();
+        let cams: Vec<&UnifiDevice> = devs.iter().filter(|d| d.is_camera).collect();
         let online = cams
             .iter()
             .filter(|d| d.status.as_deref() == Some("online"))
@@ -71,11 +69,7 @@ pub async fn preview(unifi: &UnifiClient) -> ServiceResult<OnboardingPreview> {
             public_ip: h.ip_address.clone(),
             camera_count: cams.len(),
             online_camera_count: online,
-            hardware_model: h
-                .reported_state
-                .as_ref()
-                .and_then(|rs| rs.hardware.as_ref())
-                .and_then(|hw| hw.shortname.clone()),
+            hardware_model: h.hardware_shortname.clone(),
         });
     }
 
@@ -119,7 +113,7 @@ pub struct ImportResult {
 /// workspace mapping in the UI.)
 pub async fn import(
     db: &DatabaseConnection,
-    unifi: &UnifiClient,
+    unifi: &dyn UnifiInventory,
     input: ImportInput,
 ) -> ServiceResult<ImportResult> {
     let mut result = ImportResult::default();
@@ -154,8 +148,7 @@ pub async fn import(
             .or_else(|| detail.as_ref().and_then(|d| d.ip_address.clone()));
         let timezone = detail
             .as_ref()
-            .and_then(|d| d.reported_state.as_ref())
-            .and_then(|rs| rs.timezone.clone())
+            .and_then(|d| d.timezone.clone())
             .unwrap_or_else(|| "UTC".into());
 
         let now = chrono::Utc::now();
@@ -245,7 +238,7 @@ pub async fn import(
             .find(|g| g.host_id == h.id)
             .map(|g| g.devices.as_slice())
             .unwrap_or(&[]);
-        for dv in devs.iter().filter(|d| d.is_camera()) {
+        for dv in devs.iter().filter(|d| d.is_camera) {
             let cam_id = deterministic_uuid("camera", &dv.id);
             let camera_name = dv.name.clone().unwrap_or_else(|| dv.id.clone());
 
@@ -371,14 +364,16 @@ fn deterministic_uuid(kind: &str, key: &str) -> Uuid {
 
 /// Site name fallback chain: `reportedState.name` → host hostname →
 /// console id (truncated). Matches the Python script's behavior.
-fn site_name_from_host(h: &Host) -> String {
-    if let Some(rs) = h.reported_state.as_ref() {
-        if let Some(name) = rs.name.clone() {
-            return name;
-        }
-        if let Some(hostname) = rs.hostname.clone() {
-            return hostname;
-        }
+fn site_name_from_host(h: &UnifiHost) -> String {
+    if let Some(name) = h.name.clone() {
+        return name;
+    }
+    if let Some(hostname) = h.hostname.clone() {
+        return hostname;
     }
     format!("unifi-console-{}", h.id.chars().take(8).collect::<String>())
 }
+
+#[cfg(test)]
+#[path = "onboarding_tests.rs"]
+mod tests;

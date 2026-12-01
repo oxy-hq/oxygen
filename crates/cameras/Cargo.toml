@@ -12,7 +12,8 @@ exclude.workspace = true
 # Workspace internals
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
-oxy-unifi = { workspace = true }
+# UniFi is reached through `ports::unifi` (adapter: `oxy_api_cameras::unifi`),
+# not the `oxy-unifi` client: a domain names no infrastructure crate.
 # AES-256-GCM envelope sealing for at-rest device_secret + (future)
 # RTSP credential blobs. Cameras pulls the helper from platform
 # rather than wiring its own AES dep so rotation/key-mgmt has one

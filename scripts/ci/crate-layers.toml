@@ -201,7 +201,6 @@ allowed = [
   "oxy-app-core -> oxy-telemetry",              # S2
   "oxy-cameras -> airhouse",                    # D
   "oxy-cameras -> oxy-platform",                # D
-  "oxy-cameras -> oxy-unifi",                   # D
   "oxy-compile-runtime -> agentic-runtime",     # S6
   "oxy-compile-runtime -> oxy-compile",         # S6
   "oxy-compile-runtime -> oxy-config",          # S6

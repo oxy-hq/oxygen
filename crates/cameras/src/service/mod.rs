@@ -14,7 +14,7 @@
 //!   side: PATCH zones / lines for a camera.
 //! - [`onboarding`] — UniFi-specific. Preview and import a customer's
 //!   fleet from `api.ui.com` into our `sites` / `edge_boxes` / `cameras`
-//!   tables. Uses `oxy_unifi::UnifiClient`.
+//!   tables. Reads UniFi through the `ports::unifi` port.
 //! - [`ingest`] — write per-frame events + health rows to Airhouse via
 //!   the SA broker (`SystemPurpose::EdgeIngest`). **Stub** until step 10
 //!   lands the per-tenant Airhouse DDL.
@@ -96,7 +96,7 @@ pub enum ServiceError {
     Database(#[from] sea_orm::DbErr),
 
     #[error("UniFi API error: {0}")]
-    Unifi(#[from] oxy_unifi::UnifiError),
+    Unifi(#[from] crate::ports::unifi::UnifiError),
 
     /// Failure on the Airhouse path — mint, connect, DDL, INSERT, or
     /// SELECT. The route layer surfaces these as 502 Bad Gateway: the

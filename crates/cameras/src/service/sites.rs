@@ -18,8 +18,8 @@
 //! pattern cleanly anyway.
 
 use crate::entities::{cameras, edge_boxes, sites};
+use crate::ports::unifi::UnifiConnector;
 use crate::service::{ServiceError, ServiceResult};
-use oxy_unifi::UnifiClient;
 use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -344,6 +344,7 @@ pub async fn resync_public_ip_from_unifi(
     workspace_id: Uuid,
     site_id: Uuid,
     body_api_key: Option<String>,
+    unifi: &dyn UnifiConnector,
 ) -> ServiceResult<ResyncPublicIpResult> {
     // Body key wins so a one-off resync still works before the
     // operator stores a credential; otherwise fall back to storage.
@@ -382,7 +383,8 @@ pub async fn resync_public_ip_from_unifi(
         ServiceError::InvalidInput("controller row is missing its unifi_console_id".into())
     })?;
 
-    let client = UnifiClient::new(api_key)
+    let client = unifi
+        .connect(api_key)
         .map_err(|e| ServiceError::InvalidInput(format!("could not build UniFi client: {e}")))?;
     let host = client.get_host(&console_id).await?;
     // Fall back to the bare list endpoint's ip_address if get_host

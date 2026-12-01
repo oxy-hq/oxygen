@@ -4,10 +4,14 @@ Outbound HTTP client for the UniFi (Ubiquiti) Site Manager API at
 `api.ui.com` plus the Protect proxy under it.
 
 This crate is **stateless** — it does not own SeaORM entities, a
-migrator, or persistent storage. It's a thin SDK that callers
-(notably `oxy-cameras`'s onboarding service) use to enumerate sites
-and cameras, and to fetch streamable RTSPS URLs once an owner key is
-provided.
+migrator, or persistent storage. It's a thin SDK that callers use to enumerate sites and cameras,
+and to fetch streamable RTSPS URLs once an owner key is provided.
+The camera domain does not import it: `oxy-cameras` reads UniFi
+through its own port (`oxy_cameras::ports::unifi`), and the adapter
+over this client is `oxy-api-cameras`' `unifi` module (domain phase,
+wave D). That adapter is
+this client's only consumer: `oxy-api-world-model` calls the UniFi API over
+its own HTTP client for the camera list, not through this crate.
 
 ## Dependency rules
 
@@ -30,8 +34,8 @@ provided.
 ## What's NOT in here
 
 - Anything that touches our own database. The onboarding *service*
-  lives in `crates/cameras/src/service/onboarding.rs` and uses this
-  client.
+  lives in `crates/cameras/src/service/onboarding.rs` and reads the
+  port; `crates/api-cameras/src/unifi.rs` maps this client onto it.
 - Mappings from UniFi shapes to our `sites` / `cameras` schema. That
   translation belongs in the cameras crate.
 

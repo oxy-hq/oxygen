@@ -14,6 +14,7 @@ pub mod airhouse;
 pub mod auth;
 pub mod entities;
 pub mod migration;
+pub mod ports;
 pub mod secrets;
 pub mod service;
 

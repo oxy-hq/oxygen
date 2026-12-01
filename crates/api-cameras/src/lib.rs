@@ -8,6 +8,8 @@
 //!   entities and the device-token auth, and no route.
 //! - [`camera_alerts`]: the `AlertSender` adapter (Slack `chat.postMessage`),
 //!   up from `oxy-server`, where it sat until this crate existed.
+//! - [`unifi`]: the `ports::unifi` adapter (the `oxy-unifi` client), which
+//!   the operator routes build per request from the workspace's API key.
 //!
 //! Mounted by `oxy-server` exactly as before: the edge tree merged at the app
 //! root, the operator tree `merge_undeclared` inside the `/{workspace_id}`
@@ -21,3 +23,4 @@
 
 pub mod camera_alerts;
 pub mod routes;
+pub mod unifi;

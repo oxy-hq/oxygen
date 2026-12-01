@@ -31,11 +31,13 @@ use crate::routes::dto::{
 };
 use crate::routes::errors::map as map_err;
 use oxy_auth::extractor::OptionalUserExtractor;
+use oxy_cameras::ports::unifi::UnifiConnector;
 use oxy_cameras::service::{
     self, audit, budget, camera_health, clips, compliance, config, cost, fleet, listing, logs,
     onboarding, packs, preview, provisioning, updates, webrtc,
 };
-use oxy_unifi::UnifiClient;
+
+use crate::unifi::UnifiApi;
 
 /// All workspace-scoped operator endpoints.
 ///
@@ -367,7 +369,15 @@ async fn post_site_resync_public_ip(
     body: Option<Json<ResyncPublicIpBody>>,
 ) -> Response {
     let api_key = body.and_then(|Json(b)| b.api_key);
-    match service::sites::resync_public_ip_from_unifi(&db, workspace_id, site_id, api_key).await {
+    match service::sites::resync_public_ip_from_unifi(
+        &db,
+        workspace_id,
+        site_id,
+        api_key,
+        &UnifiApi,
+    )
+    .await
+    {
         Ok(result) => Json(result).into_response(),
         Err(e) => map_err(e),
     }
@@ -2037,13 +2047,13 @@ async fn unifi_preview(
             Ok(k) => k,
             Err(e) => return map_err(e),
         };
-    let client = match UnifiClient::new(api_key) {
+    let client = match UnifiApi.connect(api_key) {
         Ok(c) => c,
         Err(_) => {
             return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    match onboarding::preview(&client).await {
+    match onboarding::preview(client.as_ref()).await {
         Ok(p) => Json(p).into_response(),
         Err(e) => map_err(e),
     }
@@ -2059,7 +2069,7 @@ async fn unifi_import(
             Ok(k) => k,
             Err(e) => return map_err(e),
         };
-    let client = match UnifiClient::new(api_key) {
+    let client = match UnifiApi.connect(api_key) {
         Ok(c) => c,
         Err(_) => {
             return axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -2070,7 +2080,7 @@ async fn unifi_import(
         console_ids: body.console_ids,
         site_filter: body.site_filter,
     };
-    match onboarding::import(&db, &client, input).await {
+    match onboarding::import(&db, client.as_ref(), input).await {
         Ok(r) => Json(r).into_response(),
         Err(e) => map_err(e),
     }

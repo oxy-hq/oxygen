@@ -10843,7 +10843,6 @@ dependencies = [
  "oxy-migration-tolerance",
  "oxy-platform",
  "oxy-shared",
- "oxy-unifi",
  "rand 0.10.4",
  "reqwest 0.13.5",
  "sea-orm",

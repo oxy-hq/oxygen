@@ -25,12 +25,17 @@ Camera fleet domain crate. Owns:
 | Airhouse ingest + DDL | `src/airhouse/` |
 | Axum routes (mounted by oxy-server) | `crates/api-cameras/src/routes/` (`oxy-api-cameras`) |
 | Per-device JWT auth | `src/auth/` |
-| Vendor onboarding logic | `src/service/onboarding.rs` (uses `oxy-unifi`) |
+| Vendor onboarding logic | `src/service/onboarding.rs` (reads UniFi through `ports::unifi`) |
+| Driven ports (infra the domain needs) | `src/ports/` — adapters in `oxy-api-cameras` |
 
 ## Dependency rules
 
-- **Allowed**: `oxy-shared`, `oxy-unifi`, `sea-orm`, `axum`, plus
-  whatever the existing platform crates use (`reqwest`, `serde`, etc.).
+- **Allowed**: `oxy-shared`, `sea-orm`, `axum`, plus whatever the
+  existing platform crates use (`reqwest`, `serde`, etc.).
+- **Infrastructure crates go through a port** (`src/ports/`), never a
+  dependency: UniFi is `ports::unifi`, its adapter `oxy_api_cameras::unifi`.
+  The `[domain_edges]` backlog in `scripts/ci/crate-layers.toml` lists
+  what is left (`airhouse`, `oxy-platform`).
 - **Forbidden**: imports from `agentic-*` (per
   `backend-architecture.md` — platform crates never import agentic).
 - **Cross-aggregate refs**: `sites.workspace_id` is a loose `Uuid`
