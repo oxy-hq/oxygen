@@ -9,12 +9,12 @@ use axum::{
 };
 use chrono::Utc;
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::effective_workspace_path;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_git::workspace_path::effective_workspace_path;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::fleet_role::NeedsRecompileMarker;
 use sea_orm::EntityTrait;
 use std::future::Future;
@@ -162,7 +162,7 @@ impl SemanticLayerCacheCtx {
     pub async fn get_or_load(
         &self,
         source_revision: Option<Uuid>,
-        scan: oxy::config::ScanDir,
+        scan: oxy_config::scan_dir::ScanDir,
     ) -> Result<
         std::sync::Arc<oxy_airlayer_compat::SemanticLayer>,
         oxy_airlayer_compat::SemanticError,
@@ -864,7 +864,8 @@ pub async fn resolve_effective_role(
 
 /// The runtime's host ports at this boundary (depth E3; `host_state`).
 pub use super::host_state::{
-    IdeForwarder, PlatformPublisher, ScanInputs, WorkspaceMiddlewareState, WorkspaceRequestState,
+    IdeForwarder, PlatformPublisher, WithLocalDuckDb, WorkspaceMiddlewareState,
+    WorkspaceRequestState,
 };
 
 /// The status for a `?branch=` value the workspace middleware could not
@@ -976,7 +977,7 @@ async fn try_attach_workspace_manager(
         .with_working_copy(
             &effective_path,
             pinned_revision,
-            oxy::config::OnMissing::Empty,
+            oxy_config::workspace_origin::OnMissing::Empty,
         )
         .await;
     let mut builder = match builder_init {
@@ -1052,7 +1053,7 @@ async fn try_attach_workspace_manager(
     // key from the same config — honoured it. The read side and the build side
     // now read one setting.
     let preagg_renewal_threshold_secs = Some(preagg_renewal_threshold_secs.unwrap_or_else(|| {
-        oxy::config::preagg_check::resolve_renewal_threshold(
+        oxy_config::preagg_check::resolve_renewal_threshold(
             workspace_manager
                 .config_manager
                 .get_config()

@@ -506,13 +506,17 @@ async fn with_no_model_the_two_rows_are_skipped_and_say_so() {
     let mut running = BuildChecksAiExecutor {
         db: agent.t.db.clone(),
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
+            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                dispatcher: crate::no_compiles::factory(),
+                monitoring: crate::no_monitoring::adapters(),
+                revisions: oxy_app_core::app_state::compiled_revisions(),
+                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+            },
         ),
     }
     .execute(TaskAssignment {

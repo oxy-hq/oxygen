@@ -141,6 +141,10 @@ pub struct TaskDeps<'a> {
     pub monitoring: &'a std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
     /// The compiled-revision resolver (`AppState::compiled_revisions`, depth E10).
     pub compiled_revisions: &'a std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
+    /// What opens a workspace (`AppState::workspace_opener`, depth G5b).
+    pub workspace_opener: &'a std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
+    /// The local-directory DuckDB pool (`AppState::local_duckdb`, depth G5b).
+    pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
 }
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor

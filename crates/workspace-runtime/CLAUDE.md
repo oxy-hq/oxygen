@@ -81,12 +81,19 @@ compile (`CompileHost`), the compile dispatcher factory
 the metric-monitoring adapters, and since depth E10 the compiled-revision
 resolver (`oxy_compile::CompiledRevisions`, which `oxy-app-core`'s
 `compiled_reader` implements and `AppState::compiled_revisions` carries) and
-the Airhouse pool's `PoolCeiling` (from `BootConfig`). Every Airhouse connect
-takes the ceiling as a required value; a surface with no host reads it from
-`BootConfig::current().airhouse_pool.ceiling()`.
-`oxy-server` builds it. An API crate takes the pieces from `AppState`
-(`compile_host`, `compile_dispatcher`) and passes them in. This crate never reads
-`AppState` for them (depth E3).
+the Airhouse pool's `PoolCeiling` (from `BootConfig`), and since depth G5b the
+workspace opener (`oxy_config::workspace_source::WorkspaceOpener`) and the
+local-directory DuckDB pool (`agentic_connector::LocalDuckDb`). It is built
+from one [`RuntimeHostParts`](src/runtime_host.rs), every field required.
+Every connect takes `connector::ConnectPorts` (the ceiling and the pool) as a
+required value; a surface with no host reads the ceiling from
+`BootConfig::current().airhouse_pool.ceiling()` and the pool from router state
+(`request::host_state::WithLocalDuckDb`, `AppState::local_duckdb`).
+`oxy-server` builds it, and implements both new ports
+(`crates/server/src/workspace_ports.rs`). An API crate takes the pieces from
+`AppState` (`compile_host`, `compile_dispatcher`, `workspace_opener`,
+`local_duckdb`) and passes them in. This crate never reads `AppState` for them
+(depth E3).
 
 HTTP handlers in `agentic-http` extract `Extension<Arc<dyn PlatformContext>>`.
 They never see `oxy::*` types.

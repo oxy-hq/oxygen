@@ -421,13 +421,16 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let state = oxy_app_core::app_state::bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-        );
+        let state =
+            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+                authz: oxy_server_authz::enforcer(),
+                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                compile_dispatcher: crate::no_compiles::factory(),
+                monitoring: crate::no_monitoring::adapters(),
+                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+            });
         for (tree, router) in [
             ("workspace", workspace_routes().with_state(state.clone())),
             ("external", external_routes().with_state(state)),
@@ -500,11 +503,15 @@ mod tests {
         use tower::ServiceExt;
 
         let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::app_state::BareAppStateParts {
+                authz: oxy_server_authz::enforcer(),
+                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                compile_dispatcher: crate::no_compiles::factory(),
+                monitoring: crate::no_monitoring::adapters(),
+                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+            },
         ));
         for decl in public_route_roles() {
             let uri = decl
@@ -562,3 +569,8 @@ mod no_compiles;
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[cfg(test)]
+#[path = "../../server/src/workspace_ports.rs"]
+// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
+#[allow(dead_code)]
+mod workspace_ports;

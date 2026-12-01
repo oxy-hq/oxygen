@@ -66,6 +66,20 @@ impl axum::extract::FromRef<FleetState> for oxy_compile::CompileHost {
     }
 }
 
+/// The local-directory DuckDB pool (`AppState::local_duckdb`, depth G5b) on
+/// either role wrapper, as for the compile ports above.
+impl axum::extract::FromRef<IdeState> for &'static dyn agentic_connector::LocalDuckDb {
+    fn from_ref(state: &IdeState) -> Self {
+        state.0.local_duckdb
+    }
+}
+
+impl axum::extract::FromRef<FleetState> for &'static dyn agentic_connector::LocalDuckDb {
+    fn from_ref(state: &FleetState) -> Self {
+        state.0.local_duckdb
+    }
+}
+
 /// The authority port on either role wrapper (depth E11), as for the compile
 /// ports above.
 impl axum::extract::FromRef<IdeState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {

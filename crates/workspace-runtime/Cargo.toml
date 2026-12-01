@@ -118,6 +118,11 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests `#[path]`-include oxy-server's real workspace ports
+# (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
+# `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
+# from elsewhere in the graph.
+agentic-connector = { workspace = true, features = ["duckdb"] }
 # Tests only (depth E11): `src/` names nothing of `oxy-app-core` — the workspace
 # middleware reads its own `WorkspaceRequestState`, which `oxy-server` builds
 # from `AppState`. The tests build an `AppState` (`bare_app_state`) for the

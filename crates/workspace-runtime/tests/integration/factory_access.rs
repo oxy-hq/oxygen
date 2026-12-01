@@ -210,25 +210,36 @@ fn app(user: &AuthenticatedUser, prefix: &str) -> Router {
 /// `inner` behind the real `workspace_middleware`, on an `AppState`: the
 /// `FactoryAccess` extractor (in `meta`) reads the enforcer from it.
 fn behind_middleware(inner: Router<oxy_app_core::AppState>) -> Router {
-    let state = oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
-    );
+    let state =
+        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: std::sync::Arc::new(
+                crate::compile_dispatcher::OxyCompileDispatcherFactory,
+            ),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        });
     inner
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                 crate::workspace_request_state::from_app_state(&state),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-                    crate::no_monitoring::adapters(),
-                    oxy_app_core::app_state::compiled_revisions(),
-                    oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
+                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        dispatcher: std::sync::Arc::new(
+                            crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                        ),
+                        monitoring: crate::no_monitoring::adapters(),
+                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        workspace_opener: crate::workspace_ports::workspace_opener(),
+                        local_duckdb: crate::workspace_ports::local_duckdb(),
+                    },
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 crate::ide_forwarder::IdeProxyForwarder::shared(),

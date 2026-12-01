@@ -17,7 +17,7 @@ use agentic_connector::{
     SnowflakeAuth, SnowflakeConfig,
 };
 use entity::workspace_members::WorkspaceRole;
-use oxy::config::model::{BigQueryKey, DatabaseType, DuckDBOptions, SnowflakeAuthType};
+use oxy_config::model::{BigQueryKey, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 
@@ -29,7 +29,7 @@ pub use airhouse_mint::CredentialUse;
 use airhouse_mint::mint_airhouse_managed_creds;
 pub(crate) use read_only::resolve_read_only_airhouse;
 mod connect_policy;
-pub use connect_policy::ConnectPolicy;
+pub use connect_policy::{ConnectPolicy, ConnectPorts};
 mod pre_built;
 pub(crate) use pre_built::resolve_pre_built_airhouse;
 
@@ -46,16 +46,17 @@ pub(crate) use pre_built::resolve_pre_built_airhouse;
 /// that must hold too (the metric-tree runner's blocking threads) wraps with
 /// `write_hold::hold_if` itself.
 ///
-/// `ceiling` is the process's Airhouse connection budget (depth E10), drawn on
-/// when the database is Airhouse.
+/// `ports` are what the connect draws on (depth G5b): the process's Airhouse
+/// connection budget (depth E10) when the database is Airhouse, and the local
+/// DuckDB pool when it is a `Local` DuckDB directory.
 pub async fn build_connector_for_db(
     workspace_manager: &dyn WorkspaceSource,
     db_name: &str,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
-    ceiling: PoolCeiling,
+    ports: ConnectPorts,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
-    let conn = build_unheld_connector(workspace_manager, db_name, subject, role, ceiling).await?;
+    let conn = build_unheld_connector(workspace_manager, db_name, subject, role, ports).await?;
     let held = crate::write_hold::active();
     let session = crate::write_hold::connector::Session::of(workspace_manager, db_name);
     Ok(crate::write_hold::hold_if(held, conn, db_name, session))
@@ -72,7 +73,7 @@ pub(crate) async fn build_unheld_connector(
     db_name: &str,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,
-    ceiling: PoolCeiling,
+    ports: ConnectPorts,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     let db = workspace_manager.resolve_database(db_name).map_err(|e| {
         OxyError::ConfigurationError(format!("database '{db_name}' not found in config.yml: {e}"))
@@ -88,14 +89,16 @@ pub(crate) async fn build_unheld_connector(
                 workspace_manager,
                 (subject, role),
                 CredentialUse::SharedPool,
-                ceiling,
+                ports.ceiling,
             )
             .await
         }
         // DuckDB Local: use the process-wide pool so CSV/Parquet files are
         // loaded only once and subsequent calls get a cheap try_clone().
         // This is the same pool that oxy-core's DuckDB connector uses,
-        // avoiding the fresh-connection-per-request cost.
+        // avoiding the fresh-connection-per-request cost. It is reached
+        // through the `LocalDuckDb` port (`ports.local_duckdb`, depth G5b),
+        // which `oxy-server` wires over that pool.
         // `s3_mirror.is_none()` is the whole point of this guard. A mirrored
         // DuckDB must NOT take the local-file path: it falls through to the
         // wildcard arm below, which delegates to `database_to_connector_config`,
@@ -119,14 +122,13 @@ pub(crate) async fn build_unheld_connector(
                         "DuckDB '{db_name}': cannot resolve path '{file_search_path}': {e}"
                     ))
                 })?;
-            let conn = tokio::task::spawn_blocking(move || {
-                oxy::connector::checkout_local_connection(&resolved)
-            })
-            .await
-            .map_err(|e| OxyError::DBError(format!("DuckDB pool join error: {e}")))?
-            .map_err(|e| OxyError::DBError(format!("DuckDB pool checkout failed: {e}")))?;
-            Ok(Arc::new(agentic_connector::DuckDbConnector::new(conn))
-                as Arc<dyn DatabaseConnector>)
+            let pool = ports.local_duckdb;
+            let conn =
+                tokio::task::spawn_blocking(move || pool.checkout_local_connection(&resolved))
+                    .await
+                    .map_err(|e| OxyError::DBError(format!("DuckDB pool join error: {e}")))?
+                    .map_err(|e| OxyError::DBError(format!("DuckDB pool checkout failed: {e}")))?;
+            Ok(conn)
         }
         _ => {
             let cfg = try_database_to_connector_config(&db, workspace_manager)
@@ -187,7 +189,7 @@ pub fn env_fallback(
 /// Any other error (the secrets store itself failing) is propagated as well:
 /// a default there would hide an outage behind the same wrong host.
 fn connection_field(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     field: &str,
     resolved: Result<String, OxyError>,
     unset_default: &str,
@@ -208,7 +210,7 @@ fn connection_field(
 /// database, the field, the secret and both places it was looked for, so the
 /// person reading it can fix it without reading code.
 fn unresolved_var_error(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     field: &str,
     var: Option<&str>,
 ) -> OxyError {
@@ -225,7 +227,7 @@ fn unresolved_var_error(
 /// [`connection_field`] for a field with no usable default — a Snowflake
 /// password, a BigQuery key path, a MotherDuck token. Unset is an error too.
 fn required_field<T>(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     field: &str,
     resolved: Result<T, OxyError>,
 ) -> Result<T, OxyError> {
@@ -243,7 +245,7 @@ fn required_field<T>(
 /// A port, by the [`connection_field`] rules, that must also be a number. A
 /// `port_var` holding `abc` used to become the default port without a word.
 fn connection_port(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     resolved: Result<String, OxyError>,
     unset_default: u16,
 ) -> Result<u16, OxyError> {
@@ -261,7 +263,7 @@ fn connection_port(
 /// (always the read-only analyst; see `oxy_oltp::resolver`). Out of
 /// [`try_database_to_connector_config`]'s match in depth G5a, unchanged.
 async fn postgres_managed_config(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     workspace_id: uuid::Uuid,
 ) -> Result<Option<ConnectorConfig>, OxyError> {
     let Ok(db_conn) = oxy_platform::db::establish_connection().await else {
@@ -328,7 +330,7 @@ pub(crate) async fn resolve_connector_impl(
     database_to_connector_config(&db, workspace_manager).await
 }
 
-/// Translate an already-resolved [`oxy::config::model::Database`] into an
+/// Translate an already-resolved [`oxy_config::model::Database`] into an
 /// [`agentic_connector::ConnectorConfig`].
 ///
 /// This is the secret-resolving counterpart of [`ConnectorConfig`]'s
@@ -346,7 +348,7 @@ pub(crate) async fn resolve_connector_impl(
 /// [`try_database_to_connector_config`], which says WHY a database could not
 /// be translated (a `*_var` that names no secret) instead of returning `None`.
 pub async fn database_to_connector_config(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     workspace_manager: &dyn WorkspaceSource,
 ) -> Option<ConnectorConfig> {
     match try_database_to_connector_config(db, workspace_manager).await {
@@ -370,7 +372,7 @@ pub async fn database_to_connector_config(
 /// `SecretsManager::from_database_with_env_fallback` for the workspace — so a
 /// value that resolves on one role resolves on every role.
 pub async fn try_database_to_connector_config(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     workspace_manager: &dyn WorkspaceSource,
 ) -> Result<Option<ConnectorConfig>, OxyError> {
     let sm = workspace_manager.secrets();
@@ -403,7 +405,7 @@ pub async fn try_database_to_connector_config(
         {
             let mirror = duck.s3_mirror.as_ref().expect("guarded by is_some()");
             Ok(Some(ConnectorConfig::DuckDbRaw(DuckDbRawConfig {
-                init_statements: oxy::connector::build_s3_mirror_sql(mirror),
+                init_statements: oxy_config::model::build_s3_mirror_sql(mirror),
                 // The pod's credential chain: the statements hold no secret.
                 secret_values: Vec::new(),
             })))
@@ -697,7 +699,7 @@ pub async fn try_database_to_connector_config(
 /// hit no credential is minted and no connection is opened; the closure below
 /// runs only on a miss or dead-connection rebuild.
 pub(crate) async fn build_airhouse_connector(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     workspace_manager: &dyn WorkspaceSource,
     (subject, role): (Option<uuid::Uuid>, Option<WorkspaceRole>),
     credential: CredentialUse,
@@ -886,7 +888,7 @@ pub struct AirhouseWireParams {
 /// context down beside it, and pinned to `project_ctx` inside the crate by
 /// `unheld_callers_guard`.
 pub(crate) async fn airhouse_wire_params(
-    db: &oxy::config::model::Database,
+    db: &oxy_config::model::Database,
     workspace_manager: &dyn WorkspaceSource,
     subject: Option<uuid::Uuid>,
     role: Option<WorkspaceRole>,

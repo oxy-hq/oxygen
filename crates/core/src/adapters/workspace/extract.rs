@@ -12,10 +12,11 @@
 
 use std::future::Future;
 
-use axum::extract::FromRequestParts;
+use axum::extract::{FromRef, FromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
+use oxy_compile::CompileHost;
 use oxy_shared::fleet_role::{IdeRouterState, NeedsRecompileMarker};
 use uuid::Uuid;
 
@@ -161,6 +162,27 @@ impl<S: IdeRouterState + Send + Sync> FromRequestParts<S> for WorkspaceManagerWo
             });
 
         async move { result }
+    }
+}
+
+/// [`WorkspaceManagerReadOnly`] plus the compile ports a scan miss asks a lazy
+/// compile through: the extractor of a handler that resolves a semantic scan.
+/// It rejects exactly as [`WorkspaceManagerReadOnly`] does. Moved here from
+/// `oxy_workspace_runtime::request::host_state` in depth G5b, beside the
+/// extractor it wraps, so the runtime names no `WorkspaceManager`.
+pub struct ScanInputs(pub WorkspaceManager<ReadOnly>, pub CompileHost);
+
+impl<S> FromRequestParts<S> for ScanInputs
+where
+    S: Send + Sync,
+    CompileHost: FromRef<S>,
+{
+    type Rejection = WorkspaceManagerMissing;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let WorkspaceManagerReadOnly(manager) =
+            WorkspaceManagerReadOnly::from_request_parts(parts, state).await?;
+        Ok(Self(manager, CompileHost::from_ref(state)))
     }
 }
 

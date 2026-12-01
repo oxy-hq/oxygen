@@ -25,6 +25,10 @@ mod workspace_repository_columns;
 mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../server/src/workspace_ports.rs"]
+// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
+#[allow(dead_code)]
+mod workspace_ports;
 
 /// `oxy-server`'s `IdeForwarder`, the other port the workspace middleware is
 /// mounted with (depth E10: its fail-safe relay to the ide node).

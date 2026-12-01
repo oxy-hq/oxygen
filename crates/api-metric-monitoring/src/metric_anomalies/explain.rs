@@ -24,10 +24,11 @@ use uuid::Uuid;
 
 use super::error::AnomalyError;
 use crate::runtime_pool::metric_tree_runner;
+use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
-use oxy_workspace_runtime::request::host_state::ScanInputs;
+use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct ExplainAnomalyQuery {
@@ -44,7 +45,9 @@ pub struct ExplainAnomalyQuery {
 /// survives page refreshes without re-running the 20-30s recursive search.
 /// `?refresh=true` busts the cache for the rescan affordance in the UI.
 pub async fn explain_anomaly(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
@@ -100,7 +103,7 @@ pub async fn explain_anomaly(
     let source = resolve_scan(&workspace_manager, &compile)
         .await
         .map_err(|_| AnomalyError::Unavailable("the semantic model is not readable yet".into()))?;
-    let runner = metric_tree_runner(workspace_manager, user.id, role)
+    let runner = metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
         .with_scan(source.scan.clone())
         .with_preagg(preagg_ctx.cache.clone(), renewal_threshold_secs)
         .requiring_fresh_rollups();

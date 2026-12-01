@@ -70,17 +70,17 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use agentic_runtime::preview_scope::{AirwayStepMode, PreviewScope};
-use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::WorkingCopy;
+use oxy_platform::secrets::store::SecretsManager;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
 use crate::preview_airhouse::PreviewAirhousePorts;
 use crate::project_ctx::OxyProjectContext;
 pub(crate) use airhouse_writes::PreviewAirhouse;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 pub(crate) use sample::SampleSide;
 // The sample run kind, for the platform's tests
 // (`agentic_runtime::preview_sample::PREVIEW_SAMPLE_RUN_KIND`, which the queue
@@ -277,7 +277,7 @@ async fn build_manager(
         .await
         .map_err(|e| Unavailable(e.to_string()))?
         .ok_or_else(|| Unusable(format!("revision {revision_id} has no compiled config")))?;
-    let config: oxy::config::model::Config = serde_json::from_value(value).map_err(|e| {
+    let config: oxy_config::model::Config = serde_json::from_value(value).map_err(|e| {
         Unusable(format!(
             "revision {revision_id}'s config does not load: {e}"
         ))

@@ -24,6 +24,7 @@ use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainConfig, ExplainResult}
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::metric_tree_runner;
+use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::{
@@ -31,7 +32,8 @@ use oxy_workspace_runtime::metric_tree_exec::{
     resolve_scan, workspace_databases,
 };
 use oxy_workspace_runtime::metric_tree_runner::{build_drill_query_executor, build_query_executor};
-use oxy_workspace_runtime::request::workspace_context::{ScanInputs, SemanticEngineCacheCtx};
+use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+use oxy_workspace_runtime::request::workspace_context::SemanticEngineCacheCtx;
 
 /// Build the metric tree from an already-resolved scan.
 fn load_tree_at(scan: &oxy::config::ScanDir) -> Result<MetricTree, MetricTreeError> {
@@ -124,7 +126,9 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 /// the agentic path apply the same dim-pruning policy (the runner strips
 /// high-cardinality numeric dims before passing the layer to airlayer).
 pub async fn post_explain(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -141,7 +145,7 @@ pub async fn post_explain(
     // READ, not the request's pinned revision — those differ on a node that
     // holds a working copy and is pinned to a revision.
     let source_revision = source.source_revision(&workspace_manager);
-    let runner = metric_tree_runner(workspace_manager, user.id, role)
+    let runner = metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
         .with_scan(source.scan.clone())
         .with_engine_cache(engine_cache.cache.clone(), source_revision)
         .with_preagg(
@@ -198,7 +202,9 @@ fn opportunity_scope(
 
 /// `POST .../semantic/metric-tree/opportunity` — segment opportunity sizing.
 pub async fn post_opportunity(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -247,7 +253,7 @@ pub async fn post_opportunity(
     let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let connect = crate::runtime_pool::connect_now();
+    let connect = crate::runtime_pool::connect_now(local_duckdb);
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -346,7 +352,9 @@ fn baseline_scope(
 /// the `MetricTreeRunner` trait — so the executor is built directly here.
 #[allow(clippy::too_many_arguments)]
 async fn run_baseline_query(
-    workspace_manager: WorkspaceManager<oxy::config::ReadOnly>,
+    WithLocalDuckDb(workspace_manager, local_duckdb): WithLocalDuckDb<
+        WorkspaceManager<oxy::config::ReadOnly>,
+    >,
     user_id: Uuid,
     role: WorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -359,7 +367,7 @@ async fn run_baseline_query(
     let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let connect = crate::runtime_pool::connect_now();
+    let connect = crate::runtime_pool::connect_now(local_duckdb);
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -410,7 +418,9 @@ async fn run_baseline_query(
 /// `POST .../semantic/metric-tree/baseline` — current values for the levers
 /// and everything downstream of them.
 pub async fn post_baseline(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -433,7 +443,7 @@ pub async fn post_baseline(
     let scope = baseline_scope(&layer, &req)?;
 
     let reads = run_baseline_query(
-        workspace_manager,
+        WithLocalDuckDb(workspace_manager, local_duckdb),
         user.id,
         role,
         preagg_ctx,
@@ -490,7 +500,9 @@ fn opportunity_scope_from_drill(
 /// shared layer (so the drill's mid-recursion synthetic measures compile), and
 /// it calls `opportunity_drill` instead of `opportunity`.
 pub async fn post_opportunity_drill(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -528,7 +540,7 @@ pub async fn post_opportunity_drill(
         std::sync::Arc::new(std::sync::RwLock::new(clean_layer));
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let connect = crate::runtime_pool::connect_now();
+    let connect = crate::runtime_pool::connect_now(local_duckdb);
     let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
         cache: preagg_ctx.cache.clone(),
         renewal_threshold_secs: preagg_ctx
@@ -609,7 +621,9 @@ pub async fn get_time_dimensions(
 /// window immediately before `period`. Callers only specify the period of
 /// interest; ignore the delta fields when rendering a pure distribution.
 pub async fn post_distribution(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -628,7 +642,7 @@ pub async fn post_distribution(
     // READ, not the request's pinned revision — those differ on a node that
     // holds a working copy and is pinned to a revision.
     let source_revision = source.source_revision(&workspace_manager);
-    let runner = metric_tree_runner(workspace_manager, user.id, role)
+    let runner = metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
         .with_scan(source.scan.clone())
         .with_engine_cache(engine_cache.cache.clone(), source_revision)
         .with_preagg(

@@ -9,10 +9,10 @@
 use std::sync::Arc;
 
 use crate::preagg_context::{NO_PREAGG, PreaggParts};
-use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::config::WorkingCopy;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
@@ -47,7 +47,7 @@ pub async fn build_local_project_ctx(
     host: &RuntimeHost,
 ) -> Option<Arc<OxyProjectContext>> {
     let mut builder = match WorkspaceBuilder::new(LOCAL_WORKSPACE_ID)
-        .with_working_copy(cwd, None, oxy::config::OnMissing::Empty)
+        .with_working_copy(cwd, None, oxy_config::workspace_origin::OnMissing::Empty)
         .await
     {
         Ok(b) => b,
@@ -364,7 +364,11 @@ async fn assemble_cloud_project_ctx(
     env: DriverEnv<'_>,
 ) -> Result<OxyProjectContext, RequesterBaseError> {
     let builder_init = WorkspaceBuilder::new(workspace_id)
-        .with_working_copy(path, compiled_config, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            path,
+            compiled_config,
+            oxy_config::workspace_origin::OnMissing::Empty,
+        )
         .await;
     let mut builder = match builder_init {
         Ok(b) => b,

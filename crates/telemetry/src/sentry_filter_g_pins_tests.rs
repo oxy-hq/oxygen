@@ -22,11 +22,19 @@
 //!   artifact types, `oxy::config::{scan, artifacts}` →
 //!   `oxy_config::{scan_dir, artifacts}`. None of them logs today; they are
 //!   pinned so one that starts to classifies as it would have at the old path.
+//! - G5b: the session filters (which log), the header-value resolver and the
+//!   local workspace lookup, `oxy::adapters::{session_filters, header_value}`
+//!   and `oxy::config` → `oxy_config::{session_filters, header_value,
+//!   local_workspace}`; and `ScanInputs`, `oxy_workspace_runtime::request::
+//!   host_state` → `oxy::adapters::workspace::extract`, beside the extractor it
+//!   wraps.
 //!
 //! The fs-leak probe (`oxy_shared::workspace_fs_probe`, G0a) pins its target to
 //! the old path explicitly, so it needs no pair here. `connection_string` (G1)
 //! moved out from under the `oxy::connector` data-plane prefix but writes no
-//! log line; it is pinned as not the data plane at its new path.
+//! log line; it is pinned as not the data plane at its new path. The same holds
+//! for the S3-mirror setup SQL (G5b), `oxy::connector::duckdb` →
+//! `oxy_config::model`.
 
 use tracing::Level;
 
@@ -62,6 +70,16 @@ const MOVED: &[(&str, &str)] = &[
     ),
     ("oxy::config::scan", "oxy_config::scan_dir"),
     ("oxy::config::artifacts", "oxy_config::artifacts"),
+    (
+        "oxy::adapters::session_filters",
+        "oxy_config::session_filters",
+    ),
+    ("oxy::adapters::header_value", "oxy_config::header_value"),
+    ("oxy::config", "oxy_config::local_workspace"),
+    (
+        "oxy_workspace_runtime::request::host_state",
+        "oxy::adapters::workspace::extract",
+    ),
 ];
 
 /// Kept at both paths (an `error` is an event, nothing is dropped) and not the
@@ -107,4 +125,12 @@ fn the_wave_g_modules_classify_alike_at_every_level() {
 fn the_moved_connection_string_parser_is_not_the_data_plane() {
     assert!(is_data_plane_module("oxy::connector::connection_string"));
     assert!(!is_data_plane_module("oxy_config::connection_string"));
+}
+
+/// The S3-mirror setup SQL left the `oxy::connector` data-plane prefix (G5b);
+/// it logs nothing, and at its new path it is not the data plane.
+#[test]
+fn the_moved_s3_mirror_sql_is_not_the_data_plane() {
+    assert!(is_data_plane_module("oxy::connector::duckdb"));
+    assert!(!is_data_plane_module("oxy_config::model::duckdb"));
 }

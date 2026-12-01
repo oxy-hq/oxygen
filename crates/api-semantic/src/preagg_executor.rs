@@ -7,7 +7,7 @@
 //! the Layer-1 cache, the manifest write lock) is built fresh per task from
 //! `workspace_id` in the payload, so the SAME executor instance correctly
 //! serves however many workspaces' cycles the fleet schedules onto this node —
-//! see `preagg_workspace::build_workspace_manager`.
+//! see `oxy::adapters::workspace::background::build_workspace_manager`.
 //!
 //! Out of `oxy-workspace-runtime` in depth step E2, so that crate no longer
 //! takes `oxy-preagg`. The cycle's `CycleWorkspace` is implemented on
@@ -27,10 +27,10 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use oxy::adapters::workspace::background::build_workspace_manager;
 use oxy_preagg::cycle::{CycleHost, CycleWorkspace, run_preagg_task};
 use oxy_preagg::manifest_lock::manifest_write_lock_for;
 use oxy_preagg::worker_config::PreaggWorkerConfig;
-use oxy_workspace_runtime::preagg_workspace::build_workspace_manager;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 /// The cycle's request types, `oxy_preagg::cycle` since it moved down; named

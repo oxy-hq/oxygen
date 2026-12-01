@@ -12,10 +12,10 @@ use agentic_llm::{LlmVendor, ResolvedModelInfo};
 use entity::workspace_members::WorkspaceRole;
 // Turns a `{ env_var: … }` header reference into a literal, the one rule every
 // connector header resolves through.
-use oxy::adapters::header_value::HeaderValueExt;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::WorkingCopy;
-use oxy::config::model::Model;
+use oxy_config::header_value::HeaderValueExt;
+use oxy_config::model::Model;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 
@@ -176,7 +176,7 @@ impl OxyProjectContext {
     pub(super) async fn compiled_automation(
         &self,
         file_path: &str,
-    ) -> Result<Option<serde_json::Value>, oxy::config::ArtifactError> {
+    ) -> Result<Option<serde_json::Value>, oxy_config::artifacts::ArtifactError> {
         self.workspace_manager
             .config_manager
             .automation_definition(file_path)
@@ -383,7 +383,7 @@ impl OxyProjectContext {
             db_name,
             self.subject,
             self.role.clone(),
-            self.host.pool_ceiling(),
+            self.host.connect_ports(),
         )
         .await?;
         Ok(self.held(conn, db_name))

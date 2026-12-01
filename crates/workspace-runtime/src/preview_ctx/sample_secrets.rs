@@ -8,12 +8,12 @@
 //!   error, never created: the grant's token is stored by staff, and a sample
 //!   that could create secrets could mint any name it was handed.
 
-use oxy::service::secret_manager::UpdateSecretParams;
+use oxy_platform::secrets::secret_manager::UpdateSecretParams;
 use oxy_shared::errors::OxyError;
 
 use super::PreviewPlatformContext;
 use super::sample::SampleSide;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 
 /// Why a write of `var` was refused.
 fn refused(var: &str) -> String {

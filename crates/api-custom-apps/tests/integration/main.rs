@@ -330,6 +330,10 @@ mod compile_dispatcher;
 mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../server/src/workspace_ports.rs"]
+// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
+#[allow(dead_code)]
+mod workspace_ports;
 
 /// The serve route's required state and the data-plane query executor the
 /// tests mount. In `custom_app_functions_fixture`, which has no tests of its

@@ -13,7 +13,7 @@ use agentic_runtime::workspace_host::{
 };
 use agentic_semantic::SemanticWorkspace;
 use async_trait::async_trait;
-use oxy::config::model::IntegrationType;
+use oxy_config::model::IntegrationType;
 
 use super::{OxyProjectContext, validate_automation_ref_syntax};
 use crate::string_literal::string_literal_of;
@@ -47,7 +47,7 @@ impl SemanticWorkspace for OxyProjectContext {
         // The trait wants a number; `None` here means nobody set one, which is
         // the trait's own documented 120s default.
         self.preagg_renewal_threshold_secs
-            .unwrap_or(oxy::config::preagg_check::DEFAULT_RENEWAL_SECS)
+            .unwrap_or(oxy_config::preagg_check::DEFAULT_RENEWAL_SECS)
     }
 
     fn preagg_workspace_id(&self) -> Option<uuid::Uuid> {

@@ -7,7 +7,7 @@
 //! context root on disk: on a fleet pod that root holds no agents.
 
 use agentic_runtime::workspace_host::WorkspaceReadError;
-use oxy::config::{AgentRef, ArtifactError};
+use oxy_config::artifacts::{AgentRef, ArtifactError};
 
 use super::OxyProjectContext;
 

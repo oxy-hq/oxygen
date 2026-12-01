@@ -1,5 +1,6 @@
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
 use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse};
 use oxy_workspace_runtime::sql_http::{SqlErrorResponse, execute_sql_response};
@@ -9,7 +10,9 @@ use axum::http::StatusCode;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 pub async fn execute_sql(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    WithLocalDuckDb(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Path(WorkspacePath {
@@ -22,9 +25,7 @@ pub async fn execute_sql(
         user.id,
         role,
         &payload,
-        oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
+        crate::runtime_pool::connect_ports(local_duckdb),
     )
     .await
 }
@@ -59,7 +60,7 @@ pub async fn execute_sql(
     )
 )]
 pub async fn execute_sql_query(
-    workspace: WorkspaceManagerReadOnly,
+    workspace: WithLocalDuckDb<WorkspaceManagerReadOnly>,
     user: AuthenticatedUserExtractor,
     role: EffectiveWorkspaceRole,
     path: Path<WorkspacePath>,

@@ -54,6 +54,10 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests' hosts and states carry oxy-server's real workspace ports,
+# `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
+# opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
+agentic-connector = { workspace = true, features = ["duckdb"] }
 # The shared test harness (`oxy-test-utils/harness`, `#[path]`-included) runs
 # the domain migrators through `agentic_pipeline` (depth agentic-4 A3: dev-only
 # since).

@@ -96,13 +96,19 @@ async fn context_over(
     OxyProjectContext::new(
         manager,
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
+            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                dispatcher: std::sync::Arc::new(
+                    crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                ),
+                monitoring: crate::no_monitoring::adapters(),
+                revisions: oxy_app_core::app_state::compiled_revisions(),
+                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+            },
         ),
     )
 }

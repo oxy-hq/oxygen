@@ -56,13 +56,13 @@ pub const NO_PREAGG: PreaggParts = (None, None);
 /// The same rule as `PreaggCacheCtx::renewal_threshold_secs_or`, over the plain
 /// value: a hard-coded fallback would desynchronise the read side from the
 /// rebuild cycle, which reads the workspace's setting.
-pub fn renewal_threshold_secs_or<S>(
+pub fn renewal_threshold_secs_or(
     published: Option<u64>,
-    config_manager: &oxy::config::ConfigManager<S>,
+    config: &dyn oxy_config::workspace_source::WorkspaceConfig,
 ) -> u64 {
     published.unwrap_or_else(|| {
-        oxy::config::preagg_check::resolve_renewal_threshold(
-            config_manager.get_config().pre_aggregations.as_ref(),
+        oxy_config::preagg_check::resolve_renewal_threshold(
+            config.config().pre_aggregations.as_ref(),
         )
         .as_secs()
     })
@@ -127,7 +127,7 @@ pub fn preagg_context(
         workspace_id,
         cache: cache?,
         renewal_threshold_secs: renewal_threshold_secs
-            .unwrap_or(oxy::config::preagg_check::DEFAULT_RENEWAL_SECS),
+            .unwrap_or(oxy_config::preagg_check::DEFAULT_RENEWAL_SECS),
         blob: blob_config(),
         require_fresh: freshness == RollupFreshness::RequireFresh,
     })

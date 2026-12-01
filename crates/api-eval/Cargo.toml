@@ -51,6 +51,11 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 workspace = true
 
 [dev-dependencies]
+# The tests `#[path]`-include oxy-server's real workspace ports
+# (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
+# `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
+# from elsewhere in the graph.
+agentic-connector = { workspace = true, features = ["duckdb"] }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

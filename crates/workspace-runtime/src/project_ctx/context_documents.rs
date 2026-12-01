@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
 
 use agentic_runtime::workspace_host::{WorkspaceHost, WorkspaceReadError};
-use oxy::config::{ArtifactError, ContextDocuments};
+use oxy_config::artifacts::{ArtifactError, ContextDocuments};
 use uuid::Uuid;
 
 use super::OxyProjectContext;

@@ -71,6 +71,8 @@ fn state(t: &Tenant) -> AppState {
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
         compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
     }
 }
 

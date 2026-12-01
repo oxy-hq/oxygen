@@ -101,7 +101,7 @@ pub async fn resolve_scan(
 
 /// Parse the workspace's semantic model from an already-resolved scan.
 pub fn load_layer_at(
-    scan: &oxy::config::ScanDir,
+    scan: &oxy_config::scan_dir::ScanDir,
 ) -> Result<oxy_airlayer_compat::SemanticLayer, MetricTreeError> {
     OxyMetricTreeRunner::load_layer_at(scan).map_err(|e| MetricTreeError::LayerLoad(e.to_string()))
 }
@@ -236,8 +236,9 @@ pub struct ProjectionExec {
     /// Semantic scan path the executor resolves views against.
     pub preagg_cache: Option<std::sync::Arc<std::sync::RwLock<RefreshKeyCache>>>,
     pub preagg_renewal_threshold_secs: u64,
-    /// The Airhouse connection budget the executor's connects draw on.
-    pub pool_ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
+    /// What the executor's connects draw on: the Airhouse connection budget
+    /// and the local DuckDB pool (depth G5b).
+    pub ports: crate::connector::ConnectPorts,
 }
 
 impl ProjectionExec {
@@ -259,11 +260,10 @@ impl ProjectionExec {
             role,
             preagg_cache,
             preagg_renewal_threshold_secs,
-            pool_ceiling,
+            ports,
         } = self;
         let handle = tokio::runtime::Handle::current();
-        let connect =
-            crate::connector::ConnectPolicy::new(crate::write_hold::active(), pool_ceiling);
+        let connect = crate::connector::ConnectPolicy::new(crate::write_hold::active(), ports);
         let preagg = RunnerPreagg {
             cache: preagg_cache,
             renewal_threshold_secs: preagg_renewal_threshold_secs,

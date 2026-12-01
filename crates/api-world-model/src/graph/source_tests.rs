@@ -119,7 +119,7 @@ async fn graph(root: &std::path::Path) -> Result<serde_json::Value, (StatusCode,
         engine_cache: new_semantic_engine_cache(),
     };
     ide_world_model_handler(
-        oxy_workspace_runtime::request::host_state::ScanInputs(
+        oxy::adapters::workspace::extract::ScanInputs(
             manager,
             oxy_compile_runtime::reconcile::enqueue::compile_host(),
         ),

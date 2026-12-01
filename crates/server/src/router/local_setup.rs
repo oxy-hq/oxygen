@@ -163,6 +163,8 @@ mod tests {
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             monitoring: crate::runtime_host::monitoring(),
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
             compile_dispatcher: std::sync::Arc::new(
                 crate::compile_dispatcher::OxyCompileDispatcherFactory,
             ),

@@ -15,6 +15,8 @@ use agentic_core::hub_task::spawn_blocking_with_hub;
 
 pub mod config;
 pub mod connector;
+/// The local-directory DuckDB pool port (depth G5b).
+pub mod local_duckdb;
 /// [`project::ProjectConnectors`], the connector piece of the facade's
 /// `ProjectContext` (depth E6).
 pub mod project;
@@ -101,6 +103,7 @@ pub use connector::{
     read_only_unsupported, split_sql_statements, strip_leading_noise, with_trailing_comment,
 };
 
+pub use local_duckdb::LocalDuckDb;
 pub use project::ProjectConnectors;
 pub use provider::ConnectorProvider;
 pub use string_literal::StringLiteral;

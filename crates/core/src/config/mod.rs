@@ -86,21 +86,5 @@ pub fn parse_config(config_path: &PathBuf, project_path: PathBuf) -> Result<Conf
     }
 }
 
-pub fn resolve_local_workspace_path() -> Result<PathBuf, OxyError> {
-    let mut current_dir = std::env::current_dir().expect("Could not get current directory");
-
-    for _ in 0..10 {
-        let config_path = current_dir.join("config.yml");
-        if config_path.exists() {
-            return Ok(current_dir);
-        }
-
-        if !current_dir.pop() {
-            break;
-        }
-    }
-
-    Err(OxyError::RuntimeError(
-        "Could not find config.yml".to_string(),
-    ))
-}
+/// Moved to `oxy_config::local_workspace` in depth G5b; re-exported here.
+pub use oxy_config::local_workspace::resolve_local_workspace_path;

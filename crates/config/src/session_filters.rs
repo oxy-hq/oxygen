@@ -1,4 +1,9 @@
-use crate::config::schema_type_converter;
+//! Session filters: the validated filter values a request carries, and the
+//! JSON-schema processor that checks them. Moved from
+//! `oxy::adapters::session_filters` in depth G5b (pure, over the config's
+//! schema converter); `oxy` re-exports it at the old path.
+
+use crate::schema_type_converter;
 use oxy_shared::errors::OxyError;
 use schemars::schema::SchemaObject;
 use serde::{Deserialize, Serialize};

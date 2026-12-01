@@ -27,7 +27,7 @@ use crate::validate::{
 pub use automation::{AutomationWithRawVariables, WorkflowWithRawVariables};
 pub use duckdb::{
     CatalogConfig, DuckDBOptions, DuckDbS3Mirror, DuckDbS3Table, DuckLakeAttach, DuckLakeConfig,
-    S3StorageSecret, StorageConfig, redact_secret_values,
+    S3StorageSecret, StorageConfig, build_s3_mirror_sql, redact_secret_values,
 };
 use oxy_shared::errors::OxyError;
 use oxy_shared::secret_resolver::SecretResolver as Secrets;

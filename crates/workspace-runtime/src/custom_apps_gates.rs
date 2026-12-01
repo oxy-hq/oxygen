@@ -56,15 +56,16 @@ use std::borrow::Cow;
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use oxy::adapters::secrets::SecretsManager;
-use oxy::adapters::workspace::{builder::WorkspaceBuilder, effective_workspace_path};
+use oxy::adapters::workspace::builder::WorkspaceBuilder;
+use oxy_git::workspace_path::effective_workspace_path;
+use oxy_platform::secrets::store::SecretsManager;
 use serde::Deserialize;
 use tracing::error;
 use uuid::Uuid;
 
 use crate::project_ctx::OxyProjectContext;
 use crate::runtime_host::RuntimeHost;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 
 /// What the custom-app gate admitted a request as, as plain fields. Built in
 /// one place, `oxy_custom_apps::gate::CustomAppContext::gated`, by the surface
@@ -325,7 +326,11 @@ async fn build_project_context_inner(
     };
     let effective_path = context_root(workspace, project_id, branch_opt).await?;
     let init = WorkspaceBuilder::new(project_id)
-        .with_working_copy(&effective_path, revision_id, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            &effective_path,
+            revision_id,
+            oxy_config::workspace_origin::OnMissing::Empty,
+        )
         .await;
     let mut builder = match init {
         Ok(b) => b,
@@ -410,7 +415,7 @@ async fn context_root(
     // do. Only registered cloud workspaces carry a DB path, so going straight
     // to the row 500s every bundle endpoint on a local-mode workspace.
     let resolved = if project_id.is_nil() {
-        oxy::config::resolve_local_workspace_path().map_err(|e| e.to_string())
+        oxy_config::local_workspace::resolve_local_workspace_path().map_err(|e| e.to_string())
     } else if !oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         workspace
             .path

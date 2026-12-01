@@ -55,11 +55,15 @@ fn the_section_is_the_one_oxy_app_merged() {
 #[tokio::test]
 async fn every_audit_route_is_mounted() {
     let router = audit::router().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -99,11 +103,15 @@ async fn every_audit_route_is_mounted() {
 #[tokio::test]
 async fn every_app_admins_route_is_mounted() {
     let router = app_admins::router().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
     ));
     let id = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -137,11 +145,15 @@ async fn every_app_admins_route_is_mounted() {
 #[tokio::test]
 async fn every_feature_flag_console_route_is_mounted() {
     let router = feature_flags::router().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, want) in [
@@ -184,13 +196,16 @@ async fn every_feature_flag_console_route_is_mounted() {
 /// one, without running a handler.
 #[tokio::test]
 async fn the_routing_manifest_is_mounted_in_its_own_section() {
-    let state = oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
-    );
+    let state =
+        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        });
     let trace = |uri: &'static str| {
         Request::builder()
             .method(Method::TRACE)
@@ -254,11 +269,15 @@ fn the_org_flag_read_is_declared_fleet_ok() {
 #[tokio::test]
 async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
     let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
     ));
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, mounted) in [
@@ -295,11 +314,15 @@ async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
 #[tokio::test]
 async fn every_assume_route_is_mounted() {
     let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
     ));
     for (uri, want) in [
         ("/assume", StatusCode::METHOD_NOT_ALLOWED),
@@ -331,13 +354,16 @@ async fn every_assume_route_is_mounted() {
 /// exit behind the staff door and the refusal while acting.
 #[tokio::test]
 async fn assume_role_is_never_behind_the_staff_door() {
-    let state = oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
-    );
+    let state =
+        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        });
     let trees = admin_sections()
         .into_iter()
         .map(|s| s.routes)
@@ -368,11 +394,15 @@ async fn assume_role_is_never_behind_the_staff_door() {
 #[tokio::test]
 async fn every_internal_jobs_route_is_mounted() {
     let router = internal_jobs::router().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
+        oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
     ));
     let task = "task-0";
     for (uri, want) in [

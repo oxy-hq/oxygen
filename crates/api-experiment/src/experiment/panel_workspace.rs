@@ -16,10 +16,10 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use super::panel::{PanelContext, PanelRefusal, check_revision};
+use oxy::adapters::workspace::background::build_workspace_manager;
 use oxy_app_core::workspace_cache::{SemanticEngineCache, new_semantic_engine_cache};
 use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
 use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
-use oxy_workspace_runtime::preagg_workspace::build_workspace_manager;
 use oxy_workspace_runtime::request::workspace_context::SemanticEngineCacheCtx;
 use oxy_workspace_runtime::scan_source::resolve_compiled_scan_source;
 
@@ -33,6 +33,8 @@ pub(super) struct Opened {
     engine: Arc<SemanticEngine>,
     databases: Vec<DatabaseConfig>,
     manager: WorkspaceManager<ReadOnly>,
+    /// What the executor's connects draw on: the host's (depth G5b).
+    connect: oxy_workspace_runtime::connector::ConnectPorts,
 }
 
 impl Opened {
@@ -56,9 +58,7 @@ impl Opened {
             oxy_workspace_runtime::connector::ConnectPolicy::new(
                 // A worker holds no request-scoped preview write hold; this job only reads.
                 false,
-                oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
+                self.connect,
             ),
         );
         (self.layer, executor)
@@ -113,5 +113,6 @@ pub(super) async fn open(
         engine,
         databases,
         manager: manager.into_read_only(),
+        connect: host.connect_ports(),
     })
 }

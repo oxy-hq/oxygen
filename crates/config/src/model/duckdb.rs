@@ -339,6 +339,76 @@ pub struct DuckDbS3Table {
     pub format: String,
 }
 
+/// Build the connection-setup SQL for an S3-mirrored DuckDB: load `httpfs`,
+/// create the S3 secret (pod credential chain — no stored keys), then register
+/// each mirrored data file as a view (`Local` mode) or attach the mirrored
+/// database read-only (`File` mode). The views read Parquet/CSV lazily from S3,
+/// so DuckDB still pushes projections/filters down rather than downloading
+/// whole objects.
+///
+/// Pure, so it lives beside [`DuckDbS3Mirror`] (moved from
+/// `oxy::connector::duckdb` in depth G5b); `oxy` re-exports it there.
+pub fn build_s3_mirror_sql(mirror: &DuckDbS3Mirror) -> Vec<String> {
+    // `httpfs` + the secret come from `oxy_shared::duckdb_s3`, shared with the
+    // pre-aggregation read path. The endpoint handling in particular (DuckDB
+    // prepends the scheme itself, so a stored `http://host:9000` must be
+    // stripped to `host:9000` or every read fails with "Could not resolve
+    // hostname") is the kind of thing that must exist once.
+    let mut stmts = oxy_shared::duckdb_s3::s3_setup_sql(
+        "duckdb_mirror_s3",
+        mirror.region.as_deref(),
+        mirror.endpoint_url.as_deref(),
+        // No fallback on this path: a tripped bound is a failed query, not a
+        // slower one. See `S3ReadBounds`.
+        oxy_shared::duckdb_s3::S3ReadBounds::NO_FALLBACK,
+    );
+
+    if let Some(key) = &mirror.attach_key {
+        stmts.push(format!(
+            "ATTACH 's3://{}/{}' AS mirror (READ_ONLY)",
+            escape_sql_string(&mirror.bucket),
+            escape_sql_string(key)
+        ));
+        stmts.push("USE mirror".to_string());
+    }
+    for table in &mirror.tables {
+        let reader = if table.format.eq_ignore_ascii_case("csv") {
+            "read_csv_auto"
+        } else {
+            "read_parquet"
+        };
+        let source = format!(
+            "{}('s3://{}/{}')",
+            reader,
+            escape_sql_string(&mirror.bucket),
+            escape_sql_string(&table.key)
+        );
+        // 1) Slug-named view (`oxymart`) — matches the local connector's pooled
+        //    table registration; used by direct references / list_tables.
+        stmts.push(format!(
+            "CREATE OR REPLACE VIEW {} AS SELECT * FROM {source}",
+            quote_sql_identifier(&table.table),
+        ));
+        // 2) Filename-qualified view. The semantic model references the table by
+        //    its source filename (`table: "oxymart.csv"`); in local mode that
+        //    resolves through DuckDB's `file_search_path` replacement scan, which
+        //    the stateless fleet has no equivalent for. DuckDB parses
+        //    `FROM oxymart.csv` as schema.table, so register a matching
+        //    `"<stem>"."<ext>"` view (stem = slug, ext = format), or `FROM
+        //    oxymart.csv` finds nothing and fails "No files found".
+        stmts.push(format!(
+            "CREATE SCHEMA IF NOT EXISTS {}",
+            quote_sql_identifier(&table.table)
+        ));
+        stmts.push(format!(
+            "CREATE OR REPLACE VIEW {}.{} AS SELECT * FROM {source}",
+            quote_sql_identifier(&table.table),
+            quote_sql_identifier(&table.format),
+        ));
+    }
+    stmts
+}
+
 fn default_use_ssl() -> bool {
     false
 }
@@ -365,6 +435,11 @@ fn default_url_style() -> String {
 
 fn escape_sql_string(s: &str) -> String {
     s.replace('\'', "''")
+}
+
+/// Wrap `name` in double quotes, escaping any embedded double quotes per SQL rules.
+fn quote_sql_identifier(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
 }
 
 #[cfg(test)]

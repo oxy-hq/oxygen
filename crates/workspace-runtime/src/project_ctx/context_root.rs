@@ -123,7 +123,11 @@ impl OxyProjectContext {
         }
     }
 
-    fn log_compiled_context_failed(&self, stateless: bool, e: &oxy::config::ArtifactError) {
+    fn log_compiled_context_failed(
+        &self,
+        stateless: bool,
+        e: &oxy_config::artifacts::ArtifactError,
+    ) {
         let workspace_id = self.workspace_manager.workspace_id;
         if stateless {
             tracing::error!(

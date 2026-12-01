@@ -9403,6 +9403,7 @@ dependencies = [
 name = "oxy-api-admin"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
@@ -9445,6 +9446,7 @@ name = "oxy-api-airway"
 version = "0.5.162"
 dependencies = [
  "agentic-airway",
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-ports",
  "agentic-runtime",
@@ -9487,6 +9489,7 @@ dependencies = [
 name = "oxy-api-automations"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-ports",
  "agentic-runtime",
@@ -9527,6 +9530,7 @@ dependencies = [
 name = "oxy-api-billing"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
@@ -9676,12 +9680,14 @@ dependencies = [
 name = "oxy-api-data-plane"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-runtime",
  "airhouse",
  "async-trait",
  "axum",
  "chrono",
  "entity",
+ "oxy",
  "oxy-airlayer-compat",
  "oxy-app-core",
  "oxy-auth",
@@ -9689,6 +9695,7 @@ dependencies = [
  "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
+ "oxy-shared",
  "oxy-workspace-runtime",
  "sea-orm",
  "serde",
@@ -9841,6 +9848,7 @@ dependencies = [
 name = "oxy-api-frontline"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -9885,6 +9893,7 @@ dependencies = [
 name = "oxy-api-github"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -9929,6 +9938,7 @@ dependencies = [
 name = "oxy-api-identity"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -9982,6 +9992,7 @@ name = "oxy-api-metric-monitoring"
 version = "0.5.162"
 dependencies = [
  "agentic-analytics",
+ "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
@@ -10080,6 +10091,7 @@ dependencies = [
 name = "oxy-api-observability"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -10251,6 +10263,7 @@ name = "oxy-api-slack"
 version = "0.5.162"
 dependencies = [
  "agentic-analytics",
+ "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
  "agentic-ports",
@@ -10294,6 +10307,7 @@ dependencies = [
 name = "oxy-api-tenancy"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -10404,6 +10418,7 @@ dependencies = [
 name = "oxy-api-workspace-config"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -10452,6 +10467,7 @@ name = "oxy-api-workspace-health"
 version = "0.5.162"
 dependencies = [
  "agentic-analytics",
+ "agentic-connector",
  "agentic-core",
  "agentic-pipeline",
  "agentic-ports",
@@ -10494,6 +10510,7 @@ dependencies = [
 name = "oxy-api-workspaces"
 version = "0.5.162"
 dependencies = [
+ "agentic-connector",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -10613,6 +10630,7 @@ dependencies = [
  "jsonwebtoken 11.1.0",
  "lettre",
  "once_cell",
+ "oxy",
  "oxy-airlayer-compat",
  "oxy-auth",
  "oxy-authz",
@@ -11279,6 +11297,7 @@ name = "oxy-server"
 version = "0.5.162"
 dependencies = [
  "agentic-analytics",
+ "agentic-connector",
  "agentic-core",
  "agentic-http",
  "agentic-pipeline",

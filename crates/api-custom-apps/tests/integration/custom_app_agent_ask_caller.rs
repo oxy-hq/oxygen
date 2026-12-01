@@ -80,6 +80,37 @@ async fn seed_staging_revision(db: &DatabaseConnection, workspace: Uuid) -> Uuid
     id
 }
 
+/// The state these cases build a context against: the real enforcer and
+/// workspace ports, no compiles, no monitoring.
+fn bare_state() -> oxy_app_core::AppState {
+    oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+        authz: oxy_server_authz::enforcer(),
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
+    })
+}
+
+/// The host a recovered run's context is rebuilt with.
+fn host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
+            pool_ceiling: oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
+    )
+}
+
 /// A staging request's ask reads the revision its app's draft build pins. The
 /// record carries that pin, and the rebuilt context reads it too — where the
 /// same caller unpinned, and the tick, read whatever is promoted.
@@ -90,24 +121,12 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
 
     let live = gate(f.workspace_id)
         .await
-        .build_project_context(&oxy_app_core::app_state::bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-        ))
+        .build_project_context(&bare_state())
         .await
         .unwrap_or_else(|_| panic!("the live context builds"));
     let staging_gate = gate(f.workspace_id).await.with_staging_pin(Some(pin));
     let handler_context = staging_gate
-        .build_project_context(&oxy_app_core::app_state::bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-        ))
+        .build_project_context(&bare_state())
         .await
         .unwrap_or_else(|_| panic!("the pinned context builds"));
     assert_eq!(handler_context.compiled_revision(), Some(pin));
@@ -126,23 +145,11 @@ async fn a_recovered_ask_reads_the_staging_pin_its_request_had() {
     )
     .await;
 
-    let driven = CallerRunResolver::new(
-        f.t.db.clone(),
-        Arc::new(IdentityResolver),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-        ),
-    )
-    .caller_platform(&root)
-    .await
-    .expect("the recorded caller's context builds")
-    .expect("recorded");
+    let driven = CallerRunResolver::new(f.t.db.clone(), Arc::new(IdentityResolver), &host())
+        .caller_platform(&root)
+        .await
+        .expect("the recorded caller's context builds")
+        .expect("recorded");
     assert_eq!(
         driven.compiled_revision(),
         handler_context.compiled_revision()
@@ -188,15 +195,7 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
     let resolved = CallerRunResolver::new(
         f.t.db.clone(),
         Arc::new(Substitute(preview.clone())),
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-        ),
+        &host(),
     )
     .platform_for(&root, tick)
     .await

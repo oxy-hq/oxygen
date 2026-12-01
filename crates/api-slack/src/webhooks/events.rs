@@ -62,13 +62,17 @@ pub async fn handle_events_route(
             renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
         },
         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            app_state.compile_host.clone(),
-            app_state.compile_dispatcher.clone(),
-            app_state.monitoring.clone(),
-            app_state.compiled_revisions.clone(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
+            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                compile: app_state.compile_host.clone(),
+                dispatcher: app_state.compile_dispatcher.clone(),
+                monitoring: app_state.monitoring.clone(),
+                revisions: app_state.compiled_revisions.clone(),
+                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
+                workspace_opener: app_state.workspace_opener.clone(),
+                local_duckdb: app_state.local_duckdb,
+            },
         ),
         analytics,
     };

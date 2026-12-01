@@ -61,7 +61,10 @@ pub struct DatabaseSchemaPath {
 }
 
 pub async fn get_database_schema(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+        WorkspaceManagerReadOnly(workspace_manager),
+        local_duckdb,
+    ): oxy_workspace_runtime::request::host_state::WithLocalDuckDb<WorkspaceManagerReadOnly>,
     Path(DatabaseSchemaPath {
         workspace_id: _,
         database_name,
@@ -84,9 +87,12 @@ pub async fn get_database_schema(
         &database_name,
         Some(user.id),
         Some(role),
-        oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
+        oxy_workspace_runtime::connector::ConnectPorts {
+            ceiling: oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            local_duckdb,
+        },
     )
     .await
     .map_err(|e| {

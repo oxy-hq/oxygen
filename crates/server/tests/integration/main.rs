@@ -81,6 +81,10 @@ mod queued_chat_recovery;
 mod compile_dispatcher {
     pub(crate) use oxy_server::compile_dispatcher::*;
 }
+/// `oxy-server`'s workspace ports (depth G5b), under the name the fixtures use.
+mod workspace_ports {
+    pub(crate) use oxy_server::workspace_ports::*;
+}
 #[cfg(feature = "dev-tools")]
 #[path = "../../../api-custom-apps/tests/integration/custom_app_functions_fixture.rs"]
 #[allow(dead_code)]

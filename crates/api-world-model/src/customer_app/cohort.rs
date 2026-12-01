@@ -322,7 +322,7 @@ pub async fn post_cohort(
             // A read surface, same as `/semantic-query` and `ctx.semantic`.
             freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
         },
-        crate::runtime_pool::connect_now(),
+        crate::runtime_pool::connect_now(app_state.local_duckdb),
     );
 
     // Wrap rather than pre-filter: `resolve_cohort` builds its own

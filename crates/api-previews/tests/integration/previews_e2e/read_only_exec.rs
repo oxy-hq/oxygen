@@ -88,9 +88,12 @@ async fn sql_execute(
         user.id,
         role,
         &payload,
-        oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
+        oxy_workspace_runtime::connector::ConnectPorts {
+            ceiling: oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        },
     )
     .await
 }

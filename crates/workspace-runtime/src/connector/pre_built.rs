@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
 use entity::workspace_members::WorkspaceRole;
-use oxy::config::model::DatabaseType;
+use oxy_config::model::DatabaseType;
 use oxy_config::workspace_source::WorkspaceSource;
 
 use super::{CredentialUse, build_airhouse_connector};

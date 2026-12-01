@@ -61,6 +61,11 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# The tests `#[path]`-include oxy-server's real workspace ports
+# (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
+# `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
+# from elsewhere in the graph.
+agentic-connector = { workspace = true, features = ["duckdb"] }
 # The sample executor's driver port over the pipeline (`PipelineDrivers`), as
 # `oxy-server` builds it. Dev-only since depth agentic-4 B4.
 agentic-pipeline = { workspace = true }

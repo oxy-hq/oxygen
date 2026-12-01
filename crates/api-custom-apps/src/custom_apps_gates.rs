@@ -86,15 +86,17 @@ impl CustomAppContextExt for CustomAppContext {
 /// The workspace runtime's host ports, from `AppState::compile_host` (depth
 /// E3): the one place this crate's surfaces build them.
 pub fn runtime_host(state: &AppState) -> RuntimeHost {
-    RuntimeHost::new(
-        state.compile_host.clone(),
-        state.compile_dispatcher.clone(),
-        state.monitoring.clone(),
-        state.compiled_revisions.clone(),
-        oxy_app_core::config::BootConfig::current()
+    RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+        compile: state.compile_host.clone(),
+        dispatcher: state.compile_dispatcher.clone(),
+        monitoring: state.monitoring.clone(),
+        revisions: state.compiled_revisions.clone(),
+        pool_ceiling: oxy_app_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
-    )
+        workspace_opener: state.workspace_opener.clone(),
+        local_duckdb: state.local_duckdb,
+    })
 }
 
 /// Run the customer-app gate chain, then the workspace runtime's semantic

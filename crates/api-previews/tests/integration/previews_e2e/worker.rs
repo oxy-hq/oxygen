@@ -43,13 +43,19 @@ async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<dyn PlatformContext> {
         OxyProjectContext::new(
             manager,
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-                crate::no_monitoring::adapters(),
-                oxy_app_core::app_state::compiled_revisions(),
-                oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: std::sync::Arc::new(
+                        crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                    ),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_app_core::app_state::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                },
             ),
         )
         .with_db(Arc::new(fx.db.clone())),
@@ -65,13 +71,19 @@ pub(super) async fn start(fx: &Fx) -> Worker {
         &db,
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
+            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                dispatcher: std::sync::Arc::new(
+                    crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                ),
+                monitoring: crate::no_monitoring::adapters(),
+                revisions: oxy_app_core::app_state::compiled_revisions(),
+                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+            },
         ),
     );
     let mut registry = CustomTaskRegistry::new();

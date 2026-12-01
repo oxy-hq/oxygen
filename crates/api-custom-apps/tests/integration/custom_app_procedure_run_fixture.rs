@@ -169,6 +169,8 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
         compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
     };
     Router::new()
         .route(START_ROUTE, post(start_automation_run))
@@ -257,13 +259,17 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
         Arc::new(OxyProjectContext::new(
             manager,
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                crate::no_compiles::factory(),
-                crate::no_monitoring::adapters(),
-                oxy_app_core::app_state::compiled_revisions(),
-                oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: crate::no_compiles::factory(),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_app_core::app_state::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                },
             ),
         )),
         root,
@@ -277,13 +283,17 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
         Arc::new(ProcedureRunExecutor {
             db: db.clone(),
             host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                crate::no_compiles::factory(),
-                crate::no_monitoring::adapters(),
-                oxy_app_core::app_state::compiled_revisions(),
-                oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
+                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    dispatcher: crate::no_compiles::factory(),
+                    monitoring: crate::no_monitoring::adapters(),
+                    revisions: oxy_app_core::app_state::compiled_revisions(),
+                    pool_ceiling: oxy_app_core::config::BootConfig::current()
+                        .airhouse_pool
+                        .ceiling(),
+                    workspace_opener: crate::workspace_ports::workspace_opener(),
+                    local_duckdb: crate::workspace_ports::local_duckdb(),
+                },
             ),
             // Production's port over `db`, as `oxy-server` builds it over its
             // `AgenticState` (depth agentic-4 B4).

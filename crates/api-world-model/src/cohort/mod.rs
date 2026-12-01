@@ -67,12 +67,13 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
 use crate::runtime_pool::connect_now;
+use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
 use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
 use oxy_workspace_runtime::preagg_context::RollupFreshness;
-use oxy_workspace_runtime::request::host_state::ScanInputs;
+use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 use oxy_workspace_runtime::runtime_host::CompileHost;
 use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 
@@ -82,7 +83,9 @@ use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 /// Population-wide by construction; see the module docs for why this surface
 /// does not reach-scope the way its customer-app twin does.
 pub async fn post_cohort(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -104,6 +107,7 @@ pub async fn post_cohort(
         user_id: user.id,
         role,
         preagg,
+        local_duckdb,
     };
     run_cohort(prepared, req, statistic, caller).await.map(Json)
 }
@@ -122,6 +126,8 @@ struct Caller {
     user_id: Uuid,
     role: WorkspaceRole,
     preagg: RunnerPreagg,
+    /// The local DuckDB pool its connects draw on (depth G5b).
+    local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
 }
 
 /// Load the layer, resolve the cohort, install its guard measure and build the
@@ -183,7 +189,7 @@ async fn run_cohort(
 ) -> Result<CohortResponse, CohortError> {
     let handle = tokio::runtime::Handle::current();
     // Read on the request's task: the blocking thread below is off it.
-    let connect = connect_now();
+    let connect = connect_now(caller.local_duckdb);
 
     let run = tokio::task::spawn_blocking(move || {
         // Unlike the customer-app twin this executor is unwrapped: there is no

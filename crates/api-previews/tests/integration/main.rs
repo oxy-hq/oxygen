@@ -42,13 +42,19 @@ pub(crate) fn harness_run_resolver(
         db,
         crate::compile_from_git_support::UnconfiguredPreviewAirhouse::shared(),
         &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-            oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
+            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                dispatcher: std::sync::Arc::new(
+                    crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                ),
+                monitoring: crate::no_monitoring::adapters(),
+                revisions: oxy_app_core::app_state::compiled_revisions(),
+                pool_ceiling: oxy_app_core::config::BootConfig::current()
+                    .airhouse_pool
+                    .ceiling(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+            },
         ),
     )
 }
@@ -75,6 +81,10 @@ mod compile_dispatcher;
 
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../server/src/workspace_ports.rs"]
+// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
+#[allow(dead_code)]
+mod workspace_ports;
 
 /// `oxy-server`'s `IdeForwarder`, the other port the workspace middleware is
 /// mounted with (depth E10: its fail-safe relay to the ide node).

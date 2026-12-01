@@ -29,7 +29,8 @@
 //!   endpoint and credential mint).
 //! - [`sql_exec`]: the Dev Portal's SQL execute over that connector.
 //! - [`sql_http`]: its HTTP answer (`SqlErrorResponse`, `execute_sql_response`).
-//! - [`preagg_workspace`]: the workspace manager the preagg cycle builds.
+//! - [`preagg_workspace`]: the workspace manager the preagg cycle builds (now
+//!   `oxy`'s; only its DB test is left here).
 //!
 //! Then, on 2026-11-22 (W2), the metric tree's runtime and the semantic scan
 //! resolution (`oxy-app` re-exports each at its old path:
@@ -169,3 +170,8 @@ mod no_compiles;
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[cfg(test)]
+#[path = "../../server/src/workspace_ports.rs"]
+// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
+#[allow(dead_code)]
+mod workspace_ports;

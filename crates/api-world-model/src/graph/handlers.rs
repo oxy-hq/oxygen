@@ -13,13 +13,12 @@ use agentic_semantic::config::{
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use super::WorkspaceWarehouse;
-use crate::runtime_pool::{build_connector, run_with_connector};
-use oxy::utils::create_sse_stream;
-use oxy_app_core::AppState;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
-use oxy_workspace_runtime::request::workspace_context::{
-    ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspacePath,
+use crate::runtime_pool::{
+    ScanAndPool, ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WithLocalDuckDb,
+    WorkspacePath, build_connector, run_with_connector,
 };
+use oxy::utils::create_sse_stream;
+use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::scan_source::ErrorResponse;
 
 use super::source::*;
@@ -62,12 +61,11 @@ pub async fn get_world_model(
 
 /// `GET /{workspace_id}/semantic/world-model/instances`
 pub async fn get_world_model_instances(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
-    axum::extract::State(_app_state): axum::extract::State<AppState>,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
     axum::extract::Query(q): axum::extract::Query<WmInstancesQuery>,
 ) -> Result<extract::Json<WmInstancesResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
@@ -86,11 +84,7 @@ pub async fn get_world_model_instances(
         &workspace_manager,
         &source,
     ));
-    let warehouse = WorkspaceWarehouse {
-        workspace_manager: workspace_manager.clone(),
-        user_id: user.id,
-        role,
-    };
+    let warehouse = WorkspaceWarehouse::new(workspace_manager.clone(), user.id, role, pool);
     // The IDE's list is the warehouse's view of the world: no reach, no places.
     instances_core(
         &workspace_manager,
@@ -113,12 +107,11 @@ pub async fn get_world_model_instances(
 /// only previews as a handful of sample chips. Backs the "+N more" sample
 /// browser popover.
 pub async fn get_world_model_filter_instances(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
-    axum::extract::State(_app_state): axum::extract::State<AppState>,
     axum::extract::Query(q): axum::extract::Query<WmFilterInstancesQuery>,
 ) -> Result<extract::Json<WmInstancesResponse>, (StatusCode, extract::Json<ErrorResponse>)> {
     let err = |code: StatusCode, message: String| (code, extract::Json(ErrorResponse { message }));
@@ -152,6 +145,7 @@ pub async fn get_world_model_filter_instances(
             workspace_manager: workspace_manager.clone(),
             user_id: user.id,
             role: role.clone(),
+            local_duckdb: pool,
         }),
         scan: source.scan(),
         databases,
@@ -220,6 +214,7 @@ pub async fn get_world_model_filter_instances(
         workspace_manager: workspace_manager.clone(),
         user_id: user.id,
         role,
+        local_duckdb: pool,
     };
     let rows = warehouse
         .query(&database_name, sql)
@@ -258,12 +253,11 @@ pub async fn get_world_model_filter_instances(
 
 /// `POST /{workspace_id}/semantic/world-model/filter-counts`
 pub async fn post_world_model_filter_counts(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
-    axum::extract::State(_app_state): axum::extract::State<AppState>,
     Path(WorkspacePath { workspace_id: _ }): Path<WorkspacePath>,
     extract::Json(req): extract::Json<WmFilterCountsRequest>,
 ) -> Result<
@@ -395,7 +389,7 @@ pub async fn post_world_model_filter_counts(
                         async move {
                             let t0 = std::time::Instant::now();
                             let Ok(connector) =
-                                build_connector(&wm, user_id, role_c, &w.datasource).await
+                                build_connector(&wm, user_id, role_c, &w.datasource, pool).await
                             else {
                                 tracing::warn!(
                                     entity_name = %w.entity_name,
@@ -672,9 +666,10 @@ pub async fn post_world_model_filter_counts(
                             let wm = wm_b.clone();
                             let role_c = role_b.clone();
                             async move {
-                                let connector = build_connector(&wm, user_id, role_c, &datasource)
-                                    .await
-                                    .ok();
+                                let connector =
+                                    build_connector(&wm, user_id, role_c, &datasource, pool)
+                                        .await
+                                        .ok();
                                 let (matched, (sample, sample_keys)) = match connector.as_ref() {
                                     Some(c) => tokio::join!(
                                         async {
@@ -765,28 +760,28 @@ pub async fn post_world_model_filter_counts(
 
                 // Run one entity's compiled expansion `sql` and parse it. Empty
                 // result on any failure so the BFS just treats the node as unmatched.
-                let run_expansion = |datasource: String,
-                                     sql: Option<String>,
-                                     plan: WmExpansionPlan| {
-                    let wm = wm_b.clone();
-                    let role = role_b.clone();
-                    async move {
-                        let empty = || WmExpansionResult {
-                            matched: 0,
-                            pk_rows: vec![],
-                            fk_values: vec![],
-                            sample: vec![],
-                            sample_keys: vec![],
-                        };
-                        let Some(sql) = sql else { return empty() };
-                        let Ok(connector) = build_connector(&wm, user_id, role, &datasource).await
-                        else {
-                            return empty();
-                        };
-                        let rows = run_with_connector(&connector, &sql).await;
-                        parse_expansion_rows(&rows, &plan)
-                    }
-                };
+                let run_expansion =
+                    |datasource: String, sql: Option<String>, plan: WmExpansionPlan| {
+                        let wm = wm_b.clone();
+                        let role = role_b.clone();
+                        async move {
+                            let empty = || WmExpansionResult {
+                                matched: 0,
+                                pk_rows: vec![],
+                                fk_values: vec![],
+                                sample: vec![],
+                                sample_keys: vec![],
+                            };
+                            let Some(sql) = sql else { return empty() };
+                            let Ok(connector) =
+                                build_connector(&wm, user_id, role, &datasource, pool).await
+                            else {
+                                return empty();
+                            };
+                            let rows = run_with_connector(&connector, &sql).await;
+                            parse_expansion_rows(&rows, &plan)
+                        }
+                    };
 
                 // ── Seed pre-fetch: learn the seed's outbound FK values (and PK
                 // rows) so the first hop can expand from it. A seed with no links
@@ -1101,7 +1096,7 @@ pub async fn post_world_model_filter_counts(
                                     // Terminal node: scalar count + limited sample,
                                     // fired concurrently on one connector.
                                     let connector =
-                                        build_connector(&wm, user_id, role_c, &datasource)
+                                        build_connector(&wm, user_id, role_c, &datasource, pool)
                                             .await
                                             .ok();
                                     let (matched, (sample, sample_keys)) = match connector.as_ref()
@@ -1226,7 +1221,7 @@ pub async fn post_world_model_filter_counts(
 /// `init` (attributes) appears first, then `parent`, then individual `child` events,
 /// then `measures`, then `done`.
 pub async fn get_world_model_instance_detail(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -1286,7 +1281,7 @@ pub async fn get_world_model_instance_detail(
     };
 
     // Build the primary connector once for this datasource.
-    let connector = build_connector(&workspace_manager, user.id, role.clone(), &datasource)
+    let connector = build_connector(&workspace_manager, user.id, role.clone(), &datasource, pool)
         .await
         .map_err(|e| {
             (
@@ -2057,7 +2052,7 @@ pub async fn get_world_model_instance_detail(
 /// Streams the metric-tree subtree for `measure` at `entity`, valued at the
 /// instance `key`: `init` (structure) → per-node `value` events → `done`.
 pub async fn get_world_model_measure_breakdown(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -2099,11 +2094,7 @@ pub async fn get_world_model_measure_breakdown(
                 )
             })?,
     );
-    let warehouse = WorkspaceWarehouse {
-        workspace_manager: workspace_manager.clone(),
-        user_id: user.id,
-        role,
-    };
+    let warehouse = WorkspaceWarehouse::new(workspace_manager.clone(), user.id, role, pool);
     let rx = measure_breakdown_core(&workspace_manager, &warehouse, &layer, engine, q)
         .await
         .map_err(|(s, message)| (s, extract::Json(ErrorResponse { message })))?;

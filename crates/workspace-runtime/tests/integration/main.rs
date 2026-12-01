@@ -132,6 +132,10 @@ mod compile_dispatcher;
 
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../server/src/workspace_ports.rs"]
+// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
+#[allow(dead_code)]
+mod workspace_ports;
 
 /// The run resolver the `compile_from_git_support` harness drives with. The
 /// production preview resolver is `oxy-api-previews`' since depth E6 (5/5),

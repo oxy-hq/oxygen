@@ -124,9 +124,7 @@ pub async fn post_projection(
         // freshness memo.
         preagg_cache: None,
         preagg_renewal_threshold_secs: 120,
-        pool_ceiling: oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
+        ports: boundary.proj_ctx.runtime_host().connect_ports(),
     };
     let run = ProjectionRun {
         tree: oxy_semantic::build_metric_tree(&layer),

@@ -13,7 +13,7 @@ use agentic_runtime::workspace_host::{
 };
 use agentic_semantic::SemanticWorkspace;
 use async_trait::async_trait;
-use oxy::config::model::DatabaseType;
+use oxy_config::model::DatabaseType;
 
 use super::airhouse_writes::{PreviewAirhouse, Step};
 use super::{PreviewPlatformContext, airhouse, names};

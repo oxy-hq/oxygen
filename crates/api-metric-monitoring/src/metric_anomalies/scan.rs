@@ -18,6 +18,7 @@ use crate::runtime_pool::metric_tree_runner;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 
 #[derive(Debug, Serialize)]
 pub struct ScanResponse {
@@ -91,7 +92,9 @@ pub struct ScanQuery {
 /// task continues to completion in the background — the anomalies list will
 /// reflect the new results on the next fetch.
 pub async fn run_scan(
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    WithLocalDuckDb(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
+        WorkspaceManagerReadOnly,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
@@ -162,7 +165,7 @@ pub async fn run_scan(
     // transition pages Slack. `.monitor.yml`'s `freshness` guards *warehouse*
     // lag and knows nothing about a rollup whose `preagg_cycle` is behind.
     let runner = Arc::new(
-        metric_tree_runner(workspace_manager.clone(), user.id, role)
+        metric_tree_runner(workspace_manager.clone(), user.id, role, local_duckdb)
             .with_preagg(
                 preagg_ctx.cache.clone(),
                 preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),

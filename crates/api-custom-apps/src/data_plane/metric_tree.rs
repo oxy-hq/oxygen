@@ -96,9 +96,7 @@ fn runner_for(boundary: &SemanticBoundary, app_state: &AppState) -> OxyMetricTre
         workspace_manager.into_read_only(),
         boundary.user_id,
         WorkspaceRole::Viewer,
-        oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
+        boundary.proj_ctx.runtime_host().connect_ports(),
     )
     .with_scan(boundary.scan.clone())
     .with_preagg(preagg_ctx.cache, renewal_threshold_secs)
@@ -477,7 +475,10 @@ async fn run_baseline_query(
     let user_id = boundary.user_id;
     let handle = tokio::runtime::Handle::current();
     // Read here: the executor builds its connectors on a blocking thread.
-    let holds_writes = oxy_workspace_runtime::write_hold::active();
+    let connect = oxy_workspace_runtime::connector::ConnectPolicy::new(
+        oxy_workspace_runtime::write_hold::active(),
+        boundary.proj_ctx.runtime_host().connect_ports(),
+    );
     // This surface pins the layer to the compile-boundary tempdir and carries
     // no pre-aggregation cache of its own, so the short-circuit is off and the
     // other two fields are inert; `freshness` is stated anyway so a later
@@ -512,12 +513,7 @@ async fn run_baseline_query(
                     WorkspaceRole::Viewer,
                     handle,
                     preagg,
-                    oxy_workspace_runtime::connector::ConnectPolicy::new(
-                        holds_writes,
-                        oxy_app_core::config::BootConfig::current()
-                            .airhouse_pool
-                            .ceiling(),
-                    ),
+                    connect,
                 );
                 mt::baseline_reads(
                     &tree,

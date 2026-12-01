@@ -21,6 +21,26 @@ pub struct WorkspaceWarehouse<S: DiskSlot> {
     pub workspace_manager: WorkspaceManager<S>,
     pub user_id: Uuid,
     pub role: WorkspaceRole,
+    /// The local DuckDB pool its connects draw on (depth G5b).
+    pub local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
+}
+
+impl<S: DiskSlot> WorkspaceWarehouse<S> {
+    /// The warehouse `user_id` reaches as `role`, connecting through
+    /// `local_duckdb` for a local DuckDB database.
+    pub fn new(
+        workspace_manager: WorkspaceManager<S>,
+        user_id: Uuid,
+        role: WorkspaceRole,
+        local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
+    ) -> Self {
+        Self {
+            workspace_manager,
+            user_id,
+            role,
+            local_duckdb,
+        }
+    }
 }
 
 #[async_trait]
@@ -44,6 +64,7 @@ where
             self.user_id,
             self.role.clone(),
             &payload,
+            self.local_duckdb,
         )
         .await
         {
@@ -60,6 +81,7 @@ where
             self.user_id,
             self.role.clone(),
             database,
+            self.local_duckdb,
         )
         .await
         .map(|connector| Arc::new(Connection(connector)) as Arc<dyn GraphConnection>)

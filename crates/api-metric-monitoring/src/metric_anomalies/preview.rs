@@ -22,10 +22,11 @@ use std::time::Duration;
 
 use super::error::AnomalyError;
 use crate::runtime_pool::metric_tree_runner;
+use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
-use oxy_workspace_runtime::request::host_state::ScanInputs;
+use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 
 /// Inside the 60-second request timeout, so a slow warehouse gets this
 /// handler's sentence rather than a bare gateway error.
@@ -34,7 +35,9 @@ const PREVIEW_TIMEOUT: Duration = Duration::from_secs(50);
 /// `POST /workspaces/{workspace_id}/semantic/anomalies/preview` — scan the one
 /// monitor the body names and return what it found.
 pub async fn preview_monitor(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
@@ -62,7 +65,7 @@ pub async fn preview_monitor(
     // The same rollup rule the scan runs under, so the two cannot disagree: a
     // rollup whose newest buckets are missing would read as a drop.
     let runner = Arc::new(
-        metric_tree_runner(workspace_manager, user.id, role)
+        metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
             .with_scan(source.scan.clone())
             .with_preagg(
                 preagg_ctx.cache.clone(),

@@ -19,7 +19,7 @@
 //! self-heal and the reconcile check; wired by `oxy-server`, depth E3).
 
 use axum::{extract, http::StatusCode};
-use oxy::config::scan::ScanDir;
+use oxy_config::scan_dir::ScanDir;
 use oxy_config::workspace_source::{WorkspaceIdentity, WorkspaceSource};
 use serde::Serialize;
 use utoipa::ToSchema;

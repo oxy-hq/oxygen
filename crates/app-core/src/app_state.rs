@@ -83,13 +83,36 @@ pub struct AppState {
     /// the API crates hand it to the workspace runtime's `RuntimeHost`, which no
     /// longer names `compiled_reader` (depth E10).
     pub compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
+    /// What opens a workspace where a surface holds none yet
+    /// (`oxy_config::workspace_source::WorkspaceOpener`), which every
+    /// `RuntimeHost` an API crate builds carries (depth G5b). Required like the
+    /// compile ports; the host wires `oxy`'s `OxyWorkspaceOpener`
+    /// (`crates/server/src/workspace_ports.rs`).
+    pub workspace_opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
+    /// The process's local-directory DuckDB pool
+    /// (`agentic_connector::LocalDuckDb`, depth G5b): what a `Local` DuckDB
+    /// database connects through, both in the `RuntimeHost`s the API crates
+    /// build and in the connects they make without one. Required like the
+    /// compile ports; the host wires its adapter over `oxy`'s pool
+    /// (`crates/server/src/workspace_ports.rs`). `'static`: the pool is the
+    /// process's, and the connect policies that carry it stay `Copy`.
+    pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
 }
 
 /// The compile ports for an extractor that takes them from router state
-/// (`oxy_workspace_runtime::request::host_state::ScanInputs`).
+/// (`oxy::adapters::workspace::extract::ScanInputs`).
 impl axum::extract::FromRef<AppState> for oxy_compile::CompileHost {
     fn from_ref(state: &AppState) -> Self {
         state.compile_host.clone()
+    }
+}
+
+/// The local-directory DuckDB pool for an extractor that takes it from router
+/// state (`oxy_workspace_runtime::request::host_state::WithLocalDuckDb`, depth
+/// G5b).
+impl axum::extract::FromRef<AppState> for &'static dyn agentic_connector::LocalDuckDb {
+    fn from_ref(state: &AppState) -> Self {
+        state.local_duckdb
     }
 }
 
@@ -123,20 +146,35 @@ pub fn compiled_revisions() -> std::sync::Arc<dyn oxy_compile::CompiledRevisions
     std::sync::Arc::new(crate::compiled_reader::AppCoreRevisions)
 }
 
+/// The host ports a [`bare_app_state`] carries, by name (depth G5b). A struct
+/// because the ports outgrew the parameter limit; every field is required, so
+/// a site that leaves one out does not compile. There is no `Default`.
+pub struct BareAppStateParts {
+    pub authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
+    pub compile_host: oxy_compile::CompileHost,
+    pub compile_dispatcher:
+        std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory>,
+    pub monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
+    pub compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
+    pub workspace_opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
+    pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+}
+
 /// An `AppState` carrying nothing but its caches. The router needs a state value
 /// to finish each route's handlers with, and a test that mounts one handler
 /// needs the same — the semantic caches are `pub(crate)`, so it cannot build one
 /// itself. Down from `oxy-app`'s `server::router` (decompose R0, 2026-11-23),
 /// which re-exports it.
-pub fn bare_app_state(
-    authz: std::sync::Arc<dyn contracts_authz::AuthzEnforcer>,
-    compile_host: oxy_compile::CompileHost,
-    compile_dispatcher: std::sync::Arc<
-        dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory,
-    >,
-    monitoring: std::sync::Arc<dyn oxy_airlayer_compat::MonitoringAdapters>,
-    compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
-) -> AppState {
+pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
+    let BareAppStateParts {
+        authz,
+        compile_host,
+        compile_dispatcher,
+        monitoring,
+        compiled_revisions,
+        workspace_opener,
+        local_duckdb,
+    } = parts;
     AppState {
         enterprise: false,
         internal: false,
@@ -153,6 +191,8 @@ pub fn bare_app_state(
         compile_dispatcher,
         monitoring,
         compiled_revisions,
+        workspace_opener,
+        local_duckdb,
     }
 }
 
@@ -162,6 +202,9 @@ mod no_compiles;
 #[cfg(test)]
 #[path = "../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[cfg(test)]
+#[path = "../../server/src/workspace_ports.rs"]
+mod workspace_ports;
 
 #[cfg(test)]
 mod tests {
@@ -194,6 +237,8 @@ mod tests {
             compile_dispatcher: no_compiles::factory(),
             monitoring: no_monitoring::adapters(),
             compiled_revisions: crate::app_state::compiled_revisions(),
+            workspace_opener: workspace_ports::workspace_opener(),
+            local_duckdb: workspace_ports::local_duckdb(),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

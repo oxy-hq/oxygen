@@ -26,13 +26,13 @@ use uuid::Uuid;
 
 use agentic_semantic::compile::{CompiledQuery, resolve_and_compile_cached};
 use agentic_semantic::config::SemanticQueryConfig;
-use oxy::adapters::session_filters::SessionFilters;
-use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy::adapters::{session_filters::SessionFilters, workspace::manager::WorkspaceManager};
 use oxy::config::model::ConnectionOverrides;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::{
-    ResultFormat, SQLParams, SemanticQueryResponse, SqlExecuteError, run_via_agentic_connector,
+    ResultFormat, SQLParams, ScanAndPool, SemanticQueryResponse, SqlExecuteError, WithLocalDuckDb,
+    run_via_agentic_connector,
 };
 use crate::{ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
 use oxy::config::scan::{self, ScanDir, ScanDirParse, SemanticEntity, SemanticTarget};
@@ -545,7 +545,7 @@ pub struct SemanticQueryExecuteRequest {
 /// the wrong warehouse — `resolve_and_compile` is the source of truth
 /// for both the SQL and the database name.
 pub async fn execute_semantic_query(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     PreaggCacheCtx {
@@ -616,7 +616,7 @@ pub async fn execute_semantic_query(
                 result_format: payload.result_format,
                 untyped: false,
             };
-            run_via_agentic_connector(&workspace_manager, user.id, role, &sql_payload)
+            run_via_agentic_connector(&workspace_manager, user.id, role, &sql_payload, pool)
                 .await
                 .map(extract::Json)
                 .map_err(|e: SqlExecuteError| agentic_error_response(&sql_payload, e))
@@ -718,7 +718,7 @@ pub async fn execute_semantic_query(
                         result_format: payload.result_format,
                         untyped: false,
                     };
-                    run_via_agentic_connector(&workspace_manager, user.id, role, &sql_payload)
+                    run_via_agentic_connector(&workspace_manager, user.id, role, &sql_payload, pool)
                         .await
                         .map(extract::Json)
                         .map_err(|e: SqlExecuteError| agentic_error_response(&sql_payload, e))

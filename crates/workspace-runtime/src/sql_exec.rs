@@ -21,15 +21,15 @@ use std::sync::Arc;
 
 use agentic_connector::{ConnectorError, DatabaseConnector, is_wrappable_select};
 use entity::workspace_members::WorkspaceRole;
-use oxy::adapters::session_filters::SessionFilters;
-use oxy::config::model::ConnectionOverrides;
+use oxy_config::model::ConnectionOverrides;
+use oxy_config::session_filters::SessionFilters;
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::airhouse_pool::ceiling::PoolCeiling;
+use crate::connector::ConnectPorts;
 
 use crate::typed_stream::{
     EMPTY_RESULT_SENTINEL, typed_stream_to_json_array, typed_stream_to_parquet,
@@ -155,21 +155,21 @@ fn cap_ide_result_rows(sql: &str) -> (String, bool) {
 
 /// Execute a SQL query through `agentic-connector` and shape the response
 /// according to the requested `result_format`. Every `DatabaseType` in
-/// `oxy::config::model` has a landing spot in `OxyProjectContext`, so this
+/// `oxy_config::model` has a landing spot in `OxyProjectContext`, so this
 /// is now the single path for every Dev Portal query.
 pub async fn run_via_agentic_connector(
     workspace_manager: &dyn WorkspaceSource,
     user_id: Uuid,
     role: WorkspaceRole,
     payload: &SQLParams,
-    ceiling: PoolCeiling,
+    ports: ConnectPorts,
 ) -> Result<SemanticQueryResponse, SqlExecuteError> {
     let connector = crate::connector::build_connector_for_db(
         workspace_manager,
         &payload.database,
         Some(user_id),
         Some(role),
-        ceiling,
+        ports,
     )
     .await?;
 
@@ -278,14 +278,14 @@ pub async fn build_connector(
     user_id: Uuid,
     role: WorkspaceRole,
     database: &str,
-    ceiling: PoolCeiling,
+    ports: ConnectPorts,
 ) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
     crate::connector::build_connector_for_db(
         workspace_manager,
         database,
         Some(user_id),
         Some(role),
-        ceiling,
+        ports,
     )
     .await
 }

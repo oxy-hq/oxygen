@@ -25,13 +25,15 @@ use crate::common::test_db;
 
 /// The bare app state, carrying the real enforcer.
 fn app_state() -> oxy_app_core::app_state::AppState {
-    bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
-    )
+    bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+        authz: oxy_server_authz::enforcer(),
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
+    })
 }
 
 /// A database a `--local` run once touched carries a nil "Local" row in its

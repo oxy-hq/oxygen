@@ -195,25 +195,31 @@ async fn role_probe(EffectiveWorkspaceRole(role): EffectiveWorkspaceRole) -> Str
 /// lists as a customer's, so the Factory gate does not refuse a read-only token
 /// (which never reaches the Factory, granted or not) before the probe reports it.
 fn app(who: &Who) -> Router {
-    let state = bare_app_state(
-        oxy_server_authz::enforcer(),
-        oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        crate::no_compiles::factory(),
-        crate::no_monitoring::adapters(),
-        oxy_app_core::app_state::compiled_revisions(),
-    );
+    let state = bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+        authz: oxy_server_authz::enforcer(),
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
+    });
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
         middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                 crate::workspace_request_state::from_app_state(&state),
                 oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    crate::no_compiles::factory(),
-                    crate::no_monitoring::adapters(),
-                    oxy_app_core::app_state::compiled_revisions(),
-                    oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
+                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                        dispatcher: crate::no_compiles::factory(),
+                        monitoring: crate::no_monitoring::adapters(),
+                        revisions: oxy_app_core::app_state::compiled_revisions(),
+                        pool_ceiling: oxy_app_core::config::BootConfig::current()
+                            .airhouse_pool
+                            .ceiling(),
+                        workspace_opener: crate::workspace_ports::workspace_opener(),
+                        local_duckdb: crate::workspace_ports::local_duckdb(),
+                    },
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 crate::ide_forwarder::IdeProxyForwarder::shared(),

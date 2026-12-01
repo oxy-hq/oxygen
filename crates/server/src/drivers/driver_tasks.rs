@@ -77,15 +77,17 @@ pub fn require_custom_apps(seams: &SurfaceSeams) -> Result<(), String> {
 /// The host ports an executor's contexts are built with, from `deps`, as a
 /// seam's `build` makes them.
 fn host(deps: &TaskDeps<'_>) -> RuntimeHost {
-    RuntimeHost::new(
-        deps.compile_host.clone(),
-        deps.compile_dispatcher.clone(),
-        deps.monitoring.clone(),
-        deps.compiled_revisions.clone(),
-        oxy_app_core::config::BootConfig::current()
+    RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+        compile: deps.compile_host.clone(),
+        dispatcher: deps.compile_dispatcher.clone(),
+        monitoring: deps.monitoring.clone(),
+        revisions: deps.compiled_revisions.clone(),
+        pool_ceiling: oxy_app_core::config::BootConfig::current()
             .airhouse_pool
             .ceiling(),
-    )
+        workspace_opener: deps.workspace_opener.clone(),
+        local_duckdb: deps.local_duckdb,
+    })
 }
 
 /// Register the executors that run agents through `drivers`: the analytics

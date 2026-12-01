@@ -56,11 +56,15 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
 
     let meta = oxy_api_workspaces::workspaces::get_workspace_meta(
         axum::extract::State(oxy_app_core::app_state::bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
+            oxy_app_core::app_state::BareAppStateParts {
+                authz: oxy_server_authz::enforcer(),
+                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                compile_dispatcher: crate::no_compiles::factory(),
+                monitoring: crate::no_monitoring::adapters(),
+                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+            },
         )),
         oxy_auth::extractor::AuthenticatedUserExtractor(oxy_auth::types::AuthenticatedUser {
             id: uuid::Uuid::new_v4(),

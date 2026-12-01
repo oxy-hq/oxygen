@@ -21,7 +21,7 @@
 
 use std::path::Path as FsPath;
 
-use axum::extract::{Json, Path, Query, State};
+use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
 use entity::workspace_members::WorkspaceRole;
 use entity::workspaces;
@@ -143,7 +143,7 @@ impl Request {
 
     async fn graph(&self) -> Result<Value, (StatusCode, String)> {
         get_world_model(
-            oxy_workspace_runtime::request::host_state::ScanInputs(
+            oxy::adapters::workspace::extract::ScanInputs(
                 self.manager.clone(),
                 oxy_compile_runtime::reconcile::enqueue::compile_host(),
             ),
@@ -161,15 +161,17 @@ impl Request {
         let query: WmInstancesQuery =
             serde_json::from_value(json!({ "entity": entity })).expect("instances query");
         get_world_model_instances(
-            oxy_workspace_runtime::request::host_state::ScanInputs(
-                self.manager.clone(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+                oxy::adapters::workspace::extract::ScanInputs(
+                    self.manager.clone(),
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+                crate::workspace_ports::local_duckdb(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
             self.layer_cache(),
             self.engine_cache(),
-            State(self.state.clone()),
             Path(WorkspacePath {
                 workspace_id: self.workspace,
             }),
@@ -183,15 +185,17 @@ impl Request {
     /// Only the refusal: an accepted request is an SSE stream.
     async fn filter_counts_refusal(&self, entity: &str) -> Option<(StatusCode, String)> {
         post_world_model_filter_counts(
-            oxy_workspace_runtime::request::host_state::ScanInputs(
-                self.manager.clone(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+                oxy::adapters::workspace::extract::ScanInputs(
+                    self.manager.clone(),
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+                crate::workspace_ports::local_duckdb(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
             self.layer_cache(),
             self.engine_cache(),
-            State(self.state.clone()),
             Path(WorkspacePath {
                 workspace_id: self.workspace,
             }),
@@ -211,9 +215,12 @@ impl Request {
             serde_json::from_value(json!({ "entity": entity, "key": "from-compiled" }))
                 .expect("instance-detail query");
         get_world_model_instance_detail(
-            oxy_workspace_runtime::request::host_state::ScanInputs(
-                self.manager.clone(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+                oxy::adapters::workspace::extract::ScanInputs(
+                    self.manager.clone(),
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+                crate::workspace_ports::local_duckdb(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
@@ -236,9 +243,12 @@ impl Request {
         )
         .expect("measure-breakdown query");
         get_world_model_measure_breakdown(
-            oxy_workspace_runtime::request::host_state::ScanInputs(
-                self.manager.clone(),
-                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+                oxy::adapters::workspace::extract::ScanInputs(
+                    self.manager.clone(),
+                    oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                ),
+                crate::workspace_ports::local_duckdb(),
             ),
             self.user(),
             EffectiveWorkspaceRole(WorkspaceRole::Admin),
@@ -265,13 +275,15 @@ async fn request(t: &Tenant, workspace: Uuid, absent: &FsPath) -> Request {
     Request {
         workspace,
         manager: replica_manager(t, workspace, absent).await,
-        state: bare_app_state(
-            oxy_server_authz::enforcer(),
-            oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            crate::no_compiles::factory(),
-            crate::no_monitoring::adapters(),
-            oxy_app_core::app_state::compiled_revisions(),
-        ),
+        state: bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+        }),
     }
 }
 

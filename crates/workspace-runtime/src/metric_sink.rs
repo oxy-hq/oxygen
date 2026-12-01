@@ -14,7 +14,7 @@ use agentic_semantic::AnalyticsMetricSink;
 use oxy_observability::{MetricUsageRecord, ObservabilityStore, current_trace_id};
 
 /// Source-type label written to `observability_metric_usage.source_type`.
-/// Kept in sync with [`oxy::metrics::SourceType::Analytics`].
+/// Kept in sync with `oxy::metrics::SourceType::Analytics`.
 const SOURCE_TYPE: &str = "analytics";
 
 /// Adapter: implements [`AnalyticsMetricSink`] by writing into the

@@ -35,9 +35,9 @@ pub async fn execute_sql_response(
     user_id: Uuid,
     role: WorkspaceRole,
     payload: &SQLParams,
-    ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
+    ports: crate::connector::ConnectPorts,
 ) -> Result<extract::Json<SemanticQueryResponse>, (StatusCode, extract::Json<SqlErrorResponse>)> {
-    run_via_agentic_connector(workspace_manager, user_id, role, payload, ceiling)
+    run_via_agentic_connector(workspace_manager, user_id, role, payload, ports)
         .await
         .map(extract::Json)
         .map_err(|e| agentic_error_response(payload, e))

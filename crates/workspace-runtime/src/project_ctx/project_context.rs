@@ -14,7 +14,7 @@ use agentic_runtime::requester::Requester;
 use agentic_semantic::{MetricWorkspace, SharedMetricSink};
 use async_trait::async_trait;
 use entity::workspace_members::WorkspaceRole;
-use oxy::config::model::DatabaseType;
+use oxy_config::model::DatabaseType;
 
 use crate::preagg_context::RollupFreshness;
 
@@ -106,7 +106,7 @@ impl MetricWorkspace for OxyProjectContext {
             role,
             self.runner_preagg(RollupFreshness::ServeStale),
             self.semantic_scan_root(),
-            crate::connector::ConnectPolicy::new(self.holds_writes(), self.host.pool_ceiling()),
+            crate::connector::ConnectPolicy::new(self.holds_writes(), self.host.connect_ports()),
         ))
     }
 
@@ -147,7 +147,7 @@ impl MetricWorkspace for OxyProjectContext {
             // background one that may be running where that directory is not —
             // or, for workspace health, where it holds edits nobody promoted.
             self.semantic_scan_root(),
-            crate::connector::ConnectPolicy::new(false, self.host.pool_ceiling()),
+            crate::connector::ConnectPolicy::new(false, self.host.connect_ports()),
         ))
     }
 

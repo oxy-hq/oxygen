@@ -88,6 +88,11 @@ urlencoding = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests `#[path]`-include oxy-server's real workspace ports
+# (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
+# `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
+# from elsewhere in the graph.
+agentic-connector = { workspace = true, features = ["duckdb"] }
 # `pods::ide_proxy`'s tests drive a router to completion (`block_on`). A normal
 # dependency until `write_hold` went to `oxy-workspace-runtime` (depth E10).
 futures = { workspace = true }
@@ -95,6 +100,10 @@ futures = { workspace = true }
 oxy-compile-runtime = { workspace = true }
 # `app_state`'s test builds an `AppState` with the real enforcer.
 oxy-server-authz = { workspace = true }
+# `app_state`'s test builds an `AppState` with the real workspace ports,
+# `#[path]`-including `oxy-server`'s `workspace_ports.rs` (depth G5b): `oxy`'s
+# opener and DuckDB pool. A dev-dependency only; `src/` names no `oxy`.
+oxy = { workspace = true }
 serde_yaml = { workspace = true }
 tempfile = { workspace = true }
 tower = { workspace = true, features = ["util"] }

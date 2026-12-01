@@ -8,8 +8,8 @@
 //! API crates take theirs from `AppState` (`compile_host`) and pass it in; the
 //! runtime itself never reads `AppState` for it.
 //!
-//! One struct so a port that joins later is a field here and an argument of
-//! [`RuntimeHost::new`], not a new parameter on every context constructor.
+//! One struct so a port that joins later is a field here and of
+//! [`RuntimeHostParts`], not a new parameter on every context constructor.
 //! There is no `Default` and no no-op constructor: a missing wire is a compile
 //! error.
 
@@ -23,10 +23,16 @@ pub use oxy_shared::airhouse_pool::PoolCeiling;
 
 use std::sync::Arc;
 
+/// Re-exported so a surface that builds a host names the two workspace ports
+/// through the runtime (depth G5b).
+pub use agentic_connector::LocalDuckDb;
 use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFactory};
 /// Re-exported so a surface that builds a host names the monitoring port
 /// through the runtime.
 pub use oxy_airlayer_compat::MonitoringAdapters;
+pub use oxy_config::workspace_source::WorkspaceOpener;
+
+use crate::connector::ConnectPorts;
 
 /// What a [`crate::project_ctx::OxyProjectContext`] and the runtime's
 /// free-standing readers need from the host.
@@ -46,22 +52,65 @@ pub struct RuntimeHost {
     /// context opens draws on (depth E10), from the deployment's
     /// `BootConfig`.
     pool_ceiling: PoolCeiling,
+    /// What opens a workspace where a context has none yet: the workspace
+    /// middleware, the background drivers, the custom-app gates and the
+    /// workspace preview (depth G5b). `oxy`'s `OxyWorkspaceOpener` in
+    /// production.
+    workspace_opener: Arc<dyn WorkspaceOpener>,
+    /// The process's local-directory DuckDB pool, which a `Local` DuckDB
+    /// database connects through (depth G5b). `oxy-server`'s, over `oxy`'s
+    /// pool, in production.
+    local_duckdb: &'static dyn LocalDuckDb,
+}
+
+/// Every port a [`RuntimeHost`] carries, by name: [`RuntimeHost::new`]'s one
+/// argument (depth G5b, G-DESIGN F9). A struct rather than parameters so the
+/// constructor stays inside the parameter limit as ports join, and every
+/// field is required: a site that leaves one out does not compile. There is
+/// no `Default`.
+pub struct RuntimeHostParts {
+    pub compile: CompileHost,
+    pub dispatcher: Arc<dyn CompileDispatcherFactory>,
+    pub monitoring: Arc<dyn MonitoringAdapters>,
+    pub revisions: Arc<dyn CompiledRevisions>,
+    pub pool_ceiling: PoolCeiling,
+    pub workspace_opener: Arc<dyn WorkspaceOpener>,
+    pub local_duckdb: &'static dyn LocalDuckDb,
 }
 
 impl RuntimeHost {
-    pub fn new(
-        compile: CompileHost,
-        dispatcher: Arc<dyn CompileDispatcherFactory>,
-        monitoring: Arc<dyn MonitoringAdapters>,
-        revisions: Arc<dyn CompiledRevisions>,
-        pool_ceiling: PoolCeiling,
-    ) -> Self {
+    pub fn new(parts: RuntimeHostParts) -> Self {
+        let RuntimeHostParts {
+            compile,
+            dispatcher,
+            monitoring,
+            revisions,
+            pool_ceiling,
+            workspace_opener,
+            local_duckdb,
+        } = parts;
         Self {
             compile,
             dispatcher,
             monitoring,
             revisions,
             pool_ceiling,
+            workspace_opener,
+            local_duckdb,
+        }
+    }
+
+    /// What opens a workspace where a context has none yet.
+    pub fn workspace_opener(&self) -> &dyn WorkspaceOpener {
+        self.workspace_opener.as_ref()
+    }
+
+    /// What a connect this host's contexts open draws on: the Airhouse budget
+    /// and the local DuckDB pool.
+    pub fn connect_ports(&self) -> ConnectPorts {
+        ConnectPorts {
+            ceiling: self.pool_ceiling,
+            local_duckdb: self.local_duckdb,
         }
     }
 

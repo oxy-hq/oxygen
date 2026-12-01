@@ -81,7 +81,9 @@ agentic-automation = { workspace = true }
 # and the run-execution reads the fixture makes, and the latency pass a test
 # drives a chat through. Dev-only since depth agentic-4 B3.
 agentic-pipeline = { workspace = true }
-agentic-connector = { workspace = true }
+# `duckdb`: also the `DuckDbConnector` oxy-server's real workspace ports hand
+# out, which the tests `#[path]`-include (depth G5b).
+agentic-connector = { workspace = true, features = ["duckdb"] }
 agentic-http = { workspace = true }
 agentic-llm = { workspace = true }
 oxy-compile = { workspace = true }

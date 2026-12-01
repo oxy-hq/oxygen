@@ -13,11 +13,11 @@
 //! import a platform crate itself; the engine type is `oxy`'s.
 
 use agentic_connector::StringLiteral;
-use oxy::config::model::DatabaseType;
+use oxy_config::model::DatabaseType;
 
 /// The literal rule for `database`'s engine.
 ///
-/// Deliberately not derived from [`oxy::config::model::Database::dialect`]:
+/// Deliberately not derived from [`oxy_config::model::Database::dialect`]:
 /// that reports Redshift as `postgres`, and Redshift reads a backslash as an
 /// escape where Postgres does not. The match is exhaustive so a new engine
 /// cannot be added without saying how it reads a literal.

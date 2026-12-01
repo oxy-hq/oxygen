@@ -35,10 +35,10 @@ use crate::connector::ConnectPolicy;
 use crate::preagg_context::RollupFreshness;
 use crate::write_hold::connector::Session;
 use crate::write_hold::hold_if;
-use oxy::config::{ReadOnly, ScanDir, WorkingCopy};
+use oxy::config::{ReadOnly, WorkingCopy};
 use oxy_airlayer_compat::metric_tree_runner::OPPORTUNITY_MIN_SUPPORT;
 use oxy_airlayer_compat::metric_tree_series::{build_time_series_query_request, trim_to_window};
-use oxy_config::workspace_source::WorkspaceConfig;
+use oxy_config::{scan_dir::ScanDir, workspace_source::WorkspaceConfig};
 
 /// Adapter that exposes Oxy's semantic-model + connector pool as a
 /// [`MetricTreeRunner`].
@@ -126,7 +126,7 @@ impl OxyMetricTreeRunner {
         workspace_manager: WorkspaceManager<ReadOnly>,
         user_id: Uuid,
         role: WorkspaceRole,
-        ceiling: crate::airhouse_pool::ceiling::PoolCeiling,
+        ports: crate::connector::ConnectPorts,
     ) -> Self {
         Self {
             workspace_manager,
@@ -136,7 +136,7 @@ impl OxyMetricTreeRunner {
             default_timezone: tokio::sync::OnceCell::new(),
             scan_root: ScanRoot::WorkingCopy,
             engine_cache: None,
-            connect: ConnectPolicy::new(crate::write_hold::active(), ceiling),
+            connect: ConnectPolicy::new(crate::write_hold::active(), ports),
         }
     }
 
@@ -1308,7 +1308,7 @@ pub fn make_runner(
         workspace_manager.into_read_only(),
         user_id,
         role,
-        connect.ceiling,
+        connect.ports,
     )
     .with_preagg_ctx(preagg)
     .holding_writes(connect.holds_writes);

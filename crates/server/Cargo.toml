@@ -143,6 +143,9 @@ oxy-observability = { workspace = true }
 oxy-telemetry = { workspace = true }
 
 axum = { workspace = true }
+# `workspace_ports`: the `LocalDuckDb` port the composition root implements
+# over `oxy`'s DuckDB pool, and the `DuckDbConnector` it hands out (depth G5b).
+agentic-connector = { workspace = true, features = ["duckdb"] }
 # The long-lived commands (`src/commands`): `serve`'s listener, SPA embed and
 # Swagger UI; `worker`'s runtime; `start`'s Airhouse and Docker bring-up.
 agentic-runtime = { workspace = true }

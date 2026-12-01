@@ -145,6 +145,7 @@ pub async fn get_world_model_instances(
         workspace_manager: workspace_manager.clone(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
+        local_duckdb: app_state.local_duckdb,
     };
     let mut resp = match instances_core(
         workspace_manager,
@@ -192,6 +193,7 @@ pub async fn get_measure_breakdown(
         workspace_manager: workspace_manager.clone(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
+        local_duckdb: app_state.local_duckdb,
     };
     // No engine cache on this path: `enter_semantic_boundary` is headers-driven
     // and carries no `AppState`. `None` keeps today's per-request build.

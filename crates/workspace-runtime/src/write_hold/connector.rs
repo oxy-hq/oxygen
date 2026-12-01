@@ -40,7 +40,7 @@ use agentic_connector::{
 };
 use agentic_core::result::{TypedRowStream, TypedValue};
 use async_trait::async_trait;
-use oxy::config::model::DatabaseType;
+use oxy_config::model::DatabaseType;
 use tokio::sync::{Mutex, MutexGuard};
 
 use super::{HeldSink, HeldStatement, HoldScope};

@@ -4,20 +4,18 @@
 //! state is this crate's own ([`WorkspaceRequestState`], depth E11), and the
 //! extractor reads the ports from whatever router state provides them
 //! (`CompileHost: FromRef<S>`), so a router whose state does not carry them
-//! fails to build rather than failing a request.
+//! fails to build rather than failing a request. [`WithLocalDuckDb`] does the
+//! same for the local DuckDB pool (depth G5b).
 
 use std::sync::Arc;
 
+use agentic_connector::LocalDuckDb;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::Extensions;
 use axum::http::request::Parts;
-use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::ReadOnly;
-use oxy_compile::CompileHost;
 
 use crate::project_ctx::OxyProjectContext;
 use crate::runtime_host::RuntimeHost;
-use oxy::adapters::workspace::extract::{WorkspaceManagerMissing, WorkspaceManagerReadOnly};
 
 /// What [`super::workspace_context::workspace_middleware`] is mounted with
 /// (`from_fn_with_state`): the request state below, the runtime's own host
@@ -112,25 +110,6 @@ pub trait PlatformPublisher: Send + Sync {
     );
 }
 
-/// [`WorkspaceManagerReadOnly`] plus the compile ports a scan miss asks a lazy
-/// compile through: the extractor of a handler that resolves a semantic scan.
-/// It rejects exactly as [`WorkspaceManagerReadOnly`] does.
-pub struct ScanInputs(pub WorkspaceManager<ReadOnly>, pub CompileHost);
-
-impl<S> FromRequestParts<S> for ScanInputs
-where
-    S: Send + Sync,
-    CompileHost: FromRef<S>,
-{
-    type Rejection = WorkspaceManagerMissing;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let WorkspaceManagerReadOnly(manager) =
-            WorkspaceManagerReadOnly::from_request_parts(parts, state).await?;
-        Ok(Self(manager, CompileHost::from_ref(state)))
-    }
-}
-
 /// The database and the host ports the middleware hands the context it
 /// builds, and the port it publishes that context through. One argument, so
 /// the builder's parameter count stays where it was.
@@ -139,3 +118,27 @@ pub(super) type DbAndHost = (
     RuntimeHost,
     Arc<dyn PlatformPublisher>,
 );
+
+/// An extractor `E` plus the process's local-directory DuckDB pool, read from
+/// router state (depth G5b): what a handler that connects without a
+/// `RuntimeHost` takes the [`LocalDuckDb`] port through. It rejects exactly as
+/// `E` does, and forwards `E`'s own bounds, so a typestate gate on `E` (the
+/// working-copy extractor's `IdeRouterState`) still holds through it. The
+/// pool comes from router state (`&'static dyn LocalDuckDb: FromRef<S>`,
+/// `AppState`'s in production), so a router whose state carries none does not
+/// build rather than failing a request.
+pub struct WithLocalDuckDb<E>(pub E, pub &'static dyn LocalDuckDb);
+
+impl<S, E> FromRequestParts<S> for WithLocalDuckDb<E>
+where
+    S: Send + Sync,
+    E: FromRequestParts<S>,
+    &'static dyn LocalDuckDb: FromRef<S>,
+{
+    type Rejection = E::Rejection;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let inner = E::from_request_parts(parts, state).await?;
+        Ok(Self(inner, <&'static dyn LocalDuckDb>::from_ref(state)))
+    }
+}

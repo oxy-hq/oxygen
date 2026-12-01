@@ -10,6 +10,7 @@
 use axum::extract::Json;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
+use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionRun, monitor_settings_lossy,
@@ -17,7 +18,7 @@ use oxy_metric_monitoring::metric_tree_projection_run::{
 use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::{baseline_scope_core, load_layer_at, resolve_scan};
 use oxy_workspace_runtime::monitor_timezone::monitor_timezone_of;
-use oxy_workspace_runtime::request::host_state::ScanInputs;
+use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 
 // The projection itself (`run_projection`, its error and outcome) lives in
 // `oxy-metric-monitoring` beside the pure half — wire shapes, validation,
@@ -46,7 +47,9 @@ fn projection_error(err: ProjectionError) -> MetricTreeError {
 /// `POST .../semantic/metric-tree/projection` — history and forward curve for
 /// the levers and everything downstream of them.
 pub async fn post_projection(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
+        ScanInputs,
+    >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -74,9 +77,7 @@ pub async fn post_projection(
         workspace_manager,
         user_id: user.id,
         role,
-        pool_ceiling: oxy_app_core::config::BootConfig::current()
-            .airhouse_pool
-            .ceiling(),
+        ports: crate::runtime_pool::projection_ports(local_duckdb),
     };
     let run = ProjectionRun {
         tree: oxy_semantic::build_metric_tree(&layer),
