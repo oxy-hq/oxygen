@@ -1360,7 +1360,7 @@ fn check_declared_functions(
 /// A function may not declare a `notify` kind in the platform's `oxy.`
 /// namespace: `ctx.notify` refuses to send one, so the publish says so first.
 fn refuse_reserved_notify_kinds(specs: &[(String, serde_json::Value)]) -> Result<(), PublishError> {
-    use oxy_app_core::notifications::input::{RESERVED_KIND_PREFIX, reserved_kinds_declared};
+    use oxy_notifications::input::{RESERVED_KIND_PREFIX, reserved_kinds_declared};
     for (name, spec) in specs {
         if let Some(kind) = reserved_kinds_declared(spec).first() {
             return Err(PublishError::Invalid(
@@ -1386,7 +1386,7 @@ fn refuse_reserved_notify_kinds(specs: &[(String, serde_json::Value)]) -> Result
 fn check_notification_catalogue(
     manifest: Option<&serde_json::Value>,
 ) -> Result<Vec<String>, PublishError> {
-    oxy_app_core::notifications::catalog::validate::check(manifest).map_err(|p| {
+    oxy_notifications::catalog::validate::check(manifest).map_err(|p| {
         PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
             p.check,
             p.message,
@@ -1395,10 +1395,10 @@ fn check_notification_catalogue(
     })
 }
 
-/// The manifest's `widgets` block, checked (`oxy_app_core::widgets::validate`):
+/// The manifest's `widgets` block, checked (`oxy_notifications::widgets::validate`):
 /// the first problem refuses the publish as a 422 naming it.
 fn check_widgets(manifest: Option<&serde_json::Value>) -> Result<(), PublishError> {
-    oxy_app_core::widgets::validate::check(manifest).map_err(|p| {
+    oxy_notifications::widgets::validate::check(manifest).map_err(|p| {
         PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
             p.check,
             p.message,

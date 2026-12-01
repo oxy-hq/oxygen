@@ -67,7 +67,7 @@ use super::cli_login::{self, Collected, ExchangeAnswer};
 use super::error::TokenError;
 use super::handlers::parse;
 use crate::public_rate_limit::{self, PublicRoute};
-use oxy_app_core::notifications::platform::cli_approval::notify_cli_approval;
+use oxy_notifications::platform::cli_approval::notify_cli_approval;
 
 /// What a person's own refusal records, for the CLI to print.
 const DECLINED: &str = "the request was declined in the browser";

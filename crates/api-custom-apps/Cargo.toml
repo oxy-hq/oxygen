@@ -31,6 +31,7 @@ indexmap = { workspace = true }  # `data_plane::query`: column order in a result
 oxy-workspace-runtime = { workspace = true } # the semantic boundary, gates, metric-tree executor, queued runs
 oxy-previews = { workspace = true }          # the preview run queue, namespace and sources
 oxy-app-core = { workspace = true }       # AppState, the agent-token body, the function seam traits
+oxy-notifications = { workspace = true }  # ctx.notify, the kind catalogue, home widgets, an app's audience (domain S2)
 oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's adapter (domain S2)
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
 oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget

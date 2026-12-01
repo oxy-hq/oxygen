@@ -15,7 +15,7 @@ use super::model::{
     MAX_LABEL_CHARS, ancestors, depth, valid_segment, well_formed_path,
 };
 use super::parse::{declared_kinds, function_names};
-use crate::notifications::input::{RESERVED_KIND_PREFIX, is_reserved_kind, valid_kind};
+use crate::input::{RESERVED_KIND_PREFIX, is_reserved_kind, valid_kind};
 
 /// Why a catalogue is refused: a check id, what is wrong, one fix.
 #[derive(Debug, Clone, PartialEq, Eq)]

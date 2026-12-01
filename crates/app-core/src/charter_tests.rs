@@ -77,7 +77,6 @@ const BACKLOG: &[(&str, &str)] = &[
         "oxy-custom-apps, once its port returns plain refusal parts instead of an axum \
          `Response` (stage E; crate-tiers.md, follow-ups from D6)",
     ),
-    ("audience", "oxy-custom-apps"),
     ("custom_app_env_request", "oxy-custom-apps"),
     ("custom_app_environment", "oxy-custom-apps"),
     ("custom_apps_host_dispatch", "oxy-custom-apps"),
@@ -85,13 +84,11 @@ const BACKLOG: &[(&str, &str)] = &[
     ("emails", "its own P2 vendor-client crate (SES)"),
     ("function_answer", "oxy-custom-apps"),
     ("internal_orgs", "oxy-tenancy"),
-    ("notifications", "a notifications domain crate"),
     (
         "operating_graph",
         "oxy-tenancy, or a frontline domain crate",
     ),
     ("ttl_lru", "oxy-custom-apps"),
-    ("widgets", "a home-widgets domain crate"),
 ];
 
 /// The `pub mod` names `lib.rs` declares (a `#[cfg]` above one doesn't hide it).

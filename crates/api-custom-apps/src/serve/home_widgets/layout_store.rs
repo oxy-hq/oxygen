@@ -3,10 +3,10 @@
 //!
 //! The layout's `for`s are stored beside the document (`audiences`), never in
 //! it, so a server older than `for` still reads the org's layout in full
-//! (`oxy_app_core::widgets::layout::split_for_storage`). Callers see one
+//! (`oxy_notifications::widgets::layout::split_for_storage`). Callers see one
 //! document either way.
 
-use oxy_app_core::widgets::layout::{join_stored, split_for_storage};
+use oxy_notifications::widgets::layout::{join_stored, split_for_storage};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, Statement};
 use serde_json::Value;
 use uuid::Uuid;

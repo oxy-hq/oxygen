@@ -10,7 +10,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::notifications::input::RESERVED_KIND_PREFIX;
+use crate::input::RESERVED_KIND_PREFIX;
 
 pub const WORKSPACE_READY: &str = "oxy.workspace_ready";
 pub const RUN_FAILED: &str = "oxy.run_failed";

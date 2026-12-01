@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use chrono::TimeZone;
-use oxy_app_core::notifications::catalog::model::Level;
+use oxy_notifications::catalog::model::Level;
 
 use super::*;
 

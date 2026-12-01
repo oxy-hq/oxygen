@@ -1,3 +1,3 @@
-//! Moved to `oxy_app_core::notifications::recipients`; re-exported at the old path.
+//! Moved to `oxy_notifications::recipients`; re-exported at the old path.
 
-pub use oxy_app_core::notifications::recipients::*;
+pub use oxy_notifications::recipients::*;

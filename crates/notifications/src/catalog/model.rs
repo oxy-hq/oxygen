@@ -181,7 +181,7 @@ pub fn is_within(path: &str, scope: &str) -> bool {
 /// already says Oxygen). Also the native push banner for an undescribed kind.
 pub fn humanize(name: &str) -> String {
     let name = name
-        .strip_prefix(crate::notifications::input::RESERVED_KIND_PREFIX)
+        .strip_prefix(crate::input::RESERVED_KIND_PREFIX)
         .unwrap_or(name);
     let words: Vec<String> = name
         .split(|c: char| matches!(c, '_' | '.' | '-') || c.is_whitespace())

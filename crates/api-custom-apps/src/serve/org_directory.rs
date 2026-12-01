@@ -13,7 +13,7 @@
 //! `oxy-app-core`. It is ungated by `custom-app-functions`, so the
 //! operating-graph tests reach it without the isolate.
 
-use oxy_app_core::audience::{Audience, app_audience};
+use oxy_notifications::audience::{Audience, app_audience};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

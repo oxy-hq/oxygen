@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use super::{
     Audience, CatalogEntry, Item, LAYOUT_VERSION, Layout, Problem, Section, SectionKind, problem,
 };
-use crate::notifications::catalog::model::valid_segment;
+use crate::catalog::model::valid_segment;
 use crate::widgets::model::{MAX_TITLE_CHARS, Size};
 
 /// `doc` checked against `catalog` for a write: the layout, or every problem.

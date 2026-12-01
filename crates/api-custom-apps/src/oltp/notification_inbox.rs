@@ -1,4 +1,4 @@
-//! The adapter for `oxy_app_core::notifications::ports::InboxWriter`: a
+//! The adapter for `oxy_notifications::ports::InboxWriter`: a
 //! notification's content written to the org's OLTP store through
 //! `oxy_oltp::inbox`, for this crate's own sends (`ctx.notify` in
 //! `notify_op`, the console's test notification).
@@ -6,10 +6,10 @@
 //! The same adapter as `oxy_api_notifications::inbox_store`: a surface never
 //! imports another (S3), so each sending surface holds its own. It only
 //! translates the store's answer; what is written, and when, is decided in
-//! `oxy_app_core::notifications::send`.
+//! `oxy_notifications::send`.
 
 use async_trait::async_trait;
-use oxy_app_core::notifications::ports::{InboxContent, InboxWriteError, InboxWriter};
+use oxy_notifications::ports::{InboxContent, InboxWriteError, InboxWriter};
 use oxy_oltp::inbox::{self, InboxError, InboxMessage};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;

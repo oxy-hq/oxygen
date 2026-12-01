@@ -233,7 +233,7 @@ async fn test_notices_ignore_mutes_and_deliver_without_a_workspace() {
     // What `oxy serve` and `oxy worker` install at boot (`seam().install`): the
     // transport the write path in `oxy_app_core` delivers a workspace-less send
     // through. nextest runs each test in its own process.
-    oxy_app_core::notifications::inline::install(oxy_api_notifications::delivery::deliver_inline);
+    oxy_notifications::inline::install(oxy_api_notifications::delivery::deliver_inline);
     let (db, _url) = fresh_db(Schema::All).await;
     let (org, _) = seed_org(&db).await;
     let caller = seed_user(&db).await;

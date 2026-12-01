@@ -211,6 +211,8 @@ fn source_files() -> Vec<(String, String)> {
     walk(&documents, &documents, "../api-documents/src/", &mut out);
     let app_core = crate::guards_root().join("../app-core/src");
     walk(&app_core, &app_core, "../app-core/src/", &mut out);
+    // The notifications domain, out of app-core in domain S2: still scanned.
+    walk_src("notifications", &mut out);
     let custom_apps = crate::guards_root().join("../custom-apps/src");
     walk(&custom_apps, &custom_apps, "../custom-apps/src/", &mut out);
     let api_custom_apps = crate::guards_root().join("../api-custom-apps/src");

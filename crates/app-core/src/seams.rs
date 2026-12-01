@@ -362,7 +362,7 @@ async fn run_ticks(
 #[derive(Clone, Copy)]
 pub struct NotificationsSeam {
     /// Before migrations: install the inline transport the write path below this
-    /// crate delivers through (`oxy_app_core::notifications::inline`), the
+    /// crate delivers through (`oxy_notifications::inline`), the
     /// agentic-runtime observers that raise run notices (`oxy.run_failed`,
     /// `oxy.ask_finished`, `oxy.ask_waiting`), and the push transports. Answers
     /// whether any push transport is configured, for the boot log.
@@ -604,7 +604,7 @@ pub const CUSTOM_APP_TASK_KINDS: [&str; 10] = [
 
 /// The `TaskSpec::Custom` kinds `oxy-app`'s own sources queue for the
 /// notifications surface: `notification_deliver` (every send, from
-/// `oxy_app_core::notifications`) and `notification_quiet_summary` (queued by a
+/// `oxy_notifications`) and `notification_quiet_summary` (queued by a
 /// delivery run, which is the surface's own, but drained by any node). Their
 /// executors are `oxy-api-notifications`'s, handed in through
 /// [`SurfaceSeams::tasks`]; `oxy-server`'s tests hold the constants to these

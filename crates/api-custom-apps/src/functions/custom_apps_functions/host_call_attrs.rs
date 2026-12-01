@@ -1043,8 +1043,9 @@ mod tests {
             "../custom-apps/src/planes/storage",
             // The notifications surface moved out of `oxy-app`.
             "../api-notifications/src",
-            // The notification input and recipient errors moved to the prelude.
-            "../app-core/src/notifications",
+            // The notification input and recipient errors moved to the prelude,
+            // then to `oxy-notifications` (domain S2).
+            "../notifications/src",
             // The loop guard's refusal is written beside the guard.
             "src/events/app_events/table_watch/loop_guard.rs",
         ];

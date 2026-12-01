@@ -9,7 +9,7 @@
 
 use serde_json::{Map, Value};
 
-use crate::notifications::catalog::model::valid_segment;
+use crate::catalog::model::valid_segment;
 
 pub const MAX_PARAMS: usize = 8;
 const PROPERTY_KEYS: &[&str] = &[

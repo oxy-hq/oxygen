@@ -1,14 +1,14 @@
-//! The adapter for `oxy_app_core::notifications::ports::DeliveryQueue`: the
+//! The adapter for `oxy_notifications::ports::DeliveryQueue`: the
 //! delivery run and its task on `agentic_runtime`'s durable queue, for the
 //! anomaly notice (`people`). The same adapter sits beside every
 //! other sending surface:
 //! a surface never imports another (S3), so each surface that sends a
 //! notification holds its own copy; it only writes what
-//! `oxy_app_core::notifications::task` built.
+//! `oxy_notifications::task` built.
 
 use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
 use async_trait::async_trait;
-use oxy_app_core::notifications::ports::{DeliveryQueue, RootTask};
+use oxy_notifications::ports::{DeliveryQueue, RootTask};
 use sea_orm::{DatabaseTransaction, DbErr};
 
 /// The run row and its root task, in the caller's transaction: the task id is

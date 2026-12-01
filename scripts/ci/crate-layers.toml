@@ -108,7 +108,7 @@ t1 = [
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-ports",
   "oxy", "oxy-app-core", "oxy-cameras",
-  "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
+  "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-test-utils", "oxy-usage-report",
   "oxy-workspace-health",

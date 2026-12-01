@@ -6,7 +6,7 @@
 //! notification itself, with a button that opens the app on the environment's
 //! own host.
 
-use crate::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 
 use super::default_email;
 use super::input::{EmailRequest, NotifyInput};

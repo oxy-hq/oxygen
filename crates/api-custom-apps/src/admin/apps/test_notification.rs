@@ -42,10 +42,10 @@ use tracing::instrument;
 use uuid::Uuid;
 
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
-use oxy_app_core::audience::PersonReach;
-use oxy_app_core::notifications::catalog::live_kinds::{KindSummary, LiveKinds};
-use oxy_app_core::notifications::platform::self_test::{COOLDOWN, cooldown_left};
-use oxy_app_core::notifications::send::{AppRef, Outgoing, SendError, key_hash, send};
+use oxy_notifications::audience::PersonReach;
+use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
+use oxy_notifications::platform::self_test::{COOLDOWN, cooldown_left};
+use oxy_notifications::send::{AppRef, Outgoing, SendError, key_hash, send};
 
 /// The environment a test's send is recorded under: the live build's, whose
 /// `ctx.notify` calls the kinds describe. It scopes the idempotency key only.

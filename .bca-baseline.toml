@@ -6603,7 +6603,7 @@ metric = "loc.ploc"
 value = 635.0
 
 [[entry]]
-path = "crates/app-core/src/notifications/input.rs"
+path = "crates/notifications/src/input.rs"
 qualified = "parse"
 metric = "abc"
 value = 54.2125446737192
@@ -6639,31 +6639,31 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/app-core/src/widgets/layout/audience.rs"
+path = "crates/notifications/src/widgets/layout/audience.rs"
 qualified = "list"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/app-core/src/widgets/layout/stored.rs"
+path = "crates/notifications/src/widgets/layout/stored.rs"
 qualified = "split"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/app-core/src/widgets/params.rs"
+path = "crates/notifications/src/widgets/params.rs"
 qualified = "check_property"
 metric = "abc"
 value = 40.3732584763727
 
 [[entry]]
-path = "crates/app-core/src/widgets/params.rs"
+path = "crates/notifications/src/widgets/params.rs"
 qualified = "check_property"
 metric = "cognitive"
 value = 23.0
 
 [[entry]]
-path = "crates/app-core/src/widgets/params.rs"
+path = "crates/notifications/src/widgets/params.rs"
 qualified = "check_property"
 metric = "cyclomatic"
 value = 19.0

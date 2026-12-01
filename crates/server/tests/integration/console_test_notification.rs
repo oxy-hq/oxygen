@@ -31,9 +31,9 @@ use uuid::Uuid;
 use crate::common::Schema;
 
 /// The catalogue port `oxy-server` layers onto the console's routes.
-fn live_kinds() -> &'static dyn oxy_app_core::notifications::catalog::live_kinds::LiveKinds {
+fn live_kinds() -> &'static dyn oxy_notifications::catalog::live_kinds::LiveKinds {
     static LIVE: std::sync::OnceLock<
-        std::sync::Arc<dyn oxy_app_core::notifications::catalog::live_kinds::LiveKinds>,
+        std::sync::Arc<dyn oxy_notifications::catalog::live_kinds::LiveKinds>,
     > = std::sync::OnceLock::new();
     LIVE.get_or_init(oxy_api_notifications::live_kinds).as_ref()
 }

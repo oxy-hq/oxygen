@@ -14,7 +14,7 @@
 //!   port over the deployment's host config.
 
 use super::ports::AppHosts;
-use crate::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use oxy_shared::utils::custom_app_url::build_pretty_url;
 
 /// Longest link accepted from an app.

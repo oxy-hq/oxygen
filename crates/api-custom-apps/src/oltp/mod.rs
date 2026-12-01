@@ -6,7 +6,7 @@
 
 pub mod custom_apps_migrations;
 /// The adapter the notification write path's inbox port takes
-/// (`oxy_app_core::notifications::ports::InboxWriter`).
+/// (`oxy_notifications::ports::InboxWriter`).
 pub mod notification_inbox;
 /// The OLTP change stream: who made each change to a table an app declares
 /// under `oltpChanges`, signed.

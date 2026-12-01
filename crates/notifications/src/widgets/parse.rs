@@ -7,8 +7,8 @@
 use serde_json::Value;
 
 use super::model::{ActionDef, MAX_ACTIONS, MAX_WIDGETS, Size, WidgetDef};
-use crate::notifications::catalog::model::valid_segment;
-use crate::notifications::catalog::parse::function_names;
+use crate::catalog::model::valid_segment;
+use crate::catalog::parse::function_names;
 
 /// The widgets `manifest` declares, in manifest order.
 pub fn widgets(manifest: Option<&Value>) -> Vec<WidgetDef> {

@@ -32,12 +32,12 @@ use oxy_app_core::AppState;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_app_core::function_seam::FunctionRuntime;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_app_core::widgets::layout::{
-    CatalogEntry, Drawn, Layout, Viewer, read, resolve, visible, without,
-};
-use oxy_app_core::widgets::view::{MAX_INPUT_BYTES, MAX_KEY_CHARS};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_notifications::widgets::layout::{
+    CatalogEntry, Drawn, Layout, Viewer, read, resolve, visible, without,
+};
+use oxy_notifications::widgets::view::{MAX_INPUT_BYTES, MAX_KEY_CHARS};
 use oxy_platform::db::establish_connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

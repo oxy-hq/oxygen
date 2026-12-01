@@ -9,7 +9,7 @@
 //! landing zone to `oxy-api-airway`), and one API crate never imports another
 //! (`internal-docs/domain-boundaries.md`, S3). So it is handed in: `oxy-server`
 //! installs it at boot in every process that runs functions, as it installs
-//! the notification transport (`crate::notifications::inline`).
+//! the notification transport (`oxy_notifications::inline`).
 //!
 //! Nothing here decides access. Every method assumes the decision was made.
 //! A process that never installs an implementation refuses every such op, and

@@ -16,6 +16,7 @@ edition.workspace = true
 # fence and the seam types come from oxy-app-core and oxy-server-authz. The
 # lifecycle audit is oxy-identity's. oxy-app never depends back on this crate.
 oxy-app-core = { workspace = true }  # AppState, the audit writer, the emails
+oxy-notifications = { workspace = true }  # the CLI approval notice (domain S2)
 oxy-identity = { workspace = true }  # the token lifecycle audit
 oxy-custom-apps = { workspace = true }  # GitHub's OIDC signing keys
 oxy = { workspace = true }           # database client

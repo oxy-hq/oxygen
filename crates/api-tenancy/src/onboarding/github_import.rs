@@ -172,7 +172,7 @@ pub(super) async fn connect(
         .await;
     // Tell whoever is waiting on it. Best-effort: the workspace is connected
     // either way, and the setup screen polls until it compiles.
-    if let Err(e) = oxy_app_core::notifications::platform::workspace_ready::notify_workspace_ready(
+    if let Err(e) = oxy_notifications::platform::workspace_ready::notify_workspace_ready(
         &db,
         &super::delivery_queue::RuntimeQueue,
         workspace_id,

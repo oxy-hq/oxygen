@@ -205,7 +205,7 @@ pub async fn may_be_told_by(
         .is_some();
     // Asked only when it can change the answer.
     let in_audience = !received
-        && oxy_app_core::audience::app_audience(db, app.org_id, app.id)
+        && oxy_notifications::audience::app_audience(db, app.org_id, app.id)
             .await
             .map_err(DbErr::Custom)?
             .ids

@@ -165,6 +165,10 @@ crates/server/tests/integration/queued_chat_recovery.rs  @luong-komorebi @NTtanh
 # Likewise from crates/api-custom-apps/ (its caller and staging recovery cases).
 crates/server/tests/integration/custom_app_ask_recovery.rs  @luong-komorebi @NTtanh
 crates/api-notifications/                          @luong-komorebi @NTtanh
+# The notifications domain (`oxy-notifications`): ctx.notify's write path, the
+# kind catalogue, platform notices, an app's audience and its home widgets, out
+# of crates/app-core/ in domain S2 (owners unchanged for the code that moved).
+crates/notifications/                              @luong-komorebi @haitrr
 # The Slack bot and Slack delivery (the universal bot #2134, notifications that
 # reach the right person #3614), out of oxy-app since 2026-11-12 (was
 # `crates/app/src/integrations/slack/`; Tay's #4085/#4089 are the extraction).

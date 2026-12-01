@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::model::{
     Action, Catalogue, CategoryDef, KindDef, Level, MAX_ACTIONS, valid_path, valid_segment,
 };
-use crate::notifications::input::{is_reserved_kind, valid_kind};
+use crate::input::{is_reserved_kind, valid_kind};
 
 /// The app-level `notifications` block of `manifest`.
 pub fn catalogue(manifest: Option<&Value>) -> Catalogue {

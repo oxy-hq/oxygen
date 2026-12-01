@@ -62,6 +62,9 @@ longer exists.
 
 - A custom-app concern → `oxy-custom-apps` (domain) or `oxy-api-custom-apps` (HTTP).
 - Org / team / membership logic shared by several contexts → `oxy-tenancy`.
+- Notifications (`ctx.notify`, the kind catalogue, platform notices), an app's
+  audience and its home widgets → `oxy-notifications` (out in domain S2; it names
+  the kernel only, so infrastructure goes through its `ports`).
 - A vendor client (SES, Slack, …) → its own P2 integration crate.
 - A context's HTTP handlers → its `api-<context>` surface, never here or in `oxy-server`
   (S8).

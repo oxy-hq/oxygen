@@ -11,9 +11,9 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value};
 
 use super::model::{MAX_ACTIONS, MAX_TITLE_CHARS, MAX_WIDGETS, Size};
-use crate::notifications::catalog::model::valid_segment;
-use crate::notifications::catalog::parse::function_names;
-pub use crate::notifications::catalog::validate::Problem;
+use crate::catalog::model::valid_segment;
+use crate::catalog::parse::function_names;
+pub use crate::catalog::validate::Problem;
 
 const ID_RULE: &str = "lowercase letters, digits, `-` and `_`, starting with a letter or digit";
 

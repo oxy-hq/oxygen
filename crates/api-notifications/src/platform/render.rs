@@ -105,7 +105,7 @@ pub async fn message(
         .href
         .as_deref()
         .and_then(|href| Some(format!("{}{href}", admin_base_url()?)));
-    let (html, text) = oxy_app_core::emails::notification::render(
+    let (html, text) = oxy_notifications::default_email::render(
         "Oxygen",
         &words.title,
         words.body.as_deref(),

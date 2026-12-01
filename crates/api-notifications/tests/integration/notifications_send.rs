@@ -37,13 +37,13 @@ use crate::oltp_fx::{seed_org, with_fx_on};
 struct GraphRoles;
 
 #[async_trait::async_trait]
-impl oxy_app_core::notifications::ports::RoleAssignments for GraphRoles {
+impl oxy_notifications::ports::RoleAssignments for GraphRoles {
     async fn holders(
         &self,
         db: &DatabaseConnection,
         org_id: Uuid,
         location: Option<Uuid>,
-    ) -> Result<Vec<oxy_app_core::notifications::ports::RoleHolder>, String> {
+    ) -> Result<Vec<oxy_notifications::ports::RoleHolder>, String> {
         let query = oxy_app_core::operating_graph::dto::AssignmentsQuery {
             user_id: None,
             location_id: location,
@@ -53,7 +53,7 @@ impl oxy_app_core::notifications::ports::RoleAssignments for GraphRoles {
                 .await
                 .map_err(|e| e.to_string())?
                 .into_iter()
-                .map(|a| oxy_app_core::notifications::ports::RoleHolder {
+                .map(|a| oxy_notifications::ports::RoleHolder {
                     user_id: a.user_id,
                     role_id: a.role_id,
                     role_name: a.role_name,

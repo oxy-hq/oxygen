@@ -13,19 +13,17 @@
 //! does; a run with no invoking user (a schedule) is refused there rather than
 //! told to somebody nobody asked.
 //!
-//! [`recipients`]: oxy_app_core::notifications::recipients
-//! [`send`]: oxy_app_core::notifications::send
+//! [`recipients`]: oxy_notifications::recipients
+//! [`send`]: oxy_notifications::send
 
 use serde_json::{Value, json};
 
 use super::super::env_policy::{self, HostOp, Target};
 use super::ProjectFunctionHost;
-use oxy_app_core::notifications::compose;
-use oxy_app_core::notifications::input::{self, EmailRequest, NotifyInput};
-use oxy_app_core::notifications::recipients::{self, Skipped};
-use oxy_app_core::notifications::send::{
-    AppRef, EmailContent, Outgoing, SendError, send, thread_key,
-};
+use oxy_notifications::compose;
+use oxy_notifications::input::{self, EmailRequest, NotifyInput};
+use oxy_notifications::recipients::{self, Skipped};
+use oxy_notifications::send::{AppRef, EmailContent, Outgoing, SendError, send, thread_key};
 
 /// `ctx.notify` calls one invocation may make — the same bound as email: a
 /// loop over rows belongs in one call naming many people, not many calls.
@@ -175,7 +173,7 @@ impl ProjectFunctionHost {
         critical: bool,
         users: Vec<uuid::Uuid>,
         prefix: &str,
-    ) -> Result<oxy_app_core::notifications::send::Sent, String> {
+    ) -> Result<oxy_notifications::send::Sent, String> {
         let title = format!("{prefix}{}", parsed.title);
         let email = self.compose_email(&parsed, &title, prefix).await;
         let out = Outgoing {
@@ -251,7 +249,7 @@ impl ProjectFunctionHost {
 }
 
 fn sent_json(
-    sent: &oxy_app_core::notifications::send::Sent,
+    sent: &oxy_notifications::send::Sent,
     skipped: &[Skipped],
     environment: Option<Value>,
 ) -> Value {

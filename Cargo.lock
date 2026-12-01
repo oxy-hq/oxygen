@@ -9679,6 +9679,7 @@ dependencies = [
  "oxy-http",
  "oxy-identity",
  "oxy-metric-monitoring",
+ "oxy-notifications",
  "oxy-observability",
  "oxy-oltp",
  "oxy-platform",
@@ -10040,6 +10041,7 @@ dependencies = [
  "oxy-git",
  "oxy-http",
  "oxy-identity",
+ "oxy-notifications",
  "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
@@ -10091,6 +10093,7 @@ dependencies = [
  "oxy-config",
  "oxy-feature-flags",
  "oxy-metric-monitoring",
+ "oxy-notifications",
  "oxy-oltp",
  "oxy-platform",
  "oxy-semantic",
@@ -10148,6 +10151,7 @@ dependencies = [
  "oxy-host-dispatch",
  "oxy-http",
  "oxy-metric-monitoring",
+ "oxy-notifications",
  "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
@@ -10431,6 +10435,7 @@ dependencies = [
  "oxy-feature-flags",
  "oxy-git",
  "oxy-http",
+ "oxy-notifications",
  "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
@@ -11249,6 +11254,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-notifications"
+version = "0.5.162"
+dependencies = [
+ "agentic-core",
+ "async-trait",
+ "chrono",
+ "entity",
+ "handlebars",
+ "hex",
+ "once_cell",
+ "oxy-shared",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "sha2 0.11.2",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-observability"
 version = "0.5.162"
 dependencies = [
@@ -11513,6 +11540,7 @@ dependencies = [
  "oxy-git",
  "oxy-host-dispatch",
  "oxy-metric-monitoring",
+ "oxy-notifications",
  "oxy-observability",
  "oxy-oltp",
  "oxy-platform",

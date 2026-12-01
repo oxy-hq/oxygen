@@ -79,7 +79,7 @@
 //!   kinds through, layered by `oxy-server` onto `oxy-api-custom-apps`' routes.
 //!
 //! What every *source* of a notice needs — the app send, the platform notice
-//! write, the kinds, who — is `oxy_app_core::notifications`, because the
+//! write, the kinds, who — is `oxy_notifications`, because the
 //! sources are spread over contexts that may not reach this crate.
 
 // Laying out the larger handler futures (`catalog::handler`, `actions::run`)
@@ -133,8 +133,8 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::{get, patch, post};
 use oxy_app_core::AppState;
-use oxy_app_core::notifications::catalog::live_kinds::{KindSummary, LiveKinds};
 use oxy_app_core::seams::{NotificationsSeam, TaskSeam};
+use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The notification routes, relative to the `/api` root — moved out of
@@ -284,7 +284,7 @@ pub fn seam() -> NotificationsSeam {
 /// workspace-less send through, the agentic-runtime observers that raise run
 /// notices, and the push transports; whether any push transport is configured.
 fn install_process_hooks() -> bool {
-    oxy_app_core::notifications::inline::install(delivery::deliver_inline);
+    oxy_notifications::inline::install(delivery::deliver_inline);
     // A run this process drives to a terminal failure is announced to whoever
     // started it (`oxy.run_failed`); an Ask run whose asker wanted to hear when
     // it ended, done or failed, to them (`oxy.ask_finished`), and each time it
@@ -296,7 +296,7 @@ fn install_process_hooks() -> bool {
 }
 
 /// The live catalogue, as the staff console's app test reads it
-/// (`oxy_app_core::notifications::catalog::live_kinds`).
+/// (`oxy_notifications::catalog::live_kinds`).
 pub fn live_kinds() -> Arc<dyn LiveKinds> {
     Arc::new(LiveCatalogue)
 }

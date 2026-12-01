@@ -1,5 +1,5 @@
 //! The delivery task's executor: the worker side of
-//! `oxy_app_core::notifications::task`, which queues it. Delivery is the push,
+//! `oxy_notifications::task`, which queues it. Delivery is the push,
 //! email and Slack transport, so the executor is this crate's (handed to the
 //! driver through `SurfaceSeams::tasks`).
 
@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-pub use oxy_app_core::notifications::task::*;
+pub use oxy_notifications::task::*;
 
 pub struct NotificationDeliverExecutor {
     pub db: DatabaseConnection,

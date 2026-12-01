@@ -1,4 +1,4 @@
-//! `oxy_app_core::notifications::send` plus the one thing it cannot do: deliver
+//! `oxy_notifications::send` plus the one thing it cannot do: deliver
 //! inline.
 //!
 //! A send with no workspace has no run to queue the delivery under, so it is
@@ -7,14 +7,14 @@
 
 use sea_orm::DatabaseConnection;
 
-pub use oxy_app_core::notifications::send::*;
+pub use oxy_notifications::send::*;
 
 /// Send one notification; deliver it inline when it has no workspace to queue
-/// the delivery under. See [`oxy_app_core::notifications::send::send`] for the
+/// the delivery under. See [`oxy_notifications::send::send`] for the
 /// order of writes.
 pub async fn send(db: &DatabaseConnection, out: Outgoing) -> Result<Sent, SendError> {
     let inline = out.workspace_id.is_none();
-    let sent = oxy_app_core::notifications::send::send(
+    let sent = oxy_notifications::send::send(
         db,
         &super::inbox_store::OltpInbox,
         &super::delivery_queue::RuntimeQueue,

@@ -217,6 +217,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 chrono = { workspace = true }
 
 [dev-dependencies]
+# `console_test_notification`, `token_auth::service_accounts`: the notifications domain (domain S2).
+oxy-notifications = { workspace = true }
 # `sentry::test::with_captured_events`, so the event filter below is pinned
 # against what sentry-tracing actually does rather than against a reading of it.
 sentry = { workspace = true, features = ["test"] }

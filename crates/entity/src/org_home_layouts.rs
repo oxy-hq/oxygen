@@ -2,7 +2,7 @@
 //! draws, in what order, and which app widgets at what size.
 //!
 //! One row per org, the layout document as written (`layout`, checked against
-//! the org's widgets on every write by `oxy_app_core::widgets::layout::check`).
+//! the org's widgets on every write by `oxy_notifications::widgets::layout::check`).
 //! No row means the default home. Configuration of Oxy's own interface, with no
 //! org content in it, so it lives in Oxy's database (control plane).
 //!
@@ -24,7 +24,7 @@ pub struct Model {
     #[sea_orm(column_type = "JsonBinary")]
     pub layout: Json,
     /// The layout's `for`s, kept out of `layout` so an older server can still read
-    /// it (`oxy_app_core::widgets::layout::split_for_storage`). Ignored unless it
+    /// it (`oxy_notifications::widgets::layout::split_for_storage`). Ignored unless it
     /// names the document now in `layout`.
     #[sea_orm(column_type = "JsonBinary", nullable)]
     pub audiences: Option<Json>,

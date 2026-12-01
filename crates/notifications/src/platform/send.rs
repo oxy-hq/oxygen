@@ -25,8 +25,8 @@ use sea_orm::{
 use uuid::Uuid;
 
 use super::kinds::PlatformNotice;
-use crate::notifications::ports::DeliveryQueue;
-use crate::notifications::{inline, task};
+use crate::ports::DeliveryQueue;
+use crate::{inline, task};
 
 /// What one platform send did.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -20,8 +20,8 @@ use oxy_metric_monitoring::notify::{Bucket, Destination, Heading, OrgRoleTarget,
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
-use oxy_app_core::notifications::platform::people::org_members_from;
-use oxy_app_core::notifications::platform::{PlatformNotice, notify};
+use oxy_notifications::platform::people::org_members_from;
+use oxy_notifications::platform::{PlatformNotice, notify};
 
 /// The org members one workspace's `notify.people` names.
 pub struct PeopleInbox {
@@ -113,7 +113,7 @@ impl Destination for PeopleInbox {
 }
 
 // Who a `.monitor.yml` names. Moved here from the platform notices' `people`
-// (now `oxy_app_core::notifications::platform::people`): `notify.people` is
+// (now `oxy_notifications::platform::people`): `notify.people` is
 // the anomaly destination's vocabulary, and its only caller is this file.
 
 /// The org members a `.monitor.yml` `notify.people` list names, and the

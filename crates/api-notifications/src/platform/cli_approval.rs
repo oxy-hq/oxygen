@@ -26,7 +26,7 @@ use super::subjects::Record;
 
 /// The write: `oxy_app_core`'s, because the device-code flow that calls it is
 /// not this surface's.
-pub use oxy_app_core::notifications::platform::cli_approval::notify_cli_approval;
+pub use oxy_notifications::platform::cli_approval::notify_cli_approval;
 
 /// The page a person approves on. No `?code=`: they type it.
 pub const PAGE: &str = "/cli-auth/device";

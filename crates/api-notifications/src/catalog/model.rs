@@ -1,3 +1,3 @@
-//! Moved to `oxy_app_core::notifications::catalog::model`; re-exported at the old path.
+//! Moved to `oxy_notifications::catalog::model`; re-exported at the old path.
 
-pub use oxy_app_core::notifications::catalog::model::*;
+pub use oxy_notifications::catalog::model::*;

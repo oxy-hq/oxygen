@@ -89,7 +89,7 @@ impl DeliveryReport {
     }
 }
 
-/// [`deliver_send`] in the shape `oxy_app_core::notifications::inline` takes:
+/// [`deliver_send`] in the shape `oxy_notifications::inline` takes:
 /// the platform-notice write path below this surface delivers a send that has
 /// no workspace to queue under through it. Installed at boot by `oxy serve` and
 /// `oxy worker`, which refuse to start without it.

@@ -23,7 +23,7 @@ use chrono::Utc;
 use entity::org_members::OrgRole;
 use entity::{app_build_checks, app_builds, apps};
 use futures::FutureExt;
-use oxy_app_core::notifications::platform::{PlatformNotice, people};
+use oxy_notifications::platform::{PlatformNotice, people};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -226,7 +226,7 @@ pub async fn notify(
         check_id: check.id,
     };
     let who = recipients(db, app.org_id, moved_by).await?;
-    let sent = oxy_app_core::notifications::platform::notify(
+    let sent = oxy_notifications::platform::notify(
         db,
         &crate::functions::notify_ports::RuntimeQueue,
         &notice,

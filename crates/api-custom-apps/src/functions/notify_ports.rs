@@ -1,4 +1,4 @@
-//! The adapters for the ports `oxy_app_core::notifications` sends through,
+//! The adapters for the ports `oxy_notifications` sends through,
 //! for this crate's sends (`ctx.notify`, the console's test notification, the
 //! production-check follow-up):
 //!
@@ -12,16 +12,14 @@
 //! The inbox store's adapter is `crate::oltp::notification_inbox`. A surface
 //! never imports another (S3), so each surface that sends a notification holds
 //! its own copies; they only translate, and what is sent is decided in
-//! `oxy_app_core::notifications`.
+//! `oxy_notifications`.
 
 use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
 use async_trait::async_trait;
-use oxy_app_core::notifications::ports::{
-    AppHosts, DeliveryQueue, RoleAssignments, RoleHolder, RootTask,
-};
 use oxy_app_core::operating_graph::dto::AssignmentsQuery;
 use oxy_app_core::operating_graph::readers;
 use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, environment_url_for};
+use oxy_notifications::ports::{AppHosts, DeliveryQueue, RoleAssignments, RoleHolder, RootTask};
 use oxy_shared::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
 use uuid::Uuid;
