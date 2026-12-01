@@ -4,12 +4,9 @@ use std::collections::HashMap;
 
 // Config schema types now live in this crate (see `configs`).
 pub use super::configs::{
-    AnthropicModelConfig, GeminiModelConfig, HeaderValue, OPENAI_API_URL, OllamaModelConfig,
-    OpenAIModelConfig, default_openai_api_url,
+    AnthropicModelConfig, AzureModel, GeminiModelConfig, HeaderValue, OPENAI_API_URL,
+    OllamaModelConfig, OpenAIModelConfig, default_openai_api_url,
 };
-
-// Re-export from dependencies for convenience
-pub use oxy_shared::AzureModel;
 
 /// LLM model configuration supporting multiple vendors
 #[derive(Deserialize, Debug, Clone, Serialize, JsonSchema)]

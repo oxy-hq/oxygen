@@ -28,7 +28,6 @@ pub mod infrastructure;
 pub mod jinja;
 pub mod key_validation;
 pub mod log_noise;
-pub mod openai_config;
 pub mod origin;
 pub mod pin_scope;
 pub mod redact;
@@ -49,4 +48,3 @@ pub mod workspace_fs_probe;
 // Re-export commonly used items
 pub use errors::OxyError;
 pub use key_validation::{KeyValidationError, KeyValidationErrorKind};
-pub use openai_config::{AzureModel, ConfigType, CustomOpenAIConfig, HeaderValue};

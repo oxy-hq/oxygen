@@ -39,15 +39,11 @@ terminal-light = { workspace = true }
 home = { workspace = true }
 # `ttl_lru`: the bounded, TTL'd cache (moved down from oxy-app-core).
 lru = { workspace = true }
-schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 
 # HTTP/API (vocabulary only: StatusCode, HeaderMap, HeaderName). The outbound
 # client moved to the kernel leaf `oxy-http` (crates/http).
 http = { workspace = true }
 
-# AI/LLM
-async-openai = { workspace = true, features = ["byot", "_api"] }
-secrecy = { workspace = true }
 
 # Semantic model
 

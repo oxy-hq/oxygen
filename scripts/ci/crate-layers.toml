@@ -316,8 +316,8 @@ why = "Its pure functions are statistics."
 # entries go with them. The HTTP client already left for the kernel leaf
 # oxy-http (domain K2), taking reqwest with it.
 oxy-shared = [
-  "async-openai", "colored", "home", "http", "humantime", "lru", "minijinja",
-  "schemars", "secrecy", "terminal-light", "tokio",
+  "colored", "home", "http", "humantime", "lru", "minijinja", "terminal-light",
+  "tokio",
 ]
 oxy-airlayer-compat = ["airlayer", "lru", "sea-orm"]
 

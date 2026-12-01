@@ -13,10 +13,45 @@ use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use std::collections::HashMap;
 
-use oxy_shared::AzureModel;
+/// Header value that can be either a direct string or an environment variable reference.
+/// Used in model configurations to specify custom HTTP headers.
+#[derive(Serialize, Deserialize, Debug, JsonSchema, Clone)]
+#[serde(untagged)]
+pub enum HeaderValue {
+    /// Direct header value
+    Direct(String),
+    /// Header value from environment variable
+    EnvVar {
+        /// Environment variable name containing the header value
+        #[serde(rename = "env_var")]
+        env_var: String,
+    },
+}
 
-// Re-export HeaderValue so `oxy_llm::HeaderValue` keeps resolving.
-pub use oxy_shared::HeaderValue;
+impl HeaderValue {
+    /// Get the env var name if this is an EnvVar variant
+    pub fn env_var_name(&self) -> Option<&str> {
+        match self {
+            HeaderValue::EnvVar { env_var } => Some(env_var),
+            HeaderValue::Direct(_) => None,
+        }
+    }
+
+    /// Get the direct value if this is a Direct variant
+    pub fn direct_value(&self) -> Option<&str> {
+        match self {
+            HeaderValue::Direct(value) => Some(value),
+            HeaderValue::EnvVar { .. } => None,
+        }
+    }
+}
+
+/// Azure OpenAI deployment configuration
+#[derive(Deserialize, Debug, Clone, Serialize, JsonSchema)]
+pub struct AzureModel {
+    pub azure_deployment_id: String,
+    pub azure_api_version: String,
+}
 
 /// Default OpenAI API URL.
 pub const OPENAI_API_URL: &str = "https://api.openai.com/v1";

@@ -2,7 +2,6 @@ use std::sync::{PoisonError, TryLockError};
 
 use crate::semantic_error::SemanticLayerError;
 use ::http::StatusCode;
-use async_openai::error::OpenAIError;
 use thiserror::Error;
 use tokio::{sync::mpsc::error::SendError, task::JoinError};
 
@@ -387,19 +386,6 @@ impl From<OxyError> for StatusCode {
     }
 }
 
-const CONTEXT_WINDOW_EXCEEDED_CODE: &str = "string_above_max_length";
-
-impl From<OpenAIError> for OxyError {
-    fn from(value: OpenAIError) -> Self {
-        // Check if error message contains context window exceeded indication
-        let error_str = format!("{value:?}");
-        if error_str.contains(CONTEXT_WINDOW_EXCEEDED_CODE)
-            || error_str.contains("context_length_exceeded")
-        {
-            return OxyError::LLMError(
-                "Context window length exceeded. Shorten the prompt being sent to the LLM.".into(),
-            );
-        }
-        OxyError::RuntimeError(format!("Error in completion request: {value:?}"))
-    }
-}
+#[cfg(test)]
+#[path = "errors_tests.rs"]
+mod tests;
