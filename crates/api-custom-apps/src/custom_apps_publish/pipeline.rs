@@ -403,6 +403,8 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
     if !applied.summary().is_empty() {
         tracing::info!("publish: Airhouse {} for app {app_id}", applied.summary());
     }
+    // A listed catalog app's installs, each in its own org (`install`).
+    crate::custom_apps_migrations::migrate_installs(ctx.db, app_id, build_pk).await;
     Ok(())
 }
 

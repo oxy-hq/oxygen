@@ -41,8 +41,6 @@ pub(crate) mod call_run;
 mod call_scope;
 #[cfg(feature = "custom-app-functions")]
 mod capabilities;
-#[cfg(feature = "custom-app-functions")]
-use capabilities::manifest_capabilities;
 /// A queued run in a named app environment: how one is triggered, and the
 /// admission [`queued_admission`] decides for it.
 pub(crate) mod check_run;
@@ -1604,6 +1602,7 @@ async fn isolate_route(
         db: run.db,
         query_exec: run.query_exec,
         app,
+        caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
         body: request.body.to_vec(),
         method: request.method.as_str().to_string(),
@@ -1626,7 +1625,6 @@ async fn isolate_route(
         request_id: request_id_from_headers(request.headers),
         timeout: resolve_timeout(manifest),
         write_destinations: manifest.write_destinations(),
-        caps: manifest_capabilities(manifest, app, &prepared.build),
         logs: clock.logs.clone(),
         meters: clock.meters.clone(),
         // Fired by `client_gone` when the caller hangs up; a dashboard cancel
@@ -2130,6 +2128,7 @@ fn system_run_args<'a>(
         db: run.db,
         query_exec: run.query_exec,
         app,
+        caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
         body: input,
         // No real request behind a schedule; mirrors `FnRequest::from_body`.
@@ -2160,7 +2159,6 @@ fn system_run_args<'a>(
         request_id: None,
         timeout,
         write_destinations: manifest.write_destinations(),
-        caps: manifest_capabilities(manifest, app, &prepared.build),
         logs: clock.logs.clone(),
         meters: clock.meters.clone(),
         cancel: run.cancel,

@@ -229,7 +229,8 @@ pub async fn create_app(
             })?;
     }
 
-    create_app_unscoped(Json(req)).await
+    let created = create_app_unscoped(Json(req)).await?;
+    super::catalog::set_up_install_store(&db, created).await
 }
 
 /// The workspace a new row names belongs to its org; and an install
@@ -432,7 +433,6 @@ async fn create_app_unscoped(
             }
         }
     }
-
     Ok(Json(AppResponse::from_model_with_org(row, &org.slug)))
 }
 

@@ -480,6 +480,8 @@ async fn apply_migrations(
             tracing::info!(app_id = %app.id, build = %build.build_id, "promote: {summary}");
         }
     }
+    // A listed catalog app's installs, each in its own org (`install`).
+    crate::custom_apps_migrations::migrate_installs(db, app.id, build.id).await;
     Ok(MigrationsApplied {
         oltp: oltp.applied,
         airhouse: airhouse.applied,

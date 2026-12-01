@@ -97,6 +97,8 @@
 //! * [`sandbox_schema`] — a sandbox's own schema on that branch: created and
 //!   seeded from staging's with staging's ledger, migrated under
 //!   `schema:<sandbox schema>`, and dropped with its ledger rows.
+//! * [`install`] — a catalog install's store, named after its catalog app:
+//!   provisioned and migrated at install and on every release of the app.
 //! * [`stored`] — a build's declared files read back from the build store,
 //!   and which of them production's ledger has not recorded: what a promote
 //!   or a rollback plans and applies.
@@ -106,6 +108,7 @@ mod airhouse_drop;
 mod airhouse_home;
 mod apply;
 mod branch;
+mod install;
 mod plan;
 pub(crate) mod promote_nudge;
 mod sandbox_schema;
@@ -126,6 +129,7 @@ pub(crate) use branch::BRANCH_APPLY_TIMEOUT;
 #[doc(hidden)]
 pub use branch::apply_to_resolved_branch;
 pub(super) use branch::{apply_to_staging_branch, branch_warning};
+pub(crate) use install::{migrate_installs, migrate_new_install};
 pub(super) use plan::declare;
 pub use plan::declare_airhouse;
 pub use sandbox_schema::{

@@ -7,28 +7,58 @@ use super::*;
 /// The fail-closed capability gates `entry` grants, the same for a route call
 /// and a queued run.
 #[cfg(feature = "custom-app-functions")]
-pub(super) fn manifest_capabilities(
+fn manifest_capabilities(
     entry: &FunctionManifestEntry,
     app: &entity::apps::Model,
     build: &entity::app_builds::Model,
+    install_store: Option<&str>,
 ) -> host::FunctionCapabilities {
     let declared = declared_capabilities(entry, app, build);
     if oxy_custom_apps::source::is_catalog_install(app) {
-        return withheld_from_an_install(declared);
+        let oltp = install_oltp(entry.oltp_enabled(), install_store);
+        return withheld_from_an_install(declared, oltp);
     }
     declared
 }
 
-/// `caps` less every writer an install has no home for yet, and marked as an
-/// install's so the broker refuses what no manifest key names (`ctx.airway.run`).
-/// A function that declares a writer is refused before it runs
-/// (`install_gate`); this covers what the build declares for all its functions
-/// (`calls`, `oltpChanges`), and keeps a writer from ever being derived from an
-/// install's slug, which names a schema nobody migrated.
 #[cfg(feature = "custom-app-functions")]
-fn withheld_from_an_install(caps: host::FunctionCapabilities) -> host::FunctionCapabilities {
+impl pipeline::PreparedRun {
+    /// [`manifest_capabilities`] for the run this prepared.
+    pub(super) fn capabilities(
+        &self,
+        entry: &FunctionManifestEntry,
+        app: &entity::apps::Model,
+    ) -> host::FunctionCapabilities {
+        manifest_capabilities(entry, app, &self.build, self.install_store.as_deref())
+    }
+}
+
+/// An install's `ctx.oltp`: the store named after its catalog app, never one
+/// derived from the install's own slug. No name (the catalog app's slug
+/// cannot back one) leaves it closed.
+#[cfg(feature = "custom-app-functions")]
+fn install_oltp(enabled: bool, install_store: Option<&str>) -> host::WriterCapability {
+    match install_store {
+        Some(writer) if enabled => host::WriterCapability::Enabled {
+            writer: writer.to_string(),
+        },
+        _ => host::WriterCapability::Disabled,
+    }
+}
+
+/// `caps` with `oltp`, the install's own store, and less every writer an
+/// install has no home for yet, marked as an install's so the broker refuses
+/// what no manifest key names (`ctx.airway.run`). A function that declares
+/// such a writer is refused before it runs (`install_gate`); this covers what
+/// the build declares for all its functions (`calls`, `oltpChanges`), and keeps
+/// a writer from ever being derived from an install's slug.
+#[cfg(feature = "custom-app-functions")]
+fn withheld_from_an_install(
+    caps: host::FunctionCapabilities,
+    oltp: host::WriterCapability,
+) -> host::FunctionCapabilities {
     host::FunctionCapabilities {
-        oltp: host::WriterCapability::Disabled,
+        oltp,
         oltp_changes: false,
         airhouse: host::WriterCapability::Disabled,
         events: None,

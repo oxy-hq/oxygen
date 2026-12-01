@@ -228,8 +228,12 @@ impl WriterRef {
 /// the cross-app reach this derivation exists to prevent, needing no rename or
 /// delete, just two apps existing at once. So refuse an underscore here rather
 /// than depend on a validation rule living in another crate.
+///
+/// A slug starting `cat--` is refused for the same reason: it would derive
+/// a `cat__` name, which only a catalog app's installs own
+/// (`crate::catalog_writer`). Today's slugs never hold `--`; older ones may.
 pub fn app_writer_name(app_slug: &str) -> Option<String> {
-    if app_slug.contains('_') {
+    if app_slug.contains('_') || app_slug.starts_with("cat--") {
         return None;
     }
     let name = app_slug.replace('-', "_");

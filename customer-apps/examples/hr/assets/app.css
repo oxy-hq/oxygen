@@ -1,0 +1,87 @@
+/* People — one stylesheet, light, no build step. */
+:root {
+  --bg: #f7f7f5;
+  --card: #ffffff;
+  --ink: #18181b;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --brand: #3550ff;
+  --ok: #15803d;
+  --warn: #b45309;
+  --off: #a1a1aa;
+  --bad: #b91c1c;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); }
+
+.bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 1;
+}
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; }
+.brand img { color: var(--brand); }
+.org { font-weight: 500; font-size: 12px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; }
+.tools { display: flex; gap: 8px; }
+input, select, button { font: inherit; }
+input, select {
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--card); color: var(--ink);
+}
+#search { width: 220px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; padding: 20px 24px; align-items: start; }
+.roster, .detail { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.counts { padding: 12px 16px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 8px 16px; border-bottom: 1px solid var(--line); }
+td { padding: 10px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #fafafa; }
+tbody tr.on { background: #eef1ff; }
+.sub { color: var(--muted); font-size: 12px; }
+.state { padding: 16px; color: var(--muted); }
+.state.error { color: var(--bad); white-space: pre-wrap; }
+
+.chip { display: inline-block; font-size: 12px; border-radius: 999px; padding: 0 8px; border: 1px solid currentColor; }
+.chip.active { color: var(--ok); }
+.chip.starting, .chip.leaving { color: var(--warn); }
+.chip.former, .chip.no_record { color: var(--off); }
+
+.detail { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; }
+.detail header { padding: 16px; border-bottom: 1px solid var(--line); }
+.detail h2 { margin: 0; font-size: 18px; }
+.detail section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.detail h3 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.grid label.wide { grid-column: span 2; }
+.grid input, .grid select { color: var(--ink); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
+.actions { display: flex; gap: 8px; margin-top: 10px; }
+button { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button.primary { background: var(--brand); border-color: var(--brand); color: white; }
+button.link { border: 0; background: none; color: var(--bad); padding: 0; }
+.note { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.flash { color: var(--ok); font-size: 12px; margin-left: 8px; }
+
+/* The caller's view, which the function decides. */
+.view { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 10px; }
+.view.company { background: #eef1ff; color: var(--brand); }
+.view.team { background: #ecfdf3; color: var(--ok); }
+.view.self { background: #fff7ed; color: var(--warn); }
+.you { margin-left: 6px; font-size: 11px; color: var(--brand); border: 1px solid currentColor; border-radius: 999px; padding: 0 6px; vertical-align: middle; }
+
+.stats { display: flex; gap: 0; border-bottom: 1px solid var(--line); }
+.stat { flex: 1; padding: 12px 16px; border-right: 1px solid var(--line); }
+.stat:last-child { border-right: 0; }
+.stat .value { font-size: 22px; font-weight: 600; }
+.stat .label { font-size: 12px; color: var(--muted); }
+.pad { padding: 0 16px 14px; }
+input:disabled { background: var(--bg); color: var(--muted); }
+
+/* An employee sees only themselves: no roster, no filters, one record. */
+body[data-view="self"] .tools,
+body[data-view="self"] .roster { display: none; }
+body[data-view="self"] .layout { grid-template-columns: minmax(0, 640px); justify-content: center; }
+body[data-view="self"] .detail { position: static; max-height: none; }

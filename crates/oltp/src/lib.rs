@@ -51,6 +51,7 @@
 //! Design: `internal-docs/per-org-oltp-postgres.md`.
 
 pub mod branches;
+pub mod catalog_writer;
 pub mod changes;
 pub mod config;
 pub mod confinement_audit;

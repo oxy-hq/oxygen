@@ -108,13 +108,45 @@ pub(crate) async fn apply_on_promote(
     if let Some(done) = nothing_pending(db, app_id, declared, &TARGET).await? {
         return Ok(done);
     }
-
     let writer = app_writer(app_slug)?;
+    let store = Store {
+        app_id,
+        org_id,
+        writer: &writer,
+        target: TARGET,
+    };
+    apply_as(db, store, build_pk, files).await
+}
+
+/// Whose production store an apply writes: the app row and target its ledger
+/// is recorded under, the org whose OLTP holds it, and the writer it runs as.
+pub(super) struct Store<'a> {
+    pub(super) app_id: Uuid,
+    pub(super) org_id: Uuid,
+    pub(super) writer: &'a oxy_oltp::schema::WriterRef,
+    pub(super) target: MigrationTarget,
+}
+
+/// [`apply_on_promote`]'s apply to `store`: for an app, its own writer; for a
+/// catalog install, the one named after its catalog app (`super::install`).
+pub(super) async fn apply_as(
+    db: &DatabaseConnection,
+    store: Store<'_>,
+    build_pk: Uuid,
+    files: PromoteFiles<'_>,
+) -> Result<Applied, MigrationError> {
+    let Store {
+        app_id,
+        org_id,
+        writer,
+        target,
+    } = store;
+    let declared = files.declared;
     // NOT `NoSchema`: an unprovisioned or disabled OLTP store is the OPERATOR's
     // state, and nothing the author can change in the bundle fixes it. Telling
     // CI "your change is wrong" about a store nobody has provisioned sends the
     // publisher to edit SQL that is already correct.
-    let conn = oxy_oltp::resolver::resolve_writer_connection_for_org(db, org_id, &writer)
+    let conn = oxy_oltp::resolver::resolve_writer_connection_for_org(db, org_id, writer)
         .await
         .map_err(|e| MigrationError::Infra {
             filename: String::new(),
@@ -122,7 +154,7 @@ pub(crate) async fn apply_on_promote(
         })?;
     let dest = Destination {
         conn: &conn,
-        target: TARGET,
+        target,
         session_setup: None,
         cut: None,
         signing: files.captures_changes.then_some(ChangeSigning {

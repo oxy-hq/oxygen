@@ -3,17 +3,24 @@
 //!
 //! A route call to an install runs its catalog app's production build
 //! (`env_resolve::resolve_function_environment_cached`), as the installing
-//! org: its workspace, its storage silo, its members. Some powers need more
-//! than that, and an install has none of them yet:
+//! org: its workspace, its storage silo, its members. Two powers an install
+//! has as any app does:
 //!
-//! - **A data home of its own.** `ctx.oltp`, `ctx.airhouse`, warehouse writes
-//!   and events are written under a schema named after the app, and an
-//!   install's (named after the catalog app, migrated per install) is the next
-//!   phase. Derived from the install's slug today, it would be a schema nobody
-//!   migrated.
-//! - **An admin's approval.** Notifying people, sending email, reading the
-//!   org's people, platform facts and actions, and writing secrets are approved
-//!   per install at install time (§2.4), which does not exist yet.
+//! - **`ctx.oltp`**, in a store named after the catalog app
+//!   (`oxy_oltp::catalog_writer::catalog_writer_name`), the same name in every org.
+//!   Installing provisions it and applies the catalog build's migrations;
+//!   every production release of the catalog app applies them again to each
+//!   install (`custom_apps_migrations::install`).
+//! - **`org.read`**, the org's people, places and assignments, scoped to the
+//!   install's audience. Only Oxy lists and installs catalog apps (§2.5).
+//!
+//! Others need more than that, and an install has none of them yet:
+//!
+//! - **More data homes.** `ctx.airhouse`, warehouse writes and events are
+//!   written under schemas no install has.
+//! - **An admin's approval.** Notifying people, sending email, platform facts
+//!   and actions, and writing secrets are approved per install at install
+//!   time (§2.4), which does not exist yet.
 //!
 //! A function that declares any of them is refused before it runs, naming the
 //! first, rather than run with the power quietly missing. `ctx.airway.run` has
@@ -30,7 +37,6 @@ use super::FunctionManifestEntry;
 /// cannot have yet, or `None` when it declares none.
 pub(super) fn lacks(entry: &FunctionManifestEntry) -> Option<&'static str> {
     [
-        (entry.oltp_enabled(), "oltp"),
         (entry.airhouse_enabled(), "airhouse"),
         (!entry.write_destinations().is_empty(), "destinations"),
         (
@@ -41,7 +47,6 @@ pub(super) fn lacks(entry: &FunctionManifestEntry) -> Option<&'static str> {
         (entry.secrets_write(), "secrets"),
         (entry.notify_kinds().is_some(), "notify"),
         (entry.email_send(), "email"),
-        (entry.org_read(), "org"),
         (entry.platform_facts(), "platform"),
         (!entry.platform_actions().is_empty(), "oxygen"),
     ]
@@ -54,7 +59,7 @@ pub(super) fn lacks(entry: &FunctionManifestEntry) -> Option<&'static str> {
 pub(super) fn refused_message(function_name: &str, power: &str) -> String {
     format!(
         "function '{function_name}' declares `{power}`, which an installed catalog app \
-         cannot use yet: an install has no data home or approved powers of its own"
+         cannot use yet: an install has no such data home or approved power of its own"
     )
 }
 
@@ -101,9 +106,20 @@ mod tests {
     }
 
     #[test]
+    fn its_own_store_and_the_org_directory_run() {
+        assert_eq!(
+            lacks(&entry(serde_json::json!({
+                "route": true,
+                "oltp": { "enabled": true },
+                "org": { "read": true }
+            }))),
+            None
+        );
+    }
+
+    #[test]
     fn a_data_home_or_an_approved_power_is_named() {
         for (json, key) in [
-            (serde_json::json!({ "oltp": { "enabled": true } }), "oltp"),
             (
                 serde_json::json!({ "airhouse": { "enabled": true } }),
                 "airhouse",

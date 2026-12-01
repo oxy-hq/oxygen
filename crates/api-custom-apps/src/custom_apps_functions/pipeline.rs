@@ -106,6 +106,9 @@ pub(super) struct PreparedRun {
     pub(super) build: app_builds::Model,
     pub(super) policy: EnvPolicy,
     pub(super) artifact_js: String,
+    /// For an install, the OLTP writer named after its catalog app
+    /// (`oxy_oltp::catalog_writer`); `None` for any other app.
+    pub(super) install_store: Option<String>,
 }
 
 /// Why a run did not reach the isolate, rendered by each door in its own
@@ -367,7 +370,14 @@ pub(super) async fn prepare(
         build,
         policy,
         artifact_js: String::from_utf8_lossy(&artifact).into_owned(),
+        install_store: install_store(app, run_build),
     })
+}
+
+/// An install's OLTP writer, named after the catalog app that owns its build.
+fn install_store(app: &apps::Model, run_build: RunBuild) -> Option<String> {
+    oxy_custom_apps::source::is_catalog_install(app)
+        .then(|| oxy_oltp::catalog_writer::catalog_writer_name(run_build.owner))
 }
 
 /// The build record, from the replica's build cache when it holds it. A build

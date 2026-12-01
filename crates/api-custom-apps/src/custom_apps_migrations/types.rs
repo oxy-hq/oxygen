@@ -22,6 +22,10 @@ pub enum MigrationTarget {
     Branch(String),
     /// A non-production Airhouse schema, by name.
     Schema(String),
+    /// A catalog install's store in this org, recorded under the catalog
+    /// app: the store is the org's and the app's, so it outlives any one
+    /// install row (`super::install`).
+    Install(uuid::Uuid),
 }
 
 impl MigrationTarget {
@@ -31,6 +35,7 @@ impl MigrationTarget {
             Self::Production => oxy_oltp::branches::LEDGER_PRODUCTION.to_string(),
             Self::Branch(id) => oxy_oltp::branches::ledger_target(id),
             Self::Schema(name) => format!("schema:{name}"),
+            Self::Install(org_id) => format!("install:{org_id}"),
         }
     }
 }
