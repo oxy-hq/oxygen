@@ -289,6 +289,7 @@ fn app(user: AuthenticatedUser) -> Router {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         });
     let previews = previews_tree(&state);
@@ -303,21 +304,7 @@ fn app(user: AuthenticatedUser) -> Router {
         .layer(middleware::from_fn_with_state(
             oxy_workspace_runtime::request::workspace_context::WorkspaceMiddlewareState(
                 crate::workspace_request_state::from_app_state(&state),
-                oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                    oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                        dispatcher: std::sync::Arc::new(
-                            crate::compile_dispatcher::OxyCompileDispatcherFactory,
-                        ),
-                        monitoring: crate::no_monitoring::adapters(),
-                        revisions: oxy_app_core::app_state::compiled_revisions(),
-                        pool_ceiling: oxy_app_core::config::BootConfig::current()
-                            .airhouse_pool
-                            .ceiling(),
-                        workspace_opener: crate::workspace_ports::workspace_opener(),
-                        local_duckdb: crate::workspace_ports::local_duckdb(),
-                    },
-                ),
+                crate::runtime_host(),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),
                 crate::ide_forwarder::IdeProxyForwarder::shared(),
             ),

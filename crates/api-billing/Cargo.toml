@@ -71,6 +71,7 @@ entity = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-platform = { workspace = true }     # the harness installs the process's platform database
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

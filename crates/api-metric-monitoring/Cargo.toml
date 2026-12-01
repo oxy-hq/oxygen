@@ -70,6 +70,7 @@ tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }
 wiremock = { workspace = true }          # the insights delivery's Slack, mocked
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

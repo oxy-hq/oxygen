@@ -85,7 +85,7 @@ async fn stage(t: &Tenant, workspace: Uuid, root: &std::path::Path) -> Uuid {
         promote: true, // asked for, and refused: staging never promotes
         kind: RevisionKind::Staging,
         owner_user_id: None,
-        config_gate: Some(runtime_config_gate()),
+        config_gate: Some(runtime_config_gate(oxy_feature_flags::port())),
     })
     .await
     .expect("compile the branch");

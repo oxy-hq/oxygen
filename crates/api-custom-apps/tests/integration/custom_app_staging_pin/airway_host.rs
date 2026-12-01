@@ -36,6 +36,25 @@ impl FunctionQueryExecutor for NoQueries {
     }
 }
 
+/// The runtime host the function's project context is built with: no
+/// compiles, no monitoring, and the real workspace and feature-flags ports.
+fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
+            pool_ceiling: oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
+        },
+    )
+}
+
 /// A host for `workspace`, its manager built at `revision` (`None`: the
 /// working copy at `root`).
 pub(super) async fn host(
@@ -51,22 +70,7 @@ pub(super) async fn host(
         .build()
         .await
         .expect("workspace manager");
-    let project = Arc::new(OxyProjectContext::new(
-        manager,
-        &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                revisions: oxy_app_core::app_state::compiled_revisions(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-            },
-        ),
-    ));
+    let project = Arc::new(OxyProjectContext::new(manager, &runtime_host()));
     into_arc(ProjectFunctionHost::new(
         Arc::new(OxyFunctionContext(
             project,

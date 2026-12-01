@@ -110,7 +110,7 @@ async fn receiving_workspace(t: &Tenant, ch: &ClickHouseServer) -> ReceivingWork
         kind: RevisionKind::Main,
         owner_user_id: None,
         // The gate the production compile paths (worker and CLI) install.
-        config_gate: Some(runtime_config_gate()),
+        config_gate: Some(runtime_config_gate(oxy_feature_flags::port())),
     })
     .await
     .expect("compile the workspace");
@@ -149,6 +149,7 @@ async fn rows_in(source: &Path, table: &str) -> Vec<(String, i64)> {
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         ),
     )

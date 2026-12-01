@@ -125,7 +125,7 @@ pub async fn run_compile(args: CompileArgs) -> Result<(), OxyError> {
         owner_user_id: None,
         // Same read-time deserialisation gate the worker installs, so `oxy
         // compile` on a working copy catches an unreadable config locally too.
-        config_gate: Some(oxy_compile_runtime::config_gate::runtime_config_gate()),
+        config_gate: Some(runtime_config_gate()),
     })
     .await
     .map_err(compile_error_to_oxy)?;
@@ -238,4 +238,10 @@ fn kind_label(kind: &FailureKind) -> &'static str {
 
 fn compile_error_to_oxy(e: CompileError) -> OxyError {
     OxyError::RuntimeError(format!("compile failed: {e}"))
+}
+
+/// The compile runtime's config gate over the process's feature-flags port
+/// (domain K7), as the compile worker installs it.
+fn runtime_config_gate() -> std::sync::Arc<dyn oxy_compile::ConfigGate> {
+    oxy_compile_runtime::config_gate::runtime_config_gate(crate::workspace_ports::feature_flags())
 }

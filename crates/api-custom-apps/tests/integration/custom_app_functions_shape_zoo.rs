@@ -98,7 +98,7 @@ pub(crate) async fn compile(t: &Tenant, root: &Path) -> Uuid {
         promote: true,
         kind: RevisionKind::Main,
         owner_user_id: None,
-        config_gate: Some(runtime_config_gate()),
+        config_gate: Some(runtime_config_gate(oxy_feature_flags::port())),
     })
     .await
     .expect("compile the workspace");
@@ -160,6 +160,7 @@ async fn load_warehouse_zoo(root: &Path, database: &str, engine: Engine, zoo: &L
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         ),
     )

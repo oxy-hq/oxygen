@@ -112,6 +112,7 @@ impl OxyCompileDispatcher {
             self.db.clone(),
             Arc::new(OxyPreviewChangeCheck),
             Arc::new(OxyCompiledConfigReader),
+            crate::workspace_ports::feature_flags(),
         )
     }
 

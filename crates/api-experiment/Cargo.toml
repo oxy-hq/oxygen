@@ -91,6 +91,7 @@ tokio = { workspace = true, features = ["test-util"] }
 # allows. default-features off so the test build turns on neither the V8
 # runtime (`custom-app-functions`) nor `dev-tools`.
 oxy-server = { path = "../server", default-features = false }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

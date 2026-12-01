@@ -81,6 +81,7 @@ oxy-test-utils = { workspace = true }    # the harness takes its Postgres from h
 agentic-pipeline = { workspace = true }
 agentic-runtime = { workspace = true }   # the LLM runs the llm-usage case seeds
 entity = { workspace = true }            # the fixture's rows
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

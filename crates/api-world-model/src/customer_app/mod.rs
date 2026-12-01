@@ -71,6 +71,7 @@ pub async fn enter_semantic_boundary(
                 .ceiling(),
             workspace_opener: state.workspace_opener.clone(),
             local_duckdb: state.local_duckdb,
+            feature_flags: state.feature_flags,
         },
     );
     let boundary = open_semantic_boundary(app.gated(), &host).await?;

@@ -87,7 +87,7 @@ t0 = [
 t1 = [
   "agentic-connector", "agentic-llm", "agentic-runtime", "agentic-semantic",
   "airhouse", "contracts-authz", "migration", "omni",
-  "oxy-auth", "oxy-compile", "oxy-feature-flags", "oxy-git",
+  "oxy-auth", "oxy-compile", "oxy-git",
   "oxy-config", "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-semantic", "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi",
@@ -98,13 +98,17 @@ t1 = [
 # oxy sits here since depth G6: it is the config adapter (the loader behind the
 # `oxy-config` ports, plus the workspace extractors), so inner tiers take the
 # ports from oxy-config and only oxy-server or a surface names `oxy`.
+# oxy-feature-flags sits here since domain K7 (2026-12-01): it is the flag
+# store's adapter behind the kernel's `FeatureFlags` port
+# (`oxy_shared::feature_flags`), so a domain reads flags through the port and
+# only oxy-server (which wires it) and a surface name the crate.
 # oxy-test-utils is not a domain: it sits here (depth F4) because it names
 # `migration` (T1) and every crate that uses it does so as a dev-dependency,
 # which the tiers exempt. A normal dependency on it is a tier line like any other.
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-ports",
   "oxy", "oxy-app-core", "oxy-cameras", "oxy-compile-runtime",
-  "oxy-custom-apps", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
+  "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-test-utils", "oxy-usage-report",
   "oxy-workspace-health",
@@ -202,7 +206,6 @@ allowed = [
   "oxy-compile-runtime -> agentic-runtime",     # S6
   "oxy-compile-runtime -> oxy-compile",         # S6
   "oxy-compile-runtime -> oxy-config",          # S6
-  "oxy-compile-runtime -> oxy-feature-flags",   # S6
   "oxy-compile-runtime -> oxy-git",             # S6
   "oxy-compile-runtime -> oxy-oltp",            # S6
   "oxy-compile-runtime -> oxy-platform",        # S6
@@ -248,7 +251,6 @@ allowed = [
   "oxy-workspace-runtime -> oxy-auth",          # S3
   "oxy-workspace-runtime -> oxy-compile",       # S3
   "oxy-workspace-runtime -> oxy-config",        # S3
-  "oxy-workspace-runtime -> oxy-feature-flags", # S3
   "oxy-workspace-runtime -> oxy-git",           # S3
   "oxy-workspace-runtime -> oxy-host-dispatch", # S3
   "oxy-workspace-runtime -> oxy-observability", # S3

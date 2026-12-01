@@ -418,7 +418,7 @@ impl ProjectHost for OxyProjectContext {
     /// The `react_memory` flag for the workspace's org; `false` when the org
     /// cannot be read.
     async fn react_memory_enabled(&self) -> bool {
-        self.org_flag(oxy_feature_flags::REACT_MEMORY).await
+        self.org_flag(oxy_shared::feature_flags::REACT_MEMORY).await
     }
 
     /// The bucket (or, with none, the state directory), for every served run:

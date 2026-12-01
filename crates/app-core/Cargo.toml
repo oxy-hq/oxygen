@@ -116,6 +116,7 @@ tower = { workspace = true, features = ["util"] }
 # an emulator, so the attachment wire format is asserted against the real SDK serializer.
 aws-smithy-http-client = { workspace = true, features = ["test-util"] }
 aws-credential-types = { workspace = true, features = ["test-util"] }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

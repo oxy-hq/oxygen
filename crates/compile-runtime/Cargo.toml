@@ -24,8 +24,6 @@ oxy-airlayer-compat = { workspace = true }
 oxy-compile = { workspace = true }
 # `request`: the working-copy fallback reads a branch's head and worktree.
 oxy-git = { workspace = true }
-# The config gate's rollout flags (`cache`, `rollout`).
-oxy-feature-flags = { workspace = true }
 # `migrator`: apply a revision's OLTP schemas before it is promoted.
 oxy-oltp = { workspace = true }
 oxy-shared = { workspace = true }
@@ -63,6 +61,7 @@ oxy-test-utils = { workspace = true }
 # `worker`'s test of the previews hand-off: its `ports::PreviewChangeCheck`
 # double makes the previews' enqueue, as the production adapter does.
 oxy-previews = { workspace = true }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

@@ -124,6 +124,7 @@ pub(crate) async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<OxyProjectC
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         ),
     ))
@@ -193,6 +194,7 @@ pub(crate) async fn run_to_the_end(fx: &Fx) -> Value {
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),
                     local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
                 },
             ),
         ),

@@ -16,7 +16,6 @@ edition.workspace = true
 # fence and the seam types come from oxy-app-core and oxy-server-authz. The
 # lifecycle audit is oxy-identity's. oxy-app never depends back on this crate.
 oxy-app-core = { workspace = true }  # AppState, the audit writer, the emails
-oxy-feature-flags = { workspace = true }  # the reads `/auth/config` reports
 oxy-identity = { workspace = true }  # the token lifecycle audit
 oxy-custom-apps = { workspace = true }  # GitHub's OIDC signing keys
 oxy = { workspace = true }           # database client
@@ -89,6 +88,7 @@ agentic-pipeline = { workspace = true }
 oxy-cameras = { workspace = true }
 tempfile = { workspace = true }
 oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

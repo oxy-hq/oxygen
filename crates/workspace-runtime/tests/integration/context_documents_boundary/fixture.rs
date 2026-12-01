@@ -119,7 +119,9 @@ pub(super) async fn compile(db: &DatabaseConnection, ws_id: Uuid, root: &Path) -
         promote: true,
         kind: oxy_compile::RevisionKind::Main,
         owner_user_id: None,
-        config_gate: Some(oxy_compile_runtime::config_gate::runtime_config_gate()),
+        config_gate: Some(oxy_compile_runtime::config_gate::runtime_config_gate(
+            oxy_feature_flags::port(),
+        )),
     })
     .await
     .expect("compile the workspace");
@@ -157,6 +159,7 @@ pub(super) async fn context(ws_id: Uuid, root: &Path, revision: Option<Uuid>) ->
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         ),
     )

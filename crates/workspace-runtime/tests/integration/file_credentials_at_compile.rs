@@ -49,7 +49,7 @@ async fn compile(
         promote: true,
         kind: RevisionKind::Main,
         owner_user_id: None,
-        config_gate: Some(runtime_config_gate()),
+        config_gate: Some(runtime_config_gate(oxy_feature_flags::port())),
     })
     .await
     .expect("the compile runs")

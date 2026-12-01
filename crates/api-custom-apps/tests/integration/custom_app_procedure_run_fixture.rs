@@ -129,7 +129,7 @@ pub(crate) async fn fixture_with(files: &[(&str, &str)]) -> Fixture {
         promote: true,
         kind: RevisionKind::Main,
         owner_user_id: None,
-        config_gate: Some(runtime_config_gate()),
+        config_gate: Some(runtime_config_gate(oxy_feature_flags::port())),
     })
     .await
     .expect("compile the workspace");
@@ -171,6 +171,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
         workspace_opener: crate::workspace_ports::workspace_opener(),
         local_duckdb: crate::workspace_ports::local_duckdb(),
+        feature_flags: crate::workspace_ports::feature_flags(),
         tenancy: crate::workspace_ports::tenancy_membership(),
     };
     Router::new()
@@ -270,6 +271,7 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),
                     local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
                 },
             ),
         )),
@@ -294,6 +296,7 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),
                     local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
                 },
             ),
             // Production's port over `db`, as `oxy-server` builds it over its

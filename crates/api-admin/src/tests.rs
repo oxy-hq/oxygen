@@ -63,6 +63,7 @@ async fn every_audit_route_is_mounted() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         },
     ));
@@ -112,6 +113,7 @@ async fn every_app_admins_route_is_mounted() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         },
     ));
@@ -155,6 +157,7 @@ async fn every_feature_flag_console_route_is_mounted() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         },
     ));
@@ -208,6 +211,7 @@ async fn the_routing_manifest_is_mounted_in_its_own_section() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         });
     let trace = |uri: &'static str| {
@@ -281,6 +285,7 @@ async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         },
     ));
@@ -327,6 +332,7 @@ async fn every_assume_route_is_mounted() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         },
     ));
@@ -369,6 +375,7 @@ async fn assume_role_is_never_behind_the_staff_door() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         });
     let trees = admin_sections()
@@ -409,6 +416,7 @@ async fn every_internal_jobs_route_is_mounted() {
             compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
         },
     ));

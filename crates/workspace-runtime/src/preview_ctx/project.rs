@@ -201,8 +201,12 @@ impl ProjectHost for PreviewPlatformContext {
     /// `read_only` claim fails react's readiness, and the agent stays on the
     /// FSM (`read_only_not_ready`).
     async fn react_runtime_enabled(&self) -> bool {
-        crate::project_ctx::react_flag::react_runtime_for(self.flag_db.as_ref(), self.workspace_id)
-            .await
+        crate::project_ctx::react_flag::react_runtime_for(
+            self.inner.runtime_host().feature_flags(),
+            self.flag_db.as_ref(),
+            self.workspace_id,
+        )
+        .await
     }
 
     /// `false`, whatever the org's `react_memory` flag says: a preview writes

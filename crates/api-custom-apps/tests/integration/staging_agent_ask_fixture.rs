@@ -42,6 +42,7 @@ pub(crate) static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host:
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         )
     });

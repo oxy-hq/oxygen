@@ -87,6 +87,7 @@ fn host(deps: &TaskDeps<'_>) -> RuntimeHost {
             .ceiling(),
         workspace_opener: deps.workspace_opener.clone(),
         local_duckdb: deps.local_duckdb,
+        feature_flags: deps.feature_flags,
     })
 }
 

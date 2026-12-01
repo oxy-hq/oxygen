@@ -97,6 +97,11 @@ pub struct AppState {
     /// (`crates/server/src/workspace_ports.rs`). `'static`: the pool is the
     /// process's, and the connect policies that carry it stay `Copy`.
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+    /// The feature-flags port (`oxy_shared::feature_flags::FeatureFlags`,
+    /// domain K7), which every `RuntimeHost` an API crate builds carries.
+    /// Required like the other ports; the host wires `oxy-feature-flags`'
+    /// adapter (`crates/server/src/workspace_ports.rs`).
+    pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
     /// The tenancy membership port (`oxy_shared::domain::tenancy`, domain K6):
     /// what a domain asks "is this person in this org, and as what" through,
     /// instead of reading `org_members` itself. Required like the compile
@@ -174,6 +179,7 @@ pub struct BareAppStateParts {
     pub compiled_revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     pub workspace_opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+    pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
     pub tenancy: std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
 }
 
@@ -191,6 +197,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         compiled_revisions,
         workspace_opener,
         local_duckdb,
+        feature_flags,
         tenancy,
     } = parts;
     AppState {
@@ -211,6 +218,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         compiled_revisions,
         workspace_opener,
         local_duckdb,
+        feature_flags,
         tenancy,
     }
 }
@@ -258,6 +266,7 @@ mod tests {
             compiled_revisions: crate::app_state::compiled_revisions(),
             workspace_opener: workspace_ports::workspace_opener(),
             local_duckdb: workspace_ports::local_duckdb(),
+            feature_flags: workspace_ports::feature_flags(),
             tenancy: workspace_ports::tenancy_membership(),
         };
         // Construction does no I/O, so an unroutable URL is fine.

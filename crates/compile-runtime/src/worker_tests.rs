@@ -106,6 +106,7 @@ async fn compile_staging(db: &DatabaseConnection, ws: Uuid, root: &std::path::Pa
         Arc::new(db.clone()),
         Arc::new(PreviewsChangeCheck),
         Arc::new(NoCompiledConfig),
+        oxy_feature_flags::port(),
     );
     let mut task = worker.execute(CompileSpec {
         workspace_id: ws,

@@ -31,6 +31,9 @@ use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFact
 /// through the runtime.
 pub use oxy_airlayer_compat::MonitoringAdapters;
 pub use oxy_config::workspace_source::WorkspaceOpener;
+/// Re-exported so a surface that builds a host names the feature-flags port
+/// through the runtime (domain K7).
+pub use oxy_shared::feature_flags::FeatureFlags;
 
 use crate::connector::ConnectPorts;
 
@@ -61,6 +64,10 @@ pub struct RuntimeHost {
     /// database connects through (depth G5b). `oxy-server`'s, over `oxy`'s
     /// pool, in production.
     local_duckdb: &'static dyn LocalDuckDb,
+    /// The feature-flags port a context reads its per-org flags through
+    /// (`react_runtime`, `react_memory`; domain K7). `oxy-feature-flags`'
+    /// adapter in production (`crates/server/src/workspace_ports.rs`).
+    feature_flags: &'static dyn FeatureFlags,
 }
 
 /// Every port a [`RuntimeHost`] carries, by name: [`RuntimeHost::new`]'s one
@@ -76,6 +83,7 @@ pub struct RuntimeHostParts {
     pub pool_ceiling: PoolCeiling,
     pub workspace_opener: Arc<dyn WorkspaceOpener>,
     pub local_duckdb: &'static dyn LocalDuckDb,
+    pub feature_flags: &'static dyn FeatureFlags,
 }
 
 impl RuntimeHost {
@@ -88,6 +96,7 @@ impl RuntimeHost {
             pool_ceiling,
             workspace_opener,
             local_duckdb,
+            feature_flags,
         } = parts;
         Self {
             compile,
@@ -97,7 +106,13 @@ impl RuntimeHost {
             pool_ceiling,
             workspace_opener,
             local_duckdb,
+            feature_flags,
         }
+    }
+
+    /// The feature-flags port this host's contexts read their flags through.
+    pub fn feature_flags(&self) -> &'static dyn FeatureFlags {
+        self.feature_flags
     }
 
     /// What opens a workspace where a context has none yet.

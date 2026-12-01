@@ -1,10 +1,10 @@
 //! The per-org react flags (`react_runtime`, `react_memory`), read for this
-//! context's workspace.
+//! context's workspace through the host's feature-flags port (domain K7).
 
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
-use oxy_feature_flags::{FlagContext, REACT_RUNTIME, is_enabled, is_enabled_for};
+use oxy_shared::feature_flags::{FeatureFlags, FlagScope, REACT_RUNTIME};
 
 use super::OxyProjectContext;
 
@@ -34,15 +34,15 @@ impl FlagOrg {
         }
     }
 
-    /// `react_runtime` for this org. React is the default (the flag's
-    /// registry default is on), so a workspace with no org follows the
-    /// flag's value for everyone else ([`is_enabled`]: the kill switch and a
-    /// stored fallthrough still apply); one whose org cannot be read stays on
-    /// the FSM.
-    pub(crate) fn react_runtime(&self) -> bool {
+    /// `react_runtime` for this org, asked of `flags`. React is the default
+    /// (the flag's registry default is on), so a workspace with no org
+    /// follows the flag's value for everyone else ([`FlagScope::Global`]: the
+    /// kill switch and a stored fallthrough still apply); one whose org cannot
+    /// be read stays on the FSM, without asking.
+    pub(crate) fn react_runtime(&self, flags: &dyn FeatureFlags) -> bool {
         match self {
-            FlagOrg::Org(org_id) => is_enabled_for(REACT_RUNTIME, &FlagContext::org(*org_id)),
-            FlagOrg::NoOrg => is_enabled(REACT_RUNTIME),
+            FlagOrg::Org(org_id) => flags.enabled(REACT_RUNTIME, FlagScope::Org(*org_id)),
+            FlagOrg::NoOrg => flags.enabled(REACT_RUNTIME, FlagScope::Global),
             FlagOrg::Unknown(_) => false,
         }
     }
@@ -53,7 +53,11 @@ impl FlagOrg {
 /// no database, a missing row or a failed lookup reads off, with a warning.
 /// The workspace-preview platform reads its flag here, so a staff dry run
 /// follows the previewed org's flag as a served chat does.
-pub(crate) async fn react_runtime_for(db: Option<&DatabaseConnection>, workspace_id: Uuid) -> bool {
+pub(crate) async fn react_runtime_for(
+    flags: &dyn FeatureFlags,
+    db: Option<&DatabaseConnection>,
+    workspace_id: Uuid,
+) -> bool {
     let lookup = match db {
         Some(db) => workspace_org(db, workspace_id).await,
         None => Err("the context has no database".to_string()),
@@ -62,7 +66,7 @@ pub(crate) async fn react_runtime_for(db: Option<&DatabaseConnection>, workspace
     if let FlagOrg::Unknown(reason) = &org {
         tracing::warn!(%workspace_id, reason, flag = REACT_RUNTIME, "no org to read the flag for; it reads off");
     }
-    org.react_runtime()
+    org.react_runtime(flags)
 }
 
 /// The workspace row's `org_id` (`Ok(None)`: the row has none).
@@ -97,7 +101,7 @@ impl OxyProjectContext {
         if let FlagOrg::Unknown(reason) = &org {
             tracing::warn!(%workspace_id, reason, flag = REACT_RUNTIME, "no org to read the flag for; it reads off");
         }
-        org.react_runtime()
+        org.react_runtime(self.host.feature_flags())
     }
 
     /// Whether the per-org flag `key` is on for the workspace's org. Fails
@@ -106,7 +110,10 @@ impl OxyProjectContext {
     pub(super) async fn org_flag(&self, key: &'static str) -> bool {
         let workspace_id = self.workspace_manager.workspace_id();
         match self.flag_org(workspace_id).await {
-            FlagOrg::Org(org_id) => is_enabled_for(key, &FlagContext::org(org_id)),
+            FlagOrg::Org(org_id) => self
+                .host
+                .feature_flags()
+                .enabled(key, FlagScope::Org(org_id)),
             other => {
                 tracing::warn!(%workspace_id, org = ?other, flag = key, "no org to read the flag for; it reads off");
                 false
@@ -133,6 +140,8 @@ mod tests {
     use agentic_pipeline::platform::ProjectContext;
     use oxy::adapters::workspace::builder::WorkspaceBuilder;
     use oxy_test_utils::fixtures::TestFixture;
+
+    use oxy_shared::feature_flags::{FeatureFlags, FlagScope, REACT_RUNTIME};
 
     use super::{FlagOrg, OxyProjectContext};
 
@@ -187,10 +196,13 @@ mod tests {
     }
 
     /// The lookup the workspace-preview platform reads its flag through
-    /// fails closed the same way: with no database to read the org in, off.
+    /// fails closed the same way: with no database to read the org in, off,
+    /// even over a port that says on for everything.
     #[tokio::test]
     async fn the_shared_lookup_reads_off_with_no_database() {
-        assert!(!super::react_runtime_for(None, uuid::Uuid::new_v4()).await);
+        let flags = FakeFlags::default();
+        assert!(!super::react_runtime_for(&flags, None, uuid::Uuid::new_v4()).await);
+        assert!(flags.asked().is_empty(), "an unreadable org asks nothing");
     }
 
     /// A workspace with no org gets what every org no override names gets:
@@ -199,11 +211,54 @@ mod tests {
     /// stays on the FSM.
     #[test]
     fn a_workspace_with_no_org_runs_react_by_default() {
+        let flags = crate::workspace_ports::feature_flags();
         assert!(
-            FlagOrg::NoOrg.react_runtime(),
+            FlagOrg::NoOrg.react_runtime(flags),
             "a workspace with no org runs react by default"
         );
-        assert!(!FlagOrg::Unknown("lookup failed".into()).react_runtime());
+        assert!(!FlagOrg::Unknown("lookup failed".into()).react_runtime(flags));
+    }
+
+    /// A port that says on for every flag and records what it was asked.
+    #[derive(Default)]
+    struct FakeFlags {
+        asked: std::sync::Mutex<Vec<(&'static str, FlagScope)>>,
+    }
+
+    impl FakeFlags {
+        fn asked(&self) -> Vec<(&'static str, FlagScope)> {
+            self.asked.lock().unwrap().clone()
+        }
+    }
+
+    impl FeatureFlags for FakeFlags {
+        fn enabled(&self, key: &'static str, scope: FlagScope) -> bool {
+            self.asked.lock().unwrap().push((key, scope));
+            true
+        }
+
+        fn rollout_on(&self, _flag: &'static str) -> bool {
+            unreachable!("the react flags are not rollout gates")
+        }
+    }
+
+    /// The decision is made against the port it is handed: an org asks for
+    /// that org, a workspace with no org asks globally, and one whose org
+    /// cannot be read is off without asking, though the port says on.
+    #[test]
+    fn each_org_kind_asks_the_port_for_its_own_scope() {
+        let org_id = uuid::Uuid::new_v4();
+        let flags = FakeFlags::default();
+        assert!(FlagOrg::Org(org_id).react_runtime(&flags));
+        assert!(FlagOrg::NoOrg.react_runtime(&flags));
+        assert!(!FlagOrg::Unknown("lookup failed".into()).react_runtime(&flags));
+        assert_eq!(
+            flags.asked(),
+            vec![
+                (REACT_RUNTIME, FlagScope::Org(org_id)),
+                (REACT_RUNTIME, FlagScope::Global),
+            ]
+        );
     }
 
     /// A workspace row with a null `org_id` is a workspace with no org, not

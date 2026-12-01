@@ -1362,6 +1362,7 @@ pub(super) fn build_custom_task_registry(
         compiled_revisions: &compiled_revisions,
         workspace_opener: &workspace_opener,
         local_duckdb: crate::workspace_ports::local_duckdb(),
+        feature_flags: crate::workspace_ports::feature_flags(),
     };
     for seam in tasks.seams.iter() {
         reg.register(seam.kind, (seam.build)(&deps));

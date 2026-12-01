@@ -68,3 +68,4 @@ oxy-airlayer-compat = { workspace = true }
 serde_yaml = { workspace = true }
 # The detached driver ports the executor's tests hand it (depth agentic-4, B2).
 agentic-pipeline = { workspace = true }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)

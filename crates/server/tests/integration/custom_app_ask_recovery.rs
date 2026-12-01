@@ -55,6 +55,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
                 .ceiling(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
             local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
         },
     );
     CallerRunResolver::shared(
@@ -84,6 +85,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
                 compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
             },
         ))
@@ -122,6 +124,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         ),
     );

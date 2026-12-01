@@ -59,6 +59,7 @@ oxy-compile-runtime = { workspace = true }
 oxy-workspace-runtime = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }   # oneshot, in the mount tests
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 # One grouped integration binary, per the workspace rule: a new top-level
 # tests/*.rs adds a whole link to every full test run.

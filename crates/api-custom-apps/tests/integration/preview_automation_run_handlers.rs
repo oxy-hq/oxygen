@@ -73,6 +73,7 @@ fn state(t: &Tenant) -> AppState {
         compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
         workspace_opener: crate::workspace_ports::workspace_opener(),
         local_duckdb: crate::workspace_ports::local_duckdb(),
+        feature_flags: crate::workspace_ports::feature_flags(),
         tenancy: crate::workspace_ports::tenancy_membership(),
     }
 }
@@ -116,7 +117,7 @@ async fn compile(t: &Tenant, kind: RevisionKind, promote: bool, sha: Option<&str
         promote,
         kind,
         owner_user_id: None,
-        config_gate: Some(runtime_config_gate()),
+        config_gate: Some(runtime_config_gate(oxy_feature_flags::port())),
     })
     .await
     .expect("compile the workspace")

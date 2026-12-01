@@ -24,6 +24,7 @@ async fn a_spec_of_another_kind_is_refused_before_any_read() {
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         ),
         // Detached: a start would fail the test with a different error.

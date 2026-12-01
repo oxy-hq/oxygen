@@ -64,6 +64,7 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
                 compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
             },
         )),

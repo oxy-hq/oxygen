@@ -58,11 +58,11 @@ async fn with_the_variables_unset_a_flag_row_turns_the_gate_on() {
         "the row decides once loaded"
     );
     assert!(
-        runtime_config_gate().refuses_retired_automation_steps(),
+        runtime_config_gate(oxy_feature_flags::port()).refuses_retired_automation_steps(),
         "the compile gate the worker installs carries the flag into oxy-compile"
     );
     assert!(
-        runtime_config_gate().refuses_classic_agents(),
+        runtime_config_gate(oxy_feature_flags::port()).refuses_classic_agents(),
         "the classic-agent refusal reaches oxy-compile the same way"
     );
     assert!(

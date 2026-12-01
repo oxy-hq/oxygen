@@ -53,6 +53,9 @@ pub struct CompileWorker {
     db: Arc<DatabaseConnection>,
     preview_check: Arc<dyn PreviewChangeCheck>,
     compiled_config: Arc<dyn CompiledConfigReader>,
+    /// The feature-flags port the config gate reads its rollout gates through
+    /// (domain K7); `oxy-server` hands it the process's.
+    flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
 }
 
 impl CompileWorker {
@@ -60,11 +63,13 @@ impl CompileWorker {
         db: Arc<DatabaseConnection>,
         preview_check: Arc<dyn PreviewChangeCheck>,
         compiled_config: Arc<dyn CompiledConfigReader>,
+        flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
     ) -> Self {
         Self {
             db,
             preview_check,
             compiled_config,
+            flags,
         }
     }
 
@@ -115,6 +120,7 @@ async fn drive(
         db,
         preview_check,
         compiled_config,
+        flags,
     }: CompileWorker,
     event_tx: mpsc::Sender<(String, Value)>,
     cancel: CancellationToken,
@@ -141,9 +147,7 @@ async fn drive(
     // (the reaper sweep handles that path).
     if cancel.is_cancelled() {
         let _ = outcome_tx
-            .send(TaskOutcome::Failed(
-                "compile cancelled before start".to_string(),
-            ))
+            .send(TaskOutcome::Failed("compile cancelled before start".into()))
             .await;
         return;
     }
@@ -258,7 +262,7 @@ async fn drive(
         owner_user_id: spec.owner_user_id,
         // Reject a compiled config the stateless fleet couldn't read (#2520):
         // it fails the compile instead of promoting a revision that 503s.
-        config_gate: Some(crate::config_gate::runtime_config_gate()),
+        config_gate: Some(crate::config_gate::runtime_config_gate(flags)),
     })
     .await;
     record_compile_duration(&spec, &outcome, compile_started.elapsed());
@@ -359,7 +363,7 @@ async fn drive(
                 ))
                 .await;
             let _ = outcome_tx
-                .send(TaskOutcome::Failed(compile_error_to_string(&e)))
+                .send(TaskOutcome::Failed(format!("compile error: {e}")))
                 .await;
         }
     }
@@ -787,10 +791,6 @@ fn summarise_outcome(o: &CompileOutcome, settled: &crate::oltp::Settled) -> Valu
         // revisions.error_summary JSONB column.
         "failures_sample": o.failures.iter().take(10).collect::<Vec<_>>(),
     })
-}
-
-fn compile_error_to_string(e: &CompileError) -> String {
-    format!("compile error: {e}")
 }
 
 /// The fetched commit for a commit compile; `None` for a working-copy one.

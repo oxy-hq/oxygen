@@ -86,6 +86,7 @@ oxy-authz = { workspace = true }   # the platform-scope cases build a bounded gr
 tower = { workspace = true, features = ["util"] }   # `oneshot` in the admin mount test
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 contracts-authz = { workspace = true }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true

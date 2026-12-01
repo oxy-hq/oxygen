@@ -35,19 +35,19 @@ use std::sync::{LazyLock, Mutex};
 use super::cache;
 
 /// Registry key of the gate that fails (rather than warns on) a compile whose
-/// config reads a key file on a cloud role.
-pub const COMPILE_REFUSE_FILE_CREDENTIALS_FLAG: &str = "compile_refuse_file_credentials";
+/// config reads a key file on a cloud role. Declared in the kernel port
+/// (`oxy_shared::feature_flags`), which the compile reads it through.
+pub use oxy_shared::feature_flags::COMPILE_REFUSE_FILE_CREDENTIALS_FLAG;
 /// Registry key of the gate that fails (rather than warns on) an automation
 /// carrying a retired step.
-pub const COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS_FLAG: &str =
-    "compile_refuse_retired_automation_steps";
+pub use oxy_shared::feature_flags::COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS_FLAG;
 
 /// Registry key of the gate that fails (rather than warns on) a compile that
 /// finds a classic `*.agent.yml` file, or an automation `agent_ref` naming one
 /// (`2026-11-09-classic-agent-retirement.md`, phase 2). Born as a flag, so it
 /// has no environment override and no [`RolloutGate`]; read with
 /// `cache::is_enabled`.
-pub const COMPILE_REFUSE_CLASSIC_AGENTS_FLAG: &str = "compile_refuse_classic_agents";
+pub use oxy_shared::feature_flags::COMPILE_REFUSE_CLASSIC_AGENTS_FLAG;
 
 /// The deprecated overrides. Read only by [`is_on`], and inventoried in
 /// `internal-docs/configuration.md` as rollout gates.
@@ -79,6 +79,17 @@ pub const COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS: RolloutGate = RolloutGate {
     env: COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS_ENV,
     env_is_on: is_one,
 };
+
+/// Every rollout gate with an environment override.
+const GATES: [&RolloutGate; 2] = [
+    &COMPILE_REFUSE_FILE_CREDENTIALS,
+    &COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS,
+];
+
+/// The rollout gate whose flag is `flag`, if it has an environment override.
+pub fn gate(flag: &str) -> Option<&'static RolloutGate> {
+    GATES.into_iter().find(|gate| gate.flag == flag)
+}
 
 /// Whether `gate` is on for this process: the variable when it is set (and a
 /// deprecation warning, once per gate per process), the flag otherwise.

@@ -515,6 +515,7 @@ pub(crate) fn query_executor()
                         .ceiling(),
                     workspace_opener: crate::workspace_ports::workspace_opener(),
                     local_duckdb: crate::workspace_ports::local_duckdb(),
+                    feature_flags: crate::workspace_ports::feature_flags(),
                 },
             ),
             agentic_pipeline::drivers::PipelineDrivers::detached().airway,

@@ -54,6 +54,7 @@ pub(crate) fn harness_run_resolver(
                     .ceiling(),
                 workspace_opener: crate::workspace_ports::workspace_opener(),
                 local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
             },
         ),
     )
@@ -85,6 +86,26 @@ mod no_monitoring;
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;
+
+/// The runtime host the previews' routers and workers here are built with:
+/// production's compile dispatcher, no monitoring, and the real workspace and
+/// feature-flags ports.
+fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            dispatcher: std::sync::Arc::new(compile_dispatcher::OxyCompileDispatcherFactory),
+            monitoring: no_monitoring::adapters(),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
+            pool_ceiling: oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            workspace_opener: workspace_ports::workspace_opener(),
+            local_duckdb: workspace_ports::local_duckdb(),
+            feature_flags: workspace_ports::feature_flags(),
+        },
+    )
+}
 
 /// `oxy-server`'s `IdeForwarder`, the other port the workspace middleware is
 /// mounted with (depth E10: its fail-safe relay to the ide node).

@@ -86,6 +86,7 @@ pub async fn handle_interactivity(
                     .ceiling(),
                 workspace_opener: app_state.workspace_opener.clone(),
                 local_duckdb: app_state.local_duckdb,
+                feature_flags: app_state.feature_flags,
             },
         ),
         analytics,

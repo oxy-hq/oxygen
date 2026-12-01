@@ -21,12 +21,21 @@ use oxy_compile::{CompiledConfig, ConfigGate, merge_compiled_config};
 use oxy_config::model::{Config, DatabaseType, DuckDBOptions, SnowflakeAuthType};
 use oxy_shared::fleet_role::{Role, current_process_role};
 
-use oxy_feature_flags::{cache, rollout};
+use oxy_shared::feature_flags::{
+    COMPILE_REFUSE_CLASSIC_AGENTS_FLAG, COMPILE_REFUSE_FILE_CREDENTIALS_FLAG,
+    COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS_FLAG, FeatureFlags, FlagScope,
+};
 
 /// The production config gate: merge the split columns and assert the result
 /// deserialises into the runtime [`oxy_config::model::Config`], and that it
 /// asks for nothing the pods serving it cannot have.
-pub struct RuntimeConfigGate;
+///
+/// It reads its rollout gates through the kernel's [`FeatureFlags`] port
+/// (domain K7), which `oxy-server` hands it: `oxy-feature-flags`'
+/// `OxyFeatureFlags` in production.
+pub struct RuntimeConfigGate {
+    flags: &'static dyn FeatureFlags,
+}
 
 impl ConfigGate for RuntimeConfigGate {
     fn check(&self, cfg: &CompiledConfig) -> Result<(), String> {
@@ -38,7 +47,7 @@ impl ConfigGate for RuntimeConfigGate {
                  discriminator or a redacted required field: {e}"
             )
         })?;
-        reject_file_credentials(&config, current_process_role(), refusal_enabled())
+        reject_file_credentials(&config, current_process_role(), self.refusal_enabled())
     }
 
     /// Every role but the single-process one compiles for pods that are not
@@ -50,13 +59,15 @@ impl ConfigGate for RuntimeConfigGate {
     /// The `compile_refuse_retired_automation_steps` flag, or its deprecated
     /// override: `oxy-compile` cannot read flags, so the gate carries it.
     fn refuses_retired_automation_steps(&self) -> bool {
-        rollout::is_on(&rollout::COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS)
+        self.flags
+            .rollout_on(COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS_FLAG)
     }
 
     /// The `compile_refuse_classic_agents` flag. No environment override: it
     /// was born as a flag.
     fn refuses_classic_agents(&self) -> bool {
-        cache::is_enabled(rollout::COMPILE_REFUSE_CLASSIC_AGENTS_FLAG)
+        self.flags
+            .enabled(COMPILE_REFUSE_CLASSIC_AGENTS_FLAG, FlagScope::Global)
     }
 
     /// Build the semantic model as a serving pod would
@@ -74,10 +85,6 @@ impl ConfigGate for RuntimeConfigGate {
     }
 }
 
-/// The deprecated environment override of the `compile_refuse_file_credentials`
-/// flag ([`rollout::COMPILE_REFUSE_FILE_CREDENTIALS`]), for one release.
-pub use rollout::COMPILE_REFUSE_FILE_CREDENTIALS_ENV as REFUSE_FILE_CREDENTIALS_ENV;
-
 /// Whether the file-credential refusal is on: the
 /// `compile_refuse_file_credentials` flag, or `OXY_COMPILE_REFUSE_FILE_CREDENTIALS=1`
 /// while that override lasts. Off, the gate only logs a warning for each such
@@ -88,8 +95,10 @@ pub use rollout::COMPILE_REFUSE_FILE_CREDENTIALS_ENV as REFUSE_FILE_CREDENTIALS_
 ///
 /// It governs the key files only. File DuckDB is refused on the cloud roles
 /// whether it is on or not.
-fn refusal_enabled() -> bool {
-    rollout::is_on(&rollout::COMPILE_REFUSE_FILE_CREDENTIALS)
+impl RuntimeConfigGate {
+    fn refusal_enabled(&self) -> bool {
+        self.flags.rollout_on(COMPILE_REFUSE_FILE_CREDENTIALS_FLAG)
+    }
 }
 
 /// What a compile does with a database that reads a file from the repository.
@@ -188,7 +197,7 @@ fn file_credential(refuse: bool, message: String) -> Result<(), String> {
     tracing::warn!(
         %message,
         "compile: file credential not refused; turn on the compile_refuse_file_credentials flag \
-         (or set {REFUSE_FILE_CREDENTIALS_ENV}=1) to fail the compile"
+         (or set its deprecated override OXY_COMPILE_REFUSE_FILE_CREDENTIALS=1) to fail the compile"
     );
     Ok(())
 }
@@ -232,8 +241,9 @@ fn file_duckdb_refusal(names: &[&str]) -> String {
 
 /// The gate the production compile paths (worker + CLI) install on every
 /// `CompileRequest`. A thin constructor so call sites don't import the type.
-pub fn runtime_config_gate() -> Arc<dyn ConfigGate> {
-    Arc::new(RuntimeConfigGate)
+/// `flags` is required: the composition root hands it the process's port.
+pub fn runtime_config_gate(flags: &'static dyn FeatureFlags) -> Arc<dyn ConfigGate> {
+    Arc::new(RuntimeConfigGate { flags })
 }
 
 #[cfg(test)]
@@ -241,6 +251,67 @@ mod tests {
     use super::*;
     use oxy_compile::build_compiled_config;
     use serde_json::Value;
+
+    /// The gate as production builds it, over the real flag adapter.
+    fn gate() -> RuntimeConfigGate {
+        RuntimeConfigGate {
+            flags: oxy_feature_flags::port(),
+        }
+    }
+
+    /// A port that answers one value for every flag, and records what it was
+    /// asked, so a test sees which read each gate method makes.
+    struct FakeFlags {
+        on: bool,
+        asked: std::sync::Mutex<Vec<(&'static str, Option<FlagScope>)>>,
+    }
+
+    impl FakeFlags {
+        fn leaked(on: bool) -> &'static FakeFlags {
+            Box::leak(Box::new(FakeFlags {
+                on,
+                asked: Default::default(),
+            }))
+        }
+
+        fn asked(&self) -> Vec<(&'static str, Option<FlagScope>)> {
+            self.asked.lock().unwrap().clone()
+        }
+    }
+
+    impl FeatureFlags for FakeFlags {
+        fn enabled(&self, key: &'static str, scope: FlagScope) -> bool {
+            self.asked.lock().unwrap().push((key, Some(scope)));
+            self.on
+        }
+
+        fn rollout_on(&self, flag: &'static str) -> bool {
+            self.asked.lock().unwrap().push((flag, None));
+            self.on
+        }
+    }
+
+    /// The gate reads each rollout through the port it was handed, and
+    /// answers what the port answers: the two env-overridable gates as
+    /// rollout gates, the classic-agent refusal as a plain global flag.
+    #[test]
+    fn the_gate_reads_its_rollouts_through_the_port() {
+        for on in [true, false] {
+            let flags = FakeFlags::leaked(on);
+            let gate = RuntimeConfigGate { flags };
+            assert_eq!(gate.refuses_retired_automation_steps(), on);
+            assert_eq!(gate.refuses_classic_agents(), on);
+            assert_eq!(gate.refusal_enabled(), on);
+            assert_eq!(
+                flags.asked(),
+                vec![
+                    (COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS_FLAG, None),
+                    (COMPILE_REFUSE_CLASSIC_AGENTS_FLAG, Some(FlagScope::Global)),
+                    (COMPILE_REFUSE_FILE_CREDENTIALS_FLAG, None),
+                ]
+            );
+        }
+    }
 
     // credential_chain ducklake — the exact dev-outage shape (#2520).
     const DUCKLAKE_CREDENTIAL_CHAIN: &str = r#"
@@ -296,7 +367,7 @@ databases: []
         // Property under test: the compiled form still deserialises (== the gate).
         let value: Value = serde_yaml::from_str(yaml).unwrap();
         let cfg = build_compiled_config(value, None).expect("build_compiled_config");
-        RuntimeConfigGate
+        gate()
             .check(&cfg)
             .unwrap_or_else(|e| panic!("compiled config must deserialise: {e}\n{yaml}"));
     }
@@ -335,7 +406,7 @@ databases: []
             map.insert("s3_secret_type".into(), Value::Null);
         }
         assert!(
-            RuntimeConfigGate.check(&cfg).is_err(),
+            gate().check(&cfg).is_err(),
             "a nulled discriminator must be rejected by the gate, not 503 the fleet"
         );
     }
@@ -607,7 +678,7 @@ databases:
     /// compiler keeps copying file DuckDB and the automation writes only warn.
     #[test]
     fn the_gate_reports_a_single_process_compile() {
-        assert!(!RuntimeConfigGate.compiles_for_cloud_roles());
+        assert!(!gate().compiles_for_cloud_roles());
     }
 
     /// Through the real gate, on the process role it is running under: a test
@@ -615,7 +686,7 @@ databases:
     #[test]
     fn the_gate_applies_the_process_role() {
         assert_eq!(current_process_role(), Role::All);
-        RuntimeConfigGate
+        gate()
             .check(&compiled(BIGQUERY_KEY_FILE))
             .expect("single-process compiles keep working");
     }
@@ -635,7 +706,7 @@ databases:
         let cfg =
             build_compiled_config(serde_json::json!({ "models": "not-a-sequence" }), None).unwrap();
         assert!(
-            RuntimeConfigGate.check(&cfg).is_err(),
+            gate().check(&cfg).is_err(),
             "a `models` that is not a sequence must fail the compile, not 503 the fleet"
         );
     }
@@ -650,7 +721,7 @@ databases:
     #[test]
     fn gate_accepts_a_config_declaring_neither_models_nor_databases() {
         let cfg = build_compiled_config(serde_json::json!({}), None).unwrap();
-        RuntimeConfigGate
+        gate()
             .check(&cfg)
             .expect("a config with nothing to declare must compile");
     }

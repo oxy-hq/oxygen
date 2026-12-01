@@ -142,6 +142,8 @@ pub struct TaskDeps<'a> {
     pub workspace_opener: &'a std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
     /// The local-directory DuckDB pool (`AppState::local_duckdb`, depth G5b).
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
+    /// The feature-flags port (`AppState::feature_flags`, domain K7).
+    pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
 }
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor

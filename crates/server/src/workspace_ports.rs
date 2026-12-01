@@ -1,8 +1,9 @@
-//! The two workspace ports the composition root wires (depth G5b, wave G):
-//! what opens a workspace, and the process's local-directory DuckDB pool.
-//! `AppState`, `TaskDeps` and every `RuntimeHost` carry both as required
-//! values; this module is their one production implementation. Beside them,
-//! the tenancy membership port `AppState` carries (domain K6).
+//! The workspace ports the composition root wires (depth G5b, wave G): what
+//! opens a workspace, the process's local-directory DuckDB pool, and the
+//! feature-flags port (domain K7). `AppState`, `TaskDeps` and every
+//! `RuntimeHost` carry all three as required values; this module is their one
+//! production implementation. Beside them, the tenancy membership port
+//! `AppState` carries (domain K6).
 //!
 //! Test crates `#[path]`-include this file (as they include
 //! `test-utils/harness/no_compiles.rs`), so the hosts and states a test builds
@@ -37,6 +38,14 @@ impl agentic_connector::LocalDuckDb for OxyLocalDuckDb {
         let conn = oxy::connector::checkout_local_connection(file_search_path)?;
         Ok(Arc::new(agentic_connector::DuckDbConnector::new(conn)))
     }
+}
+
+/// The feature-flags port ([`oxy_shared::feature_flags::FeatureFlags`],
+/// domain K7): `oxy-feature-flags`' adapter over the process's flag cache.
+/// The compile worker's config gate, every `RuntimeHost` and `AppState` read
+/// their flags through it; nothing below the surfaces names the adapter.
+pub fn feature_flags() -> &'static dyn oxy_shared::feature_flags::FeatureFlags {
+    oxy_feature_flags::port()
 }
 
 /// The tenancy membership port (`oxy_shared::domain::tenancy`): `oxy-tenancy`'s

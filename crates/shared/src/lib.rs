@@ -20,6 +20,7 @@ pub mod duckdb_s3;
 pub mod duration_opt;
 pub mod email;
 pub mod errors;
+pub mod feature_flags;
 pub mod file_duckdb_limits;
 pub mod fleet_role;
 pub mod forwarded;

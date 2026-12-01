@@ -31,6 +31,37 @@ pub mod targeting;
 
 pub use cache::is_enabled;
 pub use evaluate::{Evaluation, FlagContext, Reason};
+pub use oxy_shared::feature_flags::{FeatureFlags, FlagScope};
+
+/// The [`FeatureFlags`] port over this crate's cache: the one production
+/// implementation, which `oxy-server` wires (`workspace_ports::feature_flags`).
+/// Each read is the function a caller used to call directly, so the port
+/// changes no answer: [`FlagScope::Global`] is [`is_enabled`],
+/// [`FlagScope::Org`] is [`is_enabled_for`] (recording a split's exposure),
+/// and a rollout gate is [`rollout::is_on`], its environment override first.
+pub struct OxyFeatureFlags;
+
+impl FeatureFlags for OxyFeatureFlags {
+    fn enabled(&self, key: &'static str, scope: FlagScope) -> bool {
+        match scope {
+            FlagScope::Global => is_enabled(key),
+            FlagScope::Org(org_id) => is_enabled_for(key, &FlagContext::org(org_id)),
+        }
+    }
+
+    fn rollout_on(&self, flag: &'static str) -> bool {
+        match rollout::gate(flag) {
+            Some(gate) => rollout::is_on(gate),
+            None => is_enabled(flag),
+        }
+    }
+}
+
+/// The process's [`FeatureFlags`]: [`OxyFeatureFlags`], as the `'static`
+/// reference every host and state carries.
+pub fn port() -> &'static dyn FeatureFlags {
+    &OxyFeatureFlags
+}
 
 /// The variant `key` serves `ctx`, recording a split assignment as an exposure.
 /// A key the registry does not declare reads as off, with [`Reason::Error`].
@@ -80,7 +111,7 @@ pub const OLTP_CHANGES: &str = "oltp_changes";
 /// [`is_enabled_for`] and the workspace's org
 /// (`OxyProjectContext::react_runtime_enabled`); off, every chat answers on the
 /// FSM, with no pull request needed.
-pub const REACT_RUNTIME: &str = "react_runtime";
+pub use oxy_shared::feature_flags::REACT_RUNTIME;
 
 /// The promote checks gate, per org (`internal-docs/custom-app-sandboxes.md`
 /// section 5.9): where this serves `on`, a staging attempt also has `smoke` and
@@ -95,4 +126,84 @@ pub const PROMOTE_CHECKS_GATE: &str = "promote_checks_gate";
 /// reflection turn, only where this serves `on` (and [`REACT_RUNTIME`] put
 /// the run on react). Read with [`is_enabled_for`] and the workspace's org
 /// (`OxyProjectContext::react_memory_enabled`).
-pub const REACT_MEMORY: &str = "react_memory";
+pub use oxy_shared::feature_flags::REACT_MEMORY;
+
+#[cfg(test)]
+mod port_tests {
+    //! The port answers exactly what the functions it wraps answer, so moving
+    //! a caller onto it changes no default: an unknown key, an unloaded cache
+    //! and a rollout gate's override read as they always did.
+
+    use super::*;
+
+    const UNKNOWN: &str = "no_such_flag_is_registered";
+
+    #[test]
+    fn an_unknown_key_reads_off_through_the_port_in_every_scope() {
+        let flags = port();
+        assert!(registry::get(UNKNOWN).is_none());
+        assert!(!flags.enabled(UNKNOWN, FlagScope::Global));
+        assert!(!flags.enabled(UNKNOWN, FlagScope::Org(uuid::Uuid::new_v4())));
+        assert!(!flags.rollout_on(UNKNOWN));
+    }
+
+    #[test]
+    fn global_and_org_reads_are_the_direct_functions() {
+        let flags = port();
+        let org_id = uuid::Uuid::new_v4();
+        for key in [REACT_RUNTIME, REACT_MEMORY, APP_EVENTS, OLTP_CHANGES] {
+            assert_eq!(
+                flags.enabled(key, FlagScope::Global),
+                is_enabled(key),
+                "{key}"
+            );
+            assert_eq!(
+                flags.enabled(key, FlagScope::Org(org_id)),
+                is_enabled_for(key, &FlagContext::org(org_id)),
+                "{key}"
+            );
+        }
+    }
+
+    /// The defaults the domain callers rely on, as this binary serves them
+    /// (it never loads the cache, so the registry default is what serves):
+    /// react on, react memory off, whatever the scope.
+    #[test]
+    fn the_registry_defaults_serve_through_the_port() {
+        let flags = port();
+        let org_id = uuid::Uuid::new_v4();
+        for (key, default) in [(REACT_RUNTIME, true), (REACT_MEMORY, false)] {
+            let def = registry::get(key).expect("registered");
+            assert_eq!(def.default_enabled, default, "{key}");
+            assert_eq!(flags.enabled(key, FlagScope::Global), default, "{key}");
+            assert_eq!(flags.enabled(key, FlagScope::Org(org_id)), default, "{key}");
+        }
+    }
+
+    #[test]
+    fn a_rollout_gate_reads_its_override_first_and_a_plain_flag_globally() {
+        let flags = port();
+        for gate in [
+            &rollout::COMPILE_REFUSE_FILE_CREDENTIALS,
+            &rollout::COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS,
+        ] {
+            assert_eq!(rollout::gate(gate.flag).expect("a gate").env, gate.env);
+            assert_eq!(
+                flags.rollout_on(gate.flag),
+                rollout::is_on(gate),
+                "{}",
+                gate.flag
+            );
+        }
+        let classic = rollout::COMPILE_REFUSE_CLASSIC_AGENTS_FLAG;
+        assert!(
+            rollout::gate(classic).is_none(),
+            "born as a flag, no override"
+        );
+        assert_eq!(flags.rollout_on(classic), is_enabled(classic));
+        assert_eq!(
+            flags.enabled(classic, FlagScope::Global),
+            is_enabled(classic)
+        );
+    }
+}

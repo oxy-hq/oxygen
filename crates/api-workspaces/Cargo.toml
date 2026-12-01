@@ -78,6 +78,7 @@ oxy-test-utils = { workspace = true }    # the harness takes its Postgres from h
 serial_test = { workspace = true }       # meta_canary flips a process-global probe
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]
 workspace = true
