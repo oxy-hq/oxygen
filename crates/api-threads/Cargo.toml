@@ -88,7 +88,6 @@ agentic-pipeline = { workspace = true }
 # out, which the tests `#[path]`-include (depth G5b).
 agentic-connector = { workspace = true, features = ["duckdb"] }
 agentic-http = { workspace = true }
-agentic-llm = { workspace = true }
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
 oxy-previews = { workspace = true }

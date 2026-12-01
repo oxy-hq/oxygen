@@ -164,7 +164,6 @@ rustls = { version = "0.23", features = ["ring"] }
 rustls-pemfile = { version = "2" }
 rustls-pki-types = { version = "1", features = ["std"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["aws-lc-rs", "ring", "std"] }
-schemars = { version = "0.8", features = ["impl_json_schema"] }
 scopeguard = { version = "1" }
 sea-orm = { version = "2", features = ["runtime-tokio-rustls", "schema-sync", "sqlx-postgres"] }
 sea-query = { version = "1", default-features = false, features = ["backend-mysql", "backend-postgres", "backend-sqlite", "derive", "hashable-value", "postgres-array", "sea-orm", "thread-safe", "with-chrono", "with-json", "with-rust_decimal", "with-time", "with-uuid"] }

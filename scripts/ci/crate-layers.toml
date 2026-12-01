@@ -237,7 +237,6 @@ allowed = [
   "oxy-usage-report -> agentic-llm",            # R1-R4
   "oxy-workspace-health -> oxy-config",         # T0
   "oxy-workspace-runtime -> agentic-connector", # S3
-  "oxy-workspace-runtime -> agentic-llm",       # S3
   "oxy-workspace-runtime -> agentic-runtime",   # S3
   "oxy-workspace-runtime -> agentic-semantic",  # S3
   "oxy-workspace-runtime -> airhouse",          # S3

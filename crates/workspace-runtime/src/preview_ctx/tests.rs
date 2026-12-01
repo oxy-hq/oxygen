@@ -375,7 +375,7 @@ const PROJECT_PIECES: [(&str, &str, usize); 4] = [
         3,
     ),
     (
-        "../agentic/llm/src/model_resolver.rs",
+        "../agentic/core/src/llm/model_resolver.rs",
         "pub trait ModelResolver",
         1,
     ),

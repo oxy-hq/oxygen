@@ -143,7 +143,7 @@ fn parse_ab_response(response: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Chunk, LlmError, LlmProvider, ThinkingConfig, types::ResponseSchema};
+    use crate::{Chunk, LlmError, LlmProvider, ResponseSchema, ThinkingConfig};
     use agentic_core::tools::ToolDef;
     use futures_core::Stream;
     use serde_json::Value;

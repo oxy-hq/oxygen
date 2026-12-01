@@ -2,7 +2,7 @@ use serde_json::Value;
 
 // ── InitialMessages ───────────────────────────────────────────────────────────
 
-/// The opening message(s) for a [`LlmClient::run_with_tools`] call.
+/// The opening message(s) for a `agentic_llm::LlmClient::run_with_tools` call.
 ///
 /// - [`User`] — the normal path: the user's raw question, sent as a single
 ///   `{"role":"user","content":…}` message.
@@ -65,22 +65,16 @@ pub enum ReasoningEffort {
 }
 
 impl ReasoningEffort {
-    pub(super) fn as_str(&self) -> &'static str {
+    /// The level's wire name, as Anthropic's `output_config.effort` takes it.
+    /// A provider that accepts fewer levels maps the enum itself (OpenAI's
+    /// clamp lives with the OpenAI provider in `agentic-llm`).
+    pub fn as_str(&self) -> &'static str {
         match self {
             ReasoningEffort::Low => "low",
             ReasoningEffort::Medium => "medium",
             ReasoningEffort::High => "high",
             ReasoningEffort::XHigh => "xhigh",
             ReasoningEffort::Max => "max",
-        }
-    }
-
-    /// The nearest level OpenAI's `reasoning.effort` accepts.
-    pub(super) fn as_openai_str(&self) -> &'static str {
-        match self {
-            ReasoningEffort::Low => "low",
-            ReasoningEffort::Medium => "medium",
-            ReasoningEffort::High | ReasoningEffort::XHigh | ReasoningEffort::Max => "high",
         }
     }
 }
@@ -167,7 +161,7 @@ pub struct ResponseSchema {
 /// Thinking blocks MUST NOT cross FSM state boundaries.  The orchestrator
 /// discards [`LlmOutput::raw_content_blocks`] when transitioning between
 /// states.  Only the human-readable thinking summary (carried by
-/// [`CoreEvent::ThinkingToken`] events) may be retained for logging / display.
+/// [`CoreEvent::ThinkingToken`](crate::CoreEvent::ThinkingToken) events) may be retained for logging / display.
 #[derive(Debug, Clone)]
 pub enum ContentBlock {
     /// Extended thinking block.  Contains the provider's encrypted blob
@@ -322,14 +316,14 @@ pub struct LlmOutput {
 
 // ── Tool loop configuration ───────────────────────────────────────────────────
 
-/// Configuration for [`LlmClient::run_with_tools`].
+/// Configuration for `agentic_llm::LlmClient::run_with_tools`.
 #[derive(Debug, Clone)]
 pub struct ToolLoopConfig {
     /// Maximum number of tool-call rounds before returning
     /// [`LlmError::MaxToolRoundsExceeded`].
     pub max_tool_rounds: u32,
-    /// Pipeline state name, used for [`CoreEvent::LlmStart`] /
-    /// [`CoreEvent::LlmEnd`] / thinking event fields.
+    /// Pipeline state name, used for [`CoreEvent::LlmStart`](crate::CoreEvent::LlmStart) /
+    /// [`CoreEvent::LlmEnd`](crate::CoreEvent::LlmEnd) / thinking event fields.
     pub state: String,
     /// Thinking / reasoning mode for this state's LLM calls.
     pub thinking: ThinkingConfig,
@@ -339,10 +333,10 @@ pub struct ToolLoopConfig {
     pub response_schema: Option<ResponseSchema>,
     /// Optional explicit `max_tokens` override.  When `Some`, the provider
     /// uses this value instead of computing one from `ThinkingConfig`.
-    /// Used by the truncation-retry logic in [`LlmClient::run_with_tools`].
+    /// Used by the truncation-retry logic in `agentic_llm::LlmClient::run_with_tools`.
     pub max_tokens_override: Option<u32>,
     /// When inside a concurrent fan-out, identifies which sub-spec this
-    /// tool loop belongs to.  Propagated to all emitted [`CoreEvent`]s.
+    /// tool loop belongs to.  Propagated to all emitted [`CoreEvent`](crate::CoreEvent)s.
     pub sub_spec_index: Option<usize>,
     /// Optional dynamic system-prompt suffix that is excluded from the
     /// prompt-cache prefix on Anthropic.  Used for time-varying content

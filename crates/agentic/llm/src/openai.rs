@@ -17,6 +17,15 @@ use super::{
     ThinkingConfig, ToolCallChunk, Usage,
 };
 
+/// The nearest level OpenAI's `reasoning.effort` accepts.
+fn openai_effort(effort: ReasoningEffort) -> &'static str {
+    match effort {
+        ReasoningEffort::Low => "low",
+        ReasoningEffort::Medium => "medium",
+        ReasoningEffort::High | ReasoningEffort::XHigh | ReasoningEffort::Max => "high",
+    }
+}
+
 // ── OpenAI schema helpers ─────────────────────────────────────────────────────
 
 /// Recursively validate that a JSON Schema is compatible with OpenAI strict
@@ -262,10 +271,10 @@ impl LlmProvider for OpenAiProvider {
 
         match effective_thinking {
             ThinkingConfig::Effort(effort) => {
-                // `as_openai_str`, not `as_str`: the enum carries Anthropic's
+                // `openai_effort`, not `as_str`: the enum carries Anthropic's
                 // five levels and this endpoint accepts three.
                 body["reasoning"] = json!({
-                    "effort": effort.as_openai_str(),
+                    "effort": openai_effort(*effort),
                     "summary": "auto"
                 });
             }

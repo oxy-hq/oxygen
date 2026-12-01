@@ -24,26 +24,16 @@ pub mod pricing;
 pub mod retry;
 pub use genai::{GenAiContext, TraceRedaction};
 
-mod error;
-pub use error::LlmError;
-
-mod model_info;
-pub use model_info::{LlmVendor, ResolvedModelInfo};
-
-mod model_resolver;
-pub use model_resolver::ModelResolver;
-
-mod types;
-pub use types::*;
+// The contract (provider trait, request/response vocabulary, error, the
+// `ModelResolver` port and `ResolvedModelInfo`/`LlmVendor`) lives in
+// `agentic_core::llm` since domain R4; re-exported here at its old paths.
+pub use agentic_core::llm::*;
 
 mod images;
 pub use images::{
     ImageCompletionError, ImageInput, ImageLimits, ImageMediaType, ImageRequest, ImageWire,
     ManyImages, Patches,
 };
-
-mod provider;
-pub use provider::{LlmProvider, StreamRequest};
 
 mod sse;
 

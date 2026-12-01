@@ -33,6 +33,7 @@ pub mod evaluator;
 pub mod events;
 pub mod hub_task;
 pub mod human_input;
+pub mod llm;
 pub mod orchestrator;
 /// [`preagg_event::PreaggEvent`], the events a `preagg_cycle` task emits.
 pub mod preagg_event;

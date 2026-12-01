@@ -1,14 +1,18 @@
 //! The resolved project model a host hands the agentic domains.
 //!
 //! These lived in `agentic-analytics` (`config::ResolvedModelInfo`,
-//! `config::yaml::LlmVendor`). They moved here so that the host that resolves
-//! a project's model (`oxy-workspace-runtime`) can name them without depending
-//! on a domain crate. `agentic-analytics` re-exports both at the old paths for
-//! one release.
+//! `config::yaml::LlmVendor`), then in `agentic-llm`; since domain R4 they are
+//! part of the kernel's LLM contract, so the host that resolves a project's
+//! model (`oxy-workspace-runtime`) names them without depending on a domain or
+//! on the providers. `agentic-llm` and `agentic-analytics` re-export both at
+//! their old paths.
+//!
+//! [`LlmVendor`] is part of the `.agentic.yml` JSON schema, but this crate
+//! takes no `schemars`: `agentic-analytics` describes it with a mirror enum
+//! (`config::yaml::vendor_schema`) that an exhaustive match keeps in step.
 
 use std::collections::HashMap;
 
-use schemars::JsonSchema;
 use serde::Deserialize;
 
 /// LLM vendor / backend selector.
@@ -24,7 +28,7 @@ use serde::Deserialize;
 /// variant names. The elided spellings (`openai`, `openai_compat`) are the ones
 /// people actually reach for — and were what this doc comment advertised while
 /// serde rejected them — so both are accepted as aliases.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum LlmVendor {
     /// Anthropic Messages API (default).  Uses `ANTHROPIC_API_KEY`.

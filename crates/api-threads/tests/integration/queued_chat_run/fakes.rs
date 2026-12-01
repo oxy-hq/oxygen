@@ -29,7 +29,7 @@ impl ProjectContext for Platform {
         &self,
         _model_ref: Option<&str>,
         _explicit: bool,
-    ) -> Option<agentic_llm::ResolvedModelInfo> {
+    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
         None
     }
     async fn resolve_secret(&self, _var: &str) -> Option<String> {

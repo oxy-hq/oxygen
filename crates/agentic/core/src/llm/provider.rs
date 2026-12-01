@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use futures_core::Stream;
 use serde_json::Value;
 
-use agentic_core::tools::ToolDef;
+use crate::tools::ToolDef;
 
 use super::{Chunk, ContentBlock, LlmError, ResponseSchema, ThinkingConfig};
 
@@ -25,11 +25,11 @@ pub struct StreamRequest<'a> {
 
 /// Abstraction over LLM providers (Anthropic, OpenAI, …).
 ///
-/// Implement this to plug a new model family into [`LlmClient`].
+/// Implement this to plug a new model family into `agentic_llm::LlmClient`.
 ///
 /// [`stream`] returns a pinned [`Stream`] of [`Chunk`] items, consuming the
 /// provider's SSE response.  The message-formatting helpers are called by
-/// [`LlmClient::run_with_tools`] to build the conversation history.
+/// `agentic_llm::LlmClient::run_with_tools` to build the conversation history.
 ///
 /// [`stream`]: LlmProvider::stream
 #[async_trait]

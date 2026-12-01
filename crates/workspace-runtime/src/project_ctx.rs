@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 use agentic_connector::{DatabaseConnector, ProjectConnectors};
-use agentic_llm::{LlmVendor, ResolvedModelInfo};
+use agentic_core::llm::{LlmVendor, ResolvedModelInfo};
 use entity::workspace_members::WorkspaceRole;
 // Turns a `{ env_var: … }` header reference into a literal, the one rule every
 // connector header resolves through.

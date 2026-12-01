@@ -336,8 +336,72 @@ fn parse_effort_level(s: &str) -> ThinkingConfig {
 }
 
 /// LLM vendor / backend selector. Moved to `agentic-llm` (the host names it
-/// without depending on this domain); re-exported here for one release.
-pub use agentic_llm::LlmVendor;
+/// without depending on this domain), then to the kernel's LLM contract
+/// (`agentic_core::llm`, domain R4); re-exported here for one release.
+pub use agentic_core::llm::LlmVendor;
+
+/// The JSON-schema face of [`LlmVendor`]. The enum lives in `agentic-core`,
+/// which takes no `schemars`, so `LlmConfigYaml::vendor` is described by this
+/// mirror. Its name, doc comments and serde attributes are the original's,
+/// so `json-schemas/agentic.json` is unchanged; the exhaustive match in
+/// `mirror_covers_every_vendor` fails to compile when a vendor is added there
+/// and not here.
+mod vendor_schema {
+    use schemars::JsonSchema;
+
+    /// LLM vendor / backend selector.
+    ///
+    /// ```yaml
+    /// llm:
+    ///   vendor: open_ai_compat   # Ollama, vLLM, LM Studio, LangDock, …
+    ///   model: llama3.2
+    ///   base_url: http://localhost:11434/v1
+    /// ```
+    ///
+    /// `rename_all = "snake_case"` derives `open_ai` / `open_ai_compat` from the
+    /// variant names. The elided spellings (`openai`, `openai_compat`) are the ones
+    /// people actually reach for — and were what this doc comment advertised while
+    /// serde rejected them — so both are accepted as aliases.
+    #[derive(JsonSchema)]
+    #[serde(rename_all = "snake_case")]
+    #[allow(dead_code)] // only its schema is read; values are `agentic_core::llm::LlmVendor`
+    pub(super) enum LlmVendor {
+        /// Anthropic Messages API (default).  Uses `ANTHROPIC_API_KEY`.
+        Anthropic,
+        /// OpenAI Responses API (`/v1/responses`).  Uses `OPENAI_API_KEY`.
+        ///
+        /// Note this is the **Responses** API, not Chat Completions — third-party
+        /// OpenAI-compatible gateways that only implement `/chat/completions`
+        /// (LangDock, many EU/self-hosted proxies) will 404 here. Use
+        /// [`LlmVendor::OpenAiCompat`] for those.
+        #[serde(alias = "openai")]
+        OpenAi,
+        /// OpenAI-compatible Chat Completions API (`/v1/chat/completions`).
+        /// Suitable for Ollama, vLLM, LM Studio, LangDock, and similar
+        /// self-hosted or third-party gateways.  Uses `OPENAI_API_KEY` as
+        /// fallback (or pass `api_key` directly).
+        #[serde(alias = "openai_compat")]
+        OpenAiCompat,
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn mirror_covers_every_vendor() {
+        use agentic_core::llm::LlmVendor as Contract;
+        let mirror = |v: Contract| match v {
+            Contract::Anthropic => LlmVendor::Anthropic,
+            Contract::OpenAi => LlmVendor::OpenAi,
+            Contract::OpenAiCompat => LlmVendor::OpenAiCompat,
+        };
+        for v in [
+            Contract::Anthropic,
+            Contract::OpenAi,
+            Contract::OpenAiCompat,
+        ] {
+            let _ = mirror(v);
+        }
+    }
+}
 
 #[derive(Debug, Deserialize, JsonSchema, Default)]
 pub struct LlmConfigYaml {
@@ -374,6 +438,7 @@ pub struct LlmConfigYaml {
     /// defaulted, so the ref's vendor always won and this field did nothing
     /// whenever `ref` was set.
     #[serde(default)]
+    #[schemars(with = "Option<vendor_schema::LlmVendor>")]
     pub vendor: Option<LlmVendor>,
 
     /// Model ID.  Overrides the `model_ref` resolved from `ref`.

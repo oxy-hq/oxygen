@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use agentic_connector::{ConnectorConfig, DatabaseConnector, ProjectConnectors};
-use agentic_llm::{ModelResolver, ResolvedModelInfo};
+use agentic_core::llm::{ModelResolver, ResolvedModelInfo};
 use agentic_runtime::airway_request::ResolvedPipelineDestination;
 use agentic_runtime::project_host::ProjectHost;
 use agentic_runtime::requester::Requester;

@@ -17,10 +17,10 @@ edition.workspace = true
 # `preview_airhouse`, `preview_ctx`), `agentic_connector::airhouse` since depth
 # agentic-4 P2 (it was the `airhouse` crate's `connector` feature).
 agentic-connector = { workspace = true, features = ["airhouse"] }
+# Also `project_ctx`'s `ResolvedModelInfo`, `LlmVendor` and `ModelResolver`
+# (`agentic_core::llm`, the LLM contract since domain R4): the project model it
+# resolves for the agents. It takes no `agentic-llm`, the providers.
 agentic-core = { workspace = true }
-# `project_ctx`: `ResolvedModelInfo` and `LlmVendor`, the project model it
-# resolves for the agents.
-agentic-llm = { workspace = true }
 # `workspace_host`: the `WorkspaceHost` piece, `ContextRoot`,
 # `WorkspaceReadError`; `step_review` and `preview_names`. Since depth E6:
 # `Requester`, `PreviewScope`, `ResolvedPipelineDestination`,

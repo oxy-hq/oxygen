@@ -1,4 +1,4 @@
-/// Errors returned by [`LlmClient`] and [`LlmProvider`] calls.
+/// Errors returned by `agentic_llm::LlmClient` and [`LlmProvider`] calls.
 #[derive(Debug)]
 pub enum LlmError {
     /// HTTP transport or server error.
@@ -29,10 +29,10 @@ pub enum LlmError {
     /// `prior_messages` contains the full provider-native message history
     /// accumulated up to and including the assistant turn with the `ask_user`
     /// tool call.  The caller must persist this and pass it back to
-    /// [`LlmClient::build_resume_messages`] on resume so the LLM retains
+    /// `agentic_llm::LlmClient::build_resume_messages` on resume so the LLM retains
     /// context of any tool rounds that happened before the suspension.
     ///
-    /// [`DeferredInputProvider`]: agentic_core::human_input::DeferredInputProvider
+    /// [`DeferredInputProvider`]: crate::human_input::DeferredInputProvider
     Suspended {
         prompt: String,
         suggestions: Vec<String>,
@@ -46,7 +46,7 @@ pub enum LlmError {
     /// `current_max_tokens` is the budget that was exhausted.
     /// `prior_messages` is the full history **including** the truncated
     /// assistant turn appended at the end — pass it to
-    /// [`LlmClient::build_continue_messages`] on resume with a doubled
+    /// `agentic_llm::LlmClient::build_continue_messages` on resume with a doubled
     /// `max_tokens_override`.
     MaxTokensReached {
         partial_text: String,
@@ -58,7 +58,7 @@ pub enum LlmError {
     ///
     /// `prior_messages` is the message history at the point the limit was hit
     /// (before the model's unanswered request for more tools).  Pass it to
-    /// [`LlmClient::build_continue_messages`] on resume with an increased
+    /// `agentic_llm::LlmClient::build_continue_messages` on resume with an increased
     /// `max_tool_rounds`.
     MaxToolRoundsReached {
         rounds: u32,

@@ -12,17 +12,29 @@ Unified LLM provider abstraction with token-level streaming and extended thinkin
 
 ## Key Types
 
+The contract this crate implements lives in `agentic_core::llm`
+(`crates/agentic/core/src/llm/`, domain R4): `LlmProvider`, `StreamRequest`,
+`ThinkingConfig` / `ReasoningEffort`, `Chunk`, `ContentBlock`, `Usage`,
+`LlmOutput`, `ToolLoopConfig`, `InitialMessages`, `LlmError`, the
+`ModelResolver` port, `ResolvedModelInfo` and `LlmVendor`. This crate
+re-exports them at the old `agentic_llm::` paths. Its own types are
+`LlmClient`, `LlmEngine` and the providers above. A crate that needs only the
+contract names `agentic_core::llm` and takes no `agentic-llm`.
+
 ```rust
+// agentic_core::llm
 pub trait LlmProvider: Send + Sync {
     async fn stream(&self, system_prompt, messages, tools, thinking_config)
         -> Result<Stream<Chunk>>;
 }
 
+// agentic_llm (this crate)
 pub struct LlmClient {
     // Wraps a provider with tool-loop orchestration
     pub async fn run_with_tools(&self, ...) -> Result<LlmOutput>;
 }
 
+// agentic_core::llm
 pub enum ThinkingConfig {
     Disabled,
     Adaptive,                      // native 4.6+

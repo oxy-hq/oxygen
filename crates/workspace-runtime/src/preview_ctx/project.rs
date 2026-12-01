@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use agentic_connector::{ConnectorConfig, DatabaseConnector, ProjectConnectors};
-use agentic_llm::{ModelResolver, ResolvedModelInfo};
+use agentic_core::llm::{ModelResolver, ResolvedModelInfo};
 use agentic_runtime::airway_request::ResolvedPipelineDestination;
 use agentic_runtime::compile_dispatch::CompileDispatcher;
 use agentic_runtime::monitor_scan::MonitorScanPort;

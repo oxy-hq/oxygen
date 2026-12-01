@@ -9,12 +9,12 @@ use agentic_core::tools::ToolDef;
 use super::advisor::{ADVISOR_BETA, AdvisorConfig};
 use super::constants::*;
 use super::genai::ChunkStream;
-use super::provider::StreamRequest;
 use super::strict_schema::sanitize_for_strict;
 use super::{
     ContentBlock, LlmError, LlmProvider, ReasoningEffort, ResponseSchema, StopReason,
     ThinkingConfig,
 };
+use crate::StreamRequest;
 
 mod send;
 
