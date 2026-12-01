@@ -142,6 +142,7 @@ async fn a_rebuild_leaves_no_rollup_table_in_the_warehouse() {
         cancel: CancellationToken::new(),
         pull_timeout: Duration::from_secs(120),
         permits: Arc::new(tokio::sync::Semaphore::new(2)),
+        blob: Arc::new(crate::blob::NoBucket),
     };
     let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));
 

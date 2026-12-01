@@ -13,6 +13,8 @@ use uuid::Uuid;
 use agentic_connector::{ConnectorProvider, DatabaseConnector, SqlDialect};
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
+use crate::blob::PreaggBlobStore;
+
 // ── Shared context for a single rollup rebuild within a cycle ─────────────────
 
 #[derive(Clone)]
@@ -53,6 +55,9 @@ pub struct RebuildContext {
     /// The permits a droppable phase runs under: the process's, in a cycle
     /// (`bounded::process_rebuild_permits`). Held only while a phase runs.
     pub permits: Arc<tokio::sync::Semaphore>,
+    /// Where the manifest and Parquet are mirrored for the other nodes (the
+    /// cycle's [`crate::worker_config::PreaggWorkerConfig::blob`]).
+    pub blob: Arc<dyn PreaggBlobStore>,
 }
 
 /// How a rebuild ended.
@@ -213,6 +218,7 @@ async fn pull_and_publish(
             database_name: rebuild_ctx.database_name.clone(),
             builder_generation: rebuild_ctx.builder_generation,
             cache,
+            blob: Arc::clone(&rebuild_ctx.blob),
         },
         guard,
     )
@@ -236,6 +242,7 @@ fn halted(halt: bounded::Halt) -> RebuildOutcome {
 /// what a reader looks up under, and it is the identity that belongs in a
 /// shared multi-tenant bucket prefix.
 async fn mirror_parquet_to_s3(
+    blob: &dyn PreaggBlobStore,
     entry: &oxy_airlayer_compat::preagg::ManifestEntry,
     cache_dir: &std::path::Path,
 ) {
@@ -245,7 +252,7 @@ async fn mirror_parquet_to_s3(
     let file_name = format!("{}__{}.parquet", entry.view_name, entry.rollup_hash);
     let path = cache_dir.join(&file_name);
     match tokio::fs::read(&path).await {
-        Ok(bytes) => oxy_compile::preagg_blob::mirror_parquet(cache_key, &file_name, bytes).await,
+        Ok(bytes) => crate::blob::mirror_parquet(blob, cache_key, &file_name, bytes).await,
         Err(e) => tracing::warn!(
             error = %e,
             file = %file_name,
@@ -258,13 +265,13 @@ async fn mirror_parquet_to_s3(
 /// Best-effort S3 mirror of the manifest after `commit_manifest_and_cache`
 /// updates it — every rebuild rewrites the whole file, so this always mirrors
 /// the current, complete manifest, not just the rollup that just changed.
-pub(crate) async fn mirror_manifest_to_s3(cache_dir: &std::path::Path) {
+pub(crate) async fn mirror_manifest_to_s3(blob: &dyn PreaggBlobStore, cache_dir: &std::path::Path) {
     let Some(cache_key) = cache_dir.file_name().and_then(|n| n.to_str()) else {
         return;
     };
     let path = cache_dir.join("manifest.json");
     match tokio::fs::read(&path).await {
-        Ok(bytes) => oxy_compile::preagg_blob::mirror_manifest(cache_key, bytes).await,
+        Ok(bytes) => crate::blob::mirror_manifest(blob, cache_key, bytes).await,
         Err(e) => tracing::warn!(
             error = %e,
             "preagg: could not re-read just-written manifest to mirror it; cross-node \
@@ -650,7 +657,7 @@ async fn commit_manifest_and_cache(
     }
     // S3 IS NOT CLEANED. The shrunken manifest is re-mirrored by the caller, so
     // no entry references the old blob any more and no node will read it — but
-    // the object itself stays in the bucket. `oxy_compile::preagg_blob` has no
+    // the object itself stays in the bucket. `crate::blob` has no
     // delete path at all; `retract` documents the same gap for the
     // artifacts it removes. Reaping locally does not close it.
 

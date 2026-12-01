@@ -12,9 +12,9 @@ use std::sync::{Arc, RwLock};
 
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
+use crate::ledger as preagg_ledger;
 use crate::retract;
 use crate::worker_config::PreaggWorkerConfig;
-use oxy_compile::preagg_ledger;
 
 /// Generation of the rollup *builder*. Bump this by hand, in the same commit,
 /// whenever an airlayer bump (or an oxy-side change) alters WHAT A BUILT ROLLUP
@@ -296,10 +296,9 @@ pub async fn resolve_failed_rollup(
 
     match retract::retract_rollup(
         rollup_hash,
-        config.workspace_id,
         PREAGG_BUILDER_GENERATION,
         retract::Retraction::Wrong,
-        &config.manifest_write_lock,
+        config,
         cache,
     )
     .await

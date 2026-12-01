@@ -263,7 +263,7 @@ pub(crate) fn read_cache_facts(
 ///
 /// Blocking (one `read_to_string`) — call it inside `spawn_blocking`.
 pub(crate) fn read_empty_since(cache_dir: &std::path::Path) -> HashMap<String, String> {
-    oxy_compile::preagg_ledger::empty_rollups(cache_dir)
+    oxy_preagg::ledger::empty_rollups(cache_dir)
 }
 
 /// Fetch the shared manifest through from S3 (mirrored there by whichever node
@@ -288,7 +288,7 @@ async fn sync_manifest_from_s3(cache_dir: &std::path::Path) {
     let Some(cache_key) = cache_dir.file_name().and_then(|n| n.to_str()) else {
         return;
     };
-    let Some(bytes) = oxy_compile::preagg_blob::fetch_manifest(cache_key).await else {
+    let Some(bytes) = crate::preagg_blob_store::fetch_manifest(cache_key).await else {
         return;
     };
     if !remote_manifest_is_newer(&manifest_path, &bytes).await {
@@ -733,7 +733,7 @@ pre_aggregations:
         let cache_dir = dir.path().join(".airlayer").join("cache");
         let layer = layer_from_yaml(&[ORDERS_VIEW]);
         write_manifest(&cache_dir, serde_json::json!({ "rollups": [] }));
-        oxy_compile::preagg_ledger::record_empty(
+        oxy_preagg::ledger::record_empty(
             &cache_dir,
             &declared_hash(&layer, "orders_by_month"),
             1,
@@ -786,7 +786,7 @@ pre_aggregations:
         let dir = tempfile::tempdir().unwrap();
         let cache_dir = dir.path().join(".airlayer").join("cache");
         write_manifest(&cache_dir, serde_json::json!({ "rollups": [] }));
-        oxy_compile::preagg_ledger::record_empty(
+        oxy_preagg::ledger::record_empty(
             &cache_dir,
             "a-hash-no-longer-declared",
             1,
@@ -816,7 +816,7 @@ pre_aggregations:
         let dir = tempfile::tempdir().unwrap();
         let cache_dir = dir.path().join(".airlayer").join("cache");
         let layer = layer_from_yaml(&[ORDERS_VIEW]);
-        oxy_compile::preagg_ledger::record_empty(
+        oxy_preagg::ledger::record_empty(
             &cache_dir,
             &declared_hash(&layer, "orders_by_month"),
             1,
@@ -862,7 +862,7 @@ pre_aggregations:
         let dir = tempfile::tempdir().unwrap();
         let cache_dir = dir.path().join(".airlayer").join("cache");
         let layer = layer_from_yaml(&[ORDERS_VIEW]);
-        oxy_compile::preagg_ledger::record_empty(
+        oxy_preagg::ledger::record_empty(
             &cache_dir,
             "the-hash-before-the-edit",
             1,
@@ -871,7 +871,7 @@ pre_aggregations:
             None,
         )
         .await;
-        oxy_compile::preagg_ledger::record_built(
+        oxy_preagg::ledger::record_built(
             &cache_dir,
             &declared_hash(&layer, "orders_by_month"),
             1,

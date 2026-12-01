@@ -13,6 +13,12 @@
 //! - [`generation`] is the builder-generation lever: the sweep that retracts
 //!   what an older builder stored wrongly.
 //! - [`worker_config`] is the per-task bag the cycle threads through them.
+//! - [`ledger`] is what this node's builder did to each rollup hash (the
+//!   cache's node-local half), and [`blob`] the best-effort S3 mirror of the
+//!   manifest and Parquet (its cross-node half), behind the
+//!   [`blob::PreaggBlobStore`] port `oxy-api-semantic` implements. Both were
+//!   `oxy-compile`'s `preagg_ledger` and `preagg_blob` until 2026-12-01
+//!   (domain wave D, decision F7(a)).
 //! - [`manifest_lock`] is the per-workspace manifest write lock a cycle holds
 //!   to publish. `oxy-app`'s `preagg_executor` imports it from here.
 //! - The compile worker's post-promote nudge (enqueue a cycle when a promote
@@ -43,10 +49,12 @@
 //!
 //! [`ConnectorProvider`]: agentic_connector::ConnectorProvider
 
+pub mod blob;
 pub(crate) mod built_table;
 pub mod cycle;
 pub mod freshness;
 pub mod generation;
+pub mod ledger;
 pub(crate) mod leftover_tables;
 pub mod manifest_lock;
 pub mod rebuild;

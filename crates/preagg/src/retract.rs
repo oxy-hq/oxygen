@@ -29,13 +29,11 @@
 
 use std::sync::{Arc, RwLock};
 
-use tokio::sync::Mutex as TokioMutex;
-use uuid::Uuid;
-
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
+use crate::ledger as preagg_ledger;
 use crate::rebuild::{mirror_manifest_to_s3, same_rollup_identity};
-use oxy_compile::preagg_ledger;
+use crate::worker_config::PreaggWorkerConfig;
 
 /// Why the artifact is going, which decides what is remembered about it.
 #[derive(Debug, Clone)]
@@ -69,14 +67,13 @@ pub(crate) enum Retraction {
 /// path, and nothing references it once the entry is gone.
 pub(crate) async fn retract_rollup(
     rollup_hash: &str,
-    workspace_id: Uuid,
     generation: u32,
     reason: Retraction,
-    manifest_write_lock: &Arc<TokioMutex<()>>,
+    config: &PreaggWorkerConfig,
     cache: &Arc<RwLock<RefreshKeyCache>>,
 ) -> Result<(), String> {
-    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
-    let publish = manifest_write_lock.lock().await;
+    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(config.workspace_id);
+    let publish = config.manifest_write_lock.lock().await;
     let retracted =
         retract_under_publish_lock(rollup_hash, &cache_dir, generation, reason, cache).await;
     drop(publish);
@@ -86,7 +83,7 @@ pub(crate) async fn retract_rollup(
     // round-trip would serialize every rollup in the workspace behind the
     // slowest upload.
     if retracted? {
-        mirror_manifest_to_s3(&cache_dir).await;
+        mirror_manifest_to_s3(&*config.blob, &cache_dir).await;
     }
     Ok(())
 }
@@ -284,7 +281,7 @@ mod tests {
     use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
     use super::{Retraction, local_parquet_present, retract_under_publish_lock};
-    use oxy_compile::preagg_ledger::RollupLedger;
+    use crate::ledger::RollupLedger;
 
     fn manifest_json(entries: &[(&str, &str)]) -> String {
         let rollups: Vec<String> = entries
@@ -448,7 +445,7 @@ mod tests {
             .write()
             .expect("cache lock")
             .insert("gone".to_string(), Some("7".to_string()));
-        oxy_compile::preagg_ledger::record_built(dir.path(), "gone", 1, "orders", "daily").await;
+        crate::ledger::record_built(dir.path(), "gone", 1, "orders", "daily").await;
 
         retract_under_publish_lock("gone", dir.path(), 1, Retraction::Wrong, &cache)
             .await

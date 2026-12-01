@@ -224,7 +224,6 @@ allowed = [
   "oxy-metric-monitoring -> agentic-runtime",   # R1-R4
   "oxy-preagg -> agentic-connector",            # R1-R4
   "oxy-preagg -> agentic-semantic",             # T0
-  "oxy-preagg -> oxy-compile",                  # D
   "oxy-previews -> agentic-runtime",            # R1-R4
   "oxy-previews -> airhouse",                   # D
   "oxy-project -> oxy-config",                  # S7

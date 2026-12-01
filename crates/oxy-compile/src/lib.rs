@@ -70,8 +70,6 @@ pub mod eval_tests;
 pub mod lazy_compile;
 pub mod manifest;
 pub mod outcome;
-pub mod preagg_blob;
-pub mod preagg_ledger;
 pub mod semantic_gate;
 pub mod servability;
 pub mod walker;

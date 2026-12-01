@@ -9148,12 +9148,6 @@ metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/oxy-compile/src/preagg_ledger.rs"
-qualified = "record_empty"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
 path = "crates/oxy-compile/src/writer.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -9248,6 +9242,12 @@ path = "crates/compile-runtime/src/preagg_promote.rs"
 qualified = "nudge_after_promote"
 metric = "cyclomatic"
 value = 18.0
+
+[[entry]]
+path = "crates/preagg/src/ledger.rs"
+qualified = "record_empty"
+metric = "nargs"
+value = 6.0
 
 [[entry]]
 path = "crates/preagg/src/rebuild.rs"

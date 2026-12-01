@@ -24,8 +24,9 @@ use tokio::sync::OwnedMutexGuard;
 
 use super::staging::StagingFile;
 use super::{commit_manifest_and_cache, mirror_manifest_to_s3, mirror_parquet_to_s3};
+use crate::blob::PreaggBlobStore;
+use crate::ledger as preagg_ledger;
 use crate::retract::{Retraction, retract_under_publish_lock};
-use oxy_compile::preagg_ledger;
 
 /// A pulled Parquet waiting in its run-scoped temp file. The file is removed
 /// if this is dropped before the hot-swap moves it into place.
@@ -47,6 +48,8 @@ pub(super) struct Publish {
     pub(super) database_name: String,
     pub(super) builder_generation: u32,
     pub(super) cache: Arc<RwLock<RefreshKeyCache>>,
+    /// Where the mirrors go once the publish is done.
+    pub(super) blob: Arc<dyn PreaggBlobStore>,
 }
 
 /// What the publish step did.
@@ -65,10 +68,11 @@ pub(super) async fn publish_and_mirror(
     p: Publish,
     lock: OwnedMutexGuard<()>,
 ) -> Result<bool, String> {
-    let (view_name, rollup_name, cache_dir) = (
+    let (view_name, rollup_name, cache_dir, blob) = (
         p.view_name.clone(),
         p.rollup_name.clone(),
         p.cache_dir.clone(),
+        Arc::clone(&p.blob),
     );
     let published = tokio::spawn(run(p, lock))
         .await
@@ -80,14 +84,14 @@ pub(super) async fn publish_and_mirror(
     // behind the slowest upload.
     match published {
         Published::Built(entry) => {
-            mirror_parquet_to_s3(&entry, &cache_dir).await;
-            mirror_manifest_to_s3(&cache_dir).await;
+            mirror_parquet_to_s3(&*blob, &entry, &cache_dir).await;
+            mirror_manifest_to_s3(&*blob, &cache_dir).await;
             tracing::info!(rollup = %rollup_name, "preagg: rebuild complete");
             Ok(true)
         }
         Published::Retracted(removed) => {
             if removed {
-                mirror_manifest_to_s3(&cache_dir).await;
+                mirror_manifest_to_s3(&*blob, &cache_dir).await;
             }
             tracing::info!(
                 view = %view_name,

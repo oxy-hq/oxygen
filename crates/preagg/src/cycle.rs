@@ -24,11 +24,11 @@ use crate::generation::{
     GenerationSweep, PREAGG_BUILDER_GENERATION, built_rollup_hashes, read_builder_generation,
     resolve_failed_rollup, write_builder_generation,
 };
+use crate::ledger as preagg_ledger;
 use crate::rebuild::{
     RebuildContext, build_layer_engine, connector_to_airlayer_dialect, rebuild_rollup,
 };
 use crate::worker_config::PreaggWorkerConfig;
-use oxy_compile::preagg_ledger;
 
 mod rebuild_queue;
 mod settle;
@@ -562,6 +562,7 @@ pub async fn run_preagg_task(
             cancel: cancel.clone(),
             pull_timeout: REBUILD_TIMEOUT,
             permits: Arc::clone(crate::rebuild::bounded::process_rebuild_permits()),
+            blob: Arc::clone(&config.blob),
         };
         let ctx_clone: Arc<dyn ConnectorProvider> = Arc::clone(&host.ctx);
         let cache_clone = Arc::clone(&cache);

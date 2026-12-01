@@ -65,7 +65,7 @@ pub fn get_state_dir() -> &'static Path {
 /// the default-branch root, so the reader and the writer hashed to two
 /// different directories and every rollup read "Not cached" on any feature
 /// branch — the IDE's normal state. It is also not tenant-safe as a blob key:
-/// `preagg_blob` puts these under one shared multi-tenant bucket prefix, where
+/// `oxy_preagg::blob` puts these under one shared multi-tenant bucket prefix, where
 /// a workspace id is the identity that belongs there.
 ///
 /// One workspace has one cache, whichever branch is checked out and whichever

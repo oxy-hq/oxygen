@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use uuid::Uuid;
 
+use crate::blob::PreaggBlobStore;
+
 /// The bag `cycle::run_preagg_task`/`RebuildContext` need, built fresh per task from
 /// the payload's `workspace_id` by `oxy-api-semantic`'s `preagg_executor`
 /// (`build_task_config`).
@@ -15,6 +17,10 @@ pub struct PreaggWorkerConfig {
     pub schema: String,
     pub database: Option<String>,
     pub manifest_write_lock: Arc<tokio::sync::Mutex<()>>,
+    /// The shared object store the cache is mirrored to, for the other nodes
+    /// ([`crate::blob`]). `oxy-api-semantic`'s `CompilePreaggBlobStore` in
+    /// production.
+    pub blob: Arc<dyn PreaggBlobStore>,
     /// Whether the cycle sweeps leftover rollup tables
     /// (`crate::leftover_tables`). Off unless the deployment opts in with
     /// `OXY_PREAGG_LEFTOVER_SWEEP` (`oxy_app_core::config::BootConfig`).

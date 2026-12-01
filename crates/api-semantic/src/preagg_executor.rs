@@ -124,6 +124,7 @@ async fn build_task_config(
         schema: oxy_config::preagg_check::resolve_schema(cfg.as_ref()),
         database: oxy_config::preagg_check::resolve_database(cfg.as_ref()),
         manifest_write_lock: manifest_write_lock_for(workspace_id),
+        blob: Arc::new(crate::preagg_blob_store::CompilePreaggBlobStore),
         leftover_sweep: oxy_app_core::config::BootConfig::current().preagg_leftover_sweep,
     };
     let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));

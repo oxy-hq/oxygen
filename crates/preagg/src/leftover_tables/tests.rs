@@ -320,6 +320,7 @@ fn worker_config(leftover_sweep: bool) -> PreaggWorkerConfig {
         schema: SCHEMA.to_string(),
         database: None,
         manifest_write_lock: Arc::new(tokio::sync::Mutex::new(())),
+        blob: Arc::new(crate::blob::NoBucket),
         leftover_sweep,
     }
 }

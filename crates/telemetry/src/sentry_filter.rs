@@ -1162,8 +1162,11 @@ mod tests {
             "oxy_app::agentic_wiring::sql_exec",
             "oxy_workspace_runtime::sql_exec",
             // The rollup ledger, down from `oxy-app`'s preagg runtime into
-            // `oxy-compile` (Wave D2, 2026-11-16): kept, as it was there.
+            // `oxy-compile` (Wave D2, 2026-11-16), then into `oxy-preagg` with
+            // the blob mirror (domain wave D, 2026-12-01): kept, as it was there.
             "oxy_compile::preagg_ledger",
+            "oxy_preagg::ledger",
+            "oxy_preagg::blob",
             // The preagg runtime's domain half, down from `oxy-app`'s
             // `server::preagg_*` into `oxy-preagg` (2026-11-20): kept, as it
             // was there, and the cycle that stayed with it.
@@ -1725,8 +1728,12 @@ mod tests {
             // data plane, as `api::semantic` was not.
             "oxy_app::agentic_wiring::scan_source",
             // The rollup ledger (Wave D2, down from `oxy-app`'s preagg
-            // runtime): a file in the cache directory, no warehouse.
+            // runtime): a file in the cache directory, no warehouse. In
+            // `oxy-preagg` since domain wave D (2026-12-01), with the blob
+            // mirror (the compile-boundary bucket, no warehouse either).
             "oxy_compile::preagg_ledger",
+            "oxy_preagg::ledger",
+            "oxy_preagg::blob",
             // The preagg runtime's domain half (2026-11-20, out of
             // `oxy_app::server::preagg_*`): its rebuild and refresh-key probe
             // run warehouse SQL, but for the background cycle, never a

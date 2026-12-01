@@ -152,6 +152,9 @@ oxy-previews = { workspace = true }
 # the real host, and the ones that drive compiles `#[path]`-include
 # `oxy-server`'s `compile_dispatcher.rs`.
 oxy-compile-runtime = { workspace = true }
+# Tests only (domain wave D): `preagg_context`'s test that the URI the read
+# path builds is the key the preagg blob mirror writes (`oxy_preagg::blob`).
+oxy-preagg = { workspace = true }
 # `metric_tree_runner`'s preagg-read test writes its parquet fixture, and
 # `test_airhouse` (this crate's preview Airhouse stand-in) runs on it.
 duckdb = { workspace = true }

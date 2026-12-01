@@ -316,7 +316,7 @@ mod tests {
     /// The read side and the write side address the same object.
     ///
     /// `agentic-semantic` builds the `s3://` URI it reads from, and
-    /// `oxy-compile::preagg_blob` builds the key it mirrors to. Neither crate
+    /// `oxy_preagg::blob` builds the key it mirrors to. Neither crate
     /// can see the other — that separation is deliberate — so this is the one
     /// place both are in scope, and the only thing holding them together. If
     /// it fails, every cross-node rollup read 404s while both sides look
@@ -340,7 +340,7 @@ mod tests {
             panic!("expected a blob source, got {source:?}");
         };
 
-        let mirror_key = oxy_compile::preagg_blob::parquet_key(
+        let mirror_key = oxy_preagg::blob::parquet_key(
             &oxy_shared::state_dir::airlayer_cache_key(workspace_id),
             "orders__deadbeef.parquet",
         );

@@ -9,9 +9,12 @@
 //! to S3; on a local miss, read the object straight out of S3 rather than
 //! copying it down.
 //!
-//! Reuses the compile-boundary blob bucket (`OXY_COMPILE_BLOB_S3_BUCKET`) via
-//! [`crate::blob_store`] — no new bucket, no new env var. Unconfigured →
-//! every call here is a no-op and behavior is byte-identical to a single-node
+//! Reuses the compile-boundary blob bucket (`OXY_COMPILE_BLOB_S3_BUCKET`)
+//! through the [`PreaggBlobStore`] port — no new bucket, no new env var. The
+//! adapter is `oxy-api-semantic`'s `CompilePreaggBlobStore`, over
+//! `oxy_compile::blob_store`, which builds every cycle's
+//! [`crate::worker_config::PreaggWorkerConfig`]. Unconfigured → every call
+//! here is a no-op and behavior is byte-identical to a single-node
 //! deployment: the local file is the only copy.
 //!
 //! **This module is the WRITE half only.** The manifest is small and is read
@@ -34,8 +37,43 @@
 //! `.worktrees/<branch>` request keyed to a different directory than the
 //! rebuild wrote), and it names a node's disk layout rather than the workspace
 //! whose data is inside.
+//!
+//! Was `oxy_compile::preagg_blob` until 2026-12-01 (domain wave D, decision
+//! F7(a)): the mirror is the preagg runtime's own data, so it moved here and
+//! the S3 client it called became the port below.
 
-use crate::blob_store;
+use std::fmt;
+
+use async_trait::async_trait;
+
+/// A blob store failure, as the store's own error text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreaggBlobError(pub String);
+
+impl fmt::Display for PreaggBlobError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for PreaggBlobError {}
+
+/// The shared object store the cache is mirrored to: put and get by key.
+#[async_trait]
+pub trait PreaggBlobStore: Send + Sync {
+    /// Upload `body` at exactly `key`. `Ok(false)` when no bucket is
+    /// configured (mirroring is disabled), `Ok(true)` once stored.
+    async fn put(
+        &self,
+        key: &str,
+        body: Vec<u8>,
+        content_type: &str,
+    ) -> Result<bool, PreaggBlobError>;
+
+    /// Read the object at `key`. `Ok(None)` when no bucket is configured; a
+    /// missing object may surface as an error, as it does in S3's client.
+    async fn get(&self, key: &str) -> Result<Option<Vec<u8>>, PreaggBlobError>;
+}
 
 fn manifest_key(cache_key: &str) -> String {
     format!("runtime/preagg/{cache_key}/manifest.json")
@@ -55,13 +93,19 @@ pub fn parquet_key(cache_key: &str, file_name: &str) -> String {
 /// Mirror a just-written manifest.json. Best-effort: a failure only costs the
 /// cross-node read fallback (logs and leaves the old S3 copy, or none, in
 /// place), never the caller's write, which already succeeded locally.
-pub async fn mirror_manifest(cache_key: &str, bytes: Vec<u8>) {
-    mirror(&manifest_key(cache_key), bytes, "application/json").await;
+pub async fn mirror_manifest(store: &dyn PreaggBlobStore, cache_key: &str, bytes: Vec<u8>) {
+    mirror(store, &manifest_key(cache_key), bytes, "application/json").await;
 }
 
 /// Mirror a just-written rollup Parquet file.
-pub async fn mirror_parquet(cache_key: &str, file_name: &str, bytes: Vec<u8>) {
+pub async fn mirror_parquet(
+    store: &dyn PreaggBlobStore,
+    cache_key: &str,
+    file_name: &str,
+    bytes: Vec<u8>,
+) {
     mirror(
+        store,
         &parquet_key(cache_key, file_name),
         bytes,
         "application/vnd.apache.parquet",
@@ -70,14 +114,14 @@ pub async fn mirror_parquet(cache_key: &str, file_name: &str, bytes: Vec<u8>) {
 }
 
 /// Read-through fetch for a manifest.json, used only on a local miss.
-pub async fn fetch_manifest(cache_key: &str) -> Option<Vec<u8>> {
-    fetch(&manifest_key(cache_key)).await
+pub async fn fetch_manifest(store: &dyn PreaggBlobStore, cache_key: &str) -> Option<Vec<u8>> {
+    fetch(store, &manifest_key(cache_key)).await
 }
 
-async fn mirror(key: &str, bytes: Vec<u8>, content_type: &str) {
-    match blob_store::put_object_at_key(key, bytes, content_type).await {
-        Ok(Some(_)) => tracing::debug!(key, "preagg artifact mirrored to S3"),
-        Ok(None) => {} // no bucket configured — local disk is the only copy
+async fn mirror(store: &dyn PreaggBlobStore, key: &str, bytes: Vec<u8>, content_type: &str) {
+    match store.put(key, bytes, content_type).await {
+        Ok(true) => tracing::debug!(key, "preagg artifact mirrored to S3"),
+        Ok(false) => {} // no bucket configured — local disk is the only copy
         Err(e) => tracing::warn!(
             error = %e,
             key,
@@ -87,8 +131,8 @@ async fn mirror(key: &str, bytes: Vec<u8>, content_type: &str) {
     }
 }
 
-async fn fetch(key: &str) -> Option<Vec<u8>> {
-    match blob_store::get_blob(key).await {
+async fn fetch(store: &dyn PreaggBlobStore, key: &str) -> Option<Vec<u8>> {
+    match store.get(key).await {
         Ok(Some(bytes)) => Some(bytes),
         Ok(None) => None,
         Err(e) => {
@@ -99,5 +143,22 @@ async fn fetch(key: &str) -> Option<Vec<u8>> {
             tracing::debug!(error = %e, key, "preagg artifact S3 read-through miss");
             None
         }
+    }
+}
+
+/// The store a deployment with no bucket has: nothing is mirrored and nothing
+/// is fetched, so the local file is the only copy. The tests' double.
+#[cfg(test)]
+pub(crate) struct NoBucket;
+
+#[cfg(test)]
+#[async_trait]
+impl PreaggBlobStore for NoBucket {
+    async fn put(&self, _: &str, _: Vec<u8>, _: &str) -> Result<bool, PreaggBlobError> {
+        Ok(false)
+    }
+
+    async fn get(&self, _: &str) -> Result<Option<Vec<u8>>, PreaggBlobError> {
+        Ok(None)
     }
 }

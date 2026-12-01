@@ -15,8 +15,6 @@ agentic-core = { workspace = true }
 # `RefreshKeyCache`, the Layer-1 refresh-key cache a cycle threads through.
 agentic-semantic = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
-# `preagg_ledger` and `preagg_blob`: the cache's node-local and cross-node halves.
-oxy-compile = { workspace = true }
 oxy-shared = { workspace = true }
 
 async-trait = { workspace = true }

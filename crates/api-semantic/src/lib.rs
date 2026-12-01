@@ -34,7 +34,10 @@
 //! [`oxy_workspace_runtime::scan_source`]. The pre-aggregation context a
 //! semantic execute reads rollups through is `oxy_workspace_runtime::preagg_context`
 //! (display posture: `ServeStale`), and the ledger of rollups this node
-//! rebuilt to zero rows is `oxy_compile::preagg_ledger`.
+//! rebuilt to zero rows is `oxy_preagg::ledger`. The manifest and Parquet
+//! mirror goes through `oxy-preagg`'s `PreaggBlobStore` port, which
+//! [`preagg_blob_store::CompilePreaggBlobStore`] implements over the compile-boundary
+//! bucket.
 //!
 //! [`preagg_executor`] is the `preagg_cycle` task executor (out of
 //! `oxy-workspace-runtime` in depth step E2, so that crate no longer takes
@@ -50,6 +53,7 @@
 
 pub mod data;
 pub mod preagg;
+pub mod preagg_blob_store;
 pub mod preagg_executor;
 mod runtime_pool;
 pub mod semantic;

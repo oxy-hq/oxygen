@@ -31,15 +31,15 @@
 //! and `retract_manifest_and_cache` require, and for the same reason: the
 //! ledger entry and the manifest entry are one publish.
 //!
-//! Lives in this crate beside [`crate::preagg_blob`], the same cache's
-//! cross-node half (the manifest and Parquet mirror), since 2026-11-16 (Wave
-//! D2). It was a private module of `oxy-app`'s preagg runtime, which still
-//! writes it (the rebuild, the retraction, the generation sweep, the freshness
-//! evaluators — `rebuild`, `retract`, `generation` and `freshness`, then in
-//! `oxy-app`, `oxy-preagg` since 2026-11-20); it came down so the IDE's
-//! pre-aggregation status (`oxy-api-semantic`'s `preagg`) can read
-//! [`empty_rollups`] without reaching into `oxy-app`. The body is unchanged;
-//! only the visibility widened from `oxy-app`'s `server` module to `pub`.
+//! Lives in this crate beside [`crate::blob`], the same cache's cross-node
+//! half (the manifest and Parquet mirror). It was a private module of
+//! `oxy-app`'s preagg runtime, came down to `oxy-compile` as
+//! `oxy_compile::preagg_ledger` on 2026-11-16 (Wave D2) so the IDE's
+//! pre-aggregation status (`oxy-api-semantic`'s `preagg`) could read
+//! [`empty_rollups`] without reaching into `oxy-app`, and moved here on
+//! 2026-12-01 (domain wave D, decision F7(a)): the ledger is the preagg
+//! runtime's own data, and this crate writes it (`rebuild`, `retract`,
+//! `generation`, `freshness`). The body is unchanged.
 
 use std::collections::HashMap;
 use std::path::Path;

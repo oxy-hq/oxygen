@@ -109,9 +109,9 @@ mod tests {
     use std::collections::HashSet;
     use std::sync::{Arc, RwLock};
 
+    use crate::ledger::RollupLedger;
     use agentic_core::preagg_event::PreaggEvent;
     use agentic_semantic::refresh_key_cache::RefreshKeyCache;
-    use oxy_compile::preagg_ledger::RollupLedger;
 
     use super::RebuildTally;
     use crate::generation::GenerationSweep;
@@ -130,6 +130,7 @@ mod tests {
             schema: "preagg".to_string(),
             database: None,
             manifest_write_lock: Arc::new(tokio::sync::Mutex::new(())),
+            blob: Arc::new(crate::blob::NoBucket),
             leftover_sweep: false,
         };
         let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));

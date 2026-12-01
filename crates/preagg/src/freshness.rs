@@ -20,7 +20,7 @@ use agentic_connector::{ConnectorError, ConnectorProvider, DatabaseConnector};
 use agentic_core::result::TypedValue;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
-use oxy_compile::preagg_ledger;
+use crate::ledger as preagg_ledger;
 
 /// The refresh key that governs one rollup: the per-rollup `refresh_key:` if
 /// the declaration carries one, else the view-level key. `None` means the
@@ -317,7 +317,7 @@ mod tests {
 
     use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
-    use oxy_compile::preagg_ledger;
+    use crate::ledger as preagg_ledger;
 
     // ── Freshness after a zero-row rebuild ────────────────────────────────
 

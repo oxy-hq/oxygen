@@ -162,7 +162,7 @@ pub struct PreaggContext {
 
 impl PreaggContext {
     /// Prefix every one of this workspace's rollup objects lives under.
-    /// Mirrors `oxy_compile::preagg_blob`, which writes them.
+    /// Mirrors `oxy_preagg::blob`, which writes them.
     fn blob_key(&self, file_name: &str) -> String {
         format!(
             "runtime/preagg/{}/{}",
@@ -1034,10 +1034,10 @@ mod tests {
     }
 
     /// The shape of the key this crate reads under. That it MATCHES what
-    /// `oxy_compile::preagg_blob` writes under cannot be asserted here —
-    /// `agentic-semantic` can't depend on `oxy-compile` — so the cross-crate
-    /// half lives in `oxy-app`'s `preagg_context` tests, where both are
-    /// reachable. This one only pins that the shape doesn't drift silently.
+    /// `oxy_preagg::blob` writes under cannot be asserted here —
+    /// `agentic-semantic` can't depend on `oxy-preagg` — so the cross-crate
+    /// half lives in `oxy-workspace-runtime`'s `preagg_context` tests, where
+    /// both are reachable. This one only pins that the shape doesn't drift silently.
     #[test]
     fn the_blob_key_is_workspace_scoped_under_the_runtime_prefix() {
         let workspace_id = uuid::Uuid::from_u128(42);
