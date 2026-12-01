@@ -77,8 +77,6 @@ oxy-observability = { workspace = true }
 # `resolver`: the read-only analyst connection a `type: oltp` database
 # translates to (`connector`).
 oxy-oltp = { workspace = true }
-# `metric_tree_exec`: the metric tree a projection validates against.
-oxy-semantic = { workspace = true }
 oxy-shared = { workspace = true }
 
 arrow = { workspace = true }

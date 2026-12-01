@@ -25,7 +25,6 @@ oxy-server-authz = { workspace = true } # staff::scope, the compile console's gr
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
-oxy-cameras = { workspace = true }
 entity = { workspace = true }
 # `admin`: the token broker the workspace's Airhouse port mints preview
 # Writers with (`airhouse_ports`); `preview-sql`: the preview namespace.
@@ -80,6 +79,7 @@ oxy-platform = { workspace = true }
 # `Schema::All` can apply), plus what the moved previews tests drive: a DuckDB
 # stand-in for Airhouse, a `wiremock` GitHub, the router.
 migration = { workspace = true }
+oxy-cameras = { workspace = true }
 serial_test = { workspace = true }
 oxy-app-core = { workspace = true, features = ["test-fixtures"] }
 oxy-test-utils = { workspace = true }

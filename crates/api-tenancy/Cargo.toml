@@ -23,7 +23,6 @@ oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access
 oxy = { workspace = true }              # incl. adapters::workspace::extract::WorkspaceManagerReadOnly
 oxy-auth = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
-oxy-project = { workspace = true }
 oxy-git = { workspace = true }
 oxy-config = { workspace = true }       # the LLM vendors' API base URLs (test-llm-key)
 reqwest = { workspace = true }          # the key-validation probes (`llm_key_validation`, depth G1)

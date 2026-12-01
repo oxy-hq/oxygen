@@ -44,7 +44,6 @@ entity = { workspace = true }
 
 # Shared infrastructure
 oxy-shared = { workspace = true }
-oxy-git = { workspace = true }
 oxy-config = { workspace = true }   # the config model and constants (depth G2a)
 oxy-platform = { workspace = true } # the secret stores and the platform DB (depth G2a)
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
