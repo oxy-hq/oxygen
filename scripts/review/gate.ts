@@ -104,10 +104,10 @@ async function prFiles(): Promise<{ files: string[]; patches: Record<string, str
 if (args.risk) {
   const { files } = await prFiles();
   const reviews = await gh.listReviews(repo, pr);
-  // The base branch's CODEOWNERS: a PR cannot make its own author an owner.
-  const owners = await gh
-    .getFile(repo, ".github/CODEOWNERS", meta.base.sha ?? meta.base.ref)
-    .catch(() => "");
+  // The base branch's CODEOWNERS: a PR cannot make its own author an owner. Only a
+  // missing file means no owners; a failed read throws, as no owners lets anyone approve.
+  const owners =
+    (await gh.getFileIfExists(repo, ".github/CODEOWNERS", meta.base.sha ?? meta.base.ref)) ?? "";
   const rules = parseCodeowners(owners);
   const risk = evaluateRisk({
     files,
@@ -133,7 +133,9 @@ if (args.roadmap) {
   // when a verdict needs them.
   const docChanged = files.includes(config.ROADMAP.doc) || files.includes(config.ROADMAP.summary);
   const needDoc = trailer.kind === "lines" || docChanged;
-  const at = (path: string, ref: string) => gh.getFile(repo, path, ref).catch(() => null);
+  // Null only for a missing file: a failed read must not pass for one (a null
+  // docBefore skips the citation check).
+  const at = (path: string, ref: string) => gh.getFileIfExists(repo, path, ref);
   // The merge base, not the base branch tip: a line another PR moved on main since this
   // branch left it is not this PR's move.
   const base = docChanged ? await gh.mergeBase(repo, meta.base.ref, meta.head.sha) : null;
