@@ -6,7 +6,8 @@
 //!
 //! 1. An idempotency key that was already used answers with the first send,
 //!    and nothing is written.
-//! 2. The content goes to the org's OLTP store (`oxy_inbox.messages`). First,
+//! 2. The content goes to the org's OLTP store (`oxy_inbox.messages`), through
+//!    the [`InboxWriter`] port the caller hands in. First,
 //!    because a signal pointing at content that was never written is a
 //!    notification nobody can read; content with no signal is invisible.
 //! 3. One transaction writes the send, a signal per recipient, and — when the
@@ -19,13 +20,14 @@
 
 use chrono::Utc;
 use entity::{notification_sends, notifications};
-use oxy_oltp::inbox::{self, InboxError, InboxMessage};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, Set,
     SqlErr, TransactionTrait,
 };
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
+
+use super::ports::{InboxContent, InboxWriteError, InboxWriter};
 
 /// The custom app a notification comes from.
 #[derive(Debug, Clone)]
@@ -85,22 +87,22 @@ pub struct Sent {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SendError {
-    /// The org has no store to keep notification content in.
+    /// The org has no store to keep notification content in. The store's own
+    /// words.
     #[error("{0}")]
-    NoStore(InboxError),
-    /// The org's store refused or could not be reached.
+    NoStore(String),
+    /// The org's store refused or could not be reached. The store's own words.
     #[error("{0}")]
-    Store(InboxError),
+    Store(String),
     #[error("notification bookkeeping: {0}")]
     Db(#[from] DbErr),
 }
 
-impl From<InboxError> for SendError {
-    fn from(e: InboxError) -> Self {
-        if e.is_not_provisioned() {
-            SendError::NoStore(e)
-        } else {
-            SendError::Store(e)
+impl From<InboxWriteError> for SendError {
+    fn from(e: InboxWriteError) -> Self {
+        match e {
+            InboxWriteError::NoStore(why) => SendError::NoStore(why),
+            InboxWriteError::Store(why) => SendError::Store(why),
         }
     }
 }
@@ -135,7 +137,13 @@ pub fn thread_key(app: Option<Uuid>, thread: &str) -> String {
 /// push, email and Slack transport, which needs `AppState`'s secrets and HTTP
 /// clients and so is the notifications surface's (`oxy-api-notifications`'s
 /// `send::send` wraps this function and does it).
-pub async fn send(db: &DatabaseConnection, out: Outgoing) -> Result<Sent, SendError> {
+///
+/// `inbox` is the org's content store (`oxy_oltp::inbox`, behind the port).
+pub async fn send(
+    db: &DatabaseConnection,
+    inbox: &dyn InboxWriter,
+    out: Outgoing,
+) -> Result<Sent, SendError> {
     let hash = out.idempotency_key.as_deref().map(key_hash);
     if let Some(prior) = prior_send(db, &out, hash.as_deref()).await? {
         return Ok(prior);
@@ -145,15 +153,15 @@ pub async fn send(db: &DatabaseConnection, out: Outgoing) -> Result<Sent, SendEr
     // retried call with the same key must get the same "nobody" back rather
     // than a second try.
     if !out.recipients.is_empty() {
-        inbox::write(db, out.org_id, &content(id, &out)).await?;
+        inbox.write(db, out.org_id, &content(id, &out)).await?;
     }
     let sent = record_or_dedupe(db, id, &out, hash.as_deref()).await?;
     Ok(sent)
 }
 
 /// The content row for send `id`.
-fn content(id: Uuid, out: &Outgoing) -> InboxMessage {
-    InboxMessage {
+fn content(id: Uuid, out: &Outgoing) -> InboxContent {
+    InboxContent {
         id,
         app_id: out.app_id(),
         kind: out.kind.clone(),

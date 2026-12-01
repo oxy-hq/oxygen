@@ -206,7 +206,6 @@ allowed = [
   "oxy-app-core -> oxy-git",                    # S2
   "oxy-app-core -> oxy-host-dispatch",          # S2
   "oxy-app-core -> oxy-observability",          # S2
-  "oxy-app-core -> oxy-oltp",                   # S2
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2
   "oxy-custom-apps -> agentic-runtime",         # R1-R4

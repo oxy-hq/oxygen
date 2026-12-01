@@ -10762,7 +10762,6 @@ dependencies = [
  "oxy-host-dispatch",
  "oxy-http",
  "oxy-observability",
- "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
  "oxy-shared",

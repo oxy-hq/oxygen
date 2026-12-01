@@ -14,7 +14,8 @@ pub use oxy_app_core::notifications::send::*;
 /// order of writes.
 pub async fn send(db: &DatabaseConnection, out: Outgoing) -> Result<Sent, SendError> {
     let inline = out.workspace_id.is_none();
-    let sent = oxy_app_core::notifications::send::send(db, out).await?;
+    let sent =
+        oxy_app_core::notifications::send::send(db, &super::inbox_store::OltpInbox, out).await?;
     if !sent.deduplicated && sent.recipients > 0 && inline {
         // Best-effort: the inbox row is written, and that is the contract.
         let report = super::delivery::deliver_send(db, sent.id).await;

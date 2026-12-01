@@ -189,10 +189,12 @@ impl ProjectFunctionHost {
                 .map(|t| thread_key(Some(self.app_id), t)),
             recipients: users,
         };
-        send(&self.db, out).await.map_err(|e| match e {
-            SendError::NoStore(e) => format!("NotifyStoreMissing: {e}"),
-            other => format!("NotifyFailed: {other}"),
-        })
+        send(&self.db, &crate::oltp::notification_inbox::OltpInbox, out)
+            .await
+            .map_err(|e| match e {
+                SendError::NoStore(e) => format!("NotifyStoreMissing: {e}"),
+                other => format!("NotifyFailed: {other}"),
+            })
     }
 
     /// The email a call asked for ([`compose::email`]), with this app as the

@@ -102,6 +102,7 @@ pub mod fcm;
 pub mod filter;
 pub mod handlers;
 pub mod inbox;
+pub mod inbox_store;
 pub mod inbox_view;
 pub mod input;
 pub mod links;

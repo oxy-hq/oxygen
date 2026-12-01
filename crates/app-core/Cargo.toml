@@ -46,10 +46,11 @@ agentic-connector = { workspace = true }
 # (`agentic_state::AgenticState`) and `function_seam`'s `StartAirwayRequest`.
 agentic-runtime = { workspace = true }
 
-# `notifications`: the write path (inbox content in the org's OLTP store, the
-# queued delivery task) and the default notification email template.
+# `notifications`: the write path (the queued delivery task; the inbox content
+# goes to the org's OLTP store through `notifications::ports::InboxWriter`, whose
+# adapter the sending surface hands in, domain S2) and the default notification
+# email template.
 agentic-core = { workspace = true }
-oxy-oltp = { workspace = true }
 handlebars = { workspace = true }
 once_cell = { workspace = true }
 hex = { workspace = true }

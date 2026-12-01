@@ -5,6 +5,9 @@
 //! crate root, so `oxy_api_custom_apps::<module>` paths still resolve.
 
 pub mod custom_apps_migrations;
+/// The adapter the notification write path's inbox port takes
+/// (`oxy_app_core::notifications::ports::InboxWriter`).
+pub mod notification_inbox;
 /// The OLTP change stream: who made each change to a table an app declares
 /// under `oltpChanges`, signed.
 pub mod oltp_changes;
