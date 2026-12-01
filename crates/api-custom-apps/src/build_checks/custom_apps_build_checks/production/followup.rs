@@ -226,6 +226,12 @@ pub async fn notify(
         check_id: check.id,
     };
     let who = recipients(db, app.org_id, moved_by).await?;
-    let sent = oxy_app_core::notifications::platform::notify(db, &notice, &who).await?;
+    let sent = oxy_app_core::notifications::platform::notify(
+        db,
+        &crate::functions::notify_ports::RuntimeQueue,
+        &notice,
+        &who,
+    )
+    .await?;
     Ok(sent.recipients)
 }

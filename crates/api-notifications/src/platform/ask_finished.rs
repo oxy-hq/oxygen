@@ -134,7 +134,9 @@ pub async fn notify_ask_finished(
             run_id,
         },
     };
-    notify(db, &notice, &[owner]).await.map(Some)
+    notify(db, &crate::delivery_queue::RuntimeQueue, &notice, &[owner])
+        .await
+        .map(Some)
 }
 
 /// The org and the person to tell about `row`: its thread's owner, while a

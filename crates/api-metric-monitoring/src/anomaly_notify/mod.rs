@@ -19,6 +19,7 @@ use std::sync::Arc;
 use oxy_app_core::seams::TaskSeam;
 use oxy_metric_monitoring::notify::ANOMALY_NOTIFY_KIND;
 
+mod delivery_queue;
 pub mod executor;
 pub mod people;
 pub mod slack_secrets;

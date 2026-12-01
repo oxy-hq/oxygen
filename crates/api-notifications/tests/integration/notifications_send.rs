@@ -32,6 +32,37 @@ use uuid::Uuid;
 use crate::common::Schema;
 use crate::oltp_fx::{seed_org, with_fx_on};
 
+/// `resolve`'s `RoleAssignments` port over the operating graph's real reads, as
+/// `oxy-api-custom-apps` hands it in for `ctx.notify`.
+struct GraphRoles;
+
+#[async_trait::async_trait]
+impl oxy_app_core::notifications::ports::RoleAssignments for GraphRoles {
+    async fn holders(
+        &self,
+        db: &DatabaseConnection,
+        org_id: Uuid,
+        location: Option<Uuid>,
+    ) -> Result<Vec<oxy_app_core::notifications::ports::RoleHolder>, String> {
+        let query = oxy_app_core::operating_graph::dto::AssignmentsQuery {
+            user_id: None,
+            location_id: location,
+        };
+        Ok(
+            oxy_app_core::operating_graph::readers::rows(db, org_id, &query)
+                .await
+                .map_err(|e| e.to_string())?
+                .into_iter()
+                .map(|a| oxy_app_core::notifications::ports::RoleHolder {
+                    user_id: a.user_id,
+                    role_id: a.role_id,
+                    role_name: a.role_name,
+                })
+                .collect(),
+        )
+    }
+}
+
 struct World {
     workspace: Uuid,
     app: AppRef,
@@ -205,7 +236,7 @@ async fn notifications_send_reaches_only_the_apps_audience() {
             ),
             (Target::Team(Uuid::new_v4()), json!({ "team": "ghost" })),
         ];
-        let (users, skipped) = resolve(&fx.db, fx.org_id, w.app.id, &targets)
+        let (users, skipped) = resolve(&fx.db, &GraphRoles, fx.org_id, w.app.id, &targets)
             .await
             .expect("resolve");
         assert_eq!(

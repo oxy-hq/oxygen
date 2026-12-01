@@ -57,7 +57,14 @@ async fn platform_notices_anomaly_reads_as_the_measure_and_opens_the_anomalies_v
         workspace_id: workspace,
         event_id: event,
     };
-    notify(&db, &notice, &[org.admin]).await.expect("notify");
+    notify(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        &notice,
+        &[org.admin],
+    )
+    .await
+    .expect("notify");
 
     let rows = told(&db, ANOMALY, &event.to_string()).await;
     assert_eq!(rows.len(), 1);

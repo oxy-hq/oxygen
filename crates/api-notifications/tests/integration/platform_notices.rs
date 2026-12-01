@@ -42,10 +42,14 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
     let org = seed_org(&db).await;
     let cloning = seed_workspace(&db, org.id, "Later", WorkspaceStatus::Cloning, None).await;
     assert!(
-        notify_workspace_ready(&db, cloning)
-            .await
-            .unwrap()
-            .is_none()
+        notify_workspace_ready(
+            &db,
+            &oxy_api_notifications::delivery_queue::RuntimeQueue,
+            cloning
+        )
+        .await
+        .unwrap()
+        .is_none()
     );
 
     let first = seed_workspace(
@@ -56,10 +60,14 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
         Some(org.admin),
     )
     .await;
-    notify_workspace_ready(&db, first)
-        .await
-        .unwrap()
-        .expect("sent");
+    notify_workspace_ready(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        first,
+    )
+    .await
+    .unwrap()
+    .expect("sent");
     assert_eq!(
         people(&told(&db, WORKSPACE_READY, &first.to_string()).await),
         sorted(vec![org.owner, org.second_owner, org.admin, org.member]),
@@ -67,10 +75,14 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
     );
 
     let second = seed_workspace(&db, org.id, "Ops", WorkspaceStatus::Ready, Some(org.member)).await;
-    notify_workspace_ready(&db, second)
-        .await
-        .unwrap()
-        .expect("sent");
+    notify_workspace_ready(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        second,
+    )
+    .await
+    .unwrap()
+    .expect("sent");
     let rows = told(&db, WORKSPACE_READY, &second.to_string()).await;
     assert_eq!(
         people(&rows),
@@ -86,10 +98,14 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
         Some(stranger),
     )
     .await;
-    notify_workspace_ready(&db, third)
-        .await
-        .unwrap()
-        .expect("sent");
+    notify_workspace_ready(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        third,
+    )
+    .await
+    .unwrap()
+    .expect("sent");
     assert_eq!(
         people(&told(&db, WORKSPACE_READY, &third.to_string()).await),
         sorted(vec![org.owner, org.second_owner, org.admin]),
@@ -130,7 +146,14 @@ async fn platform_notices_mutes_apply_per_kind_and_channel() {
         .expect("mute");
 
     let ws = seed_workspace(&db, org.id, "Ops", WorkspaceStatus::Ready, Some(org.member)).await;
-    let sent = notify_workspace_ready(&db, ws).await.unwrap().unwrap();
+    let sent = notify_workspace_ready(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        ws,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     deliver_send(&db, sent.id.unwrap()).await;
     let rows = told(&db, WORKSPACE_READY, &ws.to_string()).await;
     let member = rows.iter().find(|r| r.user_id == org.member).unwrap();

@@ -16,9 +16,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::input::Target;
+use super::ports::RoleAssignments;
 use crate::audience::app_audience;
-use crate::operating_graph::dto::AssignmentsQuery;
-use crate::operating_graph::readers;
 
 /// Most people one call may reach. A whole org's roster fits; a loop that
 /// names the same team for every row is caught here rather than in an inbox.
@@ -32,9 +31,11 @@ pub struct Skipped {
 }
 
 /// Distinct user ids in the order their targets named them, and the targets
-/// that named nobody.
+/// that named nobody. `roles` reads who holds a role (the operating graph,
+/// behind its port).
 pub async fn resolve(
     db: &DatabaseConnection,
+    roles: &dyn RoleAssignments,
     org_id: Uuid,
     app_id: Uuid,
     targets: &[(Target, Value)],
@@ -47,7 +48,7 @@ pub async fn resolve(
         let (found, empty_reason) = match target {
             Target::User(id) => (vec![*id], "not_in_audience"),
             Target::Role { role, location } => (
-                holders(db, org_id, role, *location).await?,
+                holders(db, roles, org_id, role, *location).await?,
                 "no_one_holds_it",
             ),
             Target::Team(team) => (
@@ -82,16 +83,14 @@ pub async fn resolve(
 /// `location` when one is given.
 async fn holders(
     db: &DatabaseConnection,
+    roles: &dyn RoleAssignments,
     org_id: Uuid,
     role: &str,
     location: Option<Uuid>,
 ) -> Result<Vec<Uuid>, String> {
     let by_id = Uuid::parse_str(role).ok();
-    let query = AssignmentsQuery {
-        user_id: None,
-        location_id: location,
-    };
-    Ok(readers::rows(db, org_id, &query)
+    Ok(roles
+        .holders(db, org_id, location)
         .await
         .map_err(|e| format!("ctx.notify: {e}"))?
         .into_iter()

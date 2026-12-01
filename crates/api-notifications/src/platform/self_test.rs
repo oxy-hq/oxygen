@@ -62,7 +62,14 @@ pub async fn send_test(
         subject: TestSubject { at: now, via },
     };
     let workspace = send::delivery_workspace(&txn, &notice).await?;
-    let sent = send::write(&txn, &notice, &[user_id], workspace).await?;
+    let sent = send::write(
+        &txn,
+        &crate::delivery_queue::RuntimeQueue,
+        &notice,
+        &[user_id],
+        workspace,
+    )
+    .await?;
     let send_id = sent.id.ok_or_else(|| {
         DbErr::Custom("a test notice's subject is new, yet it was already told".into())
     })?;

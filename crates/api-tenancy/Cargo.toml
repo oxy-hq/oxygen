@@ -35,6 +35,8 @@ sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
+# `onboarding::delivery_queue`: the notifications `DeliveryQueue` port's adapter (domain S2).
+async-trait = { workspace = true }
 chrono = { workspace = true }
 tokio = { workspace = true }            # tokio::spawn (fire-and-forget invite email) + #[tokio::test]
 tracing = { workspace = true }
@@ -82,7 +84,6 @@ oxy-cameras = { workspace = true }
 url = { workspace = true }
 # In-process stand-in for the tenant in `onboarding/airhouse_tests.rs`.
 duckdb = { workspace = true }
-async-trait = { workspace = true }
 serde_yaml = { workspace = true }
 oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)

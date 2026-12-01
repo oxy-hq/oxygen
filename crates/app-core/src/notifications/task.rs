@@ -19,10 +19,11 @@
 //! fails the task as an unknown kind, and the retry lands it on one that knows.
 
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy, TaskSpec};
-use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
-use sea_orm::{ConnectionTrait, DbErr};
+use sea_orm::{DatabaseTransaction, DbErr};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use super::ports::{DeliveryQueue, RootTask};
 
 /// The `kind` of the delivery task, and the `source_type` of its run.
 pub const NOTIFICATION_DELIVER_KIND: &str = "notification_deliver";
@@ -51,38 +52,36 @@ fn policy() -> TaskPolicy {
     }
 }
 
-/// Queue the delivery of send `send_id`, inside the caller's transaction. The
-/// task id is the run id, as the global-run driver expects of a root task.
-pub async fn enqueue(
-    txn: &impl ConnectionTrait,
-    run_id: &str,
-    send_id: Uuid,
-    workspace_id: Uuid,
-) -> Result<(), DbErr> {
+/// The delivery of send `send_id`, as the queue takes it: run `run_id`, under
+/// `workspace_id`, whose root task (id = the run id, as the global-run driver
+/// expects) runs [`NOTIFICATION_DELIVER_KIND`].
+pub fn delivery_task(run_id: &str, send_id: Uuid, workspace_id: Uuid) -> Result<RootTask, DbErr> {
     let payload = DeliverPayload { send_id };
     let spec = TaskSpec::Custom {
         kind: NOTIFICATION_DELIVER_KIND.to_string(),
         payload: serde_json::to_value(&payload).map_err(|e| DbErr::Custom(e.to_string()))?,
     };
-    let metadata = serde_json::json!({ "trigger": "notify", "send_id": send_id });
-    insert_run(
-        txn,
-        run_id,
-        RUN_NAME,
-        None,
-        NOTIFICATION_DELIVER_KIND,
-        Some(metadata),
+    Ok(RootTask {
+        run_id: run_id.to_string(),
+        name: RUN_NAME,
+        source_type: NOTIFICATION_DELIVER_KIND,
+        metadata: serde_json::json!({ "trigger": "notify", "send_id": send_id }),
         workspace_id,
-    )
-    .await?;
-    enqueue_task(
-        txn,
-        run_id,
-        run_id,
-        None,
-        &spec,
-        Some(&policy()),
-        TaskScope::Global,
-    )
-    .await
+        spec,
+        policy: policy(),
+    })
+}
+
+/// Queue the delivery of send `send_id`, inside the caller's transaction,
+/// through the durable task queue (`queue`, the [`DeliveryQueue`] port).
+pub async fn enqueue(
+    txn: &DatabaseTransaction,
+    queue: &dyn DeliveryQueue,
+    run_id: &str,
+    send_id: Uuid,
+    workspace_id: Uuid,
+) -> Result<(), DbErr> {
+    queue
+        .enqueue(txn, delivery_task(run_id, send_id, workspace_id)?)
+        .await
 }

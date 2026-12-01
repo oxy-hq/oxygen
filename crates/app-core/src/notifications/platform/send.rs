@@ -25,6 +25,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use super::kinds::PlatformNotice;
+use crate::notifications::ports::DeliveryQueue;
 use crate::notifications::{inline, task};
 
 /// What one platform send did.
@@ -43,8 +44,10 @@ pub struct PlatformSent {
 /// Fails only on Oxy's own database. Delivery is queued in the same
 /// transaction under the notice's workspace (or the org's oldest one); an org
 /// with no workspace at all delivers inline, best-effort, after the commit.
+/// `queue` is the durable task queue, behind its port.
 pub async fn notify(
     db: &DatabaseConnection,
+    queue: &dyn DeliveryQueue,
     notice: &PlatformNotice,
     recipients: &[Uuid],
 ) -> Result<PlatformSent, DbErr> {
@@ -63,7 +66,7 @@ pub async fn notify(
     }
     let workspace = delivery_workspace(db, notice).await?;
     let txn = db.begin().await?;
-    let sent = write(&txn, notice, &people, workspace).await?;
+    let sent = write(&txn, queue, notice, &people, workspace).await?;
     txn.commit().await?;
     after_commit(db, notice, &sent, workspace).await;
     Ok(sent)
@@ -88,6 +91,7 @@ pub async fn delivery_workspace(
 /// once the transaction commits.
 pub async fn write(
     txn: &DatabaseTransaction,
+    queue: &dyn DeliveryQueue,
     notice: &PlatformNotice,
     people: &[Uuid],
     workspace: Option<Uuid>,
@@ -110,7 +114,7 @@ pub async fn write(
     let run_id = workspace.map(|_| Uuid::new_v4().to_string());
     record(txn, id, notice, &fresh, run_id.clone()).await?;
     if let (Some(workspace_id), Some(run_id)) = (workspace, run_id.as_deref()) {
-        task::enqueue(txn, run_id, id, workspace_id).await?;
+        task::enqueue(txn, queue, run_id, id, workspace_id).await?;
     }
     Ok(PlatformSent {
         id: Some(id),

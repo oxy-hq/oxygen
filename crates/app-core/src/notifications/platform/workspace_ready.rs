@@ -15,6 +15,7 @@ use entity::workspaces::{self, WorkspaceStatus};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter};
 use uuid::Uuid;
 
+use super::super::ports::DeliveryQueue;
 use super::kinds::PlatformNotice;
 use super::people;
 use super::send::{PlatformSent, notify};
@@ -23,6 +24,7 @@ use super::send::{PlatformSent, notify};
 /// `None` when it is not ready, belongs to no org, or is gone.
 pub async fn notify_workspace_ready(
     db: &DatabaseConnection,
+    queue: &dyn DeliveryQueue,
     workspace_id: Uuid,
 ) -> Result<Option<PlatformSent>, DbErr> {
     let Some(ws) = workspaces::Entity::find_by_id(workspace_id).one(db).await? else {
@@ -47,7 +49,7 @@ pub async fn notify_workspace_ready(
         org_id,
         workspace_id,
     };
-    notify(db, &notice, &recipients).await.map(Some)
+    notify(db, queue, &notice, &recipients).await.map(Some)
 }
 
 /// Whether no other workspace in the org can be opened yet.

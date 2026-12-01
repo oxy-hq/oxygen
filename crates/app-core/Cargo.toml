@@ -42,14 +42,15 @@ oxy-airlayer-compat = { workspace = true }
 # this crate's graph through `oxy`.
 agentic-connector = { workspace = true }
 
-# `notifications::task`: the delivery task's queue; `AppState::agentic_state`
-# (`agentic_state::AgenticState`) and `function_seam`'s `StartAirwayRequest`.
+# `AppState::agentic_state` (`agentic_state::AgenticState`) and
+# `function_seam`'s `StartAirwayRequest`. (`notifications::task` queues through
+# its `DeliveryQueue` port since domain S2.)
 agentic-runtime = { workspace = true }
 
-# `notifications`: the write path (the queued delivery task; the inbox content
-# goes to the org's OLTP store through `notifications::ports::InboxWriter`, whose
-# adapter the sending surface hands in, domain S2) and the default notification
-# email template.
+# `notifications`: the delivery task's spec and retry policy (`TaskSpec`,
+# `TaskPolicy`); the inbox write, the queue, the hosts and the role reads go
+# out through `notifications::ports`, whose adapters the sending surfaces hand
+# in (domain S2). Also the default notification email template.
 agentic-core = { workspace = true }
 handlebars = { workspace = true }
 once_cell = { workspace = true }

@@ -213,7 +213,14 @@ fn tell_approver(db: DatabaseConnection, user_id: Uuid, user_code: String, as_of
             tracing::info!(approver = %user_id, bound, "cli approval notice withheld: over the pending cap");
             return;
         }
-        if let Err(e) = notify_cli_approval(&db, user_id, &user_code).await {
+        if let Err(e) = notify_cli_approval(
+            &db,
+            &super::delivery_queue::RuntimeQueue,
+            user_id,
+            &user_code,
+        )
+        .await
+        {
             tracing::warn!(error = %e, "could not notify the named approver of a cli device request");
         }
     });

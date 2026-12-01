@@ -138,7 +138,13 @@ pub async fn send_test(
     };
     // `oxy_app_core`'s send, not the notifications surface's inline-delivering
     // wrapper: this send always has a workspace, so it is always queued.
-    let sent = send(db, &crate::oltp::notification_inbox::OltpInbox, out).await?;
+    let sent = send(
+        db,
+        &crate::oltp::notification_inbox::OltpInbox,
+        &crate::functions::notify_ports::RuntimeQueue,
+        out,
+    )
+    .await?;
     if sent.deduplicated {
         // Another click in this window sent it first.
         let retry_after_secs = cooling_down(db, user_id, app.id, now).await?.unwrap_or(1);

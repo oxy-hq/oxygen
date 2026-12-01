@@ -120,8 +120,14 @@ impl ProjectFunctionHost {
 
     /// Production: everyone the call names, within the app's audience.
     async fn notify_as_asked(&self, parsed: NotifyInput, critical: bool) -> Result<Value, String> {
-        let (users, skipped) =
-            recipients::resolve(&self.db, self.org_id, self.app_id, &parsed.targets).await?;
+        let (users, skipped) = recipients::resolve(
+            &self.db,
+            &crate::functions::notify_ports::OperatingGraphRoles,
+            self.org_id,
+            self.app_id,
+            &parsed.targets,
+        )
+        .await?;
         let sent = self.send_to(parsed, critical, users, "").await?;
         Ok(sent_json(&sent, &skipped, None))
     }
@@ -135,8 +141,14 @@ impl ProjectFunctionHost {
     ) -> Result<Value, String> {
         let environment = self.policy.environment().name();
         // Resolved anyway, so the answer says who production would have told.
-        let (would_reach, _) =
-            recipients::resolve(&self.db, self.org_id, self.app_id, &parsed.targets).await?;
+        let (would_reach, _) = recipients::resolve(
+            &self.db,
+            &crate::functions::notify_ports::OperatingGraphRoles,
+            self.org_id,
+            self.app_id,
+            &parsed.targets,
+        )
+        .await?;
         let prefix = format!("[{environment}] ");
         let sent = self
             .send_to(parsed, critical, vec![invoker], &prefix)
@@ -189,12 +201,17 @@ impl ProjectFunctionHost {
                 .map(|t| thread_key(Some(self.app_id), t)),
             recipients: users,
         };
-        send(&self.db, &crate::oltp::notification_inbox::OltpInbox, out)
-            .await
-            .map_err(|e| match e {
-                SendError::NoStore(e) => format!("NotifyStoreMissing: {e}"),
-                other => format!("NotifyFailed: {other}"),
-            })
+        send(
+            &self.db,
+            &crate::oltp::notification_inbox::OltpInbox,
+            &crate::functions::notify_ports::RuntimeQueue,
+            out,
+        )
+        .await
+        .map_err(|e| match e {
+            SendError::NoStore(e) => format!("NotifyStoreMissing: {e}"),
+            other => format!("NotifyFailed: {other}"),
+        })
     }
 
     /// The email a call asked for ([`compose::email`]), with this app as the
@@ -214,6 +231,7 @@ impl ProjectFunctionHost {
             app_slug: &self.identity.app_slug,
             org_slug: org_slug.as_deref(),
             environment: self.policy.environment(),
+            hosts: &crate::functions::notify_ports::HostDispatchHosts,
         };
         compose::email(&sender, parsed, title, prefix)
     }

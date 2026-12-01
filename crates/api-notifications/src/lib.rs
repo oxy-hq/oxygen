@@ -91,12 +91,14 @@
 pub mod action_call;
 pub mod actions;
 pub mod apns;
+pub mod app_hosts;
 pub mod badge;
 pub mod catalog;
 pub mod channels;
 pub mod compose;
 pub mod deliver;
 pub mod delivery;
+pub mod delivery_queue;
 pub mod devices;
 pub mod fcm;
 pub mod filter;

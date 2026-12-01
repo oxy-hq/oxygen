@@ -6,6 +6,7 @@
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
+use super::super::ports::DeliveryQueue;
 use super::kinds::PlatformNotice;
 use super::people;
 use super::send::{PlatformSent, notify};
@@ -15,6 +16,7 @@ use super::send::{PlatformSent, notify};
 /// org: there is nowhere to file the notice.
 pub async fn notify_cli_approval(
     db: &DatabaseConnection,
+    queue: &dyn DeliveryQueue,
     user_id: Uuid,
     user_code: &str,
 ) -> Result<Option<PlatformSent>, DbErr> {
@@ -25,5 +27,5 @@ pub async fn notify_cli_approval(
         org_id,
         user_code: user_code.to_string(),
     };
-    notify(db, &notice, &[user_id]).await.map(Some)
+    notify(db, queue, &notice, &[user_id]).await.map(Some)
 }

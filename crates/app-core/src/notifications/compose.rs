@@ -11,6 +11,7 @@ use crate::custom_app_environment::AppEnvironment;
 use super::default_email;
 use super::input::{EmailRequest, NotifyInput};
 use super::links::absolute_url;
+use super::ports::AppHosts;
 use super::send::EmailContent;
 
 /// Who the email is from and where its link points.
@@ -20,6 +21,8 @@ pub struct Sender<'a> {
     /// `None` when the org could not be read: the email goes without a button.
     pub org_slug: Option<&'a str>,
     pub environment: &'a AppEnvironment,
+    /// Where this deployment is reached, for the button's link.
+    pub hosts: &'a dyn AppHosts,
 }
 
 /// The email for `parsed`, or `None` when it asked for none. `title` already
@@ -52,6 +55,7 @@ pub fn email(
     }
     let url = sender.org_slug.and_then(|org| {
         absolute_url(
+            sender.hosts,
             org,
             Some(sender.app_slug),
             sender.environment,
@@ -87,12 +91,25 @@ mod tests {
         .unwrap()
     }
 
+    /// A deployment that knows no address of its own.
+    struct NoHosts;
+
+    impl AppHosts for NoHosts {
+        fn admin_base_url(&self) -> Option<String> {
+            None
+        }
+        fn environment_url(&self, _: &AppEnvironment, _: &str, _: &str) -> Option<String> {
+            None
+        }
+    }
+
     fn sender() -> Sender<'static> {
         Sender {
             app_name: "Store Ops",
             app_slug: "store-ops",
             org_slug: None,
             environment: &AppEnvironment::Staging,
+            hosts: &NoHosts,
         }
     }
 

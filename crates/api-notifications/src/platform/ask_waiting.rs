@@ -101,7 +101,9 @@ pub async fn notify_ask_waiting(
             at: suspension.created_at.with_timezone(&Utc),
         },
     };
-    notify(db, &notice, &[owner]).await.map(Some)
+    notify(db, &crate::delivery_queue::RuntimeQueue, &notice, &[owner])
+        .await
+        .map(Some)
 }
 
 /// Whether a run row is an Ask run waiting on the person's input. Pure, so

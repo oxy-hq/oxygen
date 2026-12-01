@@ -10,10 +10,11 @@
 //!   relative path URL, `/customer-apps/<org>/<app>/lists/42`;
 //! - **email and Slack** leave the product, so they get an absolute URL: the
 //!   environment's own host when the deployment has a custom-apps zone, the
-//!   admin host's path URL otherwise.
+//!   admin host's path URL otherwise. Both hosts come from [`AppHosts`], the
+//!   port over the deployment's host config.
 
+use super::ports::AppHosts;
 use crate::custom_app_environment::AppEnvironment;
-use crate::custom_apps_host_dispatch::{admin_base_url, environment_url_for};
 use oxy_shared::utils::custom_app_url::build_pretty_url;
 
 /// Longest link accepted from an app.
@@ -66,18 +67,20 @@ pub fn inbox_href(org_slug: &str, app_slug: Option<&str>, link: Option<&str>) ->
 }
 
 /// The link an email or a Slack message carries: absolute, or `None` when this
-/// deployment does not know its own address.
+/// deployment does not know its own address. `hosts` says where this
+/// deployment is reached.
 pub fn absolute_url(
+    hosts: &dyn AppHosts,
     org_slug: &str,
     app_slug: Option<&str>,
     environment: &AppEnvironment,
     link: Option<&str>,
 ) -> Option<String> {
     let Some(app) = app_slug else {
-        let base = admin_base_url()?;
+        let base = hosts.admin_base_url()?;
         return Some(format!("{base}{}", link.unwrap_or("/")));
     };
-    if let Some(host) = environment_url_for(environment, org_slug, app) {
+    if let Some(host) = hosts.environment_url(environment, org_slug, app) {
         return Some(join(&host, link));
     }
     // No custom-apps zone: production is still reachable by its path URL on
@@ -86,7 +89,7 @@ pub fn absolute_url(
     if *environment != AppEnvironment::Production {
         return None;
     }
-    let base = admin_base_url()?;
+    let base = hosts.admin_base_url()?;
     Some(join(
         &format!("{base}{}", build_pretty_url(org_slug, app)),
         link,

@@ -102,7 +102,14 @@ async fn platform_notices_a_failed_production_check_is_worded_from_its_row() {
         workspace_id: ws,
         check_id: check,
     };
-    let sent = notify(&db, &notice, &[org.admin, org.owner]).await.unwrap();
+    let sent = notify(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        &notice,
+        &[org.admin, org.owner],
+    )
+    .await
+    .unwrap();
     assert_eq!(sent.recipients, 2);
     let rows = told(&db, PRODUCTION_CHECK_FAILED, &check.to_string()).await;
     assert_eq!(people(&rows), sorted(vec![org.admin, org.owner]));
@@ -132,7 +139,14 @@ async fn platform_notices_a_failed_production_check_is_worded_from_its_row() {
     );
 
     // The same check again tells nobody twice.
-    let again = notify(&db, &notice, &[org.admin, org.owner]).await.unwrap();
+    let again = notify(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        &notice,
+        &[org.admin, org.owner],
+    )
+    .await
+    .unwrap();
     assert_eq!((again.recipients, again.already_told), (0, 2));
 
     // The check's row gone (its build pruned): the plain sentence, no link.
@@ -175,7 +189,14 @@ async fn platform_notices_a_failed_production_check_with_no_baseline_calls_nothi
         workspace_id: ws,
         check_id: check,
     };
-    let sent = notify(&db, &notice, &[org.admin]).await.unwrap();
+    let sent = notify(
+        &db,
+        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        &notice,
+        &[org.admin],
+    )
+    .await
+    .unwrap();
     assert_eq!(sent.recipients, 1);
 
     let rows = told(&db, PRODUCTION_CHECK_FAILED, &check.to_string()).await;

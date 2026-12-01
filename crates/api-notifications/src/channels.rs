@@ -272,6 +272,7 @@ async fn names_and_url(
         AppEnvironment::parse(&send.environment).unwrap_or(AppEnvironment::Production);
     let url = org_slug.as_deref().and_then(|org| {
         super::links::absolute_url(
+            &super::app_hosts::HostDispatchHosts,
             org,
             app.as_ref().map(|a| a.slug.as_str()),
             &environment,

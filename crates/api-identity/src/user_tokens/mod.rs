@@ -43,6 +43,7 @@ pub mod agent;
 pub(crate) mod audit;
 pub mod browser_session;
 pub mod cli_login;
+mod delivery_queue;
 pub mod device_login;
 pub(crate) mod dto;
 pub mod error;

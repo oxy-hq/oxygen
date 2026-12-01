@@ -99,9 +99,14 @@ impl Destination for PeopleInbox {
                 workspace_id: self.workspace_id,
                 event_id: *event_id,
             };
-            notify(&self.db, &notice, &self.people)
-                .await
-                .map_err(|e| format!("write the inbox notices: {e}"))?;
+            notify(
+                &self.db,
+                &super::delivery_queue::RuntimeQueue,
+                &notice,
+                &self.people,
+            )
+            .await
+            .map_err(|e| format!("write the inbox notices: {e}"))?;
         }
         Ok(Some(events.len()))
     }

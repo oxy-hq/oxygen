@@ -27,7 +27,7 @@ use sea_orm::{
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::ports::{InboxContent, InboxWriteError, InboxWriter};
+use super::ports::{DeliveryQueue, InboxContent, InboxWriteError, InboxWriter};
 
 /// The custom app a notification comes from.
 #[derive(Debug, Clone)]
@@ -138,10 +138,12 @@ pub fn thread_key(app: Option<Uuid>, thread: &str) -> String {
 /// clients and so is the notifications surface's (`oxy-api-notifications`'s
 /// `send::send` wraps this function and does it).
 ///
-/// `inbox` is the org's content store (`oxy_oltp::inbox`, behind the port).
+/// `inbox` is the org's content store (`oxy_oltp::inbox`) and `queue` the
+/// durable task queue (`agentic_runtime`), each behind its port.
 pub async fn send(
     db: &DatabaseConnection,
     inbox: &dyn InboxWriter,
+    queue: &dyn DeliveryQueue,
     out: Outgoing,
 ) -> Result<Sent, SendError> {
     let hash = out.idempotency_key.as_deref().map(key_hash);
@@ -155,7 +157,7 @@ pub async fn send(
     if !out.recipients.is_empty() {
         inbox.write(db, out.org_id, &content(id, &out)).await?;
     }
-    let sent = record_or_dedupe(db, id, &out, hash.as_deref()).await?;
+    let sent = record_or_dedupe(db, queue, id, &out, hash.as_deref()).await?;
     Ok(sent)
 }
 
@@ -199,11 +201,12 @@ async fn prior_send(
 /// unique index — answer with that one.
 async fn record_or_dedupe(
     db: &DatabaseConnection,
+    queue: &dyn DeliveryQueue,
     id: Uuid,
     out: &Outgoing,
     hash: Option<&str>,
 ) -> Result<Sent, SendError> {
-    match record(db, id, out, hash).await {
+    match record(db, queue, id, out, hash).await {
         Ok(()) => Ok(Sent {
             id,
             recipients: out.recipients.len(),
@@ -222,13 +225,14 @@ async fn record_or_dedupe(
 /// The send row, a signal per recipient, and the delivery task — together.
 async fn record(
     db: &DatabaseConnection,
+    queue: &dyn DeliveryQueue,
     id: Uuid,
     out: &Outgoing,
     hash: Option<&str>,
 ) -> Result<(), DbErr> {
     let now = Utc::now().fixed_offset();
-    let queue = out.workspace_id.filter(|_| !out.recipients.is_empty());
-    let run_id = queue.map(|_| Uuid::new_v4().to_string());
+    let queued_under = out.workspace_id.filter(|_| !out.recipients.is_empty());
+    let run_id = queued_under.map(|_| Uuid::new_v4().to_string());
     let txn = db.begin().await?;
     notification_sends::ActiveModel {
         id: Set(id),
@@ -270,8 +274,8 @@ async fn record(
         .exec(&txn)
         .await?;
     }
-    if let (Some(workspace_id), Some(run_id)) = (queue, run_id.as_deref()) {
-        super::task::enqueue(&txn, run_id, id, workspace_id).await?;
+    if let (Some(workspace_id), Some(run_id)) = (queued_under, run_id.as_deref()) {
+        super::task::enqueue(&txn, queue, run_id, id, workspace_id).await?;
     }
     txn.commit().await
 }

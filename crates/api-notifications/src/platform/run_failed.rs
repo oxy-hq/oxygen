@@ -128,7 +128,14 @@ pub async fn notify_run_failed(
     };
     let recipients = recipients(db, org_id, &row).await?;
     let Some(source) = Source::of(&row) else {
-        return notify(db, &notice, &recipients).await.map(Some);
+        return notify(
+            db,
+            &crate::delivery_queue::RuntimeQueue,
+            &notice,
+            &recipients,
+        )
+        .await
+        .map(Some);
     };
     notify_once_per_streak(db, &source, &row.id, &notice, &recipients)
         .await
@@ -171,7 +178,14 @@ async fn notify_once_per_streak(
             already_told: people.len(),
         });
     }
-    let mut sent = send::write(&txn, notice, &fresh, workspace).await?;
+    let mut sent = send::write(
+        &txn,
+        &crate::delivery_queue::RuntimeQueue,
+        notice,
+        &fresh,
+        workspace,
+    )
+    .await?;
     txn.commit().await?;
     send::after_commit(db, notice, &sent, workspace).await;
     sent.already_told += told.len();
