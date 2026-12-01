@@ -1,5 +1,7 @@
 use crate::services::installations::InstallationsService;
+use crate::services::org_secrets::PlatformOrgSecrets;
 use entity::slack_installations::Model as InstallationRow;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 
 /// Marks the installation revoked. Cascades delete user_links, user_preferences,
@@ -10,5 +12,6 @@ pub async fn revoke(installation: InstallationRow) -> Result<(), OxyError> {
     if installation.revoked_at.is_some() {
         return Ok(());
     }
-    InstallationsService::revoke(installation.id).await
+    let db = establish_connection().await?;
+    InstallationsService::revoke(&db, &PlatformOrgSecrets, installation.id).await
 }

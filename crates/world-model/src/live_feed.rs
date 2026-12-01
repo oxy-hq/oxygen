@@ -9,7 +9,7 @@
 //! at all is that crate's `events` module doc.
 
 use chrono::{DateTime, Utc};
-use sea_orm::EntityTrait;
+use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -98,19 +98,26 @@ pub struct OrderEvent {
 /// response path — so they hand off here instead of awaiting a write. Bounded:
 /// if the writer ever falls behind, dropping a live-feed frame is the correct
 /// failure, not stalling a webhook that Toast will retry.
-fn outbox() -> tokio::sync::mpsc::Sender<(Uuid, Value)> {
+///
+/// The writer is started by the first publish and appends through the
+/// connection that publish handed in. A process has one platform pool, so every
+/// publisher's handle is the same pool and the first is as good as any.
+fn outbox(db: &DatabaseConnection) -> tokio::sync::mpsc::Sender<(Uuid, Value)> {
     static OUTBOX: OnceLock<tokio::sync::mpsc::Sender<(Uuid, Value)>> = OnceLock::new();
     OUTBOX
         .get_or_init(|| {
             let (tx, rx) = tokio::sync::mpsc::channel(4096);
-            spawn_writer(rx);
+            spawn_writer(rx, db.clone());
             tx
         })
         .clone()
 }
 
 /// Hand an event to the outbox. Never blocks, never fails the caller.
-pub fn publish(workspace_id: Uuid, event: WorldModelEvent) {
+///
+/// `db` is the platform database the outbox appends to, handed in by the
+/// publisher (the domain does not open the pool itself).
+pub fn publish(db: &DatabaseConnection, workspace_id: Uuid, event: WorldModelEvent) {
     let value = match serde_json::to_value(&event) {
         Ok(v) => v,
         Err(e) => {
@@ -118,7 +125,7 @@ pub fn publish(workspace_id: Uuid, event: WorldModelEvent) {
             return;
         }
     };
-    if outbox().try_send((workspace_id, value)).is_err() {
+    if outbox(db).try_send((workspace_id, value)).is_err() {
         tracing::warn!(
             workspace = %workspace_id,
             "world-model outbox full; dropping a live-feed event (the dashboard \
@@ -129,13 +136,13 @@ pub fn publish(workspace_id: Uuid, event: WorldModelEvent) {
 
 /// Webhook-side entry point — called by the Toast receiver after it has
 /// validated the payload, scoped to the webhook's workspace.
-pub fn publish_order(workspace_id: Uuid, event: OrderEvent) {
-    publish(workspace_id, WorldModelEvent::Order(event));
+pub fn publish_order(db: &DatabaseConnection, workspace_id: Uuid, event: OrderEvent) {
+    publish(db, workspace_id, WorldModelEvent::Order(event));
 }
 
 /// Camera-watcher entry point, scoped to the watcher's workspace.
-pub fn publish_camera_event(workspace_id: Uuid, event: CameraStateEvent) {
-    publish(workspace_id, WorldModelEvent::Camera(event));
+pub fn publish_camera_event(db: &DatabaseConnection, workspace_id: Uuid, event: CameraStateEvent) {
+    publish(db, workspace_id, WorldModelEvent::Camera(event));
 }
 
 /// Drains the outbox into `world_model_events`.
@@ -145,7 +152,7 @@ pub fn publish_camera_event(workspace_id: Uuid, event: CameraStateEvent) {
 /// A write failure is logged and the batch dropped — the feed is disposable by
 /// design, and blocking or retrying forever would turn a cosmetic outage into a
 /// backpressure one.
-fn spawn_writer(mut rx: tokio::sync::mpsc::Receiver<(Uuid, Value)>) {
+fn spawn_writer(mut rx: tokio::sync::mpsc::Receiver<(Uuid, Value)>, db: DatabaseConnection) {
     tokio::spawn(async move {
         let mut batch: Vec<(Uuid, Value)> = Vec::with_capacity(64);
         loop {
@@ -159,16 +166,6 @@ fn spawn_writer(mut rx: tokio::sync::mpsc::Receiver<(Uuid, Value)>) {
                     break;
                 }
             }
-
-            let db = match oxy_platform::db::establish_connection().await {
-                Ok(db) => db,
-                Err(e) => {
-                    tracing::warn!(error = %e, dropped = batch.len(),
-                        "world-model writer: no database; dropping events");
-                    batch.clear();
-                    continue;
-                }
-            };
 
             let rows: Vec<entity::world_model_events::ActiveModel> = batch
                 .drain(..)

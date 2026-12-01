@@ -395,29 +395,9 @@ pub struct AppBuildSessions {
     pub sessions: u64,
 }
 
-/// Success/failure counts for one app over one window — the raw material for
-/// an availability SLI and its error budget.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AppAvailabilityWindow {
-    /// Length of the window this covers.
-    pub window_minutes: u32,
-    pub total: u64,
-    /// Requests that did not succeed, by the `outcome` taxonomy — explicit,
-    /// implicit and policy failures all count against availability.
-    pub failed: u64,
-}
-
-impl AppAvailabilityWindow {
-    /// Fraction of requests that failed. An empty window has **no opinion**
-    /// (`None`) rather than 0.0 — "no traffic" and "no failures" are different
-    /// facts, and collapsing them makes a dead app look perfectly healthy.
-    pub fn failure_ratio(&self) -> Option<f64> {
-        if self.total == 0 {
-            return None;
-        }
-        Some(self.failed as f64 / self.total as f64)
-    }
-}
+/// Success/failure counts for one app over one window. Kernel vocabulary
+/// (`oxy_shared::burn_rate`), re-exported at its old path.
+pub use oxy_shared::burn_rate::AppAvailabilityWindow;
 
 /// One uncaught browser error, with the text an engineer needs.
 ///

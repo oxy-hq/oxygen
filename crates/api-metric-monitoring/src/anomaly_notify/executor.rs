@@ -22,6 +22,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::people::PeopleInbox;
+use super::slack_secrets::PlatformOrgSecrets;
 use oxy_metric_monitoring::notify::{ANOMALY_NOTIFY_KIND, AnomalyNotifyPayload};
 use oxy_slack::config::SlackConfig;
 use oxy_slack::installations::InstallationsService;
@@ -119,7 +120,7 @@ async fn deliver(
     let mut said = Vec::new();
     let mut failed = Vec::new();
     if let Some(channel) = &payload.notify.slack_channel {
-        match slack_channel(org_id, channel).await {
+        match slack_channel(db, org_id, channel).await {
             Ok(to) => match announce(db, due, heading, &to).await {
                 Ok(0) => {}
                 Ok(events) => said.push(format!("announced {events} insight(s) in {channel}")),
@@ -151,14 +152,18 @@ async fn deliver(
 }
 
 /// The org's Slack, posting to `channel` as the org's Oxygen app.
-async fn slack_channel(org_id: Uuid, channel: &str) -> Result<SlackChannel, String> {
-    let installation = InstallationsService::find_active_by_org(org_id)
+async fn slack_channel(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+    channel: &str,
+) -> Result<SlackChannel, String> {
+    let installation = InstallationsService::find_active_by_org(db, org_id)
         .await
         .map_err(|e| format!("load Slack installation: {e}"))?
         .ok_or(
             "`.monitor.yml` names a `notify.slack_channel`, but this org has not connected Slack",
         )?;
-    let bot_token = InstallationsService::decrypt_bot_token(&installation)
+    let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &installation)
         .await
         .map_err(|e| format!("open the Slack bot token: {e}"))?;
     Ok(SlackChannel {

@@ -21,6 +21,8 @@
 //!   `ReconcileRunner` / `SmokeRunner` seams.
 //! - [`slack_alerts::SlackAlertPoster`], the adapter for the domain's
 //!   `AlertPoster` port, which `oxy-server` builds and hands to the executor.
+//! - [`app_availability::ObservabilityAvailability`], the adapter for the
+//!   domain's `AppAvailabilityReader` port, over the observability store.
 
 // The live runners' futures nest deep enough to need it, as `oxy-app`'s do.
 #![recursion_limit = "256"]
@@ -37,6 +39,7 @@ use sea_orm::DatabaseConnection;
 /// contexts with (depth E3).
 pub(crate) use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
+pub mod app_availability;
 pub mod compiled_config;
 pub mod executor;
 pub mod handlers;
@@ -110,6 +113,7 @@ pub async fn run_eval_pass_single(
         smoke: &smoke,
         config: &compiled_config::AppCoreCompiledConfig,
         alerts: ports.alerts.as_ref(),
+        availability: &app_availability::ObservabilityAvailability,
         admin_base_url: oxy_app_core::custom_apps_host_dispatch::admin_base_url(),
         now,
     };

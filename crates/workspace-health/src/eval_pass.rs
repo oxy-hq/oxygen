@@ -15,7 +15,7 @@ use crate::alert::{
 use crate::evaluator::{
     DimensionFailure, HealthStatus, HealthThresholds, WorkspaceHealth, WorkspaceSignals, evaluate,
 };
-use crate::ports::{AlertPoster, CompiledConfigReader};
+use crate::ports::{AlertPoster, AppAvailabilityReader, CompiledConfigReader};
 use crate::queries::{WorkspaceLabel, gather_signals, gather_workspace_labels};
 use crate::reconcile::{DriftVerdict, ReconcileRunner};
 use crate::rollup::SignalsRow;
@@ -41,6 +41,8 @@ struct EvalCtx<'a> {
     admin_base_url: Option<&'a str>,
     /// Sends the alert to the ops channel `slack` names.
     alerts: &'a dyn AlertPoster,
+    /// Reads the custom apps' request outcomes for the availability dimension.
+    availability: &'a dyn AppAvailabilityReader,
     slack: &'a Option<(String, String)>,
     labels: &'a HashMap<uuid::Uuid, WorkspaceLabel>,
     thresholds: &'a HealthThresholds,
@@ -130,7 +132,8 @@ async fn eval_and_persist(ctx: &EvalCtx<'_>, signals: &mut WorkspaceSignals) -> 
     // because it is a ClickHouse aggregate per app, not third-party warehouse
     // code running in-process: it cannot take the server down, so it does not
     // need the attempt-stamping the smoke probes have.
-    signals.custom_apps = super::app_availability::gather(ctx.db, workspace_id).await;
+    signals.custom_apps =
+        super::app_availability::gather(ctx.db, ctx.availability, workspace_id).await;
 
     let health = evaluate(signals, ctx.thresholds);
     let failures = health.failures();
@@ -452,6 +455,9 @@ pub struct EvalRunners<'a> {
     /// Delivers the alert, reminder or recovery message. Required: an eval
     /// pass cannot be built without the adapter.
     pub alerts: &'a dyn AlertPoster,
+    /// Reads the custom apps' request outcomes, for the availability
+    /// dimension. Required: an eval pass cannot be built without the adapter.
+    pub availability: &'a dyn AppAvailabilityReader,
     /// The deployment's admin console origin, for the Slack alert's link to the
     /// workspace's Health tab (`custom_apps_host_dispatch::admin_base_url`).
     /// `None` when the deployment names none: the alert carries the raw id.
@@ -498,6 +504,7 @@ pub async fn run_eval_pass_single(
         config: runners.config,
         admin_base_url: runners.admin_base_url.as_deref(),
         alerts: runners.alerts,
+        availability: runners.availability,
         slack: &slack,
         labels: &labels,
         thresholds: &thresholds,

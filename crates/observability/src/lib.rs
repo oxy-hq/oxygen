@@ -5,7 +5,9 @@
 //! wires them together.
 
 pub mod backends;
-pub mod burn_rate;
+/// The burn-rate rules are kernel vocabulary (`oxy_shared::burn_rate`), kept at
+/// their old path.
+pub use oxy_shared::burn_rate;
 pub mod custom_app_sink;
 pub mod duration;
 pub mod execution_analytics;

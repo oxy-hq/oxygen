@@ -118,6 +118,7 @@ pub mod settings;
 mod simulator_push;
 pub mod slack_directory;
 pub mod slack_dm;
+pub mod slack_secrets;
 pub mod stream;
 pub mod task;
 pub mod test_notice;

@@ -12,7 +12,8 @@ exclude.workspace = true
 # No oxy-app: oxy-app, oxy-api-notifications (the Slack DM) and the anomaly
 # notifier all read these, and two of them are surfaces that may not import
 # each other (S3).
-oxy-platform = { workspace = true }      # database client, org secrets (depth G2b)
+# No oxy-platform: the database is handed in, and the org secrets are the
+# `secrets::OrgSecretStore` port (domain phase, wave D).
 oxy-shared = { workspace = true }
 # No oxy-slack-client: the users.lookupByEmail call is the `directory::SlackDirectory`
 # port, whose adapter the caller hands in (domain phase, wave D).

@@ -11,6 +11,7 @@ use entity::prelude::{SlackInstallations, SlackUserLinks};
 use entity::{org_members, organizations, users};
 use oxy_api_slack::events::uninstall::revoke;
 use oxy_api_slack::services::installations::{InstallationsService, UpsertInstallation};
+use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_api_slack::services::user_links::{CreateLink, LinkMethod, UserLinksService};
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -91,17 +92,22 @@ async fn uninstall_revokes_installation() {
     let (org_id, user_id) = seed_org_with_admin().await;
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    let installation = InstallationsService::upsert(UpsertInstallation {
-        org_id,
-        team_id: team_id.clone(),
-        team_name: format!("Team {team_id}"),
-        enterprise_id: None,
-        bot_user_id: format!("B_{team_id}"),
-        bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
-        scopes: "chat:write,users:read".into(),
-        installed_by_user_id: user_id,
-        installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
-    })
+    let db = establish_connection().await.expect("db connect");
+    let installation = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id,
+            team_id: team_id.clone(),
+            team_name: format!("Team {team_id}"),
+            enterprise_id: None,
+            bot_user_id: format!("B_{team_id}"),
+            bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
+            scopes: "chat:write,users:read".into(),
+            installed_by_user_id: user_id,
+            installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
+        },
+    )
     .await
     .expect("seed installation");
 
@@ -136,28 +142,36 @@ async fn uninstall_cascades_user_link_deletion() {
     let (org_id, user_id) = seed_org_with_admin().await;
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    let installation = InstallationsService::upsert(UpsertInstallation {
-        org_id,
-        team_id: team_id.clone(),
-        team_name: format!("Team {team_id}"),
-        enterprise_id: None,
-        bot_user_id: format!("B_{team_id}"),
-        bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
-        scopes: "chat:write,users:read".into(),
-        installed_by_user_id: user_id,
-        installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
-    })
+    let db = establish_connection().await.expect("db connect");
+    let installation = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id,
+            team_id: team_id.clone(),
+            team_name: format!("Team {team_id}"),
+            enterprise_id: None,
+            bot_user_id: format!("B_{team_id}"),
+            bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
+            scopes: "chat:write,users:read".into(),
+            installed_by_user_id: user_id,
+            installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
+        },
+    )
     .await
     .expect("seed installation");
 
     // Create a user link that should cascade-delete on revoke.
     let slack_user_id = format!("U{}", &Uuid::new_v4().simple().to_string()[..8]);
-    let link = UserLinksService::create(CreateLink {
-        installation_id: installation.id,
-        slack_user_id: slack_user_id.clone(),
-        oxy_user_id: user_id,
-        link_method: LinkMethod::MagicLink,
-    })
+    let link = UserLinksService::create(
+        &db,
+        CreateLink {
+            installation_id: installation.id,
+            slack_user_id: slack_user_id.clone(),
+            oxy_user_id: user_id,
+            link_method: LinkMethod::MagicLink,
+        },
+    )
     .await
     .expect("seed user link");
 
@@ -198,17 +212,22 @@ async fn uninstall_is_idempotent() {
     let (org_id, user_id) = seed_org_with_admin().await;
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    let installation = InstallationsService::upsert(UpsertInstallation {
-        org_id,
-        team_id: team_id.clone(),
-        team_name: format!("Team {team_id}"),
-        enterprise_id: None,
-        bot_user_id: format!("B_{team_id}"),
-        bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
-        scopes: "chat:write,users:read".into(),
-        installed_by_user_id: user_id,
-        installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
-    })
+    let db = establish_connection().await.expect("db connect");
+    let installation = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id,
+            team_id: team_id.clone(),
+            team_name: format!("Team {team_id}"),
+            enterprise_id: None,
+            bot_user_id: format!("B_{team_id}"),
+            bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
+            scopes: "chat:write,users:read".into(),
+            installed_by_user_id: user_id,
+            installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
+        },
+    )
     .await
     .expect("seed installation");
 
@@ -241,21 +260,26 @@ async fn find_active_returns_none_after_revoke() {
     let (org_id, user_id) = seed_org_with_admin().await;
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    let installation = InstallationsService::upsert(UpsertInstallation {
-        org_id,
-        team_id: team_id.clone(),
-        team_name: format!("Team {team_id}"),
-        enterprise_id: None,
-        bot_user_id: format!("B_{team_id}"),
-        bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
-        scopes: "chat:write,users:read".into(),
-        installed_by_user_id: user_id,
-        installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
-    })
+    let db = establish_connection().await.expect("db connect");
+    let installation = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id,
+            team_id: team_id.clone(),
+            team_name: format!("Team {team_id}"),
+            enterprise_id: None,
+            bot_user_id: format!("B_{team_id}"),
+            bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
+            scopes: "chat:write,users:read".into(),
+            installed_by_user_id: user_id,
+            installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
+        },
+    )
     .await
     .expect("seed installation");
 
-    let found_before = InstallationsService::find_active_by_team(&team_id)
+    let found_before = InstallationsService::find_active_by_team(&db, &team_id)
         .await
         .expect("lookup before");
     assert!(found_before.is_some(), "should be active before revoke");
@@ -263,7 +287,7 @@ async fn find_active_returns_none_after_revoke() {
     revoke(installation).await.expect("revoke");
 
     // find_active_by_team filters RevokedAt.is_null() — so it should return None.
-    let found_after = InstallationsService::find_active_by_team(&team_id)
+    let found_after = InstallationsService::find_active_by_team(&db, &team_id)
         .await
         .expect("lookup after");
     assert!(

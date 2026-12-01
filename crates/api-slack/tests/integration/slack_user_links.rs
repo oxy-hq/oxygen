@@ -8,6 +8,7 @@
 
 use entity::{org_members, organizations, users};
 use oxy_api_slack::services::installations::{InstallationsService, UpsertInstallation};
+use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_api_slack::services::user_links::{CreateLink, LinkMethod, UserLinksService};
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue};
@@ -78,17 +79,22 @@ async fn seed_installation() -> (Uuid, Uuid, Uuid) {
     .expect("seed member");
 
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
-    let installation = InstallationsService::upsert(UpsertInstallation {
-        org_id,
-        team_id: team_id.clone(),
-        team_name: format!("Team {team_id}"),
-        enterprise_id: None,
-        bot_user_id: format!("B_{team_id}"),
-        bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
-        scopes: "chat:write,users:read".into(),
-        installed_by_user_id: user_id,
-        installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
-    })
+    let db = establish_connection().await.expect("db connect");
+    let installation = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id,
+            team_id: team_id.clone(),
+            team_name: format!("Team {team_id}"),
+            enterprise_id: None,
+            bot_user_id: format!("B_{team_id}"),
+            bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
+            scopes: "chat:write,users:read".into(),
+            installed_by_user_id: user_id,
+            installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
+        },
+    )
     .await
     .expect("seed installation");
 
@@ -107,12 +113,16 @@ async fn create_find_touch_delete() {
     let slack_user_id = format!("U{}", &Uuid::new_v4().simple().to_string()[..8]);
 
     // create
-    let link = UserLinksService::create(CreateLink {
-        installation_id,
-        slack_user_id: slack_user_id.clone(),
-        oxy_user_id: user_id,
-        link_method: LinkMethod::EmailAuto,
-    })
+    let db = establish_connection().await.expect("db connect");
+    let link = UserLinksService::create(
+        &db,
+        CreateLink {
+            installation_id,
+            slack_user_id: slack_user_id.clone(),
+            oxy_user_id: user_id,
+            link_method: LinkMethod::EmailAuto,
+        },
+    )
     .await
     .expect("create link");
 
@@ -121,7 +131,7 @@ async fn create_find_touch_delete() {
     assert_eq!(link.oxy_user_id, user_id);
     assert_eq!(link.link_method, "email_auto");
 
-    let found = UserLinksService::find(installation_id, &slack_user_id)
+    let found = UserLinksService::find(&db, installation_id, &slack_user_id)
         .await
         .expect("find link");
     assert!(found.is_some(), "should find the link");
@@ -129,15 +139,15 @@ async fn create_find_touch_delete() {
     assert_eq!(found.id, link.id);
 
     // touch_last_seen (just verify it doesn't error)
-    UserLinksService::touch_last_seen(link.id)
+    UserLinksService::touch_last_seen(&db, link.id)
         .await
         .expect("touch_last_seen");
 
-    UserLinksService::delete(link.id)
+    UserLinksService::delete(&db, link.id)
         .await
         .expect("delete link");
 
-    let after_delete = UserLinksService::find(installation_id, &slack_user_id)
+    let after_delete = UserLinksService::find(&db, installation_id, &slack_user_id)
         .await
         .expect("find after delete");
     assert!(after_delete.is_none(), "link should be gone after delete");
@@ -152,7 +162,8 @@ async fn find_missing_returns_none() {
     set_test_encryption_key();
 
     let (installation_id, _org_id, _user_id) = seed_installation().await;
-    let result = UserLinksService::find(installation_id, "U_nonexistent_user")
+    let db = establish_connection().await.expect("db connect");
+    let result = UserLinksService::find(&db, installation_id, "U_nonexistent_user")
         .await
         .expect("find should not error");
     assert!(result.is_none(), "missing link should return None");
@@ -169,16 +180,22 @@ async fn magic_link_method_stored_correctly() {
     let (installation_id, _org_id, user_id) = seed_installation().await;
     let slack_user_id = format!("U{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    let link = UserLinksService::create(CreateLink {
-        installation_id,
-        slack_user_id: slack_user_id.clone(),
-        oxy_user_id: user_id,
-        link_method: LinkMethod::MagicLink,
-    })
+    let db = establish_connection().await.expect("db connect");
+    let link = UserLinksService::create(
+        &db,
+        CreateLink {
+            installation_id,
+            slack_user_id: slack_user_id.clone(),
+            oxy_user_id: user_id,
+            link_method: LinkMethod::MagicLink,
+        },
+    )
     .await
     .expect("create magic link");
 
     assert_eq!(link.link_method, "magic_link");
 
-    UserLinksService::delete(link.id).await.expect("cleanup");
+    UserLinksService::delete(&db, link.id)
+        .await
+        .expect("cleanup");
 }

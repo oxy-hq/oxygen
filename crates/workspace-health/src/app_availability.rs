@@ -49,13 +49,14 @@
 //! cannot.
 
 use entity::apps;
-use oxy_observability::burn_rate::{
+use oxy_shared::burn_rate::{
     ALERT_WINDOWS_MINUTES, BurnVerdict, Severity, SloConfig, evaluate as evaluate_burn,
 };
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use super::evaluator::HealthStatus;
+use crate::ports::AppAvailabilityReader;
 
 /// One app's availability verdict, in the shape the dimension rolls up.
 #[derive(Debug, Clone)]
@@ -98,15 +99,22 @@ pub fn status_for(app_slug: &str, verdict: &BurnVerdict) -> (HealthStatus, Optio
 
 /// Evaluate every published app in the workspace.
 ///
+/// `availability` is the read of the apps' request outcomes, handed in by the
+/// caller ([`AppAvailabilityReader`]).
+///
 /// Returns empty — which reads as a clear dimension — when observability is not
 /// configured. That is the default for a developer's `oxy serve`, and it must be
 /// silence rather than a failing dimension: "we are not measuring" is not "it is
 /// broken", and a workspace-health table that went red on every dev box would be
 /// ignored everywhere.
-pub async fn gather(db: &DatabaseConnection, workspace_id: Uuid) -> Vec<AppAvailabilityVerdict> {
-    let Some(store) = oxy_observability::global::get_global() else {
+pub async fn gather(
+    db: &DatabaseConnection,
+    availability: &dyn AppAvailabilityReader,
+    workspace_id: Uuid,
+) -> Vec<AppAvailabilityVerdict> {
+    if !availability.is_measured() {
         return Vec::new();
-    };
+    }
 
     // Only published apps. An unpublished one serves nobody, so it would score
     // `NoOpinion` anyway — filtering here just avoids the round-trip per draft.
@@ -126,8 +134,8 @@ pub async fn gather(db: &DatabaseConnection, workspace_id: Uuid) -> Vec<AppAvail
     let cfg = SloConfig::default();
     let mut out = Vec::with_capacity(apps.len());
     for app in apps {
-        let windows = match store
-            .get_app_availability(
+        let windows = match availability
+            .app_windows(
                 &app.org_id.to_string(),
                 &app.id.to_string(),
                 ALERT_WINDOWS_MINUTES,

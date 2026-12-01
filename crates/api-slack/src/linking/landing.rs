@@ -1,5 +1,6 @@
 use crate::oauth::state::{OauthStateService, StateKind};
 use crate::services::installations::InstallationsService;
+use crate::services::org_secrets::PlatformOrgSecrets;
 use crate::services::user_links::{CreateLink, LinkMethod, UserLinksService};
 use axum::Json;
 use axum::extract::Query;
@@ -61,7 +62,7 @@ pub async fn landing(Query(q): Query<LandingQuery>, user: OptionalAuthenticatedU
     };
 
     let team_id = state.slack_team_id.clone().unwrap_or_default();
-    let inst = match InstallationsService::find_active_by_team(&team_id).await {
+    let inst = match InstallationsService::find_active_by_team(&conn, &team_id).await {
         Ok(Some(i)) => i,
         _ => return (StatusCode::BAD_REQUEST, "install not active").into_response(),
     };
@@ -118,15 +119,15 @@ pub async fn confirm(
     let slack_user_id = state
         .slack_user_id
         .ok_or((StatusCode::BAD_REQUEST, "bad state".into()))?;
-    let inst = InstallationsService::find_active_by_team(&team_id)
+    let conn = establish_connection()
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let inst = InstallationsService::find_active_by_team(&conn, &team_id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or((StatusCode::BAD_REQUEST, "install not active".into()))?;
 
     // Require org membership.
-    let conn = establish_connection()
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let mem = org_members::Entity::find()
         .filter(org_members::Column::OrgId.eq(inst.org_id))
         .filter(org_members::Column::UserId.eq(user.id))
@@ -153,17 +154,20 @@ pub async fn confirm(
     let origin_thread = state.slack_thread_ts.clone();
 
     // Idempotent: if a link already exists for (installation, slack_user), treat as success.
-    if UserLinksService::find(inst.id, &slack_user_id)
+    if UserLinksService::find(&conn, inst.id, &slack_user_id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .is_none()
     {
-        UserLinksService::create(CreateLink {
-            installation_id: inst.id,
-            slack_user_id: slack_user_id.clone(),
-            oxy_user_id: user.id,
-            link_method: LinkMethod::MagicLink,
-        })
+        UserLinksService::create(
+            &conn,
+            CreateLink {
+                installation_id: inst.id,
+                slack_user_id: slack_user_id.clone(),
+                oxy_user_id: user.id,
+                link_method: LinkMethod::MagicLink,
+            },
+        )
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     }
@@ -178,7 +182,11 @@ pub async fn confirm(
     // in-thread message, which is safe because a DM is already private.
     if let (Some(channel), Some(thread_ts)) = (origin_channel, origin_thread) {
         let bot_token_result =
-            crate::services::installations::InstallationsService::decrypt_bot_token(&inst).await;
+            crate::services::installations::InstallationsService::decrypt_bot_token(
+                &PlatformOrgSecrets,
+                &inst,
+            )
+            .await;
         match bot_token_result {
             Ok(bot_token) => {
                 let client = crate::client::SlackClient::new();

@@ -21,6 +21,7 @@ use oxy_metric_monitoring::notify::ANOMALY_NOTIFY_KIND;
 
 pub mod executor;
 pub mod people;
+pub mod slack_secrets;
 
 /// The task kind this surface runs, for `SurfaceSeams::tasks`: insights
 /// delivery, queued after a monitor scan whose `.monitor.yml` has a `notify:`

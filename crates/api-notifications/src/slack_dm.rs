@@ -30,6 +30,7 @@ use uuid::Uuid;
 
 use super::channels::ChannelOutcome;
 use super::slack_directory::ClientDirectory;
+use super::slack_secrets::PlatformOrgSecrets;
 use oxy_slack::by_email::{SlackIdentity, link_by_email};
 use oxy_slack::installations::InstallationsService;
 
@@ -72,13 +73,13 @@ impl SlackDm {
         recipients: &[Uuid],
         client: SlackClient,
     ) -> Result<Option<Self>, String> {
-        let Some(installation) = InstallationsService::find_active_by_org(org_id)
+        let Some(installation) = InstallationsService::find_active_by_org(db, org_id)
             .await
             .map_err(|e| format!("load the Slack installation: {e}"))?
         else {
             return Ok(None);
         };
-        let bot_token = InstallationsService::decrypt_bot_token(&installation)
+        let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &installation)
             .await
             .map_err(|e| format!("open the Slack bot token: {e}"))?;
         let links = links(db, installation.id, recipients).await?;

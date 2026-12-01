@@ -12,6 +12,7 @@
 pub mod airhouse_pool;
 /// A custom app's Airhouse schemas and its environments' siblings of them.
 pub mod app_schema;
+pub mod burn_rate;
 pub mod claude_pricing;
 pub mod custom_app_environment;
 pub mod db_pool_metrics;

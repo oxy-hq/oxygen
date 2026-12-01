@@ -551,12 +551,14 @@ mod tests {
 pub fn background() -> Vec<BackgroundSeam> {
     vec![BackgroundSeam {
         name: "world_model_live_feed",
-        start: |_deps| {
+        start: |deps| {
             // Bridge camera domain events (compliance ingest, health
-            // transitions) onto the feed.
-            oxy_cameras::service::events::set_sink(Box::new(
-                camera_bridge::publish_camera_domain_event,
-            ));
+            // transitions) onto the feed, appending through the boot's
+            // platform database.
+            let db = deps.db.clone();
+            oxy_cameras::service::events::set_sink(Box::new(move |workspace_id, event| {
+                camera_bridge::publish_camera_domain_event(&db, workspace_id, event)
+            }));
             // Publishers append to `world_model_events`; the tailer turns those
             // rows back into SSE frames on THIS pod, so it runs everywhere, the
             // publishing pod included. The reaper trims the retained window.

@@ -89,7 +89,7 @@ async fn publishing_an_order_leaves_a_durable_row() {
     let db = setup_db().await;
     let workspace_id = Uuid::new_v4();
 
-    publish_order(workspace_id, order("order-durable-0001"));
+    publish_order(&db, workspace_id, order("order-durable-0001"));
 
     let row = eventually("the published order to be written", || async {
         world_model_events::Entity::find()
@@ -157,9 +157,9 @@ async fn a_row_written_by_another_pod_reaches_this_pods_subscriber() {
 
 #[tokio::test]
 async fn events_are_scoped_to_their_workspace() {
-    // Bound but unused: the call is here for its side effect of pointing
-    // `establish_connection()` at this test's own database.
-    let _db = setup_db().await;
+    // The publisher's database; setting it up also points
+    // `establish_connection()` (the tailer's) at this test's own database.
+    let db = setup_db().await;
     let mine = Uuid::new_v4();
     let theirs = Uuid::new_v4();
 
@@ -167,8 +167,8 @@ async fn events_are_scoped_to_their_workspace() {
     spawn_world_model_tailer();
     tokio::time::sleep(Duration::from_millis(800)).await;
 
-    publish_order(theirs, order("order-other-workspace"));
-    publish_order(mine, order("order-my-workspace"));
+    publish_order(&db, theirs, order("order-other-workspace"));
+    publish_order(&db, mine, order("order-my-workspace"));
 
     let received = tokio::time::timeout(Duration::from_secs(15), rx.recv())
         .await
@@ -203,7 +203,7 @@ async fn an_event_in_the_backfill_is_not_replayed_by_the_live_stream() {
 
     // The overlapping row: the tailer fans it onto `rx` AND the backfill read
     // below returns it, because it lands before that read runs.
-    publish_order(workspace_id, order("order-in-both-halves"));
+    publish_order(&db, workspace_id, order("order-in-both-halves"));
     eventually("the overlapping row to be written", || async {
         world_model_events::Entity::find()
             .filter(world_model_events::Column::WorkspaceId.eq(workspace_id))
@@ -225,7 +225,7 @@ async fn an_event_in_the_backfill_is_not_replayed_by_the_live_stream() {
 
     // A second, genuinely new row — it must still arrive, or the filter has
     // simply muted the live half instead of de-duplicating it.
-    publish_order(workspace_id, order("order-after-the-backfill"));
+    publish_order(&db, workspace_id, order("order-after-the-backfill"));
 
     let mut stream = Box::pin(live_events(backfill, rx, through_id));
     let first = tokio::time::timeout(Duration::from_secs(15), stream.next())

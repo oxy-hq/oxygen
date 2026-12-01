@@ -14,7 +14,6 @@ edition.workspace = true
 # and the admin base URL comes in with the runners (`eval_pass::EvalRunners`).
 oxy-config = { workspace = true }            # health_check config, Toast integration model (depth G2c)
 oxy-airlayer-compat = { workspace = true }   # semantic query requests
-oxy-observability = { workspace = true }     # custom-app availability burn rate
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 agentic-core = { workspace = true }          # query result cells; customer_runs, the customer-run predicate

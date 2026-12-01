@@ -183,19 +183,30 @@ pub async fn toast_order_webhook(
     // of its locations. Best-effort: the ripple is published either way, and
     // a consumer that still keeps its own marker list keeps working.
     let place = resolve_store(query.project_id, &envelope.details.restaurant_guid).await;
-    publish_order(
-        query.project_id,
-        OrderEvent {
-            kind: "order_ripple",
-            key: envelope.details.restaurant_guid,
-            store_name: place.as_ref().map(|p| p.name.clone()),
-            amount: total,
-            order_id: order.guid,
-            ts: paid_at,
-            location_id: place.as_ref().map(|p| p.id),
-            location_name: place.map(|p| p.name),
-        },
-    );
+    // The live feed appends through the platform database. Without one the
+    // ripple is dropped, as the feed's writer always dropped it: the feed is
+    // disposable, and Toast must still get its 202.
+    match establish_connection().await {
+        Ok(db) => publish_order(
+            &db,
+            query.project_id,
+            OrderEvent {
+                kind: "order_ripple",
+                key: envelope.details.restaurant_guid,
+                store_name: place.as_ref().map(|p| p.name.clone()),
+                amount: total,
+                order_id: order.guid,
+                ts: paid_at,
+                location_id: place.as_ref().map(|p| p.id),
+                location_name: place.map(|p| p.name),
+            },
+        ),
+        Err(e) => tracing::warn!(
+            workspace = %query.project_id,
+            error = %e,
+            "world-model live feed: no database; dropping an order ripple"
+        ),
+    }
 
     tracing::debug!(workspace = %query.project_id, "toast order webhook accepted");
     Ok(StatusCode::ACCEPTED)

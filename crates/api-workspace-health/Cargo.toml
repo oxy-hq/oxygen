@@ -20,6 +20,7 @@ oxy-app-core = { workspace = true }        # AppState
 oxy-workspace-health = { workspace = true }
 oxy-config = { workspace = true }          # health_check config, Toast integration model
 oxy-platform = { workspace = true }        # secrets
+oxy-observability = { workspace = true }   # the availability adapter (`app_availability`)
 oxy-airlayer-compat = { workspace = true }
 oxy-auth = { workspace = true }            # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }

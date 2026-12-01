@@ -1,6 +1,7 @@
 use crate::services::installations::InstallationsService;
 use axum::Json;
 use axum::http::StatusCode;
+use oxy_platform::db::establish_connection;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use serde::Serialize;
 
@@ -17,7 +18,10 @@ pub struct InstallationStatus {
 pub async fn get_status(
     OrgContextExtractor(ctx): OrgContextExtractor,
 ) -> Result<Json<InstallationStatus>, (StatusCode, String)> {
-    let inst = InstallationsService::find_active_by_org(ctx.org.id)
+    let db = establish_connection()
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let inst = InstallationsService::find_active_by_org(&db, ctx.org.id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(match inst {

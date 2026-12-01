@@ -22,6 +22,7 @@ use entity::{
     slack_user_preferences, users, workspace_members, workspaces,
 };
 use oxy_api_slack::resolution::workspace_agent::Resolution;
+use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
@@ -94,17 +95,22 @@ async fn seed_org_user() -> (Uuid, Uuid) {
 async fn seed_installation(org_id: Uuid, user_id: Uuid) -> slack_installations::Model {
     use oxy_api_slack::services::installations::{InstallationsService, UpsertInstallation};
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
-    InstallationsService::upsert(UpsertInstallation {
-        org_id,
-        team_id: team_id.clone(),
-        team_name: format!("Team {team_id}"),
-        enterprise_id: None,
-        bot_user_id: format!("B_{team_id}"),
-        bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
-        scopes: "chat:write,users:read".into(),
-        installed_by_user_id: user_id,
-        installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
-    })
+    let db = establish_connection().await.expect("db connect");
+    InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id,
+            team_id: team_id.clone(),
+            team_name: format!("Team {team_id}"),
+            enterprise_id: None,
+            bot_user_id: format!("B_{team_id}"),
+            bot_token: format!("xoxb-fake-token-{}", Uuid::new_v4()),
+            scopes: "chat:write,users:read".into(),
+            installed_by_user_id: user_id,
+            installed_by_slack_user_id: format!("U{}", &user_id.simple().to_string()[..8]),
+        },
+    )
     .await
     .expect("seed installation")
 }
@@ -116,12 +122,16 @@ async fn seed_user_link(
     oxy_user_id: Uuid,
 ) -> slack_user_links::Model {
     use oxy_api_slack::services::user_links::{CreateLink, LinkMethod, UserLinksService};
-    UserLinksService::create(CreateLink {
-        installation_id,
-        slack_user_id: slack_user_id.to_string(),
-        oxy_user_id,
-        link_method: LinkMethod::EmailAuto,
-    })
+    let db = establish_connection().await.expect("db connect");
+    UserLinksService::create(
+        &db,
+        CreateLink {
+            installation_id,
+            slack_user_id: slack_user_id.to_string(),
+            oxy_user_id,
+            link_method: LinkMethod::EmailAuto,
+        },
+    )
     .await
     .expect("seed user link")
 }

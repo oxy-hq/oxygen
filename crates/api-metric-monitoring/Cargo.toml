@@ -31,6 +31,9 @@ futures = { workspace = true }
 tokio-util = { workspace = true }
 oxy-slack = { workspace = true }               # the org's Slack installation (insights delivery)
 oxy-slack-client = { workspace = true }        # the channel post
+# The bot token's org-secrets adapter (`anomaly_notify::slack_secrets`); the tests'
+# shared harness also installs its platform port per test database.
+oxy-platform = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 sea-orm = { workspace = true }
@@ -53,9 +56,6 @@ oxy-tenancy = { workspace = true }
 agentic-connector = { workspace = true, features = ["duckdb"] }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
-# The shared harness installs the platform port (`ProcessPlatformDb::install`)
-# per test database, as oxy-server does at boot.
-oxy-platform = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.

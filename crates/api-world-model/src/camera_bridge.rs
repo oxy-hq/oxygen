@@ -8,12 +8,14 @@
 
 use chrono::Utc;
 use oxy_world_model::live_feed::{CameraHealthEvent, ComplianceEvent, WorldModelEvent, publish};
+use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 /// Bridges `oxy_cameras` domain events onto the bus. Registered once at
 /// startup ([`crate::background`]) via the cameras crate's `service::events` sink —
 /// that crate can't depend on this one.
 pub fn publish_camera_domain_event(
+    db: &DatabaseConnection,
     workspace_id: Uuid,
     event: oxy_cameras::service::events::CameraDomainEvent,
 ) {
@@ -56,5 +58,5 @@ pub fn publish_camera_domain_event(
             ts: Utc::now(),
         }),
     };
-    publish(workspace_id, event);
+    publish(db, workspace_id, event);
 }

@@ -8,6 +8,7 @@
 
 use entity::{org_members, organizations, users};
 use oxy_api_slack::services::installations::{InstallationsService, UpsertInstallation};
+use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
@@ -103,16 +104,21 @@ async fn install_happy_path() {
     let (org_id, user_id) = seed_org_with_admin().await;
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    let row = InstallationsService::upsert(make_upsert(org_id, user_id, &team_id))
-        .await
-        .expect("upsert should succeed");
+    let db = establish_connection().await.expect("db connect");
+    let row = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        make_upsert(org_id, user_id, &team_id),
+    )
+    .await
+    .expect("upsert should succeed");
 
     assert_eq!(row.org_id, org_id);
     assert_eq!(row.slack_team_id, team_id);
     assert!(row.revoked_at.is_none(), "should not be revoked");
 
     // Verify we can look it up.
-    let found = InstallationsService::find_active_by_org(org_id)
+    let found = InstallationsService::find_active_by_org(&db, org_id)
         .await
         .expect("lookup");
     assert!(found.is_some(), "should find active installation");
@@ -131,14 +137,23 @@ async fn install_cross_org_conflict() {
     let (org_b, user_b) = seed_org_with_admin().await;
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    InstallationsService::upsert(make_upsert(org_a, user_a, &team_id))
-        .await
-        .expect("first upsert should succeed");
+    let db = establish_connection().await.expect("db connect");
+    InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        make_upsert(org_a, user_a, &team_id),
+    )
+    .await
+    .expect("first upsert should succeed");
 
     // Try installing same team_id into org B — should fail with cross-org message.
-    let err = InstallationsService::upsert(make_upsert(org_b, user_b, &team_id))
-        .await
-        .expect_err("cross-org install should fail");
+    let err = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        make_upsert(org_b, user_b, &team_id),
+    )
+    .await
+    .expect_err("cross-org install should fail");
 
     let msg = format!("{err}");
     assert!(
@@ -158,14 +173,19 @@ async fn reinstall_same_org_updates() {
     let (org_id, user_id) = seed_org_with_admin().await;
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
 
-    let row1 = InstallationsService::upsert(make_upsert(org_id, user_id, &team_id))
-        .await
-        .expect("first upsert");
+    let db = establish_connection().await.expect("db connect");
+    let row1 = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        make_upsert(org_id, user_id, &team_id),
+    )
+    .await
+    .expect("first upsert");
 
     // Re-install with different token.
     let mut reinstall = make_upsert(org_id, user_id, &team_id);
     reinstall.bot_token = "xoxb-updated-token".to_string();
-    let row2 = InstallationsService::upsert(reinstall)
+    let row2 = InstallationsService::upsert(&db, &PlatformOrgSecrets, reinstall)
         .await
         .expect("re-upsert should succeed");
 
@@ -189,7 +209,7 @@ async fn reinstall_same_org_updates() {
         "exactly one active installation after reinstall"
     );
 
-    let decrypted = InstallationsService::decrypt_bot_token(&row2)
+    let decrypted = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &row2)
         .await
         .expect("decrypt");
     assert_eq!(decrypted, "xoxb-updated-token");

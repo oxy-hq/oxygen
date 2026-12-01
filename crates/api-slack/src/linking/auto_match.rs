@@ -1,5 +1,6 @@
 use crate::client::SlackClient;
 use crate::services::installations::InstallationsService;
+use crate::services::org_secrets::PlatformOrgSecrets;
 use crate::services::user_links::{CreateLink, LinkMethod, UserLinksService};
 use entity::filters::UserQueryFilterExt;
 use entity::org_members;
@@ -66,7 +67,8 @@ pub async fn try_auto_match(
         return Ok(AutoMatchResult::EmailNotInOrg);
     }
 
-    let bot_token = InstallationsService::decrypt_bot_token(installation).await?;
+    let bot_token =
+        InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, installation).await?;
     let info = SlackClient::new()
         .users_info(&bot_token, slack_user_id)
         .await?;
@@ -120,12 +122,15 @@ pub async fn try_auto_match(
         return Ok(AutoMatchResult::EmailNotInOrg);
     }
 
-    let link = UserLinksService::create(CreateLink {
-        installation_id: installation.id,
-        slack_user_id: slack_user_id.to_string(),
-        oxy_user_id: user.id,
-        link_method: LinkMethod::EmailAuto,
-    })
+    let link = UserLinksService::create(
+        &conn,
+        CreateLink {
+            installation_id: installation.id,
+            slack_user_id: slack_user_id.to_string(),
+            oxy_user_id: user.id,
+            link_method: LinkMethod::EmailAuto,
+        },
+    )
     .await?;
     Ok(AutoMatchResult::Linked(link))
 }

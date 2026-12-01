@@ -12,10 +12,17 @@
 //!   D). The adapter, `oxy_api_workspace_health::slack_alerts::SlackAlertPoster`,
 //!   is built by `oxy-server` and reaches the pass through the task executor
 //!   (`eval_pass::EvalRunners::alerts`).
+//! - [`AppAvailabilityReader`], the custom apps' request outcomes the
+//!   availability dimension is judged on. It used to be a direct read of
+//!   `oxy_observability::global::get_global()`, an infra crate beside this
+//!   domain (domain phase, wave D). The adapter,
+//!   `oxy_api_workspace_health::app_availability::ObservabilityAvailability`,
+//!   is handed in with the live runners (`eval_pass::EvalRunners::availability`).
 //!
-//! Both are required fields, so an eval pass cannot be built without them.
+//! All are required fields, so an eval pass cannot be built without them.
 
 use async_trait::async_trait;
+use oxy_shared::burn_rate::AppAvailabilityWindow;
 use oxy_shared::errors::OxyError;
 use sea_orm::DbErr;
 use serde_json::Value;
@@ -40,4 +47,22 @@ pub trait CompiledConfigReader: Send + Sync {
 pub trait AlertPoster: Send + Sync {
     /// Post `text` to `channel` as the bot `bot_token` names.
     async fn post_alert(&self, bot_token: &str, channel: &str, text: &str) -> Result<(), OxyError>;
+}
+
+/// Reads a published custom app's request outcomes over the burn-rate windows.
+#[async_trait]
+pub trait AppAvailabilityReader: Send + Sync {
+    /// Whether this process measures custom-app availability at all. `false`
+    /// when observability is not configured (a developer's `oxy serve`): the
+    /// dimension then reports nothing rather than a verdict per app.
+    fn is_measured(&self) -> bool;
+
+    /// The success/failure counts of `app_id` (in `org_id`) over each window in
+    /// `windows_minutes`. `Err` when the store could not answer.
+    async fn app_windows(
+        &self,
+        org_id: &str,
+        app_id: &str,
+        windows_minutes: &[u32],
+    ) -> Result<Vec<AppAvailabilityWindow>, OxyError>;
 }

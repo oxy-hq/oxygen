@@ -1,8 +1,14 @@
 //! Multi-window error-budget burn-rate evaluation for custom apps.
 //!
-//! Pure: no I/O, no clock reads. Callers hand it counts from
-//! [`crate::store::ObservabilityStore::get_app_availability`] and it returns a
-//! verdict, so every rule below is unit-testable without a ClickHouse.
+//! Pure: no I/O, no clock reads. Callers hand it counts (observability's
+//! `ObservabilityStore::get_app_availability`) and it returns a verdict, so
+//! every rule below is unit-testable without a ClickHouse.
+//!
+//! Kernel vocabulary since the domain phase (wave D): observability, the
+//! custom-app surfaces and workspace health all judge availability by these
+//! rules, and workspace health is a domain that may not reach observability's
+//! infrastructure for them. `oxy_observability::burn_rate` re-exports this
+//! module, so its existing paths still resolve.
 //!
 //! ## Why burn rate and not "N failures in a row"
 //!
@@ -25,7 +31,29 @@
 //!
 //! Thresholds follow the Google SRE workbook's canonical table.
 
-use crate::types::AppAvailabilityWindow;
+/// Success/failure counts for one app over one window — the raw material for
+/// an availability SLI and its error budget.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppAvailabilityWindow {
+    /// Length of the window this covers.
+    pub window_minutes: u32,
+    pub total: u64,
+    /// Requests that did not succeed, by the `outcome` taxonomy — explicit,
+    /// implicit and policy failures all count against availability.
+    pub failed: u64,
+}
+
+impl AppAvailabilityWindow {
+    /// Fraction of requests that failed. An empty window has **no opinion**
+    /// (`None`) rather than 0.0 — "no traffic" and "no failures" are different
+    /// facts, and collapsing them makes a dead app look perfectly healthy.
+    pub fn failure_ratio(&self) -> Option<f64> {
+        if self.total == 0 {
+            return None;
+        }
+        Some(self.failed as f64 / self.total as f64)
+    }
+}
 
 /// Every window the evaluator needs, in minutes. Query these once and hand the
 /// whole set to [`evaluate`] — the rules below index into it by length.

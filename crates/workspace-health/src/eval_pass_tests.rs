@@ -45,6 +45,27 @@ impl SmokeRunner for NoChecks {
     }
 }
 
+/// No availability measured, as the live reader answers in a process with no
+/// observability store: the dimension reports nothing.
+struct NotMeasured;
+
+#[async_trait::async_trait]
+impl AppAvailabilityReader for NotMeasured {
+    fn is_measured(&self) -> bool {
+        false
+    }
+
+    async fn app_windows(
+        &self,
+        _org_id: &str,
+        _app_id: &str,
+        _windows_minutes: &[u32],
+    ) -> Result<Vec<oxy_shared::burn_rate::AppAvailabilityWindow>, oxy_shared::errors::OxyError>
+    {
+        Ok(Vec::new())
+    }
+}
+
 /// The alert port's fake: records each post, and refuses them all when
 /// `fail` is set, the way the live poster answers a Slack outage.
 #[derive(Default)]
@@ -87,6 +108,7 @@ async fn single_eval_persists_healthy_row_for_idle_workspace() {
         smoke: &NoChecks,
         config: &NoCompiledConfig,
         alerts: &alerts,
+        availability: &NotMeasured,
         admin_base_url: None,
         now: chrono::Utc::now(),
     };
@@ -160,6 +182,7 @@ async fn smoke_stamp_is_committed_before_the_probe_runs() {
         config: &NoCompiledConfig,
         admin_base_url: None,
         alerts: &alerts,
+        availability: &NotMeasured,
         slack: &slack,
         labels: &labels,
         thresholds: &thresholds,
@@ -304,6 +327,7 @@ async fn a_crashed_probe_is_not_retried_on_the_next_scheduled_pass() {
         config: &NoCompiledConfig,
         admin_base_url: None,
         alerts: &alerts,
+        availability: &NotMeasured,
         slack: &slack,
         labels: &labels,
         thresholds: &thresholds,
@@ -563,6 +587,7 @@ async fn notify_with(alerts: &RecordingPoster, decision: AlertDecision) -> bool 
         config: &NoCompiledConfig,
         admin_base_url: None,
         alerts,
+        availability: &NotMeasured,
         slack: &slack,
         labels: &labels,
         thresholds: &thresholds,

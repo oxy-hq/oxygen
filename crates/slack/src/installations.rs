@@ -1,11 +1,14 @@
 use chrono::Utc;
 use entity::prelude::SlackInstallations;
 use entity::slack_installations;
-use oxy_platform::db::establish_connection;
-use oxy_platform::secrets::OrgSecretsService;
 use oxy_shared::errors::OxyError;
-use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, SqlErr};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
+    SqlErr,
+};
 use uuid::Uuid;
+
+use crate::secrets::OrgSecretStore;
 
 pub struct InstallationsService;
 
@@ -24,14 +27,16 @@ pub struct UpsertInstallation {
 impl InstallationsService {
     /// Insert or re-activate an install. Enforces the 1:1 team↔org and org↔team
     /// conflict rules at the application layer so the error message is friendly.
-    pub async fn upsert(input: UpsertInstallation) -> Result<slack_installations::Model, OxyError> {
-        let conn = establish_connection().await?;
-
+    pub async fn upsert(
+        db: &DatabaseConnection,
+        secrets: &dyn OrgSecretStore,
+        input: UpsertInstallation,
+    ) -> Result<slack_installations::Model, OxyError> {
         // Find any active install with this team_id.
         let by_team = SlackInstallations::find()
             .filter(slack_installations::Column::SlackTeamId.eq(&input.team_id))
             .filter(slack_installations::Column::RevokedAt.is_null())
-            .one(&conn)
+            .one(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))?;
 
@@ -49,7 +54,7 @@ impl InstallationsService {
         let by_org = SlackInstallations::find()
             .filter(slack_installations::Column::OrgId.eq(input.org_id))
             .filter(slack_installations::Column::RevokedAt.is_null())
-            .one(&conn)
+            .one(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))?;
 
@@ -63,8 +68,9 @@ impl InstallationsService {
         }
 
         let secret_name = format!("slack_bot_token:{}", input.org_id);
-        let secret_id =
-            OrgSecretsService::upsert(input.org_id, &secret_name, &input.bot_token).await?;
+        let secret_id = secrets
+            .upsert(input.org_id, &secret_name, &input.bot_token)
+            .await?;
 
         let row = if let Some(existing) = by_org {
             // Re-install for same org/team: update token + metadata.
@@ -79,7 +85,7 @@ impl InstallationsService {
             active.installed_at = ActiveValue::Set(Utc::now().into());
             active.revoked_at = ActiveValue::Set(None);
             active
-                .update(&conn)
+                .update(db)
                 .await
                 .map_err(|e| translate_unique_violation(e, &input.team_id, ""))?
         } else {
@@ -97,7 +103,7 @@ impl InstallationsService {
                 installed_at: ActiveValue::NotSet,
                 revoked_at: ActiveValue::Set(None),
             }
-            .insert(&conn)
+            .insert(db)
             .await
             .map_err(|e| translate_unique_violation(e, &input.team_id, ""))?
         };
@@ -105,33 +111,36 @@ impl InstallationsService {
     }
 
     pub async fn find_active_by_team(
+        db: &DatabaseConnection,
         team_id: &str,
     ) -> Result<Option<slack_installations::Model>, OxyError> {
-        let conn = establish_connection().await?;
         SlackInstallations::find()
             .filter(slack_installations::Column::SlackTeamId.eq(team_id))
             .filter(slack_installations::Column::RevokedAt.is_null())
-            .one(&conn)
+            .one(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))
     }
 
     pub async fn find_active_by_org(
+        db: &DatabaseConnection,
         org_id: Uuid,
     ) -> Result<Option<slack_installations::Model>, OxyError> {
-        let conn = establish_connection().await?;
         SlackInstallations::find()
             .filter(slack_installations::Column::OrgId.eq(org_id))
             .filter(slack_installations::Column::RevokedAt.is_null())
-            .one(&conn)
+            .one(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))
     }
 
-    pub async fn revoke(id: Uuid) -> Result<(), OxyError> {
-        let conn = establish_connection().await?;
+    pub async fn revoke(
+        db: &DatabaseConnection,
+        secrets: &dyn OrgSecretStore,
+        id: Uuid,
+    ) -> Result<(), OxyError> {
         let row = SlackInstallations::find_by_id(id)
-            .one(&conn)
+            .one(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))?
             .ok_or_else(|| OxyError::DBError("installation not found".into()))?;
@@ -147,19 +156,22 @@ impl InstallationsService {
         // with an empty string achieves the same security goal.
         let org_id = row.org_id;
         let secret_name = format!("slack_bot_token:{org_id}");
-        OrgSecretsService::upsert(org_id, &secret_name, "").await?;
+        secrets.upsert(org_id, &secret_name, "").await?;
 
         let mut active: slack_installations::ActiveModel = row.into();
         active.revoked_at = ActiveValue::Set(Some(Utc::now().into()));
         active
-            .update(&conn)
+            .update(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))?;
         Ok(())
     }
 
-    pub async fn decrypt_bot_token(inst: &slack_installations::Model) -> Result<String, OxyError> {
-        OrgSecretsService::get_by_id(inst.bot_token_secret_id).await
+    pub async fn decrypt_bot_token(
+        secrets: &dyn OrgSecretStore,
+        inst: &slack_installations::Model,
+    ) -> Result<String, OxyError> {
+        secrets.get_by_id(inst.bot_token_secret_id).await
     }
 }
 

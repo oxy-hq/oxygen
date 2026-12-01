@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 # The config model and the workspace ports (depth G4c: no `oxy`).
 oxy-config = { workspace = true }
-oxy-platform = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

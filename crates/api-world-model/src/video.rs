@@ -245,7 +245,7 @@ pub async fn list_cameras(
 use oxy_world_model::live_feed::{CameraStateEvent, publish_camera_event};
 
 /// Spawn the background watcher. Called once from server startup; idempotent.
-pub fn spawn_camera_watcher(workspace_id: Uuid, api_key: String) {
+pub fn spawn_camera_watcher(db: sea_orm::DatabaseConnection, workspace_id: Uuid, api_key: String) {
     static STARTED: OnceLock<()> = OnceLock::new();
     if STARTED.set(()).is_err() {
         return;
@@ -281,6 +281,7 @@ pub fn spawn_camera_watcher(workspace_id: Uuid, api_key: String) {
                                     _ => "camera_state_change",
                                 };
                                 publish_camera_event(
+&db,
                                     workspace_id,
                                     CameraStateEvent {
                                         kind,
@@ -295,6 +296,7 @@ pub fn spawn_camera_watcher(workspace_id: Uuid, api_key: String) {
                                 // so the panel doesn't fire ~120 "online" events on boot.
                                 if status == "offline" => {
                                     publish_camera_event(
+&db,
                                         workspace_id,
                                         CameraStateEvent {
                                             kind: "camera_offline",

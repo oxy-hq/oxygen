@@ -1,10 +1,11 @@
 use chrono::Utc;
 use entity::prelude::SlackUserLinks;
 use entity::slack_user_links;
-use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::prelude::Expr;
-use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
+};
 use uuid::Uuid;
 
 pub struct UserLinksService;
@@ -38,34 +39,35 @@ impl LinkMethod {
 
 impl UserLinksService {
     pub async fn find(
+        db: &DatabaseConnection,
         installation_id: Uuid,
         slack_user_id: &str,
     ) -> Result<Option<slack_user_links::Model>, OxyError> {
-        let conn = establish_connection().await?;
         SlackUserLinks::find()
             .filter(slack_user_links::Column::InstallationId.eq(installation_id))
             .filter(slack_user_links::Column::SlackUserId.eq(slack_user_id))
-            .one(&conn)
+            .one(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))
     }
 
-    pub async fn touch_last_seen(id: Uuid) -> Result<(), OxyError> {
-        let conn = establish_connection().await?;
+    pub async fn touch_last_seen(db: &DatabaseConnection, id: Uuid) -> Result<(), OxyError> {
         SlackUserLinks::update_many()
             .col_expr(
                 slack_user_links::Column::LastSeenAt,
                 Expr::value(Utc::now()),
             )
             .filter(slack_user_links::Column::Id.eq(id))
-            .exec(&conn)
+            .exec(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))?;
         Ok(())
     }
 
-    pub async fn create(input: CreateLink) -> Result<slack_user_links::Model, OxyError> {
-        let conn = establish_connection().await?;
+    pub async fn create(
+        db: &DatabaseConnection,
+        input: CreateLink,
+    ) -> Result<slack_user_links::Model, OxyError> {
         slack_user_links::ActiveModel {
             id: ActiveValue::Set(Uuid::new_v4()),
             installation_id: ActiveValue::Set(input.installation_id),
@@ -75,15 +77,14 @@ impl UserLinksService {
             linked_at: ActiveValue::NotSet,
             last_seen_at: ActiveValue::NotSet,
         }
-        .insert(&conn)
+        .insert(db)
         .await
         .map_err(|e| OxyError::DBError(e.to_string()))
     }
 
-    pub async fn delete(id: Uuid) -> Result<(), OxyError> {
-        let conn = establish_connection().await?;
+    pub async fn delete(db: &DatabaseConnection, id: Uuid) -> Result<(), OxyError> {
         SlackUserLinks::delete_by_id(id)
-            .exec(&conn)
+            .exec(db)
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))?;
         Ok(())

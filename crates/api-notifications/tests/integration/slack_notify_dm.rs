@@ -11,6 +11,7 @@
 use entity::{org_members, organizations, slack_user_links, users};
 use oxy_api_notifications::channels::ChannelOutcome;
 use oxy_api_notifications::slack_dm::{SlackDm, SlackMessage};
+use oxy_api_notifications::slack_secrets::PlatformOrgSecrets;
 use oxy_oltp::inbox::InboxMessage;
 use oxy_platform::db::establish_connection;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
@@ -100,17 +101,21 @@ async fn seed_org(scopes: &str) -> Org {
     .await
     .expect("seed org");
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
-    let installation = InstallationsService::upsert(UpsertInstallation {
-        org_id: id,
-        team_id: team_id.clone(),
-        team_name: format!("Team {team_id}"),
-        enterprise_id: None,
-        bot_user_id: format!("B_{team_id}"),
-        bot_token: "xoxb-notify-test".into(),
-        scopes: scopes.into(),
-        installed_by_user_id: installer,
-        installed_by_slack_user_id: format!("U{}", &installer.simple().to_string()[..8]),
-    })
+    let installation = InstallationsService::upsert(
+        &db,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id: id,
+            team_id: team_id.clone(),
+            team_name: format!("Team {team_id}"),
+            enterprise_id: None,
+            bot_user_id: format!("B_{team_id}"),
+            bot_token: "xoxb-notify-test".into(),
+            scopes: scopes.into(),
+            installed_by_user_id: installer,
+            installed_by_slack_user_id: format!("U{}", &installer.simple().to_string()[..8]),
+        },
+    )
     .await
     .expect("seed installation");
     Org {
@@ -293,12 +298,16 @@ async fn a_bot_or_a_slack_account_linked_to_someone_else_is_never_used() {
     let (first, _) = seed_user(&org.db).await;
     join(&org, first).await;
     let taken = format!("U{}", &first.simple().to_string()[..9]);
-    UserLinksService::create(CreateLink {
-        installation_id: org.installation,
-        slack_user_id: taken.clone(),
-        oxy_user_id: first,
-        link_method: LinkMethod::MagicLink,
-    })
+    let db = establish_connection().await.expect("db connect");
+    UserLinksService::create(
+        &db,
+        CreateLink {
+            installation_id: org.installation,
+            slack_user_id: taken.clone(),
+            oxy_user_id: first,
+            link_method: LinkMethod::MagicLink,
+        },
+    )
     .await
     .expect("seed link");
     let (second, second_email) = seed_user(&org.db).await;
@@ -380,12 +389,16 @@ async fn a_rate_limited_lookup_fails_the_delivery_and_stops_the_runs_other_looku
         join(&org, user).await;
     }
     let linked_slack = format!("U{}", &linked.simple().to_string()[..9]);
-    UserLinksService::create(CreateLink {
-        installation_id: org.installation,
-        slack_user_id: linked_slack.clone(),
-        oxy_user_id: linked,
-        link_method: LinkMethod::MagicLink,
-    })
+    let db = establish_connection().await.expect("db connect");
+    UserLinksService::create(
+        &db,
+        CreateLink {
+            installation_id: org.installation,
+            slack_user_id: linked_slack.clone(),
+            oxy_user_id: linked,
+            link_method: LinkMethod::MagicLink,
+        },
+    )
     .await
     .expect("seed link");
     let server = MockServer::start().await;

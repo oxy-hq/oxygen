@@ -2,6 +2,7 @@ use crate::client::SlackClient;
 use crate::config::SlackConfig;
 use crate::oauth::state::{OauthStateService, StateKind};
 use crate::services::installations::{InstallationsService, UpsertInstallation};
+use crate::services::org_secrets::PlatformOrgSecrets;
 use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
@@ -79,17 +80,21 @@ pub async fn callback(Query(q): Query<CallbackQuery>) -> Response {
         Err(e) => return (StatusCode::BAD_GATEWAY, format!("oauth exchange: {e}")).into_response(),
     };
 
-    if let Err(e) = InstallationsService::upsert(UpsertInstallation {
-        org_id,
-        team_id: access.team.id.clone(),
-        team_name: access.team.name,
-        enterprise_id: access.enterprise.as_ref().map(|e| e.id.clone()),
-        bot_user_id: access.bot_user_id,
-        bot_token: access.access_token,
-        scopes: access.scope,
-        installed_by_user_id: oxy_user_id,
-        installed_by_slack_user_id: access.authed_user.id,
-    })
+    if let Err(e) = InstallationsService::upsert(
+        &conn,
+        &PlatformOrgSecrets,
+        UpsertInstallation {
+            org_id,
+            team_id: access.team.id.clone(),
+            team_name: access.team.name,
+            enterprise_id: access.enterprise.as_ref().map(|e| e.id.clone()),
+            bot_user_id: access.bot_user_id,
+            bot_token: access.access_token,
+            scopes: access.scope,
+            installed_by_user_id: oxy_user_id,
+            installed_by_slack_user_id: access.authed_user.id,
+        },
+    )
     .await
     {
         // Conflict → return 409 with friendly message.
