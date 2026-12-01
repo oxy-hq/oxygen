@@ -15,7 +15,7 @@ use crate::alert::{
 use crate::evaluator::{
     DimensionFailure, HealthStatus, HealthThresholds, WorkspaceHealth, WorkspaceSignals, evaluate,
 };
-use crate::ports::CompiledConfigReader;
+use crate::ports::{AlertPoster, CompiledConfigReader};
 use crate::queries::{WorkspaceLabel, gather_signals, gather_workspace_labels};
 use crate::reconcile::{DriftVerdict, ReconcileRunner};
 use crate::rollup::SignalsRow;
@@ -24,7 +24,6 @@ use crate::smoke::{
     SmokeProbeStatus, SmokeRunner, SmokeVerdict, probe_statuses, resolve_smoke_settings,
 };
 use oxy_config::health_check::SmokeTestConfig;
-use oxy_slack_client::SlackClient;
 
 /// Everything an eval needs that doesn't vary per workspace. Grouped so the
 /// per-workspace entry point stays a two-argument function as the pass grows.
@@ -40,7 +39,8 @@ struct EvalCtx<'a> {
     /// The admin console origin the Slack links point into; `None` renders the
     /// raw workspace id.
     admin_base_url: Option<&'a str>,
-    slack_client: &'a SlackClient,
+    /// Sends the alert to the ops channel `slack` names.
+    alerts: &'a dyn AlertPoster,
     slack: &'a Option<(String, String)>,
     labels: &'a HashMap<uuid::Uuid, WorkspaceLabel>,
     thresholds: &'a HealthThresholds,
@@ -288,7 +288,7 @@ async fn notify(
         now: ctx.now,
         admin_base_url: ctx.admin_base_url,
     };
-    match push_slack(ctx.slack_client, token, channel, &alert).await {
+    match push_slack(ctx.alerts, token, channel, &alert).await {
         Ok(()) => true,
         Err(e) => {
             tracing::warn!(target: "health_eval", error = %e, "slack push failed");
@@ -449,6 +449,9 @@ pub struct EvalRunners<'a> {
     /// Reads the workspace's compiled `config.yml`, where the smoke config
     /// lives. Required: an eval pass cannot be built without the adapter.
     pub config: &'a dyn CompiledConfigReader,
+    /// Delivers the alert, reminder or recovery message. Required: an eval
+    /// pass cannot be built without the adapter.
+    pub alerts: &'a dyn AlertPoster,
     /// The deployment's admin console origin, for the Slack alert's link to the
     /// workspace's Health tab (`custom_apps_host_dispatch::admin_base_url`).
     /// `None` when the deployment names none: the alert carries the raw id.
@@ -488,15 +491,13 @@ pub async fn run_eval_pass_single(
             Default::default()
         }
     };
-    let client = SlackClient::new();
-
     let ctx = EvalCtx {
         db,
         reconcile: runners.reconcile,
         smoke: runners.smoke,
         config: runners.config,
         admin_base_url: runners.admin_base_url.as_deref(),
-        slack_client: &client,
+        alerts: runners.alerts,
         slack: &slack,
         labels: &labels,
         thresholds: &thresholds,

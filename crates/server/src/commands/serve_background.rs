@@ -250,7 +250,11 @@ impl ServeBoot {
         // tick, emits a Slack message on transitions to/from `ok` with
         // a 30-min per-camera cooldown. No-op when no workspace has a
         // Slack installation.
-        oxy_cameras::service::alerts::spawn(db.clone(), shutdown.clone());
+        oxy_cameras::service::alerts::spawn(
+            db.clone(),
+            crate::camera_alerts::sender(),
+            shutdown.clone(),
+        );
 
         // Camera ingest write-coalescing flusher: buffers high-frequency
         // events/health and flushes one batched INSERT per (tenant, stream) per

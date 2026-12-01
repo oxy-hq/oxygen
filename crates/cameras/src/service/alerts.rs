@@ -18,21 +18,26 @@
 //!   — we want operator-driven test alerts shipped first so the
 //!   transition logic has a known-good notifier to call.
 //!
-//! ## Slack client
+//! ## Sending: the `AlertSender` port
 //!
-//! Uses the shared `oxy-slack-client` crate (a leaf: `reqwest` +
-//! `oxy-shared`), not the app crate's copy. `oxy-app` depends on
-//! `oxy-cameras`, so importing the client back from the app crate
-//! would be a cycle — the shared crate sits below both, so both
-//! depend on it cleanly. (Formerly this module hand-rolled ~40 lines
-//! of `chat.postMessage` plumbing to dodge that cycle.)
+//! The message goes out through [`AlertSender`], a port this domain
+//! declares, not through `oxy-slack-client`: that client is an infra
+//! crate beside this domain, and a domain may not depend on one
+//! sideways (domain phase, wave D). Choosing the installation, the
+//! bot token and the channel stays here; the sender only posts.
+//! The adapter (`chat.postMessage` through `oxy-slack-client`) is
+//! `oxy-server`'s `camera_alerts::SlackAlertSender` until the camera
+//! surface crate exists, and `oxy-server` hands it to [`spawn`] and to
+//! `routes::workspace_routes` as a required argument.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use async_trait::async_trait;
 use entity::{slack_channel_defaults, slack_installations, workspaces};
 use oxy_platform::secrets::OrgSecretsService;
-use oxy_slack_client::SlackClient;
+use oxy_shared::errors::OxyError;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
@@ -41,6 +46,17 @@ use uuid::Uuid;
 
 use crate::entities::sites;
 use crate::service::{ServiceError, ServiceResult, camera_health};
+
+/// Delivers an operator alert to a Slack channel as the org's bot.
+#[async_trait]
+pub trait AlertSender: Send + Sync {
+    /// Post `text` to `channel` with `bot_token`. A transport fault and a
+    /// refusal from Slack are both `Err`: the alert did not land.
+    async fn post_alert(&self, bot_token: &str, channel: &str, text: &str) -> Result<(), OxyError>;
+}
+
+/// The sender as the alerter and the routes hold it.
+pub type SharedAlertSender = Arc<dyn AlertSender>;
 
 /// What we send for a camera-health degradation. Kept tiny so the
 /// payload is legible in tests and Slack-side rendering. Markdown
@@ -107,26 +123,52 @@ async fn resolve_target(
     Ok(Some((bot_token, channel)))
 }
 
-/// POST `chat.postMessage`. Best-effort — surfaces a structured
-/// error so callers can decide whether to retry or log, but never
-/// blocks the operational path that triggered the alert.
+/// Send `payload` to the workspace's Slack channel. Best-effort — surfaces
+/// a structured error so callers can decide whether to retry or log, but
+/// never blocks the operational path that triggered the alert.
+/// `Ok(false)` when the workspace has nowhere to send it.
 pub async fn notify(
     db: &DatabaseConnection,
+    sender: &dyn AlertSender,
     workspace_id: Uuid,
     payload: &AlertPayload,
 ) -> ServiceResult<bool> {
     let Some((bot_token, channel)) = resolve_target(db, workspace_id).await? else {
         return Ok(false);
     };
-
-    // `chat_post_message` surfaces HTTP, JSON, and Slack's `ok: false`
-    // logical failures as one `OxyError` (see `oxy_slack_client`). `mrkdwn`
-    // is Slack's default for `chat.postMessage`, so we needn't set it.
-    SlackClient::new()
-        .chat_post_message(&bot_token, &channel, &build_alert_text(payload), None)
-        .await
-        .map_err(|e| ServiceError::Upstream(format!("slack chat.postMessage: {e}")))?;
+    deliver(sender, &bot_token, &channel, payload).await?;
     Ok(true)
+}
+
+/// Post the alert text. The sender reports HTTP, JSON and Slack's
+/// `ok: false` failures as one `OxyError`; it becomes `Upstream`.
+/// `mrkdwn` is Slack's default for `chat.postMessage`, so we needn't set it.
+async fn deliver(
+    sender: &dyn AlertSender,
+    bot_token: &str,
+    channel: &str,
+    payload: &AlertPayload,
+) -> ServiceResult<()> {
+    sender
+        .post_alert(bot_token, channel, &build_alert_text(payload))
+        .await
+        .map_err(|e| ServiceError::Upstream(format!("slack chat.postMessage: {e}")))
+}
+
+/// `POST /fleet/test-alert`: a no-op alert through the workspace's
+/// channel, so an operator can check the wiring. `Ok(false)` as for
+/// [`notify`].
+pub async fn send_test_alert(
+    db: &DatabaseConnection,
+    sender: &dyn AlertSender,
+    workspace_id: Uuid,
+) -> ServiceResult<bool> {
+    let payload = AlertPayload {
+        title: "Test alert from Oxy Edge".into(),
+        detail: Some("If you see this in Slack, the wiring works.".into()),
+        url: None,
+    };
+    notify(db, sender, workspace_id, &payload).await
 }
 
 /// Build the alert message text. Extracted for unit testing without
@@ -169,6 +211,74 @@ mod tests {
         });
         assert!(text.contains("Heartbeat"));
         assert!(!text.contains("Open Edge dashboard"));
+    }
+
+    /// The port's fake: records each post, and refuses them all when `fail`
+    /// is set, the way the live sender answers a Slack outage.
+    #[derive(Default)]
+    struct RecordingSender {
+        fail: bool,
+        posts: std::sync::Mutex<Vec<(String, String, String)>>,
+    }
+
+    #[async_trait]
+    impl AlertSender for RecordingSender {
+        async fn post_alert(
+            &self,
+            bot_token: &str,
+            channel: &str,
+            text: &str,
+        ) -> Result<(), OxyError> {
+            self.posts
+                .lock()
+                .unwrap()
+                .push((bot_token.into(), channel.into(), text.into()));
+            if self.fail {
+                return Err(OxyError::RuntimeError("channel_not_found".into()));
+            }
+            Ok(())
+        }
+    }
+
+    fn payload() -> AlertPayload {
+        AlertPayload {
+            title: "Camera offline".into(),
+            detail: None,
+            url: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn deliver_posts_the_alert_text_to_the_resolved_channel() {
+        let sender = RecordingSender::default();
+        deliver(&sender, "xoxb-org", "C-FLEET", &payload())
+            .await
+            .expect("delivered");
+        assert_eq!(
+            *sender.posts.lock().unwrap(),
+            vec![(
+                "xoxb-org".to_string(),
+                "C-FLEET".to_string(),
+                build_alert_text(&payload()),
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_failed_post_is_an_upstream_error_not_a_delivery() {
+        let sender = RecordingSender {
+            fail: true,
+            ..Default::default()
+        };
+        let err = deliver(&sender, "xoxb-org", "C-FLEET", &payload())
+            .await
+            .expect_err("a post that did not land must not read as delivered");
+        match err {
+            ServiceError::Upstream(msg) => {
+                assert_eq!(msg, "slack chat.postMessage: channel_not_found");
+            }
+            other => panic!("expected Upstream, got {other:?}"),
+        }
     }
 }
 
@@ -221,7 +331,7 @@ struct AlertState {
 /// Spawn the alerter on the current Tokio runtime. Same shutdown
 /// contract as `stale::spawn` / `rollouts::spawn` so it exits cleanly
 /// on SIGTERM with the rest of the camera-domain loops.
-pub fn spawn(db: DatabaseConnection, shutdown: CancellationToken) {
+pub fn spawn(db: DatabaseConnection, sender: SharedAlertSender, shutdown: CancellationToken) {
     tokio::spawn(async move {
         info!(
             tick_secs = ALERTER_TICK_INTERVAL.as_secs(),
@@ -240,7 +350,7 @@ pub fn spawn(db: DatabaseConnection, shutdown: CancellationToken) {
                     return;
                 }
                 _ = ticker.tick() => {
-                    if let Err(e) = alerter_tick(&db, &mut state).await {
+                    if let Err(e) = alerter_tick(&db, sender.as_ref(), &mut state).await {
                         warn!(error = %e, "cameras.alerter: tick failed");
                     }
                 }
@@ -270,7 +380,11 @@ fn warn_is_due(
 
 /// One pass of the alert detector. Public so tests can drive it
 /// deterministically.
-pub async fn alerter_tick(db: &DatabaseConnection, state: &mut AlertState) -> ServiceResult<()> {
+pub async fn alerter_tick(
+    db: &DatabaseConnection,
+    sender: &dyn AlertSender,
+    state: &mut AlertState,
+) -> ServiceResult<()> {
     let now = Instant::now();
     let in_grace = state
         .started_at
@@ -356,7 +470,7 @@ pub async fn alerter_tick(db: &DatabaseConnection, state: &mut AlertState) -> Se
             // install still need a transition history. Delivery success
             // is recorded in the audit details so the feed can show
             // "sent" vs "no Slack" on a per-row basis.
-            let delivered = match notify(db, workspace_id, &payload).await {
+            let delivered = match notify(db, sender, workspace_id, &payload).await {
                 Ok(d) => Some(d),
                 Err(e) => {
                     warn!(

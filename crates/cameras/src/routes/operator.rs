@@ -704,14 +704,10 @@ async fn get_recent_alerts(
 /// Slack" CTA instead of a red error toast.
 async fn post_test_alert(
     Extension(db): Extension<DatabaseConnection>,
+    Extension(sender): Extension<crate::service::alerts::SharedAlertSender>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    let payload = crate::service::alerts::AlertPayload {
-        title: "Test alert from Oxy Edge".into(),
-        detail: Some("If you see this in Slack, the wiring works.".into()),
-        url: None,
-    };
-    match crate::service::alerts::notify(&db, workspace_id, &payload).await {
+    match crate::service::alerts::send_test_alert(&db, sender.as_ref(), workspace_id).await {
         Ok(delivered) => Json(serde_json::json!({ "delivered": delivered })).into_response(),
         Err(e) => map_err(e),
     }

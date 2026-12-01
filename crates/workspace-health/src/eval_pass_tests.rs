@@ -45,6 +45,35 @@ impl SmokeRunner for NoChecks {
     }
 }
 
+/// The alert port's fake: records each post, and refuses them all when
+/// `fail` is set, the way the live poster answers a Slack outage.
+#[derive(Default)]
+struct RecordingPoster {
+    fail: bool,
+    posts: std::sync::Mutex<Vec<(String, String, String)>>,
+}
+
+#[async_trait::async_trait]
+impl AlertPoster for RecordingPoster {
+    async fn post_alert(
+        &self,
+        bot_token: &str,
+        channel: &str,
+        text: &str,
+    ) -> Result<(), oxy_shared::errors::OxyError> {
+        self.posts
+            .lock()
+            .unwrap()
+            .push((bot_token.into(), channel.into(), text.into()));
+        if self.fail {
+            return Err(oxy_shared::errors::OxyError::RuntimeError(
+                "slack chat.postMessage: channel_not_found".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[tokio::test]
 async fn single_eval_persists_healthy_row_for_idle_workspace() {
     let Some(db) = test_db().await else {
@@ -52,10 +81,12 @@ async fn single_eval_persists_healthy_row_for_idle_workspace() {
         return;
     };
     let ws = uuid::Uuid::new_v4();
+    let alerts = RecordingPoster::default();
     let runners = EvalRunners {
         reconcile: &NoChecks,
         smoke: &NoChecks,
         config: &NoCompiledConfig,
+        alerts: &alerts,
         admin_base_url: None,
         now: chrono::Utc::now(),
     };
@@ -67,6 +98,10 @@ async fn single_eval_persists_healthy_row_for_idle_workspace() {
         .unwrap()
         .expect("a state row should be persisted for the idle workspace");
     assert_eq!(row.status, "healthy");
+    assert!(
+        alerts.posts.lock().unwrap().is_empty(),
+        "a healthy first eval posts nothing"
+    );
 }
 
 /// A [`SmokeRunner`] that records the workspace's persisted `last_smoke_at`
@@ -117,14 +152,14 @@ async fn smoke_stamp_is_committed_before_the_probe_runs() {
     let slack = None;
     let labels = HashMap::new();
     let thresholds = HealthThresholds::from_env();
-    let client = SlackClient::new();
+    let alerts = RecordingPoster::default();
     let ctx = EvalCtx {
         db: &db,
         reconcile: &reconcile,
         smoke: &runner,
         config: &NoCompiledConfig,
         admin_base_url: None,
-        slack_client: &client,
+        alerts: &alerts,
         slack: &slack,
         labels: &labels,
         thresholds: &thresholds,
@@ -261,14 +296,14 @@ async fn a_crashed_probe_is_not_retried_on_the_next_scheduled_pass() {
     let slack = None;
     let labels = HashMap::new();
     let thresholds = HealthThresholds::from_env();
-    let client = SlackClient::new();
+    let alerts = RecordingPoster::default();
     let ctx = EvalCtx {
         db: &db,
         reconcile: &reconcile,
         smoke: &runner,
         config: &NoCompiledConfig,
         admin_base_url: None,
-        slack_client: &client,
+        alerts: &alerts,
         slack: &slack,
         labels: &labels,
         thresholds: &thresholds,
@@ -512,4 +547,63 @@ fn cached_smoke_config_round_trips_and_fails_safe() {
     assert!(cached_smoke_config(Some(&json!({ "smoke": [] }))).is_none());
     assert!(cached_smoke_config(Some(&json!({ "smoke_config": null }))).is_none());
     assert!(cached_smoke_config(Some(&json!({ "smoke_config": "nonsense" }))).is_none());
+}
+
+/// `notify` over the alert port: what reaches the ops channel, and that a post
+/// which did not land reports `false`, so `last_alerted_at` is not stamped.
+async fn notify_with(alerts: &RecordingPoster, decision: AlertDecision) -> bool {
+    let db = DatabaseConnection::default(); // never queried by `notify`
+    let slack = Some(("xoxb-ops".to_string(), "C-OPS".to_string()));
+    let labels = HashMap::new();
+    let thresholds = HealthThresholds::from_env();
+    let ctx = EvalCtx {
+        db: &db,
+        reconcile: &NoChecks,
+        smoke: &NoChecks,
+        config: &NoCompiledConfig,
+        admin_base_url: None,
+        alerts,
+        slack: &slack,
+        labels: &labels,
+        thresholds: &thresholds,
+        now: chrono::Utc::now(),
+        force_smoke: false,
+    };
+    let health = WorkspaceHealth {
+        workspace_id: uuid::Uuid::new_v4(),
+        status: HealthStatus::Unhealthy,
+        dimensions: Vec::new(),
+        reasons: vec!["reconcile drift on orders".into()],
+    };
+    notify(&ctx, &health, &PrevState::default(), decision).await
+}
+
+#[tokio::test]
+async fn a_landed_alert_reports_sent_with_the_ops_target_and_reasons() {
+    let alerts = RecordingPoster::default();
+    assert!(notify_with(&alerts, AlertDecision::Alert).await);
+    let posts = alerts.posts.lock().unwrap();
+    let [(token, channel, text)] = posts.as_slice() else {
+        panic!("expected one post, got {posts:?}");
+    };
+    assert_eq!((token.as_str(), channel.as_str()), ("xoxb-ops", "C-OPS"));
+    assert!(text.starts_with(":rotating_light: Workspace "), "{text}");
+    assert!(text.ends_with("\n• reconcile drift on orders"), "{text}");
+}
+
+#[tokio::test]
+async fn a_failed_post_is_not_reported_as_sent() {
+    let alerts = RecordingPoster {
+        fail: true,
+        ..Default::default()
+    };
+    assert!(!notify_with(&alerts, AlertDecision::Alert).await);
+    assert_eq!(alerts.posts.lock().unwrap().len(), 1, "the post was tried");
+}
+
+#[tokio::test]
+async fn a_silent_decision_posts_nothing() {
+    let alerts = RecordingPoster::default();
+    assert!(!notify_with(&alerts, AlertDecision::Silent).await);
+    assert!(alerts.posts.lock().unwrap().is_empty());
 }

@@ -200,7 +200,6 @@ allowed = [
   "oxy-cameras -> airhouse",                    # D
   "oxy-cameras -> oxy-auth",                    # S5
   "oxy-cameras -> oxy-platform",                # D
-  "oxy-cameras -> oxy-slack-client",            # D
   "oxy-cameras -> oxy-unifi",                   # D
   "oxy-compile-runtime -> agentic-runtime",     # S6
   "oxy-compile-runtime -> oxy-compile",         # S6
@@ -236,14 +235,12 @@ allowed = [
   "oxy-server-authz -> oxy-auth",               # S5
   "oxy-server-authz -> oxy-platform",           # D
   "oxy-slack -> oxy-platform",                  # D
-  "oxy-slack -> oxy-slack-client",              # D
   "oxy-test-utils -> migration",                # T0
   "oxy-usage-report -> agentic-llm",            # R1-R4
   "oxy-usage-report -> agentic-runtime",        # R1-R4
   "oxy-workspace-health -> agentic-runtime",    # R1-R4
   "oxy-workspace-health -> oxy-config",         # T0
   "oxy-workspace-health -> oxy-observability",  # D
-  "oxy-workspace-health -> oxy-slack-client",   # D
   "oxy-workspace-runtime -> agentic-connector", # S3
   "oxy-workspace-runtime -> agentic-llm",       # S3
   "oxy-workspace-runtime -> agentic-runtime",   # S3

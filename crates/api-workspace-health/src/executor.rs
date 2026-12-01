@@ -29,6 +29,9 @@ pub struct HealthEvalTaskExecutor {
     /// What the smoke test's agent probe runs on: the analytics driver port
     /// (depth agentic-4, B2).
     pub analytics: crate::smoke::Analytics,
+    /// Delivers the ops alert: `oxy-server` hands in
+    /// [`crate::slack_alerts::SlackAlertPoster`] (domain phase, wave D).
+    pub alerts: std::sync::Arc<dyn oxy_workspace_health::ports::AlertPoster>,
 }
 
 #[async_trait]
@@ -60,7 +63,14 @@ impl TaskExecutor for HealthEvalTaskExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
-        let deps = (self.db.clone(), self.host.clone(), self.analytics.clone());
+        let deps = (
+            self.db.clone(),
+            crate::LiveEvalPorts {
+                host: self.host.clone(),
+                analytics: self.analytics.clone(),
+                alerts: self.alerts.clone(),
+            },
+        );
 
         tokio::spawn(async move {
             run_health_eval_task(deps, workspace_id, force_smoke, event_tx, outcome_tx).await;
@@ -76,11 +86,7 @@ impl TaskExecutor for HealthEvalTaskExecutor {
 }
 
 async fn run_health_eval_task(
-    (db, host, analytics): (
-        DatabaseConnection,
-        oxy_workspace_runtime::runtime_host::RuntimeHost,
-        crate::smoke::Analytics,
-    ),
+    (db, ports): (DatabaseConnection, crate::LiveEvalPorts),
     workspace_id: uuid::Uuid,
     force_smoke: bool,
     event_tx: mpsc::Sender<(String, serde_json::Value)>,
@@ -95,15 +101,10 @@ async fn run_health_eval_task(
     // Guard against a panic inside the eval: if the future unwinds we still owe
     // the runtime a terminal outcome, otherwise dropping `outcome_tx` with
     // nothing sent leaves the run stuck `running` forever with no terminal event.
-    let result = std::panic::AssertUnwindSafe(run_eval_pass_single(
-        &db,
-        workspace_id,
-        force_smoke,
-        &host,
-        analytics,
-    ))
-    .catch_unwind()
-    .await;
+    let result =
+        std::panic::AssertUnwindSafe(run_eval_pass_single(&db, workspace_id, force_smoke, &ports))
+            .catch_unwind()
+            .await;
     let outcome = match result {
         Ok(Ok(summary)) => TaskOutcome::Done {
             answer: summary,
@@ -172,6 +173,7 @@ mod tests {
                 },
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
+            alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -208,6 +210,7 @@ mod tests {
                 },
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
+            alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Custom {
@@ -244,6 +247,7 @@ mod tests {
                 },
             ),
             analytics: agentic_pipeline::drivers::PipelineDrivers::detached().analytics,
+            alerts: std::sync::Arc::new(crate::slack_alerts::SlackAlertPoster::new()),
         };
         let err = match exec
             .execute(assignment(TaskSpec::Agent {

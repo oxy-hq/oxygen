@@ -3,8 +3,8 @@ use uuid::Uuid;
 
 use super::evaluator::{DimensionFailure, HealthStatus};
 use super::queries::WorkspaceLabel;
+use crate::ports::AlertPoster;
 use oxy_shared::errors::OxyError;
-use oxy_slack_client::SlackClient;
 
 /// Default gap between reminders for a workspace that stays unhealthy.
 const DEFAULT_REALERT_HOURS: i64 = 6;
@@ -229,7 +229,7 @@ impl HealthAlert<'_> {
 
 /// Post a health alert / reminder / recovery message to the ops Slack channel.
 pub async fn push_slack(
-    client: &SlackClient,
+    poster: &dyn AlertPoster,
     bot_token: &str,
     channel: &str,
     alert: &HealthAlert<'_>,
@@ -242,10 +242,7 @@ pub async fn push_slack(
     } else {
         format!("{header}\n• {}", alert.reasons.join("\n• "))
     };
-    client
-        .chat_post_message(bot_token, channel, &body, None)
-        .await
-        .map(|_| ())
+    poster.post_alert(bot_token, channel, &body).await
 }
 
 #[cfg(test)]

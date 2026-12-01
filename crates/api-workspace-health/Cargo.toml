@@ -23,6 +23,7 @@ oxy-platform = { workspace = true }        # secrets
 oxy-airlayer-compat = { workspace = true }
 oxy-auth = { workspace = true }            # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }
+oxy-slack-client = { workspace = true }    # the ops alert's adapter (`slack_alerts`)
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }     # the task executor

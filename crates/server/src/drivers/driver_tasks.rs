@@ -157,6 +157,8 @@ fn register_agent_runs(
             db: deps.db.clone(),
             host: host(deps),
             analytics: drivers.analytics.clone(),
+            // The ops alert's adapter (the domain's `AlertPoster` port).
+            alerts: Arc::new(oxy_api_workspace_health::slack_alerts::SlackAlertPoster::new()),
         }),
     );
     // One eval run: its agents run headless, and its notes merge.

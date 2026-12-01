@@ -44,6 +44,9 @@ use uuid::Uuid;
 use oxy_cameras::CamerasMigrator;
 use oxy_cameras::entities::{cameras, sites};
 use oxy_cameras::routes;
+use std::sync::Arc;
+
+use crate::alerts_fake::RecordingAlerts;
 
 // ── Per-test database on the shared test Postgres ───────────────────────────
 
@@ -169,16 +172,24 @@ async fn seed_camera(
 
 /// The test router mounts:
 /// - `routes::router(db)` at the root (the edge `/control/*` tree).
-/// - `routes::workspace_routes(db)` nested under `/{workspace_id}`,
+/// - `routes::workspace_routes(db, alerts)` nested under `/{workspace_id}`,
 ///   mirroring how `crates/server/src/router/workspace.rs` wires
 ///   it. In production this subtree is also behind
 ///   `workspace_middleware` (cloud) / `local_context_middleware`
 ///   (local), but for Tier-A we exercise the cameras crate in
 ///   isolation — the service-layer ownership checks are the assertion.
 fn router(db: DatabaseConnection) -> axum::Router {
+    router_with_alerts(db, RecordingAlerts::shared())
+}
+
+/// [`router`] with the `AlertSender` fake the caller inspects.
+fn router_with_alerts(db: DatabaseConnection, alerts: Arc<RecordingAlerts>) -> axum::Router {
     axum::Router::new()
         .merge(routes::router::<()>(db.clone()))
-        .nest("/{workspace_id}", routes::workspace_routes::<()>(db))
+        .nest(
+            "/{workspace_id}",
+            routes::workspace_routes::<()>(db, alerts),
+        )
 }
 
 async fn body_json(resp: Response) -> Value {
@@ -541,6 +552,32 @@ async fn list_sites_returns_workspace_scoped_rows() {
     assert_eq!(rows[0]["id"].as_str().unwrap(), site_a.to_string());
     assert_eq!(rows[0]["workspace_id"].as_str().unwrap(), ws_a.to_string());
     assert_eq!(rows[0]["name"].as_str(), Some("smoke-site"));
+}
+
+/// `POST /{wid}/fleet/test-alert` reaches the alert port through the
+/// router's layer (a missing layer is a 500, not a compile error). The
+/// seeded org has no Slack installation, so nothing is sent and the
+/// answer is `delivered: false`, the "configure Slack" state.
+#[tokio::test]
+async fn test_alert_without_a_slack_install_is_not_delivered() {
+    let db = test_db().await;
+    let (ws, _site) = seed_site(&db).await;
+    let alerts = RecordingAlerts::shared();
+    let app = router_with_alerts(db, alerts.clone());
+
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/{ws}/fleet/test-alert"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(body_json(resp).await, json!({ "delivered": false }));
+    assert!(alerts.posts.lock().unwrap().is_empty());
 }
 
 /// `GET /{wid}/cameras/sites/{site_id}` returns 200 for own-workspace

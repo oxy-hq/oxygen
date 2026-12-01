@@ -14,13 +14,18 @@ exclude.workspace = true
 # each other (S3).
 oxy-platform = { workspace = true }      # database client, org secrets (depth G2b)
 oxy-shared = { workspace = true }
-oxy-slack-client = { workspace = true }  # users.lookupByEmail
+# No oxy-slack-client: the users.lookupByEmail call is the `directory::SlackDirectory`
+# port, whose adapter the caller hands in (domain phase, wave D).
+async-trait = { workspace = true }
 entity = { workspace = true }
 sea-orm = { workspace = true }
 chrono = { workspace = true }
 uuid = { workspace = true }
 tracing = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tokio = { workspace = true }
 
 [lints]
 workspace = true

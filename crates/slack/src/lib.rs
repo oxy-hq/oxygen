@@ -7,6 +7,8 @@
 //! - `user_links`: which Slack user a person is, per installation.
 //! - `by_email`: link a person to their org's Slack by email, so a
 //!   notification can DM someone who has never talked to the bot.
+//! - `directory`: the port `by_email` asks Slack through; the caller hands in
+//!   the adapter.
 //!
 //! Three contexts read these: the Slack bot and its routes (still in
 //! `oxy-app`), the Slack DM notification channel (`oxy-api-notifications`)
@@ -17,5 +19,6 @@
 
 pub mod by_email;
 pub mod config;
+pub mod directory;
 pub mod installations;
 pub mod user_links;

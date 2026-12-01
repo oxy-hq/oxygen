@@ -7,5 +7,6 @@
 //!
 //! See `internal-docs/testing.md` for the cost model.
 
+mod alerts_fake;
 mod smoke_e2e;
 mod smoke_real_airhouse;

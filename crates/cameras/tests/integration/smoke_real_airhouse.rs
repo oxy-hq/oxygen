@@ -409,7 +409,7 @@ async fn ingest_one_event_through_real_airhouse() {
         .merge(routes::router::<()>(db.clone()))
         .nest(
             "/{workspace_id}",
-            routes::workspace_routes::<()>(db.clone()),
+            crate::alerts_fake::workspace_routes(db.clone()),
         );
     let event_id = Uuid::new_v4();
 
@@ -563,7 +563,7 @@ async fn ddl_gated_on_camera_intent() {
             .merge(routes::router::<()>(db.clone()))
             .nest(
                 "/{workspace_id}",
-                routes::workspace_routes::<()>(db.clone()),
+                crate::alerts_fake::workspace_routes(db.clone()),
             );
         let resp = app
             .oneshot(

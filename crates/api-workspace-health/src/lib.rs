@@ -19,6 +19,8 @@
 //!   [`smoke::LiveSmokeRunner`], build the workspace's project context
 //!   (`oxy_workspace_runtime`) and fill the domain's
 //!   `ReconcileRunner` / `SmokeRunner` seams.
+//! - [`slack_alerts::SlackAlertPoster`], the adapter for the domain's
+//!   `AlertPoster` port, which `oxy-server` builds and hands to the executor.
 
 // The live runners' futures nest deep enough to need it, as `oxy-app`'s do.
 #![recursion_limit = "256"]
@@ -28,6 +30,7 @@ use axum::routing::{get, post};
 use oxy_app_core::AppState;
 use oxy_app_core::seams::AdminSection;
 use oxy_workspace_health::eval_pass::EvalRunners;
+use oxy_workspace_health::ports::AlertPoster;
 use sea_orm::DatabaseConnection;
 
 /// The workspace runtime's host ports, which the live runners build their
@@ -38,6 +41,7 @@ pub mod compiled_config;
 pub mod executor;
 pub mod handlers;
 pub mod reconcile_runner;
+pub mod slack_alerts;
 pub mod smoke;
 
 /// The staff console's workspace-health section, mounted under `/api/admin`
@@ -71,24 +75,41 @@ pub fn admin_routes() -> Router<AppState> {
 // (`executor::HealthEvalTaskExecutor`) needs the analytics driver port, which a
 // seam cannot carry (`TaskDeps` is `oxy-app-core`'s and names no port).
 
+/// What a live eval is built from, beside the database: the ports `oxy-server`
+/// hands the executor. Grouped so [`run_eval_pass_single`] stays a
+/// four-argument call.
+#[derive(Clone)]
+pub struct LiveEvalPorts {
+    /// The host ports the eval's workspace context is built with (depth E3).
+    pub host: oxy_workspace_runtime::runtime_host::RuntimeHost,
+    /// What the smoke test's agent probe runs on (depth agentic-4, B2).
+    pub analytics: smoke::Analytics,
+    /// Delivers the ops alert (domain phase, wave D).
+    pub alerts: std::sync::Arc<dyn AlertPoster>,
+}
+
 /// One workspace's eval with the live runners: the domain's
 /// [`oxy_workspace_health::eval_pass::run_eval_pass_single`], handed the
-/// runners that build the workspace's project context.
+/// runners that build the workspace's project context and the alert port.
 pub async fn run_eval_pass_single(
     db: &DatabaseConnection,
     workspace_id: uuid::Uuid,
     force_smoke: bool,
-    host: &oxy_workspace_runtime::runtime_host::RuntimeHost,
-    analytics: smoke::Analytics,
+    ports: &LiveEvalPorts,
 ) -> Result<String, String> {
     let now = chrono::Utc::now();
-    let reconcile =
-        reconcile_runner::LiveReconcileRunner::from_env(now).with_db(db.clone(), host.clone());
-    let smoke = smoke::LiveSmokeRunner::from_env().with_db(db.clone(), host.clone(), analytics);
+    let reconcile = reconcile_runner::LiveReconcileRunner::from_env(now)
+        .with_db(db.clone(), ports.host.clone());
+    let smoke = smoke::LiveSmokeRunner::from_env().with_db(
+        db.clone(),
+        ports.host.clone(),
+        ports.analytics.clone(),
+    );
     let runners = EvalRunners {
         reconcile: &reconcile,
         smoke: &smoke,
         config: &compiled_config::AppCoreCompiledConfig,
+        alerts: ports.alerts.as_ref(),
         admin_base_url: oxy_app_core::custom_apps_host_dispatch::admin_base_url(),
         now,
     };

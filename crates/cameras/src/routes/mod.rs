@@ -77,18 +77,26 @@ where
 ///
 /// ```ignore
 /// // crates/server/src/router/workspace.rs
-/// .merge(oxy_cameras::routes::workspace_routes::<AppState>(db.clone()))
+/// .merge(oxy_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts))
 /// ```
 ///
 /// Each route here trusts `workspace_id` from the URL — the upstream
 /// `workspace_middleware` has already verified the caller has access
 /// to it. Each handler then re-checks that the resource it touches
 /// belongs to that workspace (defense in depth against URL-guessing).
-pub fn workspace_routes<S>(db: DatabaseConnection) -> Router<S>
+///
+/// `alerts` is the `AlertSender` adapter `POST /fleet/test-alert`
+/// sends through (see `service::alerts`).
+pub fn workspace_routes<S>(
+    db: DatabaseConnection,
+    alerts: std::sync::Arc<dyn crate::service::alerts::AlertSender>,
+) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    operator::routes::<S>().layer(Extension(db))
+    operator::routes::<S>()
+        .layer(Extension(db))
+        .layer(Extension(alerts))
 }
 
 /// Live-stream subtree for the EXTERNAL API surface. Nested by the app

@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::channels::ChannelOutcome;
+use super::slack_directory::ClientDirectory;
 use oxy_slack::by_email::{SlackIdentity, link_by_email};
 use oxy_slack::installations::InstallationsService;
 
@@ -141,7 +142,7 @@ impl SlackDm {
         }
         let found = link_by_email(
             &self.db,
-            &self.client,
+            &ClientDirectory(&self.client),
             &self.installation,
             &self.bot_token,
             user,

@@ -42,7 +42,10 @@ pub(super) fn build_workspace_routes(
         // is mounted separately at the app root (bearer auth resolves
         // workspace_id from the device token).
         .merge_undeclared(
-            oxy_cameras::routes::workspace_routes::<AppState>(agentic_state.db.clone()),
+            oxy_cameras::routes::workspace_routes::<AppState>(
+                agentic_state.db.clone(),
+                crate::camera_alerts::sender(),
+            ),
             "oxy-cameras owns these paths; every one reads Postgres or S3",
         )
         // Legacy `/workflows` and `/automations` routes have been retired.

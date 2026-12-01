@@ -11,6 +11,9 @@
 //! person is looked up once. A miss is remembered for an hour per pod, so a
 //! daily notification to someone not in Slack costs one call a day, not one per
 //! send, and someone who joins Slack later is found within the hour.
+//!
+//! Slack is asked through the [`SlackDirectory`] port, which the caller hands
+//! in; see [`crate::directory`].
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -19,11 +22,11 @@ use std::time::{Duration, Instant};
 use entity::slack_installations::Model as InstallationRow;
 use entity::slack_user_links;
 use oxy_shared::errors::OxyError;
-use oxy_slack_client::{EmailLookup, SlackClient};
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
+use crate::directory::{DirectoryMatch, SlackDirectory};
 use crate::user_links::LinkMethod;
 
 /// The scope `users.lookupByEmail` needs. An installation granted before it
@@ -48,7 +51,7 @@ pub enum SlackIdentity {
 /// down); every answer Slack gives is an [`SlackIdentity`].
 pub async fn link_by_email(
     db: &DatabaseConnection,
-    client: &SlackClient,
+    directory: &dyn SlackDirectory,
     installation: &InstallationRow,
     bot_token: &str,
     user: Uuid,
@@ -57,17 +60,14 @@ pub async fn link_by_email(
     if !has_lookup_scope(&installation.bot_scopes) || recently_missed(installation.id, user) {
         return Ok(SlackIdentity::NotFound);
     }
-    let found = match client.users_lookup_by_email(bot_token, email).await? {
-        EmailLookup::Found(u) if !(u.deleted || u.is_bot || u.is_stranger) => u.id,
-        EmailLookup::Found(_) | EmailLookup::NotFound => return Ok(miss(installation.id, user)),
-        EmailLookup::Refused(code) => {
-            tracing::warn!(
-                installation_id = %installation.id,
-                code,
-                "slack users.lookupByEmail refused; this member stays unlinked"
-            );
-            return Ok(miss(installation.id, user));
-        }
+    let asked = Lookup {
+        installation_id: installation.id,
+        bot_token,
+        user,
+        email,
+    };
+    let Some(found) = find_linkable(directory, &asked).await? else {
+        return Ok(SlackIdentity::NotFound);
     };
     let holder = save_link(db, installation.id, &found, user).await?;
     if holder == user {
@@ -81,6 +81,43 @@ pub async fn link_by_email(
             "slack account with this member's email is linked to another Oxygen user"
         );
         Ok(miss(installation.id, user))
+    }
+}
+
+/// One person asked of one installation's directory.
+struct Lookup<'a> {
+    installation_id: Uuid,
+    bot_token: &'a str,
+    user: Uuid,
+    email: &'a str,
+}
+
+/// The Slack user id `email` may be linked to, or `None` (remembered as a
+/// miss) when no account holds it, the one that does is never linked (deleted,
+/// a bot, a Slack Connect stranger), or Slack refused. A fault a retry can fix
+/// is `Err` and is not remembered, so the retry asks again.
+async fn find_linkable(
+    directory: &dyn SlackDirectory,
+    asked: &Lookup<'_>,
+) -> Result<Option<String>, OxyError> {
+    match directory
+        .find_by_email(asked.bot_token, asked.email)
+        .await?
+    {
+        DirectoryMatch::Member(m) if !(m.deleted || m.is_bot || m.is_stranger) => Ok(Some(m.id)),
+        DirectoryMatch::Member(_) | DirectoryMatch::NoMember => {
+            miss(asked.installation_id, asked.user);
+            Ok(None)
+        }
+        DirectoryMatch::Refused(code) => {
+            tracing::warn!(
+                installation_id = %asked.installation_id,
+                code,
+                "slack users.lookupByEmail refused; this member stays unlinked"
+            );
+            miss(asked.installation_id, asked.user);
+            Ok(None)
+        }
     }
 }
 
@@ -147,6 +184,10 @@ fn miss(installation: Uuid, user: Uuid) -> SlackIdentity {
     }
     SlackIdentity::NotFound
 }
+
+#[cfg(test)]
+#[path = "by_email_tests.rs"]
+mod port_tests;
 
 #[cfg(test)]
 mod tests {
