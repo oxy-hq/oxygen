@@ -21,7 +21,6 @@
 #![recursion_limit = "256"]
 
 use axum::Router;
-use oxy_app_core::AppState;
 use oxy_app_core::seams::AdminSection;
 
 pub mod admin;
@@ -38,16 +37,19 @@ pub mod oltp;
 ///
 /// Neither declares anything: the console's `/{*rest}` FleetOk wildcard
 /// places them, as before.
+///
+/// The routers need no router state (domain S1): each is `Router<()>`, lifted
+/// into the console's tree here with `.with_state(())`.
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: oxy_authz::Action::PlatformOltp,
-            routes: admin_oltp_routes(),
+            routes: admin_oltp_routes().with_state(()),
             decls: vec![],
         },
         AdminSection {
             capability: oxy_authz::Action::PlatformAirhouse,
-            routes: admin_airhouse_routes(),
+            routes: admin_airhouse_routes().with_state(()),
             decls: vec![],
         },
     ]
@@ -56,13 +58,13 @@ pub fn admin_sections() -> Vec<AdminSection> {
 /// An org's OLTP database console, relative to `/admin`: the scope-fenced shim
 /// over [`oltp::admin`], NOT that module directly. Its own section
 /// (`PlatformOltp`), and its own function so the route catalog can seed it.
-pub fn admin_oltp_routes() -> Router<AppState> {
+pub fn admin_oltp_routes() -> Router {
     Router::new().merge(admin::oltp::router())
 }
 
 /// A workspace's Airhouse tenant console, relative to `/admin`: the
 /// scope-fenced shim over `admin::airhouse::inner`. Its own section
 /// (`PlatformAirhouse`), and its own function so the route catalog can seed it.
-pub fn admin_airhouse_routes() -> Router<AppState> {
+pub fn admin_airhouse_routes() -> Router {
     Router::new().merge(admin::airhouse::router())
 }

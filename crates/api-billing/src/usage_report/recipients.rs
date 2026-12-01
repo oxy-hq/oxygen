@@ -19,7 +19,6 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_authz::Scope;
 use serde::{Deserialize, Serialize};
 
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::{connect, db_err, error_body};
 use oxy_usage_report::store;
 
@@ -27,7 +26,7 @@ use super::delivery::{self, Recipient};
 
 /// Mounted under `/api/admin`, behind `Action::PlatformGrants`
 /// ([`crate::admin_sections`]).
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/usage-report/recipients", get(list_recipients))
         .route("/usage-report/recipients/{email}", put(set_recipient))

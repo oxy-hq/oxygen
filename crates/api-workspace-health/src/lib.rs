@@ -29,7 +29,6 @@
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::AdminSection;
 use oxy_workspace_health::eval_pass::EvalRunners;
 use oxy_workspace_health::ports::AlertPoster;
@@ -53,13 +52,17 @@ pub mod smoke;
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![AdminSection {
         capability: oxy_authz::Action::PlatformOperate,
-        routes: admin_routes(),
+        // Lifted into the console's tree: the routes need no router state.
+        routes: admin_routes().with_state(()),
         decls: Vec::new(),
     }]
 }
 
 /// Relative to `/admin`. Its own function so the route catalog can seed it.
-pub fn admin_routes() -> Router<AppState> {
+///
+/// Needs no router state (domain S1): no handler or extractor here reads any,
+/// so the router is `Router<()>` and never names `AppState`.
+pub fn admin_routes() -> Router {
     Router::new()
         .route("/workspace-health", get(handlers::list_workspace_health))
         .route(

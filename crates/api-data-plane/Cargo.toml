@@ -38,28 +38,8 @@ oxy-authz = { workspace = true } # Action (the platform data-plane checks)
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
-# names the tenancy membership adapter (domain K6).
-oxy-tenancy = { workspace = true }
-# The tests' hosts and states carry oxy-server's real workspace ports,
-# `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
-# opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
-agentic-connector = { workspace = true, features = ["duckdb"] }
-oxy = { workspace = true }
-oxy-shared = { workspace = true }
-# `no_monitoring` (test-utils harness): the monitoring-port fake every test
-# AppState and RuntimeHost takes (depth E9d).
-oxy-airlayer-compat = { workspace = true }
-# `no_compiles`'s refusing `CompileDispatcher` (depth E3).
-async-trait = { workspace = true }
-# `no_compiles`, the test-only compile dispatcher factory (depth E3).
-agentic-runtime = { workspace = true }
-# The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
-oxy-compile-runtime = { workspace = true }
-oxy-workspace-runtime = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }   # oneshot, in the mount tests
-oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 # One grouped integration binary, per the workspace rule: a new top-level
 # tests/*.rs adds a whole link to every full test run.

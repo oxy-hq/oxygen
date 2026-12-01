@@ -32,11 +32,9 @@ pub mod recipients;
 use axum::Router;
 use axum::routing::{get, post};
 
-use oxy_app_core::AppState;
-
 /// Mounted under `/api/admin`, behind `Action::PlatformOperate` — the same
 /// capability [`delivery::AUDIENCE`] mails ([`crate::admin_sections`]).
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router {
     Router::new()
         .route("/usage-report", get(handlers::latest_report))
         .route(

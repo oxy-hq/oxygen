@@ -53,16 +53,19 @@ use oxy_authz::Action;
 /// what `extracted_sections` builds. Neither declares anything: the console's
 /// `/{*rest}` FleetOk wildcard places them, as it did. The handlers narrow a
 /// bounded grant to the orgs it reaches themselves (`staff::scope`).
+///
+/// The routers need no router state (domain S1): each is `Router<()>`, lifted
+/// into the console's tree here with `.with_state(())`.
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: Action::PlatformOperate,
-            routes: usage_report::router(),
+            routes: usage_report::router().with_state(()),
             decls: Vec::new(),
         },
         AdminSection {
             capability: Action::PlatformGrants,
-            routes: usage_report::recipients::router(),
+            routes: usage_report::recipients::router().with_state(()),
             decls: Vec::new(),
         },
     ]

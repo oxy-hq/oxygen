@@ -20,26 +20,10 @@ use tower::ServiceExt;
 
 /// The sections the way the admin seam mounts them: relative to `/admin`.
 fn admin_tree() -> Router {
-    Router::new()
-        .nest(
-            "/admin",
-            oxy_api_data_plane::admin_oltp_routes()
-                .merge(oxy_api_data_plane::admin_airhouse_routes()),
-        )
-        .with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ))
+    Router::new().nest(
+        "/admin",
+        oxy_api_data_plane::admin_oltp_routes().merge(oxy_api_data_plane::admin_airhouse_routes()),
+    )
 }
 
 /// The same guard for the per-org OLTP routes, which shipped 404ing.
