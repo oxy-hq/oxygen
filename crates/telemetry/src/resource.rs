@@ -102,7 +102,7 @@ fn deployment_environment() -> Option<String> {
 /// every CI commit, so every crate above it recompiled and missed the compile
 /// cache (internal-docs/rust-build-performance.md). Only the binary stamps it.
 pub fn service_version(build_commit: &str) -> String {
-    oxy_shared::image_tag::image_tag()
+    crate::image_tag::image_tag()
         .map(str::to_string)
         .unwrap_or_else(|| commit_or_dev(build_commit))
 }

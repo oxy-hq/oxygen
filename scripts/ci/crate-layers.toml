@@ -314,9 +314,8 @@ why = "Its pure functions are statistics."
 # and oxy-airlayer-compat as a whole are planned to leave T0 in the domain and
 # infra stage; these two entries go with them.
 oxy-shared = [
-  "async-openai", "colored", "hex", "home", "http", "humantime", "log", "lru",
-  "minijinja", "reqwest", "schemars", "secrecy", "sentry", "serde_arrow",
-  "sha2", "terminal-light", "tokio",
+  "async-openai", "colored", "home", "http", "humantime", "lru", "minijinja",
+  "reqwest", "schemars", "secrecy", "sentry", "terminal-light", "tokio",
 ]
 oxy-airlayer-compat = ["airlayer", "lru", "sea-orm"]
 

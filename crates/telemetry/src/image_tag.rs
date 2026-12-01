@@ -2,9 +2,10 @@
 //! what `promote.yaml` pins in the infra values file.
 //!
 //! Read from `OXY_IMAGE_TAG`, which the image build bakes in
-//! (`Dockerfile.prebuilt`); a deployment may also set it. Here, below both
-//! `oxy-app` (`/api/version`) and `oxy-telemetry` (`service.version`), so the
-//! two name a build the same way.
+//! (`Dockerfile.prebuilt`); a deployment may also set it. Here, in
+//! `oxy-telemetry` (`service.version`), which `oxy-server` (`/api/version`)
+//! sits above, so the two name a build the same way. (Moved out of the
+//! `oxy-shared` kernel in domain k: both readers are here or above.)
 
 use std::sync::OnceLock;
 

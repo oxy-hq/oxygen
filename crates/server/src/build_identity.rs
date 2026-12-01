@@ -7,7 +7,7 @@
 //! release, the same string for every image between two releases, so prod
 //! answered `0.5.155` while it ran code that shipped in 0.5.156.
 //!
-//! The tag comes from `OXY_IMAGE_TAG` (`oxy_shared::image_tag`, shared with
+//! The tag comes from `OXY_IMAGE_TAG` (`oxy_telemetry::image_tag`, shared with
 //! telemetry's `service.version`). A binary that is not an image (a laptop
 //! build, `oxy start`, a CLI download) has none, and is named by its commit
 //! instead.
@@ -32,7 +32,7 @@ pub struct BuildInfo {
 
 /// The image tag this process runs as, `None` outside an image.
 pub fn image_tag() -> Option<&'static str> {
-    oxy_shared::image_tag::image_tag()
+    oxy_telemetry::image_tag::image_tag()
 }
 
 /// One word for this build: the image tag, or the short commit outside an image
@@ -85,7 +85,7 @@ mod tests {
         assert_eq!(handed, env!("GIT_HASH_LONG"));
         assert_eq!(
             oxy_telemetry::resource::service_version(crate::BUILD_COMMIT),
-            oxy_shared::image_tag::image_tag()
+            oxy_telemetry::image_tag::image_tag()
                 .map_or_else(|| env!("GIT_HASH").to_string(), str::to_string)
         );
     }

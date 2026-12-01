@@ -655,7 +655,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_IMAGE_TAG",
-        "crates/shared/src/image_tag.rs",
+        "crates/telemetry/src/image_tag.rs",
         "below oxy-app-core in the dependency graph; a config of its own crate when next touched",
     ),
     (

@@ -24,7 +24,6 @@ anyhow = { workspace = true }
 
 # Logging
 tracing = { workspace = true }
-log = { workspace = true }
 
 # Utilities
 chrono = { workspace = true }
@@ -38,8 +37,6 @@ once_cell = { workspace = true }
 colored = { workspace = true }
 terminal-light = { workspace = true }
 home = { workspace = true }
-sha2 = { workspace = true }
-hex = { workspace = true }
 # `ttl_lru`: the bounded, TTL'd cache (moved down from oxy-app-core).
 lru = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
@@ -51,8 +48,6 @@ reqwest = { workspace = true, features = ["json"] }
 # AI/LLM
 async-openai = { workspace = true, features = ["byot", "_api"] }
 secrecy = { workspace = true }
-
-serde_arrow = { workspace = true, features = ["arrow-58"] }
 
 # Semantic model
 

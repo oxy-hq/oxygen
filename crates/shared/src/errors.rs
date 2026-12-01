@@ -73,8 +73,6 @@ pub enum OxyError {
     #[error("{0}")]
     JobError(String),
     #[error("{0}")]
-    SerdeArrowError(#[from] serde_arrow::Error),
-    #[error("{0}")]
     SemanticLayerError(#[from] SemanticLayerError),
     #[error("Error when calling {handle}:\n{msg}")]
     ToolCallError {
@@ -112,7 +110,6 @@ impl OxyError {
             OxyError::CryptographyError(_) => "cryptography",
             OxyError::InitializationError(_) => "initialization",
             OxyError::JobError(_) => "job",
-            OxyError::SerdeArrowError(_) => "serde_arrow",
             OxyError::ToolCallError { .. } => "tool_call",
             OxyError::SemanticLayerError(semantic_layer_error) => match semantic_layer_error {
                 SemanticLayerError::VariableError(_) => "semantic_variable",
@@ -150,7 +147,6 @@ impl OxyError {
             OxyError::CryptographyError(_) => sentry::Level::Error,
             OxyError::InitializationError(_) => sentry::Level::Error,
             OxyError::JobError(_) => sentry::Level::Error,
-            OxyError::SerdeArrowError(_) => sentry::Level::Error,
             OxyError::ToolCallError { .. } => sentry::Level::Error,
             OxyError::SemanticLayerError(_semantic_layer_error) => sentry::Level::Warning,
         }
@@ -327,7 +323,6 @@ impl From<OxyError> for StatusCode {
             OxyError::CryptographyError(_) => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::InitializationError(_) => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::JobError(_) => StatusCode::INTERNAL_SERVER_ERROR,
-            OxyError::SerdeArrowError(_) => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::ToolCallError { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::SemanticLayerError(_semantic_layer_error) => {
                 StatusCode::INTERNAL_SERVER_ERROR

@@ -48,6 +48,7 @@
 
 pub mod http_metrics;
 pub mod http_trace;
+pub mod image_tag;
 pub mod json_format;
 pub mod metrics;
 pub mod otel;
