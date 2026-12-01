@@ -575,6 +575,8 @@ mod tests {
             "oxy_api_custom_apps::agent::automation_run::executor",
             "oxy_api_custom_apps::agent::automation_run::preview_mode",
             "oxy_custom_apps::storage::sweeper",
+            // At its path since CA0 (2026-12-01).
+            "oxy_custom_apps::planes::storage::sweeper",
             "oxy_custom_apps::usage_queue",
             // At its path since CA0 (2026-12-01).
             "oxy_custom_apps::usage::usage_queue",
@@ -1080,6 +1082,7 @@ mod tests {
             "oxy_api_custom_apps::agent::automation_run",
             "oxy_api_custom_apps::agent::automation_run::executor",
             "oxy_custom_apps::storage::sweeper",
+            "oxy_custom_apps::planes::storage::sweeper",
             "oxy::app_function",
             "custom_app_function",
         ] {

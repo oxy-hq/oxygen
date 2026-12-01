@@ -12,6 +12,7 @@ mod semantic;
 mod spec;
 #[cfg(test)]
 mod spec_tests;
+pub mod storage;
 mod warehouse;
 
 pub use environment::{environment_planes, planes_from_row};

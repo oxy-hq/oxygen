@@ -128,6 +128,7 @@ fn the_automation_run_row_keeps_its_sentry_class_after_the_move() {
     for module in [
         "oxy_custom_apps::automation_run_x",
         "oxy_custom_apps::storage::sweeper",
+        "oxy_custom_apps::planes::storage::sweeper",
         // The exemption is the module, not the `core` group around it.
         "oxy_custom_apps::core",
         "oxy_custom_apps::core::automation_run_x",

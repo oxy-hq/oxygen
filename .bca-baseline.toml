@@ -7876,31 +7876,31 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/storage/ops.rs"
+path = "crates/custom-apps/src/planes/storage/ops.rs"
 qualified = "get_upload_url"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/storage/retention.rs"
+path = "crates/custom-apps/src/planes/storage/retention.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 707.0
 
 [[entry]]
-path = "crates/custom-apps/src/storage/s3.rs"
+path = "crates/custom-apps/src/planes/storage/s3.rs"
 qualified = "presign_put"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/storage/s3.rs"
+path = "crates/custom-apps/src/planes/storage/s3.rs"
 qualified = "put"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/storage/tests.rs"
+path = "crates/custom-apps/src/planes/storage/tests.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 709.0

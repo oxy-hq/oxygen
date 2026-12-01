@@ -360,37 +360,37 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_ENVIRONMENT_MAX_BYTES",
-        "crates/custom-apps/src/storage/environment_limits.rs",
+        "crates/custom-apps/src/planes/storage/environment_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_HARD_LIMIT_BYTES",
-        "crates/custom-apps/src/storage/quota.rs",
+        "crates/custom-apps/src/planes/storage/quota.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_MAX_UPLOAD_BYTES",
-        "crates/custom-apps/src/storage/mod.rs",
+        "crates/custom-apps/src/planes/storage/mod.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET",
-        "crates/custom-apps/src/storage/mod.rs",
+        "crates/custom-apps/src/planes/storage/mod.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_SOFT_LIMIT_BYTES",
-        "crates/custom-apps/src/storage/quota.rs",
+        "crates/custom-apps/src/planes/storage/quota.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_SWEEP_BATCH",
-        "crates/custom-apps/src/storage/sweeper.rs",
+        "crates/custom-apps/src/planes/storage/sweeper.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOMER_APPS_STORAGE_SWEEP_INTERVAL_SECS",
-        "crates/custom-apps/src/storage/sweeper.rs",
+        "crates/custom-apps/src/planes/storage/sweeper.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -955,7 +955,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STATE_DIR",
-        "crates/custom-apps/src/storage/local.rs",
+        "crates/custom-apps/src/planes/storage/local.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

@@ -1037,9 +1037,10 @@ mod tests {
             "src/functions/custom_apps_functions/host.rs",
             "src/functions/custom_apps_functions/host",
             // App-call errors: their labels are written with the kinds.
-            "../custom-apps/src/calls.rs",
-            // The storage module moved down with the serving lift.
-            "../custom-apps/src/storage",
+            "../custom-apps/src/core/calls.rs",
+            // The storage module moved down with the serving lift, then into
+            // the `planes` group (CA0).
+            "../custom-apps/src/planes/storage",
             // The notifications surface moved out of `oxy-app`.
             "../api-notifications/src",
             // The notification input and recipient errors moved to the prelude.
@@ -1050,7 +1051,10 @@ mod tests {
         let mut labels = BTreeSet::new();
         for source in HOST_SOURCES {
             let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(source);
-            assert!(root.exists(), "{}", root.display());
+            // Not just `exists()`: a source that moved away and left an empty
+            // directory (or only test files) behind would scan nothing and pass
+            // vacuously.
+            assert!(root.exists() && !rust_files(&root).is_empty(), "{root:?}");
             for file in rust_files(&root) {
                 let src = std::fs::read_to_string(&file).unwrap();
                 for line in src.lines() {

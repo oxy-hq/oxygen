@@ -16,6 +16,7 @@ pub mod authenticate;
 pub mod automation_run;
 pub mod build_state;
 pub mod cache;
+pub mod calls;
 pub mod catalog;
 pub mod custom_domains;
 pub mod env_resolve;
