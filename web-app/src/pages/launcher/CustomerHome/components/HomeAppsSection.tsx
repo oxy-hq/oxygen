@@ -13,9 +13,9 @@ import { FirstAppsOnTheirWay } from "./FirstAppsOnTheirWay";
  * notifications panel reflows it; on a phone it is one card to a row, so each
  * name has the width.
  *
- * Built-in apps (Oxy's catalog apps, in every org) follow in a compact "Built in"
- * row below the org's own, so a new org's home is never empty
- * (internal-docs/catalog-apps.md §2.6).
+ * Built-in apps (Oxy's catalog apps, in every org: internal-docs/catalog-apps.md §2.6)
+ * are cards in the same grid, sorted with the rest; `AppPreview` draws their cover
+ * and line, so a new org's home is never empty.
  *
  * Transcribed from oxy-hq/reference-app `src/views/parts/HomeApps.tsx`
  * (`HomeAppsSection`, branch design/home-match-oxygen).
@@ -35,71 +35,33 @@ export function HomeAppsSection({
   onManage?: (app: CustomAppSummary) => void;
 }) {
   const [sort, setSort] = useState<AppSort>("recent");
-  const own = apps.filter((app) => !app.built_in);
-  const builtIn = apps.filter((app) => app.built_in);
-  const sorted = sortApps(own, recent, sort);
+  const sorted = sortApps(apps, recent, sort);
   return (
-    <>
-      <section className='@container flex flex-col gap-3' aria-labelledby='home-apps-heading'>
-        <div className='flex items-center justify-between gap-3 py-1'>
-          <h2 id='home-apps-heading' className={cn(eyebrow, "m-0")}>
-            Your apps
-          </h2>
-          {own.length > 1 && <AppsSort sort={sort} onSort={setSort} />}
-        </div>
-        {own.length === 0 ? (
-          <FirstAppsOnTheirWay orgName={orgName} />
-        ) : (
-          <div
-            className={cn(
-              "grid",
-              phone
-                ? "grid-cols-1 gap-3"
-                : // Three columns from a 48rem container, not 42rem: at 42rem a card's name has ~137px.
-                  "grid-cols-1 gap-4 @3xl:grid-cols-3 @5xl:grid-cols-4 @sm:grid-cols-2"
-            )}
-            data-testid='launcher-app-grid'
-          >
-            {sorted.map((app) => (
-              <AppPreview key={app.id} app={app} onManage={onManage} />
-            ))}
-          </div>
-        )}
-      </section>
-      {builtIn.length > 0 && <BuiltInApps apps={builtIn} phone={phone} onManage={onManage} />}
-    </>
-  );
-}
-
-/** The built-in apps, A to Z, in smaller cards: always there, never the point. */
-function BuiltInApps({
-  apps,
-  phone,
-  onManage
-}: {
-  apps: readonly CustomAppSummary[];
-  phone: boolean;
-  onManage?: (app: CustomAppSummary) => void;
-}) {
-  const sorted = [...apps].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
-  );
-  return (
-    <section className='@container flex flex-col gap-3' aria-labelledby='home-built-in-heading'>
-      <h2 id='home-built-in-heading' className={cn(eyebrow, "m-0 py-1")}>
-        Built in
-      </h2>
-      <div
-        className={cn(
-          "grid",
-          phone ? "grid-cols-2 gap-3" : "grid-cols-2 gap-3 @3xl:grid-cols-4 @5xl:grid-cols-6"
-        )}
-        data-testid='built-in-app-grid'
-      >
-        {sorted.map((app) => (
-          <AppPreview key={app.id} app={app} onManage={onManage} />
-        ))}
+    <section className='@container flex flex-col gap-3' aria-labelledby='home-apps-heading'>
+      <div className='flex items-center justify-between gap-3 py-1'>
+        <h2 id='home-apps-heading' className={cn(eyebrow, "m-0")}>
+          Your apps
+        </h2>
+        {apps.length > 1 && <AppsSort sort={sort} onSort={setSort} />}
       </div>
+      {apps.length > 0 && (
+        <div
+          className={cn(
+            "grid",
+            phone
+              ? "grid-cols-1 gap-3"
+              : // Three columns from a 48rem container, not 42rem: at 42rem a card's name has ~137px.
+                "grid-cols-1 gap-4 @3xl:grid-cols-3 @5xl:grid-cols-4 @sm:grid-cols-2"
+          )}
+          data-testid='launcher-app-grid'
+        >
+          {sorted.map((app) => (
+            <AppPreview key={app.id} app={app} onManage={onManage} />
+          ))}
+        </div>
+      )}
+      {/* Until the org's own apps arrive (built-ins alone do not count), say they are coming. */}
+      {!apps.some((app) => !app.built_in) && <FirstAppsOnTheirWay orgName={orgName} />}
     </section>
   );
 }

@@ -6,9 +6,9 @@ import type { CustomAppSummary } from "@/types/apps";
 import { HomeAppsSection } from "./HomeAppsSection";
 
 /**
- * Built-in apps (Oxy's catalog apps, installed in every org) sit in their own
- * "Built in" row below the org's own apps, so a new org's home is never empty
- * (internal-docs/catalog-apps.md §2.6).
+ * Built-in apps (Oxy's catalog apps, installed in every org:
+ * internal-docs/catalog-apps.md §2.6) are cards in "Your apps" with the org's own:
+ * an icon for a cover, "Built in" for a line.
  */
 
 const card = (id: string, name: string, builtIn = false): CustomAppSummary => ({
@@ -28,27 +28,44 @@ const renderWith = (apps: CustomAppSummary[]) =>
 afterEach(cleanup);
 
 describe("HomeAppsSection", () => {
-  it("renders built-in apps in their own row below your apps", () => {
+  it("puts built-in apps in the same grid as the org's own", () => {
     renderWith([card("ops", "Store ops"), card("people", "People", true)]);
-    const own = screen.getByTestId("launcher-app-grid");
-    const builtIn = screen.getByTestId("built-in-app-grid");
-    expect(within(own).queryByText("People")).toBeNull();
-    expect(within(own).getByText("Store ops")).toBeTruthy();
-    expect(within(builtIn).getByText("People")).toBeTruthy();
-    expect(screen.getByText("Built in")).toBeTruthy();
-    // Below: the built-in row follows the org's own apps in the document.
-    expect(own.compareDocumentPosition(builtIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const grid = screen.getByTestId("launcher-app-grid");
+    expect(within(grid).getByText("Store ops")).toBeTruthy();
+    expect(within(grid).getByText("People")).toBeTruthy();
+    expect(screen.queryByTestId("home-first-apps")).toBeNull();
   });
 
-  it("shows the empty state and the built-in row for an org with only built-ins", () => {
+  it("draws a built-in's icon as its cover and says it is built in", () => {
+    renderWith([card("ops", "Store ops"), card("people", "People", true)]);
+    expect(screen.getByTestId("home-app-card-cover-people")).toBeTruthy();
+    expect(screen.getByTestId("launcher-app-card-freshness-people").textContent).toBe("Built in");
+    expect(screen.queryByTestId("home-app-card-cover-ops")).toBeNull();
+    expect(screen.getByTestId("launcher-app-card-freshness-ops").textContent).toMatch(/^Updated/);
+  });
+
+  it("with nothing opened yet, lists the org's own apps first, then built-ins A to Z", () => {
+    renderWith([
+      card("zeta", "Zeta chat", true),
+      card("ops", "Store ops"),
+      card("people", "People", true),
+      card("lease", "Lease desk")
+    ]);
+    const names = within(screen.getByTestId("launcher-app-grid"))
+      .getAllByRole("link")
+      .map((l) => l.textContent);
+    expect(names).toEqual(["Store ops", "Lease desk", "People", "Zeta chat"]);
+  });
+
+  it("still says the org's own apps are coming when only built-ins are there", () => {
     renderWith([card("people", "People", true)]);
+    expect(within(screen.getByTestId("launcher-app-grid")).getByText("People")).toBeTruthy();
+    expect(screen.getByTestId("home-first-apps")).toBeTruthy();
+  });
+
+  it("shows only the empty state with no apps at all", () => {
+    renderWith([]);
     expect(screen.queryByTestId("launcher-app-grid")).toBeNull();
     expect(screen.getByTestId("home-first-apps")).toBeTruthy();
-    expect(within(screen.getByTestId("built-in-app-grid")).getByText("People")).toBeTruthy();
-  });
-
-  it("draws no built-in row when the org has none", () => {
-    renderWith([card("ops", "Store ops")]);
-    expect(screen.queryByTestId("built-in-app-grid")).toBeNull();
   });
 });

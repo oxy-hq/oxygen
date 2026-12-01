@@ -27,7 +27,7 @@ const TINTS = [
   "bg-chart-cat-6/15"
 ] as const;
 
-function tintOf(name: string): string {
+export function tintOf(name: string): string {
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
   return TINTS[hash % TINTS.length] ?? TINTS[0];

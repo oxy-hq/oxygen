@@ -8,9 +8,13 @@ export type AppSort = "recent" | "alpha";
 
 const LABEL: Record<AppSort, string> = { recent: "Recently used", alpha: "Alphabetical" };
 
+const byName = (a: CustomAppSummary, b: CustomAppSummary) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+
 /**
  * The apps in the chosen order. Recently used: the ones this person last opened
- * here, newest first, then the rest in the order the server lists them.
+ * here, newest first, then the rest: the org's own in the order the server lists
+ * them, then the built-in apps A to Z (an org's own work leads a new visit).
  * Alphabetical: by name, case and accents aside.
  */
 export function sortApps(
@@ -18,13 +22,11 @@ export function sortApps(
   recent: readonly CustomAppSummary[],
   sort: AppSort
 ): CustomAppSummary[] {
-  if (sort === "alpha") {
-    return [...apps].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
-    );
-  }
+  if (sort === "alpha") return [...apps].sort(byName);
   const opened = new Set(recent.map((a) => a.id));
-  return [...recent, ...apps.filter((a) => !opened.has(a.id))];
+  const rest = apps.filter((a) => !opened.has(a.id));
+  const builtIn = rest.filter((a) => a.built_in).sort(byName);
+  return [...recent, ...rest.filter((a) => !a.built_in), ...builtIn];
 }
 
 /**

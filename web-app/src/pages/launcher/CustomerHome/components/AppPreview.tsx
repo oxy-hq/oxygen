@@ -1,6 +1,6 @@
 import { GearIcon } from "@phosphor-icons/react";
 import { AppArt } from "@/components/apps/AppArt";
-import { AppMark } from "@/components/apps/AppMark";
+import { AppMark, tintOf } from "@/components/apps/AppMark";
 import { focusRing, textBase, textSm, tile } from "@/components/ui/reference/tokens";
 import { cn } from "@/libs/shadcn/utils";
 import { prefetchApp } from "@/libs/utils/prefetchApp";
@@ -19,8 +19,9 @@ const STRETCH = 'after:absolute after:inset-0 after:content-[""] focus-visible:o
 
 /**
  * One app on the home: its window preview (the manifest's `art`, `AppArt`'s
- * letter tile without one), then its mark, its name and when it was last
- * published, and, for org owners and admins, the gear that opens who can open
+ * letter tile without one; a built-in without art shows its icon there instead),
+ * then its mark, its name and when it was last published ("Built in" for a
+ * built-in), and, for org owners and admins, the gear that opens who can open
  * it. The card lifts its edge on hover, its art eases out from a slight zoom,
  * and it shrinks a hair while pressed. It opens the app in this tab, as every
  * other way into an app does, warmed on hover and focus.
@@ -38,7 +39,8 @@ export function AppPreview({
 }) {
   const { cardRef, textRef, gearRef, cuts } = useCutLines(app.name, !!onManage);
   const restricted = app.visibility === "members";
-  const updated = appFreshnessLine(app);
+  // A built-in is kept current by Oxy, so when it was last published says nothing.
+  const updated = app.built_in ? "Built in" : appFreshnessLine(app);
   const warm = () => prefetchApp(app.url);
   return (
     <div
@@ -57,12 +59,16 @@ export function AppPreview({
     >
       {/* Anchored top-left, where an app's header and title are; the crop takes the rest. */}
       <span className='block overflow-hidden border-border-subtle border-b'>
-        <AppArt
-          artUrl={app.art_url}
-          name={app.name}
-          eager
-          className={cn("aspect-video h-auto border-0 object-left-top", ZOOM_OUT)}
-        />
+        {app.built_in && !app.art_url ? (
+          <IconCover app={app} />
+        ) : (
+          <AppArt
+            artUrl={app.art_url}
+            name={app.name}
+            eager
+            className={cn("aspect-video h-auto border-0 object-left-top", ZOOM_OUT)}
+          />
+        )}
       </span>
       <span className='flex min-w-0 items-center gap-3 p-3'>
         <AppMark
@@ -141,5 +147,27 @@ export function AppPreview({
         </span>
       ))}
     </div>
+  );
+}
+
+/**
+ * A built-in app's cover when it has no art: its icon, large, on its own tint (the
+ * one its monogram wears), so it holds the grid's rhythm beside screenshots. Oxy's apps carry an icon, not a screenshot, and a letter placeholder reads
+ * as an app that is missing its picture.
+ */
+function IconCover({ app }: { app: CustomAppSummary }) {
+  return (
+    <span
+      className={cn(
+        "flex aspect-video w-full items-center justify-center bg-card",
+        tintOf(app.name),
+        // The art's ease-out, from the middle: the icon stays centred as it settles.
+        ZOOM_OUT,
+        "origin-center"
+      )}
+      data-testid={`home-app-card-cover-${app.slug}`}
+    >
+      <AppMark iconUrl={app.icon_url} name={app.name} size='xl' className='size-14 border-0' />
+    </span>
   );
 }
