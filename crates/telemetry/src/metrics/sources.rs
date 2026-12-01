@@ -24,6 +24,7 @@
 //! where zero would read as 1970. Keep the distinction when adding to this list.
 
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The Postgres pool's gauge values. Their owner is the kernel's
 /// `oxy_shared::db_pool_metrics`, so the pool monitor (`oxy-platform`) can
@@ -241,6 +242,100 @@ impl Drop for AdmissionGuard {
     }
 }
 
+// ── Relay health ────────────────────────────────────────────────────────────
+//
+// The OLTP change stream relay and the app events relay are queued by sweeps
+// (`oltp_changes::relay::sweep`, `app_events::relay::sweep_once`) that run as
+// fleet jobs: every replica that runs singleton work starts the loop, and the
+// `fleet_job_claims` row lets **one** of them sweep per interval. So these are
+// per-process in a sharper sense than the rest of this file: on any scrape only
+// the replica that swept last holds current values, every other replica holds
+// zeros (it never swept) or **whatever it saw when it last held the claim**,
+// which can be arbitrarily old once the claim moves. An alert takes `max`
+// across replicas, and keeps only the series of a replica that swept lately:
+// `max(oxy_oltp_changes_stale_orgs and on(pod)
+//   (time() - oxy_oltp_changes_sweep_last_run_timestamp_seconds < 60))`.
+// The last-run gauge alone, `time() - max(...)`, is the "is the sweep running
+// at all" alert. Zero before any sweep, which does read as 1970: the `max`
+// over replicas is what makes that harmless, since the claiming replica's is
+// real.
+
+/// Unix seconds when this process last completed an OLTP change stream sweep.
+pub static OLTP_CHANGES_SWEEP_LAST_RUN: AtomicU64 = AtomicU64::new(0);
+/// The longest a production mark the last sweep found due and waiting had
+/// waited (`now - pending_since`), in seconds; 0 when none was.
+pub static OLTP_CHANGES_OLDEST_WAIT: AtomicU64 = AtomicU64::new(0);
+/// Production marks the last sweep judged stale: waiting past
+/// `marks::stale_bound` of their interval, the ones `oltp_changes_stale` is
+/// logged for (counted whether or not the backoff rate limit let the line out).
+pub static OLTP_CHANGES_STALE_ORGS: AtomicU64 = AtomicU64::new(0);
+/// Production marks backed off after a failed pass: `failures > 0` and
+/// `retry_after` still ahead, as of the last sweep.
+pub static OLTP_CHANGES_FAILING_ORGS: AtomicU64 = AtomicU64::new(0);
+/// Production rows of `oltp_change_holds` (a table, or a writer's whole
+/// stream, the relay stopped shipping), as of the last sweep.
+pub static OLTP_CHANGES_HELD_TABLES: AtomicU64 = AtomicU64::new(0);
+
+/// Unix seconds when this process last completed an app events relay sweep.
+pub static APP_EVENTS_SWEEP_LAST_RUN: AtomicU64 = AtomicU64::new(0);
+/// The longest an outbox mark the last sweep found due had waited, in
+/// seconds, across every relayed environment; 0 when none was due.
+pub static APP_EVENTS_OUTBOX_OLDEST_WAIT: AtomicU64 = AtomicU64::new(0);
+/// Outbox marks the last sweep logged `app_events_outbox_stale` for.
+pub static APP_EVENTS_OUTBOX_STALE_ORGS: AtomicU64 = AtomicU64::new(0);
+
+/// What one relay sweep saw of the marks it went through: the longest wait
+/// and how many it judged stale. The sweep fills it as it goes, and publishes
+/// it once it has finished, so a sweep that fails half way publishes nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SweepHealth {
+    pub oldest_wait: Duration,
+    pub stale: u64,
+}
+
+impl SweepHealth {
+    /// One mark with work waiting `waited`, `stale` or not.
+    pub fn saw(&mut self, waited: Duration, stale: bool) {
+        self.oldest_wait = self.oldest_wait.max(waited);
+        self.stale += u64::from(stale);
+    }
+}
+
+/// The OLTP change stream's marks and holds beyond those the sweep went
+/// through, read once per sweep: a backed-off mark is not due, so the sweep's
+/// own loop never sees it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OltpChangesBacklog {
+    pub failing_orgs: u64,
+    pub held_tables: u64,
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Publish a completed OLTP change stream sweep. `backlog` is `None` when its
+/// read failed: the failing and held gauges then keep their last values
+/// rather than drop to a zero that would read as healthy.
+pub fn publish_oltp_changes_sweep(health: SweepHealth, backlog: Option<OltpChangesBacklog>) {
+    OLTP_CHANGES_OLDEST_WAIT.store(health.oldest_wait.as_secs(), Ordering::Relaxed);
+    OLTP_CHANGES_STALE_ORGS.store(health.stale, Ordering::Relaxed);
+    if let Some(backlog) = backlog {
+        OLTP_CHANGES_FAILING_ORGS.store(backlog.failing_orgs, Ordering::Relaxed);
+        OLTP_CHANGES_HELD_TABLES.store(backlog.held_tables, Ordering::Relaxed);
+    }
+    OLTP_CHANGES_SWEEP_LAST_RUN.store(unix_now(), Ordering::Relaxed);
+}
+
+/// Publish a completed app events relay sweep.
+pub fn publish_app_events_sweep(health: SweepHealth) {
+    APP_EVENTS_OUTBOX_OLDEST_WAIT.store(health.oldest_wait.as_secs(), Ordering::Relaxed);
+    APP_EVENTS_OUTBOX_STALE_ORGS.store(health.stale, Ordering::Relaxed);
+    APP_EVENTS_SWEEP_LAST_RUN.store(unix_now(), Ordering::Relaxed);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +363,51 @@ mod tests {
             3,
             "the peak is the whole point of the second static"
         );
+    }
+
+    #[test]
+    fn a_sweep_health_keeps_the_longest_wait_and_counts_stale_marks() {
+        let mut health = SweepHealth::default();
+        health.saw(Duration::from_secs(40), false);
+        health.saw(Duration::from_secs(700), true);
+        health.saw(Duration::from_secs(90), true);
+        assert_eq!(
+            health,
+            SweepHealth {
+                oldest_wait: Duration::from_secs(700),
+                stale: 2,
+            }
+        );
+    }
+
+    /// A completed sweep publishes every value and its time; a backlog that
+    /// could not be read leaves the failing and held gauges where they were.
+    #[test]
+    fn a_published_sweep_sets_its_gauges() {
+        let before = unix_now();
+        OLTP_CHANGES_FAILING_ORGS.store(5, Ordering::Relaxed);
+        let health = SweepHealth {
+            oldest_wait: Duration::from_secs(612),
+            stale: 3,
+        };
+        publish_oltp_changes_sweep(health, None);
+        assert_eq!(OLTP_CHANGES_OLDEST_WAIT.load(Ordering::Relaxed), 612);
+        assert_eq!(OLTP_CHANGES_STALE_ORGS.load(Ordering::Relaxed), 3);
+        assert_eq!(OLTP_CHANGES_FAILING_ORGS.load(Ordering::Relaxed), 5);
+        assert!(OLTP_CHANGES_SWEEP_LAST_RUN.load(Ordering::Relaxed) >= before);
+
+        let backlog = OltpChangesBacklog {
+            failing_orgs: 1,
+            held_tables: 4,
+        };
+        publish_oltp_changes_sweep(SweepHealth::default(), Some(backlog));
+        assert_eq!(OLTP_CHANGES_OLDEST_WAIT.load(Ordering::Relaxed), 0);
+        assert_eq!(OLTP_CHANGES_FAILING_ORGS.load(Ordering::Relaxed), 1);
+        assert_eq!(OLTP_CHANGES_HELD_TABLES.load(Ordering::Relaxed), 4);
+
+        publish_app_events_sweep(health);
+        assert_eq!(APP_EVENTS_OUTBOX_OLDEST_WAIT.load(Ordering::Relaxed), 612);
+        assert_eq!(APP_EVENTS_OUTBOX_STALE_ORGS.load(Ordering::Relaxed), 3);
+        assert!(APP_EVENTS_SWEEP_LAST_RUN.load(Ordering::Relaxed) >= before);
     }
 }

@@ -49,6 +49,7 @@ use opentelemetry_sdk::metrics::{
 pub mod exposition;
 pub mod instruments;
 pub mod record;
+mod relay_instruments;
 pub mod sources;
 
 pub use instruments::Instruments;

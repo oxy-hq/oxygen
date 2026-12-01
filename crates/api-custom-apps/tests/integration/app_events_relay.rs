@@ -52,6 +52,7 @@ use crate::custom_app_functions_fixture::{FunctionSpec, Tenant, seeded_tenant, t
 use crate::custom_app_functions_shape_zoo_oltp::AppStore;
 
 // Provenance: the relay delivers only rows the host signed (R25(c)).
+mod health;
 mod provenance;
 
 const EVENT: &str = "statement.uploaded";

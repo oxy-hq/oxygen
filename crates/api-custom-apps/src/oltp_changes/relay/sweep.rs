@@ -13,13 +13,14 @@
 
 use oxy_app_core::fleet_claim::run_claimed;
 use oxy_oltp::entity::tenants::{self as oltp_tenants, TenantStatus};
+use oxy_telemetry::metrics::sources::{SweepHealth, publish_oltp_changes_sweep};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::{
     PRODUCTION, REDRAIN_EVERY, REDRAIN_MARGIN, SWEEP_INTERVAL, WEEKLY_INTERVAL, enqueue_relay,
-    marks,
+    health, marks,
 };
 use crate::app_events::marks::platform_now;
 use crate::oltp_changes::owner::CHANGES_STEP;
@@ -51,8 +52,15 @@ pub struct SweepReport {
 /// environment's mark is passed by. A mark whose org has no app to queue a
 /// run under is marked drained, since nothing could be relayed for it; one
 /// that cannot be queued is logged and left due.
+///
+/// A completed sweep publishes the relay's health gauges
+/// (`oxy_oltp_changes_*`, `oxy_telemetry::metrics::sources`): the longest
+/// wait and the stale count of the marks it went through, and, from one more
+/// read, the marks backed off and the holds, all of production in orgs with
+/// `oltp_changes` on.
 pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
+    let mut seen = SweepHealth::default();
     let now = platform_now(db).await?;
     for due in marks::due(db, REDRAIN_MARGIN, REDRAIN_EVERY).await? {
         let (org_id, environment) = (due.org_id, due.environment.as_str());
@@ -61,7 +69,10 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
         }
         let waited = (now - due.pending_since).to_std();
         let bound = marks::stale_bound(due.min_interval);
-        let stale = due.waiting && waited.is_ok_and(|waited| waited > bound);
+        let stale = due.waiting && waited.as_ref().is_ok_and(|waited| *waited > bound);
+        if due.waiting {
+            seen.saw(waited.unwrap_or_default(), stale);
+        }
         if stale && alarm_stale(db, &due).await {
             alarm!(
                 environment,
@@ -84,6 +95,11 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
             }
         }
     }
+    let backlog = health::backlog(db, crate::oltp_changes::enabled_for)
+        .await
+        .inspect_err(|e| tracing::warn!(error = %e, "oltp_changes sweep could not read the failing marks and holds"))
+        .ok();
+    publish_oltp_changes_sweep(seen, backlog);
     Ok(report)
 }
 

@@ -3,10 +3,17 @@
 //! cap; a nudge after the failure makes it due anyway; a pass with no failed
 //! writer ends it; a backed-off mark alarms stale once per backoff window;
 //! and the weekly sweep marks a flagged org's store that was never nudged.
+//! A sweep publishes the relay's health gauges (`oxy_oltp_changes_*`), the
+//! failing and held counts only for orgs with the flag on.
 //!
 //! Every test asserting a mark is not due, or calling the weekly sweep, holds
 //! `oltp_changes_marks`'s sweep lock ([`guard`]), as its tests do.
 
+use std::sync::atomic::Ordering;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use oxy_api_custom_apps::oltp_changes::relay::health::backlog;
+use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind};
 use oxy_api_custom_apps::oltp_changes::relay::marks::{failed, nudge, succeeded};
 use oxy_api_custom_apps::oltp_changes::relay::sweep::{sweep_once, weekly_once};
 use oxy_api_custom_apps::oltp_changes::relay::{BACKOFF_BASE, BACKOFF_CAP};
@@ -165,4 +172,97 @@ async fn the_weekly_sweep_marks_a_flagged_store_never_nudged() {
         assert!(is_due(db, app.org(), MARGIN).await);
     })
     .await;
+}
+
+/// Hold two of `org_id`'s production tables.
+async fn hold_two_tables(db: &DatabaseConnection, org_id: Uuid) {
+    for table in ["leases", "landlords"] {
+        let key = HoldKey {
+            org_id,
+            environment: ENV,
+            writer: "lease_desk",
+            table: Some(table),
+            kind: HoldKind::Table,
+        };
+        holds::hold(db, key, "renamed column").await.expect("hold");
+    }
+}
+
+/// A backed-off mark nudged since its failure (so it is due), waiting ten
+/// minutes, with two held tables: a sweep publishes its wait, its stale
+/// mark, its failing mark and its holds, and the time it completed. The
+/// gauges are this process's, and another test's org in the shared database
+/// can only raise them, so each is asserted at least this org's share.
+#[tokio::test]
+async fn a_sweep_publishes_the_relay_health_gauges() {
+    use oxy_telemetry::metrics::sources::{
+        OLTP_CHANGES_FAILING_ORGS, OLTP_CHANGES_HELD_TABLES, OLTP_CHANGES_OLDEST_WAIT,
+        OLTP_CHANGES_STALE_ORGS, OLTP_CHANGES_SWEEP_LAST_RUN,
+    };
+    let t = org_with_an_app().await;
+    let _sweep = guard(&t.db, false).await;
+    enable_oltp_changes(&t).await;
+    nudge(&t.db, t.org_id, ENV).await.expect("nudge");
+    fail(&t.db, t.org_id).await;
+    exec(
+        &t.db,
+        "UPDATE oltp_change_relays SET retry_after = now() + interval '1 hour' \
+          WHERE org_id = $1 AND environment = $2",
+        t.org_id,
+    )
+    .await;
+    nudge(&t.db, t.org_id, ENV)
+        .await
+        .expect("a nudge after the failure");
+    exec(
+        &t.db,
+        "UPDATE oltp_change_relays SET pending_since = now() - interval '10 minutes' \
+          WHERE org_id = $1 AND environment = $2",
+        t.org_id,
+    )
+    .await;
+    hold_two_tables(&t.db, t.org_id).await;
+    let before = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after 1970")
+        .as_secs();
+
+    sweep_once(&t.db).await.expect("sweep");
+    assert!(OLTP_CHANGES_OLDEST_WAIT.load(Ordering::Relaxed) >= 600);
+    assert!(OLTP_CHANGES_STALE_ORGS.load(Ordering::Relaxed) >= 1);
+    assert!(OLTP_CHANGES_FAILING_ORGS.load(Ordering::Relaxed) >= 1);
+    assert!(OLTP_CHANGES_HELD_TABLES.load(Ordering::Relaxed) >= 2);
+    assert!(OLTP_CHANGES_SWEEP_LAST_RUN.load(Ordering::Relaxed) >= before);
+}
+
+/// The failing and held counts follow the sweep's own filter: an org it
+/// does not sweep (its flag off) counts nothing, and one it does counts its
+/// backed-off mark once and each of its holds.
+#[tokio::test]
+async fn the_failing_and_held_counts_skip_orgs_the_sweep_skips() {
+    let t = org().await;
+    nudge(&t.db, t.org_id, ENV).await.expect("nudge");
+    fail(&t.db, t.org_id).await;
+    // A backoff no slow test outlives.
+    exec(
+        &t.db,
+        "UPDATE oltp_change_relays SET retry_after = now() + interval '1 hour' \
+          WHERE org_id = $1 AND environment = $2",
+        t.org_id,
+    )
+    .await;
+    hold_two_tables(&t.db, t.org_id).await;
+
+    let mine = backlog(&t.db, |org| org == t.org_id).await.expect("read");
+    assert_eq!((mine.failing_orgs, mine.held_tables), (1, 2));
+    let none = backlog(&t.db, |_| false).await.expect("read");
+    assert_eq!((none.failing_orgs, none.held_tables), (0, 0));
+
+    succeeded(&t.db, t.org_id, ENV).await.expect("succeeded");
+    let mine = backlog(&t.db, |org| org == t.org_id).await.expect("read");
+    assert_eq!(
+        (mine.failing_orgs, mine.held_tables),
+        (0, 2),
+        "the holds stay"
+    );
 }

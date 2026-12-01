@@ -270,7 +270,7 @@ pub struct Instruments {
 
 /// Type-erased storage for the observable handles, which have different
 /// generic parameters but the same job here: exist.
-enum ObservableHandle {
+pub(super) enum ObservableHandle {
     U64(#[allow(dead_code)] ObservableGauge<u64>),
     I64(#[allow(dead_code)] ObservableGauge<i64>),
     Counter(#[allow(dead_code)] ObservableCounter<u64>),
@@ -418,9 +418,17 @@ impl Instruments {
                 .with_unit("{request}")
                 .build(),
 
-            _observables: observables(meter),
+            _observables: all_observables(meter),
         }
     }
+}
+
+/// Every observable: this module's, then the relays' health gauges, which
+/// live beside their own sources ([`super::relay_instruments`]).
+fn all_observables(meter: &Meter) -> Vec<ObservableHandle> {
+    let mut handles = observables(meter);
+    handles.extend(super::relay_instruments::observables(meter));
+    handles
 }
 
 /// Register the pull-based gauges. Each reads an atomic from

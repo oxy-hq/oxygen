@@ -333,6 +333,15 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
         ("oxy_compile_duration_seconds", "histogram"),
         ("oxy_compile_fetch_duration_seconds", "histogram"),
         ("oxy_ide_forwards_total", "counter"),
+        // The relays' health gauges; alert rules elsewhere name them exactly.
+        ("oxy_oltp_changes_sweep_last_run_timestamp_seconds", "gauge"),
+        ("oxy_oltp_changes_oldest_wait_seconds", "gauge"),
+        ("oxy_oltp_changes_stale_orgs", "gauge"),
+        ("oxy_oltp_changes_failing_orgs", "gauge"),
+        ("oxy_oltp_changes_held_tables", "gauge"),
+        ("oxy_app_events_sweep_last_run_timestamp_seconds", "gauge"),
+        ("oxy_app_events_outbox_oldest_wait_seconds", "gauge"),
+        ("oxy_app_events_outbox_stale_orgs", "gauge"),
     ] {
         assert_eq!(
             types.get(name),
@@ -340,6 +349,63 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
             "{name} must render as {expected}. A monotonic value registered as \
              a gauge loses its _total suffix and rejects rate()/increase(); a \
              gauge registered as a counter gains a suffix nobody queries.\n{body}"
+        );
+    }
+}
+
+/// What a relay sweep publishes is what a scrape reads, under the exact
+/// names the alert rules query.
+#[test]
+fn a_published_relay_sweep_renders_under_its_names() {
+    use crate::metrics::Instruments;
+    use crate::metrics::sources::{
+        OltpChangesBacklog, SweepHealth, publish_app_events_sweep, publish_oltp_changes_sweep,
+    };
+    use std::time::Duration;
+
+    let (provider, reader) = harness();
+    let _instruments = Instruments::new(&provider.meter("oxy"));
+    let health = SweepHealth {
+        oldest_wait: Duration::from_secs(612),
+        stale: 2,
+    };
+    let backlog = OltpChangesBacklog {
+        failing_orgs: 1,
+        held_tables: 3,
+    };
+    publish_oltp_changes_sweep(health, Some(backlog));
+    publish_app_events_sweep(SweepHealth {
+        oldest_wait: Duration::from_secs(45),
+        stale: 0,
+    });
+
+    let body = render(&reader);
+    for (name, value) in [
+        ("oxy_oltp_changes_oldest_wait_seconds", "612"),
+        ("oxy_oltp_changes_stale_orgs", "2"),
+        ("oxy_oltp_changes_failing_orgs", "1"),
+        ("oxy_oltp_changes_held_tables", "3"),
+        ("oxy_app_events_outbox_oldest_wait_seconds", "45"),
+        ("oxy_app_events_outbox_stale_orgs", "0"),
+    ] {
+        assert_eq!(
+            lines_for(&body, &format!("{name} ")),
+            vec![format!("{name} {value}")],
+            "{body}"
+        );
+    }
+    for name in [
+        "oxy_oltp_changes_sweep_last_run_timestamp_seconds",
+        "oxy_app_events_sweep_last_run_timestamp_seconds",
+    ] {
+        let line = lines_for(&body, &format!("{name} "));
+        let ran: u64 = line[0]
+            .rsplit_once(' ')
+            .and_then(|(_, v)| v.parse().ok())
+            .expect("a unix time");
+        assert!(
+            ran > 1_700_000_000,
+            "{name} is the time of the sweep: {ran}"
         );
     }
 }

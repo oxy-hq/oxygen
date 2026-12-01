@@ -20,6 +20,7 @@
 //! - `baseline`: the store's baselines, begun, copied and completed.
 //! - `settle`: the end of a pass: the mark's backoff, its drain, the next pass.
 //! - `executor`: the pass as a queued task ([`enqueue_relay`], [`RelayExecutor`]).
+//! - [`health`]: the failing marks and holds the sweep publishes as gauges.
 //!
 //! # One pass ([`relay_once`])
 //!
@@ -191,6 +192,7 @@ pub mod check;
 mod drift;
 mod executor;
 pub mod generation;
+pub mod health;
 pub mod holds;
 pub mod marks;
 mod pass;
