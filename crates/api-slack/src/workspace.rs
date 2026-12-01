@@ -11,12 +11,12 @@
 //! A Slack message carries no branch context, so the hint is always `None`: the
 //! promoted default-branch revision.
 
-use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::adapters::workspace::resolve_workspace_path;
 use oxy::config::WorkingCopy;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_platform::secrets::store::SecretsManager;
 use oxy_shared::errors::OxyError;
 use uuid::Uuid;
 
@@ -47,7 +47,11 @@ pub async fn build_manager(
     let secrets_manager =
         SecretsManager::from_database_with_env_fallback(SecretManagerService::new(workspace_id))?;
     builder
-        .with_working_copy(&path, revision_id, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            &path,
+            revision_id,
+            oxy_config::workspace_origin::OnMissing::Empty,
+        )
         .await?
         .with_secrets_manager(secrets_manager)
         .build()

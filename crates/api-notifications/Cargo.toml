@@ -20,16 +20,17 @@ oxy-oltp = { workspace = true }            # the org's inbox store
 oxy-metric-monitoring = { workspace = true } # an anomaly notice's severity order
 oxy-slack-client = { workspace = true }
 oxy-slack = { workspace = true }         # installation, links, link-by-email
-oxy = { workspace = true }                 # database client
+oxy-platform = { workspace = true }          # database client
 oxy-auth = { workspace = true }            # AuthenticatedUserExtractor, device-login codes
 # The one authority that decides who runs a workspace (`Action::FactoryUse`), which
 # the catalogue segments by. No role is read by hand in this crate.
-oxy-server-authz = { workspace = true }    # Caller, PrincipalFacts, factory::may_use_factory*
+oxy-server-authz = { workspace = true }    # Caller, load_principal_facts
+oxy-authz = { workspace = true }           # Action, PrincipalFacts, allows, factory::may_use_factory*
 oxy-shared = { workspace = true }          # http builder, fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }     # the task executors, the run observers
-agentic-ports = { workspace = true }       # run source types, STARTED_BY_KEY
+agentic-ports = { workspace = true }       # STARTED_BY_KEY
 
 async-trait = { workspace = true }
 axum = { workspace = true }
@@ -55,9 +56,6 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `platform_notices::ask_finished`'s fake platform implements its handle at
 # `agentic_pipeline::platform` (depth agentic-4 A3: dev-only since).
 agentic-pipeline = { workspace = true }
-# The shared harness installs the platform port (`ProcessPlatformDb::install`)
-# per test database, as oxy-server does at boot.
-oxy-platform = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 tower = { workspace = true, features = ["util"] }
 # Mints throwaway EC/RSA keys for the APNs and FCM JWT tests, so no private

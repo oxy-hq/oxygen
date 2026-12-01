@@ -3,17 +3,17 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, sse::Sse},
 };
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::config::ResolveWorkspaceFile;
-use oxy::config::model::SemanticModels;
 use oxy::semantic::SemanticManager;
 use oxy::semantic::inspector::{
     InspectEvent, InspectionResult, SchemaListResult, SchemaTablesResult, inspect_database,
     inspect_schema_tables, inspect_schemas,
 };
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_config::model::SemanticModels;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -296,7 +296,7 @@ pub async fn inspect_database_handler(
     let secrets_manager = workspace_manager.secrets_manager.clone();
 
     tokio::spawn(async move {
-        let databases: Vec<oxy::config::model::Database> = match &params.database {
+        let databases: Vec<oxy_config::model::Database> = match &params.database {
             Some(name) => match config.resolve_database(name) {
                 Ok(db) => vec![db.clone()],
                 Err(e) => {

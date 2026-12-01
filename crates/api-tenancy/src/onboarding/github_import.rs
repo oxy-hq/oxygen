@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
 use entity::workspaces::WorkspaceStatus;
-use oxy::github::GitHubRepository;
+use oxy_git::github::GitHubRepository;
 use tracing::{error, info};
 use uuid::Uuid;
 
@@ -222,7 +222,7 @@ async fn give_back(
 /// branch, once `config.yml` is found at it (inside `subdir` when given). A
 /// repository without one is refused `422` before anything is recorded.
 pub(super) async fn resolve_import_head(
-    client: &oxy::github::GitHubClient,
+    client: &oxy_git::github::GitHubClient,
     repo_id: i64,
     repo: &GitHubRepository,
     subdir: Option<&Path>,
@@ -292,14 +292,12 @@ fn not_an_oxy_project(clone_url: &str, subdir: Option<&Path>) -> HandlerError {
 }
 
 async fn db() -> Result<sea_orm::DatabaseConnection, HandlerError> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Database connection failed: {e}"),
-            )
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Database connection failed: {e}"),
+        )
+    })
 }
 
 fn logged(e: impl Into<HandlerError>) -> HandlerError {

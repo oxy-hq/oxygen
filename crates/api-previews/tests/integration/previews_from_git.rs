@@ -20,7 +20,7 @@
 mod fixture;
 
 use axum::http::StatusCode;
-use oxy::workspace_fs_probe::leaks;
+use oxy_shared::workspace_fs_probe::leaks;
 use serde_json::Value;
 use uuid::Uuid;
 use wiremock::{MockServer, ResponseTemplate};

@@ -25,10 +25,10 @@
 //! org, recipients) -> recipients` beside this — one shared filter that can only
 //! ever remove someone, never add them.
 
+use oxy_authz::factory::{may_use_factory, may_use_factory_in_org};
+use oxy_authz::{Action, PrincipalFacts, Resource, allows};
 use oxy_server_authz::caller::Caller;
-use oxy_server_authz::factory::{may_use_factory, may_use_factory_in_org};
 use oxy_server_authz::loader::load_principal_facts;
-use oxy_server_authz::{Action, PrincipalFacts, Resource, allows};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
@@ -152,7 +152,7 @@ fn standing_from(facts: &PrincipalFacts, granted: &[(Uuid, Uuid)]) -> Standing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_server_authz::{PlatformRole, PlatformStanding, Scope};
+    use oxy_authz::{PlatformRole, PlatformStanding, Scope};
 
     const ORG: Uuid = Uuid::from_u128(1);
     const OTHER: Uuid = Uuid::from_u128(2);

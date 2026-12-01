@@ -17,7 +17,7 @@ use axum::Json;
 use axum::http::StatusCode;
 use entity::partner_publish_consent;
 use entity::prelude::PartnerPublishConsent;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, TransactionTrait};
 use serde::{Deserialize, Serialize};
 

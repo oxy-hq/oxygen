@@ -7,12 +7,10 @@ use entity::prelude::Logs;
 use entity::prelude::Threads;
 use entity::threads;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy::exec_types::{ReferenceKind, event::SandboxInfo};
 use oxy::service::task_manager::TASK_MANAGER;
-use oxy::{
-    database::client::establish_connection,
-    exec_types::{ReferenceKind, event::SandboxInfo},
-};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use oxy_workspace_runtime::request::workspace_extractor::WorkspaceExtractor;
 use sea_orm::ExprTrait;
 use sea_orm::{
@@ -292,10 +290,10 @@ pub async fn get_thread(
             )
             .await
             {
-                Some(facts) => oxy_server_authz::allows(
+                Some(facts) => oxy_authz::allows(
                     &facts,
-                    oxy_server_authz::Action::PlatformOps,
-                    &oxy_server_authz::Resource::platform(),
+                    oxy_authz::Action::PlatformOps,
+                    &oxy_authz::Resource::platform(),
                 ),
                 None => false,
             };

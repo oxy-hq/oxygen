@@ -19,9 +19,10 @@ oxy-compile-runtime = { workspace = true }
 # below oxy-app since 2026-11-22.
 oxy-previews = { workspace = true }
 oxy-app-core = { workspace = true }     # AppState, default_branch, the role manifest, the seams
-oxy = { workspace = true }
+oxy-platform = { workspace = true }  # database client
 oxy-auth = { workspace = true }
-oxy-server-authz = { workspace = true } # staff::scope, the compile console's grant fences, role guards, Action
+oxy-server-authz = { workspace = true } # staff::scope, the compile console's grant fences, role guards
+oxy-authz = { workspace = true }        # Action
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
@@ -60,6 +61,11 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# The previews e2e fixtures build workspace managers (`WorkspaceBuilder`,
+# `WorkspaceManagerReadOnly`); the crate itself no longer names `oxy`.
+oxy = { workspace = true }
+oxy-config = { workspace = true }
+contracts-authz = { workspace = true }
 # The tests `#[path]`-include oxy-server's real workspace ports
 # (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
 # `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
@@ -71,9 +77,6 @@ agentic-pipeline = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }
-# The shared harness installs the platform port (`ProcessPlatformDb::install`)
-# per test database, as oxy-server does at boot.
-oxy-platform = { workspace = true }
 # The in-source DB tests' harness (`oxy_test_utils::db`) and the integration group's per-test harness (`crates/test-utils/harness`, by
 # `#[path]`, which clones a per-run template database and needs every migrator
 # `Schema::All` can apply), plus what the moved previews tests drive: a DuckDB

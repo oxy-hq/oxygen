@@ -218,7 +218,7 @@ pub async fn send_invitation_email(
         EmailMessage, EmailProvider, local_test::LocalTestEmailProvider, ses::SesEmailProvider,
     };
 
-    let magic_link_config = oxy::config::oxy::get_oxy_config()
+    let magic_link_config = oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|c| c.authentication)
         .and_then(|a| a.magic_link);

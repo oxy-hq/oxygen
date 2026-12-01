@@ -1,11 +1,11 @@
 use crate::client::SlackClient;
 use crate::services::installations::InstallationsService;
 use crate::services::user_links::{CreateLink, LinkMethod, UserLinksService};
+use entity::filters::UserQueryFilterExt;
 use entity::org_members;
 use entity::prelude::Users;
 use entity::slack_installations::Model as InstallationRow;
-use oxy::database::client::establish_connection;
-use oxy::database::filters::UserQueryFilterExt;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use std::collections::HashMap;

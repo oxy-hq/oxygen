@@ -506,7 +506,7 @@ pub async fn get_preagg_status(
     // reader and writer to two different directories, and on a feature branch,
     // the IDE's normal state, every declared rollup read "Not cached" no
     // matter what had been built.
-    let cache_dir = oxy::state_dir::get_airlayer_cache_dir(workspace_manager.workspace_id);
+    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_manager.workspace_id);
     // Cross-node read-through: this node may never have built anything for
     // this workspace, while another node in the fleet has. Best-effort — a
     // failed or no-op fetch (no bucket configured, nothing mirrored yet)

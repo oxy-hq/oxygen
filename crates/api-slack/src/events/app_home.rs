@@ -7,7 +7,7 @@ use crate::resolution::workspace_agent::build_workspace_summaries;
 use crate::services::user_preferences::UserPreferencesService;
 use entity::prelude::{Organizations, Users};
 use entity::slack_installations::Model as InstallationRow;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::EntityTrait;
 

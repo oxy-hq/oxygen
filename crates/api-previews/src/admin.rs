@@ -11,7 +11,7 @@ pub mod compiles;
 
 use oxy_app_core::pods::role_manifest::RouteRole;
 use oxy_app_core::seams::AdminNest;
-use oxy_server_authz::Action;
+use oxy_authz::Action;
 
 /// The compile operator surface, nested at `/api/admin/compiles` behind the
 /// staff door, the refusal while acting and `PlatformOperate` — compile history

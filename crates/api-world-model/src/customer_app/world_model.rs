@@ -325,7 +325,11 @@ mod tests {
         std::fs::create_dir(dir.path().join(".world-model.yml")).expect("mkdir");
         let id = Uuid::new_v4();
         let manager = WorkspaceBuilder::new(id)
-            .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+            .with_working_copy(
+                dir.path(),
+                None,
+                oxy_config::workspace_origin::OnMissing::Empty,
+            )
             .await
             .expect("builder")
             .build()

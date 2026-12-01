@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use oxy::config::health_check::SmokeTestConfig;
+use oxy_config::health_check::SmokeTestConfig;
 use sea_orm::DatabaseConnection;
 
 use oxy_workspace_health::smoke::config::SmokeLimits;
@@ -196,7 +196,7 @@ async fn execute(on: &ProbeOn, target: &Target) -> Result<(), ProbeFailure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy::config::health_check::{SemanticProbeConfig, SmokeAgentProbe};
+    use oxy_config::health_check::{SemanticProbeConfig, SmokeAgentProbe};
     use oxy_workspace_health::evaluator::HealthStatus;
     use oxy_workspace_health::smoke::config::smoke_config_from_value;
 

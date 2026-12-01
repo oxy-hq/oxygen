@@ -13,7 +13,7 @@
 
 use std::time::{Duration, Instant};
 
-use oxy::config::model::LookerIntegration;
+use oxy_config::model::LookerIntegration;
 use oxy_looker::client::LookerApiClient;
 use oxy_looker::models::LookmlModel;
 use oxy_looker::{LookerAuthConfig, LookerError};

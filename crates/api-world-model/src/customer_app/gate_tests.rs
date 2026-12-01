@@ -1,6 +1,6 @@
 use super::*;
 use axum::http::StatusCode;
-use oxy::database::client::DbFailure;
+use entity::db_failure::DbFailure;
 use oxy_custom_apps::gate::GateError;
 use oxy_custom_apps::staging_pin::PinNotReady;
 use serde_json::json;

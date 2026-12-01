@@ -102,7 +102,7 @@ pub(crate) async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<OxyProjectC
         .with_working_copy(
             root,
             Some(main_revision(fx).await),
-            oxy::config::OnMissing::Empty,
+            oxy_config::workspace_origin::OnMissing::Empty,
         )
         .await
         .expect("base config")

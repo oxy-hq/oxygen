@@ -17,8 +17,8 @@ use agentic_ports::platform::ProjectContext;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 
-use oxy::config::model::ToastAnalyticsIntegration;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_config::model::ToastAnalyticsIntegration;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_workspace_health::reconcile::config::{
     ExternalKey, ExternalSpec, GroupByPlan, Operand, OperandKind, ReconcileCheck,
     parse_reconcile_config,
@@ -654,8 +654,8 @@ impl ReconcileRunner for LiveReconcileRunner {
             Ok(Some(v)) => (
                 v,
                 match ctx.workspace_manager().origin() {
-                    oxy::config::Origin::Compiled { .. } => "compiled",
-                    oxy::config::Origin::Disk => "fs",
+                    oxy_config::workspace_origin::Origin::Compiled { .. } => "compiled",
+                    oxy_config::workspace_origin::Origin::Disk => "fs",
                 },
             ),
             Ok(None) => return Vec::new(),

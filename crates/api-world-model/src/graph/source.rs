@@ -63,7 +63,7 @@ impl ModelSource {
         Ok(Self { scan, revision })
     }
 
-    pub(super) fn scan(&self) -> oxy::config::ScanDir {
+    pub(super) fn scan(&self) -> oxy_config::scan_dir::ScanDir {
         self.scan.scan.clone()
     }
 
@@ -150,7 +150,7 @@ pub(super) fn refuse_databases_this_pod_cannot_open<'a, S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     datasources: impl IntoIterator<Item = Option<&'a str>>,
 ) -> Result<(), WmError> {
-    if oxy::workspace_fs_probe::process_owns_workspace_files() {
+    if oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         return Ok(());
     }
     let databases = workspace_manager.config_manager.list_databases();

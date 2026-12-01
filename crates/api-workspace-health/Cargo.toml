@@ -13,11 +13,13 @@ edition.workspace = true
 [dependencies]
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server mounts this crate.
-oxy-server-authz = { workspace = true }       # the admin scope fence, `Action`
+oxy-server-authz = { workspace = true }       # the admin scope fence
+oxy-authz = { workspace = true }              # `Action`
 oxy-workspace-runtime = { workspace = true }  # the project context the live runners build
 oxy-app-core = { workspace = true }        # AppState
 oxy-workspace-health = { workspace = true }
-oxy = { workspace = true }                 # health_check config, Toast integration model, secrets
+oxy-config = { workspace = true }          # health_check config, Toast integration model
+oxy-platform = { workspace = true }        # secrets
 oxy-airlayer-compat = { workspace = true }
 oxy-auth = { workspace = true }            # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }
@@ -42,15 +44,15 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The in-source tests include oxy-server's `workspace_ports.rs` (`#[path]`),
+# which names `oxy`'s workspace opener and connector; the crate itself does not.
+oxy = { workspace = true }
 # The tests' hosts and states carry oxy-server's real workspace ports,
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 agentic-connector = { workspace = true, features = ["duckdb"] }
 # The host the executor's tests hand it (depth E3).
 oxy-compile-runtime = { workspace = true }
-# The shared harness installs the platform port (`ProcessPlatformDb::install`)
-# per test database, as oxy-server does at boot.
-oxy-platform = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 serde_yaml = { workspace = true }
 # Two harnesses: the in-source DB tests' (`oxy_test_utils::db`, the central and

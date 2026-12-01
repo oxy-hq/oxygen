@@ -17,8 +17,8 @@ use crate::runtime_pool::{
     ScanAndPool, ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WithLocalDuckDb,
     WorkspacePath, build_connector, run_with_connector,
 };
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::utils::create_sse_stream;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::scan_source::ErrorResponse;
 
 use super::source::*;

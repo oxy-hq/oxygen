@@ -9,7 +9,7 @@
 //!     without dragging the rest of `/admin/*` along. Moved out of
 //!     `oxy-app`'s `api::admin::compiles` in the admin split (PR 6).
 //!   - DB access is on-demand via
-//!     `oxy::database::client::establish_connection()` — no AppState
+//!     `oxy_platform::db::establish_connection()` — no AppState
 //!     threading.
 //!   - **Grant scope is enforced in every handler.** The capability gate
 //!     (`Action::PlatformOperate`, named in [`crate::admin_nests`]) decides on
@@ -55,16 +55,14 @@ pub(crate) fn router() -> Router<AppState> {
 // DB connect helper
 
 pub(super) async fn connect() -> Result<DatabaseConnection, Response> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            tracing::error!(?e, "admin/compiles: DB connect failed");
-            error_body(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "db_unavailable",
-                Some("Database connection failed".into()),
-            )
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        tracing::error!(?e, "admin/compiles: DB connect failed");
+        error_body(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "db_unavailable",
+            Some("Database connection failed".into()),
+        )
+    })
 }
 
 // Grant scope

@@ -200,12 +200,12 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
-            capability: oxy_server_authz::Action::PlatformOrgs,
+            capability: oxy_authz::Action::PlatformOrgs,
             routes: admin_routes(),
             decls: vec![],
         },
         AdminSection {
-            capability: oxy_server_authz::Action::PlatformPartners,
+            capability: oxy_authz::Action::PlatformPartners,
             routes: admin_partner_routes(),
             decls: vec![],
         },

@@ -136,7 +136,10 @@ async fn build_config_manager(
     let workspace_path = resolve_workspace_path(workspace_id).await?;
     ConfigBuilder::new()
         .with_workspace_path(workspace_path)?
-        .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+        .build_with_working_copy(
+            oxy_config::workspace_origin::Origin::Disk,
+            oxy_config::workspace_origin::OnMissing::Empty,
+        )
         .await
 }
 

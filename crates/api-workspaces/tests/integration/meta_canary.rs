@@ -6,7 +6,7 @@
 //! row below are copies of that file's, since a test group cannot share a
 //! module across crates.
 
-use oxy::workspace_fs_probe::{leaks, reset_leaks, set_process_owns_workspace_files};
+use oxy_shared::workspace_fs_probe::{leaks, reset_leaks, set_process_owns_workspace_files};
 use serial_test::serial;
 
 /// Restores the global on drop so one test's configuration can't leak into
@@ -74,7 +74,7 @@ async fn the_meta_route_reads_no_filesystem_on_a_replica() {
             status: entity::users::UserStatus::Active,
             credential: None,
         }),
-        oxy_server_authz::workspace_role::EffectiveWorkspaceRole(
+        contracts_authz::workspace_role::EffectiveWorkspaceRole(
             entity::workspace_members::WorkspaceRole::Admin,
         ),
         axum::extract::Extension(row),

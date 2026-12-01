@@ -6,8 +6,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use entity::{location_external_ids as ext, locations};
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait, QueryFilter,
     Set,

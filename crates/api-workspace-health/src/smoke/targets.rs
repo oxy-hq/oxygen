@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use oxy::config::health_check::{SemanticProbeConfig, SmokeTestConfig};
+use oxy_config::health_check::{SemanticProbeConfig, SmokeTestConfig};
 
 use super::probes::{self, SemanticTarget};
 use oxy_workspace_health::smoke::{SmokeProbeKind, SmokeVerdict, failed, note, unavailable};

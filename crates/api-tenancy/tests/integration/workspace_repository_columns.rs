@@ -14,10 +14,10 @@ use std::path::Path;
 
 use entity::workspaces::{self, WorkspaceStatus};
 use entity::{git_namespaces, users};
-use oxy::github::GitHubRepository;
 use oxy_api_tenancy::workspace_provisioning::{
     NewWorkspaceRow, RepositoryOrigin, register_workspace,
 };
+use oxy_git::github::GitHubRepository;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

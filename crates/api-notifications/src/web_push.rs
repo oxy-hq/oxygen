@@ -64,7 +64,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use entity::device_tokens;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use tracing::{info, warn};

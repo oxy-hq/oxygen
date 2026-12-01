@@ -20,6 +20,8 @@ oxy-app-core = { workspace = true }  # AppState, compiled_reader, PreaggCacheCtx
 oxy-slack = { workspace = true }     # config, installations, user links (shared with notifications)
 oxy-slack-client = { workspace = true }
 oxy = { workspace = true }
+oxy-config = { workspace = true }
+oxy-platform = { workspace = true }    # database client, the secret stores
 oxy-auth = { workspace = true }      # OptionalAuthenticatedUser on the link landing page
 oxy-shared = { workspace = true }    # OxyError, fleet_role::RouteRoleDecl
 entity = { workspace = true }

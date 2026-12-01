@@ -132,6 +132,8 @@ num-rational = { version = "0.4", default-features = false, features = ["num-big
 num-traits = { version = "0.2", features = ["i128", "libm"] }
 object_store-594e8ee84c453af0 = { package = "object_store", version = "0.13", default-features = false, features = ["fs"] }
 object_store-5ef9efb8ec2df382 = { package = "object_store", version = "0.12", features = ["aws", "azure", "gcp"] }
+openssl = { version = "0.10", features = ["vendored"] }
+openssl-sys = { version = "0.9", default-features = false, features = ["vendored"] }
 opentelemetry = { version = "0.33", features = ["testing"] }
 opentelemetry_sdk = { version = "0.33", features = ["experimental_metrics_custom_reader", "testing"] }
 p256 = { version = "0.14", features = ["ecdh"] }
@@ -351,8 +353,6 @@ linux-raw-sys = { version = "0.12", default-features = false, features = ["auxve
 miniz_oxide = { version = "0.9", features = ["simd"] }
 mio = { version = "1", features = ["net", "os-ext"] }
 nix = { version = "0.31", features = ["mman", "poll"] }
-openssl = { version = "0.10", features = ["vendored"] }
-openssl-sys = { version = "0.9", default-features = false, features = ["vendored"] }
 rustix-d585fab2519d2d1 = { package = "rustix", version = "0.38", default-features = false, features = ["fs", "std", "stdio", "termios"] }
 rustix-dff4ba8e3ae991db = { package = "rustix", version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
 simdutf8 = { version = "0.1", default-features = false, features = ["aarch64_neon", "public_imp"] }
@@ -395,8 +395,6 @@ linux-raw-sys = { version = "0.12", default-features = false, features = ["auxve
 miniz_oxide = { version = "0.9", features = ["simd"] }
 mio = { version = "1", features = ["net", "os-ext"] }
 nix = { version = "0.31", features = ["mman", "poll"] }
-openssl = { version = "0.10", features = ["vendored"] }
-openssl-sys = { version = "0.9", default-features = false, features = ["vendored"] }
 rustix-d585fab2519d2d1 = { package = "rustix", version = "0.38", default-features = false, features = ["fs", "std", "stdio", "termios"] }
 rustix-dff4ba8e3ae991db = { package = "rustix", version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
 simdutf8 = { version = "0.1", default-features = false, features = ["aarch64_neon", "public_imp"] }

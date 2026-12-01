@@ -142,7 +142,7 @@ pub fn spawn_world_model_tailer() {
         loop {
             tokio::time::sleep(POLL).await;
 
-            let Ok(db) = oxy::database::client::establish_connection().await else {
+            let Ok(db) = oxy_platform::db::establish_connection().await else {
                 continue; // transient; try again next tick
             };
 
@@ -199,7 +199,7 @@ pub fn spawn_world_model_reaper() {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(600));
         loop {
             tick.tick().await;
-            let Ok(db) = oxy::database::client::establish_connection().await else {
+            let Ok(db) = oxy_platform::db::establish_connection().await else {
                 continue;
             };
             let cutoff = Utc::now() - RETENTION;
@@ -224,7 +224,7 @@ pub fn spawn_world_model_reaper() {
 ///
 /// `pub` alongside [`live_events`], for the same test.
 pub async fn recent_events(workspace_id: Uuid) -> (Vec<LiveEvent>, i64) {
-    let Ok(db) = oxy::database::client::establish_connection().await else {
+    let Ok(db) = oxy_platform::db::establish_connection().await else {
         return (Vec::new(), 0);
     };
     let mut rows = entity::world_model_events::Entity::find()

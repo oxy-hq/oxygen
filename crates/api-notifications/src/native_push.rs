@@ -16,7 +16,7 @@
 use std::future::Future;
 
 use entity::device_tokens;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use tracing::{info, warn};
 use uuid::Uuid;

@@ -112,7 +112,7 @@ async fn build_task_config(
         .get_config()
         .pre_aggregations
         .clone();
-    let renewal_threshold = oxy::config::preagg_check::resolve_renewal_threshold(cfg.as_ref());
+    let renewal_threshold = oxy_config::preagg_check::resolve_renewal_threshold(cfg.as_ref());
     // Its own directory databases: every rollup rebuild writes first.
     let ctx = OxyProjectContext::new(workspace_manager, host)
         .with_preagg_renewal_threshold_secs(renewal_threshold.as_secs())
@@ -121,8 +121,8 @@ async fn build_task_config(
     let config = PreaggWorkerConfig {
         renewal_threshold,
         workspace_id,
-        schema: oxy::config::preagg_check::resolve_schema(cfg.as_ref()),
-        database: oxy::config::preagg_check::resolve_database(cfg.as_ref()),
+        schema: oxy_config::preagg_check::resolve_schema(cfg.as_ref()),
+        database: oxy_config::preagg_check::resolve_database(cfg.as_ref()),
         manifest_write_lock: manifest_write_lock_for(workspace_id),
     };
     let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));

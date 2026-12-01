@@ -106,7 +106,7 @@ fn workspace(at_root: impl FnOnce(&std::path::Path)) -> tempfile::TempDir {
 async fn graph(root: &std::path::Path) -> Result<serde_json::Value, (StatusCode, String)> {
     let id = Uuid::new_v4();
     let manager = WorkspaceBuilder::new(id)
-        .with_working_copy(root, None, oxy::config::OnMissing::Empty)
+        .with_working_copy(root, None, oxy_config::workspace_origin::OnMissing::Empty)
         .await
         .expect("builder")
         .build()

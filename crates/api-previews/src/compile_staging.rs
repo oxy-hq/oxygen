@@ -98,15 +98,13 @@ fn refused(refusal: Refusal) -> (StatusCode, String) {
 }
 
 async fn connect() -> Result<DatabaseConnection, (StatusCode, String)> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            tracing::error!(?e, "compile_staging: DB connect failed");
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "database temporarily unavailable".into(),
-            )
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        tracing::error!(?e, "compile_staging: DB connect failed");
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "database temporarily unavailable".into(),
+        )
+    })
 }
 
 fn not_found(workspace_id: Uuid) -> (StatusCode, String) {

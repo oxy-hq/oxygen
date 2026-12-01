@@ -21,8 +21,8 @@ use entity::{
     org_members, organizations, slack_channel_defaults, slack_installations, slack_user_links,
     slack_user_preferences, users, workspace_members, workspaces,
 };
-use oxy::database::client::establish_connection;
 use oxy_api_slack::resolution::workspace_agent::Resolution;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 

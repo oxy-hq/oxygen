@@ -17,13 +17,13 @@ use axum::extract::Path as PathParam;
 use axum::http::StatusCode;
 use entity::organizations;
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy::github::GitHubRepository;
 use oxy_api_tenancy::admin::workspace_transfer::{TransferOrgBody, transfer_org};
 use oxy_api_tenancy::workspace_provisioning::adopt::{self, ImportTarget};
 use oxy_api_tenancy::workspace_provisioning::{
     NewWorkspaceRow, ProvisionError, RepositoryOrigin, register_workspace,
 };
 use oxy_auth::types::AuthenticatedUser;
+use oxy_git::github::GitHubRepository;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, SqlErr,
     TransactionTrait,

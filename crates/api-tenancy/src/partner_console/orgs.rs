@@ -19,11 +19,11 @@ use axum::Json;
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
+use entity::filters::UserQueryFilterExt;
 use entity::org_invitations::{self, InviteStatus};
 use entity::org_members::{self, OrgRole};
 use entity::prelude::{Apps, OrgMembers, Organizations, Users};
 use entity::{organizations, partner_orgs};
-use oxy::database::filters::UserQueryFilterExt;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
     TransactionTrait,

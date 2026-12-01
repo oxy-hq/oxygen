@@ -60,8 +60,8 @@ async fn require_people_admin(
         db,
         &oxy_server_authz::Caller::from_user(&user),
         "partner_console.people_admin",
-        oxy_server_authz::Action::MemberSetRole,
-        oxy_server_authz::Resource::org(partner_org_id),
+        oxy_authz::Action::MemberSetRole,
+        oxy_authz::Resource::org(partner_org_id),
         legacy,
     )
     .await;

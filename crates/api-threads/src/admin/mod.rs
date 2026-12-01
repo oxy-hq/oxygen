@@ -12,7 +12,7 @@
 pub mod explorer;
 
 use oxy_app_core::seams::AdminSection;
-use oxy_server_authz::Action;
+use oxy_authz::Action;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The capability that admits a caller: `PlatformExplorer` (`view_tenants`),

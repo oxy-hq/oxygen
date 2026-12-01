@@ -60,7 +60,7 @@ use oxy_app_core::AppState;
 use oxy_app_core::admin_db::{connect, error_body};
 use oxy_app_core::seams::AdminSection;
 use oxy_auth::AuthenticatedUser;
-use oxy_server_authz::Action;
+use oxy_authz::Action;
 use oxy_shared::errors::OxyError;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use serde::Deserialize;

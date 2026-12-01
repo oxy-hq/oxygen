@@ -99,7 +99,7 @@ pub async fn viewer_reach(ctx: &CustomAppContext, project_id: Uuid, app_id: Opti
 pub async fn reach_of_viewer(
     db: &sea_orm::DatabaseConnection,
     org_id: Uuid,
-    viewer: &oxy_server_authz::contract::Caller,
+    viewer: &contracts_authz::Caller,
     project_id: Uuid,
     app_id: Option<Uuid>,
 ) -> Reach {

@@ -12,7 +12,7 @@
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
-use oxy::config::model::{Integration, IntegrationType};
+use oxy_config::model::{Integration, IntegrationType};
 use serde::Serialize;
 use uuid::Uuid;
 

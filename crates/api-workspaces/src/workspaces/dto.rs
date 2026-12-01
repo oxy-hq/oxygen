@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use oxy::api_types::{CommitEntry, ProjectBranch};
-use oxy::github::types::SyncStatus;
 use oxy_git::DirtyEntry;
+use oxy_git::github::types::SyncStatus;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;

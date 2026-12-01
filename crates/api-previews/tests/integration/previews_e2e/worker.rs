@@ -33,7 +33,11 @@ impl Drop for Worker {
 async fn base_ctx(fx: &Fx, root: &std::path::Path) -> Arc<dyn PlatformContext> {
     std::fs::write(root.join("config.yml"), "databases: []\nmodels: []\n").unwrap();
     let manager = WorkspaceBuilder::new(fx.ws)
-        .with_working_copy(root, Some(fx.main_revision), oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            root,
+            Some(fx.main_revision),
+            oxy_config::workspace_origin::OnMissing::Empty,
+        )
         .await
         .expect("base config")
         .build()

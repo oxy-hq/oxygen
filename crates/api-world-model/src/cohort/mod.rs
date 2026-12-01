@@ -67,9 +67,9 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 
 use crate::runtime_pool::connect_now;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
 use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
 use oxy_workspace_runtime::preagg_context::RollupFreshness;

@@ -9,7 +9,7 @@
 use chrono::{Duration, Utc};
 use entity::prelude::SlackSeenEvents;
 use entity::slack_seen_events;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, SqlErr};
 

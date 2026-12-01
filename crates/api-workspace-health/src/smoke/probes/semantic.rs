@@ -10,11 +10,11 @@
 use std::sync::Arc;
 
 use agentic_ports::platform::ProjectContext;
-use oxy::config::health_check::SemanticProbeTarget;
 use oxy_airlayer_compat::engine::query::QueryRequest;
+use oxy_config::health_check::SemanticProbeTarget;
 
 use super::ProbeFailure;
-use oxy::config::CompiledArtifact;
+use oxy_config::artifacts::CompiledArtifact;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 
 /// One topic and the fully-qualified `view.measure` references chosen to

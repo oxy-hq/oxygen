@@ -1,5 +1,5 @@
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
 use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse};

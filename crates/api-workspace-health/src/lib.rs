@@ -45,7 +45,7 @@ pub mod smoke;
 /// `oxy-app`. No route declarations: the console is FleetOk wholesale.
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![AdminSection {
-        capability: oxy_server_authz::Action::PlatformOperate,
+        capability: oxy_authz::Action::PlatformOperate,
         routes: admin_routes(),
         decls: Vec::new(),
     }]

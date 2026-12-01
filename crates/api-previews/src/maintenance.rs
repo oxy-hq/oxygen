@@ -94,7 +94,7 @@ pub struct DropClaim {
 /// fleet does.
 pub fn spawn(config: MaintenanceConfig) {
     tokio::spawn(async move {
-        let db = match oxy::database::client::establish_connection().await {
+        let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
             Err(e) => {
                 tracing::warn!(

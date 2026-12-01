@@ -8,10 +8,10 @@
 
 use chrono::{Duration, Utc};
 use entity::{org_members, organizations, slack_oauth_states, users};
-use oxy::database::client::establish_connection;
 use oxy_api_slack::oauth::state::{
     CreateInstallState, CreateUserLinkState, OauthStateService, StateKind,
 };
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 

@@ -13,7 +13,7 @@ use crate::resolution::thread_context::ThreadContextService;
 use crate::resolution::workspace_agent::{Resolution, resolve as resolve_ws};
 use entity::slack_installations::Model as InstallationRow;
 use entity::slack_user_links::Model as UserLinkRow;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 
 /// Core dispatch logic: check for existing thread context, resolve workspace/agent,

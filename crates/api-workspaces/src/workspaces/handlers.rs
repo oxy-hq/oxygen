@@ -6,15 +6,15 @@ use tracing::{error, info};
 use uuid::Uuid;
 
 use crate::authz;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::api_types::{BranchOrigin, BranchType, ProjectBranch};
-use oxy::config::ConfigBuilder;
-use oxy::github::default_git_client;
+use oxy::{config::ConfigBuilder, github::default_git_client};
 use oxy_app_core::AppState;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_config::workspace_origin::{OnMissing, Origin};
 use oxy_git::GitClient;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use oxy_server_authz::role_guards::{OrgAdmin, ensure_org_admin_or_workspace_creator};
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 
 use super::detached::active_head;
 use super::dto::*;
@@ -386,7 +386,7 @@ pub async fn build_workspace_details_response(
     let protected_branches: Vec<String> = if has_local_repo {
         let config_branches = match ConfigBuilder::new().with_workspace_path(workspace_root) {
             Ok(builder) => match builder
-                .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
+                .build_with_working_copy(Origin::Disk, OnMissing::Empty)
                 .await
             {
                 Ok(manager) => manager.protected_branches().map(|b| b.to_vec()),
@@ -469,7 +469,7 @@ pub async fn list_workspaces(
     use entity::prelude::Workspaces;
     use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| {
             error!("Failed to connect to database: {}", e);
@@ -622,7 +622,7 @@ pub async fn rename_workspace(
         ));
     }
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| {
             error!("Failed to connect to database: {}", e);
@@ -724,7 +724,7 @@ pub async fn delete_workspace(
 ) -> Result<StatusCode, StatusCode> {
     use sea_orm::{EntityTrait, ModelTrait, TransactionTrait};
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| {
             error!("Failed to connect to database: {}", e);
@@ -780,7 +780,7 @@ pub async fn delete_workspace(
 /// whole when the Factory is retired (`factory-retirement.md` phase 7).
 fn remove_workspace_dir(workspace_id: Uuid, workspace_path: Option<std::path::PathBuf>) {
     let Some(path) = workspace_path else { return };
-    if !oxy::workspace_fs_probe::process_owns_workspace_files() {
+    if !oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         tracing::warn!(
             %workspace_id,
             path = %path.display(),

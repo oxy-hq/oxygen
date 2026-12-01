@@ -10,8 +10,8 @@
 use axum::{Json, extract::Path, http::StatusCode};
 use entity::prelude::{OrgMembers, OrgTeamMembers, OrgTeams, Users};
 use entity::{org_members, org_team_members, org_teams, users};
-use oxy::database::client::establish_connection;
 use oxy_authz::{Action, Resource};
+use oxy_platform::db::establish_connection;
 use oxy_server_authz::role_guards::OrgAdmin;
 use sea_orm::{
     ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,

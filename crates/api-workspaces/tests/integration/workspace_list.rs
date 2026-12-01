@@ -12,12 +12,13 @@
 
 use axum::Json;
 use axum::extract::State;
+use contracts_authz::org_context::OrgContext;
 use entity::org_members::{self, OrgRole};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, users, workspaces};
 use oxy_api_workspaces::workspaces::list_workspaces;
 use oxy_app_core::app_state::bare_app_state;
-use oxy_server_authz::org_context::{OrgContext, OrgContextExtractor};
+use oxy_server_authz::org_context::OrgContextExtractor;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 

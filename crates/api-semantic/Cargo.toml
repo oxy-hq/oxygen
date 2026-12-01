@@ -12,7 +12,7 @@ edition.workspace = true
 
 [dependencies]
 # No oxy-app: everything comes from the crates below it (R1, 2026-11-23).
-oxy-server-authz = { workspace = true }   # EffectiveWorkspaceRole
+contracts-authz = { workspace = true }    # EffectiveWorkspaceRole
 # The workspace-context extractors, the scan resolution and its `{ message }`
 # envelope (`scan_source`), and the SQL execute and its HTTP answer
 # (`sql_exec`, `sql_http`).
@@ -21,6 +21,7 @@ oxy-app-core = { workspace = true }       # AppState, preagg_context (RollupFres
 oxy-shared = { workspace = true }         # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
 oxy = { workspace = true }                # config::scan, the workspace manager, state_dir
+oxy-config = { workspace = true }         # the scan dir, artifacts, model and preagg settings
 entity = { workspace = true }             # WorkspaceRole, in `runtime_pool`'s SQL execute signature
 oxy-semantic = { workspace = true }       # the file parser a view's and a topic's details use
 oxy-airlayer-compat = { workspace = true }

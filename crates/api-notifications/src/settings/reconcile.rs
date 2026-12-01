@@ -242,7 +242,7 @@ async fn users_of(
 /// [`reconcile`] at boot, after migrations: best-effort, logged, never a
 /// reason not to start.
 pub async fn at_boot() {
-    let db = match oxy::database::client::establish_connection().await {
+    let db = match oxy_platform::db::establish_connection().await {
         Ok(db) => db,
         Err(e) => {
             tracing::warn!(error = %e, "notification settings not reconciled: no database");

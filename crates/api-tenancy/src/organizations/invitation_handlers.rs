@@ -4,15 +4,15 @@ use std::str::FromStr;
 use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
+use entity::filters::UserQueryFilterExt;
 use entity::org_invitations;
 use entity::org_invitations::InviteStatus;
 use entity::org_members;
 use entity::org_members::OrgRole;
 use entity::organizations;
 use entity::prelude::*;
-use oxy::database::client::establish_connection;
-use oxy::database::filters::UserQueryFilterExt;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
     TransactionTrait,

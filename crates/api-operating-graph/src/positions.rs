@@ -7,8 +7,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use entity::{org_role_members, org_roles};
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait,
     PaginatorTrait, QueryFilter, Set,

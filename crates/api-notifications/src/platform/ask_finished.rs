@@ -70,7 +70,7 @@ pub struct AskFinishedNotices;
 
 impl AskFinishedNotices {
     async fn send(run_id: &str) {
-        let db = match oxy::database::client::establish_connection().await {
+        let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
             Err(e) => {
                 tracing::warn!(%run_id, error = %e, "answer notice not sent: no database");

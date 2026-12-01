@@ -7,9 +7,9 @@
 //! To run locally: `OXY_DATABASE_URL=postgres://... cargo nextest run -p oxy-api-slack --test integration -E 'test(slack_user_links)'`
 
 use entity::{org_members, organizations, users};
-use oxy::database::client::establish_connection;
 use oxy_api_slack::services::installations::{InstallationsService, UpsertInstallation};
 use oxy_api_slack::services::user_links::{CreateLink, LinkMethod, UserLinksService};
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 

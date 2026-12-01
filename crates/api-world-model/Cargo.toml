@@ -18,6 +18,7 @@ oxy-app-core = { workspace = true }     # AppState, the background seam, PreaggC
 # the SQL and metric-tree executors the graph and cohort reads run on.
 oxy-workspace-runtime = { workspace = true }
 oxy-server-authz = { workspace = true } # EffectiveWorkspaceRole
+contracts-authz = { workspace = true } # EffectiveWorkspaceRole, Caller
 oxy-world-model = { workspace = true }  # the live feed's write half; the graph + cohort cores
 oxy-custom-apps = { workspace = true }  # the customer-app twins: the viewer's reach (`reach::reach_for_viewer`)
 oxy-airlayer-compat = { workspace = true }
@@ -25,6 +26,8 @@ oxy-auth = { workspace = true }
 agentic-semantic = { workspace = true }
 oxy-cameras = { workspace = true }      # the camera-domain event sink
 oxy = { workspace = true }
+oxy-platform = { workspace = true }
+oxy-git = { workspace = true }
 # The workspace ports the world-model cores take (depth G4c).
 oxy-config = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
@@ -63,9 +66,6 @@ agentic-connector = { workspace = true, features = ["duckdb"] }
 # the domain migrators through `agentic_pipeline` (depth agentic-4 A3: dev-only
 # since).
 agentic-pipeline = { workspace = true }
-# The shared harness installs the platform port (`ProcessPlatformDb::install`)
-# per test database, as oxy-server does at boot.
-oxy-platform = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.

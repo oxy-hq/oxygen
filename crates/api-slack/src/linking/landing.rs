@@ -6,8 +6,8 @@ use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use entity::org_members;
-use oxy::database::client::establish_connection;
 use oxy_auth::extractor::{AuthenticatedUserExtractor, OptionalAuthenticatedUser};
+use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 

@@ -5,8 +5,8 @@ use entity::org_members;
 use entity::organizations;
 use entity::prelude::*;
 use entity::workspaces;
-use oxy::database::client::establish_connection;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QuerySelect,
     TransactionTrait,
@@ -131,7 +131,7 @@ pub async fn list_orgs(
         let ceiling = caller
             .org_ceiling(org_id)
             .unwrap_or(oxy_authz::RoleCeiling::Viewer);
-        oxy_server_authz::cap_org_role(role, ceiling)
+        contracts_authz::cap_org_role(role, ceiling)
     };
     for org_id in &assumed {
         if let Some(authority) = oxy_server_authz::assume::may_act_as(&db, &caller, *org_id).await {
@@ -186,7 +186,7 @@ pub async fn list_orgs(
 async fn may_provision_workspace(
     db: &sea_orm::DatabaseConnection,
     user: &oxy_auth::types::AuthenticatedUser,
-    ctx: &oxy_server_authz::org_context::OrgContext,
+    ctx: &contracts_authz::org_context::OrgContext,
 ) -> bool {
     let caller = oxy_server_authz::Caller::from_user(user);
     oxy_server_authz::workspace_provision_orgs(

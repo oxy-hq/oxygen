@@ -57,7 +57,7 @@ pub struct RunFailureNotices;
 #[async_trait]
 impl RunFailureObserver for RunFailureNotices {
     async fn root_run_failed(&self, run_id: &str) {
-        let db = match oxy::database::client::establish_connection().await {
+        let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
             Err(e) => {
                 tracing::warn!(%run_id, error = %e, "run failure notice not sent: no database");
@@ -236,7 +236,7 @@ mod tests {
             answer: None,
             error_message: Some("step 2: query failed".into()),
             thread_id: None,
-            source_type: Some(agentic_ports::source_types::WORKFLOW_SOURCE_TYPE.into()),
+            source_type: Some(agentic_runtime::automation_run::SOURCE_TYPE.into()),
             metadata: Some(serde_json::json!({ "workflow_ref": "a.automation.yml" })),
             parent_run_id: None,
             schedule_id: None,

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use oxy::github::GitHubRepository;
+use oxy_git::github::GitHubRepository;
 use uuid::Uuid;
 
 /// The four repository columns of a `workspaces` row, in column order:

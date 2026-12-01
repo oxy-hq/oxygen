@@ -9,10 +9,10 @@
 //! `cargo nextest run -p oxy-api-notifications --test integration -E 'test(slack_notify_dm)'`
 
 use entity::{org_members, organizations, slack_user_links, users};
-use oxy::database::client::establish_connection;
 use oxy_api_notifications::channels::ChannelOutcome;
 use oxy_api_notifications::slack_dm::{SlackDm, SlackMessage};
 use oxy_oltp::inbox::InboxMessage;
+use oxy_platform::db::establish_connection;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
 use oxy_slack_client::SlackClient;

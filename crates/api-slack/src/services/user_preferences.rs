@@ -1,6 +1,6 @@
 use entity::prelude::SlackUserPreferences;
 use entity::slack_user_preferences;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;

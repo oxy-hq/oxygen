@@ -18,14 +18,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use chrono::Utc;
+use entity::filters::UserQueryFilterExt;
 use entity::org_invitations::InviteStatus;
 use entity::org_members::OrgRole;
 use entity::workspaces::WorkspaceStatus;
 use entity::{org_invitations, org_members, organizations, users, workspaces};
-use oxy::database::client::establish_connection;
-use oxy::database::filters::UserQueryFilterExt;
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult,
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement, TransactionTrait,
@@ -142,10 +142,10 @@ pub async fn create_org(
                 return Err(StatusCode::INTERNAL_SERVER_ERROR);
             }
         };
-        if !oxy_server_authz::allows(
+        if !oxy_authz::allows(
             &facts,
-            oxy_server_authz::Action::PlatformOrgCreate,
-            &oxy_server_authz::Resource::platform(),
+            oxy_authz::Action::PlatformOrgCreate,
+            &oxy_authz::Resource::platform(),
         ) {
             return Err(StatusCode::FORBIDDEN);
         }

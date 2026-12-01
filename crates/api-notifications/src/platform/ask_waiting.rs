@@ -54,7 +54,7 @@ pub struct AskWaitingNotices;
 #[async_trait]
 impl RunSuspendedObserver for AskWaitingNotices {
     async fn root_run_suspended(&self, run_id: &str) {
-        let db = match oxy::database::client::establish_connection().await {
+        let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
             Err(e) => {
                 tracing::warn!(%run_id, error = %e, "question notice not sent: no database");

@@ -31,7 +31,7 @@ use axum::routing::{get, put};
 use axum::{Json, Router};
 use entity::prelude::{Organizations, PartnerCapabilities, PartnerGrants, PartnerOrgs};
 use entity::{organizations, partner_capabilities, partner_grants};
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     TransactionTrait,

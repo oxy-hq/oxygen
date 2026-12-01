@@ -9,8 +9,8 @@
 
 use axum::{extract::Path, http::StatusCode, response::Json};
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy::config::model::IntegrationType;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_config::model::IntegrationType;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use serde::Serialize;
 use tracing::{error, instrument};

@@ -16,7 +16,7 @@
 //!   a retryable failure in the thread rather than switching agents silently.
 
 use entity::workspaces;
-use oxy::config::{AgentRef, ArtifactError};
+use oxy_config::artifacts::{AgentRef, ArtifactError};
 use oxy_shared::errors::OxyError;
 
 use super::workspace_agent::{Resolution, resolve_for_workspace};

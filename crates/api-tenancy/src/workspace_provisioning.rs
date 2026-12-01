@@ -28,7 +28,7 @@ use axum::http::StatusCode;
 use entity::prelude::Workspaces;
 use entity::workspaces::{self, WorkspaceStatus};
 use oxy::adapters::workspace::workspace_root_path;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Set,
 };
@@ -329,8 +329,8 @@ pub async fn seed_health_schedule(workspace_id: Uuid) {
     if let Err(e) = agentic_runtime::schedules::reconcile_health_schedule(
         &db,
         workspace_id,
-        oxy::config::health_check::resolve_interval(None),
-        oxy::config::health_check::resolve_enabled(None),
+        oxy_config::health_check::resolve_interval(None),
+        oxy_config::health_check::resolve_enabled(None),
     )
     .await
     {

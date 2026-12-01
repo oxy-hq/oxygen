@@ -13,9 +13,9 @@
 
 use axum::Json;
 use axum::http::StatusCode;
+use entity::filters::UserQueryFilterExt;
 use entity::prelude::{OrgMembers, Organizations, PartnerGrants, PartnerOrgs, Users};
 use entity::{org_members, partner_orgs, partner_role_bindings};
-use oxy::database::filters::UserQueryFilterExt;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, TransactionTrait,
 };

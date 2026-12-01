@@ -3,7 +3,7 @@ use reqwest::StatusCode;
 use tracing::error;
 use uuid::Uuid;
 
-use oxy::adapters::workspace::effective_workspace_path;
+use oxy_git::workspace_path::effective_workspace_path;
 
 use super::dto::*;
 

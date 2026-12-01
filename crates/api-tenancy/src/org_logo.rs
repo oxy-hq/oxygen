@@ -15,8 +15,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use chrono::Utc;
 use entity::organizations;
-use oxy::database::client::establish_connection;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
 
@@ -267,7 +267,7 @@ mod tests {
     fn member_of_org_with(logo: Option<(&str, &[u8])>) -> OrgContextExtractor {
         let now = Utc::now().fixed_offset();
         let org_id = Uuid::new_v4();
-        OrgContextExtractor(oxy_server_authz::org_context::OrgContext {
+        OrgContextExtractor(contracts_authz::org_context::OrgContext {
             org: organizations::Model {
                 id: org_id,
                 name: "Acme".to_string(),

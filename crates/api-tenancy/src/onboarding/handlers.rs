@@ -4,9 +4,9 @@ use axum::{
     http::StatusCode,
 };
 use oxy::config::ResolveWorkspaceFile;
-use oxy::github::{GitHubClient, github_token_for_namespace};
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_git::github::{GitHubClient, workspace_token::github_token_for_namespace};
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use tracing::error;
 
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
@@ -34,7 +34,7 @@ pub async fn setup_github(
     // always available from the path. Closes the cross-org namespace bypass (security #2).
     let ns = {
         use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-        let db = oxy::database::client::establish_connection()
+        let db = oxy_platform::db::establish_connection()
             .await
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
         let ns = entity::git_namespaces::Entity::find()
@@ -317,7 +317,7 @@ pub async fn upload_warehouse_files(
     mut multipart: axum::extract::Multipart,
 ) -> Result<(StatusCode, Json<UploadWarehouseFilesResponse>), (StatusCode, String)> {
     if super::airhouse::data_in_airhouse(oxy_app_core::process_role::current_process_role()) {
-        let db = oxy::database::client::establish_connection()
+        let db = oxy_platform::db::establish_connection()
             .await
             .map_err(|e| {
                 (

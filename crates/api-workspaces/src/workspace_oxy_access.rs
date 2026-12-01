@@ -22,13 +22,13 @@ use axum::http::StatusCode;
 use entity::prelude::{WorkspaceOxyLockdown, Workspaces};
 use entity::workspace_members::WorkspaceRole;
 use entity::workspace_oxy_lockdown;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_custom_apps::auth::invalidate_access_cache;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::request::workspace_context::WorkspaceGlobalOverride;
 
 /// Status payload. `locked` is always present; the audit fields are only

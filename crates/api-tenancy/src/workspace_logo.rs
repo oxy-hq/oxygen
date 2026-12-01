@@ -17,7 +17,7 @@ use axum::extract::Path as AxumPath;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use entity::{organizations, workspaces};
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 

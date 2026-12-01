@@ -22,7 +22,10 @@ oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
 # The rename, role-override and lockdown doors (`enforce_for`), and the model.
 oxy-server-authz = { workspace = true }
+contracts-authz = { workspace = true }
 oxy = { workspace = true }
+oxy-config = { workspace = true }
+oxy-platform = { workspace = true }
 oxy-git = { workspace = true }           # git mode, HEAD, the detached label
 # The lockdown flushes the custom-app access cache it feeds.
 oxy-custom-apps = { workspace = true }
@@ -59,9 +62,6 @@ agentic-pipeline = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
-# The shared harness installs the platform port (`ProcessPlatformDb::install`)
-# per test database, as oxy-server does at boot.
-oxy-platform = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.

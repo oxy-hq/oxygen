@@ -7,7 +7,7 @@ use entity::org_members;
 use entity::org_members::OrgRole;
 use entity::prelude::*;
 use entity::workspaces;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
     QuerySelect, TransactionTrait,

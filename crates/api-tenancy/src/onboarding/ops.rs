@@ -1,7 +1,7 @@
 use crate::workspace_provisioning as provisioning;
 use axum::http::StatusCode;
-use oxy::adapters::secrets::SecretsManager;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_platform::secrets::store::SecretsManager;
 use uuid::Uuid;
 
 use super::dto::*;
@@ -81,14 +81,12 @@ pub(super) async fn register_project(
 }
 
 async fn connect() -> Result<sea_orm::DatabaseConnection, (StatusCode, String)> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Database connection failed: {e}"),
-            )
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Database connection failed: {e}"),
+        )
+    })
 }
 
 /// True if `var_name` has a secret set for this workspace, resolved the same way
@@ -114,8 +112,8 @@ pub(super) async fn secret_is_set(
     }
 }
 
-pub(super) fn vendor_label_for_model(model: &oxy::config::model::Model) -> String {
-    use oxy::config::model::Model as M;
+pub(super) fn vendor_label_for_model(model: &oxy_config::model::Model) -> String {
+    use oxy_config::model::Model as M;
     match model {
         M::OpenAI { .. } => "OpenAI".to_string(),
         M::Anthropic { .. } => "Anthropic".to_string(),
@@ -133,9 +131,9 @@ pub(super) fn vendor_label_for_model(model: &oxy::config::model::Model) -> Strin
 /// (no inline plaintext fallback). The frontend uses this to build a
 /// `credential_form` with one password-style input per entry.
 pub(super) fn collect_warehouse_vars(
-    database: &oxy::config::model::Database,
+    database: &oxy_config::model::Database,
 ) -> Vec<GithubSetupMissingVar> {
-    use oxy::config::model::{DatabaseType, SnowflakeAuthType};
+    use oxy_config::model::{DatabaseType, SnowflakeAuthType};
 
     let mut out: Vec<GithubSetupMissingVar> = Vec::new();
     let push_opt =

@@ -55,7 +55,7 @@ async fn setup() -> (DatabaseConnection, Fx) {
         std::env::set_var("OXY_OWNER", STAFF);
     }
     // A serve replica: no working copy, so `?branch=` cannot be honoured from disk.
-    oxy::workspace_fs_probe::set_process_owns_workspace_files(false);
+    oxy_shared::workspace_fs_probe::set_process_owns_workspace_files(false);
     let fx = seed(&db).await;
     (db, fx)
 }

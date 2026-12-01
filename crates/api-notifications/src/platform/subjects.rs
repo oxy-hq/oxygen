@@ -238,8 +238,8 @@ async fn runs_by_id(db: &DatabaseConnection, ids: Vec<String>) -> Result<Vec<Run
 /// automation nor an Airway pipeline.
 pub fn run_record(row: &run::Model) -> Option<RunRecord> {
     let airway = match row.source_type.as_deref() {
-        Some(agentic_ports::source_types::AIRWAY_SOURCE_TYPE) => true,
-        Some(agentic_ports::source_types::WORKFLOW_SOURCE_TYPE) => false,
+        Some(agentic_runtime::coordinator::AIRWAY_SOURCE_TYPE) => true,
+        Some(agentic_runtime::automation_run::SOURCE_TYPE) => false,
         _ => return None,
     };
     let meta = row.metadata.as_ref();
@@ -358,7 +358,7 @@ mod tests {
     #[test]
     fn an_automation_run_links_to_its_file_and_run_the_way_the_web_app_does() {
         let r = run_record(&row(
-            agentic_ports::source_types::WORKFLOW_SOURCE_TYPE,
+            agentic_runtime::automation_run::SOURCE_TYPE,
             serde_json::json!({ "workflow_ref": "automations/nightly.automation.yml" }),
             Some("s-1"),
         ))
@@ -378,7 +378,7 @@ mod tests {
     #[test]
     fn an_airway_run_is_named_by_its_pipeline_and_other_runs_are_not_notices() {
         let r = run_record(&row(
-            agentic_ports::source_types::AIRWAY_SOURCE_TYPE,
+            agentic_runtime::coordinator::AIRWAY_SOURCE_TYPE,
             serde_json::json!({ "pipeline_ref": "toast.airway.yml", "pipeline_name": "Toast" }),
             None,
         ))

@@ -23,12 +23,12 @@ use std::path::Path as FsPath;
 
 use axum::extract::{Json, Path, Query};
 use axum::http::StatusCode;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use entity::workspace_members::WorkspaceRole;
 use entity::workspaces;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
 use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{OnMissing, ReadOnly};
-use oxy::workspace_fs_probe::leaks;
+use oxy::config::ReadOnly;
 use oxy_api_world_model::graph::{
     get_world_model, get_world_model_instance_detail, get_world_model_instances,
     get_world_model_measure_breakdown, post_world_model_filter_counts,
@@ -37,7 +37,8 @@ use oxy_app_core::AppState;
 use oxy_app_core::app_state::bare_app_state;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_config::workspace_origin::OnMissing;
+use oxy_shared::workspace_fs_probe::leaks;
 use oxy_workspace_runtime::request::workspace_context::{
     SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspacePath,
 };

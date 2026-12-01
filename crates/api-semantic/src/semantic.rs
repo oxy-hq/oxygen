@@ -26,8 +26,7 @@ use uuid::Uuid;
 
 use agentic_semantic::compile::{CompiledQuery, resolve_and_compile_cached};
 use agentic_semantic::config::SemanticQueryConfig;
-use oxy::adapters::{session_filters::SessionFilters, workspace::manager::WorkspaceManager};
-use oxy::config::model::ConnectionOverrides;
+use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::{
@@ -35,10 +34,11 @@ use crate::runtime_pool::{
     run_via_agentic_connector,
 };
 use crate::{ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
-use oxy::config::scan::{self, ScanDir, ScanDirParse, SemanticEntity, SemanticTarget};
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy::config::scan::{self, ScanDirParse, SemanticTarget};
 use oxy::config::{ConfigManager, DiskSlot, ResolveWorkspaceFile};
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_config::scan_dir::{ScanDir, SemanticEntity};
 use oxy_workspace_runtime::scan_source::{
     ErrorResponse, resolve_query_scan_source, scan_source_revision, semantic_err,
 };
@@ -530,9 +530,9 @@ pub struct SemanticQueryExecuteRequest {
     #[serde(flatten)]
     pub query: SemanticQueryConfig,
     #[serde(default)]
-    pub session_filters: Option<SessionFilters>,
+    pub session_filters: Option<oxy_config::session_filters::SessionFilters>,
     #[serde(default)]
-    pub connections: Option<ConnectionOverrides>,
+    pub connections: Option<oxy_config::model::ConnectionOverrides>,
     #[serde(default)]
     pub result_format: Option<ResultFormat>,
 }

@@ -14,13 +14,13 @@ use axum::http::StatusCode;
 use entity::org_subdomains;
 use entity::prelude::{OrgSubdomains, Organizations, Workspaces};
 use entity::workspace_members::WorkspaceRole;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_app_core::org_host_dispatch;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 
 #[derive(Serialize)]
 pub struct OrgSubdomainStatus {

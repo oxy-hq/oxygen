@@ -5,7 +5,8 @@
 //! `oxy::config::scan`, where `ConfigManager` owns that decision. This module
 //! re-exported them until 2026-11-16; every caller now names them there.
 
-use oxy::config::scan::{ScanDir, scan_dir};
+use oxy::config::scan::scan_dir;
+use oxy_config::scan_dir::ScanDir;
 
 // ── `GET /semantic/objects` ────────────────────────────────────────────────
 
@@ -235,7 +236,8 @@ pub async fn get_context_graph_sources(
 // A YAML file's content is its stored definition re-serialised.
 
 use axum::extract::Query;
-use oxy::config::{ArtifactError, RevisionFile, RevisionFileEntry};
+use oxy::config::{RevisionFile, RevisionFileEntry};
+use oxy_config::artifacts::ArtifactError;
 
 /// FleetOk. The served revision's files, sorted by path. `503` (retry) when
 /// nothing is compiled yet; never an empty tree for a workspace not looked at.

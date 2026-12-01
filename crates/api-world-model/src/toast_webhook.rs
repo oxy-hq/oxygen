@@ -37,20 +37,21 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
 use entity::prelude::Workspaces;
 use hmac::{Hmac, KeyInit, Mac};
-use oxy::adapters::secrets::SecretsManager;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::adapters::workspace::effective_workspace_path;
 use oxy::adapters::workspace::manager::WorkspaceManager;
-use oxy::config::{apps_helpers, resolve_local_workspace_path};
-use oxy::database::client::establish_connection;
+use oxy::config::apps_helpers;
+use oxy_config::local_workspace::resolve_local_workspace_path;
+use oxy_git::workspace_path::effective_workspace_path;
+use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::store::SecretsManager;
 use sea_orm::EntityTrait;
 use serde::Deserialize;
 use sha2::Sha256;
 use uuid::Uuid;
 
 use oxy::config::ReadOnly;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_app_core::AppState;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use oxy_world_model::live_feed::{OrderEvent, publish_order};
 
@@ -325,7 +326,11 @@ async fn config_builder(
         oxy_app_core::compiled_reader::resolve_request_revision(project_id, None).await
     {
         return WorkspaceBuilder::new(project_id)
-            .without_working_copy(path, Some(revision_id), oxy::config::OnMissing::Empty)
+            .without_working_copy(
+                path,
+                Some(revision_id),
+                oxy_config::workspace_origin::OnMissing::Empty,
+            )
             .await
             .map_err(failed);
     }
@@ -350,7 +355,7 @@ async fn config_builder(
         );
     }
     WorkspaceBuilder::new(project_id)
-        .without_working_copy(path, None, oxy::config::OnMissing::Empty)
+        .without_working_copy(path, None, oxy_config::workspace_origin::OnMissing::Empty)
         .await
         .map_err(failed)
 }

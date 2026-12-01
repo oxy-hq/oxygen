@@ -7,7 +7,7 @@ use chrono::Utc;
 use entity::org_members::OrgRole;
 use entity::prelude::{OrgMembers, Users, WorkspaceMembers};
 use entity::workspace_members::WorkspaceRole;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 
 use crate::authz;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};

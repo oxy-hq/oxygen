@@ -12,9 +12,9 @@ use axum::http::{Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{delete, post};
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use entity::workspace_members::WorkspaceRole;
 use oxy_api_threads::thread::{bulk_delete_threads, delete_all_threads};
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use tower::ServiceExt;
 
 /// Inserts an `EffectiveWorkspaceRole` extension so downstream extractors

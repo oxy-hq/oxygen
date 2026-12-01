@@ -113,17 +113,15 @@ impl IntoResponse for PreviewApiError {
 }
 
 async fn db() -> Result<sea_orm::DatabaseConnection, PreviewApiError> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "previews API: database unavailable");
-            PreviewApiError(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "unavailable",
-                "database temporarily unavailable".into(),
-                None,
-            )
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        tracing::error!(error = %e, "previews API: database unavailable");
+        PreviewApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "unavailable",
+            "database temporarily unavailable".into(),
+            None,
+        )
+    })
 }
 
 async fn one(
