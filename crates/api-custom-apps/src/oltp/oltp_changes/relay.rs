@@ -176,6 +176,7 @@
 
 use std::time::Duration;
 
+use oxy_custom_apps::oltp_changes::relay_marks::{self as marks, STALE_AFTER};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -199,7 +200,6 @@ mod executor;
 pub mod generation;
 pub mod health;
 pub mod holds;
-pub mod marks;
 mod pass;
 pub mod render;
 mod run;
@@ -263,8 +263,6 @@ pub const LEASE_TTL: Duration = Duration::from_secs(120);
 /// The longest one Airhouse call may take ([`sink::Bounded`]) before it fails
 /// its writer for the pass.
 pub const SINK_TIMEOUT: Duration = Duration::from_secs(45);
-/// How long a change may wait before the relay logs `oltp_changes_stale`.
-pub const STALE_AFTER: Duration = Duration::from_secs(5 * 60);
 /// How long the sweep leaves a mark after its first failed pass; doubled
 /// for each failure after, up to [`BACKOFF_CAP`].
 pub const BACKOFF_BASE: Duration = Duration::from_secs(5);

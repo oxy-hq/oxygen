@@ -43,7 +43,8 @@
 //! stored as staging's with `relay_error` set. A non-production delivery whose
 //! environment is not taking events is held (§6.7).
 //!
-//! **Nor a row the host did not sign** (R25(c), [`super::provenance`]). App
+//! **Nor a row the host did not sign** (R25(c),
+//! [`provenance`](oxy_custom_apps::events::provenance)). App
 //! SQL can call `oxy_events.publish` itself, around every check the host
 //! makes; the host signs each row it writes with the org's key, which never
 //! enters the store. A row whose MAC is missing or does not match its fields
@@ -254,7 +255,7 @@ pub struct RelayedEvent {
     /// Who a directed event's sending run ran as, verified against the host's
     /// invoker MAC (`relay::read`): its delivery runs as that person. `None`
     /// for every other event, and for a send that runs as the system.
-    pub invoker: Option<super::provenance::Invoker>,
+    pub invoker: Option<oxy_custom_apps::events::provenance::Invoker>,
 }
 
 /// A listener's retry policy: the `retries` its manifest declares (a single
@@ -453,7 +454,7 @@ fn unverified(event: &RelayedEvent) -> bool {
     event
         .relay_error
         .as_deref()
-        .is_some_and(super::provenance::is_unverified)
+        .is_some_and(oxy_custom_apps::events::provenance::is_unverified)
 }
 
 /// Log how many of `events`, read from `target`, were quarantined for their

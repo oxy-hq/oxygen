@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::events_op::Checked;
 use super::*;
-use crate::app_events::provenance::{self, Invoker, Provenance};
+use oxy_custom_apps::events::provenance::{self, Invoker, Provenance};
 
 impl ProjectFunctionHost {
     /// The event's id and `PUBLISH_SQL`'s thirteen parameters, in its order:

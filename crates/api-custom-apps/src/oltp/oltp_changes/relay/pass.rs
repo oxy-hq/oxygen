@@ -24,7 +24,7 @@ use super::marks::{self, Lease};
 use super::sink::ChangeSink;
 use super::store::{self, Next, Read, Waiting};
 use super::{LEASE_TTL, Limits};
-use crate::oltp_changes::provenance::{self, ChangeSigner};
+use oxy_custom_apps::oltp_changes::provenance::{self, ChangeSigner};
 
 mod airhouse;
 mod plan;

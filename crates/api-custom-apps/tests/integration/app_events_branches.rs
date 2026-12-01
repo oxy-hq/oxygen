@@ -37,10 +37,10 @@ use std::sync::Arc;
 
 use entity::{app_environments, app_event_deliveries as deliveries, app_events};
 use futures::FutureExt as _;
-use oxy_api_custom_apps::app_events::provenance::{Provenance, sign_hex};
 use oxy_api_custom_apps::app_events::relay::{RelayStats, relay_once};
 use oxy_api_custom_apps::app_events::schema::live_revision;
 use oxy_api_custom_apps::custom_apps_publish::{PublishInput, PublishTarget, publish, publish_to};
+use oxy_custom_apps::events::provenance::{Provenance, sign_hex};
 use oxy_custom_apps::events::{event_id, jsonb_text_len, qualified_type};
 use oxy_oltp::OltpBranch;
 use oxy_oltp::events::{self as outbox, OutboxTarget, PUBLISH_SQL};

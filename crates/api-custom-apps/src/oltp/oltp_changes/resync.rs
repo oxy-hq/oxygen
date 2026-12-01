@@ -25,7 +25,8 @@ use uuid::Uuid;
 use super::enabled_for;
 use super::owner::{current_tenant, owner_client};
 use super::relay::holds::{self, HoldKind, Holds, Release};
-use super::relay::{BASELINE_STATEMENT_TIMEOUT, BEGIN_LOCK_TIMEOUT, PRODUCTION, marks};
+use super::relay::{BASELINE_STATEMENT_TIMEOUT, BEGIN_LOCK_TIMEOUT, PRODUCTION};
+use oxy_custom_apps::oltp_changes::relay_marks as marks;
 
 /// The body of the resync route. Only production has a change stream.
 #[derive(Debug, Default, Deserialize)]

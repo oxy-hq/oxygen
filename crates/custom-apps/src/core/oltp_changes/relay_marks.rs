@@ -40,7 +40,8 @@ use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DbErr, Statement};
 use uuid::Uuid;
 
-use super::STALE_AFTER;
+/// How long a change may wait before the relay logs `oltp_changes_stale`.
+pub const STALE_AFTER: Duration = Duration::from_secs(5 * 60);
 
 /// A due mark: an (org, environment) whose store may have changes waiting,
 /// or a baseline to retry.

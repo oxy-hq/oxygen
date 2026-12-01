@@ -24,7 +24,6 @@ use entity::{
     workspaces,
 };
 use futures::FutureExt as _;
-use oxy_api_custom_apps::app_events::provenance::{Provenance, sign_hex};
 use oxy_api_custom_apps::app_events::relay::testing::{fan_out, relay_rows};
 use oxy_api_custom_apps::app_events::relay::{
     BATCH, RELAY_KIND, RelayExecutor, RelayPayload, RelayStats, RelayedEvent, enqueue_relay,
@@ -34,6 +33,7 @@ use oxy_api_custom_apps::app_events::schema::live_revision;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::marks;
+use oxy_custom_apps::events::provenance::{Provenance, sign_hex};
 use oxy_custom_apps::events::{OxyEvent, event_id, jsonb_text_len, qualified_type};
 use oxy_oltp::WriterRef;
 use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};

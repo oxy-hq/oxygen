@@ -27,12 +27,12 @@ use std::collections::{BTreeMap, HashMap};
 use oxy_oltp::changes::LogRow;
 use uuid::Uuid;
 
-use crate::oltp_changes::provenance::ChangeSigner;
 use crate::oltp_changes::relay::PRODUCTION;
 use crate::oltp_changes::relay::render::{
     Marker, MarkerKind, ShipRow, baselines_insert_sql, insert_statements, parse_image,
 };
 use crate::oltp_changes::relay::table::{ChangeTable, ShapeVersion};
+use oxy_custom_apps::oltp_changes::provenance::ChangeSigner;
 
 /// The actor a change ships as when its MAC does not verify.
 const UNVERIFIED: &str = "unverified";

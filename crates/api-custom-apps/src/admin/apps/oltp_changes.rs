@@ -29,9 +29,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::oltp_changes::relay::{PRODUCTION, enqueue_relay, marks};
+use crate::oltp_changes::relay::{PRODUCTION, enqueue_relay};
 use crate::oltp_changes::resync::{self, ResyncError, ResyncReport, ResyncRequest};
 use crate::oltp_changes::status::{self, Status};
+use oxy_custom_apps::oltp_changes::relay_marks as marks;
 
 type Refusal = (StatusCode, String);
 

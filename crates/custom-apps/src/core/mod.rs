@@ -28,6 +28,7 @@ pub mod gate;
 pub mod github_oidc_keys;
 pub mod manifest;
 pub mod non_production;
+pub mod oltp_changes;
 pub mod platform_access;
 pub mod publish_authz;
 pub mod reach;

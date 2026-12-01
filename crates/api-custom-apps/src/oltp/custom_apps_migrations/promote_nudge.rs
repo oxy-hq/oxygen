@@ -7,7 +7,7 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use super::types::MigrationError;
-use crate::oltp_changes::relay::marks;
+use oxy_custom_apps::oltp_changes::relay_marks as marks;
 
 /// The environment a promote applies to.
 const ENVIRONMENT: &str = "production";

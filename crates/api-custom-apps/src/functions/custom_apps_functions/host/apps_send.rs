@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 use super::apps_op::{Person, Target};
 use super::events_op::{Checked, delay_seconds, holds_nul};
 use super::*;
-use crate::app_events::provenance::Invoker;
+use oxy_custom_apps::events::provenance::Invoker;
 
 const KEY_INVALID: &str = "AppCallRefused: `key` must be 1–200 characters without U+0000";
 

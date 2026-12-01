@@ -157,7 +157,7 @@ pub enum DeliveryStart {
         info: DeliveryInfo,
         /// Who a send's sending run ran as (`Records::invoker`): the delivery
         /// runs as that person, or is refused. `None`: as the system.
-        invoker: Option<super::provenance::Invoker>,
+        invoker: Option<oxy_custom_apps::events::provenance::Invoker>,
     },
     /// Not pending (acked, dead, held, discarded, expired) or gone: nothing to
     /// run, and nothing to record.

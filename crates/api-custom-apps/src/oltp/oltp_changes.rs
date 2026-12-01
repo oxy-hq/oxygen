@@ -7,10 +7,10 @@
 //!   OLTP migrations and before its pointer moves, on the tables the build
 //!   declares, and removed from those it no longer does. Behind the per-org
 //!   flag `oltp_changes` ([`enabled_for`]).
-//! - [`provenance`]: who made each change, signed. The host signs every
-//!   production `ctx.oltp` transaction of an app that declares a table, and
-//!   each migration file such an app applies to production; the relay
-//!   verifies the MAC each log row carries.
+//! - [`provenance`](oxy_custom_apps::oltp_changes::provenance): who made each
+//!   change, signed. The host signs every production `ctx.oltp` transaction
+//!   of an app that declares a table, and each migration file such an app
+//!   applies to production; the relay verifies the MAC each log row carries.
 //! - [`relay`]: the log, shipped to typed change tables in the app's
 //!   workspace Airhouse (§5.3, §5.4).
 //! - [`resync`]: an operator re-baselines an app's captured tables.
@@ -21,7 +21,6 @@ use uuid::Uuid;
 
 pub mod install;
 mod owner;
-pub mod provenance;
 pub mod relay;
 pub mod resync;
 pub mod status;

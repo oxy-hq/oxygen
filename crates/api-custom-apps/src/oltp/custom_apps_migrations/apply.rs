@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::plan::plan;
 use super::types::{Applied, DeclaredMigration, MigrationError, MigrationTarget, STORE_OLTP};
-use crate::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQL, TXID_SQL};
+use oxy_custom_apps::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQL, TXID_SQL};
 
 /// The one target this path applies to. It connects to the app's production
 /// OLTP writer, so recording any other target here would be a lie.

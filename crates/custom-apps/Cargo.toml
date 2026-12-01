@@ -52,6 +52,10 @@ chrono = { workspace = true }
 dirs = { workspace = true }
 duckdb = { workspace = true, optional = true }
 futures = { workspace = true }
+# The provenance MACs of app events and OLTP changes (`events::provenance`,
+# `oltp_changes::provenance`): HMAC-SHA256 under an org key, sent as hex.
+hex = { workspace = true }
+hmac = { workspace = true }
 # Header and status types only (the serve resolver takes the request's headers
 # and answers with a status); no framework.
 http = { workspace = true }
@@ -65,6 +69,7 @@ sea-orm = { workspace = true }
 sentry = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-postgres = { workspace = true }

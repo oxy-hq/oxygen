@@ -73,8 +73,8 @@ impl Records {
 
     /// Who the event's sending run ran as, as the relay stored it after the
     /// host's invoker MAC verified (`relay::read`): set for a send only.
-    pub(super) fn invoker(&self) -> Option<super::provenance::Invoker> {
-        super::provenance::Invoker::from_columns(
+    pub(super) fn invoker(&self) -> Option<oxy_custom_apps::events::provenance::Invoker> {
+        oxy_custom_apps::events::provenance::Invoker::from_columns(
             self.event.invoker.as_deref(),
             self.event.invoker_token_id,
         )

@@ -112,11 +112,11 @@ pub fn parse_txid(text: &str) -> Option<u64> {
 
 /// `org_id`'s key: `HMAC-SHA256(master, "oxy-changes-provenance" ‖ org id)`.
 fn org_key(org_id: Uuid) -> [u8; 32] {
-    crate::app_events::provenance::org_key_for(KEY_DOMAIN, org_id)
+    crate::events::provenance::org_key_for(KEY_DOMAIN, org_id)
 }
 
 /// The MAC over `s` under an org's `key` ([`org_key`]).
-pub(crate) fn sign_keyed(key: &[u8; 32], s: &ChangeSigner<'_>) -> [u8; 32] {
+pub fn sign_keyed(key: &[u8; 32], s: &ChangeSigner<'_>) -> [u8; 32] {
     let mut mac = keyed(key);
     mac.update(&message(s));
     let mut out = [0u8; 32];
@@ -125,7 +125,7 @@ pub(crate) fn sign_keyed(key: &[u8; 32], s: &ChangeSigner<'_>) -> [u8; 32] {
 }
 
 /// Whether `mac` is the MAC over `s` under an org's `key`, in constant time.
-pub(crate) fn verify_keyed(key: &[u8; 32], s: &ChangeSigner<'_>, mac: Option<&[u8]>) -> bool {
+pub fn verify_keyed(key: &[u8; 32], s: &ChangeSigner<'_>, mac: Option<&[u8]>) -> bool {
     let Some(given) = mac else {
         return false;
     };
@@ -164,7 +164,7 @@ fn field(out: &mut Vec<u8>, bytes: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app_events::provenance as app_events;
+    use crate::events::provenance as app_events;
 
     const MASTER: [u8; 32] = [7; 32];
 

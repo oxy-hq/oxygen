@@ -11,7 +11,7 @@
 //! any other role owns is refused.
 
 use oxy_api_custom_apps::custom_apps_publish::PublishError;
-use oxy_api_custom_apps::oltp_changes::provenance::{self, ChangeSigner};
+use oxy_custom_apps::oltp_changes::provenance::{self, ChangeSigner};
 use oxy_oltp::WriterRef;
 use oxy_oltp::resolver::resolve_writer_connection_for_org;
 use oxy_oltp::schema::app_writer_name;

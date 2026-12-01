@@ -4,8 +4,8 @@
 //! again.
 
 use oxy_api_custom_apps::oltp_changes::enabled_for;
-use oxy_api_custom_apps::oltp_changes::relay::marks::{due, nudge};
 use oxy_api_custom_apps::oltp_changes::relay::{Limits, REDRAIN_EVERY, REDRAIN_MARGIN, RelayStats};
+use oxy_custom_apps::oltp_changes::relay_marks::{due, nudge};
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};
 
 use super::{PRODUCTION, Relay, text, with_relay};

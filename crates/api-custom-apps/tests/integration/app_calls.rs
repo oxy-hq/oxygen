@@ -603,9 +603,9 @@ async fn forge(
     let type_ = oxy_custom_apps::events::qualified_type(sender, name);
     let id = oxy_custom_apps::events::event_id(t.org_id, "production", &type_, key);
     let data = json!({ "n": 1 });
-    let mac = oxy_api_custom_apps::app_events::provenance::sign_hex(
+    let mac = oxy_custom_apps::events::provenance::sign_hex(
         t.org_id,
-        &oxy_api_custom_apps::app_events::provenance::Provenance {
+        &oxy_custom_apps::events::provenance::Provenance {
             id,
             environment: "production",
             event_type: &type_,

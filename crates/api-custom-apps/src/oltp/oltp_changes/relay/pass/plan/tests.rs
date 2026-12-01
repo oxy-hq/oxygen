@@ -8,8 +8,8 @@ use oxy_oltp::changes::{Column, LogRow};
 use uuid::Uuid;
 
 use super::{Planned, Source, UNVERIFIED, attribution, op_name, plan, plan_table};
-use crate::oltp_changes::provenance::{ChangeSigner, sign_keyed, verify_keyed};
 use crate::oltp_changes::relay::table::ShapeVersion;
+use oxy_custom_apps::oltp_changes::provenance::{ChangeSigner, sign_keyed, verify_keyed};
 
 const KEY: [u8; 32] = [9; 32];
 const SOURCE: Source<'static> = Source {

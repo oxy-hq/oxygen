@@ -28,9 +28,9 @@ use oxy_custom_apps::calls::SendTarget;
 
 #[cfg(feature = "custom-app-functions")]
 use super::sender::NotRun;
-use crate::app_events::provenance::Invoker;
 #[cfg(feature = "custom-app-functions")]
 use crate::custom_apps_functions::host::apps_op::Person;
+use oxy_custom_apps::events::provenance::Invoker;
 
 use oxy_custom_apps::events::OxyEvent;
 use sea_orm::DbErr;

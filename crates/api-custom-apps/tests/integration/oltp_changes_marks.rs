@@ -1,4 +1,4 @@
-//! The change stream relay's platform half (`oltp_changes::relay::marks` and
+//! The change stream relay's platform half (`oxy_custom_apps::oltp_changes::relay_marks` and
 //! `holds`), on the control plane's database. Time is steered with timestamps
 //! written in SQL and zero or small margins, never with sleeps. Each test has
 //! its own org, so a concurrent test's rows are never touched, with one
@@ -12,10 +12,10 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use oxy_api_custom_apps::oltp_changes::relay::generation::next_generation;
 use oxy_api_custom_apps::oltp_changes::relay::holds::{self, HoldKey, HoldKind, Release};
-use oxy_api_custom_apps::oltp_changes::relay::marks::{
+use oxy_api_custom_apps::oltp_changes::relay::sweep::{sweep_once, weekly_once};
+use oxy_custom_apps::oltp_changes::relay_marks::{
     acquire, drained, due, failed, mark_all, nudge, release, renew, succeeded, wake,
 };
-use oxy_api_custom_apps::oltp_changes::relay::sweep::{sweep_once, weekly_once};
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{
     ActiveValue::Set, ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction,
