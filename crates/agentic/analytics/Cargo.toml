@@ -8,14 +8,12 @@ edition.workspace = true
 authors.workspace = true
 
 [features]
-# Enable the DuckDB connector in AgentConfig::build_solver (scans CSV/Parquet dirs).
-duckdb = ["agentic-connector/duckdb"]
 # Enable real-DuckDB integration tests (not for CI without bundled DuckDB).
 duckdb-test = ["dep:duckdb"]
 
 [dependencies]
+# `agentic_core::connector`: the warehouse connector contract (domain wave R3).
 agentic-core = { workspace = true }
-agentic-connector = { workspace = true }
 agentic-llm = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-semantic = { workspace = true }

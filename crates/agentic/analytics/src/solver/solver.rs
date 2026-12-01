@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use chrono_tz::Tz;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use agentic_core::{
     events::EventStream,
     human_input::{DeferredInputProvider, HumanInputHandle, ResumeInput, SuspendedRunData},

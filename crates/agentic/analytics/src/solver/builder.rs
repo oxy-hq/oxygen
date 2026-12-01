@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 
 use crate::engine::SemanticEngine;
 use crate::llm::LlmClient;

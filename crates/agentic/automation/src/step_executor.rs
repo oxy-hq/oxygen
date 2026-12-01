@@ -1,6 +1,6 @@
 //! Executes individual automation steps.
 //!
-//! Dispatches by task type: SQL queries run via `agentic-connector`,
+//! Dispatches by task type: SQL queries run via `agentic_core::connector`,
 //! semantic queries compile via airlayer then execute, and unsupported
 //! types return clear error messages.
 
@@ -235,7 +235,7 @@ async fn load_sql_body(workspace: &dyn WorkspaceContext, sql_ref: &str) -> Resul
 fn merge_sql_variables(
     render_context: &Value,
     variables: Option<&Value>,
-    literal: Option<agentic_connector::StringLiteral>,
+    literal: Option<agentic_core::connector::StringLiteral>,
     database: &str,
 ) -> Result<Value, String> {
     let mut merged = render_context.clone();
@@ -894,7 +894,7 @@ mod sql_file_tests {
         async fn get_connector(
             &self,
             _name: &str,
-        ) -> Result<Arc<dyn agentic_connector::DatabaseConnector>, String> {
+        ) -> Result<Arc<dyn agentic_core::connector::DatabaseConnector>, String> {
             // These tests stop at the SQL body; nothing here executes a query.
             unreachable!("not exercised by these tests")
         }

@@ -241,7 +241,7 @@ pub struct QueryResultSet {
     pub data: QueryResult,
     /// Per-column statistics from the connector. `None` for test fixtures
     /// or when the connector doesn't compute stats.
-    pub summary: Option<agentic_connector::ResultSummary>,
+    pub summary: Option<agentic_core::connector::ResultSummary>,
 }
 
 /// The raw query results produced by the Execute stage.
@@ -259,7 +259,10 @@ pub struct AnalyticsResult {
 
 impl AnalyticsResult {
     /// Construct a single-result [`AnalyticsResult`] from one executed query.
-    pub fn single(data: QueryResult, summary: Option<agentic_connector::ResultSummary>) -> Self {
+    pub fn single(
+        data: QueryResult,
+        summary: Option<agentic_core::connector::ResultSummary>,
+    ) -> Self {
         Self {
             results: vec![QueryResultSet { data, summary }],
         }

@@ -22,12 +22,12 @@
 pub fn lookup_connector<'a>(
     connectors: &'a std::collections::HashMap<
         String,
-        std::sync::Arc<dyn agentic_connector::DatabaseConnector>,
+        std::sync::Arc<dyn agentic_core::connector::DatabaseConnector>,
     >,
     name: &str,
 ) -> Option<(
     &'a String,
-    &'a std::sync::Arc<dyn agentic_connector::DatabaseConnector>,
+    &'a std::sync::Arc<dyn agentic_core::connector::DatabaseConnector>,
 )> {
     if let Some(entry) = connectors.get_key_value(name) {
         return Some(entry);

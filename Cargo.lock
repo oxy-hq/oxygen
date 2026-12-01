@@ -231,7 +231,6 @@ dependencies = [
 name = "agentic-analytics"
 version = "0.5.162"
 dependencies = [
- "agentic-connector",
  "agentic-core",
  "agentic-llm",
  "agentic-runtime",
@@ -273,7 +272,6 @@ dependencies = [
 name = "agentic-automation"
 version = "0.5.162"
 dependencies = [
- "agentic-connector",
  "agentic-core",
  "agentic-runtime",
  "agentic-semantic",
@@ -348,6 +346,7 @@ dependencies = [
  "async-stream",
  "async-trait",
  "chrono",
+ "futures",
  "futures-core",
  "reqwest 0.13.5",
  "sentry-core",
@@ -10972,7 +10971,6 @@ dependencies = [
 name = "oxy-custom-apps"
 version = "0.5.162"
 dependencies = [
- "agentic-connector",
  "agentic-core",
  "agentic-runtime",
  "airhouse",

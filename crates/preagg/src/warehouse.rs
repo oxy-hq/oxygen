@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use agentic_semantic::error::SemanticError;
 
 /// Execute all statements in a `BuildPlan` against a warehouse connector.

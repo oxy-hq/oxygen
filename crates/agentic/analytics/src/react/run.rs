@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use agentic_core::events::Event;
 use agentic_core::react::{DoneHook, EventSink, Tool, Toolset, Turn};
 use agentic_runtime::react::{

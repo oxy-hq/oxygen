@@ -16,6 +16,9 @@ async-trait = { workspace = true }
 # `airway_request::StartAirwayRequest::logical_date` (domain R1).
 chrono = { workspace = true, features = ["serde"] }
 futures-core = { workspace = true }
+# `connector`: `StreamExt` for the row-stream guards (`guard_row_stream`,
+# `first_row_of`), which a `DatabaseConnector` default method calls.
+futures = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 # Needed by `subrun::parse_oxy_comment_block` — main's cleanup PR

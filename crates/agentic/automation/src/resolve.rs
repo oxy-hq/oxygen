@@ -179,7 +179,8 @@ mod tests {
         async fn get_connector(
             &self,
             _name: &str,
-        ) -> Result<std::sync::Arc<dyn agentic_connector::DatabaseConnector>, String> {
+        ) -> Result<std::sync::Arc<dyn agentic_core::connector::DatabaseConnector>, String>
+        {
             Err("unused".to_string())
         }
         async fn get_integration(

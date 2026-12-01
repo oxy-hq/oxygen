@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use chrono_tz::Tz;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use agentic_core::{
     BackTarget,
     events::{CoreEvent, DomainEvents, EventStream, Outcome},
@@ -528,19 +528,19 @@ impl AnalyticsFanoutWorker {
             connector = %solution.connector_name,
             sub_spec_index = sub_spec_index.unwrap_or(usize::MAX) as i64,
         );
-        let exec_result: Result<agentic_connector::ExecutionResult, String> = match exec_via_preagg
-        {
-            Some((preagg_sql, source)) => {
-                crate::preagg_exec::execute_rollup(preagg_sql, source, DEFAULT_SAMPLE_LIMIT)
+        let exec_result: Result<agentic_core::connector::ExecutionResult, String> =
+            match exec_via_preagg {
+                Some((preagg_sql, source)) => {
+                    crate::preagg_exec::execute_rollup(preagg_sql, source, DEFAULT_SAMPLE_LIMIT)
+                        .instrument(tool_span.clone())
+                        .await
+                }
+                None => connector
+                    .execute_query(&sql_for_event, DEFAULT_SAMPLE_LIMIT)
                     .instrument(tool_span.clone())
                     .await
-            }
-            None => connector
-                .execute_query(&sql_for_event, DEFAULT_SAMPLE_LIMIT)
-                .instrument(tool_span.clone())
-                .await
-                .map_err(|e| e.to_string()),
-        };
+                    .map_err(|e| e.to_string()),
+            };
         match exec_result {
             Ok(exec) => {
                 let duration_ms = start.elapsed().as_millis() as u64;

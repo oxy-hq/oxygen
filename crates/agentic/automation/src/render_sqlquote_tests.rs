@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{
+use agentic_core::connector::{
     ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect, StringLiteral,
 };
 use async_trait::async_trait;

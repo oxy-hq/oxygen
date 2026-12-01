@@ -24,6 +24,8 @@
 /// `agentic-runtime`, which re-exports this and the other vocabulary modules).
 pub mod airway_request;
 pub mod back_target;
+/// The warehouse connector contract (domain wave R3); backends in `agentic-connector`.
+pub mod connector;
 /// [`customer_runs::exclude_daemon_runs`] and [`customer_runs::customer_run_sql`],
 /// which `agentic_runs` rows are a customer's own work, as SQL predicates.
 pub mod customer_runs;

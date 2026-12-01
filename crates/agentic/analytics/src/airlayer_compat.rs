@@ -3,13 +3,13 @@
 //! This module provides:
 //! - YAML parsing shims for `.view.yml` / `.topic.yml` files that may differ
 //!   slightly from airlayer's expected format (e.g. optional `description`).
-//! - Dialect mapping from [`agentic_connector::SqlDialect`] to [`oxy_airlayer_compat::Dialect`].
+//! - Dialect mapping from [`agentic_core::connector::SqlDialect`] to [`oxy_airlayer_compat::Dialect`].
 //! - Parameter substitution for airlayer's parameterised SQL output.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use oxy_airlayer_compat::DatasourceDialectMap;
 
 // ── YAML parsing ─────────────────────────────────────────────────────────────
@@ -23,11 +23,11 @@ pub use oxy_airlayer_compat::{build_layer, parse_topic_yaml, parse_view_yaml};
 
 // ── Dialect mapping ──────────────────────────────────────────────────────────
 
-/// Convert an [`agentic_connector::SqlDialect`] to an [`oxy_airlayer_compat::Dialect`].
+/// Convert an [`agentic_core::connector::SqlDialect`] to an [`oxy_airlayer_compat::Dialect`].
 ///
 /// Returns `None` for unknown / `Other` dialects that airlayer does not support.
 pub fn convert_dialect(
-    dialect: agentic_connector::SqlDialect,
+    dialect: agentic_core::connector::SqlDialect,
 ) -> Option<oxy_airlayer_compat::Dialect> {
     let result = oxy_airlayer_compat::Dialect::from_str(dialect.as_str());
     if result.is_none() {

@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use agentic_core::events::{Event, EventStream};
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::orchestrator::{Orchestrator, OrchestratorError};

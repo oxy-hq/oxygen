@@ -31,8 +31,8 @@ pub fn identifier_like(token: &str) -> bool {
 /// dialect: Airhouse speaks DuckDB over pgwire, a plain Postgres destination
 /// is `postgres`, anything else is named by its dialect. `oltp` is reserved
 /// for the app's own silo, which only `ctx.oltp` reaches.
-pub fn plane_for_dialect(dialect: agentic_connector::SqlDialect) -> &'static str {
-    use agentic_connector::SqlDialect as D;
+pub fn plane_for_dialect(dialect: agentic_core::connector::SqlDialect) -> &'static str {
+    use agentic_core::connector::SqlDialect as D;
     match dialect {
         D::DuckDb => "airhouse",
         D::Postgres => "postgres",

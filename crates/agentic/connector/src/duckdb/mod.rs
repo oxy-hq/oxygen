@@ -258,11 +258,6 @@ impl DatabaseConnector for DuckDbConnector {
         crate::connector::SqlDialect::DuckDb
     }
 
-    #[cfg(feature = "arrow")]
-    fn as_arrow(&self) -> Option<&dyn crate::connector::AsArrowConnector> {
-        Some(self)
-    }
-
     fn supports_read_only(&self) -> bool {
         self.read_only.is_some()
     }
@@ -546,6 +541,13 @@ impl DatabaseConnector for DuckDbConnector {
 }
 
 // ── AsArrowConnector impl (feature = "arrow") ────────────────────────────────
+
+#[cfg(feature = "arrow")]
+impl crate::connector::ArrowCapable for DuckDbConnector {
+    fn as_arrow(&self) -> Option<&dyn crate::connector::AsArrowConnector> {
+        Some(self)
+    }
+}
 
 #[cfg(feature = "arrow")]
 #[async_trait]

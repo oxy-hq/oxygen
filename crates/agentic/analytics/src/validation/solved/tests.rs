@@ -613,7 +613,7 @@ fn outlier_skips_when_fewer_than_min_rows_even_with_summary_stats() {
     use super::OutlierDetectionRule;
     use super::SolvedRule;
     use crate::validation::rule::SolvedCtx;
-    use agentic_connector::{ColumnStats, ResultSummary};
+    use agentic_core::connector::{ColumnStats, ResultSummary};
     use agentic_core::result::CellValue as CV;
 
     // Build a 3-row result with summary stats attached.

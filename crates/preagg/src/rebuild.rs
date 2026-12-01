@@ -10,7 +10,7 @@ use tokio::sync::Mutex as TokioMutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use agentic_connector::{ConnectorProvider, DatabaseConnector, SqlDialect};
+use agentic_core::connector::{ConnectorProvider, DatabaseConnector, SqlDialect};
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
 use crate::blob::PreaggBlobStore;

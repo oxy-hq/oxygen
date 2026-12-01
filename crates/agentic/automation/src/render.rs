@@ -23,7 +23,7 @@
 
 use std::path::{Path, PathBuf};
 
-use agentic_connector::StringLiteral;
+use agentic_core::connector::StringLiteral;
 pub(crate) use oxy_shared::jinja::{name_the_limit, render_bounded};
 use serde_json::Value;
 

@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 
-use agentic_connector::{DatabaseConnector, ExecutionResult, ResultSummary};
+use agentic_core::connector::{DatabaseConnector, ExecutionResult, ResultSummary};
 use agentic_core::react::{Tool, ToolReply};
 use agentic_core::result::{CellValue, QueryResult, QueryRow};
 use agentic_semantic::compile::PreaggContext;

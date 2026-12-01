@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{
+use agentic_core::connector::{
     ConnectorError, DatabaseConnector, ExecutionResult, ResultSummary, SqlDialect,
 };
 use agentic_core::react::{Tool, ToolCx, ToolFailure, ToolReply};

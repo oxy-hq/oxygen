@@ -15,8 +15,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use agentic_connector::{
-    AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, SchemaInfo, SqlDialect,
-    SqlTransaction, StringLiteral,
+    ArrowCapable, AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, SchemaInfo,
+    SqlDialect, SqlTransaction, StringLiteral,
 };
 use agentic_core::result::TypedRowStream;
 use async_trait::async_trait;
@@ -141,11 +141,6 @@ impl DatabaseConnector for Batches {
         self.inner.begin_transaction().await
     }
 
-    /// `None`: the Arrow path would run SQL outside the preview connector.
-    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
-        None
-    }
-
     async fn execute_statement(&self, sql: &str) -> Result<(), ConnectorError> {
         let _settle = self.settling(sql);
         self.inner.execute_statement(sql).await
@@ -162,5 +157,12 @@ impl DatabaseConnector for Batches {
 
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
         self.inner.introspect_schema()
+    }
+}
+
+impl ArrowCapable for Batches {
+    /// `None`: the Arrow path would run SQL outside the preview connector.
+    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
+        None
     }
 }

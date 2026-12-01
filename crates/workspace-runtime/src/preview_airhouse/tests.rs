@@ -6,7 +6,7 @@ mod sessions;
 
 use std::sync::{Arc, RwLock};
 
-use agentic_connector::{ConnectorError, DatabaseConnector};
+use agentic_connector::{ArrowCapable, ConnectorError, DatabaseConnector};
 use airhouse::preview_sql::{PreviewNamespace, RewriteOptions, ShadowMap, ShadowState};
 use futures::StreamExt;
 use uuid::Uuid;
@@ -372,9 +372,9 @@ async fn system_ddl_only_builds_fixed_statements_from_owned_names() {
 fn every_trait_method_is_stated() {
     let trait_src = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../agentic/connector/src/connector.rs"
+        "/../agentic/core/src/connector.rs"
     ))
-    .expect("agentic-connector source is readable from the workspace");
+    .expect("agentic-core source is readable from the workspace");
     let trait_fns = fns_in(&trait_src, "pub trait DatabaseConnector");
     let impl_fns = fns_in(
         include_str!("../preview_airhouse.rs"),

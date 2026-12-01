@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
+use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
 use serde_json::json;
 
 use super::execute_specifying_tool;

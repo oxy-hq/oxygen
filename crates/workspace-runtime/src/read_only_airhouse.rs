@@ -13,8 +13,8 @@
 use std::sync::Arc;
 
 use agentic_connector::{
-    AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, SchemaInfo, SqlDialect,
-    SqlTransaction, StringLiteral,
+    ArrowCapable, AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, SchemaInfo,
+    SqlDialect, SqlTransaction, StringLiteral,
 };
 use agentic_core::result::{TypedRowStream, TypedValue};
 use async_trait::async_trait;
@@ -96,10 +96,6 @@ impl DatabaseConnector for ReadOnlyAirhouse {
         Err(refused("a transaction"))
     }
 
-    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
-        None
-    }
-
     async fn execute_statement(&self, _sql: &str) -> Result<(), ConnectorError> {
         Err(refused("a statement"))
     }
@@ -117,6 +113,12 @@ impl DatabaseConnector for ReadOnlyAirhouse {
     }
 }
 
+impl ArrowCapable for ReadOnlyAirhouse {
+    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     /// A source scan: every method of `DatabaseConnector` is stated here.
@@ -124,9 +126,9 @@ mod tests {
     fn every_trait_method_is_stated() {
         let trait_src = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../agentic/connector/src/connector.rs"
+            "/../agentic/core/src/connector.rs"
         ))
-        .expect("agentic-connector source is readable from the workspace");
+        .expect("agentic-core source is readable from the workspace");
         let names = |src: &str, marker: &str| -> Vec<String> {
             let start = src.find(marker).expect(marker);
             let block = &src[start..];

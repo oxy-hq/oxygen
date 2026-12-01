@@ -814,7 +814,7 @@ impl AnalyticsSolver {
     /// probe result.
     async fn smoke_check_sql(
         sql: &str,
-        connector: &dyn agentic_connector::DatabaseConnector,
+        connector: &dyn agentic_core::connector::DatabaseConnector,
     ) -> Result<(), String> {
         let trimmed = sql.trim().trim_end_matches(';');
         let wrapped = format!("SELECT * FROM ({trimmed}) AS __oxy_smoke LIMIT 0");

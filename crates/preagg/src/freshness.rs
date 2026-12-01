@@ -16,7 +16,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use agentic_connector::{ConnectorError, ConnectorProvider, DatabaseConnector};
+use agentic_core::connector::{ConnectorError, ConnectorProvider, DatabaseConnector};
 use agentic_core::result::TypedValue;
 use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 
@@ -564,7 +564,7 @@ mod tests {
 
     use std::sync::Mutex;
 
-    use agentic_connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
+    use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
     use agentic_core::result::{ColumnSpec, TypedDataType, TypedRowStream, TypedValue};
     use async_trait::async_trait;
 

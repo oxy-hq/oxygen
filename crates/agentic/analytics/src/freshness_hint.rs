@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 
 use crate::catalog::Catalog;
 use crate::connectors::lookup_connector;

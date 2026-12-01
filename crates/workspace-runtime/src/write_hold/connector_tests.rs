@@ -3,8 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use agentic_connector::{
-    ArrowQueryStream, AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult,
-    SqlDialect, SqlTransaction,
+    ArrowCapable, ArrowQueryStream, AsArrowConnector, ConnectorError, DatabaseConnector,
+    ExecutionResult, SqlDialect, SqlTransaction,
 };
 use agentic_core::result::TypedRowStream;
 use async_trait::async_trait;
@@ -61,9 +61,6 @@ impl DatabaseConnector for Recorder {
         self.record("begin_transaction");
         Err(recorded())
     }
-    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
-        Some(self)
-    }
     async fn execute_statement(&self, sql: &str) -> Result<(), ConnectorError> {
         self.record(&format!("execute_statement {sql}"));
         Ok(())
@@ -75,6 +72,12 @@ impl DatabaseConnector for Recorder {
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
         self.record("prepare_schema");
         Ok(())
+    }
+}
+
+impl ArrowCapable for Recorder {
+    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
+        Some(self)
     }
 }
 
@@ -315,9 +318,9 @@ fn arrow_escape_hatch_is_closed() {
 fn every_sql_accepting_method_is_guarded() {
     let trait_src = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../agentic/connector/src/connector.rs"
+        "/../agentic/core/src/connector.rs"
     ))
-    .expect("agentic-connector source is readable from the workspace");
+    .expect("agentic-core source is readable from the workspace");
     let trait_body = block_after(&trait_src, "pub trait DatabaseConnector");
     let impl_body = block_after(
         include_str!("connector.rs"),

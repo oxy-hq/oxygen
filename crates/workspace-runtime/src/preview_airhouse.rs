@@ -69,8 +69,8 @@ mod tests;
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use agentic_connector::{
-    AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, SchemaInfo, SqlDialect,
-    SqlTransaction, StringLiteral,
+    ArrowCapable, AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, SchemaInfo,
+    SqlDialect, SqlTransaction, StringLiteral,
 };
 use agentic_core::result::{TypedRowStream, TypedValue};
 use airhouse::preview_sql::{PreviewNamespace, Refused, RewriteOptions, ShadowMap};
@@ -253,11 +253,6 @@ impl DatabaseConnector for PreviewAirhouseConnector {
         )))
     }
 
-    /// The Arrow path would run SQL on the inner connector unverified.
-    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
-        None
-    }
-
     async fn execute_statement(&self, sql: &str) -> Result<(), ConnectorError> {
         let plan = self.plan(sql)?;
         self.run(plan, Call::Statement).await.map(|_| ())
@@ -288,5 +283,12 @@ impl DatabaseConnector for PreviewAirhouseConnector {
                 "schema not prepared: call prepare_schema() before introspect_schema()".to_string(),
             )
         })
+    }
+}
+
+impl ArrowCapable for PreviewAirhouseConnector {
+    /// The Arrow path would run SQL on the inner connector unverified.
+    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
+        None
     }
 }

@@ -26,7 +26,7 @@ const SRC: &str = include_str!("as_workspace.rs");
 /// Each piece: its trait's source, the line that opens it, and its name.
 const PIECES: [(&str, &str); 3] = [
     (
-        include_str!("../../../connector/src/provider.rs"),
+        include_str!("../../../core/src/connector/provider.rs"),
         "ConnectorProvider",
     ),
     (

@@ -14,6 +14,8 @@
 use agentic_core::hub_task::spawn_blocking_with_hub;
 
 pub mod config;
+/// The contract (`agentic_core::connector`, since domain wave R3) at its old
+/// path, plus the Arrow extension.
 pub mod connector;
 /// Join-key detection shared by every backend's schema introspection, bounded
 /// so a tenant-wide `_id` column cannot build millions of pairs.
@@ -23,11 +25,13 @@ pub mod local_duckdb;
 /// [`project::ProjectConnectors`], the connector piece of the facade's
 /// `ProjectContext` (depth E6).
 pub mod project;
-pub mod provider;
-pub mod string_literal;
 pub mod telemetry;
-#[cfg(feature = "transactions")]
-pub mod transaction;
+/// In the kernel since domain wave R3; re-exported at their old paths.
+pub use agentic_core::connector::{provider, string_literal, transaction};
+
+/// `agentic_core::connector`'s copy of `oxy_shared::redact` against the original.
+#[cfg(test)]
+mod redact_copy_tests;
 
 #[cfg(feature = "duckdb")]
 pub mod duckdb;
@@ -124,11 +128,10 @@ pub use project::ProjectConnectors;
 pub use provider::ConnectorProvider;
 pub use string_literal::StringLiteral;
 
-#[cfg(feature = "transactions")]
 pub use transaction::{SqlTransaction, TxParams};
 
 #[cfg(feature = "arrow")]
-pub use connector::{ArrowQueryStream, AsArrowConnector};
+pub use connector::{ArrowCapable, ArrowQueryStream, AsArrowConnector};
 
 // ── Connector re-exports ──────────────────────────────────────────────────────
 

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use agentic_connector::{DatabaseConnector, ExecutionResult};
+use agentic_core::connector::{DatabaseConnector, ExecutionResult};
 use agentic_core::events::Event;
 use agentic_core::react::{Artifact, Effect, Tool, ToolCx, ToolFailure, ToolReply};
 use agentic_core::result::CellValue;

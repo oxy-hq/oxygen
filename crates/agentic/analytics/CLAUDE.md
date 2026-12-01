@@ -112,7 +112,7 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
   delete has to cut those.
 - Must NOT import any other domain crate (`agentic-automation`)
   or upward crates (`agentic-http`, `agentic-pipeline`).
-- May import `agentic-core`, `agentic-runtime`, `agentic-connector`, `agentic-llm`.
+- May import `agentic-core` (including the `connector` contract), `agentic-runtime`, `agentic-llm`; not `agentic-connector`, the drivers (domain R3).
 - Cross-domain subrun delegation goes through `agentic_core::subrun::SubrunRunner`.
   `agentic-pipeline` injects a concrete impl (workflow's `OxyAutomationRunner`)
   via `AnalyticsSolver::with_subrun_runner`. Subrun lifecycle events

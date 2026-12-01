@@ -81,7 +81,7 @@ The crate is host-agnostic. Callers supply a `WorkspaceContext` impl
 runner stays decoupled from `oxy::*` types.
 
 `WorkspaceContext` is three pieces, each in the crate that owns its types:
-`agentic_connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`
+`agentic_core::connector::ConnectorProvider`, `agentic_semantic::SemanticWorkspace`
 and `agentic_core::workspace_host::WorkspaceHost` (re-exported at
 `agentic_runtime::workspace_host`). A blanket impl in
 `src/workspace.rs` makes any type with all three a `WorkspaceContext`,
@@ -127,7 +127,7 @@ pre-materialised prior-cache snapshot.
 
 ## Rules
 
-- Depends on `agentic-core`, `agentic-runtime`, `agentic-connector`, `agentic-semantic`.
+- Depends on `agentic-core` (including the `connector` contract), `agentic-runtime`, `agentic-semantic`; not on `agentic-connector`, the drivers (domain R3).
   **No vendor client**: the `omni_query` and `looker_query` steps call the driven ports in
   `ports` (`OmniTopicQueries`, `LookerExploreQueries`), handed in as `StepPorts`, a required
   argument of `run_automation_step`; the adapters are `agentic_pipeline::bi_queries` (domain

@@ -14,7 +14,9 @@ edition.workspace = true
 test-fixtures = ["dep:duckdb"]
 
 [dependencies]
-agentic-connector = { workspace = true }
+# `agentic_core::connector::SqlDialect`, which `write_record` maps to a data
+# plane; and, in the in-source DB tests, a held run queued as a task spec.
+agentic-core = { workspace = true }
 # The automation run's error type, which `automation_run` classifies, and the
 # run and queue rows `automation_run::settle`'s orphan reconcile reads.
 agentic-runtime = { workspace = true }
@@ -84,8 +86,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `automation_run::settle`'s in-source DB tests share the harness in
 # `oxy_test_utils::db`, which runs the central and runtime migrators against
 # `OXY_DATABASE_URL` (the runtime migrator is `agentic-runtime`'s), and queue
-# a held run as an `agentic-core` task spec.
-agentic-core = { workspace = true }
+# a held run as an `agentic-core` task spec (a normal dependency above).
 oxy-test-utils = { workspace = true }
 # `usage_fixtures`' stand-in for Airhouse, for this crate's own tests.
 duckdb = { workspace = true }

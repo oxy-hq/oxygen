@@ -29,7 +29,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 
 /// How long the drop may take. A drop is a catalog write and is fast on every
 /// engine; a warehouse that does not answer in this long leaves the table to

@@ -23,14 +23,12 @@
 //! 2. **Commit is a move.** `commit`/`rollback` take `Box<Self>`, so the handle
 //!    is consumed and a committed transaction cannot be reused. Dropping a
 //!    handle without either **must** roll back (see the impl notes on
-//!    [`PgTransaction`]) — an abandoned transaction that silently commits would
-//!    be the worst possible failure mode here.
-//!
-//! [`PgTransaction`]: crate::postgres_tx::PgTransaction
+//!    `PgTransaction`, in `agentic-connector`) — an abandoned transaction
+//!    that silently commits would be the worst possible failure mode here.
 
 use async_trait::async_trait;
 
-use crate::connector::ConnectorError;
+use super::ConnectorError;
 
 /// One statement's bound parameters, as JSON.
 ///
@@ -45,7 +43,7 @@ pub type TxParams = [serde_json::Value];
 /// Obtained from [`DatabaseConnector::begin_transaction`]. See the module docs
 /// for the two invariants callers may rely on.
 ///
-/// [`DatabaseConnector::begin_transaction`]: crate::connector::DatabaseConnector::begin_transaction
+/// [`DatabaseConnector::begin_transaction`]: super::DatabaseConnector::begin_transaction
 #[async_trait]
 pub trait SqlTransaction: Send {
     /// Run a row-returning statement and collect its rows as JSON objects

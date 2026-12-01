@@ -925,36 +925,6 @@ metric = "cyclomatic"
 value = 27.0
 
 [[entry]]
-path = "crates/agentic/connector/src/connector.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 827.0
-
-[[entry]]
-path = "crates/agentic/connector/src/connector.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1360.0
-
-[[entry]]
-path = "crates/agentic/connector/src/connector.rs"
-qualified = "split_sql_statements"
-metric = "abc"
-value = 48.38388161361178
-
-[[entry]]
-path = "crates/agentic/connector/src/connector.rs"
-qualified = "split_sql_statements"
-metric = "cognitive"
-value = 42.0
-
-[[entry]]
-path = "crates/agentic/connector/src/connector.rs"
-qualified = "split_sql_statements"
-metric = "cyclomatic"
-value = 24.0
-
-[[entry]]
 path = "crates/agentic/connector/src/domo.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -1223,6 +1193,36 @@ path = "crates/agentic/connector/src/snowflake/typed.rs"
 qualified = "arrow_to_typed"
 metric = "cyclomatic"
 value = 25.0
+
+[[entry]]
+path = "crates/agentic/core/src/connector.rs"
+qualified = "<file>"
+metric = "loc.ploc"
+value = 827.0
+
+[[entry]]
+path = "crates/agentic/core/src/connector.rs"
+qualified = "<file>"
+metric = "loc.sloc"
+value = 1360.0
+
+[[entry]]
+path = "crates/agentic/core/src/connector.rs"
+qualified = "split_sql_statements"
+metric = "abc"
+value = 48.38388161361178
+
+[[entry]]
+path = "crates/agentic/core/src/connector.rs"
+qualified = "split_sql_statements"
+metric = "cognitive"
+value = 42.0
+
+[[entry]]
+path = "crates/agentic/core/src/connector.rs"
+qualified = "split_sql_statements"
+metric = "cyclomatic"
+value = 24.0
 
 [[entry]]
 path = "crates/agentic/core/src/orchestrator/fanout.rs"

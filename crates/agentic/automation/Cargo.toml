@@ -11,13 +11,6 @@ authors.workspace = true
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-semantic = { workspace = true }
-agentic-connector = { workspace = true, features = [
-    "duckdb",
-    "postgres",
-    "clickhouse",
-    "snowflake",
-    "bigquery",
-] }
 oxy-airlayer-compat = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }

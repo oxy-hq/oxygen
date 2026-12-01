@@ -45,7 +45,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use agentic_core::result::{CellValue, QueryResult};
 use chrono::NaiveDateTime;
 use tokio_util::sync::CancellationToken;

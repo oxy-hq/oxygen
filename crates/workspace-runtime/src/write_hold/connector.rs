@@ -35,8 +35,8 @@
 use std::sync::Arc;
 
 use agentic_connector::{
-    AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult, QueryFailedDetails,
-    SchemaInfo, SqlDialect, SqlTransaction, StringLiteral,
+    ArrowCapable, AsArrowConnector, ConnectorError, DatabaseConnector, ExecutionResult,
+    QueryFailedDetails, SchemaInfo, SqlDialect, SqlTransaction, StringLiteral,
 };
 use agentic_core::result::{TypedRowStream, TypedValue};
 use async_trait::async_trait;
@@ -336,13 +336,6 @@ impl DatabaseConnector for HoldingConnector {
         Err(self.refuse("a transaction").await)
     }
 
-    /// The Arrow path executes SQL on the inner connector directly, so handing
-    /// it out would bypass `Self::admit`. Callers fall back to
-    /// `execute_query_full`, which is guarded.
-    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
-        None
-    }
-
     /// On Postgres a read goes through `execute_query_full`: the connector's
     /// `execute_statement` is its temp-table `execute_query`.
     async fn execute_statement(&self, sql: &str) -> Result<(), ConnectorError> {
@@ -390,6 +383,15 @@ impl DatabaseConnector for HoldingConnector {
     /// tell an agent the warehouse is empty.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
         self.inner.introspect_schema()
+    }
+}
+
+impl ArrowCapable for HoldingConnector {
+    /// The Arrow path executes SQL on the inner connector directly, so handing
+    /// it out would bypass `Self::admit`. Callers fall back to
+    /// `execute_query_full`, which is guarded.
+    fn as_arrow(&self) -> Option<&dyn AsArrowConnector> {
+        None
     }
 }
 

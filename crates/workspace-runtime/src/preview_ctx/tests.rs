@@ -353,7 +353,7 @@ async fn writes_are_held_and_reads_proceed() {
 /// it, so a marker that stops matching fails rather than passing on nothing.
 const WORKSPACE_PIECES: [(&str, &str, usize); 3] = [
     (
-        "../agentic/connector/src/provider.rs",
+        "../agentic/core/src/connector/provider.rs",
         "pub trait ConnectorProvider",
         2,
     ),

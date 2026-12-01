@@ -215,7 +215,7 @@ pub use agentic_llm::ResolvedModelInfo;
 #[derive(Default)]
 pub struct BuildContext {
     /// Pre-built database connectors keyed by logical name.
-    pub extra_connectors: HashMap<String, Arc<dyn agentic_connector::DatabaseConnector>>,
+    pub extra_connectors: HashMap<String, Arc<dyn agentic_core::connector::DatabaseConnector>>,
     /// Name of the connector to treat as default.
     pub extra_default_connector: Option<String>,
     /// Resolved project model info (model name, vendor, API key, base URL).
@@ -557,7 +557,7 @@ impl AgentConfig {
             return Err(ConfigError::NoDatabases);
         }
 
-        let mut connectors: HashMap<String, Arc<dyn agentic_connector::DatabaseConnector>> =
+        let mut connectors: HashMap<String, Arc<dyn agentic_core::connector::DatabaseConnector>> =
             HashMap::new();
 
         for (name, connector) in build_ctx.extra_connectors {

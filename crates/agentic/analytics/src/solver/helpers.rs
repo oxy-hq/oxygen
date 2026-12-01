@@ -94,11 +94,11 @@ pub fn infer_result_shape(_dims: &[String], _metrics: &[String]) -> crate::types
 pub fn resolve_solution_connector(
     connectors: &std::collections::HashMap<
         String,
-        std::sync::Arc<dyn agentic_connector::DatabaseConnector>,
+        std::sync::Arc<dyn agentic_core::connector::DatabaseConnector>,
     >,
     connector_name: &str,
     default_connector: &str,
-) -> Result<std::sync::Arc<dyn agentic_connector::DatabaseConnector>, String> {
+) -> Result<std::sync::Arc<dyn agentic_core::connector::DatabaseConnector>, String> {
     if let Some((_, c)) = lookup_connector(connectors, connector_name) {
         return Ok(c.clone());
     }

@@ -1,6 +1,15 @@
 # agentic-connector
 
-Database connectivity abstraction. Provides a unified `DatabaseConnector` trait over multiple backends.
+Database backends. Implements the `DatabaseConnector` contract over multiple backends.
+
+**The contract lives in `agentic_core::connector`** (domain wave R3): the trait, every type it
+names (`ConnectorError`, `SchemaInfo`, `ExecutionResult`, `SqlDialect`, …), `StringLiteral`,
+`SqlTransaction` and `ConnectorProvider`. A crate that only *uses* a connector depends on
+`agentic-core`; this crate re-exports the module at its old paths. Two pieces stay here because
+the kernel takes no Arrow and no workspace crate: the Arrow extension (`AsArrowConnector`, found
+through `ArrowCapable`, which every implementor states, not through the trait), and
+`oxy_shared::redact`, the original of the scrubber the kernel copies; `redact_copy_tests` fails
+when the two differ, so change the original and copy it.
 
 ## Supported Backends
 
@@ -38,7 +47,7 @@ pub enum ConnectorConfig {
 
 ## Rules
 
-- This is an **infrastructure crate** — shared by the analytics and automation domains.
+- This is an **infrastructure crate** — the backends behind the contract the domains name.
 - Config construction (secret resolution, project path resolution) happens in `agentic-pipeline::platform`, NOT here. This crate only knows about `ConnectorConfig` values, never credentials or secret managers.
 - `build_connector()` / `build_named_connectors()` are the entry points for creating connector instances from configs.
 - **A value written into SQL text goes through `connector.string_literal().quote(value)`** (`string_literal.rs`), never a hand-rolled `replace('\'', "''")`. Doubling the quote is only enough on DuckDB and Postgres: ClickHouse, MySQL, Snowflake, Redshift and Domo also read a backslash, and BigQuery reads `\'` but not `''`. Ask the *connector*, not the dialect — Redshift reports the Postgres dialect. A wrapper connector must forward `string_literal()` from its inner one. Bind parameters where the backend supports it (`SqlTransaction`).

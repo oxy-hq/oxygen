@@ -8,18 +8,17 @@ edition.workspace = true
 authors.workspace = true
 
 [features]
-# Optional Arrow zero-copy extension. Enables `AsArrowConnector` and the
-# `DatabaseConnector::as_arrow()` method. Backends that natively produce
-# Arrow (DuckDB, Snowflake) implement the extension under this feature.
-# Row-based backends never need it.
+# Optional Arrow zero-copy extension. Enables `AsArrowConnector` and
+# `ArrowCapable::as_arrow()` (not on the contract: `agentic_core::connector`
+# names no Arrow type). Backends that natively produce Arrow (DuckDB,
+# Snowflake) implement the extension under this feature. Row-based backends
+# never need it.
 arrow = ["dep:arrow"]
-# `SqlTransaction` and `DatabaseConnector::begin_transaction`. Split out because
-# the trait signature names `serde_json::Value`, and `serde_json` is optional
-# here (see the comment on `estimate_value_bytes`) — leaving the module ungated
-# breaks any dependent that enables no connector backend, e.g. agentic-analytics.
-# A future backend that overrides `begin_transaction` must add `transactions` to
-# its own feature list — `postgres` is the only feature implying it today, and
-# forgetting it yields a confusing "override with no trait method" error.
+# `serde_json` for a backend that implements `SqlTransaction` (its `TxParams`
+# are JSON). The trait and `DatabaseConnector::begin_transaction` are no longer
+# gated: they live in `agentic_core::connector` (domain wave R3), which always
+# has `serde_json`. Kept as the name `postgres` implies, for a future backend
+# that overrides `begin_transaction` to add to its own feature list.
 transactions = ["dep:serde_json"]
 
 duckdb = ["dep:duckdb", "dep:slugify", "dep:oxy-duckdb-limits"]
@@ -75,8 +74,10 @@ domo = ["dep:reqwest", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 agentic-core = { workspace = true }
-# `oxy_http::builder()` — the process's reqwest defaults — and
-# `oxy_shared::redact`, which scrubs credentials from every `ConnectorError`.
+# `oxy_http::builder()` — the process's reqwest defaults. `oxy-shared`:
+# `OxyError`, `app_schema`, and `redact`, the original of the credential
+# scrubber `agentic_core::connector` copies (`redact_copy_tests` holds them
+# equal).
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 async-stream = { workspace = true }

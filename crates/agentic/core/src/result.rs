@@ -164,7 +164,7 @@ pub struct TypedRowStream {
     pub columns: Vec<ColumnSpec>,
     pub rows: BoxedRowStream,
     /// Set by the producer when it stopped reading early at the connector's
-    /// [`ResultCap`](../../connector/src/connector.rs) memory backstop, i.e. the
+    /// [`ResultCap`](crate::connector::ResultCap) memory backstop, i.e. the
     /// rows below are a *partial* result. Consumers (the Parquet writer) read
     /// this **after** fully draining `rows` and surface it as the response
     /// `truncated` flag. `None` means the backend does not signal truncation —

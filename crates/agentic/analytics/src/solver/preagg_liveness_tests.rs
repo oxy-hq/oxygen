@@ -82,17 +82,20 @@ pre_aggregations:
 struct StubConnector;
 
 #[async_trait]
-impl agentic_connector::DatabaseConnector for StubConnector {
-    fn dialect(&self) -> agentic_connector::SqlDialect {
-        agentic_connector::SqlDialect::DuckDb
+impl agentic_core::connector::DatabaseConnector for StubConnector {
+    fn dialect(&self) -> agentic_core::connector::SqlDialect {
+        agentic_core::connector::SqlDialect::DuckDb
     }
 
     async fn execute_query(
         &self,
         _sql: &str,
         _limit: u64,
-    ) -> Result<agentic_connector::ExecutionResult, agentic_connector::ConnectorError> {
-        Err(agentic_connector::ConnectorError::Other("stub".into()))
+    ) -> Result<agentic_core::connector::ExecutionResult, agentic_core::connector::ConnectorError>
+    {
+        Err(agentic_core::connector::ConnectorError::Other(
+            "stub".into(),
+        ))
     }
 }
 

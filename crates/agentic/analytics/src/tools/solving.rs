@@ -1,6 +1,6 @@
 //! Executor for **solving**-state tools (`execute_preview`).
 
-use agentic_connector::DatabaseConnector;
+use agentic_core::connector::DatabaseConnector;
 use agentic_core::tools::ToolError;
 use serde_json::{Value, json};
 

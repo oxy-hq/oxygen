@@ -75,7 +75,7 @@ const SOURCES: &[(&str, &str)] = &[
     ),
     (
         "transaction.rs",
-        include_str!("../../../../agentic/connector/src/transaction.rs"),
+        include_str!("../../../../agentic/core/src/connector/transaction.rs"),
     ),
     (
         "postgres_tx/convert.rs",

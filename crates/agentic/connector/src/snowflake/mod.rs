@@ -474,14 +474,16 @@ impl DatabaseConnector for SnowflakeConnector {
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
         self.schema.get()
     }
+}
 
-    #[cfg(feature = "arrow")]
+// ── AsArrowConnector impl (feature = "arrow") ────────────────────────────────
+
+#[cfg(feature = "arrow")]
+impl crate::connector::ArrowCapable for SnowflakeConnector {
     fn as_arrow(&self) -> Option<&dyn crate::connector::AsArrowConnector> {
         Some(self)
     }
 }
-
-// ── AsArrowConnector impl (feature = "arrow") ────────────────────────────────
 
 #[cfg(feature = "arrow")]
 #[async_trait]

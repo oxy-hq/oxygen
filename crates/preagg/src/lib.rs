@@ -39,15 +39,15 @@
 //! compiled scan source's views), which `oxy-api-semantic` implements in its
 //! `PreaggViews` adapter.
 //!
-//! `ConnectorProvider` is the connector piece of the workspace (T1,
-//! `agentic-connector`), bound on directly with no adapter: `get_connector` is
+//! `ConnectorProvider` is the connector piece of the workspace (the kernel's
+//! `agentic_core::connector` since domain R3), bound on directly with no adapter: `get_connector` is
 //! the only workspace call this crate makes. It used to name automation's
 //! `WorkspaceContext` for that one method; depth P1 dropped it, and the cycle's
 //! `PreaggEvent` moved to `agentic-runtime` (and on to `agentic-core` in domain
 //! R1), so this crate no longer depends on `agentic-automation` (a T2 -> T2
 //! line) or `agentic-runtime`.
 //!
-//! [`ConnectorProvider`]: agentic_connector::ConnectorProvider
+//! [`ConnectorProvider`]: agentic_core::connector::ConnectorProvider
 
 pub mod blob;
 pub(crate) mod built_table;

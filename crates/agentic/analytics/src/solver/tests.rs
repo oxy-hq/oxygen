@@ -6,7 +6,7 @@ use crate::{
     AnalyticsError, AnalyticsIntent, AnalyticsResult, AnalyticsSolution, LlmClient, QuerySpec,
     QuestionType, ResultShape, SemanticCatalog, SolutionPayload, SolutionSource,
 };
-use agentic_connector::{ConnectorError, ExecutionResult, SqlDialect};
+use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
 use agentic_core::state::ProblemState;
 use agentic_core::{BackTarget, DomainSolver, QueryResult};
 use async_trait::async_trait;
@@ -16,7 +16,7 @@ use async_trait::async_trait;
 struct StubConnector;
 
 #[async_trait]
-impl agentic_connector::DatabaseConnector for StubConnector {
+impl agentic_core::connector::DatabaseConnector for StubConnector {
     fn dialect(&self) -> SqlDialect {
         SqlDialect::DuckDb
     }
@@ -646,8 +646,7 @@ fn write_temp_sql(name: &str, content: &str) -> std::path::PathBuf {
 fn make_solver_with_named_connector(name: &str) -> AnalyticsSolver {
     use std::collections::HashMap;
     use std::sync::Arc;
-    let mut connectors: HashMap<String, Arc<dyn agentic_connector::DatabaseConnector>> =
-        HashMap::new();
+    let mut connectors: HashMap<String, Arc<dyn DatabaseConnector>> = HashMap::new();
     connectors.insert("default".to_string(), Arc::new(StubConnector));
     connectors.insert(name.to_string(), Arc::new(StubConnector));
     AnalyticsSolver::new_multi(
@@ -1685,8 +1684,8 @@ fn resume_from_builder_delegation_re_enters_clarifying() {
 #[cfg(feature = "duckdb-test")]
 mod duckdb_integration {
     use super::*;
-    use agentic_connector::{ConnectorError, DatabaseConnector, ExecutionResult, ResultSummary};
     use agentic_core::back_target::BackTarget;
+    use agentic_core::connector::ResultSummary;
     use agentic_core::state::ProblemState;
     use agentic_core::{RunContext, SessionMemory};
     use duckdb::Connection;
@@ -2037,7 +2036,7 @@ async fn execute_solution_vendor_api_error_maps_to_vendor_error() {
 struct OkConnector;
 
 #[async_trait]
-impl agentic_connector::DatabaseConnector for OkConnector {
+impl agentic_core::connector::DatabaseConnector for OkConnector {
     fn dialect(&self) -> SqlDialect {
         SqlDialect::DuckDb
     }
@@ -2054,7 +2053,7 @@ impl agentic_connector::DatabaseConnector for OkConnector {
                 total_row_count: 0,
                 truncated: false,
             },
-            summary: agentic_connector::ResultSummary {
+            summary: agentic_core::connector::ResultSummary {
                 row_count: 0,
                 columns: vec![],
             },
@@ -2257,14 +2256,13 @@ async fn sql_gen_mode_automation_path_is_rejected() {
 
 fn routing_connectors(
     names: &[&str],
-) -> std::collections::HashMap<String, std::sync::Arc<dyn agentic_connector::DatabaseConnector>> {
+) -> std::collections::HashMap<String, std::sync::Arc<dyn DatabaseConnector>> {
     names
         .iter()
         .map(|n| {
             (
                 n.to_string(),
-                std::sync::Arc::new(StubConnector)
-                    as std::sync::Arc<dyn agentic_connector::DatabaseConnector>,
+                std::sync::Arc::new(StubConnector) as std::sync::Arc<dyn DatabaseConnector>,
             )
         })
         .collect()

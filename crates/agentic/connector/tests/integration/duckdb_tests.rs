@@ -862,15 +862,14 @@ mod duckdb {
     #[cfg(feature = "arrow")]
     mod arrow_ext {
         use super::*;
-        use agentic_connector::AsArrowConnector;
+        use agentic_connector::{ArrowCapable, AsArrowConnector};
         use futures::StreamExt;
 
         #[tokio::test]
         async fn as_arrow_returns_some_for_duckdb() {
             let c = make_sales_connector();
-            let conn: &dyn DatabaseConnector = &c;
             assert!(
-                conn.as_arrow().is_some(),
+                c.as_arrow().is_some(),
                 "DuckDB should expose an AsArrowConnector"
             );
         }

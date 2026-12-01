@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use crate::{DatabaseConnector, StringLiteral};
+use super::{DatabaseConnector, StringLiteral};
 
 /// The workspace's databases, by name.
 #[async_trait::async_trait]

@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use agentic_connector::{ExecutionResult, SqlDialect};
+use agentic_core::connector::{ExecutionResult, SqlDialect};
 use agentic_semantic::compile::{CompiledQuery, PreaggContext, PreaggSource, try_resolve_preagg};
 use async_trait::async_trait;
 use oxy_airlayer_compat::engine::query::QueryRequest;

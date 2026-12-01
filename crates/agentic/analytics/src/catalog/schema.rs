@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use agentic_connector::SchemaInfo;
+use agentic_core::connector::SchemaInfo;
 
 use super::helpers::{cell_to_json, db_type_to_semantic, type_hint};
 use super::types::ColumnRange;
@@ -166,7 +166,7 @@ impl SchemaCatalog {
     ///   when recognised; otherwise the column-name heuristic is used.
     /// - Declared join keys in [`SchemaInfo::join_keys`] are all registered.
     ///
-    /// [`DatabaseConnector::introspect_schema`]: agentic_connector::DatabaseConnector::introspect_schema
+    /// [`DatabaseConnector::introspect_schema`]: agentic_core::connector::DatabaseConnector::introspect_schema
     /// [`get_column_range`]: SchemaCatalog::get_column_range
     pub fn from_schema_info(info: &SchemaInfo) -> Self {
         let mut catalog = Self::default();

@@ -143,6 +143,18 @@ trait Domain {
 
 No trait bounds on associated types. Plain structs.
 
+## The connector contract (`connector`)
+
+`DatabaseConnector` and every type it names, moved here from `agentic-connector`
+(domain wave R3) so domains depend on the contract, not on the drivers. This
+crate stays a leaf: no Arrow (the Arrow extension stays in `agentic-connector`)
+and no workspace crate. `connector/redact.rs` is therefore a **copy** of
+`oxy_shared::redact`: change the original, then copy it; `agentic-connector`'s
+`redact_copy_tests` fails while the two differ. Keep the trait docs' schema
+contract (`prepare_schema` reads, `introspect_schema` never answers an empty
+schema for a failed read): three source scans in `workspace-runtime` read the
+trait from `src/connector.rs` by path.
+
 ## Build and test
 
 ```bash

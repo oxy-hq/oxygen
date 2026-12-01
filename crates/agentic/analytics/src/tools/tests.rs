@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{DatabaseConnector, SchemaInfo};
+use agentic_core::connector::{DatabaseConnector, SchemaInfo};
 use agentic_core::result::CellValue;
 use agentic_core::tools::{ToolDef, ToolError};
 use serde_json::json;
@@ -153,15 +153,16 @@ struct NoopConnector;
 
 #[async_trait::async_trait]
 impl DatabaseConnector for NoopConnector {
-    fn dialect(&self) -> agentic_connector::SqlDialect {
-        agentic_connector::SqlDialect::DuckDb
+    fn dialect(&self) -> agentic_core::connector::SqlDialect {
+        agentic_core::connector::SqlDialect::DuckDb
     }
 
     async fn execute_query(
         &self,
         _sql: &str,
         _limit: u64,
-    ) -> Result<agentic_connector::ExecutionResult, agentic_connector::ConnectorError> {
+    ) -> Result<agentic_core::connector::ExecutionResult, agentic_core::connector::ConnectorError>
+    {
         panic!("NoopConnector: execute_query must not be called in this test")
     }
 }
@@ -443,21 +444,22 @@ impl IntrospectableStub {
 
 #[async_trait::async_trait]
 impl DatabaseConnector for IntrospectableStub {
-    fn dialect(&self) -> agentic_connector::SqlDialect {
-        agentic_connector::SqlDialect::DuckDb
+    fn dialect(&self) -> agentic_core::connector::SqlDialect {
+        agentic_core::connector::SqlDialect::DuckDb
     }
 
     async fn execute_query(
         &self,
         _sql: &str,
         _limit: u64,
-    ) -> Result<agentic_connector::ExecutionResult, agentic_connector::ConnectorError> {
+    ) -> Result<agentic_core::connector::ExecutionResult, agentic_core::connector::ConnectorError>
+    {
         panic!("IntrospectableStub: execute_query must not be called")
     }
 
     fn introspect_schema(
         &self,
-    ) -> Result<agentic_connector::SchemaInfo, agentic_connector::ConnectorError> {
+    ) -> Result<agentic_core::connector::SchemaInfo, agentic_core::connector::ConnectorError> {
         self.call_count
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Ok(self.schema.clone())
@@ -465,7 +467,7 @@ impl DatabaseConnector for IntrospectableStub {
 }
 
 fn sample_schema() -> SchemaInfo {
-    use agentic_connector::{SchemaColumnInfo, SchemaTableInfo};
+    use agentic_core::connector::{SchemaColumnInfo, SchemaTableInfo};
     SchemaInfo {
         tables: vec![
             SchemaTableInfo {
@@ -526,19 +528,20 @@ impl LazyStub {
 
 #[async_trait::async_trait]
 impl DatabaseConnector for LazyStub {
-    fn dialect(&self) -> agentic_connector::SqlDialect {
-        agentic_connector::SqlDialect::DuckDb
+    fn dialect(&self) -> agentic_core::connector::SqlDialect {
+        agentic_core::connector::SqlDialect::DuckDb
     }
 
     async fn execute_query(
         &self,
         _sql: &str,
         _limit: u64,
-    ) -> Result<agentic_connector::ExecutionResult, agentic_connector::ConnectorError> {
+    ) -> Result<agentic_core::connector::ExecutionResult, agentic_core::connector::ConnectorError>
+    {
         panic!("LazyStub: execute_query must not be called")
     }
 
-    async fn prepare_schema(&self) -> Result<(), agentic_connector::ConnectorError> {
+    async fn prepare_schema(&self) -> Result<(), agentic_core::connector::ConnectorError> {
         self.prepared
             .store(true, std::sync::atomic::Ordering::Relaxed);
         Ok(())
@@ -546,7 +549,7 @@ impl DatabaseConnector for LazyStub {
 
     fn introspect_schema(
         &self,
-    ) -> Result<agentic_connector::SchemaInfo, agentic_connector::ConnectorError> {
+    ) -> Result<agentic_core::connector::SchemaInfo, agentic_core::connector::ConnectorError> {
         if self.prepared.load(std::sync::atomic::Ordering::Relaxed) {
             Ok(self.schema.clone())
         } else {
@@ -783,16 +786,17 @@ struct EmptyConnector;
 
 #[async_trait::async_trait]
 impl DatabaseConnector for EmptyConnector {
-    fn dialect(&self) -> agentic_connector::SqlDialect {
-        agentic_connector::SqlDialect::DuckDb
+    fn dialect(&self) -> agentic_core::connector::SqlDialect {
+        agentic_core::connector::SqlDialect::DuckDb
     }
 
     async fn execute_query(
         &self,
         _sql: &str,
         _limit: u64,
-    ) -> Result<agentic_connector::ExecutionResult, agentic_connector::ConnectorError> {
-        Ok(agentic_connector::ExecutionResult::empty())
+    ) -> Result<agentic_core::connector::ExecutionResult, agentic_core::connector::ConnectorError>
+    {
+        Ok(agentic_core::connector::ExecutionResult::empty())
     }
 }
 

@@ -19,7 +19,7 @@ use agentic_analytics::{
     AnalyticsIntent, Catalog, CatalogError, QuestionType, SchemaCatalog, SemanticCatalog,
     airlayer_compat,
 };
-use agentic_connector::{SchemaColumnInfo, SchemaInfo, SchemaTableInfo};
+use agentic_core::connector::{SchemaColumnInfo, SchemaInfo, SchemaTableInfo};
 use agentic_core::result::CellValue;
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────

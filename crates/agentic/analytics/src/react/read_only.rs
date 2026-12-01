@@ -41,7 +41,7 @@
 
 use std::ops::ControlFlow;
 
-use agentic_connector::{SqlDialect, split_sql_statements};
+use agentic_core::connector::{SqlDialect, split_sql_statements};
 use sqlparser::ast::{Query, Select, SetExpr, Statement, Visit, Visitor};
 use sqlparser::dialect::{
     BigQueryDialect, ClickHouseDialect, Dialect, DuckDbDialect, GenericDialect, MySqlDialect,

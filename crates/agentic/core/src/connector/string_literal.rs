@@ -7,7 +7,7 @@
 //! wrong for some engine whichever one it is, so the rule lives beside the
 //! dialect and every site that writes a value into SQL text asks for it.
 
-use crate::connector::SqlDialect;
+use super::SqlDialect;
 
 /// The escapes an engine reads inside a single-quoted string literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +52,7 @@ impl SqlDialect {
     /// doubled backslash on an engine that does not read them changes the
     /// value, where a bare one on an engine that does can end the literal.
     ///
-    /// [`DatabaseConnector::string_literal`]: crate::connector::DatabaseConnector::string_literal
+    /// [`DatabaseConnector::string_literal`]: super::DatabaseConnector::string_literal
     pub fn string_literal(self) -> StringLiteral {
         match self {
             Self::DuckDb | Self::Sqlite | Self::Postgres => StringLiteral::Standard,

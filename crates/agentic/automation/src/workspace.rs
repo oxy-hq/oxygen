@@ -6,7 +6,7 @@
 //! [`WorkspaceContext`] is made of three pieces, each in the crate that owns
 //! its types (depth E7):
 //!
-//! - [`ConnectorProvider`] in `agentic-connector`: `get_connector`,
+//! - [`ConnectorProvider`] in `agentic_core::connector`: `get_connector`,
 //!   `string_literal`;
 //! - [`SemanticWorkspace`] in `agentic-semantic`: database configs, the
 //!   semantic-engine cache and the local-rollup short-circuit;
@@ -24,7 +24,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use agentic_connector::{ConnectorProvider, DatabaseConnector, StringLiteral};
+use agentic_core::connector::{ConnectorProvider, DatabaseConnector, StringLiteral};
 use agentic_runtime::workspace_host::WorkspaceHost;
 use agentic_semantic::SemanticWorkspace;
 

@@ -8,9 +8,9 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# `ConnectorProvider`: the one call the runtime makes on a workspace (`get_connector`).
-agentic-connector = { workspace = true }
-# `PreaggEvent`, the events a cycle emits (in the kernel since domain R1).
+# `ConnectorProvider` (`agentic_core::connector`), the one call the runtime
+# makes on a workspace (`get_connector`), and `PreaggEvent`, the events a
+# cycle emits (in the kernel since domain R1).
 agentic-core = { workspace = true }
 # `RefreshKeyCache`, the Layer-1 refresh-key cache a cycle threads through.
 agentic-semantic = { workspace = true }

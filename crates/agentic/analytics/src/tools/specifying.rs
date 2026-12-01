@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agentic_connector::{DatabaseConnector, StringLiteral};
+use agentic_core::connector::{DatabaseConnector, StringLiteral};
 use agentic_core::result::CellValue;
 use agentic_core::tools::ToolError;
 use serde_json::{Value, json};
@@ -602,7 +602,7 @@ mod freshness_tests {
 #[cfg(test)]
 mod sample_sql_tests {
     use super::sample_values_sql;
-    use agentic_connector::StringLiteral;
+    use agentic_core::connector::StringLiteral;
 
     fn pattern(term: &str, rule: StringLiteral) -> String {
         let sql = sample_values_sql("\"c\"", "\"t\"", Some(term), rule);

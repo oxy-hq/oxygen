@@ -8,7 +8,7 @@
 //! `COUNT(*)`, which is what lets the interpreting prompt and the UI report the
 //! true cardinality and badge the result as truncated.
 
-use agentic_connector::{ColumnStats, ExecutionResult, ResultSummary};
+use agentic_core::connector::{ColumnStats, ExecutionResult, ResultSummary};
 use agentic_core::hub_task::spawn_blocking_with_hub;
 use agentic_core::result::QueryResult;
 

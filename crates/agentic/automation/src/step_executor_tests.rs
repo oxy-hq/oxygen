@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
+use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 

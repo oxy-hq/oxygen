@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use agentic_connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
+use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
 use async_trait::async_trait;
 
 use super::*;

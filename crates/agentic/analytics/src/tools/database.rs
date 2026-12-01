@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use agentic_connector::{DatabaseConnector, SchemaInfo};
+use agentic_core::connector::{DatabaseConnector, SchemaInfo};
 use agentic_core::tools::ToolError;
 use serde_json::{Value, json};
 
