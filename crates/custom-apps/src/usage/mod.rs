@@ -7,6 +7,10 @@
 
 pub mod call_trace;
 pub mod call_trace_store;
+/// How many open tabs still run an older build than the live one (domain CA2,
+/// moved down from `oxy-api-custom-apps`: the fleet table and the per-app
+/// availability panel both read it).
+pub mod open_builds;
 pub mod telemetry;
 pub mod tracking;
 pub mod usage_airhouse;

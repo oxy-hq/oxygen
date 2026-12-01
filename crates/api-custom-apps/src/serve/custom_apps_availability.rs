@@ -58,8 +58,8 @@ pub struct AvailabilityReading {
     pub objective: f64,
     pub windows: Vec<WindowReport>,
     /// Recent sessions on the live build vs older builds — whether open tabs
-    /// have picked up the last publish. See `custom_apps_open_builds`.
-    pub open_builds: crate::custom_apps_open_builds::OpenBuilds,
+    /// have picked up the last publish. See `oxy_custom_apps::open_builds`.
+    pub open_builds: oxy_custom_apps::open_builds::OpenBuilds,
 }
 
 impl AvailabilityReading {
@@ -68,7 +68,7 @@ impl AvailabilityReading {
     /// `no_opinion`, never `healthy`.
     pub fn from_windows(
         windows: &[AppAvailabilityWindow],
-        open_builds: crate::custom_apps_open_builds::OpenBuilds,
+        open_builds: oxy_custom_apps::open_builds::OpenBuilds,
     ) -> Self {
         let cfg = SloConfig::default();
         let mut reading = Self {
@@ -152,7 +152,7 @@ mod tests {
     /// burning, and `no_opinion` carries none of them.
     #[test]
     fn the_reading_keeps_its_wire_shape() {
-        use crate::custom_apps_open_builds::OpenBuilds;
+        use oxy_custom_apps::open_builds::OpenBuilds;
         let body = |windows: &[AppAvailabilityWindow]| {
             serde_json::to_value(AvailabilityReading::from_windows(
                 windows,

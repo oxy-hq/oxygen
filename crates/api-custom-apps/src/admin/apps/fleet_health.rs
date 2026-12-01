@@ -120,7 +120,7 @@ pub struct AppHealthRow {
     /// Sessions in the last day on the live build vs older builds, from the
     /// runtime's `oxy-update` / `app-ready` rows. `not_measured` is its own
     /// status, never folded into `all_live`.
-    pub open_builds: crate::custom_apps_open_builds::OpenBuilds,
+    pub open_builds: oxy_custom_apps::open_builds::OpenBuilds,
 }
 
 #[derive(Debug, Serialize)]
@@ -211,7 +211,7 @@ async fn attach_open_builds(
     rows: &[apps::Model],
     out: &mut [AppHealthRow],
 ) {
-    use crate::custom_apps_open_builds as open_builds;
+    use oxy_custom_apps::open_builds;
     // The live build is production's `app_environments` row, read for the whole
     // page in one query. A failed read degrades to "not measured" for the page
     // rather than failing the fleet view over a secondary line.
@@ -335,7 +335,7 @@ fn build_rows(
             failed: window.map(|w| w.failed).unwrap_or(0),
             baseline: assessed.and_then(|a| a.baseline),
             window_minutes: TRAFFIC_WINDOW_MINUTES,
-            open_builds: crate::custom_apps_open_builds::OpenBuilds::not_measured(),
+            open_builds: oxy_custom_apps::open_builds::OpenBuilds::not_measured(),
         });
     }
 

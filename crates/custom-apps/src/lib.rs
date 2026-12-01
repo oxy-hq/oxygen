@@ -75,7 +75,10 @@ pub mod core;
 pub mod planes;
 pub mod usage;
 
-pub use self::bundles::{asset_manifest, build_store, bundle_cache, precompress, updates};
+pub use self::bundles::{
+    asset_manifest, build_provenance, build_store, bundle_cache, bundle_validation,
+    function_schema, precompress, updates,
+};
 pub use self::core::{
     agent, agent_built, app_check, auth, authenticate, automation_run, build_state, cache, calls,
     catalog, custom_domains, env_resolve, environments, events, function_trigger, gate,
@@ -87,8 +90,8 @@ pub use self::planes::storage;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{
-    call_trace, call_trace_store, telemetry, tracking, usage_airhouse, usage_backfill, usage_probe,
-    usage_queue, usage_reads, usage_rows, usage_writes,
+    call_trace, call_trace_store, open_builds, telemetry, tracking, usage_airhouse, usage_backfill,
+    usage_probe, usage_queue, usage_reads, usage_rows, usage_writes,
 };
 
 /// The auth port every `oxy-auth` entry point in this crate is handed: this

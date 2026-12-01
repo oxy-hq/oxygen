@@ -12,7 +12,7 @@ use super::calendar::{Calendar, LIVE};
 use super::history::{Seeded, invocations};
 use super::vitals::{MIN_SESSIONS, SCREENS, VITALS_KEYS, page_loads, sessions_in};
 use crate::custom_apps_build_store::is_valid_build_id;
-use crate::custom_apps_validate::validate_bundle;
+use oxy_custom_apps::bundle_validation::validate_bundle;
 
 const RUNTIME_JS: &str = include_str!("../../serve/client/runtime.js");
 

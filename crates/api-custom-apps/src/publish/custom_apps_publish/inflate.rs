@@ -42,8 +42,12 @@ pub(super) async fn inflate(
     let files = unpack_off_runtime(std::mem::take(&mut input.tarball)).await?;
     // Fast deploy validation (gate 1): the known blank-screen causes as an
     // actionable 422 BEFORE storing the build.
-    crate::custom_apps_validate::validate_bundle(&files, &admitted.org.slug, &input.app_slug)
-        .map_err(PublishError::Invalid)?;
+    oxy_custom_apps::bundle_validation::validate_bundle(
+        &files,
+        &admitted.org.slug,
+        &input.app_slug,
+    )
+    .map_err(PublishError::Invalid)?;
     let index_bytes = files
         .iter()
         .find(|(p, _)| p == "index.html")
@@ -74,7 +78,7 @@ pub(super) async fn inflate(
     .await?;
     // Advisory, never a gate: an oversized card image only slows the home page.
     let art_warning =
-        crate::custom_apps_validate::oversized_art_warning(&files, manifest_json.as_ref());
+        oxy_custom_apps::bundle_validation::oversized_art_warning(&files, manifest_json.as_ref());
     let declared = read_declared(manifest_json.as_ref(), &files, &input.app_slug)?;
     // Where staging's warehouse writes land: an author error refuses the
     // publish, nothing staging does fails a promoting one.

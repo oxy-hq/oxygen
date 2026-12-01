@@ -8,7 +8,6 @@
 pub mod custom_apps_env_branch;
 pub mod custom_apps_env_schedules;
 pub mod custom_apps_nonproduction;
-pub mod custom_apps_planes;
 pub mod custom_apps_sandboxes;
 pub mod custom_apps_staging_held;
 pub mod staging_held;

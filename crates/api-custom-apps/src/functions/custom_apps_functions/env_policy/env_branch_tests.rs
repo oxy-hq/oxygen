@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use super::tests::{OLTP_PLANE_OPS, sandbox};
 use super::*;
-use crate::custom_apps_planes::Plane;
+use oxy_custom_apps::planes::Plane;
 
 fn own_branch() -> OltpHome {
     OltpHome::EnvironmentBranch(EnvBranchHome {

@@ -150,7 +150,7 @@ pub(super) async fn emails_by_user_id(
 /// the bundle in front of users. Apps with no build at all are absent from the
 /// set: nothing is deployed, so there is nothing orphaned yet.
 ///
-/// Traceability itself is [`custom_app_provenance::classify`] — the rule
+/// Traceability itself is [`oxy_custom_apps::build_provenance::classify`] — the rule
 /// `oxyc publish` mirrors (`provenanceGaps`), so the warning an engineer sees
 /// at publish time and the flag an operator sees in the list agree about what
 /// counts.
@@ -190,7 +190,7 @@ pub(super) async fn unsourced_active_build_apps(
     Ok(builds
         .into_iter()
         .filter(|(_, repo, commit)| {
-            !crate::custom_app_provenance::classify(repo.as_deref(), commit.as_deref())
+            !oxy_custom_apps::build_provenance::classify(repo.as_deref(), commit.as_deref())
                 .is_traceable()
         })
         .filter_map(|(id, _, _)| build_to_app.get(&id).copied())

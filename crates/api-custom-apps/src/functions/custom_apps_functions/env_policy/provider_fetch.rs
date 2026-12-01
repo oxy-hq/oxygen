@@ -2,7 +2,7 @@
 //! per-call checks behind `Isolate(Target::ProviderSandbox)`.
 //!
 //! An environment whose `planes.fetch` is `allow` lists provider sandbox hosts
-//! (`custom_apps_planes::PROVIDER_SANDBOXES`). The list says which hosts a
+//! (`oxy_custom_apps::planes::PROVIDER_SANDBOXES`). The list says which hosts a
 //! call *may* reach, not that every call to one does: a provider can serve
 //! test and live traffic from one host, and a function can put a production
 //! secret in a request it sends to a sandbox. So [`provider_refusal`] decides
@@ -38,7 +38,7 @@
 use std::collections::BTreeSet;
 
 use super::MintedUpload;
-use crate::custom_apps_planes::{SandboxAdmits, provider_sandbox};
+use oxy_custom_apps::planes::{SandboxAdmits, provider_sandbox};
 
 /// The call is not `https` on the default port, or names userinfo.
 pub const NOTE_NOT_PLAIN_HTTPS: &str =

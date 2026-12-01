@@ -7,8 +7,8 @@ use uuid::Uuid;
 
 use super::tests::is_write;
 use super::*;
-use crate::custom_apps_planes::{Plane, PlaneSpec, ResolvedPlanes};
 use crate::custom_apps_secrets::scope::EnvLookup;
+use oxy_custom_apps::planes::{Plane, PlaneSpec, ResolvedPlanes};
 
 const APP: Uuid = Uuid::from_u128(7);
 

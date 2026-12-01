@@ -30,7 +30,7 @@
 
 use serde_json::Value;
 
-use crate::custom_apps_validate::BundleValidation;
+use crate::bundle_validation::BundleValidation;
 
 /// Largest schema one function may declare in one direction, serialized. The
 /// schema is copied into every `app_functions` row of every build and sent to
@@ -334,5 +334,5 @@ fn type_keyword(value: &Value, here: &str) -> Result<(), SchemaProblem> {
 }
 
 #[cfg(test)]
-#[path = "custom_apps_function_schema_tests.rs"]
+#[path = "function_schema_tests.rs"]
 mod tests;

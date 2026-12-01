@@ -22,7 +22,7 @@ use super::super::data_audit::{SENT_NOTE, SentCall};
 use super::super::env_policy::{Decision, HostOp, Target};
 pub(super) use super::fallback_secrets::FallbackSecrets;
 use super::*;
-use crate::custom_apps_planes::{SandboxAdmits, provider_sandbox};
+use oxy_custom_apps::planes::{SandboxAdmits, provider_sandbox};
 use reqwest::Url;
 
 /// What the host does with a `ctx.fetch`.

@@ -3,7 +3,7 @@
  * table, and a check of Run now's input before it is sent.
  *
  * The schemas are a SUBSET of JSON Schema 2020-12, refused at publish otherwise
- * (`crates/api-custom-apps/src/functions/custom_apps_function_schema.rs`, mirrored for
+ * (`crates/custom-apps/src/bundles/function_schema.rs`, mirrored for
  * `oxyc` by `sdk/typescript/src/custom-app/function-schema.ts`): no `$ref`, so a
  * schema is a finite tree this walks directly. The keywords read here are that
  * subset's; `format` is an annotation, as 2020-12 makes it, and is shown but not

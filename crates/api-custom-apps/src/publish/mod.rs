@@ -7,7 +7,6 @@
 
 pub mod custom_app_template;
 pub mod custom_apps_build_history;
-pub mod custom_apps_open_builds;
 /// `oxyc promote` / `oxyc rollback`, and the one function that moves
 /// production's pointer for every writer.
 pub mod custom_apps_promote;

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::custom_apps_planes::PROVIDER_SANDBOXES;
+use oxy_custom_apps::planes::PROVIDER_SANDBOXES;
 
 const SQUARE: &str = "https://connect.squareupsandbox.com/v2/payments";
 const REALM: &str = "4620816365000000";

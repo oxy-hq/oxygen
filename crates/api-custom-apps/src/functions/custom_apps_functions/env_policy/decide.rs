@@ -5,8 +5,8 @@
 use super::airhouse_overlay;
 use super::op_kinds::Staged;
 use super::{BRANCH_AIRWAY_FIX, Decision, HostOp, MISROUTED_FIX, OltpHome, PlaneHomes};
-use crate::custom_apps_planes::{AirhouseMode, Plane};
 use oxy_app_core::custom_app_environment::AppEnvironmentKind;
+use oxy_custom_apps::planes::{AirhouseMode, Plane};
 
 /// A production-admitted run reading a branch (previews S9, I9) is a preview:
 /// it decides as staging does — its writes held, not live — and

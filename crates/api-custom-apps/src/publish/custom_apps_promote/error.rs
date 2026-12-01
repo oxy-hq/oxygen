@@ -163,7 +163,7 @@ impl PromoteError {
             Self::TargetMoved { .. } => "target_moved",
             Self::Blocked(blockers) => blockers.first().map_or("blocked", |b| b.code),
             Self::EventListenersBroken(_) => EVENT_LISTENERS_BROKEN,
-            Self::AgentBuilt(_) => crate::custom_apps_agent_built::PROMOTE_REFUSED,
+            Self::AgentBuilt(_) => oxy_custom_apps::agent_built::PROMOTE_REFUSED,
             Self::OverrideReasonRequired => "override_reason_required",
             Self::OverrideNotAllowed => "override_not_allowed",
             Self::Migration(_) => MIGRATION_FAILED,

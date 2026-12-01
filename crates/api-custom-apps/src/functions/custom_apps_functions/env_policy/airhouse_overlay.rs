@@ -13,7 +13,7 @@
 //!   [`snapshot_window`] old.
 //!
 //! Both overlay modes are for sandboxes only (`PlaneSpec::validate` refuses
-//! them on staging, `custom_apps_planes::airhouse`).
+//! them on staging, `oxy_custom_apps::planes::airhouse`).
 //!
 //! The overlay always sits on production, never on a parent environment's
 //! overlay (§2): its shadow rows are keyed by this environment alone.
@@ -22,9 +22,9 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
 use super::{Decision, Target};
-use crate::custom_apps_planes::AirhouseMode;
+use oxy_custom_apps::planes::AirhouseMode;
 
-pub use crate::custom_apps_planes::airhouse::{pin_refusal, snapshot_window};
+pub use oxy_custom_apps::planes::airhouse::{pin_refusal, snapshot_window};
 
 /// What `ctx.airhouse.query` does under `mode`. `write-only` reads
 /// production as it always has; the overlay modes read through the sibling.

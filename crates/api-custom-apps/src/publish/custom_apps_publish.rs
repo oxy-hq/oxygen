@@ -345,7 +345,7 @@ pub enum PublishError {
     /// A fast bundle-validation check failed (design doc §8, gate 1). Carries an
     /// actionable check/message/remediation; surfaced as 422.
     #[error("{0}")]
-    Invalid(crate::custom_apps_validate::BundleValidation),
+    Invalid(oxy_custom_apps::bundle_validation::BundleValidation),
     /// A declared schema migration could not be shipped. Status is delegated to
     /// the error itself (`is_author_fault` / `is_retryable`): an edited
     /// migration is a 422 the publisher must fix, a contended apply is a 409
@@ -1349,7 +1349,7 @@ fn check_declared_functions(
 ) -> Result<(), PublishError> {
     validate_function_names(specs)?;
     refuse_reserved_notify_kinds(specs)?;
-    crate::custom_apps_function_schema::check_functions(specs).map_err(PublishError::Invalid)?;
+    oxy_custom_apps::function_schema::check_functions(specs).map_err(PublishError::Invalid)?;
     let missing = missing_function_artifacts(files, specs);
     if !missing.is_empty() {
         return Err(PublishError::MissingFunctionArtifacts { missing });
@@ -1364,7 +1364,7 @@ fn refuse_reserved_notify_kinds(specs: &[(String, serde_json::Value)]) -> Result
     for (name, spec) in specs {
         if let Some(kind) = reserved_kinds_declared(spec).first() {
             return Err(PublishError::Invalid(
-                crate::custom_apps_validate::BundleValidation::new(
+                oxy_custom_apps::bundle_validation::BundleValidation::new(
                     "notify_kind_reserved",
                     format!(
                         "Function {name:?} declares the notify kind {kind:?}. Kinds starting \
@@ -1387,7 +1387,7 @@ fn check_notification_catalogue(
     manifest: Option<&serde_json::Value>,
 ) -> Result<Vec<String>, PublishError> {
     oxy_app_core::notifications::catalog::validate::check(manifest).map_err(|p| {
-        PublishError::Invalid(crate::custom_apps_validate::BundleValidation::new(
+        PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
             p.check,
             p.message,
             p.remediation,
@@ -1399,7 +1399,7 @@ fn check_notification_catalogue(
 /// the first problem refuses the publish as a 422 naming it.
 fn check_widgets(manifest: Option<&serde_json::Value>) -> Result<(), PublishError> {
     oxy_app_core::widgets::validate::check(manifest).map_err(|p| {
-        PublishError::Invalid(crate::custom_apps_validate::BundleValidation::new(
+        PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
             p.check,
             p.message,
             p.remediation,
@@ -1414,7 +1414,7 @@ fn check_events(manifest: Option<&serde_json::Value>) -> Result<(), PublishError
     crate::app_events::declared_events(manifest)
         .map(|_| ())
         .map_err(|message| {
-            PublishError::Invalid(crate::custom_apps_validate::BundleValidation::new(
+            PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
                 "events",
                 message,
                 "fix the event's schema in oxy-app.json: a JSON Schema (draft 2020-12) whose root type is \"object\"",
@@ -1430,7 +1430,7 @@ fn check_table_watches(manifest: Option<&serde_json::Value>) -> Result<(), Publi
     crate::app_events::table_watch::declare::declared_watches(manifest)
         .map(|_| ())
         .map_err(|message| {
-            PublishError::Invalid(crate::custom_apps_validate::BundleValidation::new(
+            PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
                 "events",
                 message,
                 "write `on: { \"table\": \"<database>:<schema>.<table>\" }` naming a table, not an environment's copy of one",
@@ -1555,7 +1555,7 @@ async fn gate_promotion(db: &DatabaseConnection, build_pk: Uuid) -> Result<(), P
         BuildState::of(&build).validation.check()
     {
         return Err(PublishError::Invalid(
-            crate::custom_apps_validate::BundleValidation::new(
+            oxy_custom_apps::bundle_validation::BundleValidation::new(
                 "validation_not_passed",
                 format!(
                     "build validation status is '{status}', not 'passed' — it cannot be promoted to live"

@@ -25,7 +25,7 @@ use serde::Serialize;
 use super::SandboxError;
 use crate::custom_apps_env_branch::diff::{CatalogColumn, OltpDiff, diff, read_catalog};
 use crate::custom_apps_env_branch::home::branch_for;
-use crate::custom_apps_planes::PlaneSpec;
+use oxy_custom_apps::planes::PlaneSpec;
 
 /// The response: the environment, and its differences by plane key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

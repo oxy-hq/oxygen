@@ -22,7 +22,7 @@ pub(super) fn check(
     functions: &[(String, serde_json::Value)],
 ) -> Result<(), PublishError> {
     let invalid = |message: String, fix: &str| {
-        PublishError::Invalid(crate::custom_apps_validate::BundleValidation::new(
+        PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
             "calls", message, fix,
         ))
     };

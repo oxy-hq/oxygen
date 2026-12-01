@@ -946,7 +946,7 @@ mod tests {
         let old = amplified(400, 200);
         let size = serde_json::to_vec(&old).unwrap().len();
         assert!(
-            size <= crate::custom_apps_function_schema::MAX_SCHEMA_BYTES,
+            size <= oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES,
             "{size}"
         );
         let new = old.clone();
@@ -964,7 +964,7 @@ mod tests {
         let old = json!({"type":"object","properties":properties});
         assert!(
             serde_json::to_vec(&old).unwrap().len()
-                <= crate::custom_apps_function_schema::MAX_SCHEMA_BYTES
+                <= oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES
         );
         let mut new = old.clone();
         new["properties"].as_object_mut().unwrap().remove("f599");
@@ -1078,7 +1078,7 @@ mod tests {
         let old = inheriting(None);
         let size = serde_json::to_vec(&old).unwrap().len();
         assert!(
-            size > 12 * 1024 && size <= crate::custom_apps_function_schema::MAX_SCHEMA_BYTES,
+            size > 12 * 1024 && size <= oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES,
             "{size}"
         );
         let same = old.clone();

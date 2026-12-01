@@ -6,8 +6,5 @@
 //! crate root, so `oxy_api_custom_apps::<module>` paths still resolve.
 
 pub mod app_function_executor;
-/// A function's `inputSchema` / `outputSchema`: the subset, the cap, the gate.
-pub mod custom_apps_function_schema;
 pub mod custom_apps_functions;
-pub mod custom_apps_validate;
 pub mod function_runtime;

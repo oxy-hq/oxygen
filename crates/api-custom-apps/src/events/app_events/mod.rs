@@ -25,7 +25,7 @@ use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::custom_apps_function_schema::MAX_SCHEMA_BYTES;
+use oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES;
 
 /// Whether `app_events` is on for `org_id`. Off, app events are inert: a
 /// publish is refused, the gate refuses and warns nothing, and the relay, its
@@ -112,7 +112,7 @@ mod tests {
     /// comparison and validation then reads a bounded document.
     #[test]
     fn an_event_schema_over_the_size_cap_is_refused_at_admission() {
-        use crate::custom_apps_function_schema::MAX_SCHEMA_BYTES;
+        use oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES;
         let schema = |description_len: usize| serde_json::json!({"type":"object","description":"x".repeat(description_len)});
         let base = serde_json::to_vec(&schema(0)).unwrap().len();
         let manifest =

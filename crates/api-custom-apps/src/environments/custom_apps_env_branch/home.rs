@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn only_a_sandbox_on_branch_or_empty_asks_for_its_own_branch() {
         use crate::custom_apps_functions::env_policy::EnvPolicy;
-        use crate::custom_apps_planes::PlaneSpec;
+        use oxy_custom_apps::planes::PlaneSpec;
         let policy = |environment: AppEnvironment, oltp: &str| {
             let planes = PlaneSpec::parse(&serde_json::json!({ "oltp": oltp }))
                 .expect("a mode")

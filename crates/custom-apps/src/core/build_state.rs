@@ -2,7 +2,7 @@
 //! typed value instead of string compares scattered over every gate.
 //!
 //! Three columns decide it. `validation_status` is the validator's verdict
-//! (`custom_apps_validate`: gate 1 stamps `passed` at publish; a deploy-time
+//! (`crate::bundle_validation`: gate 1 stamps `passed` at publish; a deploy-time
 //! probe may one day downgrade it). `published_token_id` is the mark of a
 //! build a **sandbox agent token** published (`custom_apps_agent_built`):
 //! nobody approved it, so no promote, rollback or production fallback may

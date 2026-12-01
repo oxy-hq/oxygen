@@ -50,7 +50,7 @@ use super::reset_arms;
 use super::reset_oltp::reset_oltp;
 use super::{SandboxError, branch};
 use crate::custom_apps_env_resolve::sandbox_row;
-use crate::custom_apps_planes::Plane;
+use oxy_custom_apps::planes::Plane;
 
 /// The planes with a reset in this release.
 pub(crate) const RESETTABLE: [Plane; 5] = [

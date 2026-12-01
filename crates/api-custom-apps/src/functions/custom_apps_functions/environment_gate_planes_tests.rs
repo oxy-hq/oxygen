@@ -68,7 +68,7 @@ fn a_rows_choice_is_read_over_the_defaults() {
         .expect("a sandbox has planes");
     assert_eq!(
         planes.workspace_actions,
-        crate::custom_apps_planes::WorkspaceActionsMode::Held,
+        oxy_custom_apps::planes::WorkspaceActionsMode::Held,
         "a sandbox's default is `refused`"
     );
 }

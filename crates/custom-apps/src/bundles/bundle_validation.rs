@@ -34,11 +34,7 @@ pub struct BundleValidation {
 }
 
 impl BundleValidation {
-    pub(crate) fn new(
-        check: &str,
-        message: impl Into<String>,
-        remediation: impl Into<String>,
-    ) -> Self {
+    pub fn new(check: &str, message: impl Into<String>, remediation: impl Into<String>) -> Self {
         Self {
             check: check.to_string(),
             message: message.into(),
@@ -101,7 +97,7 @@ pub fn validate_bundle(
     //    cause: serve-time rewriting patches index.html but can't reach into the
     //    JS chunks, so a mismatch 404s every data fetch. Note the expected prefix
     //    uses the frozen wire path `/customer-apps/`.
-    if let Some(baked) = crate::custom_apps_asset_manifest::first_custom_apps_prefix(html) {
+    if let Some(baked) = crate::asset_manifest::first_custom_apps_prefix(html) {
         let expected = format!("/customer-apps/{org_slug}/{app_slug}/");
         if baked != expected {
             return Err(BundleValidation::new(

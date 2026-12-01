@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 
 use super::*;
-use crate::custom_apps_planes::{Plane, PlaneSpec, ResolvedPlanes};
+use oxy_custom_apps::planes::{Plane, PlaneSpec, ResolvedPlanes};
 
 /// A row that decides by home names the plane its op really lives on, and
 /// only a plane that has a home, or the Airhouse plane whose mode decides
@@ -127,7 +127,7 @@ fn every_plane_key_is_unique() {
 /// applied, not with the defaults.
 #[test]
 fn new_modes_decide_as_defaults() {
-    use crate::custom_apps_planes::{PlaneSpec, SemanticMode, WorkspaceActionsMode};
+    use oxy_custom_apps::planes::{PlaneSpec, SemanticMode, WorkspaceActionsMode};
 
     let on = |plane: Plane| -> Vec<HostOp> {
         HostOp::ALL
@@ -215,7 +215,7 @@ fn new_modes_decide_as_defaults() {
 /// the row; production has none, and cannot be given any.
 #[test]
 fn a_policy_carries_the_default_planes_of_its_kind() {
-    use crate::custom_apps_planes::PlaneSpec;
+    use oxy_custom_apps::planes::PlaneSpec;
     assert_eq!(EnvPolicy::production().planes(), None);
     for environment in [
         AppEnvironment::Staging,
@@ -230,7 +230,7 @@ fn a_policy_carries_the_default_planes_of_its_kind() {
 
 #[test]
 fn with_planes_replaces_outside_production_and_is_ignored_in_it() {
-    use crate::custom_apps_planes::{PlaneSpec, WorkspaceActionsMode};
+    use oxy_custom_apps::planes::{PlaneSpec, WorkspaceActionsMode};
     let chosen = PlaneSpec::parse(&serde_json::json!({"workspace-actions": "refused"}))
         .expect("a valid spec");
 
@@ -405,7 +405,7 @@ fn decide_on_fetch_in_production_is_allow() {
 /// default) still cannot start a pipeline.
 #[test]
 fn airway_run_is_refused_under_every_workspace_actions_mode() {
-    use crate::custom_apps_planes::{PlaneSpec, WorkspaceActionsMode};
+    use oxy_custom_apps::planes::{PlaneSpec, WorkspaceActionsMode};
 
     for environment in [
         AppEnvironment::Staging,

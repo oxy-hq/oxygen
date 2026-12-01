@@ -45,8 +45,8 @@ use sea_orm::{DbErr, EntityTrait};
 use super::env_policy::{EnvPolicy, OltpHome, SandboxUnready};
 use crate::custom_apps_env_branch::home::{home_for, own_branch_mode};
 use crate::custom_apps_env_resolve::{ResolvedEnvironment, may_open_non_production};
-use crate::custom_apps_planes::{ResolvedPlanes, planes_from_row};
 use crate::custom_apps_staging_pin::PinNotReady;
+use oxy_custom_apps::planes::{ResolvedPlanes, planes_from_row};
 
 /// How a run reached the gate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,7 +265,7 @@ pub(crate) async fn with_planes(
 }
 
 /// The planes `environment` runs with, from its `row`
-/// (`crate::custom_apps_planes::planes_from_row`, the one rule `oxy-app`'s
+/// (`oxy_custom_apps::planes::planes_from_row`, the one rule `oxy-app`'s
 /// readers share): the row's choices over the defaults for its kind, none for
 /// production. A row whose `planes` do not parse is refused with the parse
 /// error as its detail.

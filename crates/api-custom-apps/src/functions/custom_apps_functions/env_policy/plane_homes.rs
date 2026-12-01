@@ -18,11 +18,11 @@
 use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 
 use super::{Decision, EnvPolicy, HostOp, MISROUTED_FIX, Target};
-use crate::custom_apps_planes::{
+use crate::custom_apps_secrets::scope::EnvLookup;
+use oxy_custom_apps::planes::{
     FetchMode, MessagesMode, Plane, PlaneSpec, ResolvedPlanes, SecretsMode, StorageMode,
     WorkspaceActionsMode,
 };
-use crate::custom_apps_secrets::scope::EnvLookup;
 
 /// Where `ctx.storage` works. Writes always land in the environment's own
 /// silo; the home says what a read that misses it may see.

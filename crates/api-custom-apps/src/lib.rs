@@ -81,27 +81,23 @@ pub use agent::{
 pub use build_checks::custom_apps_build_checks;
 pub use environments::{
     custom_apps_env_branch, custom_apps_env_schedules, custom_apps_nonproduction,
-    custom_apps_planes, custom_apps_sandboxes, custom_apps_staging_held, staging_held,
+    custom_apps_sandboxes, custom_apps_staging_held, staging_held,
 };
 pub use events::{app_events, custom_apps_outbox, webhooks};
-pub use functions::{
-    app_function_executor, custom_apps_function_schema, custom_apps_functions,
-    custom_apps_validate, function_runtime,
-};
+pub use functions::{app_function_executor, custom_apps_functions, function_runtime};
 pub use oltp::{custom_apps_migrations, oltp_changes};
 pub(crate) use publish::custom_apps_publish_audit;
 pub use publish::{
-    custom_app_template, custom_apps_build_history, custom_apps_open_builds, custom_apps_promote,
-    custom_apps_publish, custom_apps_publish_attempts, custom_apps_publish_form,
-    custom_apps_publish_oidc, custom_apps_publish_refusal, custom_apps_scaffold,
-    custom_apps_secrets,
+    custom_app_template, custom_apps_build_history, custom_apps_promote, custom_apps_publish,
+    custom_apps_publish_attempts, custom_apps_publish_form, custom_apps_publish_oidc,
+    custom_apps_publish_refusal, custom_apps_scaffold, custom_apps_secrets,
 };
 pub(crate) use serve::invocation_placement;
 pub use serve::{
-    app_lifecycle, appearance, beacon, client, custom_app_provenance, custom_apps_activity,
-    custom_apps_availability, custom_apps_debug, custom_apps_gates, custom_apps_shell_context,
-    custom_apps_tail, custom_domains, health, home_widgets, html_cache, logs, me_apps,
-    org_directory, sourcemap, workspace_custom_apps, write_record_audit,
+    app_lifecycle, appearance, beacon, client, custom_apps_activity, custom_apps_availability,
+    custom_apps_debug, custom_apps_gates, custom_apps_shell_context, custom_apps_tail,
+    custom_domains, health, home_widgets, html_cache, logs, me_apps, org_directory, sourcemap,
+    workspace_custom_apps, write_record_audit,
 };
 
 // ── the names the moved modules reach their neighbours by ─────────────────────

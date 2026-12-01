@@ -45,7 +45,7 @@ use uuid::Uuid;
 use super::verdict::{AppRef, BUDGET, ListVerdict, Measured, measure};
 use crate::custom_apps_availability::AvailabilityReading;
 use crate::custom_apps_cache::{CACHE_MAX_ENTRIES, TtlLru};
-use crate::custom_apps_open_builds::{self as open_builds, OpenBuilds};
+use oxy_custom_apps::open_builds::{self, OpenBuilds};
 
 /// Same freshness as the verdict cache beside it: the two describe the same
 /// recent traffic, and a reading older than its verdict would contradict it.

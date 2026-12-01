@@ -3391,25 +3391,25 @@ metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_function_schema.rs"
+path = "crates/custom-apps/src/bundles/function_schema.rs"
 qualified = "check_functions"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_function_schema.rs"
+path = "crates/custom-apps/src/bundles/function_schema.rs"
 qualified = "keyword"
 metric = "abc"
 value = 79.7057087039567
 
 [[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_function_schema.rs"
+path = "crates/custom-apps/src/bundles/function_schema.rs"
 qualified = "keyword"
 metric = "cognitive"
 value = 40.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/functions/custom_apps_function_schema.rs"
+path = "crates/custom-apps/src/bundles/function_schema.rs"
 qualified = "keyword"
 metric = "cyclomatic"
 value = 40.0

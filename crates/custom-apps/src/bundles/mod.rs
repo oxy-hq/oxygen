@@ -5,9 +5,19 @@
 //!
 //! Grouped here as a pure move (CA0): `lib.rs` re-exports every module at the
 //! crate root, so `oxy_custom_apps::<module>` paths are unchanged.
+//!
+//! What a publish checks a bundle against also lives here (domain CA2, moved
+//! down from `oxy-api-custom-apps` so that publish, the console and the event
+//! schema checks share it without naming each other): gate 1's byte-level
+//! checks (`bundle_validation`), the function-schema subset
+//! (`function_schema`), and the rule for whether a build records where its
+//! code came from (`build_provenance`).
 
 pub mod asset_manifest;
+pub mod build_provenance;
 pub mod build_store;
 pub mod bundle_cache;
+pub mod bundle_validation;
+pub mod function_schema;
 pub mod precompress;
 pub mod updates;
