@@ -79,7 +79,7 @@ where
 ///
 /// ```ignore
 /// // crates/server/src/router/workspace.rs
-/// .merge(oxy_api_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts, airhouse))
+/// .merge(oxy_api_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts, secrets, airhouse))
 /// ```
 ///
 /// Each route here trusts `workspace_id` from the URL — the upstream
@@ -88,12 +88,15 @@ where
 /// belongs to that workspace (defense in depth against URL-guessing).
 ///
 /// `alerts` is the `AlertSender` adapter `POST /fleet/test-alert`
-/// sends through (see `service::alerts`); `airhouse` is the
+/// sends through (see `service::alerts`); `secrets` is the
+/// `ports::org_secrets` adapter the UniFi API key and the Slack bot token
+/// are kept and read through (`crate::org_secrets::shared`); `airhouse` is the
 /// `ports::airhouse` adapter every Airhouse read and write goes through
 /// (`crate::airhouse::shared`).
 pub fn workspace_routes<S>(
     db: DatabaseConnection,
     alerts: std::sync::Arc<dyn oxy_cameras::service::alerts::AlertSender>,
+    secrets: oxy_cameras::ports::org_secrets::SharedOrgSecretStore,
     airhouse: SharedCameraAirhouse,
 ) -> Router<S>
 where
@@ -102,6 +105,7 @@ where
     operator::routes::<S>()
         .layer(Extension(db))
         .layer(Extension(alerts))
+        .layer(Extension(secrets))
         .layer(Extension(airhouse))
 }
 

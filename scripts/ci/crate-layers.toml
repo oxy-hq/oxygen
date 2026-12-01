@@ -197,7 +197,6 @@ allowed = [
   "oxy-app-core -> oxy-oltp",                   # S2
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2
-  "oxy-cameras -> oxy-platform",                # D
   "oxy-compile-runtime -> agentic-runtime",     # S6
   "oxy-compile-runtime -> oxy-compile",         # S6
   "oxy-compile-runtime -> oxy-config",          # S6

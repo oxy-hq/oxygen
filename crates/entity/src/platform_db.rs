@@ -4,7 +4,7 @@
 //! Oxy's own Postgres, the master-key text the session signing root mixes in,
 //! and sealing a small value under the master key (`seal` / `open`, the
 //! AES-256-GCM envelope Airhouse's service-account bearers and OLTP's
-//! credentials are stored in). Calling `oxy_platform::db::establish_connection`,
+//! credentials are stored in, and the camera domain's device secrets). Calling `oxy_platform::db::establish_connection`,
 //! `oxy_platform::secrets::master_key_text_for_signing` or
 //! `oxy_platform::secrets::envelope` directly puts each of them above
 //! `oxy-platform`. Taking this port instead lets them sit beside it
@@ -17,7 +17,7 @@
 //! app error, and a connect error must reach the caller unchanged, so a port
 //! user names it, as in `dyn PlatformDb<Error = OxyError>`.
 //! Its one install, [`install_platform_db`], read back through the late-bound
-//! [`InstalledPlatformDb`], is shared by Airhouse and OLTP.
+//! [`InstalledPlatformDb`], is shared by Airhouse, OLTP and the camera domain.
 
 use std::any::Any;
 use std::future::Future;
@@ -60,7 +60,8 @@ pub trait PlatformDb: Send + Sync {
 /// installed, so it never reads as "not configured".
 pub const NOT_INSTALLED: &str = "no platform database port is installed. oxy-server \
      installs oxy_platform::ProcessPlatformDb at boot (ProcessPlatformDb::install); a \
-     test binary that reaches Airhouse or OLTP through the installed port must install it too";
+     test binary that reaches Airhouse, OLTP or the camera domain's sealed device secrets \
+     through the installed port must install it too";
 
 // A static cannot be generic, so the install is type-erased: it holds the
 // `Arc<dyn PlatformDb<Error = E>>` it was given, and `InstalledPlatformDb<E>`

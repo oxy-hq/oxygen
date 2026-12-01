@@ -1,6 +1,7 @@
 //! Workspace-scoped UniFi API-key storage.
 //!
-//! Provides a small wrapper over `OrgSecretsService` so the UniFi
+//! Provides a small wrapper over the org's secret store (the
+//! [`OrgSecretStore`] port) so the UniFi
 //! preview / import / resync endpoints can read the operator's API
 //! key from server-side storage instead of asking for it in every
 //! request body. The plaintext itself never sits in this crate's
@@ -24,9 +25,9 @@
 //! message in the UI.
 
 use crate::entities::unifi_credentials;
+use crate::ports::org_secrets::OrgSecretStore;
 use crate::service::{ServiceError, ServiceResult};
 use entity::workspaces;
-use oxy_platform::secrets::OrgSecretsService;
 use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use serde::Serialize;
 use uuid::Uuid;
@@ -45,10 +46,11 @@ pub struct UnifiCredentialStatus {
 }
 
 /// Upsert the UniFi API key for a workspace. The plaintext is
-/// encrypted via `OrgSecretsService::upsert` and persisted to
+/// encrypted via [`OrgSecretStore::upsert`] and persisted to
 /// `org_secrets`; this row only stores the lookup.
 pub async fn set_api_key(
     db: &DatabaseConnection,
+    secrets: &dyn OrgSecretStore,
     workspace_id: Uuid,
     api_key: &str,
     actor_user_id: Option<Uuid>,
@@ -64,13 +66,14 @@ pub async fn set_api_key(
     // Upsert into org_secrets. The secret name embeds workspace_id
     // so multiple workspaces in the same org get independent keys
     // even though they share one OrgSecrets pool.
-    let secret_id = OrgSecretsService::upsert(
-        org_id,
-        &format!("{SECRET_NAME_PREFIX}:{workspace_id}"),
-        trimmed,
-    )
-    .await
-    .map_err(|e| ServiceError::Internal(format!("encrypt + store UniFi key: {e}")))?;
+    let secret_id = secrets
+        .upsert(
+            org_id,
+            &format!("{SECRET_NAME_PREFIX}:{workspace_id}"),
+            trimmed,
+        )
+        .await
+        .map_err(|e| ServiceError::Internal(format!("encrypt + store UniFi key: {e}")))?;
 
     let now = chrono::Utc::now().fixed_offset();
     let existing = unifi_credentials::Entity::find()
@@ -111,6 +114,7 @@ pub async fn set_api_key(
 /// is the resting condition for fresh workspaces.
 pub async fn get_api_key(
     db: &DatabaseConnection,
+    secrets: &dyn OrgSecretStore,
     workspace_id: Uuid,
 ) -> ServiceResult<Option<String>> {
     let Some(row) = unifi_credentials::Entity::find()
@@ -120,7 +124,8 @@ pub async fn get_api_key(
     else {
         return Ok(None);
     };
-    let plaintext = OrgSecretsService::get_by_id(row.secret_id)
+    let plaintext = secrets
+        .get_by_id(row.secret_id)
         .await
         .map_err(|e| ServiceError::Internal(format!("decrypt UniFi key: {e}")))?;
     Ok(Some(plaintext))
@@ -133,6 +138,7 @@ pub async fn get_api_key(
 /// with a clear "set the UniFi key first" message.
 pub async fn resolve_api_key(
     db: &DatabaseConnection,
+    secrets: &dyn OrgSecretStore,
     workspace_id: Uuid,
     body_key: Option<String>,
 ) -> ServiceResult<String> {
@@ -146,7 +152,7 @@ pub async fn resolve_api_key(
     }) {
         return Ok(k);
     }
-    match get_api_key(db, workspace_id).await? {
+    match get_api_key(db, secrets, workspace_id).await? {
         Some(k) => Ok(k),
         None => Err(ServiceError::InvalidInput(
             "no UniFi credential configured for this workspace — PUT \
@@ -160,7 +166,11 @@ pub async fn resolve_api_key(
 /// Drop the workspace's UniFi credential. Deletes both the lookup row
 /// and the underlying `org_secrets` blob so an exfiltrated DB doesn't
 /// carry the key forever after a revoke. No-op when no row exists.
-pub async fn delete_api_key(db: &DatabaseConnection, workspace_id: Uuid) -> ServiceResult<()> {
+pub async fn delete_api_key(
+    db: &DatabaseConnection,
+    secrets: &dyn OrgSecretStore,
+    workspace_id: Uuid,
+) -> ServiceResult<()> {
     let Some(row) = unifi_credentials::Entity::find()
         .filter(unifi_credentials::Column::WorkspaceId.eq(workspace_id))
         .one(db)
@@ -173,7 +183,8 @@ pub async fn delete_api_key(db: &DatabaseConnection, workspace_id: Uuid) -> Serv
     // afterward, we leave a dangling `org_secrets` row but never an
     // orphan `unifi_credentials` row pointing at a deleted secret.
     unifi_credentials::Entity::delete_by_id(id).exec(db).await?;
-    OrgSecretsService::delete(secret_id)
+    secrets
+        .delete(secret_id)
         .await
         .map_err(|e| ServiceError::Internal(format!("delete UniFi secret: {e}")))?;
     Ok(())

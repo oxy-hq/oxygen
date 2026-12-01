@@ -23,6 +23,9 @@ oxy-slack-client = { workspace = true }
 # `airhouse`: the `ports::airhouse` adapter, over the tenant client.
 airhouse = { workspace = true, features = ["tenant"] }
 tokio-postgres = { workspace = true }
+# `org_secrets`: the `ports::org_secrets` adapter, over the platform's
+# `OrgSecretsService`.
+oxy-platform = { workspace = true }
 oxy-shared = { workspace = true }
 
 async-trait = { workspace = true }
@@ -48,7 +51,6 @@ oxy-test-utils = { workspace = true }
 #     a fresh tenant, drives the same /control/* flow, verifies via
 #     pgwire SELECT. #[ignore] by default; run with --run-ignored only
 #     after exporting AIRHOUSE_BASE_URL / ADMIN_TOKEN / WIRE_HOST / WIRE_PORT.
-oxy-platform = { workspace = true }
 # `smoke_real_airhouse` connects over TLS the way `airhouse::tenant` does.
 tokio-postgres-rustls = { workspace = true }
 rustls = { workspace = true }

@@ -336,21 +336,16 @@ pub struct ResyncPublicIpResult {
 /// UniFi import again — operators reach for this when an ISP rotation
 /// broke the bulk-rewrite RTSP URLs.
 ///
-/// Today this requires the operator's UniFi API key, same as the
-/// import endpoints. When workspace-level UniFi credential storage
-/// lands we'll switch to pulling from there.
+/// `api_key` is the operator's UniFi API key, as
+/// `unifi_credentials::resolve_api_key` chose it (the request body's,
+/// else the stored one), same as the import endpoints.
 pub async fn resync_public_ip_from_unifi(
     db: &DatabaseConnection,
     workspace_id: Uuid,
     site_id: Uuid,
-    body_api_key: Option<String>,
+    api_key: String,
     unifi: &dyn UnifiConnector,
 ) -> ServiceResult<ResyncPublicIpResult> {
-    // Body key wins so a one-off resync still works before the
-    // operator stores a credential; otherwise fall back to storage.
-    // resolve_api_key returns InvalidInput when neither is available.
-    let api_key =
-        crate::service::unifi_credentials::resolve_api_key(db, workspace_id, body_api_key).await?;
     let site = sites::Entity::find_by_id(site_id)
         .one(db)
         .await?

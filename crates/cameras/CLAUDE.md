@@ -34,10 +34,18 @@ Camera fleet domain crate. Owns:
   existing platform crates use (`reqwest`, `serde`, etc.).
 - **Infrastructure crates go through a port** (`src/ports/`), never a
   dependency: UniFi is `ports::unifi` (adapter `oxy_api_cameras::unifi`),
-  the Airhouse tenant `ports::airhouse` (adapter `oxy_api_cameras::airhouse`).
+  the Airhouse tenant `ports::airhouse` (adapter `oxy_api_cameras::airhouse`),
+  the org's secret store (UniFi API key, Slack bot token)
+  `ports::org_secrets` (adapter `oxy_api_cameras::org_secrets`).
   Services take the port as a required argument; the routes get it from a
-  layer, the loops from `spawn`. The `[domain_edges]` backlog in
-  `scripts/ci/crate-layers.toml` lists what is left (`oxy-platform`).
+  layer, the loops from `spawn`. Nothing is left in the `[domain_edges]`
+  backlog in `scripts/ci/crate-layers.toml` for this crate.
+- **Device secrets are sealed through the kernel port**
+  (`entity::platform_db::PlatformDb`, installed by `oxy-server` at boot), not
+  `oxy-platform`: see `src/secrets.rs`. Nothing installed fails closed, so a
+  test binary that seals or opens one must install
+  `oxy_platform::ProcessPlatformDb` (the shared harness's `fresh_db` does).
+  `oxy-platform` is a dev-dependency only, for that and the parity test.
 - **Forbidden**: imports from `agentic-*` (per
   `backend-architecture.md` — platform crates never import agentic).
 - **Cross-aggregate refs**: `sites.workspace_id` is a loose `Uuid`

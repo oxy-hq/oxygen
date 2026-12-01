@@ -32,7 +32,9 @@ use crate::routes::dto::{
 use crate::routes::errors::map as map_err;
 use oxy_auth::extractor::OptionalUserExtractor;
 use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
+use oxy_cameras::ports::org_secrets::SharedOrgSecretStore;
 use oxy_cameras::ports::unifi::UnifiConnector;
+use oxy_cameras::service::unifi_credentials as creds;
 use oxy_cameras::service::{
     self, audit, budget, camera_health, clips, compliance, config, cost, fleet, listing, logs,
     onboarding, packs, preview, provisioning, updates, webrtc,
@@ -367,9 +369,15 @@ async fn post_site_resync_public_ip(
         workspace_id,
         site_id,
     }): Path<WorkspaceSitePath>,
+    Extension(secrets): Extension<SharedOrgSecretStore>,
     body: Option<Json<ResyncPublicIpBody>>,
 ) -> Response {
-    let api_key = body.and_then(|Json(b)| b.api_key);
+    // Body key wins (a one-off resync before a key is stored), else the stored one.
+    let body_key = body.and_then(|Json(b)| b.api_key);
+    let api_key = match creds::resolve_api_key(&db, &*secrets, workspace_id, body_key).await {
+        Ok(k) => k,
+        Err(e) => return map_err(e),
+    };
     match service::sites::resync_public_ip_from_unifi(
         &db,
         workspace_id,
@@ -393,11 +401,12 @@ struct PutUnifiCredentialsBody {
 async fn put_unifi_credentials(
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
+    Extension(secrets): Extension<SharedOrgSecretStore>,
     OptionalUserExtractor(user): OptionalUserExtractor,
     Json(body): Json<PutUnifiCredentialsBody>,
 ) -> Response {
     let actor = user.as_ref().map(|u| u.id);
-    match service::unifi_credentials::set_api_key(&db, workspace_id, &body.api_key, actor).await {
+    match creds::set_api_key(&db, &*secrets, workspace_id, &body.api_key, actor).await {
         Ok(status) => Json(status).into_response(),
         Err(e) => map_err(e),
     }
@@ -409,7 +418,7 @@ async fn get_unifi_credentials_status(
     Extension(db): Extension<DatabaseConnection>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match service::unifi_credentials::get_status(&db, workspace_id).await {
+    match creds::get_status(&db, workspace_id).await {
         Ok(status) => Json(status).into_response(),
         Err(e) => map_err(e),
     }
@@ -419,9 +428,10 @@ async fn get_unifi_credentials_status(
 /// No-op when nothing is configured.
 async fn delete_unifi_credentials(
     Extension(db): Extension<DatabaseConnection>,
+    Extension(secrets): Extension<SharedOrgSecretStore>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match service::unifi_credentials::delete_api_key(&db, workspace_id).await {
+    match creds::delete_api_key(&db, &*secrets, workspace_id).await {
         Ok(()) => axum::http::StatusCode::NO_CONTENT.into_response(),
         Err(e) => map_err(e),
     }
@@ -708,9 +718,10 @@ async fn get_recent_alerts(
 async fn post_test_alert(
     Extension(db): Extension<DatabaseConnection>,
     Extension(sender): Extension<service::alerts::SharedAlertSender>,
+    Extension(secrets): Extension<SharedOrgSecretStore>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
 ) -> Response {
-    match service::alerts::send_test_alert(&db, sender.as_ref(), workspace_id).await {
+    match service::alerts::send_test_alert(&db, &*sender, &*secrets, workspace_id).await {
         Ok(delivered) => Json(serde_json::json!({ "delivered": delivered })).into_response(),
         Err(e) => map_err(e),
     }
@@ -2057,15 +2068,15 @@ async fn list_fleet_devices(
 /// shouldn't get to validate workspace B's UniFi credentials.)
 async fn unifi_preview(
     Extension(db): Extension<DatabaseConnection>,
+    Extension(secrets): Extension<SharedOrgSecretStore>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     body: Option<Json<UnifiPreviewBody>>,
 ) -> Response {
     let body_key = body.and_then(|Json(b)| b.api_key);
-    let api_key =
-        match service::unifi_credentials::resolve_api_key(&db, workspace_id, body_key).await {
-            Ok(k) => k,
-            Err(e) => return map_err(e),
-        };
+    let api_key = match creds::resolve_api_key(&db, &*secrets, workspace_id, body_key).await {
+        Ok(k) => k,
+        Err(e) => return map_err(e),
+    };
     let client = match UnifiApi.connect(api_key) {
         Ok(c) => c,
         Err(_) => {
@@ -2081,14 +2092,14 @@ async fn unifi_preview(
 async fn unifi_import(
     Extension(airhouse): Extension<SharedCameraAirhouse>,
     Extension(db): Extension<DatabaseConnection>,
+    Extension(secrets): Extension<SharedOrgSecretStore>,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
     Json(body): Json<UnifiImportBody>,
 ) -> Response {
-    let api_key =
-        match service::unifi_credentials::resolve_api_key(&db, workspace_id, body.api_key).await {
-            Ok(k) => k,
-            Err(e) => return map_err(e),
-        };
+    let api_key = match creds::resolve_api_key(&db, &*secrets, workspace_id, body.api_key).await {
+        Ok(k) => k,
+        Err(e) => return map_err(e),
+    };
     let client = match UnifiApi.connect(api_key) {
         Ok(c) => c,
         Err(_) => {

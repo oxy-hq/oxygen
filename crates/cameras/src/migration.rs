@@ -16,6 +16,9 @@
 
 use sea_orm_migration::prelude::*;
 
+mod seal_device_secrets;
+use seal_device_secrets::SealDeviceSecrets;
+
 pub struct CamerasMigrator;
 
 #[async_trait::async_trait]
@@ -1285,93 +1288,6 @@ impl MigrationTrait for AddCameraProposedGeometry {
                     .to_owned(),
             )
             .await
-    }
-}
-
-/// Seals every existing `device_registry.device_secret` row at rest.
-///
-/// The column type stays `BYTEA`; the contents go from raw 32-byte
-/// secrets to `[version_byte, nonce, ciphertext]` envelopes (see
-/// `crate::secrets`). Service-layer reads added in the same change
-/// expect every row to be sealed, so this migration must complete
-/// before the new binary serves traffic.
-///
-/// Idempotent: rows that already start with the seal version byte
-/// are left alone, so a partially-applied migration can be retried.
-///
-/// Operates row-by-row via the raw `query_one` API rather than
-/// SeaORM entities so it doesn't depend on the entity layer matching
-/// the schema at this migration version.
-struct SealDeviceSecrets;
-
-impl MigrationName for SealDeviceSecrets {
-    fn name(&self) -> &str {
-        "m20260530_000004_seal_device_secrets"
-    }
-}
-
-#[async_trait::async_trait]
-impl MigrationTrait for SealDeviceSecrets {
-    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        use sea_orm::Statement;
-        let db = manager.get_connection();
-        let backend = db.get_database_backend();
-
-        // Pull every device + secret. Small table — the entire
-        // device_registry is bounded by "all devices we've ever
-        // manufactured," so an in-memory pass is fine.
-        let rows = db
-            .query_all_raw(Statement::from_string(
-                backend,
-                "SELECT device_id, device_secret FROM device_registry".to_string(),
-            ))
-            .await?;
-
-        for row in rows {
-            let device_id: uuid::Uuid = row.try_get("", "device_id")?;
-            let secret: Vec<u8> = row.try_get("", "device_secret")?;
-            if crate::secrets::looks_sealed(&secret) {
-                continue;
-            }
-            let sealed = crate::secrets::seal(&secret)
-                .map_err(|e| DbErr::Custom(format!("seal device_secret for {device_id}: {e}")))?;
-            db.execute_raw(Statement::from_sql_and_values(
-                backend,
-                "UPDATE device_registry SET device_secret = $1 WHERE device_id = $2",
-                vec![sealed.into(), device_id.into()],
-            ))
-            .await?;
-        }
-        Ok(())
-    }
-
-    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        use sea_orm::Statement;
-        let db = manager.get_connection();
-        let backend = db.get_database_backend();
-        let rows = db
-            .query_all_raw(Statement::from_string(
-                backend,
-                "SELECT device_id, device_secret FROM device_registry".to_string(),
-            ))
-            .await?;
-
-        for row in rows {
-            let device_id: uuid::Uuid = row.try_get("", "device_id")?;
-            let secret: Vec<u8> = row.try_get("", "device_secret")?;
-            if !crate::secrets::looks_sealed(&secret) {
-                continue;
-            }
-            let opened = crate::secrets::open(&secret)
-                .map_err(|e| DbErr::Custom(format!("open device_secret for {device_id}: {e}")))?;
-            db.execute_raw(Statement::from_sql_and_values(
-                backend,
-                "UPDATE device_registry SET device_secret = $1 WHERE device_id = $2",
-                vec![opened.into(), device_id.into()],
-            ))
-            .await?;
-        }
-        Ok(())
     }
 }
 

@@ -14,11 +14,10 @@ oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 # UniFi is reached through `ports::unifi` (adapter: `oxy_api_cameras::unifi`),
 # not the `oxy-unifi` client: a domain names no infrastructure crate.
-# AES-256-GCM envelope sealing for at-rest device_secret + (future)
-# RTSP credential blobs. Cameras pulls the helper from platform
-# rather than wiring its own AES dep so rotation/key-mgmt has one
-# code path.
-oxy-platform = { workspace = true }
+# AES-256-GCM sealing of the at-rest device_secret goes through the kernel
+# port `entity::platform_db::PlatformDb` (`src/secrets.rs`), and the org's
+# secrets through `ports::org_secrets`, so this domain names no oxy-platform:
+# rotation and key management keep their one code path there.
 
 # Presigned S3 URLs for compliance clip archival (Tier B #6).
 # Server holds the only AWS principal; workers never see creds.
@@ -85,6 +84,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # parallel threads — so the env tests must serialize against EACH OTHER, which
 # per-module locks cannot do.
 serial_test = { workspace = true }
+# `secrets` tests install the production sealing port
+# (`ProcessPlatformDb::install`) and check parity with `secrets::envelope`.
+oxy-platform = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros"] }
 
 [lints]

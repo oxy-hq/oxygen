@@ -29,6 +29,9 @@
 //! `oxy_api_cameras::camera_alerts::SlackAlertSender`, in the camera
 //! surface crate, and `oxy-server` hands it to [`spawn`] and to
 //! `oxy_api_cameras::routes::workspace_routes` as a required argument.
+//! The bot token is read through the same kind of port,
+//! [`OrgSecretStore`] (adapter: `oxy_api_cameras::org_secrets`), handed in
+//! beside the sender.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,7 +39,6 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use entity::{slack_channel_defaults, slack_installations, workspaces};
-use oxy_platform::secrets::OrgSecretsService;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
 use serde::Serialize;
@@ -46,6 +48,7 @@ use uuid::Uuid;
 
 use crate::entities::sites;
 use crate::ports::airhouse::{CameraAirhouse, SharedCameraAirhouse};
+use crate::ports::org_secrets::{OrgSecretStore, SharedOrgSecretStore};
 use crate::service::{ServiceError, ServiceResult, camera_health};
 
 /// Delivers an operator alert to a Slack channel as the org's bot.
@@ -84,6 +87,7 @@ pub struct AlertPayload {
 /// an error.
 async fn resolve_target(
     db: &DatabaseConnection,
+    secrets: &dyn OrgSecretStore,
     workspace_id: Uuid,
 ) -> ServiceResult<Option<(String, String)>> {
     let ws = workspaces::Entity::find_by_id(workspace_id)
@@ -103,7 +107,8 @@ async fn resolve_target(
         return Ok(None);
     };
 
-    let bot_token = OrgSecretsService::get_by_id(inst.bot_token_secret_id)
+    let bot_token = secrets
+        .get_by_id(inst.bot_token_secret_id)
         .await
         .map_err(|e| ServiceError::Internal(format!("open slack bot token: {e}")))?;
 
@@ -131,10 +136,11 @@ async fn resolve_target(
 pub async fn notify(
     db: &DatabaseConnection,
     sender: &dyn AlertSender,
+    secrets: &dyn OrgSecretStore,
     workspace_id: Uuid,
     payload: &AlertPayload,
 ) -> ServiceResult<bool> {
-    let Some((bot_token, channel)) = resolve_target(db, workspace_id).await? else {
+    let Some((bot_token, channel)) = resolve_target(db, secrets, workspace_id).await? else {
         return Ok(false);
     };
     deliver(sender, &bot_token, &channel, payload).await?;
@@ -162,6 +168,7 @@ async fn deliver(
 pub async fn send_test_alert(
     db: &DatabaseConnection,
     sender: &dyn AlertSender,
+    secrets: &dyn OrgSecretStore,
     workspace_id: Uuid,
 ) -> ServiceResult<bool> {
     let payload = AlertPayload {
@@ -169,7 +176,7 @@ pub async fn send_test_alert(
         detail: Some("If you see this in Slack, the wiring works.".into()),
         url: None,
     };
-    notify(db, sender, workspace_id, &payload).await
+    notify(db, sender, secrets, workspace_id, &payload).await
 }
 
 /// Build the alert message text. Extracted for unit testing without
@@ -335,6 +342,7 @@ struct AlertState {
 pub fn spawn(
     db: DatabaseConnection,
     sender: SharedAlertSender,
+    secrets: SharedOrgSecretStore,
     airhouse: SharedCameraAirhouse,
     shutdown: CancellationToken,
 ) {
@@ -356,7 +364,7 @@ pub fn spawn(
                     return;
                 }
                 _ = ticker.tick() => {
-                    if let Err(e) = alerter_tick(&db, sender.as_ref(), airhouse.as_ref(), &mut state).await {
+                    if let Err(e) = alerter_tick(&db, sender.as_ref(), secrets.as_ref(), airhouse.as_ref(), &mut state).await {
                         warn!(error = %e, "cameras.alerter: tick failed");
                     }
                 }
@@ -389,6 +397,7 @@ fn warn_is_due(
 pub async fn alerter_tick(
     db: &DatabaseConnection,
     sender: &dyn AlertSender,
+    secrets: &dyn OrgSecretStore,
     airhouse: &dyn CameraAirhouse,
     state: &mut AlertState,
 ) -> ServiceResult<()> {
@@ -478,7 +487,7 @@ pub async fn alerter_tick(
             // install still need a transition history. Delivery success
             // is recorded in the audit details so the feed can show
             // "sent" vs "no Slack" on a per-row basis.
-            let delivered = match notify(db, sender, workspace_id, &payload).await {
+            let delivered = match notify(db, sender, secrets, workspace_id, &payload).await {
                 Ok(d) => Some(d),
                 Err(e) => {
                     warn!(

@@ -53,6 +53,9 @@ use crate::alerts_fake::RecordingAlerts;
 /// Create a fresh per-test database, run every migrator the production
 /// stack runs, and return a connection scoped to that DB.
 async fn test_db() -> DatabaseConnection {
+    // Device secrets are sealed through the kernel port, as `oxy-server`
+    // installs it at boot (`cli::prepare`). The first install wins.
+    oxy_platform::ProcessPlatformDb::install();
     let test_url = oxy_test_utils::containers::fresh_db_url("cameras_smoke").await;
     let db = oxy_test_utils::containers::connect(&test_url).await;
 
@@ -172,7 +175,7 @@ async fn seed_camera(
 
 /// The test router mounts:
 /// - `routes::router(db, airhouse)` at the root (the edge `/control/*` tree).
-/// - `routes::workspace_routes(db, alerts, airhouse)` nested under `/{workspace_id}`,
+/// - `routes::workspace_routes(db, alerts, secrets, airhouse)` nested under `/{workspace_id}`,
 ///   mirroring how `crates/server/src/router/workspace.rs` wires
 ///   it. In production this subtree is also behind
 ///   `workspace_middleware` (cloud) / `local_context_middleware`
@@ -191,7 +194,12 @@ fn router_with_alerts(db: DatabaseConnection, alerts: Arc<RecordingAlerts>) -> a
         ))
         .nest(
             "/{workspace_id}",
-            routes::workspace_routes::<()>(db, alerts, oxy_api_cameras::airhouse::shared()),
+            routes::workspace_routes::<()>(
+                db,
+                alerts,
+                oxy_api_cameras::org_secrets::shared(),
+                oxy_api_cameras::airhouse::shared(),
+            ),
         )
 }
 

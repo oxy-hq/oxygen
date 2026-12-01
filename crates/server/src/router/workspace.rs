@@ -45,6 +45,7 @@ pub(super) fn build_workspace_routes(
             oxy_api_cameras::routes::workspace_routes::<AppState>(
                 agentic_state.db.clone(),
                 oxy_api_cameras::camera_alerts::sender(),
+                oxy_api_cameras::org_secrets::shared(),
                 oxy_api_cameras::airhouse::shared(),
             ),
             "oxy-api-cameras owns these paths; every one reads Postgres or S3",
