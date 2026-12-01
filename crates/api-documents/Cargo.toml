@@ -15,7 +15,7 @@ edition.workspace = true
 # are oxy-app-core's, `OrgAdmin` is oxy-server-authz's, the project-context
 # builder is oxy-workspace-runtime's. Its route-role test moved up to
 # oxy-server (decompose TR), so not even a dev-dependency remains.
-oxy-app-core = { workspace = true }       # AppState (router state) + pagination
+oxy-app-core = { workspace = true }       # the router sub-state it takes (`sub_states::RuntimePorts`), pagination, BootConfig
 oxy-custom-apps = { workspace = true }    # the custom-app S3 silo (bucket, presigner)
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }   # Caller + the OrgAdmin guard

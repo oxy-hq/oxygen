@@ -151,17 +151,6 @@ pub async fn api_router_with_state(
     // to another process — and it boots on every deploy and scale-up.
     // The process's `AgenticState`, with the driver ports built over it.
     let agentic = new_agentic_state(shutdown_token, !disable_inprocess_workers).await?;
-    // The driver seams' routers join their seams now that the drivers exist.
-    let DriverRouters {
-        api: extra_api_routes,
-        workspace: extra_workspace_routes,
-        public: extra_public_routes,
-    } = with_driver_routes(
-        extra_api_routes,
-        extra_workspace_routes,
-        extra_public_routes,
-        &agentic,
-    );
 
     // Layer-1 (per-query) preagg refresh-key cache, shared with every request
     // via `AppState` → `PreaggCacheCtx`. Node-local and workspace-agnostic (a
@@ -210,6 +199,19 @@ pub async fn api_router_with_state(
         // Fresh semantic caches.
         ..crate::router::bare_app_state()
     };
+    // The driver seams' routers join their seams now that the drivers and the
+    // state a concrete-state surface is built from (domain S1) exist.
+    let DriverRouters {
+        api: extra_api_routes,
+        workspace: extra_workspace_routes,
+        public: extra_public_routes,
+    } = with_driver_routes(
+        extra_api_routes,
+        extra_workspace_routes,
+        extra_public_routes,
+        &agentic,
+        &app_state,
+    );
 
     // Built here rather than at the merge below because `install_declarations`
     // sets a OnceLock: there is exactly one install, and a declaration that
@@ -422,6 +424,7 @@ pub async fn internal_api_router(
         extra_workspace_routes,
         extra_public_routes,
         &agentic,
+        &app_state,
     );
 
     // The internal API is an internal-auth MIRROR of the main app, so it mounts
@@ -492,14 +495,16 @@ fn layer1_preagg_cache(
 /// (`crate::driver_seams`), built over `agentic`'s drivers: the routes of the
 /// surfaces whose handlers need them, on the seam they always arrived on. The
 /// workspace seam's are merged here, before the tree is nested and the
-/// workspace middleware applied, as the seam's own routes are.
+/// workspace middleware applied, as the seam's own routes are. `app_state` is
+/// what a concrete-state surface's state is built from (domain S1).
 fn with_driver_routes(
     api: Router<AppState>,
     workspace: Router<AppState>,
     public: Router<AppState>,
     agentic: &AgenticSurface,
+    app_state: &AppState,
 ) -> DriverRouters {
-    let built = crate::driver_seams::DRIVER_SEAMS.build(&agentic.drivers);
+    let built = crate::driver_seams::DRIVER_SEAMS.build(&agentic.drivers, app_state);
     DriverRouters {
         api: api.merge(built.api),
         workspace: workspace.merge(built.workspace),

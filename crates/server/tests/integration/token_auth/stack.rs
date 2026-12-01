@@ -36,9 +36,16 @@ use uuid::Uuid;
 use super::{Fixture, call};
 
 /// `oxy-api-documents`' routes, over detached driver ports: its ask answers
-/// through them (`oxy_server::driver_seams`, depth agentic-4 B2).
+/// through them (`oxy_server::driver_seams`, depth agentic-4 B2). Concrete
+/// over its own state (domain S1): built from a bare `AppState` as the mount
+/// builds it from the real one, then lifted into the tree.
 fn documents_routes() -> Router<oxy_app_core::AppState> {
-    oxy_api_documents::routes(&oxy_server::agentic_surface::detached_drivers())
+    use axum::extract::FromRef;
+    oxy_api_documents::routes(
+        &oxy_server::agentic_surface::detached_drivers(),
+        oxy_app_core::sub_states::RuntimePorts::from_ref(&oxy_server::router::bare_app_state()),
+    )
+    .with_state(())
 }
 
 /// `oxy-api-custom-apps`' public tree, over detached driver ports: its ask

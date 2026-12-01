@@ -63,6 +63,7 @@ const CHARTER: &[(&str, Kind)] = &[
     ("semantic_pin_seam", Seam),
     ("session", Request),
     ("shutdown", Request),
+    ("sub_states", Request),
     ("workspace_cache", Request),
     ("workspace_org", Request),
     ("workspace_repo_facts", Request),

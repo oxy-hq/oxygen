@@ -54,7 +54,7 @@ fn a_dev_tools_build_has_the_dev_group_and_not_the_old_spellings() {
 #[test]
 fn the_seams_compose_without_conflict() {
     let drivers = agentic_pipeline::drivers::PipelineDrivers::detached();
-    let built = crate::driver_seams::DRIVER_SEAMS.build(&drivers);
+    let built = crate::driver_seams::DRIVER_SEAMS.build(&drivers, &crate::router::bare_app_state());
     let _ = api_seam_routes().merge(built.api);
     let _ = workspace_seam_routes().merge(built.workspace);
     let _ = public_seam_routes().merge(built.public);

@@ -99,6 +99,12 @@ const ALLOWED: &[(&str, &str)] = &[
          reads nothing itself; the resolution behind it is kind 1.",
     ),
     (
+        "../app-core/src/sub_states.rs",
+        "`RuntimePorts`, the sub-state a surface builds its `RuntimeHost` \
+         from (domain S1), copies `AppState`'s `oxy_compile::CompiledRevisions` \
+         port out of router state. It carries the port and resolves nothing.",
+    ),
+    (
         "../api-world-model/src/toast_webhook.rs",
         "Same, on the public webhook router (`oxy-api-world-model`'s since \
          2026-11-15, was `src/server/api/webhooks/toast.rs`).",

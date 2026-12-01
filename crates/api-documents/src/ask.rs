@@ -36,7 +36,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use entity::documents;
-use oxy_app_core::AppState;
+use oxy_app_core::sub_states::RuntimePorts;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, DbErr};
@@ -145,7 +145,7 @@ type AskFuture = Pin<Box<dyn Future<Output = Result<Json<AskResponse>, StatusCod
 // route mounted without the port does not compile. The body is [`ask`].
 pub fn ask_with(
     analytics: Arc<dyn AnalyticsRuns>,
-) -> impl Fn(State<AppState>, AuthenticatedUserExtractor, Json<AskRequest>) -> AskFuture
+) -> impl Fn(State<RuntimePorts>, AuthenticatedUserExtractor, Json<AskRequest>) -> AskFuture
 + Clone
 + Send
 + Sync
@@ -157,7 +157,7 @@ pub fn ask_with(
 #[instrument(skip_all, fields(org = %req.org_id, session = ?req.session_id))]
 pub async fn ask(
     analytics: Arc<dyn AnalyticsRuns>,
-    State(app_state): State<AppState>,
+    State(ports): State<RuntimePorts>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(req): Json<AskRequest>,
 ) -> Result<Json<AskResponse>, StatusCode> {
@@ -202,7 +202,7 @@ pub async fn ask(
             .collect(),
     };
 
-    let engine = answering_engine(&db, req.org_id, user.id, &app_state, analytics).await;
+    let engine = answering_engine(&db, req.org_id, user.id, &ports, analytics).await;
     let (rows, answer) = retrieve_and_answer(
         &db,
         engine.as_ref(),
@@ -373,21 +373,21 @@ async fn answering_engine(
     db: &DatabaseConnection,
     org_id: Uuid,
     caller: Uuid,
-    state: &AppState,
+    ports: &RuntimePorts,
     analytics: Arc<dyn AnalyticsRuns>,
 ) -> Box<dyn DocumentSearch> {
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: state.compile_host.clone(),
-            dispatcher: state.compile_dispatcher.clone(),
-            monitoring: state.monitoring.clone(),
-            revisions: state.compiled_revisions.clone(),
+            compile: ports.compile_host.clone(),
+            dispatcher: ports.compile_dispatcher.clone(),
+            monitoring: ports.monitoring.clone(),
+            revisions: ports.compiled_revisions.clone(),
             pool_ceiling: oxy_app_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
-            workspace_opener: state.workspace_opener.clone(),
-            local_duckdb: state.local_duckdb,
-            feature_flags: state.feature_flags,
+            workspace_opener: ports.workspace_opener.clone(),
+            local_duckdb: ports.local_duckdb,
+            feature_flags: ports.feature_flags,
         },
     );
     match DocumentAgent::resolve(db, org_id, caller, &host, analytics).await {

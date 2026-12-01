@@ -12,13 +12,19 @@
 //! A builder takes the drivers by reference and hands each handler the port it
 //! needs by value, in a closure (`ask::ask_with`): never an `Extension`, so a
 //! route mounted without the port does not compile.
+//!
+//! A builder also takes the router state (domain S1): a surface whose router
+//! is concrete over its own state (`oxy-api-documents`) is handed that state
+//! here, built from `AppState` at the mount, and returns a router with it
+//! applied. The builders of surfaces still over `AppState` ignore it.
 
 use agentic_ports::drivers::AgenticDrivers;
+use axum::extract::FromRef;
 
 use crate::router::AppState;
 
-/// A surface's router, built over the driver ports.
-pub type DriverRoutes = fn(&AgenticDrivers) -> axum::Router<AppState>;
+/// A surface's router, built over the driver ports and the router state.
+pub type DriverRoutes = fn(&AgenticDrivers, &AppState) -> axum::Router<AppState>;
 
 /// The builders, by the seam their router merges into.
 pub struct DriverSeams {
@@ -35,22 +41,45 @@ pub struct DriverSeams {
 /// `surface_seams()`, in the PR that moves it onto the ports.
 pub const DRIVER_SEAMS: DriverSeams = DriverSeams {
     // `/documents/ask` answers through `AnalyticsRuns::headless`.
-    api: &[oxy_api_documents::routes],
+    api: &[documents_routes],
     // Slack's webhooks start agent runs; the custom-app public tree's
     // one-shot ask (`/projects/{project_id}/agents/{agent_id}/asks`) starts
     // one (depth agentic-4 B3). Its roles stay in `public_route_roles()`.
-    public: &[
-        oxy_api_slack::public_routes,
-        oxy_api_custom_apps::public_routes,
-    ],
+    public: &[slack_public_routes, custom_apps_public_routes],
     // Airway's lease reads and releases (`AirwayRuns`), and a schedule's
     // run-now and backfill (`ScheduleFire`) (depth agentic-4 B4). Their roles
     // stay in `SurfaceSeams::workspace`.
-    workspace: &[
-        oxy_api_airway::routes,
-        oxy_api_automations::workspace_routes,
-    ],
+    workspace: &[airway_routes, automations_workspace_routes],
 };
+
+/// `oxy-api-documents`' router, over its own state (domain S1): the
+/// sub-state its handlers take, copied out of `state` here, and applied inside
+/// the surface. Lifted into `AppState`'s tree with the unit state, which the
+/// already-applied router ignores.
+fn documents_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<AppState> {
+    oxy_api_documents::routes(
+        drivers,
+        oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+    )
+    .with_state(())
+}
+
+/// The builders below are over `AppState` still and need no state value.
+fn slack_public_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
+    oxy_api_slack::public_routes(drivers)
+}
+
+fn custom_apps_public_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
+    oxy_api_custom_apps::public_routes(drivers)
+}
+
+fn airway_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
+    oxy_api_airway::routes(drivers)
+}
+
+fn automations_workspace_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
+    oxy_api_automations::workspace_routes(drivers)
+}
 
 /// [`DRIVER_SEAMS`]' routers, built.
 pub struct DriverRouters {
@@ -60,11 +89,11 @@ pub struct DriverRouters {
 }
 
 impl DriverSeams {
-    /// Every builder, over `drivers`, merged per seam.
-    pub fn build(&self, drivers: &AgenticDrivers) -> DriverRouters {
+    /// Every builder, over `drivers` and `state`, merged per seam.
+    pub fn build(&self, drivers: &AgenticDrivers, state: &AppState) -> DriverRouters {
         let merged = |builders: &[DriverRoutes]| {
             builders.iter().fold(axum::Router::new(), |router, build| {
-                router.merge(build(drivers))
+                router.merge(build(drivers, state))
             })
         };
         DriverRouters {
