@@ -2,15 +2,21 @@
   "schemaVersion": 2,
   "slug": "people",
   "name": "People",
-  "description": "Employee records on top of the org's own people, places and positions. A catalog app: built once, installed into many orgs.",
+  "description": "Everyone's employee record: their job, when they started, how to reach them and who to call.",
   "icon": "icon.svg",
-  "migrations": { "dir": "migrations" },
+  "migrations": {
+    "dir": "migrations"
+  },
   "functions": {
     "people": {
       "route": true,
       "timeoutSeconds": 30,
-      "oltp": { "enabled": true },
-      "org": { "read": true }
+      "oltp": {
+        "enabled": true
+      },
+      "org": {
+        "read": true
+      }
     }
   }
 }

@@ -17,8 +17,9 @@ change rows, not columns: no per-org code, no per-org data flow.
 
 ## Shipping one
 
-1. Merge to `main`. CI (`.github/workflows/catalog-apps.yaml`) publishes every app that
-   changed, as a draft.
+1. Each app is its own pnpm project (its own `package.json` and lockfile, outside the repo's
+   workspace). A pull request typechecks, tests and builds it; merged to `main`, CI
+   (`.github/workflows/catalog-apps.yaml`) publishes every app that changed, as a draft.
 2. Promote it (`oxyc promote <org>/<app>` or the app's console). Production moving is
    what brings every install's store to the new migrations.
 3. On the admin console's **Catalog** page, list it once, then turn on **Default** to

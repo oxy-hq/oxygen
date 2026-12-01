@@ -35,17 +35,36 @@ store named after the catalog app's id (`app_cat__<id>`):
 | `employments` | spans of employment. A rehire is a new row; status comes from the dates |
 | `employment_types`, `end_reasons` | the words an org may use, each with a fixed `code` |
 
-The tables are the same in every org (`migrations/`). Installing applies them to the org's
+The tables are the same in every org (`public/migrations/`, which the build copies to the
+bundle's `migrations/`, where `oxy-app.json` points). Installing applies them to the org's
 store; each release of the app applies new ones to every install.
+
+## The page
+
+A Vite + React app on the custom-app design system: `@oxy-hq/sdk`'s theme, shell (Oxygen's
+rail and top bar) and desk pieces (`PanelTable`, `SidePanel`, `Field`, `Stat`, `Chip`,
+`EmptyState`, `LoadError`), so it looks and behaves like the org's other apps.
+
+| File | What it draws |
+| --- | --- |
+| `src/App.tsx` | The view the function picked: the directory, or your own record; "being set up" and load errors |
+| `src/Directory.tsx` | HR and managers: figures, search and location filter, the people table, a record panel |
+| `src/Record.tsx` | One person: heading, then `DetailsForm`, `Contacts` and `Employment` |
+| `src/api.ts` | The `people` function's answers, typed, and the hooks that read and change them |
+| `public/icon.svg` | The app's mark: a solid tile, so it reads on light, dark and a tinted cover |
+
+It is built with the catalog rule for asset URLs (`vite.config.ts`): one build serves every
+org that installs it.
 
 ## Ship it
 
-No build step: the bundle is this directory. CI publishes it when it changes on `main`
-(`.github/workflows/catalog-apps.yaml`); by hand, from here:
+CI checks it on every pull request (typecheck, tests, build) and publishes it when it changes
+on `main` (`.github/workflows/catalog-apps.yaml`). By hand, from here:
 
 ```sh
+pnpm install
 oxyc oltp provision --org <publisher-org> --writer app:people   # its own store, once
-oxyc publish --dir . --prebuilt --org <publisher-org> --app people
+oxyc publish --org <publisher-org> --app people                 # builds, bundles, uploads
 oxyc promote <publisher-org>/people                             # every install migrates
 ```
 

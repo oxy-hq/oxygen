@@ -1,4 +1,5 @@
-// People — the one function behind every screen. No build step.
+// People — the one function behind every screen. Plain JavaScript in a .ts file:
+// `oxyc publish` bundles it with esbuild, which reads it as is; nothing type-checks it.
 //
 // Who someone is, where they work and as what come from the platform
 // (`ctx.org`): the same people, places and positions Settings manages. The

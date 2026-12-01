@@ -1,5 +1,9 @@
-# Built-in apps (internal-docs/catalog-apps.md §2.6): publish each app under
-# catalog-apps/ that changed on main, to the org that holds Oxy's catalog apps.
+# Built-in apps (internal-docs/catalog-apps.md §2.6): on a pull request, check each
+# app under catalog-apps/ (typecheck, tests, build); on main, publish each app that
+# changed, to the org that holds Oxy's catalog apps.
+#
+# Each app is its own pnpm project (its own package.json and lockfile, outside the
+# repo's workspace), so every job installs it in its own directory.
 #
 # Publish only. Promotion stays a staff step (`oxyc promote <org>/<app>`, or the
 # console), because a production move is what migrates every install's store,
@@ -17,6 +21,8 @@
 name: Catalog apps
 
 on:
+  pull_request:
+    paths: ["catalog-apps/**", ".github/workflows/catalog-apps.yaml"]
   push:
     branches: [main]
     paths: ["catalog-apps/**"]
@@ -32,13 +38,39 @@ permissions:
   id-token: write
 
 concurrency:
-  group: catalog-apps
-  cancel-in-progress: false
+  # A pull request's checks give way to its next push; main's publishes queue.
+  group: catalog-apps-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  check:
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+        with:
+          run_install: false
+          package_json_file: catalog-apps/people/package.json
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version: 24.x
+      - name: Typecheck, test and build every catalog app
+        run: |
+          set -euo pipefail
+          for dir in catalog-apps/*/; do
+            [[ -f "${dir}package.json" ]] || continue
+            echo "::group::${dir}"
+            (cd "$dir" && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build)
+            # The bundle is `out/`: it must carry every migrations dir the manifest declares.
+            node catalog-apps/check-bundle.mjs "$dir"
+            echo "::endgroup::"
+          done
+
   publish:
     # oxygen-internal only: the public mirror has no catalog org to publish to.
-    if: github.repository == 'oxy-hq/oxygen-internal'
+    if: github.repository == 'oxy-hq/oxygen-internal' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
@@ -115,7 +147,9 @@ jobs:
           cli="$PWD/sdk/cli/dist/main.mjs"
           for app in $APPS; do
             echo "::group::publish ${app}"
-            (cd "catalog-apps/${app}" && node "$cli" publish --dir . --prebuilt \
-              --env "$OXY_CATALOG_ENV" --org "$OXY_CATALOG_ORG")
+            # oxyc builds the app (its `build` script, under the catalog org's base
+            # path) and bundles its functions; the app's own install comes first.
+            (cd "catalog-apps/${app}" && pnpm install --frozen-lockfile &&
+              node "$cli" publish --env "$OXY_CATALOG_ENV" --org "$OXY_CATALOG_ORG")
             echo "::endgroup::"
           done

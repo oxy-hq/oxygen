@@ -1,0 +1,7 @@
+# A single package outside the repo's root pnpm workspace: install with plain
+# `pnpm install` in this directory. Present only for the build-script decision:
+# pnpm refuses a dependency's install script unless the project says, and
+# esbuild ships its binary as an optional dependency, so its script is not needed.
+allowBuilds:
+  esbuild: false
+  '@tailwindcss/oxide': false
