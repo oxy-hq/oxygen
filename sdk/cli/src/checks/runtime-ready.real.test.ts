@@ -24,7 +24,10 @@ import { loadChromium } from "./playwright.js";
 
 const EXECUTABLE = process.env.OXY_CHECKS_REAL_CHROMIUM;
 const REPO = resolve(fileURLToPath(new URL("../../../../", import.meta.url)));
-const RUNTIME = readFileSync(resolve(REPO, "crates/api-custom-apps/src/client/runtime.js"), "utf8");
+const RUNTIME = readFileSync(
+  resolve(REPO, "crates/api-custom-apps/src/serve/client/runtime.js"),
+  "utf8"
+);
 const ORIGIN = "https://app.test";
 const BASE = "/customer-apps/o/a/";
 

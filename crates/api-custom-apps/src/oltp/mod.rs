@@ -1,0 +1,10 @@
+//! The OLTP change stream and a bundle's OLTP and Airhouse migrations.
+//!
+//! A group of `oxy-api-custom-apps` modules, kept together because they are cut
+//! out as one crate later (domain phase CA3). Each module is re-exported at the
+//! crate root, so `oxy_api_custom_apps::<module>` paths still resolve.
+
+pub mod custom_apps_migrations;
+/// The OLTP change stream: who made each change to a table an app declares
+/// under `oltpChanges`, signed.
+pub mod oltp_changes;

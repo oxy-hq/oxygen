@@ -156,7 +156,10 @@ const DELEGATED: &[(&str, &str, &str)] = &[(
 /// custom-apps vertical, so it is named here by its exact path in its crate.
 /// The rest of the seed went up from `app/src/cli/commands/seed*` into
 /// `oxy-server`'s `dev/seed/` directory in decompose SD (2026-11-24).
-const SEED_PREFIXES: &[&str] = &["server/src/dev/seed/", "api-custom-apps/src/seed_apps.rs"];
+const SEED_PREFIXES: &[&str] = &[
+    "server/src/dev/seed/",
+    "api-custom-apps/src/admin/seed_apps.rs",
+];
 
 /// `crates/…`-relative, forward-slashed — the shape [`SEED_PREFIXES`] is written in.
 ///

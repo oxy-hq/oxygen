@@ -6,7 +6,7 @@
  * Production moves three ways an operator reaches from here: Promote to production
  * (also `oxyc promote`), a promoting publish (`oxyc publish --promote`, which CI may
  * send), and a rollback (also `oxyc rollback`). Each runs the blockers in
- * `crates/api-custom-apps/src/custom_apps_promote/blockers.rs`; a promoting publish
+ * `crates/api-custom-apps/src/publish/custom_apps_promote/blockers.rs`; a promoting publish
  * runs them before anything of it lands (`custom_apps_publish/production_gate.rs`).
  * Two rows differ by path, and both on purpose — a rollback is the emergency path:
  * it only warns about an unset required secret, and the second-person rule applies

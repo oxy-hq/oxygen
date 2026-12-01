@@ -57,8 +57,8 @@ fn only_four_entry_points_admit_a_sandbox_agent_token() {
     assert_eq!(
         admitting,
         [
-            "api-custom-apps/src/custom_apps_functions/mod.rs",
-            "api-custom-apps/src/logs.rs",
+            "api-custom-apps/src/functions/custom_apps_functions/mod.rs",
+            "api-custom-apps/src/serve/logs.rs",
             "api-custom-apps/src/serve/mod.rs",
             "server/src/router/protected.rs",
         ],

@@ -33,7 +33,7 @@ const THE_ONE_CALLER: &str = "../custom-apps/src/core/gate.rs";
 /// The surfaces that run the gate and then open the semantic boundary, each
 /// with the call that hands it the gate's answer.
 const SURFACES: &[&str] = &[
-    "../api-custom-apps/src/custom_apps_gates.rs",
+    "../api-custom-apps/src/serve/custom_apps_gates.rs",
     "../api-world-model/src/customer_app/mod.rs",
 ];
 const SURFACE_CALL: &str = "open_semantic_boundary(app.gated(), &host)";

@@ -69,8 +69,8 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // The demo seed (`oxy dev seed`, and the integration fixture) deploys the example
     // apps from a workspace path it is handed. It is a CLI step, mounted on no
     // route at all, so no pod placement applies.
-    ("api-custom-apps/src/seed_apps.rs", "workspace_path"),
-    ("api-custom-apps/src/seed.rs", "workspace_path"),
+    ("api-custom-apps/src/admin/seed_apps.rs", "workspace_path"),
+    ("api-custom-apps/src/admin/seed.rs", "workspace_path"),
     // The compile console's "By workspace" rows (`GET /admin/compiles/
     // workspaces`, out of `oxy-app` in the admin split's PR 6, nested FleetOk
     // as an `AdminNest`) REPORT each workspace's configured path: the field is
@@ -96,7 +96,10 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // owns the compiled-vs-disk choice and reads the request's revision; the
     // route is declared FleetOk in `public_route_roles`, as it was under
     // `route_fleet` in `oxy-app`. The working-copy needles still apply.
-    ("api-custom-apps/src/automation_run/mod.rs", "ConfigManager"),
+    (
+        "api-custom-apps/src/agent/automation_run/mod.rs",
+        "ConfigManager",
+    ),
     // The eval-run route reads the test files from the compile boundary
     // (`eval_test_definitions`) through `ConfigManager`, which owns the
     // compiled-vs-disk choice.
@@ -104,7 +107,7 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // Its unit tests build a manager over a temp directory to drive that
     // lookup without a database. Test code, mounted on no route.
     (
-        "api-custom-apps/src/automation_run/tests.rs",
+        "api-custom-apps/src/agent/automation_run/tests.rs",
         "workspace_path",
     ),
 ];

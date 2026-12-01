@@ -649,7 +649,7 @@ async fn a_live_direct_driven_run_is_excluded_by_the_queue_gated_selections_only
         //
         // Do NOT read this as "every airway submit is Scoped" — an earlier
         // version of this comment said exactly that and it is false:
-        // `api-custom-apps/src/data_plane/function_context.rs` (the custom-app
+        // `api-custom-apps/src/agent/data_plane/function_context.rs` (the custom-app
         // `airway_run` function) and `pipeline/src/retry.rs` both submit
         // `TaskScope::Global`. The invariant that actually holds is that scope
         // decides who drives, and the two never overlap.

@@ -552,28 +552,28 @@ mod tests {
             // The serving lift: the crate name carries the marker, so the modules
             // that left `oxy-app` stay behind the barrier.
             "oxy_api_custom_apps::serve",
-            "oxy_api_custom_apps::logs",
+            "oxy_api_custom_apps::serve::logs",
             // The data plane's query routes, out of `oxy-app` on 2026-11-13: an
             // `error!` on a warehouse failure sends nothing to Sentry from here.
-            "oxy_api_custom_apps::data_plane::query",
-            "oxy_api_custom_apps::data_plane::semantic_query",
+            "oxy_api_custom_apps::agent::data_plane::query",
+            "oxy_api_custom_apps::agent::data_plane::semantic_query",
             // The metric tree's customer-app twins, out of `oxy-app` on
             // 2026-11-14: a failed warehouse read in explain, opportunity,
             // distribution, baseline or the projection.
-            "oxy_api_custom_apps::data_plane::metric_tree",
-            "oxy_api_custom_apps::data_plane::metric_tree_projection",
+            "oxy_api_custom_apps::agent::data_plane::metric_tree",
+            "oxy_api_custom_apps::agent::data_plane::metric_tree_projection",
             // The agent ask, out of `oxy-app` on 2026-11-14: its start, cancel
             // and the queue executor that drives it.
-            "oxy_api_custom_apps::agent_ask",
-            "oxy_api_custom_apps::agent_ask::start",
-            "oxy_api_custom_apps::agent_ask::executor",
+            "oxy_api_custom_apps::agent::agent_ask",
+            "oxy_api_custom_apps::agent::agent_ask::start",
+            "oxy_api_custom_apps::agent::agent_ask::executor",
             // The agent-run SSE stream, the same day: its run-lookup `error!`.
-            "oxy_api_custom_apps::agent_run_stream",
+            "oxy_api_custom_apps::agent::agent_run_stream",
             // The automation run, the same day: its start, poll and cancel,
             // the queue executor and the TTL sweep.
-            "oxy_api_custom_apps::automation_run",
-            "oxy_api_custom_apps::automation_run::executor",
-            "oxy_api_custom_apps::automation_run::preview_mode",
+            "oxy_api_custom_apps::agent::automation_run",
+            "oxy_api_custom_apps::agent::automation_run::executor",
+            "oxy_api_custom_apps::agent::automation_run::preview_mode",
             "oxy_custom_apps::storage::sweeper",
             "oxy_custom_apps::usage_queue",
             // At its path since CA0 (2026-12-01).
@@ -1068,17 +1068,17 @@ mod tests {
             // The data plane's query routes, since they moved out of `oxy-app`'s
             // `projects` (2026-11-13). Their lines were shaped while they were
             // there; leaving Sentry Logs entirely here was chosen with the move.
-            "oxy_api_custom_apps::data_plane::query",
-            "oxy_api_custom_apps::data_plane::semantic_query",
+            "oxy_api_custom_apps::agent::data_plane::query",
+            "oxy_api_custom_apps::agent::data_plane::semantic_query",
             // The metric tree's twins and the agent ask, the same way, since
             // 2026-11-14.
-            "oxy_api_custom_apps::data_plane::metric_tree",
-            "oxy_api_custom_apps::data_plane::metric_tree_projection",
-            "oxy_api_custom_apps::agent_ask",
-            "oxy_api_custom_apps::agent_ask::executor",
-            "oxy_api_custom_apps::agent_run_stream",
-            "oxy_api_custom_apps::automation_run",
-            "oxy_api_custom_apps::automation_run::executor",
+            "oxy_api_custom_apps::agent::data_plane::metric_tree",
+            "oxy_api_custom_apps::agent::data_plane::metric_tree_projection",
+            "oxy_api_custom_apps::agent::agent_ask",
+            "oxy_api_custom_apps::agent::agent_ask::executor",
+            "oxy_api_custom_apps::agent::agent_run_stream",
+            "oxy_api_custom_apps::agent::automation_run",
+            "oxy_api_custom_apps::agent::automation_run::executor",
             "oxy_custom_apps::storage::sweeper",
             "oxy::app_function",
             "custom_app_function",

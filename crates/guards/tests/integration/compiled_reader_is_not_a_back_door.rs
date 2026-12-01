@@ -143,7 +143,7 @@ const ALLOWED: &[(&str, &str)] = &[
          through `oxy_workspace_health::ports`, depth D5 prep, 2026-11-28.)",
     ),
     (
-        "../api-custom-apps/src/custom_apps_functions/preflight.rs",
+        "../api-custom-apps/src/functions/custom_apps_functions/preflight.rs",
         "Runs inside `oxy migrate`, before any server or manager exists, and takes \
          the `databases` key from the compiled config of every workspace that has \
          a live custom app — the promoted revision the serve fleet reads. Building \
@@ -151,7 +151,7 @@ const ALLOWED: &[(&str, &str)] = &[
          names is the cost this avoids.",
     ),
     (
-        "../api-custom-apps/src/custom_apps_nonproduction/mod.rs",
+        "../api-custom-apps/src/environments/custom_apps_nonproduction/mod.rs",
         "Publish checks a build's `nonProduction.destinations` against the \
          `databases` key of the promoted revision's compiled config; publish \
          has no manager, and building one would read the node's working copy. \

@@ -4,7 +4,7 @@
 // output, minified, with the SDK's stylesheets bundled in), which is what the platform's
 // design-system check reads. Ported case for case from the server's Rust copy of the guard, which
 // this replaced: until PR #4250 it lived in
-// crates/api-custom-apps/src/custom_apps_build_checks/design_system/, and each test here names
+// crates/api-custom-apps/src/build_checks/custom_apps_build_checks/design_system/, and each test here names
 // the Rust case it came from (theme_guard_tests.rs, theme_guard_compiled_tests.rs,
 // design_system_tests.rs), so the two can be compared in the history.
 //

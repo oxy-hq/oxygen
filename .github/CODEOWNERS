@@ -43,8 +43,8 @@ crates/custom-apps/                                @luong-komorebi @NTtanh
 # repo-wide sweep (#2822) from Mars.
 # Functions and the template moved into oxy-api-custom-apps 2026-10-21 (#3717);
 # the old oxy-app paths no longer exist.
-crates/api-custom-apps/src/custom_apps_functions/  @luong-komorebi @hotay
-crates/api-custom-apps/src/custom_app_template/    @luong-komorebi @NTtanh
+crates/api-custom-apps/src/functions/custom_apps_functions/  @luong-komorebi @hotay
+crates/api-custom-apps/src/publish/custom_app_template/    @luong-komorebi @NTtanh
 sdk/create-oxy-app/                                @luong-komorebi @NTtanh
 internal-docs/customer-apps*.md                    @luong-komorebi @NTtanh
 # `custom-app*` and `customer-apps*` are both in use as doc prefixes; the
@@ -472,7 +472,7 @@ internal-docs/ide-git.md                           @NTtanh @nresh
 # Client shell (deploy/stale-chunk recovery, shell context, .agents config)
 # shell_context moved into oxy-api-custom-apps 2026-10-21 (#3717); this override
 # sits below the crates/api-custom-apps/ rule, so it wins.
-crates/api-custom-apps/src/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
+crates/api-custom-apps/src/serve/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
 web-app/.agents/                                   @NTtanh @luong-komorebi
 
 # Native mobile apps (new 2026-10) — iOS + Android on the Oxygen design system:

@@ -6,3 +6,14 @@
 pub mod app_publish_tokens;
 pub mod apps;
 pub mod oxy_access;
+
+// The rest of the `admin` group (domain phase CA3), re-exported at the crate root.
+pub mod catalog_installs;
+/// The task that copies a workspace's usage history into its Airhouse, and the
+/// sweep that queues it.
+pub mod custom_apps_usage_backfill;
+pub mod custom_apps_usage_purge;
+pub mod seed;
+pub mod seed_apps;
+pub mod seed_fixture;
+pub mod seed_storage;

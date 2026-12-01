@@ -33,7 +33,7 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
         "defines `AuditEntry::new`; its unit tests build entries with no request",
     ),
     (
-        "api-custom-apps/src/write_record_audit.rs",
+        "api-custom-apps/src/serve/write_record_audit.rs",
         "the function host: the actor is the invocation's verified identity or the \
          app itself (a schedule, a webhook, a queued run), not the HTTP request \
          (`oxy_custom_apps::write_record`'s until depth D5)",
@@ -47,13 +47,13 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
          actor goes through `for_request`",
     ),
     (
-        "api-custom-apps/src/custom_apps_sandboxes/expiry_audit.rs",
+        "api-custom-apps/src/environments/custom_apps_sandboxes/expiry_audit.rs",
         "a sandbox deleted by the expiry sweep on the global worker's tick: no \
          request, so the actor is the system; a person's create or delete goes \
          through `for_request`",
     ),
     (
-        "api-custom-apps/src/custom_apps_promote/unattended_audit.rs",
+        "api-custom-apps/src/publish/custom_apps_promote/unattended_audit.rs",
         "production rolled back by the promote checks' automatic rollback, a queued \
          task on the worker fleet: no request, so the actor is the system; a person's \
          promote or rollback goes through `for_request`",
@@ -82,7 +82,7 @@ const SYSTEM_SINK_CALLERS: &[(&str, &str)] = &[
         "the token sweeper expiring an unused token, on the global worker's tick",
     ),
     (
-        "api-custom-apps/src/custom_apps_sandboxes/token_ended.rs",
+        "api-custom-apps/src/environments/custom_apps_sandboxes/token_ended.rs",
         "the sandbox maintenance loop ending a dead token's sandboxes, on the \
          global worker's tick",
     ),

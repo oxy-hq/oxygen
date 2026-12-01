@@ -59,84 +59,50 @@
 #![recursion_limit = "256"]
 
 pub mod admin;
-pub mod agent_ask;
-pub mod agent_ask_staging;
-pub mod agent_run_stream;
-pub mod app_events;
-mod app_function_agent;
-pub mod app_function_executor;
-pub mod app_lifecycle;
-/// A person's light/dark mode, which Oxygen and every app follow.
-pub mod appearance;
-pub mod automation_run;
-pub mod beacon;
-pub mod catalog_installs;
-pub mod client;
-pub mod custom_app_provenance;
-pub mod custom_app_template;
-pub mod custom_apps_activity;
-pub mod custom_apps_agent_built;
-pub mod custom_apps_agent_refusal;
-pub mod custom_apps_availability;
-/// Promote checks: every build that reaches staging is checked, results on the build.
-pub mod custom_apps_build_checks;
-pub mod custom_apps_build_history;
-pub mod custom_apps_debug;
-pub mod custom_apps_env_branch;
-pub mod custom_apps_env_schedules;
-/// A function's `inputSchema` / `outputSchema`: the subset, the cap, the gate.
-pub mod custom_apps_function_schema;
-pub mod custom_apps_functions;
-pub mod custom_apps_migrations;
-pub mod custom_apps_nonproduction;
-pub mod custom_apps_open_builds;
-pub mod custom_apps_outbox;
-pub mod custom_apps_planes;
-/// `oxyc promote` / `oxyc rollback`, and the one function that moves
-/// production's pointer for every writer.
-pub mod custom_apps_promote;
-pub mod custom_apps_publish;
-/// Every publish, failed ones included, and how long each of its stages took.
-pub mod custom_apps_publish_attempts;
-/// The audit row of a bundle publish, and what one says of a publish token.
-pub(crate) mod custom_apps_publish_audit;
-pub mod custom_apps_publish_form;
-pub mod custom_apps_publish_oidc;
-pub mod custom_apps_publish_refusal;
-pub mod custom_apps_sandboxes;
-pub mod custom_apps_scaffold;
-pub mod custom_apps_secrets;
-pub mod custom_apps_shell_context;
-pub mod custom_apps_staging_held;
-pub mod custom_apps_tail;
-pub mod custom_apps_threads;
-/// The task that copies a workspace's usage history into its Airhouse, and the
-/// sweep that queues it.
-pub mod custom_apps_usage_backfill;
-pub mod custom_apps_usage_purge;
-pub mod custom_apps_validate;
-pub mod custom_domains;
-pub mod data_plane;
-pub mod function_runtime;
-pub mod health;
-pub mod home_widgets;
-pub mod html_cache;
-mod invocation_placement;
-pub mod logs;
-pub mod me_apps;
-/// The OLTP change stream: who made each change to a table an app declares
-/// under `oltpChanges`, signed.
-pub mod oltp_changes;
-pub mod org_directory;
-pub mod seed;
-pub mod seed_apps;
-pub mod seed_fixture;
-pub mod seed_storage;
+mod agent;
+mod build_checks;
+mod environments;
+mod events;
+mod functions;
+mod oltp;
+mod publish;
 pub mod serve;
-pub mod sourcemap;
-pub mod staging_held;
-pub mod webhooks;
-pub mod workspace_custom_apps;
+
+// Every grouped module at the root, where its paths have always been.
+pub use admin::{
+    catalog_installs, custom_apps_usage_backfill, custom_apps_usage_purge, seed, seed_apps,
+    seed_fixture, seed_storage,
+};
+pub(crate) use agent::app_function_agent;
+pub use agent::{
+    agent_ask, agent_ask_staging, agent_run_stream, automation_run, custom_apps_agent_built,
+    custom_apps_agent_refusal, custom_apps_threads, data_plane,
+};
+pub use build_checks::custom_apps_build_checks;
+pub use environments::{
+    custom_apps_env_branch, custom_apps_env_schedules, custom_apps_nonproduction,
+    custom_apps_planes, custom_apps_sandboxes, custom_apps_staging_held, staging_held,
+};
+pub use events::{app_events, custom_apps_outbox, webhooks};
+pub use functions::{
+    app_function_executor, custom_apps_function_schema, custom_apps_functions,
+    custom_apps_validate, function_runtime,
+};
+pub use oltp::{custom_apps_migrations, oltp_changes};
+pub(crate) use publish::custom_apps_publish_audit;
+pub use publish::{
+    custom_app_template, custom_apps_build_history, custom_apps_open_builds, custom_apps_promote,
+    custom_apps_publish, custom_apps_publish_attempts, custom_apps_publish_form,
+    custom_apps_publish_oidc, custom_apps_publish_refusal, custom_apps_scaffold,
+    custom_apps_secrets,
+};
+pub(crate) use serve::invocation_placement;
+pub use serve::{
+    app_lifecycle, appearance, beacon, client, custom_app_provenance, custom_apps_activity,
+    custom_apps_availability, custom_apps_debug, custom_apps_gates, custom_apps_shell_context,
+    custom_apps_tail, custom_domains, health, home_widgets, html_cache, logs, me_apps,
+    org_directory, sourcemap, workspace_custom_apps, write_record_audit,
+};
 
 // ── the names the moved modules reach their neighbours by ─────────────────────
 //
@@ -202,9 +168,6 @@ pub mod custom_apps_auth {
         .await
     }
 }
-
-pub mod custom_apps_gates;
-pub mod write_record_audit;
 
 /// A staging build's semantic pin and the request that names one.
 pub mod custom_apps_staging_pin {

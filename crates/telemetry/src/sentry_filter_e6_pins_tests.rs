@@ -72,7 +72,7 @@ fn the_e6_executors_classify_alike_at_every_level() {
 #[test]
 fn the_function_seam_impl_is_dropped_at_its_new_path() {
     let old = "oxy_workspace_runtime::project_ctx::function_context";
-    let new = "oxy_api_custom_apps::data_plane::function_context";
+    let new = "oxy_api_custom_apps::agent::data_plane::function_context";
     assert_eq!(sentry_disposition(old, &Level::ERROR), Disposition::Event);
     assert!(!drop_log(Some(old)));
     assert_eq!(sentry_disposition(new, &Level::ERROR), Disposition::Drop);
@@ -89,7 +89,7 @@ fn the_function_seam_impl_is_dropped_at_its_new_path() {
 #[test]
 fn the_caller_resolver_is_dropped_at_its_new_path() {
     let old = "oxy_workspace_runtime::queued_analytics::caller";
-    let new = "oxy_api_custom_apps::agent_ask::caller";
+    let new = "oxy_api_custom_apps::agent::agent_ask::caller";
     assert_eq!(sentry_disposition(old, &Level::ERROR), Disposition::Event);
     assert!(!drop_log(Some(old)));
     assert_eq!(sentry_disposition(new, &Level::ERROR), Disposition::Drop);

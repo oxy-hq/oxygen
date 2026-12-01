@@ -617,10 +617,10 @@ fn server_sources() -> Vec<(String, String)> {
 /// request that did is long gone — so it is kept in the walk by name, like
 /// the function job executor: it mints [`custom_app_hub`] for a run whose
 /// automation is tenant-authored. `oxy-api-custom-apps`' since 2026-11-14.
-const PROCEDURE_RUN_EXECUTOR: &str = "../api-custom-apps/src/automation_run/executor.rs";
+const PROCEDURE_RUN_EXECUTOR: &str = "../api-custom-apps/src/agent/automation_run/executor.rs";
 
 /// Publish, in `oxy-api-custom-apps`.
-const CUSTOM_APPS_PUBLISH: &str = "../api-custom-apps/src/custom_apps_publish.rs";
+const CUSTOM_APPS_PUBLISH: &str = "../api-custom-apps/src/publish/custom_apps_publish.rs";
 
 /// The semantic boundary the metric-tree, cohort and world-model twins open
 /// after their surface's gate (`open_semantic_boundary`, `load_layer`). It
@@ -647,8 +647,8 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
         .into_iter()
         .filter(|(relative, text)| {
             let always_scanned = relative
-                .starts_with("../api-custom-apps/src/custom_apps_functions/")
-                || relative == "../api-custom-apps/src/app_function_executor.rs"
+                .starts_with("../api-custom-apps/src/functions/custom_apps_functions/")
+                || relative == "../api-custom-apps/src/functions/app_function_executor.rs"
                 || relative == PROCEDURE_RUN_EXECUTOR
                 || relative == CUSTOM_APPS_PUBLISH
                 || relative == SEMANTIC_BOUNDARY;
@@ -704,7 +704,7 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
 fn every_custom_app_data_plane_spawn_carries_a_hub() {
     const UNHUBBED: &[Unhubbed] = &[
         Unhubbed {
-            file: "../api-custom-apps/src/automation_run/mod.rs",
+            file: "../api-custom-apps/src/agent/automation_run/mod.rs",
             site: "spawn_periodic_sweep",
             why: "a boot-time loop started as a `SurfaceSeams::background` job, not request \
                   work: there is no request hub to inherit. What it can report is Oxy's \
@@ -714,7 +714,7 @@ fn every_custom_app_data_plane_spawn_carries_a_hub() {
                   in the platform logs. A `custom_app_hub()` would change nothing.",
         },
         Unhubbed {
-            file: "../api-custom-apps/src/custom_apps_functions/runtime/warm_pool.rs",
+            file: "../api-custom-apps/src/functions/custom_apps_functions/runtime/warm_pool.rs",
             site: "oxy-function-refill",
             why: "the warm pool's refill thread, started once on the first take, not \
                   request work: it only builds idle isolates ahead of demand, so there is \
@@ -847,12 +847,12 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
             .collect()
     };
     const THROUGH_THE_HELPER: [&str; 2] = [
-        "../api-custom-apps/src/data_plane/metric_tree.rs",
+        "../api-custom-apps/src/agent/data_plane/metric_tree.rs",
         "../api-world-model/src/customer_app/cohort.rs",
     ];
     const THROUGH_THE_GATE: [&str; 2] = [
-        "../api-custom-apps/src/data_plane/query.rs",
-        "../api-custom-apps/src/data_plane/semantic_query.rs",
+        "../api-custom-apps/src/agent/data_plane/query.rs",
+        "../api-custom-apps/src/agent/data_plane/semantic_query.rs",
     ];
 
     let scope = paths(&GATE_ENTRY_POINTS);
