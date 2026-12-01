@@ -183,7 +183,7 @@ pub async fn enqueue_track(
 /// flag is off or nothing is watched. A failure is logged and left to the
 /// sweep.
 pub async fn nudge(db: &DatabaseConnection, org_id: Uuid, workspace_id: Uuid) {
-    if !super::enabled_for(org_id) {
+    if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
         return;
     }
     match cursors::environments_of(db, workspace_id).await {
@@ -211,7 +211,7 @@ pub struct SweepReport {
 pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
     for (org_id, environment) in cursors::tracked(db).await? {
-        if !super::enabled_for(org_id) {
+        if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
             continue;
         }
         match enqueue_track(db, org_id, &environment).await {

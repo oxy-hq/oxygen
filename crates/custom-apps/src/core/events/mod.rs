@@ -25,8 +25,33 @@ pub mod table;
 pub mod table_declare;
 
 use chrono::{DateTime, Utc};
+use oxy_shared::feature_flags::{APP_EVENTS, FeatureFlags, FlagScope};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+/// Whether `app_events` is on for `org_id`. Off, app events are inert: a
+/// publish is refused, the gate refuses and warns nothing, and the relay, its
+/// sweep and retention pass the org by. Subscriptions and schema revisions
+/// still reconcile — platform metadata only — so turning the flag on works at
+/// once.
+pub fn enabled_for(flags: &dyn FeatureFlags, org_id: Uuid) -> bool {
+    flags.enabled(APP_EVENTS, FlagScope::Org(org_id))
+}
+
+/// The longest error message, in characters, a delivery or a delivery attempt
+/// stores (`app_event_deliveries.last_error`, `app_event_delivery_attempts.error`):
+/// what went wrong, never a dump of what the handler held.
+pub const MAX_ERROR_CHARS: usize = 1_000;
+
+/// `error` as a delivery or attempt stores it: at most [`MAX_ERROR_CHARS`]
+/// characters, the last of them `…` when it was cut.
+pub fn cap_error(error: &str) -> String {
+    if error.chars().nth(MAX_ERROR_CHARS).is_none() {
+        return error.to_string();
+    }
+    let kept: String = error.chars().take(MAX_ERROR_CHARS - 1).collect();
+    format!("{kept}…")
+}
 
 /// The namespace of every event id (the UUIDv5 namespace of [`event_id`]).
 ///
@@ -247,6 +272,16 @@ mod tests {
             rootid: Uuid::nil(),
             depth: 0,
         }
+    }
+
+    #[test]
+    fn an_error_is_capped_on_a_character_boundary() {
+        assert_eq!(cap_error("boom"), "boom");
+        let exact = "é".repeat(MAX_ERROR_CHARS);
+        assert_eq!(cap_error(&exact), exact, "at the cap, kept whole");
+        let capped = cap_error(&"é".repeat(MAX_ERROR_CHARS + 50));
+        assert_eq!(capped.chars().count(), MAX_ERROR_CHARS);
+        assert!(capped.ends_with('…'), "{capped}");
     }
 
     #[test]

@@ -69,7 +69,7 @@ pub async fn check(
     target: &app_builds::Model,
     scope: GateScope,
 ) -> Result<GateReport, DbErr> {
-    if !super::enabled_for(app.org_id) {
+    if !events_on(app.org_id) {
         return Ok(GateReport::default());
     }
     let declared = EventCatalog::from_manifest(target.manifest_json.as_ref())
@@ -189,4 +189,10 @@ pub async fn audit_override(
         .environment(PRODUCTION)
         .metadata(json!({ "build": build, "broken": Value::from(broken.to_vec()) }));
     audit::record_best_effort(db, entry).await;
+}
+
+/// Whether app events are on for `org_id`, read through the process's
+/// feature-flags port (`oxy_custom_apps::events::enabled_for`).
+fn events_on(org_id: uuid::Uuid) -> bool {
+    oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id)
 }

@@ -22,7 +22,6 @@ use serde::{Deserialize, Serialize};
 use tokio_postgres::Client;
 use uuid::Uuid;
 
-use super::enabled_for;
 use super::owner::{current_tenant, owner_client};
 use super::relay::holds::{self, HoldKind, Holds, Release};
 use super::relay::{BASELINE_STATEMENT_TIMEOUT, BEGIN_LOCK_TIMEOUT, PRODUCTION};
@@ -176,7 +175,7 @@ pub async fn resync_with(
     table: Option<&str>,
     chunk: i64,
 ) -> Result<ResyncReport, ResyncError> {
-    if !enabled_for(org_id) {
+    if !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id) {
         return Err(ResyncError::Off);
     }
     let writer = app_writer_name(app_slug).ok_or(ResyncError::NoCapture)?;

@@ -22,7 +22,6 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
 use super::reply::ApiError;
-use crate::app_events::enabled_for;
 
 /// A caller admitted to an org-wide route.
 pub(super) struct OrgAdmitted {
@@ -182,7 +181,7 @@ async fn decide(
 }
 
 fn flag_on(org_id: Uuid) -> Result<(), ApiError> {
-    if enabled_for(org_id) {
+    if oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
         Ok(())
     } else {
         Err(ApiError::not_enabled())

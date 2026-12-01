@@ -134,7 +134,7 @@ pub async fn run(
     let (Some(app), Some(build)) = (app, build) else {
         return Ok("the app or the build is gone; nothing to write".to_string());
     };
-    if !settings::enabled_for(app.org_id) {
+    if !settings::enabled_for(oxy_feature_flags::port(), app.org_id) {
         return Ok("the promote checks gate is off for the app's org; nothing written".to_string());
     }
     let key = task.key();

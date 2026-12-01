@@ -576,7 +576,7 @@ pub(crate) async fn enable_oltp_changes(t: &Tenant) {
         oxy_feature_flags::cache::load_once(crate::oltp_changes_fixture::flag_db(&t.db))
             .await
             .expect("load the flag cache");
-        if oxy_api_custom_apps::oltp_changes::enabled_for(t.org_id) {
+        if oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), t.org_id) {
             return;
         }
     }

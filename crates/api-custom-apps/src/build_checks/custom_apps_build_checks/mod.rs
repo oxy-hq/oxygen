@@ -98,16 +98,17 @@ pub mod executor;
 pub mod files;
 pub mod functions;
 pub mod handlers;
-pub mod kind;
 pub mod production;
 pub mod queue;
 pub mod requester;
 pub mod runner;
 pub mod seen;
-pub mod settings;
 pub mod settled;
 pub mod stalled;
 pub mod store;
+// The vocabulary and the settings live in `oxy-custom-apps`; re-exported so
+// every `custom_apps_build_checks::{kind, settings}` path still resolves.
+pub use oxy_custom_apps::build_checks::{kind, settings};
 pub mod task;
 pub mod validation;
 

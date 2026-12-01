@@ -66,3 +66,25 @@ pub const COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS_FLAG: &str =
 /// `*.agent.yml` file, or an automation `agent_ref` naming one. Born as a
 /// flag: it has no environment override.
 pub const COMPILE_REFUSE_CLASSIC_AGENTS_FLAG: &str = "compile_refuse_classic_agents";
+
+/// App events, per org: an Oxy Function's `ctx.events.publish` and
+/// `tx.events.publish` put an event in the org's outbox only where this serves
+/// `on` (app events design §10, step 2). Read for the
+/// publishing app's org; everywhere else a publish is refused `EventsNotEnabled`.
+pub const APP_EVENTS: &str = "app_events";
+
+/// The OLTP change stream's capture, per org (OLTP change stream design §8,
+/// phase 1): a production promote installs capture on the tables an app
+/// declares under `oltpChanges`, and removes it from those it no longer
+/// declares, only where this serves `on`. Read for
+/// the promoting app's org; off, a promote installs nothing and opens no
+/// store connection for it.
+pub const OLTP_CHANGES: &str = "oltp_changes";
+
+/// The promote checks gate, per org (`internal-docs/custom-app-sandboxes.md`
+/// section 5.9): where this serves `on`, a staging attempt also has `smoke` and
+/// `changes`, and the checks an app requires hold a promote to production
+/// (`checks_not_passed`, `checks_running`, `changes_not_seen`). Read with
+/// `FlagScope::Org` and the app's org; off, a build is checked as in phase 1
+/// and no check holds a move.
+pub const PROMOTE_CHECKS_GATE: &str = "promote_checks_gate";

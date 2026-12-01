@@ -80,12 +80,12 @@ pub use self::bundles::{
     function_schema, precompress, publish_attempts, updates,
 };
 pub use self::core::{
-    agent, agent_built, app_check, app_names, auth, authenticate, automation_run, build_state,
-    cache, calls, catalog, custom_domains, env_resolve, environments, events, function_trigger,
-    gate, github_oidc_keys, manifest, non_production, oltp_changes, platform_access, publish_authz,
-    reach, resolve, sandbox_activity, sandbox_instance, sandbox_own, sandbox_reach,
-    sandbox_retention, secret_audit, secret_grants, secret_scope, source, staging_pin, sync,
-    thread_source, workspace_actions, write_record,
+    agent, agent_built, app_check, app_names, auth, authenticate, automation_run, build_checks,
+    build_state, cache, calls, catalog, custom_domains, env_resolve, environments, events,
+    function_trigger, gate, github_oidc_keys, manifest, non_production, oltp_changes,
+    platform_access, publish_authz, reach, resolve, sandbox_activity, sandbox_instance,
+    sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_grants, secret_scope,
+    source, staging_pin, sync, thread_source, workspace_actions, write_record,
 };
 pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]

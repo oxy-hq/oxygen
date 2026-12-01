@@ -303,7 +303,7 @@ mod tests {
     fn the_checks_hold_a_promote_only_and_an_override_clears_only_them() {
         use super::super::checks_gate;
         use super::super::error::{CHANGES_NOT_SEEN, CHECKS_NOT_PASSED};
-        use crate::custom_apps_build_checks::settings::Settings;
+        use oxy_custom_apps::build_checks::settings::Settings;
 
         // A build never checked, in an app that also asks for a person's look.
         let asking = Settings {

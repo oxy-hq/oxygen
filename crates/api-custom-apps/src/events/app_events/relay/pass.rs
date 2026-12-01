@@ -33,7 +33,7 @@ pub async fn relay_once(
         tracing::debug!(%org_id, environment, "app events: this environment's outbox is not relayed");
         return Ok(RelayStats::default());
     }
-    if !crate::app_events::enabled_for(org_id) {
+    if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id) {
         // Inert: the rows wait, the store is not touched.
         tracing::debug!(%org_id, environment, "app events: off for this org; nothing relayed");
         return Ok(RelayStats::default());

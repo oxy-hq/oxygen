@@ -9,9 +9,9 @@ use entity::apps;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::custom_apps_build_checks::settings::{self as checks_settings, SettingsDto};
 use crate::custom_apps_promote::OverrideRequest;
 use crate::custom_apps_source::SourceSpec;
+use oxy_custom_apps::build_checks::settings::{self as checks_settings, SettingsDto};
 
 use oxy_shared::utils::custom_app_url::build_pretty_url;
 
@@ -240,8 +240,10 @@ pub struct AppResponse {
 impl AppResponse {
     pub(super) fn from_model_with_org(m: apps::Model, org_slug: &str) -> Self {
         let url = build_pretty_url(org_slug, &m.slug);
-        let promotion_checks =
-            checks_settings::Settings::of(&m).dto(checks_settings::enabled_for(m.org_id));
+        let promotion_checks = checks_settings::Settings::of(&m).dto(checks_settings::enabled_for(
+            oxy_feature_flags::port(),
+            m.org_id,
+        ));
         // `subdomain_url_for` returns None when the cluster's admin host
         // doesn't fit the auto-derivation convention (local dev /
         // custom-branded host), which is the only case where the row

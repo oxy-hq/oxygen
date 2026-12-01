@@ -159,7 +159,10 @@ pub async fn after_report(
     verdicts: &[(CheckKind, Outcome)],
 ) {
     let production = key.environment == CheckEnvironment::Production.name();
-    if !production || !wrote_a_failure(wrote, verdicts) || !settings::enabled_for(app.org_id) {
+    if !production
+        || !wrote_a_failure(wrote, verdicts)
+        || !settings::enabled_for(oxy_feature_flags::port(), app.org_id)
+    {
         return;
     }
     let task = ProductionFailedTask::of(app, build, key.attempt);

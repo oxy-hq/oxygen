@@ -99,8 +99,8 @@ fn the_four_eyes_rule_refuses_every_promoting_publish_while_it_is_on() {
 /// that requires none is not held.
 #[test]
 fn the_promote_checks_gate_refuses_a_promoting_publish_of_an_unchecked_build() {
-    use crate::custom_apps_build_checks::settings::Settings;
     use crate::custom_apps_promote::error::CHECKS_NOT_PASSED;
+    use oxy_custom_apps::build_checks::settings::Settings;
 
     let refused_with = |settings: &Settings| {
         let checks = checks_gate::evaluate(settings, Vec::new(), chrono::Utc::now());

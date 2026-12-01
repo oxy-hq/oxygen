@@ -351,7 +351,9 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
         build_pk,
         migrations::PromoteFiles {
             declared: &ctx.inflated.declared_migrations,
-            captures_changes: crate::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
+            captures_changes: oxy_custom_apps::oltp_changes::signs(
+                ctx.inflated.manifest_json.as_ref(),
+            ),
         },
     )
     .await
@@ -383,7 +385,7 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
     crate::custom_apps_migrations::promote_nudge::nudge_after_install(
         ctx.db,
         ctx.org.id,
-        crate::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
+        oxy_custom_apps::oltp_changes::signs(ctx.inflated.manifest_json.as_ref()),
     )
     .await;
     // The app's Airhouse tables, after its OLTP schema and under the same rule.

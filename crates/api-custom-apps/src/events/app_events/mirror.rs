@@ -372,7 +372,7 @@ async fn pending_events(db: &DatabaseConnection) -> Result<Vec<app_events::Model
     let mut enabled = Vec::new();
     for row in rows {
         let org: Uuid = row.try_get("", "org_id")?;
-        if super::enabled_for(org) {
+        if oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org) {
             enabled.push(org);
         }
     }
@@ -483,7 +483,7 @@ pub async fn prune_pass(db: &DatabaseConnection) {
         let Some(org) = org_of_workspace(db, tenant.workspace_id).await else {
             continue;
         };
-        if !super::enabled_for(org) {
+        if !oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org) {
             continue;
         }
         match log.prune(db, tenant.workspace_id, KEEP_DAYS).await {

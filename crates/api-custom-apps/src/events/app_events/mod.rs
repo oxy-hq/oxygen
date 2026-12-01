@@ -25,31 +25,6 @@ use uuid::Uuid;
 
 use oxy_custom_apps::function_schema::MAX_SCHEMA_BYTES;
 
-/// Whether `app_events` is on for `org_id`. Off, app events are inert: a
-/// publish is refused, the gate refuses and warns nothing, and the relay, its
-/// sweep and retention pass the org by. Subscriptions and schema revisions
-/// still reconcile — platform metadata only — so turning the flag on works at
-/// once.
-pub fn enabled_for(org_id: Uuid) -> bool {
-    use oxy_feature_flags::{APP_EVENTS, FlagContext, is_enabled_for};
-    is_enabled_for(APP_EVENTS, &FlagContext::org(org_id))
-}
-
-/// The longest error message, in characters, a delivery or a delivery attempt
-/// stores (`app_event_deliveries.last_error`, `app_event_delivery_attempts.error`):
-/// what went wrong, never a dump of what the handler held.
-pub const MAX_ERROR_CHARS: usize = 1_000;
-
-/// `error` as a delivery or attempt stores it: at most [`MAX_ERROR_CHARS`]
-/// characters, the last of them `…` when it was cut.
-pub fn cap_error(error: &str) -> String {
-    if error.chars().nth(MAX_ERROR_CHARS).is_none() {
-        return error.to_string();
-    }
-    let kept: String = error.chars().take(MAX_ERROR_CHARS - 1).collect();
-    format!("{kept}…")
-}
-
 /// The events a build's manifest declares, each schema checked. Names the
 /// event in the message, so a publish refused for a bad schema says which.
 ///
@@ -94,16 +69,7 @@ pub async fn record_revisions(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_error_is_capped_on_a_character_boundary() {
-        assert_eq!(cap_error("boom"), "boom");
-        let exact = "é".repeat(MAX_ERROR_CHARS);
-        assert_eq!(cap_error(&exact), exact, "at the cap, kept whole");
-        let capped = cap_error(&"é".repeat(MAX_ERROR_CHARS + 50));
-        assert_eq!(capped.chars().count(), MAX_ERROR_CHARS);
-        assert!(capped.ends_with('…'), "{capped}");
-    }
+    use oxy_custom_apps::events::MAX_ERROR_CHARS;
 
     /// R40: an event's schema is held to the 16 KiB a function's schema is
     /// (`MAX_SCHEMA_BYTES`), at admission, naming the event: every schema

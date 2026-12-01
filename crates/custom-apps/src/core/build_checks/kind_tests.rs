@@ -98,10 +98,8 @@ fn the_models_rows_are_the_design_audit_and_the_summary() {
     {
         assert!(!is_models(kind.as_str()), "{kind:?}");
     }
-    assert_eq!(
-        MODEL_KINDS[1],
-        crate::custom_apps_build_checks::dto::SUMMARY_KIND
-    );
+    // `oxy-api-custom-apps`' dto tests hold `dto::SUMMARY_KIND` to this.
+    assert_eq!(MODEL_KINDS[1], "summary");
 }
 
 #[test]

@@ -15,6 +15,7 @@ pub mod app_names;
 pub mod auth;
 pub mod authenticate;
 pub mod automation_run;
+pub mod build_checks;
 pub mod build_state;
 pub mod cache;
 pub mod calls;

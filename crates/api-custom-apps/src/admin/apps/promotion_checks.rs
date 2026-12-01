@@ -44,7 +44,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::dto::AppResponse;
-use crate::custom_apps_build_checks::settings::Settings;
+use oxy_custom_apps::build_checks::settings::Settings;
 
 /// The audit action of a change to the settings.
 pub const CHECKS_CHANGED: &str = "app.promotion_checks_changed";

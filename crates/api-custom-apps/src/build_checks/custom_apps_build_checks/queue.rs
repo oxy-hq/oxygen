@@ -119,7 +119,8 @@ async fn queue_production_attempt(
     build: &app_builds::Model,
     previous: Option<Uuid>,
 ) -> Vec<String> {
-    let checked = settings::enabled_for(app.org_id) && Settings::of(app).production_smoke;
+    let checked = settings::enabled_for(oxy_feature_flags::port(), app.org_id)
+        && Settings::of(app).production_smoke;
     if previous == Some(build.id) || !checked {
         return Vec::new();
     }

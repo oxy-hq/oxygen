@@ -64,7 +64,9 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
     let now = platform_now(db).await?;
     for due in marks::due(db, REDRAIN_MARGIN, REDRAIN_EVERY).await? {
         let (org_id, environment) = (due.org_id, due.environment.as_str());
-        if environment != PRODUCTION || !crate::oltp_changes::enabled_for(org_id) {
+        if environment != PRODUCTION
+            || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
+        {
             continue;
         }
         let waited = (now - due.pending_since).to_std();
@@ -95,7 +97,7 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
             }
         }
     }
-    let backlog = health::backlog(db, crate::oltp_changes::enabled_for)
+    let backlog = health::backlog(db, |org_id| oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id))
         .await
         .inspect_err(|e| tracing::warn!(error = %e, "oltp_changes sweep could not read the failing marks and holds"))
         .ok();
@@ -165,7 +167,9 @@ async fn flagged_stores(db: &DatabaseConnection) -> Result<Vec<Uuid>, DbErr> {
         .await?;
     Ok(orgs
         .into_iter()
-        .filter(|org_id| crate::oltp_changes::enabled_for(*org_id))
+        .filter(|org_id| {
+            oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), *org_id)
+        })
         .collect())
 }
 

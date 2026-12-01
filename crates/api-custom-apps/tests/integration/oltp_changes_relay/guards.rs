@@ -3,7 +3,6 @@
 //! flag off, and a store where capture was never installed is not woken
 //! again.
 
-use oxy_api_custom_apps::oltp_changes::enabled_for;
 use oxy_api_custom_apps::oltp_changes::relay::{Limits, REDRAIN_EVERY, REDRAIN_MARGIN, RelayStats};
 use oxy_custom_apps::oltp_changes::relay_marks::{due, nudge};
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};
@@ -96,7 +95,10 @@ async fn the_relay_is_inert_outside_production_and_without_the_flag() {
         assert_eq!(r.lease_epoch("staging").await, None, "no staging lease");
 
         disable_oltp_changes(&r.app.t).await;
-        assert!(!enabled_for(r.app.org()), "the flag is off");
+        assert!(
+            !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), r.app.org()),
+            "the flag is off"
+        );
         let off = r.try_pass(PRODUCTION, &limits).await;
         assert_eq!(off, Ok(RelayStats::default()));
         let leased = r.lease_epoch(PRODUCTION).await;

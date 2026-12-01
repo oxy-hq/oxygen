@@ -106,7 +106,7 @@ async fn queue_the_notes(
     key: &AttemptKey,
 ) {
     let staging = key.environment == CheckEnvironment::Staging.name();
-    if !staging || !settings::enabled_for(app.org_id) {
+    if !staging || !settings::enabled_for(oxy_feature_flags::port(), app.org_id) {
         return;
     }
     let notes = BuildChecksAiTask::of(app, build, key.attempt);

@@ -171,7 +171,7 @@ pub(super) async fn apply_as(
 pub(crate) struct PromoteFiles<'a> {
     /// The build's declared migration files.
     pub declared: &'a [DeclaredMigration],
-    /// The build declares a table under `oltpChanges` (`oltp_changes::signs`):
+    /// The build declares a table under `oltpChanges` (`oxy_custom_apps::oltp_changes::signs`):
     /// each file's transaction is signed as `migration:<file>`, with no
     /// invocation.
     pub captures_changes: bool,

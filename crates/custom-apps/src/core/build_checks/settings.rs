@@ -24,15 +24,15 @@
 //! `seen_required` is how it holds a promote.
 
 use entity::apps;
+use oxy_shared::feature_flags::{FeatureFlags, FlagScope, PROMOTE_CHECKS_GATE};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::kind::CheckKind;
 
 /// Whether the promote checks gate is on for `org_id`.
-pub fn enabled_for(org_id: Uuid) -> bool {
-    use oxy_feature_flags::{FlagContext, PROMOTE_CHECKS_GATE, is_enabled_for};
-    is_enabled_for(PROMOTE_CHECKS_GATE, &FlagContext::org(org_id))
+pub fn enabled_for(flags: &dyn FeatureFlags, org_id: Uuid) -> bool {
+    flags.enabled(PROMOTE_CHECKS_GATE, FlagScope::Org(org_id))
 }
 
 /// The staging kinds an app may require, in a build's list order: what it

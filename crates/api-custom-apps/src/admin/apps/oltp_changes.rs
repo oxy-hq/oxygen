@@ -242,7 +242,7 @@ pub async fn sync(
 ) -> Result<Json<SyncQueued>, Refusal> {
     let db = establish_connection().await.map_err(internal)?;
     let app = app_in_scope(&db, &actor, id).await?;
-    if !crate::oltp_changes::enabled_for(app.org_id) {
+    if !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), app.org_id) {
         return Err((
             StatusCode::CONFLICT,
             "the org's oltp_changes flag is off".to_owned(),

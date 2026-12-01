@@ -313,3 +313,13 @@ fn a_build_never_checked_answers_none_and_a_summary_row_is_lifted_out() {
 
 #[path = "dto_unanswered_tests.rs"]
 mod unanswered;
+
+/// The summary row is the models' second kind (`kind::MODEL_KINDS`), the
+/// row the list folds into the build's summary.
+#[test]
+fn the_summary_row_is_the_second_models_kind() {
+    assert_eq!(
+        oxy_custom_apps::build_checks::kind::MODEL_KINDS[1],
+        SUMMARY_KIND
+    );
+}

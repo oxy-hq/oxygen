@@ -164,7 +164,7 @@ pub async fn install_on_promote(
     declared: Option<&OltpChangesConfig>,
 ) -> Result<InstallSummary, InstallError> {
     let declared = plan::declared_tables(declared);
-    if !super::enabled_for(org_id) {
+    if !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id) {
         if !declared.is_empty() {
             tracing::info!(
                 %org_id,

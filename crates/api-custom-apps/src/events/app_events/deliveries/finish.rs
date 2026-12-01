@@ -1,7 +1,7 @@
 //! Closing an attempt: how it ended, and what that does to its delivery
 //! (the parent module's docs say when each is called, and why each is fenced
 //! on its attempt's number). The error is stored capped
-//! ([`cap_error`](crate::app_events::cap_error)), on the attempt and on the
+//! ([`cap_error`](oxy_custom_apps::events::cap_error)), on the attempt and on the
 //! delivery alike.
 
 use chrono::Utc;
@@ -15,7 +15,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use super::{AttemptOutcome, PENDING, lock};
-use crate::app_events::cap_error;
+use oxy_custom_apps::events::cap_error;
 
 /// The listener answered 2xx: `attempt` is `ok` and the delivery acked.
 pub async fn finish_ok(

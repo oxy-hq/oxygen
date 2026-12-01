@@ -30,7 +30,6 @@ use entity::{
     app_event_deliveries as deliveries, app_event_delivery_attempts as attempts, app_events,
 };
 use futures::FutureExt as _;
-use oxy_api_custom_apps::app_events::MAX_ERROR_CHARS;
 use oxy_api_custom_apps::app_events::deliveries::{
     AttemptOutcome, BODY_GONE, CRASHED, DeliveryStart, begin, finish_err, finish_ok,
 };
@@ -39,6 +38,7 @@ use oxy_api_custom_apps::app_events::retention::sweep_org;
 use oxy_api_custom_apps::app_events::schema::live_revision;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_custom_apps::events::MAX_ERROR_CHARS;
 use oxy_custom_apps::events::provenance::{Provenance, sign_hex};
 use oxy_custom_apps::events::{event_id, jsonb_text_len, qualified_type};
 use oxy_oltp::WriterRef;

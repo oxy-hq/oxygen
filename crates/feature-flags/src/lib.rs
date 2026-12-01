@@ -92,7 +92,7 @@ pub fn is_enabled_for(key: &'static str, ctx: &FlagContext) -> bool {
 /// `tx.events.publish` put an event in the org's outbox only where this serves
 /// `on` (app events design §10, step 2). Read with [`is_enabled_for`] and the
 /// publishing app's org; everywhere else a publish is refused `EventsNotEnabled`.
-pub const APP_EVENTS: &str = "app_events";
+pub use oxy_shared::feature_flags::APP_EVENTS;
 
 /// The OLTP change stream's capture, per org (OLTP change stream design §8,
 /// phase 1): a production promote installs capture on the tables an app
@@ -100,7 +100,7 @@ pub const APP_EVENTS: &str = "app_events";
 /// declares, only where this serves `on`. Read with [`is_enabled_for`] and
 /// the promoting app's org; off, a promote installs nothing and opens no
 /// store connection for it.
-pub const OLTP_CHANGES: &str = "oltp_changes";
+pub use oxy_shared::feature_flags::OLTP_CHANGES;
 
 /// The react analytics runtime, per org, and its only switch: where this serves
 /// `on`, a served analytics chat runs on the react runtime (an agent react
@@ -119,7 +119,7 @@ pub use oxy_shared::feature_flags::REACT_RUNTIME;
 /// (`checks_not_passed`, `checks_running`, `changes_not_seen`). Read with
 /// [`is_enabled_for`] and the app's org; off, a build is checked as in phase 1
 /// and no check holds a move.
-pub const PROMOTE_CHECKS_GATE: &str = "promote_checks_gate";
+pub use oxy_shared::feature_flags::PROMOTE_CHECKS_GATE;
 
 /// Per-user memory for react runs, per org: a served react run reads the
 /// requesting user's notes for the workspace and may save new ones in a

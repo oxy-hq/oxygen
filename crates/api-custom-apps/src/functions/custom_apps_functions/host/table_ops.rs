@@ -79,7 +79,7 @@ impl ProjectFunctionHost {
 
     /// `events.changes`: one page of what this run's event changed.
     pub(super) async fn table_changes(&self, payload: Value) -> Result<Value, String> {
-        if !crate::app_events::enabled_for(self.org_id) {
+        if !events_on(self.org_id) {
             return Err("EventsNotEnabled: app events are not enabled for this org".to_string());
         }
         let cause = self.event_cause.as_ref().ok_or(NOT_YOURS)?;
@@ -136,6 +136,12 @@ impl ProjectFunctionHost {
             })?;
         serde_json::to_value(page).map_err(|e| e.to_string())
     }
+}
+
+/// Whether app events are on for `org_id`, read through the process's
+/// feature-flags port (`oxy_custom_apps::events::enabled_for`).
+fn events_on(org_id: uuid::Uuid) -> bool {
+    oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org_id)
 }
 
 #[cfg(test)]

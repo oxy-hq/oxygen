@@ -394,7 +394,9 @@ pub async fn relay_once_with(
     environment: &str,
     limits: &Limits,
 ) -> Result<RelayStats, String> {
-    if environment != PRODUCTION || !super::enabled_for(org_id) {
+    if environment != PRODUCTION
+        || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
+    {
         tracing::debug!(%org_id, environment, "oltp_changes: not relayed here; nothing to do");
         return Ok(RelayStats::default());
     }

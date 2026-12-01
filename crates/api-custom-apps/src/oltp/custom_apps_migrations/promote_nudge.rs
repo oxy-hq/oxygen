@@ -20,7 +20,9 @@ pub(super) async fn nudge_before_apply(
     org_id: Uuid,
     captures_changes: bool,
 ) -> Result<(), MigrationError> {
-    if !captures_changes || !crate::oltp_changes::enabled_for(org_id) {
+    if !captures_changes
+        || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
+    {
         return Ok(());
     }
     marks::nudge(db, org_id, ENVIRONMENT)
@@ -38,7 +40,9 @@ pub(crate) async fn nudge_after_install(
     org_id: Uuid,
     captures_changes: bool,
 ) {
-    if !captures_changes || !crate::oltp_changes::enabled_for(org_id) {
+    if !captures_changes
+        || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), org_id)
+    {
         return;
     }
     if let Err(e) = marks::nudge(db, org_id, ENVIRONMENT).await {

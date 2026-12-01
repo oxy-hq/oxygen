@@ -78,7 +78,7 @@ impl CheckEnvironment {
 pub fn kinds_of(environment: &str, org_id: uuid::Uuid) -> Vec<CheckKind> {
     CheckEnvironment::stored(environment)
         .unwrap_or_default()
-        .kinds(settings::enabled_for(org_id))
+        .kinds(settings::enabled_for(oxy_feature_flags::port(), org_id))
 }
 
 #[cfg(test)]

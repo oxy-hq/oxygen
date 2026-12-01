@@ -37,8 +37,8 @@ use sea_orm::DbErr;
 use uuid::Uuid;
 
 use super::{FunctionRun, JobArgs, run_function};
-use crate::app_events::cap_error;
 use crate::app_events::deliveries::{self, AttemptOutcome, DeliveryInfo, DeliveryStart};
+use oxy_custom_apps::events::cap_error;
 
 /// One attempt of the delivery `delivery_id`, as the module docs describe:
 /// open it, check the listener still subscribes, stand up who a send runs as,

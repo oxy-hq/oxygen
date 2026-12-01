@@ -63,7 +63,7 @@ impl ProjectFunctionHost {
         &self,
     ) -> Result<(), String> {
         if !signs(self.caps.oltp_changes, &self.policy)
-            || !crate::oltp_changes::enabled_for(self.org_id)
+            || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), self.org_id)
         {
             return Ok(());
         }
@@ -94,7 +94,7 @@ impl ProjectFunctionHost {
     ) {
         if !renudges_after(took)
             || !signs(self.caps.oltp_changes, &self.policy)
-            || !crate::oltp_changes::enabled_for(self.org_id)
+            || !oxy_custom_apps::oltp_changes::enabled_for(oxy_feature_flags::port(), self.org_id)
         {
             return;
         }

@@ -61,7 +61,7 @@
 //! caught; a redeliver recovers them.
 //!
 //! **No error text holds the body.** Every error an attempt or a delivery
-//! stores is capped ([`super::cap_error`]), and the body read's own errors
+//! stores is capped ([`cap_error`](oxy_custom_apps::events::cap_error)), and the body read's own errors
 //! name the event, never its content.
 
 use agentic_core::delegation::TaskPolicy;
@@ -79,8 +79,8 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::cap_error;
 use super::envelope::{BodyError, Records, load_event_data};
+use oxy_custom_apps::events::cap_error;
 
 mod finish;
 pub use finish::{finish_dead, finish_err, finish_ok};

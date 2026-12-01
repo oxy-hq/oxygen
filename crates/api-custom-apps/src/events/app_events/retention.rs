@@ -176,7 +176,7 @@ async fn event_orgs(db: &DatabaseConnection, org: Option<Uuid>) -> Result<Vec<Uu
     };
     Ok(candidates
         .into_iter()
-        .filter(|&org| super::enabled_for(org))
+        .filter(|&org| oxy_custom_apps::events::enabled_for(oxy_feature_flags::port(), org))
         .collect())
 }
 
@@ -210,7 +210,7 @@ async fn in_batches(
 
 /// Step 1. The error is the run's own, else what the delivery already
 /// recorded, else the task's status; capped at
-/// [`MAX_ERROR_CHARS`](super::MAX_ERROR_CHARS) characters. An attempt still
+/// [`MAX_ERROR_CHARS`](oxy_custom_apps::events::MAX_ERROR_CHARS) characters. An attempt still
 /// open on the delivery (its worker died during it) is closed as a `crash`,
 /// with [`CRASHED`](super::deliveries::CRASHED), as the next `begin` would
 /// have closed it, so no attempt stays open after its delivery is dead. The

@@ -42,11 +42,11 @@ use super::checks_override::{AcceptedOverride, ChecksAsk};
 use super::error::{Blocker, CHANGES_NOT_SEEN, CHECKS_NOT_PASSED, CHECKS_RUNNING, PromoteError};
 use super::production::ProductionMove;
 use crate::custom_apps_build_checks::dto::{self, SUMMARY_KIND};
-use crate::custom_apps_build_checks::kind::{CheckKind, CheckStatus};
-use crate::custom_apps_build_checks::settings::{self, Settings};
 use crate::custom_apps_build_checks::store;
 use crate::custom_apps_build_history as history;
 use crate::custom_apps_environments::EnvAction;
+use oxy_custom_apps::build_checks::kind::{CheckKind, CheckStatus};
+use oxy_custom_apps::build_checks::settings::{self, Settings};
 
 /// One row of the attempt, as the plan lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -327,7 +327,7 @@ pub async fn read<C: ConnectionTrait>(
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Result<Option<Checks>, PromoteError> {
-    if !settings::enabled_for(app.org_id) {
+    if !settings::enabled_for(oxy_feature_flags::port(), app.org_id) {
         return Ok(None);
     }
     let rows = store::rows_of_build(conn, build.id, &AppEnvironment::Staging.name())
@@ -368,7 +368,10 @@ async fn gate_at_move<C: ConnectionTrait>(
     previous: Option<Uuid>,
 ) -> Result<AtMove, PromoteError> {
     let restamp = previous == Some(build.id);
-    if matches!(mv.checks, ChecksAsk::Fixture(_)) || restamp || !settings::enabled_for(row.org_id) {
+    if matches!(mv.checks, ChecksAsk::Fixture(_))
+        || restamp
+        || !settings::enabled_for(oxy_feature_flags::port(), row.org_id)
+    {
         return Ok(AtMove::default());
     }
     if mv.action == EnvAction::Rollback {

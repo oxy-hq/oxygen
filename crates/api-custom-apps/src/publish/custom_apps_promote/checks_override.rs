@@ -48,8 +48,8 @@ use serde_json::json;
 
 use super::checks_gate::Checks;
 use super::error::PromoteError;
-use crate::custom_apps_build_checks::kind::cap;
-use crate::custom_apps_build_checks::settings;
+use oxy_custom_apps::build_checks::kind::cap;
+use oxy_custom_apps::build_checks::settings;
 
 /// The audit action of an override that cleared a check blocker.
 pub const CHECKS_OVERRIDDEN: &str = "app.promote_checks_overridden";
@@ -163,7 +163,7 @@ pub async fn ask(
     app: &apps::Model,
     request: Option<&OverrideRequest>,
 ) -> Result<GateAsk, PromoteError> {
-    if !settings::enabled_for(app.org_id) {
+    if !settings::enabled_for(oxy_feature_flags::port(), app.org_id) {
         return Ok(GateAsk::default());
     }
     let standing = may_override(db, actor, publish_token, app).await;
