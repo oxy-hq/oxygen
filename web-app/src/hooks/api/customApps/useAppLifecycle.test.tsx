@@ -4,7 +4,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CustomAppsService } from "@/services/api/customApps";
-import type { AppAvailabilityReading, CustomApp } from "@/types/apps";
+import type { AppAvailabilityReading, AppBuildHistory, CustomApp } from "@/types/apps";
 import type { LifecycleAppRef } from "./deriveLifecycle";
 import { useAppLifecycle } from "./useAppLifecycle";
 
@@ -42,6 +42,12 @@ const wrapper = ({ children }: { children: ReactNode }) => (
     {children}
   </QueryClientProvider>
 );
+
+const withClient =
+  (client: QueryClient) =>
+  ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -100,5 +106,59 @@ describe("useAppLifecycle availability", () => {
 
     expect(CustomAppsService.list).toHaveBeenCalledWith({ id: "app-1", limit: 1 });
     expect(result.current.verdict.status).toBe("down");
+  });
+});
+
+describe("useAppLifecycle across a publish", () => {
+  const build = (published: boolean) => ({
+    id: "b1",
+    build_id: "86559655deadbeef",
+    created_at: "2026-12-01T09:13:18Z",
+    is_draft: true,
+    is_published: published
+  });
+
+  it("holds the settled card while the history lags the row, then moves in one step", async () => {
+    // The CI failure: after Publish the row came back published ~560ms before the
+    // history did, and the card read "Published, no build recorded" with Promote offered.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.mocked(CustomAppsService.listBuilds).mockResolvedValue({ builds: [build(false)] });
+    const draft = { ...row(), published_at: null };
+    const { result, rerender } = renderHook(({ app }) => useAppLifecycle(app), {
+      wrapper: withClient(client),
+      initialProps: { app: draft as LifecycleAppRef }
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(result.current.published).toBe(false);
+
+    let land: (h: AppBuildHistory) => void = () => {};
+    vi.mocked(CustomAppsService.listBuilds).mockReturnValue(
+      new Promise((resolve) => {
+        land = resolve;
+      })
+    );
+    void client.invalidateQueries({ queryKey: ["customApps"] });
+    // The row lands first; the history is still in flight.
+    rerender({ app: row() });
+
+    expect(result.current.published).toBe(false);
+    expect(result.current.liveBuild).toBeNull();
+
+    land({ builds: [build(true)] });
+    await waitFor(() => expect(result.current.published).toBe(true));
+    expect(result.current.liveBuild?.build_id).toBe("86559655deadbeef");
+    expect(result.current.draftAhead).toBe(false);
+  });
+
+  it("shows a disagreement that outlives the reads, which is data rather than a race", async () => {
+    vi.mocked(CustomAppsService.listBuilds).mockResolvedValue({ builds: [build(false)] });
+    const app = row();
+    const { result } = renderHook(() => useAppLifecycle(app), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.published).toBe(true);
+    expect(result.current.liveBuild).toBeNull();
   });
 });

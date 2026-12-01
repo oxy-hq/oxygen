@@ -105,3 +105,18 @@ export function deriveLifecycle({
     error
   };
 }
+
+/**
+ * The registry row and the build history disagree about whether production serves
+ * anything: the row is published and no retained build is live, or the reverse.
+ *
+ * `published` comes from the app's row and the live build from `GET …/builds`, two
+ * reads. The backend moves production's pointer and `published_at` in one transaction,
+ * so a disagreement over an app with builds is almost always one read landing before the
+ * other after a publish or unpublish. For about half a second the card then said
+ * "Published, no build recorded" and offered Promote to production. An app with no
+ * builds has no pointer to disagree with, so it never counts.
+ */
+export function publishFactsDisagree(lifecycle: AppLifecycle): boolean {
+  return lifecycle.builds.length > 0 && lifecycle.published !== (lifecycle.liveBuild !== null);
+}

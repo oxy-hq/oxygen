@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppBuild, AppBuildHistory } from "@/types/apps";
-import { deriveLifecycle, type LifecycleAppRef } from "./deriveLifecycle";
+import { deriveLifecycle, type LifecycleAppRef, publishFactsDisagree } from "./deriveLifecycle";
 
 /**
  * The derivation behind the lifecycle card. The card is the one place an operator
@@ -163,5 +163,42 @@ describe("deriveLifecycle — held writes", () => {
     const l = deriveLifecycle({ ...base, app: app(), history: undefined, held: full });
     expect(l.heldTruncated).toBe(true);
     expect(l.heldCount).toBe(100);
+  });
+});
+
+describe("publishFactsDisagree — the row and the history out of step", () => {
+  const seeded = build({ id: "b1", is_draft: true });
+  const live = build({ id: "b1", is_draft: true, is_published: true });
+
+  it("flags a published row read before the history that makes the build live", () => {
+    // What the flow's judge saw after Publish: the row already published, the history
+    // still the unpublished one, so "Published, no build recorded" and Promote offered.
+    const l = deriveLifecycle({ ...base, app: app(), history: history([seeded]) });
+    expect(publishFactsDisagree(l)).toBe(true);
+  });
+
+  it("flags a live build read before the row that says unpublished", () => {
+    const l = deriveLifecycle({
+      ...base,
+      app: app({ published_at: null }),
+      history: history([live])
+    });
+    expect(publishFactsDisagree(l)).toBe(true);
+  });
+
+  it("is quiet when the row and the history agree, either way", () => {
+    expect(
+      publishFactsDisagree(deriveLifecycle({ ...base, app: app(), history: history([live]) }))
+    ).toBe(false);
+    expect(
+      publishFactsDisagree(
+        deriveLifecycle({ ...base, app: app({ published_at: null }), history: history([seeded]) })
+      )
+    ).toBe(false);
+  });
+
+  it("never flags an app with no builds, which has no pointer to disagree with", () => {
+    const l = deriveLifecycle({ ...base, app: app(), history: history([]) });
+    expect(publishFactsDisagree(l)).toBe(false);
   });
 });

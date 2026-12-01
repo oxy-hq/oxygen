@@ -1,5 +1,12 @@
-import { useMemo } from "react";
-import { type AppLifecycle, deriveLifecycle, type LifecycleAppRef } from "./deriveLifecycle";
+import { useIsFetching } from "@tanstack/react-query";
+import { useMemo, useRef } from "react";
+import queryKeys from "../queryKey";
+import {
+  type AppLifecycle,
+  deriveLifecycle,
+  type LifecycleAppRef,
+  publishFactsDisagree
+} from "./deriveLifecycle";
 import { useAppBuilds } from "./useAppBuilds";
 import { isNotFound, useListedAvailability, useStagingHeld } from "./useCustomApps";
 import { useAppHealthIndex } from "./useFleetHealth";
@@ -35,7 +42,7 @@ export function useAppLifecycle(app: LifecycleAppRef): AppLifecycle {
   const healthRow = health?.get(app.id)?.health ?? null;
   const heldUnavailable = held.isError || isNotFound(held.error);
 
-  return useMemo(
+  const current = useMemo(
     () =>
       deriveLifecycle({
         app,
@@ -58,4 +65,33 @@ export function useAppLifecycle(app: LifecycleAppRef): AppLifecycle {
       heldUnavailable
     ]
   );
+  // Every read the card takes is under the `customApps` prefix, the app's row included,
+  // and a publish or unpublish invalidates that whole prefix.
+  const rereading = useIsFetching({ queryKey: queryKeys.customApps.all() }) > 0;
+  return useSettledLifecycle(app.id, current, rereading);
+}
+
+/**
+ * The lifecycle to show while a publish or unpublish is half read.
+ *
+ * Both verbs invalidate the app's row and its build history together, and the two land
+ * in either order. In between, `published` and the live build contradict each other
+ * ({@link publishFactsDisagree}). While that holds and a read is still in flight, this
+ * keeps returning the last lifecycle that had settled, so the card moves from the old
+ * state to the new one in one step and never shows the contradiction. Once nothing is
+ * in flight the derived lifecycle is returned as it is: a disagreement that outlives
+ * the reads is real data, not a race.
+ */
+function useSettledLifecycle(
+  appId: string,
+  current: AppLifecycle,
+  rereading: boolean
+): AppLifecycle {
+  const settled = useRef<{ appId: string; lifecycle: AppLifecycle } | null>(null);
+  const held = settled.current;
+  if (rereading && publishFactsDisagree(current) && held?.appId === appId) {
+    return held.lifecycle;
+  }
+  settled.current = { appId, lifecycle: current };
+  return current;
 }
