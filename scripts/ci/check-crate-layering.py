@@ -178,6 +178,27 @@ def graph_from_metadata(metadata: dict) -> dict[str, frozenset[str]]:
     return graph
 
 
+def features_from_metadata(metadata: dict) -> crate_kernel.Features:
+    """Crate -> dependency -> the features its manifest declares on it, for the
+    kernel's feature limits. Dev-dependencies are dropped, as in the graph; a
+    normal and a build entry for one dependency are unioned. `default` is in the
+    set unless the entry says `default-features = false`."""
+    out: crate_kernel.Features = {}
+    for package in metadata.get("packages") or []:
+        declared: dict[str, set[str]] = {}
+        for dep in package.get("dependencies", []):
+            if (dep.get("kind") or "normal") == "dev":
+                continue
+            names = declared.setdefault(dep["name"], set())
+            names.update(dep.get("features") or [])
+            if dep.get("uses_default_features", True):
+                names.add(crate_kernel.DEFAULT)
+        out[package["name"]] = {
+            name: frozenset(names) for name, names in declared.items()
+        }
+    return out
+
+
 def agentic_members(metadata: dict) -> frozenset[str]:
     """Workspace members whose manifest sits under crates/agentic/."""
     root = metadata["workspace_root"].rstrip("/") + "/"
@@ -236,7 +257,7 @@ def main(argv: list[str]) -> int:
         tier_config, graph, agentic_members(metadata)
     )
     kernel_failures, kernel_notices = crate_kernel.check_kernel(
-        crate_kernel.load_kernel(raw), graph
+        crate_kernel.load_kernel(raw), graph, features_from_metadata(metadata)
     )
     failures += kernel_failures
     summary += "".join(f". Notice: {notice}" for notice in kernel_notices)
@@ -444,8 +465,57 @@ def _self_test_parsing() -> int:
             }
         ]
     }
-    failures, _ = crate_kernel.check_kernel(kernel, graph_from_metadata(tooled))
+    failures, _ = crate_kernel.check_kernel(
+        kernel, graph_from_metadata(tooled), features_from_metadata(tooled)
+    )
     assert len(failures) == 1 and "oxy-shared -> cc" in failures[0], failures
+    passed += 1
+
+    # Feature limits read the manifest the same way: oxy-shared's shape on main,
+    # a narrow normal tokio beside a `full` + `test-util` dev one. The dev entry
+    # is exempt; default features count unless switched off.
+    limited = crate_kernel.KernelConfig(
+        frozenset({"oxy-shared"}), frozenset({"tokio"}), {}, {},
+        {"tokio": frozenset({"sync", "rt"})},
+    )
+    shaped = {
+        "packages": [
+            {
+                "name": "oxy-shared",
+                "dependencies": [
+                    {"name": "tokio", "kind": None, "features": ["sync", "rt"],
+                     "uses_default_features": False},
+                    {"name": "tokio", "kind": "dev",
+                     "features": ["full", "test-util"], "uses_default_features": True},
+                ],
+            }
+        ]
+    }
+    features = features_from_metadata(shaped)
+    assert features == {"oxy-shared": {"tokio": frozenset({"sync", "rt"})}}, features
+    graph = graph_from_metadata(shaped)
+    assert crate_kernel.check_kernel(limited, graph, features) == ([], [])
+    passed += 1
+
+    # The workspace entry's `full`, inherited, fails; so does a build entry
+    # that keeps default features.
+    shaped["packages"][0]["dependencies"][0].update(
+        features=["full"], uses_default_features=True
+    )
+    failures, _ = crate_kernel.check_kernel(
+        limited, graph, features_from_metadata(shaped)
+    )
+    assert len(failures) == 1 and "['default', 'full']" in failures[0], failures
+    shaped["packages"][0]["dependencies"][0].update(
+        features=["rt"], uses_default_features=False
+    )
+    shaped["packages"][0]["dependencies"].append(
+        {"name": "tokio", "kind": "build", "features": ["sync"]}
+    )
+    failures, _ = crate_kernel.check_kernel(
+        limited, graph, features_from_metadata(shaped)
+    )
+    assert len(failures) == 1 and "['default']" in failures[0], failures
     passed += 1
 
     # An empty graph satisfies every rule vacuously, which must not read as green.

@@ -264,9 +264,20 @@ allowed = [
 # crate's `exceptions`, or in its `backlog`. Dev-dependencies are exempt.
 base = [
   "anyhow", "async-trait", "chrono", "chrono-tz", "futures", "futures-core",
-  "indexmap", "itertools", "once_cell", "serde", "serde_json", "serde_yaml",
-  "thiserror", "tracing", "uuid", "workspace-hack",
+  "humantime", "indexmap", "itertools", "lru", "once_cell", "serde",
+  "serde_json", "serde_yaml", "thiserror", "tokio", "tracing", "uuid",
+  "workspace-hack",
 ]
+
+# A base library a kernel crate may declare with these features only (domain
+# K4, F13): tokio's channels, task-locals and JoinError, not its I/O, timers or
+# scheduler. The check reads the manifest, so a kernel crate declares tokio
+# with `default-features = false` rather than `workspace = true` (whose `full`
+# it would inherit). Feature unification still compiles `full` through
+# workspace-hack; the limit holds what the kernel's own code may reach for. A
+# crate needing more takes tokio as an exception, which lifts the limit for it.
+[kernel.base_features]
+tokio = ["sync", "rt"]
 
 # What a crate's own job needs, each with its reason. Not a backlog: these stay.
 [kernel.exceptions.entity]
@@ -287,15 +298,23 @@ why = "It is the argv shim: parsing arguments and printing the version are its j
 
 [kernel.exceptions.oxy-http]
 crates = ["reqwest", "tokio"]
-why = "It is the process's one outbound HTTP client and its SSRF guard (domain K2): building the reqwest client is its job, and the guard's DNS resolver resolves with tokio."
+why = "It is the process's one outbound HTTP client and its SSRF guard (domain K2): building the reqwest client is its job, and the guard's DNS resolver resolves with tokio, so it takes tokio past base's sync/rt (net)."
 
 [kernel.exceptions.agentic-core]
 crates = ["async-stream", "sentry-core", "tokio", "tokio-util"]
-why = "It is the FSM runtime framework: async execution, cancellation and its error capture."
+why = "It is the FSM runtime framework: async execution, cancellation and its error capture, so it takes tokio past base's sync/rt."
 
 [kernel.exceptions.oxy-simulation]
 crates = ["statrs"]
 why = "Its pure functions are statistics."
+
+[kernel.exceptions.oxy-shared]
+crates = ["colored", "home", "terminal-light"]
+why = "colored and terminal-light are `theme` (StyledText), the one CLI output styling every CLI crate shares; home is `state_dir`, which resolves ~ for the one state directory every crate agrees on (domain K4, F13)."
+
+[kernel.exceptions.oxy-airlayer-compat]
+crates = ["airlayer"]
+why = "It is the single door to airlayer (backend-architecture.md, `airlayer` -> one crate only; rule airlayer-has-one-owner): declaring airlayer is its job."
 
 [kernel.backlog]
 # Every other third-party dependency a kernel crate has today, measured from the
@@ -304,15 +323,14 @@ why = "Its pure functions are statistics."
 #   add one here to turn a build green: move the code that needs it up a tier.
 # - One listed here that the crate no longer uses prints a notice; delete its
 #   entry in the PR that removed it.
-# oxy-shared's infra parts (LLM client, CLI theming) and oxy-airlayer-compat
-# as a whole are planned to leave T0 in the domain and infra stage; these two
-# entries go with them. The HTTP client already left for the kernel leaf
-# oxy-http (domain K2), taking reqwest with it.
-oxy-shared = [
-  "colored", "home", "http", "humantime", "lru", "minijinja", "terminal-light",
-  "tokio",
-]
-oxy-airlayer-compat = ["airlayer", "lru", "sea-orm"]
+# What is left is code to move (DOMAIN-DESIGN §5): oxy-shared's minijinja to
+# automation and http's vocabulary out (stage E); oxy-airlayer-compat's sea-orm
+# goes to metric-monitoring with `anomaly_store` / `monitoring`. The HTTP client
+# already left for the kernel leaf oxy-http (domain K2), taking reqwest with it,
+# and the LLM error conversions left in K1, taking async-openai, schemars and
+# secrecy.
+oxy-shared = ["http", "minijinja"]
+oxy-airlayer-compat = ["sea-orm"]
 
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and

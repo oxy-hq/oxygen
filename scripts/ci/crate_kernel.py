@@ -6,6 +6,9 @@ crate is held by the tier check (crate_tiers.py); this module holds its
 third-party dependencies to an allowlist (crate-layers.toml `[kernel]`):
 
 - `base`, the libraries any kernel crate may take (serde, thiserror, tracing...).
+- `base_features`, per base library: the only features a kernel crate may
+  declare on it (tokio: `sync` and `rt`). A crate needing more takes the
+  library as an exception, which lifts the limit for that crate alone.
 - `exceptions`, per crate, each with its reason: the libraries the crate's job
   needs (entity is the schema, so it takes sea-orm).
 - `backlog`, per crate: everything else a kernel crate depends on today. It only
@@ -29,6 +32,13 @@ class KernelConfig(NamedTuple):
     base: frozenset[str]
     exceptions: dict[str, frozenset[str]]
     backlog: dict[str, frozenset[str]]
+    # base library -> the features a kernel crate may declare on it
+    limits: dict[str, frozenset[str]] = {}
+
+
+# A dependency declared without `default-features = false` counts as declaring
+# this feature, so a limited library's default set cannot slip past its limit.
+DEFAULT = "default"
 
 
 class KernelConfigError(Exception):
@@ -66,11 +76,25 @@ def _backlog(raw: dict, kernel: frozenset[str]) -> dict[str, frozenset[str]]:
     return out
 
 
+def _limits(raw: dict, base: frozenset[str]) -> dict[str, frozenset[str]]:
+    out = {}
+    for name, features in raw.items():
+        where = f"[kernel.base_features] {name}"
+        if name not in base:
+            raise KernelConfigError(f"{where} limits a library that is not in base")
+        out[name] = _names(features, where)
+        if not out[name]:
+            raise KernelConfigError(f"{where} allows no feature: drop it from base")
+    return out
+
+
 def _overlaps(config: KernelConfig) -> list[str]:
-    """An entry listed twice is one a later cleanup would delete in one place only."""
+    """An entry listed twice is one a later cleanup would delete in one place only.
+    The exception: a crate's exception may name a feature-limited base library,
+    and there it lifts the limit for that crate."""
     problems = []
     for crate, names in sorted(config.exceptions.items()):
-        for name in sorted(names & config.base):
+        for name in sorted((names & config.base) - config.limits.keys()):
             problems.append(f"{crate}: {name!r} is in [kernel] base and its exceptions")
     for crate, names in sorted(config.backlog.items()):
         others = config.base | config.exceptions.get(crate, frozenset())
@@ -87,11 +111,13 @@ def load_kernel(raw: dict) -> KernelConfig:
     if not isinstance(section, dict):
         raise KernelConfigError("crate-layers.toml has no [kernel] section")
     kernel = _names(raw.get("tiers", {}).get("t0"), "[tiers] t0")
+    base = _names(section.get("base"), "[kernel] base")
     config = KernelConfig(
         kernel=kernel,
-        base=_names(section.get("base"), "[kernel] base"),
+        base=base,
         exceptions=_exceptions(section.get("exceptions", {}), kernel),
         backlog=_backlog(section.get("backlog", {}), kernel),
+        limits=_limits(section.get("base_features", {}), base),
     )
     problems = _overlaps(config)
     if problems:
@@ -99,11 +125,37 @@ def load_kernel(raw: dict) -> KernelConfig:
     return config
 
 
+Features = dict[str, dict[str, frozenset[str]]]
+
+
+def _over_limit(
+    config: KernelConfig, crate: str, third_party: frozenset[str], features: Features
+) -> list[str]:
+    """A feature-limited base library declared with a feature outside its limit."""
+    failures = []
+    exceptions = config.exceptions.get(crate, frozenset())
+    for name in sorted((third_party & config.limits.keys()) - exceptions):
+        allowed = config.limits[name]
+        declared = features.get(crate, {}).get(name, frozenset())
+        extra = sorted(declared - allowed)
+        if extra:
+            failures.append(
+                f"{crate} -> {name} features {extra}: a kernel crate may declare "
+                f"{name!r} with {sorted(allowed)} only (`default-features = false`; "
+                "a workspace-inherited entry inherits its features). Declare those, "
+                "or move the code that needs more up a tier."
+            )
+    return failures
+
+
 def check_kernel(
-    config: KernelConfig, graph: dict[str, frozenset[str]]
+    config: KernelConfig, graph: dict[str, frozenset[str]], features: Features
 ) -> tuple[list[str], list[str]]:
     """(failures, notices). `graph` maps each workspace member to its normal and
-    build dependencies; a dependency that is not a member is third-party."""
+    build dependencies; a dependency that is not a member is third-party.
+    `features` maps a member to the features each of those dependencies is
+    declared with (DEFAULT included unless `default-features = false`): what the
+    manifest asks for, not what feature unification compiles."""
     members = frozenset(graph)
     failures, notices = [], []
     for crate in sorted(config.kernel & members):
@@ -116,6 +168,7 @@ def check_kernel(
                 f"{name!r} is not in [kernel] base or this crate's exceptions. Move "
                 "the code that needs it up a tier; never add it to the backlog."
             )
+        failures += _over_limit(config, crate, third_party, features)
         for name in sorted(backlog - third_party):
             notices.append(
                 f"{crate} no longer depends on {name!r}: delete it from "
@@ -129,6 +182,14 @@ def check_kernel(
 
 def _raw(**kernel: object) -> dict:
     return {"tiers": {"t0": ["k", "schema"]}, "kernel": {"base": ["serde"], **kernel}}
+
+
+def _limited(**kernel: object) -> dict:
+    """A config with tokio in base, limited to `sync` and `rt`."""
+    raw = _raw(**kernel)
+    raw["kernel"]["base"] = ["serde", "tokio"]
+    raw["kernel"]["base_features"] = {"tokio": ["sync", "rt"]}
+    return raw
 
 
 _SHIPPED = {
@@ -153,23 +214,59 @@ def _self_test_check() -> int:
         "schema": frozenset({"serde", "sea-orm"}),
         "upper": frozenset({"k", "axum"}),  # not a kernel crate: anything goes
     }
-    assert check_kernel(config, graph) == ([], []), check_kernel(config, graph)
+    assert check_kernel(config, graph, {}) == ([], []), check_kernel(config, graph, {})
 
     # A new third-party dependency on a kernel crate fails, backlog or not.
-    failures, _ = check_kernel(config, {**graph, "k": graph["k"] | {"sentry"}})
+    failures, _ = check_kernel(config, {**graph, "k": graph["k"] | {"sentry"}}, {})
     assert len(failures) == 1 and "k -> sentry" in failures[0], failures
 
     # An exception is the crate's own: another kernel crate can't use it.
-    failures, _ = check_kernel(config, {**graph, "k": graph["k"] | {"sea-orm"}})
+    failures, _ = check_kernel(config, {**graph, "k": graph["k"] | {"sea-orm"}}, {})
     assert len(failures) == 1 and "k -> sea-orm" in failures[0], failures
 
     # A backlog entry no longer used is a notice to shrink it, never a failure.
-    failures, notices = check_kernel(config, {**graph, "k": frozenset({"reqwest"})})
+    only = {**graph, "k": frozenset({"reqwest"})}
+    failures, notices = check_kernel(config, only, {})
     assert not failures and len(notices) == 1 and "'tokio'" in notices[0], notices
 
     # Internal (member) dependencies are the tier check's business, not this one's.
-    assert check_kernel(config, {**graph, "k": frozenset({"upper"})})[0] == []
-    return 5
+    assert check_kernel(config, {**graph, "k": frozenset({"upper"})}, {})[0] == []
+    return 5 + _self_test_limits()
+
+
+def _self_test_limits() -> int:
+    """A feature-limited base library: within the limit, over it, and lifted."""
+    config = load_kernel(_limited(
+        exceptions={"schema": {"crates": ["tokio"], "why": "it is the runtime"}}
+    ))
+    graph = {"k": frozenset({"serde", "tokio"}), "schema": frozenset({"tokio"})}
+
+    def features(k: set[str], schema: set[str] | None = None) -> Features:
+        return {"k": {"tokio": frozenset(k)},
+                "schema": {"tokio": frozenset(schema or {"full"})}}
+
+    # Within the limit passes; so does a subset of it.
+    assert check_kernel(config, graph, features({"sync", "rt"})) == ([], [])
+    assert check_kernel(config, graph, features({"sync"})) == ([], [])
+
+    # One feature over fails, naming it. Matching is exact: rt-multi-thread is
+    # not rt, and `full` (what the workspace entry carries) is not allowed.
+    for over in ("full", "rt-multi-thread", "net"):
+        failures, _ = check_kernel(config, graph, features({"sync", over}))
+        assert len(failures) == 1 and f"k -> tokio features ['{over}']" in failures[0], (
+            over, failures)
+
+    # Default features count unless switched off, so they can't bypass the limit.
+    failures, _ = check_kernel(config, graph, features({"rt", DEFAULT}))
+    assert len(failures) == 1 and "'default'" in failures[0], failures
+
+    # The crate's own exception lifts the limit for it alone (schema takes full).
+    assert check_kernel(config, graph, features({"rt"}, {"full", DEFAULT}))[0] == []
+
+    # Only declared features are read: a dependency absent from `features`
+    # (no entry) declares none.
+    assert check_kernel(config, graph, {})[0] == []
+    return 7
 
 
 def _self_test_config() -> int:
@@ -182,7 +279,18 @@ def _self_test_config() -> int:
     _expect_error(_raw(exceptions={"k": {"crates": ["serde"], "why": "y"}}),
                   "base and its exceptions")
     _expect_error(_raw(backlog={"k": ["x", "x"]}), "twice")
-    return 7
+    # A limit names a base library, and allows something.
+    _expect_error(_raw(base_features={"tokio": ["rt"]}), "not in base")
+    limited = _limited()
+    limited["kernel"]["base_features"] = {"tokio": []}
+    _expect_error(limited, "allows no feature")
+    # A limited library in the backlog is still listed twice; an exception
+    # naming it is not (it lifts the limit), but one naming plain base is.
+    _expect_error(_limited(backlog={"k": ["tokio"]}), "already allowed otherwise")
+    load_kernel(_limited(exceptions={"k": {"crates": ["tokio"], "why": "y"}}))
+    _expect_error(_limited(exceptions={"k": {"crates": ["serde"], "why": "y"}}),
+                  "base and its exceptions")
+    return 12
 
 
 def self_test() -> int:

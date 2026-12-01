@@ -8,8 +8,10 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# Core async runtime
-tokio = { workspace = true }
+# Channels, task-locals and JoinError only: a kernel crate may declare tokio with
+# `sync` and `rt` alone (scripts/ci/crate-layers.toml `[kernel.base_features]`),
+# so this is not `workspace = true`, which would inherit `full`.
+tokio = { version = "1.53", default-features = false, features = ["sync", "rt"] }
 async-trait = { workspace = true }
 
 # Serialization
