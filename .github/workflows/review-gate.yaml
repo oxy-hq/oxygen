@@ -39,9 +39,28 @@ on:
 # a workflow_run gate job that is about to set `review-gate` from a finished review. An
 # `edited` event that changed the base branch is a different PR for the other two
 # statuses (its files and owners changed), so it joins the head group and runs them.
+#
+# Only a pull_request_target run cancels a running one; a workflow_run run waits for it.
+# A push cancels the review for the old head, that review "completes", and its workflow_run
+# gate run used to cancel the pull_request_target run that had just started for the new
+# head. The cancelled job's `gate` check then stayed red on the new head, because a
+# workflow_run job's checks attach to the default branch's commit and never replace it
+# (#4789: run 46759371152 cancelled by 46759406335).
+#
+# Waiting rather than splitting the group by event keeps the runs of one PR serialized,
+# so the run that starts last reads the latest state and writes last. The waiting run
+# cannot land a stale verdict: gate.ts reads the PR's head when it starts and writes only
+# to that head, `review-gate` and `roadmap` ignore a review state posted for another head,
+# and a failed review counts only when its head is the current one (`--review-head`).
+#
+# The body group is untouched: an edit still never cancels a workflow_run run. What
+# remains: a group holds one pending run and a newer one displaces it, so a run arriving
+# while another is still queued replaces it, as before. Every run re-derives the statuses
+# it sets from the live PR; a displaced "review failed" run leaves `review-gate` pending,
+# never passing.
 concurrency:
   group: review-gate-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.run_id }}-${{ (github.event.action == 'edited' && github.event.changes.base == null) && 'body' || 'head' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
 
 permissions:
   contents: read
