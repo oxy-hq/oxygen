@@ -54,12 +54,13 @@ pub async fn execute_build_plan(
 /// Writes to `temp_path`. Call `hot_swap_parquet` after to atomically rename it
 /// to the final path.
 /// Maximum number of rows `pull_rollup` will materialise into the local
-/// Parquet cache in a single pass. The current implementation buffers every
-/// row into memory and serialises a single `VALUES (...)` SQL statement into
-/// DuckDB, so anything beyond this would build a multi-GB SQL string and
-/// likely OOM the worker. When this trips, the rollup is too large for the
-/// current pipeline — surface a clear error so operators size their
-/// pre-aggregations down or wait for the streaming Arrow/Appender rewrite.
+/// Parquet cache in a single pass. The pull still buffers every row of the
+/// result in memory; the Parquet write no longer renders them all into one SQL
+/// statement (`agentic_semantic::preagg::write_result_to_parquet` inserts them
+/// in chunks), so its peak is the result plus one chunk rather than several
+/// copies of the rollup. When this trips, the rollup is too large for a
+/// buffered pull — surface a clear error so operators size their
+/// pre-aggregations down until the pull streams too.
 pub const PULL_ROLLUP_ROW_LIMIT: u64 = 500_000;
 
 pub async fn pull_rollup(
@@ -76,8 +77,7 @@ pub async fn pull_rollup(
     if result.result.truncated {
         return Err(SemanticError::Runtime(format!(
             "pull_rollup: rollup {table_name} exceeds PULL_ROLLUP_ROW_LIMIT ({PULL_ROLLUP_ROW_LIMIT} rows). \
-             The current materializer buffers all rows into a single VALUES SQL statement; \
-             reduce the rollup's grain or wait for the streaming Arrow rewrite."
+             The pull buffers every row in memory; reduce the rollup's grain."
         )));
     }
 

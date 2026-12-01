@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, RwLock};
 
-use agentic_core::result::{CellValue, QueryResult, QueryRow};
+use agentic_core::result::{CellValue, QueryRow};
 use serde_json::Value;
 
 use crate::compile::PreaggSource;
@@ -343,58 +343,13 @@ pub fn hot_swap_parquet(temp_path: &Path, final_path: &Path) -> Result<(), Seman
 
 /// Write a warehouse result to a Parquet file at `path`: the local half of
 /// pulling a rollup (`oxy_preagg::warehouse::pull_rollup` reads the rows).
-///
 /// Returns `true` if the file was written, `false` if the result had no rows.
-pub fn write_result_to_parquet(result: &QueryResult, path: &Path) -> Result<bool, SemanticError> {
-    if result.rows.is_empty() {
-        tracing::warn!(
-            "pull_rollup: no rows to write to {}, skipping",
-            path.display()
-        );
-        return Ok(false);
-    }
+/// Chunked so a large rollup is not held in memory several times over
+/// (`preagg_parquet_write`).
+pub use parquet_write::write_result_to_parquet;
 
-    let conn = duckdb::Connection::open_in_memory().map_err(|e| {
-        SemanticError::Runtime(format!("DuckDB open failed for parquet write: {e}"))
-    })?;
-
-    let col_names: Vec<String> = result
-        .columns
-        .iter()
-        .map(|c| format!("\"{}\"", c.replace('"', "\"\"")))
-        .collect();
-
-    let mut value_rows: Vec<String> = Vec::new();
-    for row in &result.rows {
-        let cells: Vec<String> = row
-            .0
-            .iter()
-            .map(|cell| match cell {
-                CellValue::Text(s) => format!("'{}'", s.replace('\'', "''")),
-                // NaN / Inf are not valid SQL literals — map them to NULL.
-                CellValue::Number(n) if n.is_finite() => n.to_string(),
-                CellValue::Number(_) => "NULL".into(),
-                CellValue::Null => "NULL".into(),
-            })
-            .collect();
-        value_rows.push(format!("({})", cells.join(", ")));
-    }
-
-    let path_str = path
-        .to_str()
-        .ok_or_else(|| SemanticError::Runtime("non-UTF8 parquet path".into()))?;
-
-    let sql = format!(
-        "COPY (SELECT * FROM (VALUES {}) AS t({})) TO '{}' (FORMAT PARQUET)",
-        value_rows.join(", "),
-        col_names.join(", "),
-        path_str.replace('\'', "''"),
-    );
-
-    conn.execute_batch(&sql)
-        .map_err(|e| SemanticError::Runtime(format!("parquet write failed: {e}")))?;
-    Ok(true)
-}
+#[path = "preagg_parquet_write.rs"]
+mod parquet_write;
 
 /// Load the local manifest from `<cache_dir>/manifest.json`.
 ///
