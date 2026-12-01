@@ -59,7 +59,7 @@ pub fn write_result_to_parquet(result: &QueryResult, path: &Path) -> Result<bool
     let path_str = path
         .to_str()
         .ok_or_else(|| SemanticError::Runtime("non-UTF8 parquet path".into()))?;
-    let conn = duckdb::Connection::open_in_memory()
+    let conn = oxy_duckdb_limits::open_in_memory_transient()
         .map_err(|e| runtime("DuckDB open failed for parquet write", e))?;
 
     let columns = quoted_columns(result);

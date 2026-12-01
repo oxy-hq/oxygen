@@ -12,6 +12,7 @@ agentic-core = { workspace = true }
 chrono = { workspace = true }
 chrono-english = { workspace = true }
 duckdb = { workspace = true }
+oxy-duckdb-limits = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

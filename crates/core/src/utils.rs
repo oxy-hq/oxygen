@@ -9,7 +9,6 @@ use async_stream::stream;
 use axum::response::sse::Event;
 use base64::{Engine as _, engine::general_purpose};
 use csv::StringRecord;
-use duckdb::Connection;
 use futures::Stream;
 use oxy_shared::errors::OxyError;
 use serde::Serialize;
@@ -169,7 +168,7 @@ where
 pub fn extract_csv_dimensions(
     path: &std::path::Path,
 ) -> Result<Vec<Dimension>, oxy_shared::errors::OxyError> {
-    let conn = Connection::open_in_memory().map_err(|e| {
+    let conn = oxy_duckdb_limits::open_in_memory_transient().map_err(|e| {
         oxy_shared::errors::OxyError::RuntimeError(format!("Failed to open in-memory DuckDB: {e}"))
     })?;
 

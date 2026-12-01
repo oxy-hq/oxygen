@@ -22,16 +22,31 @@ pub(super) enum Catalog {
     Database,
 }
 
+/// A connector's own in-memory database, bounded as a transient instance
+/// (`oxy_duckdb_limits`: it lives for the connector, not the process).
 pub(super) fn open_in_memory() -> Result<Connection, ConnectorError> {
-    Connection::open_in_memory().map_err(|e| ConnectorError::ConnectionError(e.to_string()))
+    oxy_duckdb_limits::open_in_memory_transient()
+        .map_err(|e| ConnectorError::ConnectionError(e.to_string()))
+}
+
+/// An in-memory database for `catalog`: a shared directory database
+/// (`Database`, cached process-wide) is long-lived, a connector's own or
+/// private copy (`Temp`) transient (`oxy_duckdb_limits`).
+fn open_for(catalog: Catalog) -> Result<Connection, ConnectorError> {
+    match catalog {
+        Catalog::Database => oxy_duckdb_limits::open_in_memory()
+            .map_err(|e| ConnectorError::ConnectionError(e.to_string())),
+        Catalog::Temp => open_in_memory(),
+    }
 }
 
 /// Shrinks `conn`'s database to at most `max` worker threads, fewer on a
-/// smaller machine. A database left at DuckDB's default still answers, so a
-/// failure is only logged.
+/// smaller machine, and never more than the process's bound
+/// ([`oxy_duckdb_limits::threads`]) it was opened with. A database left at
+/// that bound still answers, so a failure is only logged.
 pub(super) fn bound_threads(conn: &Connection, max: usize, dir: &Path) {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let threads = cores.min(max);
+    let threads = cores.min(max).min(oxy_duckdb_limits::threads());
     if let Err(e) = conn.execute_batch(&format!("SET threads = {threads}")) {
         tracing::warn!(
             dir = %dir.display(),
@@ -47,7 +62,7 @@ pub(super) fn open_directory(
     strategy: LoadStrategy,
     catalog: Catalog,
 ) -> Result<(Connection, Vec<TableInfo>), ConnectorError> {
-    let conn = open_in_memory()?;
+    let conn = open_for(catalog)?;
     // Set file_search_path so queries referencing CSV/Parquet filenames
     // (e.g. `FROM 'cardio_4_4.csv'`) resolve to this directory.
     if let Ok(abs_dir) = dir.canonicalize() {

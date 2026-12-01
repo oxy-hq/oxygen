@@ -29,6 +29,8 @@ pub fn init_process_role_from_env_with_default(default: Role) -> Role {
         role,
     ));
     oxy_shared::file_duckdb_limits::set_limits_apply(file_duckdb_limits_apply(role));
+    // Before anything opens an in-process DuckDB: its limits are computed once.
+    oxy_duckdb_limits::configure(crate::config::BootConfig::current().duckdb.clone());
     tracing::info!(role = role.as_str(), "role manifest initialised");
     role
 }

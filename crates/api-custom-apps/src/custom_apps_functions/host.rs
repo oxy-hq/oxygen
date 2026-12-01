@@ -1883,9 +1883,10 @@ fn enforce_result_byte_cap(result: &serde_json::Value) -> Result<(), String> {
 /// Read a covering rollup and shape it like `ctx.semantic`'s warehouse answer.
 ///
 /// The row cap is pushed into the SQL rather than applied after the fact: the
-/// preagg connection is `open_in_memory()` with no `temp_directory`, so a
-/// high-cardinality `group_by` would build a `serde_json::Value` per cell for
-/// rows the cap then throws away, with nowhere to spill. `max_rows + 1` keeps
+/// preagg connection holds a bounded `memory_limit` shared by every read
+/// (`oxy_duckdb_limits`), so a high-cardinality `group_by` would build a
+/// `serde_json::Value` per cell for rows the cap then throws away, spilling or
+/// failing on memory the cap never needed. `max_rows + 1` keeps
 /// `truncated` exact instead of a `len() == max_rows` guess — the same
 /// treatment both branches of the `/semantic-query` route give it, so a
 /// function sees one row ceiling however the question was answered.

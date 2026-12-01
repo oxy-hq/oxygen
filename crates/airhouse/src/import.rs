@@ -472,7 +472,7 @@ fn read_file(
     batching: Batching,
     tx: &mpsc::Sender<ReadEvent>,
 ) -> Result<(), String> {
-    let conn = duckdb::Connection::open_in_memory().map_err(|e| e.to_string())?;
+    let conn = oxy_duckdb_limits::open_in_memory_transient().map_err(|e| e.to_string())?;
     let source = format!(
         "{}({})",
         format.reader(),

@@ -22,7 +22,7 @@ arrow = ["dep:arrow"]
 # forgetting it yields a confusing "override with no trait method" error.
 transactions = ["dep:serde_json"]
 
-duckdb = ["dep:duckdb", "dep:slugify"]
+duckdb = ["dep:duckdb", "dep:slugify", "dep:oxy-duckdb-limits"]
 # `dep:chrono` — for decoding DATE / TIMESTAMP / TIMESTAMPTZ into owned
 # Rust types inside `execute_query_full`.
 # `dep:serde_json` — for decoding JSON / JSONB columns.
@@ -91,6 +91,7 @@ futures = { workspace = true }
 
 # DuckDB
 duckdb = { workspace = true, optional = true }
+oxy-duckdb-limits = { workspace = true, optional = true }
 slugify = { workspace = true, optional = true }
 
 # Postgres

@@ -189,9 +189,9 @@ pub fn build_connector(cfg: ConnectorConfig) -> Result<Box<dyn DatabaseConnector
             #[cfg(feature = "duckdb")]
             {
                 use crate::duckdb::DuckDbConnector;
-                use ::duckdb::Connection;
 
-                let conn = Connection::open_in_memory()
+                // A connector's own database: transient (`oxy_duckdb_limits`).
+                let conn = oxy_duckdb_limits::open_in_memory_transient()
                     .map_err(|e| ConnectorError::ConnectionError(e.to_string()))?;
                 for stmt in &c.init_statements {
                     conn.execute_batch(stmt).map_err(|e| {
@@ -216,14 +216,17 @@ pub fn build_connector(cfg: ConnectorConfig) -> Result<Box<dyn DatabaseConnector
                 use crate::duckdb::DuckDbConnector;
                 use ::duckdb::Connection;
 
-                let conn = if c.read_only {
-                    ::duckdb::Config::default()
-                        .access_mode(::duckdb::AccessMode::ReadOnly)
-                        .and_then(|config| Connection::open_with_flags(&c.url, config))
-                } else {
-                    Connection::open(&c.url)
-                }
-                .map_err(|e| ConnectorError::ConnectionError(c.redact(&e.to_string())))?;
+                // Bounded as every server-side DuckDB is (`oxy_duckdb_limits`).
+                let config = oxy_duckdb_limits::config().and_then(|config| {
+                    if c.read_only {
+                        config.access_mode(::duckdb::AccessMode::ReadOnly)
+                    } else {
+                        Ok(config)
+                    }
+                });
+                let conn = config
+                    .and_then(|config| Connection::open_with_flags(&c.url, config))
+                    .map_err(|e| ConnectorError::ConnectionError(c.redact(&e.to_string())))?;
                 Ok(Box::new(DuckDbConnector::new(conn)))
             }
             #[cfg(not(feature = "duckdb"))]

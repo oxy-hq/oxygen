@@ -25,7 +25,9 @@ static PRIMARY_DUCKDB: OnceLock<Mutex<duckdb::Connection>> = OnceLock::new();
 pub fn pooled_duckdb_connection() -> Result<duckdb::Connection, SemanticError> {
     let primary = PRIMARY_DUCKDB.get_or_init(|| {
         Mutex::new(
-            duckdb::Connection::open_in_memory()
+            // Bounded (`oxy_duckdb_limits`): this one instance serves every
+            // preagg read of the process, through its clones.
+            oxy_duckdb_limits::open_in_memory()
                 .expect("open primary in-memory DuckDB connection for preagg pool"),
         )
     });
@@ -274,10 +276,11 @@ pub fn execute_preagg_sql(preagg_sql: &str, source: &PreaggSource) -> Result<Val
 ///
 /// The tempting shape here is a `CREATE TEMP TABLE … AS (preagg_sql)` so the
 /// count and the sample share one remote scan. Don't: the primary connection
-/// is `open_in_memory()` with no `temp_directory`, so a wide rollup has nowhere
-/// to spill, and hitting `memory_limit` now falls back to the warehouse — which
-/// means a big rollup would pay a full remote scan *and* a full warehouse query
-/// and silently drop off the fast path for good.
+/// holds a bounded `memory_limit` (an eighth of the container's memory,
+/// `oxy_duckdb_limits`) shared by every concurrent read, and a temp table that
+/// outgrows it spills to disk or fails, and hitting `memory_limit` falls back
+/// to the warehouse — which means a big rollup would pay a full remote scan
+/// *and* a full warehouse query and silently drop off the fast path for good.
 pub fn execute_preagg_sql_typed(
     preagg_sql: &str,
     source: &PreaggSource,

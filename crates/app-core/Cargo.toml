@@ -19,6 +19,7 @@ oxy-auth = { workspace = true }
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
 oxy-shared = { workspace = true }
+oxy-duckdb-limits = { workspace = true }
 oxy-authz = { workspace = true }
 # The host cluster (`custom_apps_host_dispatch`, `org_host_dispatch`,
 # `custom_domain_host`, `custom_app_env_request`, `gate_response`,

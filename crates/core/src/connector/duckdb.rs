@@ -104,8 +104,8 @@ impl DuckDB {
 /// `spawn_blocking` to avoid blocking Tokio workers during `INSTALL`
 /// (which may fetch extensions from the network on first run).
 fn init_ducklake_blocking(attach: &DuckLakeAttach) -> Result<Connection, OxyError> {
-    let conn =
-        Connection::open_in_memory().map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
+    let conn = oxy_duckdb_limits::open_in_memory()
+        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
     conn.execute("INSTALL ducklake", [])
         .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
     conn.execute("LOAD ducklake", [])
@@ -144,8 +144,8 @@ pub use oxy_config::model::build_s3_mirror_sql;
 /// query (like DuckLake) — `INSTALL` is disk-cached after first run, and the
 /// remaining `LOAD` / secret / view statements are cheap.
 fn init_s3_mirror_blocking(stmts: Vec<String>) -> Result<Connection, OxyError> {
-    let conn =
-        Connection::open_in_memory().map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
+    let conn = oxy_duckdb_limits::open_in_memory()
+        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
     for stmt in &stmts {
         tracing::debug!("DuckDB s3-mirror stmt: {}", stmt);
         conn.execute(stmt, [])
@@ -314,14 +314,16 @@ fn checkout_file_blocking(path: &str, read_only: bool) -> Result<Connection, Oxy
     entry.checkout()
 }
 
-/// Open a `.duckdb` file, read-only when `read_only` is set.
+/// Open a `.duckdb` file, read-only when `read_only` is set, bounded as every
+/// server-side DuckDB is (`oxy_duckdb_limits`).
 fn open_file_database(path: &str, read_only: bool) -> Result<Connection, OxyError> {
-    if !read_only {
-        return Connection::open(path).map_err(|err| connector_internal_error(CREATE_CONN, &err));
+    let mut config =
+        oxy_duckdb_limits::config().map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
+    if read_only {
+        config = config
+            .access_mode(duckdb::AccessMode::ReadOnly)
+            .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
     }
-    let config = duckdb::Config::default()
-        .access_mode(duckdb::AccessMode::ReadOnly)
-        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
     Connection::open_with_flags(path, config)
         .map_err(|err| connector_internal_error(CREATE_CONN, &err))
 }
@@ -335,8 +337,8 @@ fn init_local_db(
     canonical_dir: &Path,
     files: &[(String, PathBuf)],
 ) -> Result<Connection, OxyError> {
-    let conn =
-        Connection::open_in_memory().map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
+    let conn = oxy_duckdb_limits::open_in_memory()
+        .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
 
     let canonical_str = canonical_dir.display().to_string();
     let dir_set_stmt = format!(

@@ -77,7 +77,7 @@ exclude = ["workspace-hack"]
 # names no internal crate, so the three T1 crates over it stopped being lines.
 t0 = [
   "agentic-core", "entity", "oxy-airlayer-compat", "oxy-authz", "oxy-cli-shim",
-  "oxy-experiment", "oxy-migration-tolerance", "oxy-shared", "oxy-simulation",
+  "oxy-duckdb-limits", "oxy-experiment", "oxy-migration-tolerance", "oxy-shared", "oxy-simulation",
   "oxy-web",
 ]
 # T1 infrastructure and contracts: technology clients, contracts-* crates (a
@@ -166,6 +166,10 @@ why = "It is the schema: the Sea-ORM entities every crate reads rows through."
 [kernel.exceptions.oxy-migration-tolerance]
 crates = ["sea-orm", "sea-orm-migration"]
 why = "It is the migration ledger's tolerance rule, written against sea-orm-migration."
+
+[kernel.exceptions.oxy-duckdb-limits]
+crates = ["duckdb"]
+why = "It is the one way an in-process DuckDB is opened: bounding the engine is its job, so it names the engine. Reading the cgroup limit to size it is its only I/O."
 
 [kernel.exceptions.oxy-cli-shim]
 crates = ["clap", "rustc_version_runtime"]

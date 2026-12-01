@@ -60,7 +60,13 @@ tenant = [
 # DuckDB reads the file in-process, the rows go over the pgwire connection.
 # `dep:tokio-postgres`: the COPY over the simple query protocol (it came in
 # through the `connector` feature until depth agentic-4 P2).
-import = ["admin", "dep:tokio-postgres", "dep:duckdb", "dep:slugify"]
+import = [
+  "admin",
+  "dep:tokio-postgres",
+  "dep:duckdb",
+  "dep:oxy-duckdb-limits",
+  "dep:slugify",
+]
 # The SQL a custom app may send to its own Airhouse schema (`sql_rules`).
 sql-rules = ["dep:sqlparser", "dep:thiserror"]
 # The rewrite and verifier that keep a workspace preview's Airhouse writes in
@@ -100,6 +106,7 @@ rand = { workspace = true, optional = true }
 
 # import feature deps
 duckdb = { workspace = true, optional = true }
+oxy-duckdb-limits = { workspace = true, optional = true }
 slugify = { workspace = true, optional = true }
 
 # sql-rules feature deps

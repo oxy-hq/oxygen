@@ -44,9 +44,12 @@ async fn bind(db: &DatabaseConnection, workspace: Uuid, tenant: &str) {
     .expect("bind the workspace to the tenant");
 }
 
-/// Two twin apps (one slug, two orgs) relaying into one DuckDB, the first's
-/// workspace bound to `first_tenant` and the second's to `second_tenant`;
-/// both promoted with `leases` captured, and their installs settled.
+/// Two twin apps (one slug, two orgs), the first's workspace bound to
+/// `first_tenant` and the second's to `second_tenant`, both promoted with
+/// `leases` captured. One tenant is one Airhouse: both relay into one DuckDB.
+/// Two tenants are two Airhouses: each relay has a DuckDB of its own, and a
+/// test installs a relay's ([`Relay::use_own_airhouse`]) before its passes,
+/// since the sink is the process's. The first relay's is installed to begin.
 async fn with_twins<F, Fut>(first_tenant: &'static str, second_tenant: &'static str, body: F)
 where
     F: FnOnce(Relay, Relay) -> Fut,
@@ -58,11 +61,16 @@ where
     Box::pin(with_twin_apps(move |first, second| async move {
         bind(&first.t.db, first.workspace, first_tenant).await;
         bind(&second.t.db, second.workspace, second_tenant).await;
-        let relay = |app: Arc<App>| Relay {
-            app,
-            duck: duck.clone(),
+        let second_duck = if first_tenant == second_tenant {
+            duck.clone()
+        } else {
+            Arc::new(DuckSink::new())
         };
-        let (a, b) = (relay(first), relay(second));
+        let a = Relay { app: first, duck };
+        let b = Relay {
+            app: second,
+            duck: second_duck,
+        };
         for r in [&a, &b] {
             r.app
                 .promote("chg-1", true, &[LEASES_SQL])
@@ -72,6 +80,14 @@ where
         body(a, b).await;
     }))
     .await;
+}
+
+impl Relay {
+    /// Make this relay's DuckDB the process's sink, its Airhouse for the
+    /// passes that follow.
+    fn use_own_airhouse(&self) {
+        install_sink(self.duck.clone());
+    }
 }
 
 /// The first org to reach the shared tenant ships; the second is held, its
@@ -134,19 +150,24 @@ async fn a_second_org_in_one_tenant_is_held_and_ships_nothing() {
     .await;
 }
 
-/// One writer in two tenants: each org claims its own, and both ship.
+/// One writer in two tenants, so two Airhouses: each org claims its own,
+/// and both ship, each into its own.
 #[tokio::test]
 async fn one_writer_in_two_tenants_ships_from_both_orgs() {
     with_twins("tenant-a", "tenant-b", |a, b| async move {
-        a.settle().await;
-        b.settle().await;
         for r in [&a, &b] {
+            r.use_own_airhouse();
+            r.settle().await;
+        }
+        for r in [&a, &b] {
+            r.use_own_airhouse();
             r.app
                 .write("insert into leases (id, name) values (7, 'Flat')")
                 .await;
             let shipped = r.pass().await;
             assert_eq!(shipped.shipped, 1, "{shipped:?}");
             assert!(r.holds().await.is_empty());
+            assert_eq!(r.changes("leases", "id"), [[text("7")]], "its own Airhouse");
         }
         for (r, tenant) in [(&a, "tenant-a"), (&b, "tenant-b")] {
             let owned = claim(r.db(), r.app.workspace, &r.writer(), r.app.org())

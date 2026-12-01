@@ -316,6 +316,7 @@ dependencies = [
  "duckdb",
  "futures",
  "gcp-bigquery-client",
+ "oxy-duckdb-limits",
  "oxy-shared",
  "oxy-test-utils",
  "reqwest 0.13.5",
@@ -513,6 +514,7 @@ dependencies = [
  "chrono-english",
  "duckdb",
  "oxy-airlayer-compat",
+ "oxy-duckdb-limits",
  "oxy-shared",
  "serde",
  "serde_json",
@@ -695,6 +697,7 @@ dependencies = [
  "duckdb",
  "entity",
  "hex",
+ "oxy-duckdb-limits",
  "oxy-migration-tolerance",
  "oxy-shared",
  "rand 0.10.4",
@@ -9300,6 +9303,7 @@ dependencies = [
  "oxy-airlayer-compat",
  "oxy-compile",
  "oxy-config",
+ "oxy-duckdb-limits",
  "oxy-git",
  "oxy-platform",
  "oxy-semantic",
@@ -10634,6 +10638,7 @@ dependencies = [
  "oxy-compile",
  "oxy-compile-runtime",
  "oxy-config",
+ "oxy-duckdb-limits",
  "oxy-git",
  "oxy-host-dispatch",
  "oxy-observability",
@@ -10903,6 +10908,15 @@ dependencies = [
  "url",
  "urlencoding",
  "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "oxy-duckdb-limits"
+version = "0.5.162"
+dependencies = [
+ "duckdb",
+ "tracing",
  "workspace-hack",
 ]
 

@@ -515,8 +515,9 @@ pub async fn run_semantic_query(
             // branch does. Without it DuckDB drains every row of a
             // high-cardinality `group_by` and builds a `serde_json::Value` per
             // cell before `preagg_columns_and_rows` throws the excess away —
-            // and this connection is `open_in_memory()` with no
-            // `temp_directory`, so a wide result has nowhere to spill.
+            // and this connection holds a bounded `memory_limit` shared by
+            // every read (`oxy_duckdb_limits`), so a wide result spills or
+            // fails on memory the cap never needed.
             // `MAX_ROWS + 1` so the overflow is still visible as `truncated`.
             let read_sql = wrap_with_limit(&preagg_sql, MAX_ROWS + 1);
             // `?debug=1` gets the SQL *without* the wrap, matching what the

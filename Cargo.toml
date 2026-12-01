@@ -86,6 +86,7 @@ members = [
   "crates/workspace-fs",
   "crates/workspace-health",
   "crates/workspace-hack",
+  "crates/duckdb-limits",
   "web-app",
 ]
 
@@ -140,6 +141,7 @@ oxy-authz = { path = "crates/authz" }
 contracts-authz = { path = "crates/contracts-authz" }
 oxy-server-authz = { path = "crates/server-authz" }
 oxy-cameras = { path = "crates/cameras" }
+oxy-duckdb-limits = { path = "crates/duckdb-limits" }
 oxy-compile = { path = "crates/oxy-compile" }
 oxy-experiment = { path = "crates/experiment" }
 oxy-git = { path = "crates/git" }

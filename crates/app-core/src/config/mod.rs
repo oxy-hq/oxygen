@@ -26,6 +26,7 @@
 
 pub mod airhouse_pool;
 pub mod app_checks;
+pub mod duckdb;
 pub mod hosts;
 pub mod metering;
 pub mod retention;
@@ -35,6 +36,7 @@ use std::sync::{Arc, OnceLock};
 
 pub use airhouse_pool::AirhousePoolConfig;
 pub use app_checks::AppChecksConfig;
+pub use duckdb::DuckDbConfig;
 pub use hosts::HostsConfig;
 pub use metering::MeteringConfig;
 pub use retention::RunRetentionSetting;
@@ -79,6 +81,9 @@ pub struct BootConfig {
     /// dispatched for every build that reaches staging. Permissive: unset, no
     /// runner starts and the checks stay queued.
     pub app_checks: AppChecksConfig,
+    /// What a server-side in-process DuckDB may use. Permissive: unset, each
+    /// limit is derived from the container (`oxy_duckdb_limits`).
+    pub duckdb: DuckDbConfig,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -99,6 +104,7 @@ impl BootConfig {
             metering: MeteringConfig::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
+            duckdb: duckdb::parse(var),
         }
     }
 

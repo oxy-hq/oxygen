@@ -91,7 +91,10 @@ fn checkout_pooled(database: Option<&str>, token: &str) -> Result<Connection, (b
     let token_owned = token.to_owned();
     let entry = pool()
         .get_or_init(key, move || {
-            let conn = Connection::open(&dsn)
+            // The local engine of a MotherDuck session is bounded as every
+            // server-side DuckDB is (`oxy_duckdb_limits`).
+            let conn = oxy_duckdb_limits::config()
+                .and_then(|config| Connection::open_with_flags(&dsn, config))
                 .map_err(|err| motherduck_error(CREATE_CONN, &err, &token_owned))?;
             Ok((conn, Vec::new()))
         })
