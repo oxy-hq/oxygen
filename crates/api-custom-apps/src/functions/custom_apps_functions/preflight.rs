@@ -23,8 +23,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::{Duration, Utc};
-use oxy::config::model::Database;
-use oxy::database::client::establish_connection;
+use oxy_config::model::Database;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
 use uuid::Uuid;
 

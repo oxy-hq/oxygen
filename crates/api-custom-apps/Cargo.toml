@@ -131,6 +131,10 @@ sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"
 backoff = { workspace = true, features = ["tokio"] }
 sentry = { workspace = true }
 dirs = { workspace = true }
+agentic-llm = { workspace = true } # ImageInput, ImageLimits, ImageRequest (the one-shot image call)
+contracts-authz = { workspace = true } # Caller
+oxy-compile = { workspace = true } # servability::PinRefusal
+oxy-git = { workspace = true } # GitHubAppAuth
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

@@ -83,7 +83,7 @@ pub async fn get_debug(
         Ok(v) => v,
         Err(status) => return status.into_response(),
     };
-    let db = oxy::database::client::establish_connection().await;
+    let db = oxy_platform::db::establish_connection().await;
     let on_staging = match &db {
         Ok(db) => on_staging_host(db, &headers, &caller, &app).await,
         Err(_) => false,
@@ -153,7 +153,7 @@ pub async fn get_debug(
 async fn on_staging_host(
     db: &sea_orm::DatabaseConnection,
     headers: &HeaderMap,
-    caller: &oxy_server_authz::contract::Caller,
+    caller: &contracts_authz::Caller,
     app: &entity::apps::Model,
 ) -> bool {
     use oxy_app_core::custom_app_environment::AppEnvironment;

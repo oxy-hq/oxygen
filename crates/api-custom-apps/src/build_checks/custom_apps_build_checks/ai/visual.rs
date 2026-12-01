@@ -20,7 +20,7 @@
 //! model was not shown is counted, and the note says so
 //! ([`Asked::unseen_line`]).
 
-use agentic_ports::one_shot::{ImageInput, ImageLimits};
+use agentic_llm::{ImageInput, ImageLimits};
 
 use super::inputs::Files;
 use super::model::{AskError, NoteModel};

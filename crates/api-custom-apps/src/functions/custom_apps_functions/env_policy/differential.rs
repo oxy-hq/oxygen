@@ -14,8 +14,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use airhouse::sql_rules::{self, Access};
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 
 use super::homes::{Routed, airhouse_write, warehouse_database};
 use super::tests::isolated_writes;

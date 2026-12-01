@@ -162,9 +162,9 @@ use entity::app_function_invocations;
 use entity::prelude::AppFunctionInvocations;
 use futures::future::BoxFuture;
 use host_error::HostErrorKind;
-use oxy::database::client::establish_connection;
 use oxy_app_core::custom_app_env_request::{check_origin, request_environment};
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_platform::db::establish_connection;
 use oxy_shared::utils::request_id::from_headers as request_id_from_headers;
 
 use crate::custom_apps_env_resolve::ResolvedEnvironment;

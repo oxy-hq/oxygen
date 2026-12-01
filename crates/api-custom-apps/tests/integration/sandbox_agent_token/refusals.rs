@@ -297,7 +297,8 @@ async fn a_credential_is_not_stored_as_a_secret(s: &Scene) {
 /// sandbox, with the value in neither answer and nothing stored.
 async fn a_value_is_not_copied_into_its_sandbox(s: &Scene) {
     let (db, app) = (&s.agent.t.db, s.agent.app.id);
-    let manager = oxy::service::secret_manager::SecretManagerService::new(s.agent.app.project_id);
+    let manager =
+        oxy_platform::secrets::secret_manager::SecretManagerService::new(s.agent.app.project_id);
     for (segment, value) in [(None, "prod-held"), (Some("staging"), "stg-held")] {
         manager
             .set_app_secret_in(db, app, segment, "COPIED", value, s.agent.t.guest_id)

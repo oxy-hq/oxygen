@@ -173,7 +173,7 @@ impl ProjectFunctionHost {
 /// another host, where it is a different database. A database read from a
 /// secret that does not resolve refuses the write.
 async fn fence_databases<'a>(
-    databases: &[oxy::config::model::Database],
+    databases: &[oxy_config::model::Database],
     production_keys: impl Iterator<Item = &'a String>,
     mapped: &str,
     secrets: &dyn oxy_shared::secret_resolver::SecretResolver,

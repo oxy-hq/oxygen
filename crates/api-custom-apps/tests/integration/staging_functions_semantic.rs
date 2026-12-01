@@ -177,7 +177,7 @@ fn write_rollup(workspace: Uuid, root: &std::path::Path) -> CacheDirGuard {
         .into_iter()
         .find(|(view, _)| view == "orders")
         .expect("the view declares a rollup");
-    let dir = oxy::state_dir::get_airlayer_cache_dir(workspace);
+    let dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace);
     std::fs::create_dir_all(&dir).expect("cache dir");
     let guard = CacheDirGuard(dir.clone());
     let file = format!("orders__{hash}.parquet");

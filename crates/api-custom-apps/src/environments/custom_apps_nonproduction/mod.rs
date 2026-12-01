@@ -33,7 +33,7 @@ pub mod staging_task_executor;
 
 use std::collections::BTreeMap;
 
-use oxy::config::model::Database;
+use oxy_config::model::Database;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -159,8 +159,8 @@ async fn check_entries(
         return Ok(());
     }
     let databases = workspace_databases(project_id).await?;
-    let secrets = oxy::adapters::secrets::SecretsManager::from_database_with_env_fallback(
-        oxy::service::secret_manager::SecretManagerService::new(project_id),
+    let secrets = oxy_platform::secrets::store::SecretsManager::from_database_with_env_fallback(
+        oxy_platform::secrets::secret_manager::SecretManagerService::new(project_id),
     )
     .map_err(|e| {
         MappingRefusal::Unchecked(format!("could not read the workspace's secrets: {e}"))

@@ -150,7 +150,7 @@ pub(crate) async fn throwaway_org(t: &Tenant) -> Tenant {
 
 async fn add_guest_as_owner(db: &DatabaseConnection, org_id: Uuid) -> Uuid {
     let guest = UserService::get_or_create_user(
-        oxy::database::client::establish_connection,
+        oxy_platform::db::establish_connection,
         &Identity {
             // A fixture that must MINT its guest, so no id.
             user_id: None,
@@ -243,7 +243,7 @@ pub(crate) async fn set_production_secret(
     key: &str,
     value: &str,
 ) {
-    let secrets = oxy::service::secret_manager::SecretManagerService::new(workspace);
+    let secrets = oxy_platform::secrets::secret_manager::SecretManagerService::new(workspace);
     secrets
         .set_app_secret_in(&t.db, app_id, None, key, value, t.guest_id)
         .await

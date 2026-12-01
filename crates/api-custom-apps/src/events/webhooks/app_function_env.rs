@@ -32,8 +32,8 @@ use axum::body::Bytes;
 use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Utc;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use super::app_function::{
@@ -65,7 +65,7 @@ pub async fn app_function_env_webhook(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<StatusCode, Refusal> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| {
             tracing::error!("db connection failed: {e}");

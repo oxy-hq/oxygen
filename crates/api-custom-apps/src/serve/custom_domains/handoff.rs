@@ -25,7 +25,6 @@ use axum::extract::{Extension, Query};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use chrono::Utc;
-use oxy::database::client::establish_connection;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_app_core::custom_domain_host::{self, CustomDomainCtx};
 use oxy_auth::constants::SESSION_COOKIE_NAME;
@@ -33,6 +32,7 @@ use oxy_auth::token::SandboxAgent;
 use oxy_auth::token::browser_session;
 use oxy_custom_apps::custom_domains::{self, session as domain_session};
 use oxy_custom_apps::resolve::{Refusal, resolve_app_request};
+use oxy_platform::db::establish_connection;
 use serde::Deserialize;
 
 /// The cookie step 1 sets and step 3 checks. Path-scoped to step 3, so it is

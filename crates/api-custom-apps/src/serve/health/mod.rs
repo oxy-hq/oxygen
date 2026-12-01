@@ -84,7 +84,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use entity::apps;
 use entity::prelude::AppBuilds;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 

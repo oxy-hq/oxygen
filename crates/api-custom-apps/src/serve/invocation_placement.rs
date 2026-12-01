@@ -118,7 +118,7 @@ async fn placed_elsewhere(
 ) -> Option<Response> {
     // A pod with the working copy serves any workspace from it, as it always
     // has, so it does not ask.
-    if oxy::workspace_fs_probe::process_owns_workspace_files() {
+    if oxy_shared::workspace_fs_probe::process_owns_workspace_files() {
         return None;
     }
     let servability = servability::servability(project_id).await;

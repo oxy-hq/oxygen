@@ -10,9 +10,9 @@
 
 use axum::extract::Path;
 use axum::{Extension, Json};
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
 use super::act;

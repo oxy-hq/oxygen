@@ -44,7 +44,7 @@
 
 use axum::http::StatusCode;
 use entity::workspaces;
-use oxy::workspace_fs_probe::{leaks, reset_leaks, set_process_owns_workspace_files};
+use oxy_shared::workspace_fs_probe::{leaks, reset_leaks, set_process_owns_workspace_files};
 use sea_orm::{ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::json;
 use uuid::Uuid;

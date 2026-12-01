@@ -7,9 +7,9 @@
 //! composes the two is `oxy_server::dev::seed::fixture`.
 
 use airhouse::LOCAL_ORG_ID;
-use oxy::theme::StyledText;
 use oxy_app_core::seams::{DemoSeedFacts, ExampleAppsSeam};
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

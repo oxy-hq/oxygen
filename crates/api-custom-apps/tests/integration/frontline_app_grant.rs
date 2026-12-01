@@ -341,8 +341,9 @@ async fn the_directory_names_whoever_can_reach_this_app() {
 /// enrolled to use.
 #[tokio::test]
 async fn the_model_and_both_gates_agree_about_a_worker() {
+    use oxy_authz::{Action, Resource, allows, enforce};
     use oxy_custom_apps::auth::user_can_access_app;
-    use oxy_server_authz::{Action, Resource, allows, enforce, loader};
+    use oxy_server_authz::loader;
 
     let (db, _url) = fresh_db(Schema::Central).await;
     let fx = seed(&db).await;

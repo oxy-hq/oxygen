@@ -57,7 +57,7 @@ impl ProjectFunctionHost {
     /// model is parsed one time, not two.
     async fn reach_scoped_layer(
         &self,
-        scan: &oxy::config::ScanDir,
+        scan: &oxy_config::scan_dir::ScanDir,
         query: &mut SemanticQueryConfig,
     ) -> Result<oxy_airlayer_compat::SemanticLayer, String> {
         let scan_for_layer = scan.clone();

@@ -6,10 +6,10 @@ use std::path::Path as StdPath;
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use entity::prelude::Apps;
-use oxy::database::client::establish_connection;
 use oxy_auth::authenticator::Authenticator;
 use oxy_auth::built_in::BuiltInAuthenticator;
 use oxy_auth::user::UserService;
+use oxy_platform::db::establish_connection;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 

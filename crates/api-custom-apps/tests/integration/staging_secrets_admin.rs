@@ -18,7 +18,6 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use entity::users::UserStatus;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
 use oxy_api_custom_apps::custom_apps_secrets::{
     ListQuery, SetSecretRequest, admin_delete, admin_list, admin_reveal, admin_set,
@@ -27,6 +26,7 @@ use oxy_app_core::audit::RequestActor;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use serde_json::json;
 use uuid::Uuid;
 

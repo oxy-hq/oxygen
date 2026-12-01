@@ -10,9 +10,8 @@
 //! neither it nor the answer is put on the inference span, and a failure is
 //! reported by its class, never by the provider's words.
 
-use agentic_ports::one_shot::{
-    ImageInput, ImageLimits, ImageRequest, OneShotCompleter, OneShotImageError,
-};
+use agentic_llm::{ImageInput, ImageLimits, ImageRequest};
+use agentic_ports::one_shot::{OneShotCompleter, OneShotImageError};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;

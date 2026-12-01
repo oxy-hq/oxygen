@@ -55,7 +55,7 @@ pub(crate) async fn recheck(
             ENDED.to_string()
         })?;
     let minter = UserService::find_user_by_identity(
-        oxy::database::client::establish_connection,
+        oxy_platform::db::establish_connection,
         &resolved.identity,
     )
     .await

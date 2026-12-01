@@ -1,7 +1,7 @@
 //! Who a database's credential is, and which mappings are refused.
 
 use super::*;
-use oxy::adapters::secrets::SecretsManager;
+use oxy_platform::secrets::store::SecretsManager;
 
 /// Whether `a` and `b` resolve to the same host and user.
 async fn same_credential(a: &Database, b: &Database, secrets: &SecretsManager) -> bool {

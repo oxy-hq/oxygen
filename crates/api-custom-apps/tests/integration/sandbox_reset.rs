@@ -10,10 +10,10 @@
 
 use axum::http::StatusCode;
 use entity::apps;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_api_custom_apps::custom_apps_sandboxes::lock::SandboxLock;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use sea_orm::ConnectionTrait;
 use serde_json::{Value, json};
 

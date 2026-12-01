@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use oxy::config::model::DatabaseType;
+use oxy_config::model::DatabaseType;
 
 /// Where a `ctx.warehouse` / `ctx.tx` write would land, as the read-only rule
 /// for customer warehouses sees it.

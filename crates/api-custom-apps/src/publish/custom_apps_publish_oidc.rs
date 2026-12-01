@@ -130,7 +130,7 @@ pub async fn oidc_exchange_handler(
         .and_then(|v| v.strip_prefix("Bearer "))
         .ok_or_else(|| bad(StatusCode::UNAUTHORIZED, "missing bearer OIDC token"))?;
 
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| bad(StatusCode::INTERNAL_SERVER_ERROR, &format!("db: {e}")))?;
 
@@ -299,7 +299,7 @@ impl From<entity::app_publishers::Model> for PublisherDto {
 pub async fn list_publishers(
     axum::extract::Path(app_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<Vec<PublisherDto>>, StatusCode> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let rows = entity::prelude::AppPublishers::find()
@@ -317,7 +317,7 @@ pub async fn register_publisher(
     oxy_auth::extractor::AuthenticatedUserExtractor(actor): oxy_auth::extractor::AuthenticatedUserExtractor,
     Json(body): Json<RegisterPublisherBody>,
 ) -> Result<Json<PublisherDto>, StatusCode> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     // Bootstrap: the app must exist.
@@ -352,7 +352,7 @@ pub async fn delete_publisher(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
     axum::extract::Path((app_id, publisher_id)): axum::extract::Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     // Scope the delete to the `{app_id}` in the URL — otherwise the path segment

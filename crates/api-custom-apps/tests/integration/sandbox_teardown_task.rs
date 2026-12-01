@@ -7,7 +7,6 @@
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use entity::apps;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
 use oxy_api_custom_apps::custom_apps_migrations::{
     AirhouseHome, apply_airhouse_over, declare_airhouse,
@@ -20,6 +19,7 @@ use oxy_api_custom_apps::custom_apps_storage::{
     self as storage, PutOptions, RetentionPolicy, Silo,
 };
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     Statement,

@@ -58,12 +58,12 @@ use axum::routing::{get, post};
 use chrono::Utc;
 use entity::app_publish_tokens;
 use entity::prelude::AppPublishTokens;
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
 use oxy_auth::app_publish_token_domain::generate_token;
 use oxy_auth::extractor::{
     AuthenticatedUserExtractor, SESSION_REQUIRED, SessionAction, SessionOnly,
 };
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
     TransactionTrait,

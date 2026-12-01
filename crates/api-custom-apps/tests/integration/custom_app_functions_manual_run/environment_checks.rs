@@ -14,7 +14,7 @@
 //! - the functions list is the named environment's build's.
 
 use axum::http::StatusCode;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use serde_json::{Value, json};
 use uuid::Uuid;
 

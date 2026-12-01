@@ -319,7 +319,7 @@ impl AirhouseTableReader {
     /// `NotConfigured` for a workspace with no active Airhouse tenant: the
     /// tracker passes it by, and a resync answers it plainly.
     async fn has_tenant(workspace_id: Uuid) -> Result<(), ReadError> {
-        let db = oxy::database::client::establish_connection()
+        let db = oxy_platform::db::establish_connection()
             .await
             .map_err(|e| ReadError::Failed(e.to_string()))?;
         match crate::app_events::mirror::workspace_has_airhouse(&db, workspace_id).await {

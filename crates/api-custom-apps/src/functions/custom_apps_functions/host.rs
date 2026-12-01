@@ -15,7 +15,7 @@ use agentic_semantic::config::SemanticQueryConfig;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_shared::http::public_only::{PublicOnlyDnsResolver, is_safe_outbound};
 
 use crate::custom_apps_storage::RetentionPolicy;

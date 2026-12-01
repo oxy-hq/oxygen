@@ -3,8 +3,8 @@
 
 use axum::http::StatusCode;
 use entity::{app_environments, apps};
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_api_custom_apps::custom_apps_publish::publish;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::{Value, json};
 use uuid::Uuid;

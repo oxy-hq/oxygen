@@ -33,8 +33,8 @@ use uuid::Uuid;
 use entity::app_storage_usage::measure_status;
 use entity::prelude::{AppStorageUsage, AppStorageUsageSamples};
 use entity::{app_storage_usage, app_storage_usage_samples};
-use oxy::theme::StyledText;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 
 use crate::custom_apps_storage::usage::PrefixUsage;
 

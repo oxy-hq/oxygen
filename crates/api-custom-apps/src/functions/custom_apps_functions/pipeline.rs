@@ -53,7 +53,7 @@ pub(super) enum Door<'a> {
     /// up, so a caller the environment refuses learns nothing about what the
     /// build holds.
     Route {
-        caller: &'a oxy_server_authz::contract::Caller,
+        caller: &'a contracts_authz::Caller,
         /// The builds the app serves, from the resolution cache, for
         /// production's answer: its catalog app's, for an install.
         cached: &'a oxy_custom_apps::catalog::ServingBuilds,

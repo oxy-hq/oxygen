@@ -50,9 +50,9 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use lru::LruCache;
-use oxy::service::secret_manager::SecretInfo;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::secret_grants;
+use oxy_platform::secrets::secret_manager::SecretInfo;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tracing::error;
@@ -300,7 +300,7 @@ async fn resolve_uncached(
     app_id: Uuid,
     policy: &EnvPolicy,
 ) -> (ResolvedEnv, bool) {
-    use oxy::service::secret_manager::SecretManagerService;
+    use oxy_platform::secrets::secret_manager::SecretManagerService;
 
     let secret_manager = SecretManagerService::new(project_id);
     let secrets = match secret_manager.list_secrets(db).await {

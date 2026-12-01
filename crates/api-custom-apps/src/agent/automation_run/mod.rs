@@ -350,7 +350,7 @@ pub async fn start_automation_run(
         // Nothing to answer from yet, or the read itself failed: a compile (or
         // a moment) is the fix.
         Lookup::NothingCompiled | Lookup::Failed => {
-            if let Ok(db) = oxy::database::client::establish_connection().await {
+            if let Ok(db) = oxy_platform::db::establish_connection().await {
                 enqueue_lazy_compile(&db, project_id).await;
             }
             return err_with_code(

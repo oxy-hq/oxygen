@@ -1,7 +1,7 @@
 use super::*;
 use axum::http::StatusCode;
-use oxy::database::client::DbFailure;
 use oxy_custom_apps::staging_pin::PinNotReady;
+use oxy_platform::db::DbFailure;
 use serde_json::json;
 
 fn pin_not_ready() -> PinNotReady {

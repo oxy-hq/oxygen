@@ -2,10 +2,10 @@
 //! facts, the org they belong to, and the org teams they are in.
 
 use axum::http::StatusCode;
-use oxy::database::client::establish_connection;
 use oxy_app_core::widgets::layout::Viewer;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::PrincipalFacts;
+use oxy_platform::db::establish_connection;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, Statement};
 use uuid::Uuid;
 

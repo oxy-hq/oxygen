@@ -5,7 +5,7 @@
 //! need the functions runtime, so a binary built without it queues none and
 //! says so rather than reporting runs that will never execute.
 
-use oxy::theme::StyledText;
+use oxy_shared::theme::StyledText;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

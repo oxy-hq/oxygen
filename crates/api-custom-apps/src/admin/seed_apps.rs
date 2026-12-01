@@ -29,8 +29,8 @@ use std::path::{Path, PathBuf};
 use chrono::Utc;
 use entity::prelude::{AppBuilds, AppTeamGrants, Apps, OrgTeams, Organizations, Workspaces};
 use entity::{app_builds, app_team_grants, apps, organizations, workspaces};
-use oxy::theme::StyledText;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter,
     QueryOrder, TransactionTrait,

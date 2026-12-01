@@ -9,10 +9,10 @@ use chrono::{Duration, Utc};
 use entity::{
     app_builds, app_function_invocations, app_functions, apps, organizations, workspaces,
 };
-use oxy::config::model::Database;
 use oxy_api_custom_apps::custom_apps_functions::preflight::{
     WORKING_WITHIN_DAYS, evaluate, live_functions, worked_recently,
 };
+use oxy_config::model::Database;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
 use uuid::Uuid;
 

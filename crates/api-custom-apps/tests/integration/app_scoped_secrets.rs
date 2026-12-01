@@ -20,7 +20,7 @@
 
 use crate::common::test_db;
 use entity::users;
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 
@@ -127,7 +127,7 @@ async fn one_apps_secrets_are_invisible_to_another() {
     manager
         .create_secret(
             &db,
-            oxy::service::secret_manager::CreateSecretParams {
+            oxy_platform::secrets::secret_manager::CreateSecretParams {
                 name: "TOKEN".to_string(),
                 value: "project-wide".to_string(),
                 description: None,

@@ -65,7 +65,7 @@ pub async fn app_function_webhook(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| {
             tracing::error!("db connection failed: {e}");
@@ -314,7 +314,7 @@ async fn resolve_app_secret(
     app_id: uuid::Uuid,
     key: &str,
 ) -> Option<String> {
-    use oxy::service::secret_manager::SecretManagerService;
+    use oxy_platform::secrets::secret_manager::SecretManagerService;
     SecretManagerService::new(project_id)
         .get_secret(&format!("apps/{app_id}/{key}"))
         .await

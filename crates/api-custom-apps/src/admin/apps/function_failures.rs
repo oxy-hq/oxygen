@@ -62,8 +62,8 @@ use chrono::{DateTime, Duration, Utc};
 use entity::prelude::{AppFunctionInvocations, Apps, Organizations};
 use entity::{app_function_invocations, apps, org_billing, organizations};
 use migration::FUNCTION_INVOCATION_FAILURE_PREDICATE as FAILURE_PREDICATE;
-use oxy::database::client::establish_connection;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, QuerySelect,

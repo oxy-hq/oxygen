@@ -51,9 +51,9 @@ use std::collections::HashMap;
 use airhouse::LOCAL_ORG_ID;
 use chrono::{DateTime, Utc};
 use entity::{app_builds, apps, custom_app_event, org_members, organizations, users, workspaces};
-use oxy::theme::StyledText;
 use oxy_app_core::seams::DemoSeedFacts;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_shared::theme::StyledText;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder,

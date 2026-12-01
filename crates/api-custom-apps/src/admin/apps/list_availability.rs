@@ -39,7 +39,7 @@ use std::future::Future;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
 use super::verdict::{AppRef, BUDGET, ListVerdict, Measured, measure};

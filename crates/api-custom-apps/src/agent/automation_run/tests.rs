@@ -30,7 +30,11 @@ async fn the_lookup_finds_an_automation_whose_yaml_renames_it() {
     // (`Origin::Disk`), as the config builder did before the helper took the
     // read port (depth G5b).
     let manager = oxy::adapters::workspace::builder::WorkspaceBuilder::new(uuid::Uuid::nil())
-        .with_working_copy(dir.path(), None, oxy::config::OnMissing::Empty)
+        .with_working_copy(
+            dir.path(),
+            None,
+            oxy_config::workspace_origin::OnMissing::Empty,
+        )
         .await
         .expect("workspace path")
         .build()

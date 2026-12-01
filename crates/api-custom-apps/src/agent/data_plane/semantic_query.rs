@@ -308,7 +308,7 @@ pub async fn run_semantic_query(
     // The predicate is the manager's, not `role == Serve`: a Worker is equally
     // diskless and fell straight through to a scan path that is not there.
     if materialised.is_none() && !proj_ctx.workspace_manager().can_read_disk() {
-        if let Ok(db) = oxy::database::client::establish_connection().await {
+        if let Ok(db) = oxy_platform::db::establish_connection().await {
             oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(&db, project_id).await;
         }
         let mut response = err_with_code(
@@ -327,7 +327,7 @@ pub async fn run_semantic_query(
     let scan = match materialised {
         Some(m) => m,
         None => {
-            oxy::config::scan::ScanDir::Real(proj_ctx.workspace_manager().semantics_scan_path())
+            oxy_config::scan_dir::ScanDir::Real(proj_ctx.workspace_manager().semantics_scan_path())
         }
     };
     // The engine cache keys on the source that was actually read, so derive it
@@ -1099,7 +1099,7 @@ mod tests {
         // cannot classify "airhouse_managed", so the datasource is dropped
         // from the dialect map and silently inherits whichever dialect
         // config.yml happens to list first.
-        use oxy::config::model::{AirhouseManaged, Database, DatabaseType};
+        use oxy_config::model::{AirhouseManaged, Database, DatabaseType};
 
         let db = Database {
             name: "july_airhouse".to_string(),

@@ -10,7 +10,7 @@
 //! which is exactly what this test performs between two calls through the
 //! real serve route.
 
-use oxy::service::secret_manager::SecretManagerService;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use serde_json::json;
 
 use crate::common::demo_workspace_id;

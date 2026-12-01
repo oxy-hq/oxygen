@@ -20,9 +20,9 @@
 use axum::Json;
 use axum::http::StatusCode;
 use entity::apps;
-use oxy::service::secret_manager::{SecretManagerService, SecretWrite};
 use oxy_app_core::audit::{self, RequestActor};
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_platform::secrets::secret_manager::{SecretManagerService, SecretWrite};
 use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;
 

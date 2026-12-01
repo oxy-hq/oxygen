@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use oxy::service::secret_manager::SecretInfo;
+use oxy_platform::secrets::secret_manager::SecretInfo;
 use uuid::Uuid;
 
 use super::{

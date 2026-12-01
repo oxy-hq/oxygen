@@ -7,7 +7,6 @@
 use crate::custom_apps_auth::authenticate_and_authorize;
 use axum::http::HeaderMap;
 use entity::{apps, organizations};
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit::RequestActor;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::authenticator::Authenticator;
@@ -17,6 +16,7 @@ use oxy_auth::types::AuthenticatedUser;
 use oxy_authz::{Action, Resource};
 use oxy_custom_apps::authenticate::require_app_admin;
 use oxy_custom_apps::env_resolve::may_open_non_production;
+use oxy_platform::db::establish_connection;
 use oxy_server_authz::Caller;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;

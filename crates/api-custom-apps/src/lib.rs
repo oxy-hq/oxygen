@@ -171,10 +171,11 @@ pub mod custom_apps_auth {
 
 /// A staging build's semantic pin and the request that names one.
 pub mod custom_apps_staging_pin {
+    pub use oxy_compile::servability::PinRefusal;
     pub use oxy_custom_apps::staging_pin::request;
     pub use oxy_custom_apps::staging_pin::request::{APP_HEADER, staging_pin_for_data_request};
     pub use oxy_custom_apps::staging_pin::{
-        EnvironmentPin, PinNotReady, PinRefusal, SemanticPinNotice, check_pinnable, effective_pin,
+        EnvironmentPin, PinNotReady, SemanticPinNotice, check_pinnable, effective_pin,
         environment_pin, pin_drift, pinned_revision_for, validate_pin_for_publish,
     };
     pub use oxy_shared::pin_scope::{cache_partition, current_staging_pin, with_staging_pin};
@@ -797,7 +798,7 @@ fn ask_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppSta
 /// nothing: the console's `/{*rest}` FleetOk wildcard places it, as before.
 pub fn admin_sections() -> Vec<oxy_app_core::seams::AdminSection> {
     vec![oxy_app_core::seams::AdminSection {
-        capability: oxy_server_authz::Action::PlatformApps,
+        capability: oxy_authz::Action::PlatformApps,
         routes: admin_routes(),
         decls: vec![],
     }]

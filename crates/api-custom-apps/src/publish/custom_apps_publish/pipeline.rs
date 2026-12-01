@@ -73,7 +73,7 @@ async fn stored_and_pointed(
     target: PublishTarget,
     options: PublishOptions,
 ) -> Result<PublishResult, Failed<PublishError>> {
-    let db = oxy::database::client::establish_connection()
+    let db = oxy_platform::db::establish_connection()
         .await
         .map_err(|e| Failed::unstaged(PublishError::Db(e.to_string())))?;
     let mut attempt = Attempt::begin(attempt_facts(&input, &target));

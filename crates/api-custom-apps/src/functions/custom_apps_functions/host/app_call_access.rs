@@ -59,7 +59,7 @@ pub(crate) async fn may_call_as_checked(
     // `user_can_access_app` reads the platform grant checked: a failed read is
     // its `Err`, never "not staff".
     let existing = oxy_custom_apps::auth::user_can_access_app(db, caller, app).await?;
-    Ok(oxy_server_authz::enforce(
+    Ok(oxy_authz::enforce(
         site,
         &facts,
         oxy_authz::Action::AppCall,

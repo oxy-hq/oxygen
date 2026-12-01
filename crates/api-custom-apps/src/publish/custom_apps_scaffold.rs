@@ -2,7 +2,7 @@
 //! `apps/<org_slug>/<app_slug>/` directory for a freshly-registered app.
 //!
 //! Reuses the existing GitHub App credentials (`GITHUB_APP_ID` +
-//! `GITHUB_APP_PRIVATE_KEY`) via [`oxy::github::app_auth::GitHubAppAuth`].
+//! `GITHUB_APP_PRIVATE_KEY`) via [`oxy_git::github::app_auth::GitHubAppAuth`].
 //! The app must be installed on the owner of `OXY_CUSTOMER_APPS_REPO`
 //! (e.g. `oxy-hq`) with `contents: write` and `pull_requests: write`
 //! permissions on that repo. The installation id is looked up once at
@@ -27,7 +27,7 @@ use std::time::Duration;
 use base64::Engine;
 use entity::{apps, organizations};
 use futures::future::try_join_all;
-use oxy::github::app_auth::GitHubAppAuth;
+use oxy_git::github::app_auth::GitHubAppAuth;
 use reqwest::{Client, header::AUTHORIZATION};
 use sea_orm::DatabaseConnection;
 use serde::Deserialize;

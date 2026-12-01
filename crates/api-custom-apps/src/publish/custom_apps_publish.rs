@@ -20,7 +20,7 @@
 
 use std::io::Read;
 
-use oxy_custom_apps::manifest::is_safe_relative_path;
+use oxy_shared::utils::relative_path::is_safe_relative_path;
 
 use axum::Json;
 use axum::extract::Multipart;
@@ -1793,7 +1793,7 @@ pub async fn publish_handler(
         .await
         .map_err(|failed| PublishRefusal::told(failed.error, agent).at_stage(failed.stage))?;
     // One audit row for every publish that succeeded, whatever the credential.
-    if let Ok(db) = oxy::database::client::establish_connection().await {
+    if let Ok(db) = oxy_platform::db::establish_connection().await {
         crate::custom_apps_publish_audit::published(&db, &actor, marker, &published).await;
         crate::custom_apps_publish_audit::listeners_broken(&db, &actor, &published).await;
     }

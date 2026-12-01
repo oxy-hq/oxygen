@@ -6,12 +6,12 @@
 
 use agentic_core::delegation::TaskOutcome;
 use entity::apps;
-use oxy::service::secret_manager::SecretManagerService;
 use oxy_api_custom_apps::custom_apps_migrations::read_ledger;
 use oxy_api_custom_apps::custom_apps_sandboxes::lock::SandboxLock;
 use oxy_api_custom_apps::custom_apps_sandboxes::teardown::{self, SandboxTeardownTask};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_api_custom_apps::custom_apps_secrets::delete_named_secrets;
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use sea_orm::EntityTrait;
 
 use crate::custom_app_functions_fixture::seeded_tenant;

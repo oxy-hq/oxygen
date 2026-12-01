@@ -77,7 +77,6 @@ use axum::http::{Request, StatusCode};
 use axum::middleware;
 use axum::routing::{get, post};
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::OnMissing;
 use oxy_api_custom_apps::admin::apps::{
     functions as admin_functions, guarded, handlers, held_writes, invocation_calls,
     invocations as admin_invocations,
@@ -86,6 +85,7 @@ use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionT
 use oxy_auth::middleware::{AuthState, auth_middleware};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
+use oxy_config::workspace_origin::OnMissing;
 use oxy_server::router::middlewares::app_publish_token_scope::app_publish_token_scope_middleware;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;

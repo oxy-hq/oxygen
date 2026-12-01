@@ -213,7 +213,7 @@ async fn staff_copy_a_value_downhill_without_it_reaching_the_browser() {
 }
 
 async fn stored(name: String) -> Option<String> {
-    oxy::service::secret_manager::SecretManagerService::new(demo_workspace_id())
+    oxy_platform::secrets::secret_manager::SecretManagerService::new(demo_workspace_id())
         .get_secret(&name)
         .await
 }

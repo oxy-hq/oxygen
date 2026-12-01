@@ -11,7 +11,7 @@
 //! is a refusal instead ([`Unresolved::Refuse`]): the host fails closed rather
 //! than send a write it could not tell apart from production's.
 
-use oxy::config::model::{Database, DatabaseType, DuckDBOptions};
+use oxy_config::model::{Database, DatabaseType, DuckDBOptions};
 use oxy_shared::secret_resolver::SecretResolver;
 
 /// A database's host and user, normalized for comparison.

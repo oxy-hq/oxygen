@@ -50,7 +50,7 @@
 //! each test in its own.
 
 use axum::http::StatusCode;
-use oxy::workspace_fs_probe::leaks;
+use oxy_shared::workspace_fs_probe::leaks;
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};

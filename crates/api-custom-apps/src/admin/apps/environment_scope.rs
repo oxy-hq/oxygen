@@ -24,9 +24,9 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::apps;
-use oxy::database::client::establish_connection;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
+use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

@@ -38,7 +38,6 @@ use axum::routing::{get, post};
 use entity::customer_app_procedure_runs as proc_run;
 use entity::workspaces;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy::config::OnMissing;
 use oxy_api_custom_apps::automation_run::executor::{ProcedureRunExecutor, STARTED_EVENT};
 use oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND;
 use oxy_api_custom_apps::automation_run::{
@@ -47,6 +46,7 @@ use oxy_api_custom_apps::automation_run::{
 use oxy_app_core::AppState;
 use oxy_compile::{CompileRequest, Promotion, RevisionKind, compile_workspace, compiler_version};
 use oxy_compile_runtime::config_gate::runtime_config_gate;
+use oxy_config::workspace_origin::OnMissing;
 use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;

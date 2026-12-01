@@ -36,7 +36,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 
 use crate::custom_apps_auth::authenticate_and_authorize;
 

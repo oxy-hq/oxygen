@@ -225,7 +225,7 @@ pub fn is_unverified(relay_error: &str) -> bool {
 
 /// The deployment's master key, which seals secrets at rest.
 fn master_key() -> [u8; 32] {
-    oxy::utils::get_encryption_key()
+    oxy_platform::secrets::get_encryption_key()
 }
 
 /// `org_id`'s key: `HMAC-SHA256(master, "app-events-provenance" ‖ org id)`.
