@@ -9,6 +9,7 @@ edition.workspace = true
 exclude.workspace = true
 
 [dependencies]
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 reqwest = { workspace = true, features = ["json", "multipart", "form"] }
 serde = { workspace = true }

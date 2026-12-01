@@ -69,7 +69,7 @@ impl NeonProvider {
         base_url: impl Into<String>,
     ) -> Self {
         Self {
-            http: oxy_shared::http::builder()
+            http: oxy_http::builder()
                 .timeout(REQUEST_TIMEOUT)
                 .build()
                 .expect("reqwest client with a timeout is always constructible"),

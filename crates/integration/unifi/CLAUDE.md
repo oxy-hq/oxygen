@@ -12,7 +12,9 @@ provided.
 ## Dependency rules
 
 - **No upward deps.** Must not import `oxy`, `oxy-shared`,
-  `oxy-cameras`, or any platform crate. Pure SDK.
+  `oxy-cameras`, or any platform crate. Pure SDK. The one internal
+  dependency is `oxy-http`, the kernel (T0) leaf that builds every
+  outbound `reqwest::Client`.
 - **External crates only.** Allowed: `reqwest`, `serde`, `tokio`,
   `thiserror`, `tracing`, `url`. Adding anything else needs a reason.
 

@@ -245,6 +245,7 @@ dependencies = [
  "futures-core",
  "glob",
  "oxy-airlayer-compat",
+ "oxy-http",
  "oxy-migration-tolerance",
  "oxy-shared",
  "reqwest 0.13.5",
@@ -281,6 +282,7 @@ dependencies = [
  "chrono",
  "minijinja",
  "oxy-airlayer-compat",
+ "oxy-http",
  "oxy-migration-tolerance",
  "oxy-shared",
  "reqwest 0.13.5",
@@ -315,6 +317,7 @@ dependencies = [
  "futures",
  "gcp-bigquery-client",
  "oxy-duckdb-limits",
+ "oxy-http",
  "oxy-shared",
  "oxy-test-utils",
  "reqwest 0.13.5",
@@ -392,6 +395,7 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "futures-core",
+ "oxy-http",
  "oxy-shared",
  "reqwest 0.13.5",
  "schemars 0.8.22",
@@ -427,8 +431,8 @@ dependencies = [
  "jsonwebtoken 11.1.0",
  "omni",
  "oxy-airlayer-compat",
+ "oxy-http",
  "oxy-looker",
- "oxy-shared",
  "oxy-test-utils",
  "reqwest 0.13.5",
  "sea-orm",
@@ -698,6 +702,7 @@ dependencies = [
  "entity",
  "hex",
  "oxy-duckdb-limits",
+ "oxy-http",
  "oxy-migration-tolerance",
  "oxy-shared",
  "rand 0.10.4",
@@ -8981,7 +8986,7 @@ name = "omni"
 version = "0.5.162"
 dependencies = [
  "garde",
- "oxy-shared",
+ "oxy-http",
  "rand 0.10.4",
  "reqwest 0.13.5",
  "serde",
@@ -9305,6 +9310,7 @@ dependencies = [
  "oxy-config",
  "oxy-duckdb-limits",
  "oxy-git",
+ "oxy-http",
  "oxy-platform",
  "oxy-semantic",
  "oxy-shared",
@@ -9373,7 +9379,7 @@ dependencies = [
  "dirs 7.0.0",
  "jsonwebtoken 11.1.0",
  "oxy",
- "oxy-shared",
+ "oxy-http",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
@@ -9633,6 +9639,7 @@ dependencies = [
  "oxy-custom-apps",
  "oxy-feature-flags",
  "oxy-git",
+ "oxy-http",
  "oxy-identity",
  "oxy-metric-monitoring",
  "oxy-observability",
@@ -9987,6 +9994,7 @@ dependencies = [
  "oxy-custom-apps",
  "oxy-feature-flags",
  "oxy-git",
+ "oxy-http",
  "oxy-identity",
  "oxy-oltp",
  "oxy-platform",
@@ -10092,6 +10100,7 @@ dependencies = [
  "oxy-authz",
  "oxy-cameras",
  "oxy-custom-apps",
+ "oxy-http",
  "oxy-metric-monitoring",
  "oxy-oltp",
  "oxy-platform",
@@ -10370,6 +10379,7 @@ dependencies = [
  "oxy-config",
  "oxy-custom-apps",
  "oxy-git",
+ "oxy-http",
  "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
@@ -10478,6 +10488,7 @@ dependencies = [
  "oxy-compile-runtime",
  "oxy-config",
  "oxy-custom-apps",
+ "oxy-http",
  "oxy-identity",
  "oxy-looker",
  "oxy-oltp",
@@ -10635,6 +10646,7 @@ dependencies = [
  "oxy-config",
  "oxy-custom-apps",
  "oxy-git",
+ "oxy-http",
  "oxy-oltp",
  "oxy-platform",
  "oxy-server-authz",
@@ -10693,6 +10705,7 @@ dependencies = [
  "oxy-duckdb-limits",
  "oxy-git",
  "oxy-host-dispatch",
+ "oxy-http",
  "oxy-observability",
  "oxy-oltp",
  "oxy-platform",
@@ -10775,6 +10788,7 @@ dependencies = [
  "migration",
  "minijinja",
  "oxy-auth",
+ "oxy-http",
  "oxy-migration-tolerance",
  "oxy-platform",
  "oxy-shared",
@@ -10938,6 +10952,7 @@ dependencies = [
  "oxy-compile",
  "oxy-config",
  "oxy-host-dispatch",
+ "oxy-http",
  "oxy-observability",
  "oxy-oltp",
  "oxy-platform",
@@ -11013,6 +11028,7 @@ dependencies = [
  "chrono",
  "entity",
  "jsonwebtoken 11.1.0",
+ "oxy-http",
  "oxy-shared",
  "reqwest 0.13.5",
  "sea-orm",
@@ -11067,6 +11083,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-http"
+version = "0.5.162"
+dependencies = [
+ "reqwest 0.13.5",
+ "tokio",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-identity"
 version = "0.5.162"
 dependencies = [
@@ -11085,7 +11110,7 @@ dependencies = [
 name = "oxy-looker"
 version = "0.5.162"
 dependencies = [
- "oxy-shared",
+ "oxy-http",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
@@ -11167,6 +11192,7 @@ dependencies = [
  "axum",
  "chrono",
  "entity",
+ "oxy-http",
  "oxy-migration-tolerance",
  "oxy-platform",
  "oxy-shared",
@@ -11485,7 +11511,6 @@ dependencies = [
  "lru 0.19.2",
  "minijinja",
  "once_cell",
- "reqwest 0.13.5",
  "schemars 0.8.22",
  "secrecy",
  "serde",
@@ -11534,6 +11559,7 @@ dependencies = [
 name = "oxy-slack-client"
 version = "0.5.162"
 dependencies = [
+ "oxy-http",
  "oxy-shared",
  "reqwest 0.13.5",
  "serde",
@@ -11613,7 +11639,7 @@ dependencies = [
 name = "oxy-unifi"
 version = "0.5.162"
 dependencies = [
- "oxy-shared",
+ "oxy-http",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
@@ -11664,6 +11690,7 @@ dependencies = [
  "minijinja",
  "oxy-airlayer-compat",
  "oxy-config",
+ "oxy-http",
  "oxy-observability",
  "oxy-shared",
  "oxy-test-utils",
@@ -18056,6 +18083,7 @@ dependencies = [
  "futures-executor",
  "futures-io",
  "futures-sink",
+ "futures-task",
  "futures-util",
  "generic-array",
  "getrandom 0.2.17",

@@ -24,6 +24,7 @@ oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access
 oxy = { workspace = true }              # incl. adapters::workspace::extract::WorkspaceManagerReadOnly
 oxy-platform = { workspace = true }     # database client, the secret stores
 oxy-auth = { workspace = true }
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 oxy-git = { workspace = true }
 oxy-config = { workspace = true }       # the LLM vendors' API base URLs (test-llm-key)

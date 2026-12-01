@@ -25,7 +25,7 @@ call between domains is shaped, is stated once in
 | ------- | -------- | --------------- | ------------------- |
 | **Core** | `agentic-core` | External only (serde, tokio) | Any `agentic-*` crate |
 | **Runtime** | `agentic-runtime` | `core` | analytics, workflow, connector, llm, pipeline, http |
-| **Infrastructure** | `agentic-connector`, `agentic-llm` | `core`, `oxy-shared` (the bottom platform crate: `oxy_shared::http` is the one `reqwest` client) | analytics, workflow, runtime, pipeline, http |
+| **Infrastructure** | `agentic-connector`, `agentic-llm` | `core`, `oxy-shared` (the bottom platform crate), `oxy-http` (kernel: the one `reqwest` client) | analytics, workflow, runtime, pipeline, http |
 | **Domains** | `agentic-analytics`, `agentic-automation`, `agentic-airway` | `core`, `runtime`, `connector`, `llm`, `semantic` | Each other, ports, pipeline, http |
 | **Pipeline** (the composition, T3) | `agentic-pipeline` | All agentic crates but `http` | `http`; and no crate but `oxy-server` may depend on it (tests aside). Takes no `oxy` today |
 | **Ports** (T2) | `agentic-ports` | `core`, `runtime`, `connector`, `llm`, `semantic`, `oxy-shared`, `oxy-airlayer-compat` | analytics, automation, airway, pipeline, http |

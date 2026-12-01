@@ -37,7 +37,7 @@ use oxy_auth::token::access::Invalid;
 use oxy_auth::token::oidc_issuer::{self, CreateError, IssuerKeys, NewIssuer};
 use oxy_auth::token::{ci, issuer_trust_policy};
 use oxy_auth::workload_identity::{keys, normalized_issuer};
-use oxy_shared::http::public_only;
+use oxy_http::public_only;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait,
 };

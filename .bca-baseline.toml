@@ -10048,7 +10048,7 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/shared/src/http_tests.rs"
+path = "crates/http/src/lib_tests.rs"
 qualified = "non_test_lines"
 metric = "cognitive"
 value = 18.0

@@ -9,7 +9,7 @@ edition.workspace = true
 exclude.workspace = true
 
 [dependencies]
-oxy-shared = { workspace = true }
+oxy-http = { workspace = true }
 # Core dependencies for HTTP client and async operations
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true }

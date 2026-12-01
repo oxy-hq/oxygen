@@ -52,7 +52,7 @@ impl DOMO {
         auth_value.set_sensitive(true);
         headers.insert("X-DOMO-Developer-Token", auth_value);
 
-        let client = oxy_shared::http::builder()
+        let client = oxy_http::builder()
             .default_headers(headers)
             .build()
             .map_err(|err| {

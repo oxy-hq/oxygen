@@ -80,6 +80,7 @@ preview-registry = ["preview-sql", "dep:sea-orm"]
 # `app_schema` (re-exported from `oxy_shared::app_schema`, depth agentic-4
 # P2) is in every build, so the kernel is not optional. The `credentials`
 # feature uses it too.
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 
 # `tenant` and `import` feature deps (the pgwire client)

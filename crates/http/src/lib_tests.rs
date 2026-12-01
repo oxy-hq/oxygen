@@ -1,4 +1,4 @@
-//! Guard: a `reqwest::Client` is constructed in one place, `oxy_shared::http`.
+//! Guard: a `reqwest::Client` is constructed in one place, `oxy_http`.
 //!
 //! Same shape as `crates/guards/tests/integration/authz_boundaries.rs`: a workspace-wide
 //! walk, a list of banned shapes, and an `ALLOWED` backlog whose every entry
@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The one file that may construct a `reqwest::Client`.
-const FACTORY: &str = "crates/shared/src/http.rs";
+const FACTORY: &str = "crates/http/src/lib.rs";
 
 /// Fully qualified constructions, called (`reqwest::Client::new()`) or passed as a
 /// path (`get_or_init(reqwest::Client::new)`): the path must end at a token boundary.
@@ -49,15 +49,15 @@ fn mentions(line: &str, path: &str) -> bool {
 const ALLOWED: &[(&str, &str)] = &[];
 
 /// Where this test may say "instead".
-const DOOR: &str = "`oxy_shared::http::client()` for a plain request, or \
-                    `oxy_shared::http::builder()` when the site needs its own timeout, \
+const DOOR: &str = "`oxy_http::client()` for a plain request, or \
+                    `oxy_http::builder()` when the site needs its own timeout, \
                     headers, redirect policy or resolver (finish the build yourself)";
 
 fn workspace_root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(Path::parent)
-        .expect("crates/shared has a workspace root two levels up")
+        .expect("crates/http has a workspace root two levels up")
 }
 
 /// `path` relative to the workspace root, `/`-separated — the form `ALLOWED` uses.
@@ -193,7 +193,7 @@ fn the_factory_is_the_only_place_a_reqwest_client_is_built() {
         "\n{} site(s) build their own reqwest::Client:\n\n{}\n\n\
          Each one is its own connection pool, TLS cache, timeout policy and user agent. \
          Use {DOOR}. If the site really cannot (it is in a crate that may not depend on \
-         oxy-shared), add it to ALLOWED in crates/shared/src/http_tests.rs with the reason.\n",
+         oxy-http), add it to ALLOWED in crates/http/src/lib_tests.rs with the reason.\n",
         violations.len(),
         violations.join("\n\n")
     );
@@ -225,7 +225,7 @@ fn every_allowlist_entry_is_still_needed() {
 #[test]
 fn the_factory_itself_is_seen_by_the_walk() {
     let factory = workspace_root().join(FACTORY);
-    let text = fs::read_to_string(&factory).expect("http.rs exists");
+    let text = fs::read_to_string(&factory).expect("crates/http/src/lib.rs exists");
     assert!(
         !banned_sites(&text).is_empty(),
         "the factory no longer constructs a client the way the guard recognises; \

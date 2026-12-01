@@ -1,6 +1,6 @@
 //! The GitHub REST client: repositories, branches, commits, tarballs, OAuth
 //! code exchange and GitHub App installation tokens, over
-//! `oxy_shared::http`.
+//! `oxy_http`.
 //!
 //! Moved here from `oxy::github` in depth G0d (wave G, G-DESIGN F7), beside the
 //! git CLI client, so the crates below `oxy` that talk to GitHub can name it.

@@ -159,7 +159,7 @@ impl OmniApiClient {
     pub fn new(base_url: String, api_token: String) -> Result<Self, OmniError> {
         Self::validate_client_config(&base_url, &api_token)?;
 
-        let client = oxy_shared::http::builder()
+        let client = oxy_http::builder()
             .timeout(Duration::from_secs(30))
             .build()?;
 
@@ -180,7 +180,7 @@ impl OmniApiClient {
     ) -> Result<Self, OmniError> {
         Self::validate_client_config(&base_url, &api_token)?;
 
-        let client = oxy_shared::http::builder()
+        let client = oxy_http::builder()
             .timeout(Duration::from_secs(30))
             .build()?;
 
@@ -202,7 +202,7 @@ impl OmniApiClient {
         Self::validate_client_config(&base_url, &api_token)?;
         Self::validate_timeout_config(&timeout_config)?;
 
-        let client = oxy_shared::http::builder()
+        let client = oxy_http::builder()
             .timeout(Duration::from_secs(30))
             .build()?;
 

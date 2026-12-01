@@ -30,6 +30,7 @@ oxy-platform = { workspace = true }
 oxy-git = { workspace = true }
 # The workspace ports the world-model cores take (depth G4c).
 oxy-config = { workspace = true }
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-core = { workspace = true }

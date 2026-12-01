@@ -231,7 +231,7 @@ impl ClickHouseConnector {
         // The shared `builder()`, not `client()`: a query runs as long as
         // ClickHouse lets it (`max_execution_time` is the server's ceiling),
         // so an overall client timeout would cut a legitimately long result.
-        let client = oxy_shared::http::builder()
+        let client = oxy_http::builder()
             .build()
             .map_err(|e| ConnectorError::ConnectionError(format!("http client build: {e}")))?;
         Ok(Self {

@@ -8,6 +8,7 @@ edition.workspace = true
 authors.workspace = true
 
 [dependencies]
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 entity = { workspace = true }
 sea-orm = { workspace = true }

@@ -27,7 +27,12 @@
 //!   target URL is caller-supplied disables them itself, next to the reason.
 //! - **Proxy and root certificates** come from the environment, as before.
 //!
-//! The guard test in `http_tests.rs` fails the build on a `reqwest::Client`
+//! This is its own kernel (T0) crate, not a module of `oxy-shared`: its callers
+//! span every tier, and keeping it out of the shared kernel keeps `reqwest` out
+//! of everything that only needs `OxyError`. `reqwest` and `tokio` are its named
+//! kernel exception in `scripts/ci/crate-layers.toml`.
+//!
+//! The guard test in `lib_tests.rs` fails the build on a `reqwest::Client`
 //! constructed anywhere else outside test code, unless the site is listed in
 //! its `ALLOWED` backlog with a reason. The map of every duplicated
 //! infrastructure client (HTTP, ClickHouse, Postgres, S3, LLM) and the order
@@ -86,5 +91,5 @@ pub fn client() -> reqwest::Client {
 }
 
 #[cfg(test)]
-#[path = "http_tests.rs"]
+#[path = "lib_tests.rs"]
 mod tests;

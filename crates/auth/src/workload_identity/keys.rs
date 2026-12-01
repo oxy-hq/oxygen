@@ -13,7 +13,7 @@
 //!
 //! This crate holds no HTTP client, so the fetch is handed in once per
 //! process ([`install_fetcher`]): the server's fetches only public HTTPS
-//! addresses (`oxy_shared::http::public_only`), and a test's answers from a
+//! addresses (`oxy_http::public_only`), and a test's answers from a
 //! fixed set. With none installed, every URL's cache is empty and every token
 //! from such an issuer is refused as unverifiable.
 //!

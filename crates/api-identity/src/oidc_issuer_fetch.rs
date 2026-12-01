@@ -2,7 +2,7 @@
 //!
 //! The URLs come from an org admin: the issuer (or discovery URL) they typed,
 //! the `jwks_uri` its discovery document named, or a `jwks_uri` they gave. So every request goes through
-//! `oxy_shared::http::public_only` — HTTPS, public addresses only (checked
+//! `oxy_http::public_only` — HTTPS, public addresses only (checked
 //! again on every DNS answer), no redirects — with a short timeout and a cap
 //! on what is read. A registered issuer cannot be pointed at the metadata
 //! service, a pod in the cluster, or a loopback port.
@@ -19,7 +19,7 @@ use std::time::Duration;
 use jsonwebtoken::jwk::JwkSet;
 use oxy_auth::github_oidc::keys::FetchFuture;
 use oxy_auth::workload_identity::keys;
-use oxy_shared::http::public_only;
+use oxy_http::public_only;
 use serde_json::Value;
 
 /// A stalled issuer must not hold a request open.

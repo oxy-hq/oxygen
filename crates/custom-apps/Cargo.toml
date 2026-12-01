@@ -35,6 +35,7 @@ oxy-authz = { workspace = true }
 oxy-observability = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-platform = { workspace = true }
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-telemetry = { workspace = true }
 

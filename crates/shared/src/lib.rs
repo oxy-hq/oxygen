@@ -23,7 +23,6 @@ pub mod errors;
 pub mod file_duckdb_limits;
 pub mod fleet_role;
 pub mod forwarded;
-pub mod http;
 pub mod infrastructure;
 pub mod jinja;
 pub mod key_validation;

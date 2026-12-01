@@ -47,6 +47,7 @@ oxy-platform = { workspace = true }       # ProcessPlatformDb, the port AuthPlat
 oxy-authz = { workspace = true }
 oxy-observability = { workspace = true }  # the serving SLI and the log store
 oxy-server-authz = { workspace = true }   # Caller
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }         # RouteRoleDecl, the request id
 oxy-telemetry = { workspace = true }
 entity = { workspace = true }

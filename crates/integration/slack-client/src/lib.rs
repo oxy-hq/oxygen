@@ -25,11 +25,11 @@ impl Default for SlackClient {
 
 impl SlackClient {
     /// ~15 webhook/event handlers construct a `SlackClient` per event, so the
-    /// client is the process-wide one (`oxy_shared::http::client`): pooled
+    /// client is the process-wide one (`oxy_http::client`): pooled
     /// keep-alive connections to slack.com, a timeout and a user agent.
     pub fn new() -> Self {
         Self {
-            http: oxy_shared::http::client(),
+            http: oxy_http::client(),
             base_url: DEFAULT_BASE_URL.to_string(),
         }
     }
@@ -37,7 +37,7 @@ impl SlackClient {
     /// For tests: point at a mock server.
     pub fn with_base_url(base_url: impl Into<String>) -> Self {
         Self {
-            http: oxy_shared::http::client(),
+            http: oxy_http::client(),
             base_url: base_url.into(),
         }
     }

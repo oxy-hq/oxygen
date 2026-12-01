@@ -75,8 +75,9 @@ domo = ["dep:reqwest", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 agentic-core = { workspace = true }
-# `oxy_shared::http::builder()` — the process's reqwest defaults — and
+# `oxy_http::builder()` — the process's reqwest defaults — and
 # `oxy_shared::redact`, which scrubs credentials from every `ConnectorError`.
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 async-stream = { workspace = true }
 async-trait = { workspace = true }

@@ -37,9 +37,9 @@ impl CubeEngine {
             // `builder()`, not `client()`: a query runs as long as the engine
             // takes, so no overall timeout; the shared client is the fallback a
             // failed build (TLS init) would also have panicked on.
-            client: oxy_shared::http::builder()
+            client: oxy_http::builder()
                 .build()
-                .unwrap_or_else(|_| oxy_shared::http::client()),
+                .unwrap_or_else(|_| oxy_http::client()),
         }
     }
 }

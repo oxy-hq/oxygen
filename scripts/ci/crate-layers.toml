@@ -77,8 +77,8 @@ exclude = ["workspace-hack"]
 # names no internal crate, so the three T1 crates over it stopped being lines.
 t0 = [
   "agentic-core", "entity", "oxy-airlayer-compat", "oxy-authz", "oxy-cli-shim",
-  "oxy-duckdb-limits", "oxy-experiment", "oxy-migration-tolerance", "oxy-shared", "oxy-simulation",
-  "oxy-web",
+  "oxy-duckdb-limits", "oxy-experiment", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
+  "oxy-simulation", "oxy-web",
 ]
 # T1 infrastructure and contracts: technology clients, contracts-* crates (a
 # domain's driver ports), and oxy-config, whose ports `oxy` implements.
@@ -290,6 +290,10 @@ why = "It is the one way an in-process DuckDB is opened: bounding the engine is 
 crates = ["clap", "rustc_version_runtime"]
 why = "It is the argv shim: parsing arguments and printing the version are its job."
 
+[kernel.exceptions.oxy-http]
+crates = ["reqwest", "tokio"]
+why = "It is the process's one outbound HTTP client and its SSRF guard (domain K2): building the reqwest client is its job, and the guard's DNS resolver resolves with tokio."
+
 [kernel.exceptions.agentic-core]
 crates = ["async-stream", "sentry-core", "tokio", "tokio-util"]
 why = "It is the FSM runtime framework: async execution, cancellation and its error capture."
@@ -305,12 +309,13 @@ why = "Its pure functions are statistics."
 #   add one here to turn a build green: move the code that needs it up a tier.
 # - One listed here that the crate no longer uses prints a notice; delete its
 #   entry in the PR that removed it.
-# oxy-shared's infra parts (HTTP client, LLM client, CLI theming)
-# and oxy-airlayer-compat as a whole are planned to leave T0 in the domain and
-# infra stage; these two entries go with them.
+# oxy-shared's infra parts (LLM client, CLI theming) and oxy-airlayer-compat
+# as a whole are planned to leave T0 in the domain and infra stage; these two
+# entries go with them. The HTTP client already left for the kernel leaf
+# oxy-http (domain K2), taking reqwest with it.
 oxy-shared = [
   "async-openai", "colored", "home", "http", "humantime", "lru", "minijinja",
-  "reqwest", "schemars", "secrecy", "terminal-light", "tokio",
+  "schemars", "secrecy", "terminal-light", "tokio",
 ]
 oxy-airlayer-compat = ["airlayer", "lru", "sea-orm"]
 

@@ -18,6 +18,7 @@ oxy-platform = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-duckdb-limits = { workspace = true }
 oxy-authz = { workspace = true }
@@ -67,7 +68,7 @@ base64 = { workspace = true, features = ["std"] }
 jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
 
 # `pods::ide_proxy`: the Factory relay streams a request body upstream
-# (`reqwest::Body::wrap_stream`) on `oxy_shared::http::builder()`'s client.
+# (`reqwest::Body::wrap_stream`) on `oxy_http::builder()`'s client.
 reqwest = { workspace = true, features = ["stream"] }
 async-trait = { workspace = true }
 axum = { workspace = true }

@@ -15,8 +15,8 @@ use agentic_semantic::config::SemanticQueryConfig;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
+use oxy_http::public_only::{PublicOnlyDnsResolver, is_safe_outbound};
 use oxy_platform::secrets::secret_manager::SecretManagerService;
-use oxy_shared::http::public_only::{PublicOnlyDnsResolver, is_safe_outbound};
 
 use crate::custom_apps_storage::RetentionPolicy;
 
@@ -2140,14 +2140,14 @@ pub fn into_arc(host: ProjectFunctionHost) -> Arc<dyn FunctionHost> {
 ///     public hostname whose A record points at 169.254.169.254 / 10.x /
 ///     127.x).
 ///
-/// Both layers live in `oxy_shared::http::public_only`, shared with the
+/// Both layers live in `oxy_http::public_only`, shared with the
 /// Kubernetes issuer fetch. Redirects are disabled so a 302 to an internal address can't launder past
 /// either layer on a later hop (reqwest gives no per-hop validation hook) —
 /// and so an upload the environment policy sends to a minted URL
 /// (`env_policy::upload`) goes to that URL or nowhere. A total timeout bounds
 /// the call.
 fn fetch_client() -> reqwest::Client {
-    oxy_shared::http::builder()
+    oxy_http::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(std::time::Duration::from_secs(10))
         .dns_resolver(Arc::new(PublicOnlyDnsResolver))

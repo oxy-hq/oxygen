@@ -41,9 +41,9 @@ home = { workspace = true }
 lru = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 
-# HTTP/API
+# HTTP/API (vocabulary only: StatusCode, HeaderMap, HeaderName). The outbound
+# client moved to the kernel leaf `oxy-http` (crates/http).
 http = { workspace = true }
-reqwest = { workspace = true, features = ["json"] }
 
 # AI/LLM
 async-openai = { workspace = true, features = ["byot", "_api"] }

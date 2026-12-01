@@ -19,6 +19,7 @@ contracts-authz = { workspace = true }       # EffectiveWorkspaceRole
 # route introspects through.
 oxy-workspace-runtime = { workspace = true }
 oxy-app-core = { workspace = true }      # AppState, RequestActor
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl, OxyError
 oxy = { workspace = true }               # SecretManagerService, the database inspector
 oxy-config = { workspace = true }        # the config model

@@ -26,7 +26,8 @@ oxy-auth = { workspace = true }            # AuthenticatedUserExtractor, device-
 # the catalogue segments by. No role is read by hand in this crate.
 oxy-server-authz = { workspace = true }    # Caller, load_principal_facts
 oxy-authz = { workspace = true }           # Action, PrincipalFacts, allows, factory::may_use_factory*
-oxy-shared = { workspace = true }          # http builder, fleet_role::RouteRoleDecl
+oxy-http = { workspace = true }            # the outbound http builder
+oxy-shared = { workspace = true }          # fleet_role::RouteRoleDecl
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }     # the task executors, the run observers

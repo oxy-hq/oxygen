@@ -10,6 +10,7 @@ exclude.workspace = true
 
 [dependencies]
 # Workspace internals
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 oxy-unifi = { workspace = true }
 # AES-256-GCM envelope sealing for at-rest device_secret + (future)

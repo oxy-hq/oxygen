@@ -19,6 +19,7 @@ agentic-connector = { workspace = true, features = [
     "bigquery",
 ] }
 oxy-airlayer-compat = { workspace = true }
+oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 chrono = { workspace = true }
 
