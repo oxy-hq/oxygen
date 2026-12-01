@@ -8,6 +8,7 @@ pub mod hash;
 /// domains (the preview queue, `oxy-previews`) can scope a ref without
 /// depending on this one. Re-exported at their old path.
 pub use agentic_runtime::preview_names;
+pub mod ports;
 pub(crate) mod render;
 pub mod resolve;
 pub mod review;
@@ -38,6 +39,7 @@ pub use completion_policy::{AutomationCompletionPolicy, AutomationDelegationReso
 pub use config::{AutomationConfig, TaskType};
 pub use error::AutomationError;
 pub use extension::AutomationMigrator;
+pub use ports::StepPorts;
 pub use resolve::{build_subrun_steps, resolve_sub_automations};
 pub use review::{HttpReview, SqlReview};
 pub use runner::OxyAutomationRunner;

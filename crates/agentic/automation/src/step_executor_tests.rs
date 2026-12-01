@@ -13,6 +13,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 
 use super::run_automation_step;
+use crate::ports::testing::unreachable_ports;
 use crate::review::{HttpReview, SqlReview};
 use crate::workspace::{IntegrationConfig, WorkspaceContext};
 
@@ -129,7 +130,7 @@ fn logged(events: &Events) -> Vec<String> {
 async fn run_sql_step(host: &dyn WorkspaceContext, sql: &str, ctx: Value) -> Result<Value, String> {
     let step =
         json!({ "name": "s", "type": "execute_sql", "database": "warehouse", "sql_query": sql });
-    let out = run_automation_step(host, step, ctx, json!({})).await?;
+    let out = run_automation_step(host, unreachable_ports(), step, ctx, json!({})).await?;
     Ok(serde_json::from_str(&out).expect("step output is JSON"))
 }
 
@@ -211,6 +212,7 @@ async fn review_runs_after_render() {
     });
     run_automation_step(
         &host,
+        unreachable_ports(),
         step,
         json!({ "grain": "daily", "day": "2026-09-27" }),
         json!({}),
@@ -278,9 +280,15 @@ async fn a_held_http_request_is_not_sent() {
     });
     // Sent for real, this would fail: the host does not resolve. `Ok` is the
     // proof that nothing left the process.
-    let out = run_automation_step(&host, step, json!({ "day": "2026-09-27" }), json!({}))
-        .await
-        .expect("a held request succeeds without sending");
+    let out = run_automation_step(
+        &host,
+        unreachable_ports(),
+        step,
+        json!({ "day": "2026-09-27" }),
+        json!({}),
+    )
+    .await
+    .expect("a held request succeeds without sending");
     let out: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(out["preview"]["held"], true);
     assert_eq!(out["preview"]["method"], "POST");
@@ -311,7 +319,7 @@ async fn a_scoped_method_is_refused_before_anything_is_sent() {
         "persist_to_secret": { "from": "/refresh_token",
                                "name": crate::preview_names::scoped(run, "QB_REFRESH_TOKEN") },
     });
-    let err = run_automation_step(&host, step, json!({}), json!({}))
+    let err = run_automation_step(&host, unreachable_ports(), step, json!({}), json!({}))
         .await
         .expect_err("a scoped method cannot be sent");
     assert!(
@@ -340,7 +348,7 @@ async fn a_held_scoped_method_is_reported_as_its_verb() {
         "method": crate::preview_names::scoped("3f0b6c1e-8d2a-4c61-9d7e-0a1b2c3d4e5f", "DELETE"),
         "url": "https://hooks.example.invalid/x",
     });
-    let out = run_automation_step(&host, step, json!({}), json!({}))
+    let out = run_automation_step(&host, unreachable_ports(), step, json!({}), json!({}))
         .await
         .unwrap();
     let out: Value = serde_json::from_str(&out).unwrap();

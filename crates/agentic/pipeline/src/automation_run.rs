@@ -715,6 +715,7 @@ async fn run_delegated_step(
             workflow_context,
         } => run_automation_step(
             workspace,
+            crate::bi_queries::step_ports(),
             step_config.clone(),
             render_context.clone(),
             workflow_context.clone(),

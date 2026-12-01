@@ -173,8 +173,6 @@ allowed = [
   "agentic-automation -> agentic-connector",    # R1-R4
   "agentic-automation -> agentic-runtime",      # R1-R4
   "agentic-automation -> agentic-semantic",     # T0
-  "agentic-automation -> omni",                 # D
-  "agentic-automation -> oxy-looker",           # D
   "agentic-ports -> agentic-connector",         # R5
   "agentic-ports -> agentic-llm",               # R5
   "agentic-ports -> agentic-runtime",           # R5

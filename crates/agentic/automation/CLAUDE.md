@@ -126,7 +126,11 @@ pre-materialised prior-cache snapshot.
 
 ## Rules
 
-- Depends on `agentic-core`, `agentic-runtime`, `agentic-connector`, `oxy-looker`.
+- Depends on `agentic-core`, `agentic-runtime`, `agentic-connector`, `agentic-semantic`.
+  **No vendor client**: the `omni_query` and `looker_query` steps call the driven ports in
+  `ports` (`OmniTopicQueries`, `LookerExploreQueries`), handed in as `StepPorts`, a required
+  argument of `run_automation_step`; the adapters are `agentic_pipeline::bi_queries` (domain
+  phase, wave D). A new step that calls an outside system takes a port the same way.
   **Does NOT depend on** `agentic-analytics`,
   `agentic-pipeline`, `agentic-http`, or `oxy`. No domain depends on
   another domain — cross-domain wiring lives in `agentic-pipeline`.

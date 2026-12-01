@@ -19,6 +19,7 @@ pub mod automation_run;
 use agentic_ports::automation_seed;
 pub mod backfill;
 pub mod backfill_task;
+pub mod bi_queries;
 mod context_documents;
 mod db_transient;
 pub mod drivers;

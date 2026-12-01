@@ -24,6 +24,7 @@ impl PipelineTaskExecutor {
         spawn_with_hub(async move {
             let result = agentic_automation::run_automation_step(
                 workspace.as_ref(),
+                crate::bi_queries::step_ports(),
                 step_config,
                 render_context,
                 automation_context,

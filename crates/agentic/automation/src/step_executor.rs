@@ -9,6 +9,10 @@ use agentic_core::result::CellValue;
 use serde_json::{Value, json};
 
 use crate::config::{SemanticQueryConfig, TaskType};
+use crate::ports::{
+    LookerConnection, LookerExploreQueries, LookerExploreQuery, OmniConnection, OmniTopicQueries,
+    OmniTopicQuery, StepPorts,
+};
 use crate::render::{
     SqlRenderError, normalize_workspace_relative_ref, render_jinja_string, render_sql_checked,
     validate_workspace_relative_path,
@@ -20,8 +24,12 @@ use crate::workspace::WorkspaceContext;
 const DEFAULT_SAMPLE_LIMIT: u64 = 10_000;
 
 /// Execute a single automation step and return its output as JSON.
+///
+/// `ports` carries the calls a step makes outside this crate (an Omni or
+/// Looker query); see [`crate::ports`].
 pub async fn run_automation_step(
     workspace: &dyn WorkspaceContext,
+    ports: StepPorts<'_>,
     step_config: Value,
     render_context: Value,
     _automation_context: Value,
@@ -43,8 +51,8 @@ pub async fn run_automation_step(
         }
         TaskType::Airway(_) => Err("airway tasks are delegated via TaskSpec::Airway".into()),
 
-        TaskType::OmniQuery(cfg) => execute_omni_query(workspace, cfg).await,
-        TaskType::LookerQuery(cfg) => execute_looker_query(workspace, cfg).await,
+        TaskType::OmniQuery(cfg) => execute_omni_query(workspace, ports.omni, cfg).await,
+        TaskType::LookerQuery(cfg) => execute_looker_query(workspace, ports.looker, cfg).await,
         TaskType::HttpRequest(cfg) => execute_http_request(workspace, cfg, &render_context).await,
 
         // Catches the retired `type: visualize` (now `#[serde(other)]`)
@@ -411,9 +419,10 @@ fn query_result_to_json(result: &agentic_core::result::QueryResult) -> Value {
     })
 }
 
-/// Execute an Omni query via the standalone API client.
+/// Execute an Omni query through the [`OmniTopicQueries`] port.
 async fn execute_omni_query(
     workspace: &dyn WorkspaceContext,
+    omni: &dyn OmniTopicQueries,
     cfg: &Value,
 ) -> Result<Value, String> {
     let integration = cfg
@@ -449,44 +458,23 @@ async fn execute_omni_query(
         ));
     };
 
-    let client = omni::OmniApiClient::new(base_url, api_key)
-        .map_err(|e| format!("omni client error: {e}"))?;
-
-    let mut query_builder = omni::QueryStructure::builder()
-        .topic(topic)
-        .fields(fields.clone());
-    if let Some(l) = limit {
-        query_builder = query_builder.limit(l);
-    }
-    let query_structure = query_builder
-        .build()
-        .map_err(|e| format!("omni query build error: {e}"))?;
-
-    let request = omni::QueryRequest::builder()
-        .query(query_structure)
-        .build()
-        .map_err(|e| format!("omni request build error: {e}"))?;
-
-    let response = client
-        .execute_query(request)
+    let answer = omni
+        .query_topic(
+            OmniConnection { base_url, api_key },
+            OmniTopicQuery {
+                topic: topic.to_string(),
+                fields: fields.clone(),
+                limit,
+            },
+        )
         .await
-        .map_err(|e| format!("omni query failed: {e}"))?;
+        .map_err(|e| e.to_string())?;
 
     // Omni returns base64-encoded Arrow IPC in `result`. Extract available
     // metadata from the summary and return the generated SQL if available,
     // letting downstream consumers know what was queried.
-    let sql = response
-        .summary
-        .as_ref()
-        .and_then(|s| s.display_sql.clone())
-        .unwrap_or_default();
-
-    let field_names: Vec<String> = response
-        .summary
-        .as_ref()
-        .and_then(|s| s.fields.as_ref())
-        .map(|f| f.keys().cloned().collect())
-        .unwrap_or_else(|| fields.clone());
+    let sql = answer.sql.unwrap_or_default();
+    let field_names: Vec<String> = answer.fields.unwrap_or_else(|| fields.clone());
 
     // Return metadata — full Arrow decoding would require the `arrow` crate.
     // The SQL can be executed via a database connector for full data access.
@@ -499,9 +487,10 @@ async fn execute_omni_query(
     }))
 }
 
-/// Execute a Looker query via the standalone API client.
+/// Execute a Looker query through the [`LookerExploreQueries`] port.
 async fn execute_looker_query(
     workspace: &dyn WorkspaceContext,
+    looker: &dyn LookerExploreQueries,
     cfg: &Value,
 ) -> Result<Value, String> {
     let integration = cfg
@@ -546,36 +535,26 @@ async fn execute_looker_query(
         ));
     };
 
-    let auth_config = oxy_looker::LookerAuthConfig {
-        base_url,
-        client_id,
-        client_secret,
-    };
-    let mut client = oxy_looker::LookerApiClient::new(auth_config)
-        .map_err(|e| format!("looker client error: {e}"))?;
-
-    let request = oxy_looker::InlineQueryRequest {
-        model: model.to_string(),
-        view: explore.to_string(),
-        fields: fields.clone(),
-        limit: limit.or(Some(10_000)),
-        filters: None,
-        filter_expression: None,
-        sorts: None,
-        query_timezone: None,
-        pivots: None,
-        fill_fields: None,
-    };
-
-    let response = client
-        .run_inline_query(request)
+    let data = looker
+        .query_explore(
+            LookerConnection {
+                base_url,
+                client_id,
+                client_secret,
+            },
+            LookerExploreQuery {
+                model: model.to_string(),
+                explore: explore.to_string(),
+                fields: fields.clone(),
+                limit: limit.unwrap_or(10_000),
+            },
+        )
         .await
-        .map_err(|e| format!("looker query failed: {e}"))?;
+        .map_err(|e| e.to_string())?;
 
     // Convert response data (Vec<HashMap<String, Value>>) to columns + rows.
     let columns: Vec<String> = fields;
-    let rows: Vec<Value> = response
-        .data
+    let rows: Vec<Value> = data
         .iter()
         .map(|row| {
             let cells: Vec<Value> = columns
@@ -872,6 +851,10 @@ fn ipv4_blocked(v4: &std::net::Ipv4Addr) -> bool {
 #[cfg(test)]
 #[path = "step_executor_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "step_executor_bi_tests.rs"]
+mod bi_tests;
 
 #[cfg(test)]
 mod sql_file_tests {

@@ -61,10 +61,15 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
 
     // The behaviour first: the old pod gets an error from the request
     // builder, never from a send (the host would not resolve).
-    let err =
-        agentic_automation::run_automation_step(base.as_ref(), step.clone(), json!({}), json!({}))
-            .await
-            .expect_err("an old pod must not send it");
+    let err = agentic_automation::run_automation_step(
+        base.as_ref(),
+        agentic_pipeline::bi_queries::step_ports(),
+        step.clone(),
+        json!({}),
+        json!({}),
+    )
+    .await
+    .expect_err("an old pod must not send it");
     assert!(
         err.contains("invalid method"),
         "refused before sending, not at the send: {err}"
@@ -77,6 +82,7 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
 
     let held = agentic_automation::run_automation_step(
         &agentic_pipeline::platform::PlatformAsWorkspace(preview.as_ref()),
+        agentic_pipeline::bi_queries::step_ports(),
         step,
         json!({}),
         json!({}),

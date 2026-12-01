@@ -31,6 +31,10 @@ agentic-automation = { workspace = true }
 # `DatabaseConfig` and the engine cache, in `PlatformAsWorkspace`'s forwarding
 # of the semantic piece.
 oxy-airlayer-compat = { workspace = true }
+# The vendor clients behind automation's BI ports (`bi_queries`): the
+# `omni_query` and `looker_query` steps (domain phase, wave D).
+omni = { workspace = true }
+oxy-looker = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }

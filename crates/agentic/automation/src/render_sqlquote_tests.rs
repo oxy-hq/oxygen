@@ -15,6 +15,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 
 use super::{render_jinja_string, render_sql_string};
+use crate::ports::testing::unreachable_ports;
 use crate::step_executor::run_automation_step;
 use crate::workspace::{IntegrationConfig, WorkspaceContext};
 
@@ -233,7 +234,14 @@ async fn sent_to(database: &str, step: Value, ctx: Value) -> Result<String, Stri
     step["name"] = json!("s");
     step["type"] = json!("execute_sql");
     step["database"] = json!(database);
-    run_automation_step(&Host(sent.clone()), step, ctx, json!({})).await?;
+    run_automation_step(
+        &Host(sent.clone()),
+        unreachable_ports(),
+        step,
+        ctx,
+        json!({}),
+    )
+    .await?;
     let sent = sent.lock().unwrap();
     assert_eq!(sent.len(), 1, "one statement per step");
     Ok(sent[0].clone())
@@ -295,9 +303,15 @@ async fn a_step_on_an_unnamed_engine_sends_nothing_it_cannot_quote() {
     let sent = Arc::new(Mutex::new(Vec::new()));
     let step = json!({ "name": "s", "type": "execute_sql", "database": "mystery",
                        "sql_query": STEP_SQL });
-    let refused = run_automation_step(&Host(sent.clone()), step, controls("C:\\"), json!({}))
-        .await
-        .expect_err("a backslash on an unnamed engine");
+    let refused = run_automation_step(
+        &Host(sent.clone()),
+        unreachable_ports(),
+        step,
+        controls("C:\\"),
+        json!({}),
+    )
+    .await
+    .expect_err("a backslash on an unnamed engine");
     assert!(refused.contains("is not known"), "{refused}");
     // The cause is the task's `database`, so the error names it.
     assert!(
@@ -317,9 +331,15 @@ async fn the_unnamed_engine_hint_is_added_only_for_a_sqlquote_refusal() {
     let sent = Arc::new(Mutex::new(Vec::new()));
     let step = json!({ "name": "s", "type": "execute_sql", "database": "mystery",
                        "sql_query": STEP_SQL });
-    let refused = run_automation_step(&Host(sent.clone()), step, controls("C:\\"), json!({}))
-        .await
-        .expect_err("a backslash on an unnamed engine");
+    let refused = run_automation_step(
+        &Host(sent.clone()),
+        unreachable_ports(),
+        step,
+        controls("C:\\"),
+        json!({}),
+    )
+    .await
+    .expect_err("a backslash on an unnamed engine");
     assert!(
         refused.contains("names no engine for database `mystery`"),
         "{refused}"
@@ -332,9 +352,15 @@ async fn the_unnamed_engine_hint_is_added_only_for_a_sqlquote_refusal() {
         "name": "s", "type": "execute_sql", "database": "mystery",
         "sql_query": "SELECT 1 WHERE store = {{ controls.store | nosuchfilter }} AND tail",
     });
-    let err = run_automation_step(&Host(sent), step, controls("Paris"), json!({}))
-        .await
-        .expect_err("an unknown filter fails to render");
+    let err = run_automation_step(
+        &Host(sent),
+        unreachable_ports(),
+        step,
+        controls("Paris"),
+        json!({}),
+    )
+    .await
+    .expect_err("an unknown filter fails to render");
     assert!(
         !err.contains("names no engine for database"),
         "an unrelated render error must not claim this: {err}"
