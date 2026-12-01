@@ -21,8 +21,8 @@ opentelemetry-otlp = { workspace = true }
 opentelemetry_sdk = { workspace = true }
 # For `sentry_filter::sentry_tracing_layer` — the Sentry layer's construction
 # lives beside the rules it installs, so a test can pin that the filter is
-# actually attached. Already in the tree via `oxy-shared`, so this costs no
-# extra build.
+# actually attached. No longer reached through `oxy-shared`, which reports an
+# `OxyError` through `tracing` and this crate's layer instead.
 sentry = { workspace = true }
 serde_json = { workspace = true }
 tower-http = { workspace = true, features = ["trace"] }

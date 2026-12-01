@@ -11,8 +11,14 @@ use crate::types::SpanRecord;
 const DEFAULT_LOG_LEVEL: &str = "warn";
 const DEFAULT_OBSERVABILITY_LOG_LEVEL: &str = "debug";
 
-/// Build an EnvFilter for console output, falling back to DEFAULT_LOG_LEVEL if OXY_LOG_LEVEL is invalid
+/// Build an EnvFilter for console output, falling back to DEFAULT_LOG_LEVEL if
+/// OXY_LOG_LEVEL is invalid. The `OxyError` Sentry report is never console
+/// output (`oxy_shared::errors::SENTRY_REPORT_TARGET`).
 fn build_env_filter() -> EnvFilter {
+    console_filter().add_directive(oxy_shared::errors::SENTRY_REPORT_OFF.parse().unwrap())
+}
+
+fn console_filter() -> EnvFilter {
     // First try RUST_LOG (standard env var)
     if let Ok(filter) = EnvFilter::try_from_default_env() {
         return filter.add_directive("deser_incomplete=off".parse().unwrap());
@@ -77,7 +83,10 @@ fn observability_filter_for(level: &str) -> EnvFilter {
         // reads them (the console roots on `agent.run_agent` / `analytics.run`),
         // and on oxy-dev they were ~380k rows a day of this store, mostly the
         // kubelet's probes before those stopped being traced at all.
-        .add_directive("oxy_telemetry::http_trace=off".parse().unwrap());
+        .add_directive("oxy_telemetry::http_trace=off".parse().unwrap())
+        // The `OxyError` Sentry report is for the Sentry issue path alone: it
+        // carries a tool call's `param`, which only an issue's extras held.
+        .add_directive(oxy_shared::errors::SENTRY_REPORT_OFF.parse().unwrap());
     // A full directive string is the operator's own filter and is left alone,
     // as the telemetry side treats `RUST_LOG` / `OXY_OTEL_FILTER`; only a bare
     // level gets the framework suppressions appended.
@@ -338,6 +347,27 @@ mod tests {
         }
     }
 
+    /// An operator's own filter is left alone except for one thing: the
+    /// `OxyError` Sentry report, which carries a tool call's `param`, never
+    /// reaches the product store.
+    #[test]
+    fn the_sentry_report_never_reaches_the_product_store() {
+        use tracing_subscriber::Layer;
+        use tracing_subscriber::layer::SubscriberExt;
+        let seen = Seen::default();
+        let subscriber = tracing_subscriber::registry().with(
+            seen.clone()
+                .with_filter(super::observability_filter_for("trace,oxy_shared=trace")),
+        );
+        let _guard = tracing::subscriber::set_default(subscriber);
+        tracing::error!(target: oxy_shared::errors::SENTRY_REPORT_TARGET, "Sentry only");
+        tracing::error!(target: "oxy_shared::errors", "Error occurred: kept");
+        assert_eq!(
+            seen.0.lock().unwrap().clone(),
+            vec!["oxy_shared::errors".to_string()]
+        );
+    }
+
     #[test]
     fn a_full_directive_string_is_the_operators_own_filter() {
         assert!(super::is_full_directive_string("info,opentelemetry=debug"));
@@ -360,6 +390,7 @@ mod tests {
         let _guard = tracing::subscriber::set_default(subscriber);
         tracing::debug!(target: "opentelemetry_sdk", "export");
         tracing::debug!(target: "agentic_analytics::solver", "kept");
+        tracing::error!(target: oxy_shared::errors::SENTRY_REPORT_TARGET, "Sentry only");
         assert_eq!(
             seen.0.lock().unwrap().clone(),
             vec!["agentic_analytics::solver".to_string()]
@@ -387,6 +418,7 @@ mod tests {
         tracing::info!(target: "custom_app_function", "a tenant's ctx.log() line — kept");
         tracing::debug!(target: "agentic_analytics::solver", "kept");
         tracing::info!(target: "oxy_app::server::api::custom_apps_functions", "kept");
+        tracing::error!(target: oxy_shared::errors::SENTRY_REPORT_TARGET, "Sentry only");
 
         assert_eq!(
             seen.0.lock().unwrap().clone(),

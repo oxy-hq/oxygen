@@ -307,12 +307,12 @@ why = "Its pure functions are statistics."
 #   add one here to turn a build green: move the code that needs it up a tier.
 # - One listed here that the crate no longer uses prints a notice; delete its
 #   entry in the PR that removed it.
-# oxy-shared's infra parts (HTTP client, LLM client, Sentry setup, CLI theming)
+# oxy-shared's infra parts (HTTP client, LLM client, CLI theming)
 # and oxy-airlayer-compat as a whole are planned to leave T0 in the domain and
 # infra stage; these two entries go with them.
 oxy-shared = [
   "async-openai", "colored", "home", "http", "humantime", "lru", "minijinja",
-  "reqwest", "schemars", "secrecy", "sentry", "terminal-light", "tokio",
+  "reqwest", "schemars", "secrecy", "terminal-light", "tokio",
 ]
 oxy-airlayer-compat = ["airlayer", "lru", "sea-orm"]
 

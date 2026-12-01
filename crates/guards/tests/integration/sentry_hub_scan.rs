@@ -175,7 +175,7 @@ fn a_platform_request_is_not_tagged() {
 /// copy of this moved to `oxy-api-custom-apps`' integration group as
 /// `sentry_surface_gate`: decompose R-a, then depth stage C, A2.) The capture happens in a
 /// layer *inside* `NewSentryLayer`, so it lands on the request's own hub —
-/// standing in for the handler's `error!`, an `OxyError::capture_to_sentry`
+/// standing in for the handler's `error!`, `oxy_shared::errors`' `OxyError` report
 /// or a panic later in the same request.
 fn route_surface_tag(app: Router, host: &str, path: &str) -> Option<String> {
     let events = sentry::test::with_captured_events(|| {

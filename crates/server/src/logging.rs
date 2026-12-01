@@ -5,7 +5,7 @@
 //!
 //! | Sink                          | When                            | Filter                          |
 //! |-------------------------------|---------------------------------|---------------------------------|
-//! | Sentry                        | always                          | `warn`+: `error` an event, `warn` a breadcrumb, the 5xx line logs-only, custom-app targets dropped (`oxy_telemetry::sentry_filter`) |
+//! | Sentry                        | always                          | `warn`+: `error` an event, `warn` a breadcrumb, the 5xx line logs-only, the `OxyError` report an issue only, custom-app targets dropped (`oxy_telemetry::sentry_filter`) |
 //! | stderr, human-readable        | `LogFormat::Local`              | `OXY_LOG_LEVEL` (default `warn`) |
 //! | `oxy.<date>.log` in state dir | `LogFormat::Local`              | same                            |
 //! | stderr, one JSON object/line  | `LogFormat::Cloud`              | same                            |
@@ -32,7 +32,7 @@ use oxy_telemetry::sentry_filter::sentry_tracing_layer;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::{EnvFilter, Layer, Registry, fmt};
+use tracing_subscriber::{Layer, Registry, fmt};
 
 static LOG_GUARD: OnceCell<tracing_appender::non_blocking::WorkerGuard> = OnceCell::new();
 
@@ -129,8 +129,9 @@ fn local_file_writer() -> Option<tracing_appender::non_blocking::NonBlocking> {
 pub fn init(observability_enabled: bool, otel: &OtelConfig, server_command: bool) -> Vec<String> {
     let log_format = LogFormat::detect();
     let directives = stderr_directives();
-    // EnvFilter is not Clone; rebuild it from the same string per layer.
-    let make_filter = || EnvFilter::new(&directives);
+    // EnvFilter is not Clone; rebuild it from the same string per layer. The
+    // `OxyError` Sentry report is for Sentry alone (`oxy_telemetry::sink_filter`).
+    let make_filter = || oxy_telemetry::sink_filter(&directives);
 
     let mut layers: Vec<BoxedLayer> = Vec::new();
     let mut problems: Vec<String> = Vec::new();

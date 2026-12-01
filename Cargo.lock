@@ -11488,7 +11488,6 @@ dependencies = [
  "reqwest 0.13.5",
  "schemars 0.8.22",
  "secrecy",
- "sentry",
  "serde",
  "serde_json",
  "tempfile",

@@ -55,9 +55,9 @@ use opentelemetry_sdk::logs::SdkLoggerProvider;
 use opentelemetry_sdk::propagation::TraceContextPropagator;
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use tracing::Subscriber;
+use tracing_subscriber::Layer;
 use tracing_subscriber::filter::{FilterExt, filter_fn};
 use tracing_subscriber::registry::LookupSpan;
-use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::resource;
 
@@ -208,7 +208,7 @@ where
                     .with_resource(resource)
                     .build();
                 let layer = OpenTelemetryTracingBridge::new(&provider)
-                    .with_filter(EnvFilter::new(&config.filter));
+                    .with_filter(crate::sink_filter(&config.filter));
                 out.layers.push(Box::new(layer));
                 providers.logger = Some(provider);
             }
@@ -256,7 +256,7 @@ where
         .with_target(true);
     // Spans at the configured verbosity; events only when they mark a
     // failure. The logs (stdout or OTLP) already carry the rest.
-    let verbosity = EnvFilter::new(&config.filter);
+    let verbosity = crate::sink_filter(&config.filter);
     let spans_and_failures =
         filter_fn(|meta| meta.is_span() || *meta.level() <= tracing::Level::WARN);
     Box::new(layer.with_filter(verbosity.and(spans_and_failures)))

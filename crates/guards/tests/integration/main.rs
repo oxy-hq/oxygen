@@ -36,6 +36,7 @@ mod no_dropped_partner_tables;
 mod paginated_links_keep_the_api_prefix;
 mod sentry_hub_scan;
 mod shared_db_registry;
+mod sink_filters_keep_the_sentry_report_out;
 mod surface_contract;
 mod undeclared_mounts_stay_diskless;
 mod workspace_path_backdoor;

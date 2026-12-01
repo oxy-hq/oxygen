@@ -1,7 +1,7 @@
 //! Sentry, barrier 2: tag every event captured while serving a custom app, so
 //! [`crate::sentry_config`]'s `before_send` drops it ([`crate::sentry_filter::drop_event`]).
 //! Barrier 1 only sees `tracing` targets; this also covers callees outside
-//! `custom_apps_*`, `OxyError::capture_to_sentry`, and panics.
+//! `custom_apps_*`, `oxy_shared::errors`' `OxyError` report, and panics.
 //!
 //! A scope tag lives on a hub, and Sentry hubs are per thread, so the tag holds
 //! only where the hub travels:

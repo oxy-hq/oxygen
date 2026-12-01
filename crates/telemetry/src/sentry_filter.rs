@@ -25,7 +25,7 @@
 //!    [`sentry_disposition`], never in a filter on one of those layers.
 //! 2. [`drop_event`], `before_send`'s rule. It drops what the first barrier
 //!    cannot see by target: callees outside `custom_apps_*`,
-//!    `OxyError::capture_to_sentry` and panics. The signal that does that work
+//!    `oxy_shared::errors`' `OxyError` report and panics. The signal that does that work
 //!    is the [`CUSTOM_APP_SURFACE_TAG`] scope tag that `oxy-app`'s
 //!    `sentry_surface` sets on a custom-app request's hub. The request URL is a
 //!    second rule behind it, and **it is dormant**: see [`drop_event`].
@@ -49,7 +49,7 @@ pub use crate::sentry_layer::{SentryTracingLayer, Surfaces};
 
 /// What the Sentry layer does with one `tracing` event.
 ///
-/// Every variant but [`Drop`](Disposition::Drop) also reaches **Sentry Logs**,
+/// Every variant but [`Drop`](Disposition::Drop) and [`EventOnly`](Disposition::EventOnly) also reaches **Sentry Logs**,
 /// which is a separate surface from issues and breadcrumbs and is cheap. That
 /// mirrors `sentry-tracing`'s `default_event_filter`, which sets its `Log` flag
 /// alongside `Event` / `Breadcrumb`. `Drop` clears every flag: a custom-app
@@ -63,6 +63,10 @@ pub enum Disposition {
     /// Sentry Logs only — no issue, no breadcrumb. For a line that is real
     /// signal in the log store but a duplicate as an issue.
     LogOnly,
+    /// An issue and nothing else: no breadcrumb, no Sentry Logs copy. Only for
+    /// `oxy_shared::errors::SENTRY_REPORT_TARGET`, whose fields were only ever
+    /// an issue's extras (a tool call's `param`) and must not reach Logs.
+    EventOnly,
     /// Not recorded at all, on any Sentry surface.
     Drop,
 }
@@ -267,6 +271,13 @@ pub fn sentry_disposition(target: &str, level: &Level) -> Disposition {
     // Sentry surface, so no later rule may promote it back onto one.
     if is_custom_app_namespace(target) {
         Disposition::Drop
+    } else if target == oxy_shared::errors::SENTRY_REPORT_TARGET {
+        // The `OxyError` report: an issue, never a Log or a breadcrumb.
+        if *level == Level::ERROR {
+            Disposition::EventOnly
+        } else {
+            Disposition::Drop
+        }
     } else if *level == Level::DEBUG || *level == Level::TRACE {
         // sentry-tracing's own floor, restated so it cannot move under us:
         // `default_event_filter` answers `EventFilter::Ignore` for these two
@@ -372,8 +383,9 @@ pub fn is_custom_app_request(host: Option<&str>, path: &str) -> bool {
 /// which binds a hub per request and sets no request data — `SentryHttpLayer`
 /// is mounted nowhere, and there is no `scope.set_request` or
 /// `add_event_processor` in the tree. So `request_url` arrives `None` on every
-/// real event, and the two paths barrier 1 cannot see —
-/// `OxyError::capture_to_sentry` and a panic — are covered by the TAG alone,
+/// real event, and the two paths barrier 1 cannot drop by target —
+/// `oxy_shared::errors`' `OxyError` report (a platform target) and a panic —
+/// are covered by the TAG alone,
 /// which is why `oxy-app`'s `sentry_surface` sets it at the top of
 /// `check_custom_app_gates`, before authentication, rather than leaving them to
 /// a URL.

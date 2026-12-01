@@ -371,7 +371,7 @@ async fn gates(
     // warehouse failure (`/query`'s is dropped at barrier 1 by its
     // `custom_apps` module path, but the metric-tree, ask and automation
     // handlers still in `oxy-app`'s `projects` are not),
-    // `OxyError::capture_to_sentry`, and a panic.
+    // `oxy_shared::errors`' `OxyError` report, and a panic.
     oxy_telemetry::sentry_filter::mark_custom_app_surface();
 
     // ── 1. Authenticate ───────────────────────────────────────────────

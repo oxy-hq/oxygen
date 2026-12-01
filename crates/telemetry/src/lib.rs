@@ -215,6 +215,32 @@ pub fn directives_for_level(level: &str) -> String {
     }
 }
 
+/// THE constructor for a non-Sentry sink's filter (stderr, the log file, JSON,
+/// OTLP traces and logs): `EnvFilter::new(directives)` with the `OxyError`
+/// Sentry report switched off ([`without_sentry_report`]). Build a sink's
+/// filter here rather than with `EnvFilter::new`; `oxy-guards`'
+/// `sink_filters_keep_the_sentry_report_out` fails on a sink built any other
+/// way.
+pub fn sink_filter(directives: &str) -> tracing_subscriber::EnvFilter {
+    without_sentry_report(tracing_subscriber::EnvFilter::new(directives))
+}
+
+/// `filter`, with the `OxyError` Sentry report
+/// (`oxy_shared::errors::SENTRY_REPORT_TARGET`) switched off. Every non-Sentry
+/// sink's filter goes through this: that event carries what only a Sentry
+/// issue's extras ever held (a tool call's `param`), and the sink already has
+/// the `Error occurred` line. Added last, so a `RUST_LOG` cannot let it back in.
+/// For a filter built from a directive string, use [`sink_filter`].
+pub fn without_sentry_report(
+    filter: tracing_subscriber::EnvFilter,
+) -> tracing_subscriber::EnvFilter {
+    filter.add_directive(
+        oxy_shared::errors::SENTRY_REPORT_OFF
+            .parse()
+            .expect("SENTRY_REPORT_OFF is a valid directive"),
+    )
+}
+
 #[cfg(test)]
 mod sentry_filter_previews_pins_tests;
 

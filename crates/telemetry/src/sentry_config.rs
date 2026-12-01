@@ -11,6 +11,13 @@ const IN_APP_CRATE_PREFIXES: [&str; 3] = ["oxy", "agentic", "airhouse"];
 /// call: `module_path`, `file`, `line`.
 const TRACING_LOCATION_CONTEXT: &str = "Rust Tracing Location";
 
+/// The context `sentry-tracing` puts an event's own `tracing` fields in.
+const TRACING_FIELDS_CONTEXT: &str = "Rust Tracing Fields";
+
+/// The field `oxy_shared::errors` sets on the event that reports an `OxyError`:
+/// the level the issue is filed at. See [`apply_sentry_level_field`].
+const SENTRY_LEVEL_FIELD: &str = "oxy.sentry_level";
+
 /// Every client option except the DSN, so a test can run events through the
 /// SAME configuration prod uses rather than a hand-built approximation.
 ///
@@ -118,7 +125,8 @@ pub fn init_sentry(build_sha: &str) -> Option<sentry::ClientInitGuard> {
 ///    downstream may resurrect it.
 /// 2. **Shape a `tracing` event** so one call site is one issue
 ///    ([`normalize_tracing_event`]).
-/// 3. **Strip absolute paths** out of the stack, so no local layout leaks.
+/// 3. **File an `OxyError` at its own level** ([`apply_sentry_level_field`]).
+/// 4. **Strip absolute paths** out of the stack, so no local layout leaks.
 fn filter_event(
     mut event: sentry::protocol::Event<'static>,
 ) -> Option<sentry::protocol::Event<'static>> {
@@ -131,6 +139,7 @@ fn filter_event(
         return None;
     }
     normalize_tracing_event(&mut event);
+    apply_sentry_level_field(&mut event);
     if let Some(exception) = event.exception.iter_mut().next()
         && let Some(stacktrace) = &mut exception.stacktrace
     {
@@ -167,6 +176,35 @@ fn filter_log(mut log: sentry::protocol::Log) -> Option<sentry::protocol::Log> {
         crate::sentry_filter::keep_log_shape_only(&mut log);
     }
     Some(log)
+}
+
+/// File an event at the level its [`SENTRY_LEVEL_FIELD`] names, and drop the
+/// field.
+///
+/// `oxy_shared::errors` reports an `OxyError` through `tracing` rather than
+/// `sentry::capture_error`, so that kernel crate needs no Sentry SDK. Only an
+/// `error!` becomes an event (`sentry_filter::sentry_disposition`), but a
+/// client-side error (validation, authorization, a refused filter…) was always
+/// filed as a `warning` issue, so the event says which and this applies it.
+/// Keyed on the field alone: an event without it is untouched, so no other
+/// `error!` changes level. An unrecognised value leaves the level as it was.
+fn apply_sentry_level_field(event: &mut sentry::protocol::Event<'static>) {
+    let Some(sentry::protocol::Context::Other(fields)) =
+        event.contexts.get_mut(TRACING_FIELDS_CONTEXT)
+    else {
+        return;
+    };
+    let Some(value) = fields.remove(SENTRY_LEVEL_FIELD) else {
+        return;
+    };
+    if fields.is_empty() {
+        event.contexts.remove(TRACING_FIELDS_CONTEXT);
+    }
+    match value.as_str() {
+        Some("warning") => event.level = sentry::Level::Warning,
+        Some("error") => event.level = sentry::Level::Error,
+        _ => {}
+    }
 }
 
 /// Add context to Sentry scope for the current operation
@@ -331,6 +369,10 @@ fn release_id(version: &str, build_sha: &str) -> String {
         format!("oxy@{version}+{build_sha}")
     }
 }
+
+#[cfg(test)]
+#[path = "sentry_config_oxy_error_tests.rs"]
+mod oxy_error_tests;
 
 #[cfg(test)]
 mod tests {

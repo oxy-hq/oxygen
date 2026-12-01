@@ -73,7 +73,7 @@ fn data_plane_surface_tag(host: &str) -> Option<String> {
 
 /// As [`data_plane_surface_tag`], for any router. The capture happens in a
 /// layer *inside* `NewSentryLayer`, so it lands on the request's own hub —
-/// standing in for the handler's `error!`, an `OxyError::capture_to_sentry`
+/// standing in for the handler's `error!`, `oxy_shared::errors`' `OxyError` report
 /// or a panic later in the same request.
 fn route_surface_tag(app: Router, host: &str, path: &str) -> Option<String> {
     let events = sentry::test::with_captured_events(|| {

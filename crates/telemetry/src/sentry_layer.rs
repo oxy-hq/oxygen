@@ -37,6 +37,11 @@ impl Disposition {
                 event: false,
                 log: true,
             },
+            Disposition::EventOnly => Surfaces {
+                breadcrumb: false,
+                event: true,
+                log: false,
+            },
             Disposition::LogOnly => Surfaces {
                 breadcrumb: false,
                 event: false,
