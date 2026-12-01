@@ -334,9 +334,12 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     (
         "api-custom-apps/src/app_events/relay.rs",
+        "the queue executor's own task (`RelayExecutor`)",
+    ),
+    (
+        "api-custom-apps/src/app_events/relay/sweep.rs",
         "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
-         claims the interval in `fleet_job_claims`) and only queues relay tasks; the \
-         second spawn is the queue executor's own task (`RelayExecutor`)",
+         claims the interval in `fleet_job_claims`) and only queues relay tasks",
     ),
     (
         "api-custom-apps/src/app_events/table_watch/mod.rs",
