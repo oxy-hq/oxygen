@@ -207,6 +207,16 @@ async fn prepare_schema_is_a_noop() {
     assert!(inner.calls().is_empty(), "{:?}", inner.calls());
 }
 
+/// Airhouse (DuckDB dialect) reads its schema only in `prepare_schema`, so a
+/// held Airhouse must forward it, or `list_tables` there fails.
+#[tokio::test]
+async fn prepare_schema_reaches_a_duckdb_dialect_connector() {
+    let inner = Recorder::new(SqlDialect::DuckDb);
+    let conn = HoldingConnector::new(inner.clone(), "airhouse");
+    conn.prepare_schema().await.expect("the recorder prepares");
+    assert_eq!(inner.calls(), vec!["prepare_schema".to_string()]);
+}
+
 #[tokio::test]
 async fn transactions_are_refused() {
     let inner = Recorder::new(SqlDialect::Postgres);

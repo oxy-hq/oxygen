@@ -1308,9 +1308,9 @@ pub trait DatabaseConnector: Send + Sync {
 
     /// Prepare for schema introspection.
     ///
-    /// Connectors with lazy connections (e.g. Postgres) override this to open
-    /// the connection and pre-fetch the schema.  The default is a no-op for
-    /// connectors that connect eagerly at construction time.
+    /// ClickHouse and Airhouse read their schema here (Postgres connects here,
+    /// reading it on any first connect); call it before `introspect_schema`,
+    /// and forward it from a wrapper. The default is a no-op.
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
         Ok(())
     }

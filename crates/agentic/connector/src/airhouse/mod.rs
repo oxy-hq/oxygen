@@ -23,11 +23,11 @@
 //! config is the tracked follow-up for operators who need transport encryption.
 
 mod fetch;
+mod schema;
 mod session_state;
 mod statement_kind;
 mod typed;
 
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -35,10 +35,9 @@ use async_trait::async_trait;
 use futures::StreamExt;
 use tokio_postgres::{Client, NoTls, SimpleQueryMessage};
 
-use crate::join_keys::detect_join_keys;
 use crate::{
     ColumnStats, ConnectorError, DatabaseConnector, ExecutionResult, QueryFailedDetails,
-    ResultSummary, SchemaColumnInfo, SchemaInfo, SchemaTableInfo, SqlDialect, normalize_sql,
+    ResultSummary, SchemaInfo, SqlDialect, normalize_sql,
 };
 use agentic_core::result::{
     BoxedRowStream, CellValue, ColumnSpec, QueryResult, QueryRow, TypedRowError, TypedRowStream,
@@ -144,7 +143,9 @@ fn format_pg_error(e: &tokio_postgres::Error) -> String {
 /// Airhouse-backed connector: pgwire transport, DuckDB dialect.
 pub struct AirhouseConnector {
     client: Arc<tokio::sync::Mutex<Client>>,
-    cached_schema: SchemaInfo,
+    /// Read on the first [`prepare_schema`](DatabaseConnector::prepare_schema),
+    /// not by [`new`](Self::new): a plain query never needs it ([`schema`]).
+    schema: schema::LazySchema,
     /// `false` once the pgwire connection driver task has ended (the
     /// connection was closed or errored — e.g. the Airhouse DP restarted).
     /// Lets a connector pool detect a dead connection on checkout without a
@@ -177,7 +178,9 @@ pub struct AirhouseConnector {
 }
 
 impl AirhouseConnector {
-    /// Connect to an Airhouse instance and pre-fetch the database schema.
+    /// Connect to an Airhouse instance. The schema is not read here but on
+    /// the first [`prepare_schema`](DatabaseConnector::prepare_schema), so a
+    /// connection that only runs queries never pays for the catalog.
     pub async fn new(
         host: &str,
         port: u16,
@@ -222,11 +225,9 @@ impl AirhouseConnector {
             alive_for_driver.store(false, Ordering::Release);
         });
 
-        let cached_schema = fetch_schema(&client).await?;
-
         Ok(Self {
             client: Arc::new(tokio::sync::Mutex::new(client)),
-            cached_schema,
+            schema: schema::LazySchema::default(),
             alive,
             shared_session: false,
             credential_expires_at: None,
@@ -441,36 +442,7 @@ impl DatabaseConnector for AirhouseConnector {
         let col_stats: Vec<ColumnStats> = column_names
             .iter()
             .enumerate()
-            .map(|(i, col)| {
-                let r = stats_row.as_ref();
-                // SimpleQueryRow::get requires &str, not &String.
-                let k_nc = format!("c{i}_nc");
-                let k_dc = format!("c{i}_dc");
-                let k_mn = format!("c{i}_mn");
-                let k_mx = format!("c{i}_mx");
-                let k_avg = format!("c{i}_avg");
-                let k_sd = format!("c{i}_sd");
-                let null_count = r
-                    .and_then(|r| r.get(k_nc.as_str()).and_then(|s| s.parse().ok()))
-                    .unwrap_or(0u64);
-                let distinct_count = r
-                    .and_then(|r| r.get(k_dc.as_str()).and_then(|s| s.parse().ok()))
-                    .unwrap_or(0u64);
-                let min_v = text_to_cell(r.and_then(|r| r.get(k_mn.as_str())));
-                let max_v = text_to_cell(r.and_then(|r| r.get(k_mx.as_str())));
-                let mean = r.and_then(|r| r.get(k_avg.as_str()).and_then(|s| s.parse().ok()));
-                let std_dev = r.and_then(|r| r.get(k_sd.as_str()).and_then(|s| s.parse().ok()));
-                ColumnStats {
-                    name: col.clone(),
-                    data_type: column_types.get(i).cloned(),
-                    null_count,
-                    distinct_count: Some(distinct_count),
-                    min: Some(min_v),
-                    max: Some(max_v),
-                    mean,
-                    std_dev,
-                }
-            })
+            .map(|(i, col)| column_stats(i, col, column_types.get(i).cloned(), stats_row))
             .collect();
 
         // 3. Sample rows — cast every column to VARCHAR for uniform decoding.
@@ -735,8 +707,55 @@ impl DatabaseConnector for AirhouseConnector {
         crate::first_row_of(typed_row_stream_from_messages(&messages)).await
     }
 
+    /// Read the schema once per connection; a failure is not kept as the
+    /// answer, so the next call tries again.
+    async fn prepare_schema(&self) -> Result<(), ConnectorError> {
+        self.schema.prepare(&self.client).await
+    }
+
+    /// The schema [`prepare_schema`](DatabaseConnector::prepare_schema) read.
+    /// Before one has succeeded this is an error — the last read's, or "not
+    /// prepared" — never an empty schema.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
-        Ok(self.cached_schema.clone())
+        self.schema.get()
+    }
+}
+
+/// Column `i`'s stats from the single stats row of `execute_query`, whose
+/// aliases are `c{i}_nc`, `c{i}_dc`, `c{i}_mn`, `c{i}_mx`, `c{i}_avg`, `c{i}_sd`.
+/// A missing row or cell reads as zero counts and no bounds.
+fn column_stats(
+    i: usize,
+    col: &str,
+    data_type: Option<String>,
+    r: Option<&tokio_postgres::SimpleQueryRow>,
+) -> ColumnStats {
+    // SimpleQueryRow::get requires &str, not &String.
+    let k_nc = format!("c{i}_nc");
+    let k_dc = format!("c{i}_dc");
+    let k_mn = format!("c{i}_mn");
+    let k_mx = format!("c{i}_mx");
+    let k_avg = format!("c{i}_avg");
+    let k_sd = format!("c{i}_sd");
+    let null_count = r
+        .and_then(|r| r.get(k_nc.as_str()).and_then(|s| s.parse().ok()))
+        .unwrap_or(0u64);
+    let distinct_count = r
+        .and_then(|r| r.get(k_dc.as_str()).and_then(|s| s.parse().ok()))
+        .unwrap_or(0u64);
+    let min_v = text_to_cell(r.and_then(|r| r.get(k_mn.as_str())));
+    let max_v = text_to_cell(r.and_then(|r| r.get(k_mx.as_str())));
+    let mean = r.and_then(|r| r.get(k_avg.as_str()).and_then(|s| s.parse().ok()));
+    let std_dev = r.and_then(|r| r.get(k_sd.as_str()).and_then(|s| s.parse().ok()));
+    ColumnStats {
+        name: col.to_string(),
+        data_type,
+        null_count,
+        distinct_count: Some(distinct_count),
+        min: Some(min_v),
+        max: Some(max_v),
+        mean,
+        std_dev,
     }
 }
 
@@ -876,79 +895,6 @@ fn typed_row_stream_from_messages(messages: &[SimpleQueryMessage]) -> TypedRowSt
         .collect();
 
     TypedRowStream::from_rows(columns, rows)
-}
-
-// ── Schema pre-fetch ──────────────────────────────────────────────────────────
-
-/// Query `information_schema.columns` via the simple query protocol and build a
-/// [`SchemaInfo`]. Filters out internal DuckLake / pg_catalog tables, our own
-/// `_agentic_%` temp tables, and custom apps' non-production sibling schemas
-/// (`oxy_shared::app_schema`).
-async fn fetch_schema(client: &Client) -> Result<SchemaInfo, ConnectorError> {
-    let schema_sql = "\
-        SELECT table_schema, table_name, column_name, data_type \
-        FROM information_schema.columns \
-        WHERE table_schema NOT IN ('information_schema', 'pg_catalog', 'pg_toast', 'ducklake') \
-          AND table_name NOT LIKE 'ducklake_%' \
-          AND table_name NOT LIKE '_agentic_%' \
-          AND table_name NOT LIKE 'airhouse_%' \
-        ORDER BY table_schema, table_name, ordinal_position";
-
-    let messages = client.simple_query(schema_sql).await.map_err(|e| {
-        ConnectorError::ConnectionError(format!(
-            "airhouse schema introspection failed: {}",
-            format_pg_error(&e)
-        ))
-    })?;
-
-    let mut map: HashMap<String, Vec<SchemaColumnInfo>> = HashMap::new();
-    for msg in &messages {
-        let SimpleQueryMessage::Row(row) = msg else {
-            continue;
-        };
-        let table = match row.get("table_name") {
-            Some(s) => s.to_string(),
-            None => continue,
-        };
-        // airhouse (DuckLake) has no implicit search_path to the
-        // dataset, so an unqualified `SELECT * FROM orders` errors.
-        // Qualify every table as `"schema"."table"` here so every
-        // consumer (IDE table click, SQL editor, agents) gets a
-        // runnable reference. Quoting both parts also disambiguates
-        // same-named tables across schemas (previously collided on the
-        // bare-name map key).
-        let schema = match row.get("table_schema") {
-            Some(s) => s.to_string(),
-            None => continue,
-        };
-        // A custom app's non-production sibling (`app_<writer>__staging`)
-        // never lists beside production's schemas: not to the analytics agent,
-        // not in the IDE's schema tree, not to a semantic-model builder.
-        if oxy_shared::app_schema::is_environment_schema(&schema) {
-            continue;
-        }
-        let qualified = format!("{}.{}", quote_ident(&schema), quote_ident(&table));
-        let column = match row.get("column_name") {
-            Some(s) => s.to_string(),
-            None => continue,
-        };
-        let data_type = row.get("data_type").unwrap_or_default().to_string();
-        map.entry(qualified).or_default().push(SchemaColumnInfo {
-            name: column,
-            data_type,
-            min: None,
-            max: None,
-            sample_values: vec![],
-        });
-    }
-
-    let tables: Vec<SchemaTableInfo> = map
-        .into_iter()
-        .map(|(name, columns)| SchemaTableInfo { name, columns })
-        .collect();
-
-    let join_keys = detect_join_keys(&tables);
-    Ok(SchemaInfo { tables, join_keys })
 }
 
 #[cfg(test)]

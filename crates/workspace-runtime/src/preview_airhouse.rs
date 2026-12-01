@@ -268,16 +268,25 @@ impl DatabaseConnector for PreviewAirhouseConnector {
         self.run(plan, Call::Tagged(tag)).await.map(|_| ())
     }
 
-    /// Fetch the schema once, on a Reader.
+    /// Fetch the schema once, on a Reader. The Airhouse connector reads its
+    /// schema on its own `prepare_schema`, not when it connects, so that comes
+    /// first.
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
         if self.schema.get().is_none() {
             let lease = self.backend.checkout(&Scope::Reader, Use::Shared).await?;
+            lease.connector().prepare_schema().await?;
             let _ = self.schema.set(lease.connector().introspect_schema()?);
         }
         Ok(())
     }
 
+    /// Before `prepare_schema` has succeeded this is an error, never an empty
+    /// schema: "no tables" would tell an agent the warehouse is empty.
     fn introspect_schema(&self) -> Result<SchemaInfo, ConnectorError> {
-        Ok(self.schema.get().cloned().unwrap_or_default())
+        self.schema.get().cloned().ok_or_else(|| {
+            ConnectorError::ConnectionError(
+                "schema not prepared: call prepare_schema() before introspect_schema()".to_string(),
+            )
+        })
     }
 }

@@ -369,9 +369,16 @@ impl DatabaseConnector for HoldingConnector {
         self.inner.execute_statement_tagged(sql, tag).await
     }
 
-    /// A no-op: some connectors prepare by opening sessions or creating
-    /// scratch objects, and a preview has no reason to let them.
+    /// A no-op, except on the DuckDB dialect: some connectors prepare by
+    /// opening sessions or creating scratch objects, and a preview has no
+    /// reason to let them. Airhouse (DuckDB dialect) reads its schema here and
+    /// nowhere else — one `information_schema` read, sent by the connector,
+    /// never caller SQL — so without it an agent's `list_tables` on a held
+    /// Airhouse would fail. Local DuckDB's prepare is the trait's no-op.
     async fn prepare_schema(&self) -> Result<(), ConnectorError> {
+        if self.inner.dialect() == SqlDialect::DuckDb {
+            return self.inner.prepare_schema().await;
+        }
         Ok(())
     }
 
