@@ -20,6 +20,9 @@ pub struct Model {
     /// Who listed it. `ON DELETE SET NULL`.
     pub listed_by: Option<Uuid>,
     pub listed_at: DateTimeWithTimeZone,
+    /// Installed into every org, not only the ones staff pick
+    /// (`internal-docs/catalog-apps.md` §2.6).
+    pub is_default: bool,
     #[sea_orm(
         belongs_to,
         from = "app_id",

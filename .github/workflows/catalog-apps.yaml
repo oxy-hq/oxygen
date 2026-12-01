@@ -1,0 +1,121 @@
+# Built-in apps (internal-docs/catalog-apps.md §2.6): publish each app under
+# catalog-apps/ that changed on main, to the org that holds Oxy's catalog apps.
+#
+# Publish only. Promotion stays a staff step (`oxyc promote <org>/<app>`, or the
+# console), because a production move is what migrates every install's store,
+# and installing stays the admin console's Catalog page.
+#
+# Configuration, per repository variables (unset: the run ends green with a
+# notice, having published nothing):
+#
+#   OXY_CATALOG_ENV   the deployment oxyc publishes to (`staging`, `production`
+#                     or a URL)
+#   OXY_CATALOG_ORG   the slug of the org that holds the catalog apps
+#
+# Auth is the job's GitHub OIDC identity (`id-token: write`), which oxyc uses
+# when no OXY_TOKEN is set: no stored secret.
+name: Catalog apps
+
+on:
+  push:
+    branches: [main]
+    paths: ["catalog-apps/**"]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Publish this app (a directory under catalog-apps/) whatever changed.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: catalog-apps
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # oxygen-internal only: the public mirror has no catalog org to publish to.
+    if: github.repository == 'oxy-hq/oxygen-internal'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Require configuration
+        id: config
+        env:
+          OXY_CATALOG_ENV: ${{ vars.OXY_CATALOG_ENV }}
+          OXY_CATALOG_ORG: ${{ vars.OXY_CATALOG_ORG }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${OXY_CATALOG_ENV:-}" || -z "${OXY_CATALOG_ORG:-}" ]]; then
+            echo "::notice::OXY_CATALOG_ENV or OXY_CATALOG_ORG is unset: nothing published."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.config.outputs.ready == 'true'
+        with:
+          fetch-depth: 2
+
+      - name: Changed apps
+        id: apps
+        if: steps.config.outputs.ready == 'true'
+        env:
+          ONLY: ${{ inputs.app }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${ONLY:-}" ]]; then
+            apps="$ONLY"
+          else
+            base="${BEFORE:-HEAD~1}"
+            git cat-file -e "${base}^{commit}" 2>/dev/null || base=HEAD~1
+            apps=$(git diff --name-only "$base" HEAD -- catalog-apps/ \
+              | awk -F/ 'NF > 2 { print $2 }' | sort -u | tr '\n' ' ')
+          fi
+          publish=""
+          for app in $apps; do
+            # A removed or renamed app's old directory is not an app to publish;
+            # an app asked for by name must exist.
+            if [[ -z "${ONLY:-}" && ! -d "catalog-apps/${app}" ]]; then
+              echo "::notice::catalog-apps/${app} is gone: skipped."
+              continue
+            fi
+            [[ -f "catalog-apps/${app}/oxy-app.json" ]] || {
+              echo "::error::catalog-apps/${app} has no oxy-app.json"
+              exit 1
+            }
+            publish="${publish}${app} "
+          done
+          echo "list=${publish}" >> "$GITHUB_OUTPUT"
+          echo "Apps to publish: ${publish:-none}"
+
+      - name: Set up
+        if: steps.config.outputs.ready == 'true' && steps.apps.outputs.list != ''
+        uses: ./.github/actions/setup-web-app-test-env
+        with:
+          install-playwright: "false"
+
+      - name: Build oxyc
+        if: steps.config.outputs.ready == 'true' && steps.apps.outputs.list != ''
+        run: pnpm --filter @oxy-hq/cli build
+
+      - name: Publish
+        if: steps.config.outputs.ready == 'true' && steps.apps.outputs.list != ''
+        env:
+          APPS: ${{ steps.apps.outputs.list }}
+          OXY_CATALOG_ENV: ${{ vars.OXY_CATALOG_ENV }}
+          OXY_CATALOG_ORG: ${{ vars.OXY_CATALOG_ORG }}
+        run: |
+          set -euo pipefail
+          cli="$PWD/sdk/cli/dist/main.mjs"
+          for app in $APPS; do
+            echo "::group::publish ${app}"
+            (cd "catalog-apps/${app}" && node "$cli" publish --dir . --prebuilt \
+              --env "$OXY_CATALOG_ENV" --org "$OXY_CATALOG_ORG")
+            echo "::endgroup::"
+          done

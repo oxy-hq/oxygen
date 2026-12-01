@@ -174,6 +174,8 @@ mod appearance;
 mod ask_wait;
 mod build_checks;
 mod canary_coverage;
+mod catalog_console;
+mod catalog_default_installs;
 mod catalog_install_functions;
 mod catalog_install_store;
 mod catalog_installs;

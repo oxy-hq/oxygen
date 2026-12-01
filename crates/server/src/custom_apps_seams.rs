@@ -24,6 +24,7 @@ use axum::routing::any;
 use oxy_api_custom_apps::app_events::relay as app_events_relay;
 use oxy_api_custom_apps::app_events::retention as app_events_retention;
 use oxy_api_custom_apps::app_events::table_watch as app_table_watch;
+use oxy_api_custom_apps::catalog_installs::sweep as catalog_installs_sweep;
 use oxy_api_custom_apps::custom_apps_env_branch::task as env_branch_task;
 use oxy_api_custom_apps::custom_apps_nonproduction::{staging_task, staging_task_executor};
 use oxy_api_custom_apps::custom_apps_sandboxes::{
@@ -400,6 +401,15 @@ pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
         FleetJobSeam {
             name: oltp_changes_sweep::WEEKLY_JOB,
             start: |deps| oltp_changes_sweep::spawn_weekly(deps.db.clone(), deps.shutdown.clone()),
+        },
+        // Keep every default catalog app installed in every org with a
+        // workspace, and bring each waiting install's store to production
+        // once an operator has provisioned it. Claimed per interval.
+        FleetJobSeam {
+            name: catalog_installs_sweep::SWEEP_JOB,
+            start: |deps| {
+                catalog_installs_sweep::spawn_sweep(deps.db.clone(), deps.shutdown.clone())
+            },
         },
     ]
 }

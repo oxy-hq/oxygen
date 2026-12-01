@@ -8,7 +8,7 @@
 //!
 //! The store is a paid provider resource, provisioned per org by an operator
 //! (`oxyc oltp provision`), never by this module: an install into an org
-//! without one is refused, naming the command, and a release skips it.
+//! without one waits for it (`needs_store`), and a release skips it.
 //!
 //! The ledger is the store's, not the install row's: recorded under the
 //! catalog app with target `install:<org id>`
@@ -19,6 +19,10 @@
 //!
 //! The files are the catalog build's, read from its bundle once per release:
 //! an install has none of its own.
+//!
+//! Each install's outcome is recorded (`oxy_custom_apps::catalog::install_state`,
+//! §2.6): an install whose store did not take a release keeps serving the
+//! build it had, and one whose org has no store yet waits for an operator.
 
 use entity::{app_builds, apps};
 use oxy_oltp::schema::WriterRef;
@@ -79,9 +83,10 @@ async fn migrate_install(
     apply_as(db, store, release.build_pk, files).await
 }
 
-/// [`migrate_install`] for a row just created, when it is an install of a
-/// catalog app with a production build: what installing does before the org
-/// can use it. Nothing for any other row.
+/// [`migrate_install`] for an install of a listed catalog app with a
+/// production build, to that build's files: what installing, a refresh and the
+/// sweep do. Production is the catalog app's own pointer, never the build a
+/// failed install is pinned to. Nothing for any other row.
 pub(crate) async fn migrate_new_install(
     db: &DatabaseConnection,
     install: &apps::Model,
@@ -89,14 +94,27 @@ pub(crate) async fn migrate_new_install(
     if !oxy_custom_apps::source::is_catalog_install(install) {
         return Ok(Applied::default());
     }
-    let (catalog_id, resolved) = oxy_custom_apps::catalog::resolve_serving_environment(
-        db,
-        install,
-        &oxy_shared::custom_app_environment::AppEnvironment::Production,
-    )
-    .await
-    .map_err(lookup_failed)?;
-    let Some(build_id) = resolved.build_id else {
+    // The catalog app's production itself, not what the install serves: a
+    // failed install is pinned to its last good build, and bringing it up to
+    // date means taking production's files.
+    let Ok(oxy_custom_apps::source::AppSource::Catalog {
+        catalog_app_id: catalog_id,
+    }) = oxy_custom_apps::source::AppSource::from_model(install)
+    else {
+        return Ok(Applied::default());
+    };
+    if oxy_custom_apps::catalog::listing(db, catalog_id)
+        .await
+        .map_err(lookup_failed)?
+        .is_none()
+    {
+        return Ok(Applied::default());
+    }
+    let Some(build_id) = oxy_custom_apps::environments::fixed_pointers(db, catalog_id)
+        .await
+        .map_err(lookup_failed)?
+        .production
+    else {
         return Ok(Applied::default());
     };
     let Some((catalog, build)) = catalog_and_build(db, catalog_id, build_id)
@@ -130,9 +148,16 @@ pub(crate) async fn migrate_installs(
             return Vec::new();
         }
     };
+    // What production serves before this release moves it: where an install
+    // whose store does not take the release stays meanwhile (§2.6).
+    let previous = previous_production(db, catalog_app_id, build_pk).await;
     let mut failed = Vec::new();
     for install in &installs {
-        match migrate_install(db, install, &release).await {
+        let outcome = migrate_install(db, install, &release).await;
+        if let Err(e) = record_outcome(db, install, catalog_app_id, previous, &outcome).await {
+            warn!(install_id = %install.id, error = %e, "could not record a catalog install's store state");
+        }
+        match outcome {
             Ok(applied) => info!(
                 install_id = %install.id, catalog_app_id = %catalog_app_id, applied = applied.applied.len(),
                 "migrated a catalog install's store"
@@ -144,6 +169,45 @@ pub(crate) async fn migrate_installs(
         }
     }
     failed
+}
+
+/// The catalog app's production build before `build_pk` replaces it; `None`
+/// on its first release, or when the pointer has already moved.
+async fn previous_production(
+    db: &DatabaseConnection,
+    catalog_app_id: Uuid,
+    build_pk: Uuid,
+) -> Option<Uuid> {
+    oxy_custom_apps::environments::fixed_pointers(db, catalog_app_id)
+        .await
+        .ok()
+        .and_then(|pointers| pointers.production)
+        .filter(|previous| *previous != build_pk)
+}
+
+/// Where `install` stands after a release: `Ready` and unpinned when its store
+/// took the files; `NeedsStore` when the org has no store yet; else `Failed`,
+/// serving the build it had (its pin, or production before this release).
+async fn record_outcome(
+    db: &DatabaseConnection,
+    install: &apps::Model,
+    catalog_app_id: Uuid,
+    previous: Option<Uuid>,
+    outcome: &Result<Applied, MigrationError>,
+) -> Result<(), DbErr> {
+    use oxy_custom_apps::catalog::install_state::{StoreState, record, state_of};
+    let Err(e) = outcome else {
+        return record(db, install, StoreState::Ready, None, None).await;
+    };
+    let pinned = state_of(db, install.id)
+        .await?
+        .and_then(|row| row.pinned_build_id);
+    if crate::catalog_installs::refresh::has_store(db, install, catalog_app_id).await {
+        let pin = pinned.or(previous);
+        record(db, install, StoreState::Failed, pin, Some(e.to_string())).await
+    } else {
+        record(db, install, StoreState::NeedsStore, pinned, None).await
+    }
 }
 
 /// The listed catalog app's release and its installs; `None` when the app is

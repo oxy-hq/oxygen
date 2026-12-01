@@ -124,6 +124,7 @@ pub mod apps;
 pub mod artifacts;
 pub mod audit_events;
 pub mod catalog_apps;
+pub mod catalog_install_state;
 pub mod custom_app_event;
 pub mod custom_app_migrations;
 pub mod custom_app_usage_backfill;

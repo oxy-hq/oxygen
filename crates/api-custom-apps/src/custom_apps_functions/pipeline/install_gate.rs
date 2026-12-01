@@ -8,9 +8,10 @@
 //!
 //! - **`ctx.oltp`**, in a store named after the catalog app
 //!   (`oxy_oltp::catalog_writer::catalog_writer_name`), the same name in every org.
-//!   Installing provisions it and applies the catalog build's migrations;
-//!   every production release of the catalog app applies them again to each
-//!   install (`custom_apps_migrations::install`).
+//!   An operator provisions it; until then a function that uses it answers
+//!   `install_not_ready` (§2.6). Once it exists the catalog build's
+//!   migrations are applied, and every production release of the catalog app
+//!   applies them again to each install (`custom_apps_migrations::install`).
 //! - **`org.read`**, the org's people, places and assignments, scoped to the
 //!   install's audience. Only Oxy lists and installs catalog apps (§2.5).
 //!
@@ -53,6 +54,12 @@ pub(super) fn lacks(entry: &FunctionManifestEntry) -> Option<&'static str> {
     .into_iter()
     .find_map(|(declared, key)| declared.then_some(key))
 }
+
+/// The code of a call to an install whose store an operator has not
+/// provisioned yet (`503`, §2.6); the app shows it as "being set up".
+pub(super) const NOT_READY_CODE: &str = "install_not_ready";
+/// What that call answers, for whoever opened the app.
+pub(super) const NOT_READY_MESSAGE: &str = "This app is still being set up for your organization.";
 
 /// The answer to a refused call: `409`, code `catalog_install`, the code a
 /// publish to an install is refused with.

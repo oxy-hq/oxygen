@@ -88,6 +88,26 @@ fn fixed_state_writes() -> Vec<Write> {
         ),
         write(
             "PUT",
+            "/customer-apps/{id}/catalog/default",
+            put(oxy_api_custom_apps::admin::apps::catalog_console::set_default),
+        ),
+        write(
+            "POST",
+            "/customer-apps/{id}/catalog/installs",
+            post(oxy_api_custom_apps::admin::apps::catalog_console::install_into_org),
+        ),
+        write(
+            "POST",
+            "/customer-apps/{id}/catalog/installs/{install_id}/refresh",
+            post(oxy_api_custom_apps::admin::apps::catalog_console::refresh_install),
+        ),
+        write(
+            "POST",
+            "/customer-apps/{id}/catalog/retire",
+            post(oxy_api_custom_apps::admin::apps::catalog_console::retire),
+        ),
+        write(
+            "PUT",
             "/customer-apps/{id}/promotion-checks",
             put(set_promotion_checks),
         ),
@@ -239,6 +259,8 @@ fn body_for(agent: &Agent, path: &str, staging: Uuid) -> Option<Value> {
             "project_id": agent.app.project_id, "scaffold_pr": false,
         }),
         "/customer-apps/{id}/rollback" => json!({ "build_id": staging }),
+        "/customer-apps/{id}/catalog/installs" => json!({ "org_id": agent.t.org_id }),
+        "/customer-apps/{id}/catalog/default" => json!({ "default": true }),
         batch if batch.starts_with("/customer-apps/batch/") => json!({ "ids": [agent.app.id] }),
         _ => return fixed_body(path),
     };
@@ -295,7 +317,8 @@ fn request(
         .replace("{name}", environment_for(write.path))
         .replace("{publisher_id}", &Uuid::new_v4().to_string())
         .replace("{build}", &Uuid::new_v4().to_string())
-        .replace("{domain_id}", &Uuid::new_v4().to_string());
+        .replace("{domain_id}", &Uuid::new_v4().to_string())
+        .replace("{install_id}", &Uuid::new_v4().to_string());
     let request = Request::builder()
         .method(write.method)
         .uri(uri)

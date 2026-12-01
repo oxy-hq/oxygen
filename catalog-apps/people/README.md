@@ -40,18 +40,17 @@ store; each release of the app applies new ones to every install.
 
 ## Ship it
 
-No build step: the bundle is this directory.
+No build step: the bundle is this directory. CI publishes it when it changes on `main`
+(`.github/workflows/catalog-apps.yaml`); by hand, from here:
 
 ```sh
-oxyc oltp provision --org <publisher-org> --writer app:hr   # its own store, once
-oxyc publish --dir . --prebuilt --promote --org <publisher-org> --app hr
+oxyc oltp provision --org <publisher-org> --writer app:people   # its own store, once
+oxyc publish --dir . --prebuilt --org <publisher-org> --app people
+oxyc promote <publisher-org>/people                             # every install migrates
 ```
 
-Then list it (`PUT /api/customer-apps/<id>/catalog`). Before installing it into an org, an
-operator provisions that org's store, which the install's `409` names:
-
-```sh
-oxyc oltp provision --org <org> --writer app:cat__<catalog app id without dashes>
-```
-
-and install it (`POST /api/customer-apps` with `"source": {"type": "catalog", "catalog_app_id": "<id>"}`).
+Installing is Oxy's, from the admin console's **Catalog** page: list the app, then turn on
+**Default** (every org gets it) or install it into one org. An install starts as *needs
+store*; the page's **Provision** button (or `oxyc oltp provision --org <org> --writer
+app:cat__<catalog app id without dashes>`) makes the org's store, and its tables follow at
+once. Until then People shows "Being set up".

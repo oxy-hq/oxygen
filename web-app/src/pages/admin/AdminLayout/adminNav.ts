@@ -22,6 +22,7 @@ import {
   PulseIcon,
   ScrollIcon,
   ShieldCheckIcon,
+  SquaresFourIcon,
   UsersIcon,
   WarehouseIcon
 } from "@phosphor-icons/react";
@@ -155,6 +156,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: ROUTES.ADMIN.CUSTOMER_APPS,
     label: "Custom apps",
     icon: AppWindowIcon,
+    capability: "manage_apps",
+    group: "tenants"
+  },
+  // Built-in apps: what Oxy installs into every org, and each install's store.
+  {
+    to: ROUTES.ADMIN.CATALOG,
+    label: "Catalog",
+    icon: SquaresFourIcon,
     capability: "manage_apps",
     group: "tenants"
   },

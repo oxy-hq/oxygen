@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CatalogEntry } from "@/services/api/catalog";
+
+/**
+ * The staff Catalog page (internal-docs/catalog-apps.md §2.6): each built-in app,
+ * its installs and their stores, and the switches that install it.
+ */
+
+const api = vi.hoisted(() => ({
+  list: vi.fn(),
+  setDefault: vi.fn(),
+  install: vi.fn(),
+  refresh: vi.fn(),
+  retire: vi.fn(),
+  provision: vi.fn()
+}));
+
+vi.mock("@/services/api/catalog", () => ({
+  CatalogService: {
+    list: api.list,
+    setDefault: api.setDefault,
+    install: api.install,
+    refresh: api.refresh,
+    retire: api.retire
+  }
+}));
+vi.mock("@/services/api/oltp", () => ({ AdminOltpService: { provision: api.provision } }));
+vi.mock("@/hooks/api/featureFlags", () => ({
+  useAdminOrgOptions: () => ({ orgs: [{ id: "org-c", name: "Cafe" }], isLoading: false })
+}));
+
+import AdminCatalog from "./index";
+
+const people: CatalogEntry = {
+  app_id: "app-people",
+  slug: "people",
+  name: "People",
+  publisher_org_slug: "oxy",
+  is_default: false,
+  writer: "app:cat__apppeople",
+  installs: [
+    {
+      install_id: "i-acme",
+      org_id: "org-a",
+      org_slug: "acme",
+      slug: "people",
+      store: "ready",
+      pinned_build_id: null,
+      last_error: null
+    },
+    {
+      install_id: "i-poke",
+      org_id: "org-p",
+      org_slug: "poke",
+      slug: "people",
+      store: "needs_store",
+      pinned_build_id: null,
+      last_error: null
+    },
+    {
+      install_id: "i-bad",
+      org_id: "org-b",
+      org_slug: "broken",
+      slug: "people-app",
+      store: "failed",
+      pinned_build_id: "build-1",
+      last_error: "0002_tags.sql: relation tags already exists"
+    }
+  ],
+  not_installed: []
+};
+
+const renderPage = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter>
+        <AdminCatalog />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+
+beforeEach(() => {
+  for (const fn of Object.values(api)) fn.mockReset();
+  api.list.mockResolvedValue([people]);
+});
+afterEach(cleanup);
+
+describe("AdminCatalog", () => {
+  it("shows each install with its state", async () => {
+    renderPage();
+    const row = (slug: string) => screen.findByTestId(`catalog-install-${slug}`);
+    expect(within(await row("acme")).getByText("Ready")).toBeTruthy();
+    expect(within(await row("poke")).getByText("Needs store")).toBeTruthy();
+    const broken = await row("broken");
+    expect(within(broken).getByText("Migration failed")).toBeTruthy();
+    expect(within(broken).getByText(/relation tags already exists/)).toBeTruthy();
+  });
+
+  it("provisions with the app's writer, then refreshes", async () => {
+    api.provision.mockResolvedValue({});
+    api.refresh.mockResolvedValue({ ...people.installs[1], store: "ready" });
+    renderPage();
+    const row = await screen.findByTestId("catalog-install-poke");
+    fireEvent.click(within(row).getByRole("button", { name: "Provision" }));
+    await waitFor(() => expect(api.refresh).toHaveBeenCalledWith("app-people", "i-poke"));
+    expect(api.provision).toHaveBeenCalledWith("org-p", ["app:cat__apppeople"]);
+  });
+
+  it("asks before retiring, naming the install count", async () => {
+    api.retire.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Retire" }));
+    expect(await screen.findByText(/3 orgs/)).toBeTruthy();
+    expect(api.retire).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Retire everywhere" }));
+    await waitFor(() => expect(api.retire).toHaveBeenCalledWith("app-people"));
+  });
+
+  it("sends the default flag", async () => {
+    api.setDefault.mockResolvedValue({ ...people, is_default: true });
+    renderPage();
+    fireEvent.click(await screen.findByRole("switch", { name: "Default" }));
+    await waitFor(() => expect(api.setDefault).toHaveBeenCalledWith("app-people", true));
+  });
+});

@@ -197,6 +197,9 @@ export interface CustomAppSummary {
    * lets an org officer see an app's access state and change it from the grid.
    */
   visibility: AppVisibility;
+  /** An install of one of Oxy's catalog apps: a built-in app, listed under Home in
+   *  the rail and in its own row on the home (internal-docs/catalog-apps.md §2.6). */
+  built_in?: boolean;
 }
 
 /**

@@ -44,7 +44,7 @@ use crate::common::{APP_SLUG, Schema, examples_path, test_db, test_db_with};
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
-async fn seed_org(db: &DatabaseConnection, prefix: &str) -> organizations::Model {
+pub(super) async fn seed_org(db: &DatabaseConnection, prefix: &str) -> organizations::Model {
     let id = Uuid::new_v4();
     organizations::ActiveModel {
         id: ActiveValue::Set(id),
@@ -57,7 +57,7 @@ async fn seed_org(db: &DatabaseConnection, prefix: &str) -> organizations::Model
     .expect("seed org")
 }
 
-async fn seed_workspace(db: &DatabaseConnection, org_id: Uuid) -> Uuid {
+pub(super) async fn seed_workspace(db: &DatabaseConnection, org_id: Uuid) -> Uuid {
     let id = Uuid::new_v4();
     workspaces::ActiveModel {
         id: ActiveValue::Set(id),
@@ -100,7 +100,7 @@ pub(super) async fn seed_global_owner(db: &DatabaseConnection) -> AuthenticatedU
     }
 }
 
-async fn seeded_app(db: &DatabaseConnection) -> apps::Model {
+pub(super) async fn seeded_app(db: &DatabaseConnection) -> apps::Model {
     apps::Entity::find()
         .filter(apps::Column::Slug.eq(APP_SLUG))
         .one(db)
@@ -398,7 +398,7 @@ async fn an_install_of_an_unlisted_app_serves_nothing() {
 
 /// A row of `source_type` in `org_id`. A `catalog` row is given a config that
 /// names nothing; the caller points it.
-async fn seed_app(
+pub(super) async fn seed_app(
     db: &DatabaseConnection,
     org_id: Uuid,
     project_id: Uuid,
@@ -698,4 +698,74 @@ async fn nobody_publishes_to_an_install_not_even_its_orgs_admin() {
         .await
         .expect("builds");
     assert!(builds.is_empty(), "a refused publish wrote a build row");
+}
+
+// ── A pinned install (§2.6) ──────────────────────────────────────────────────
+
+/// Another build of the catalog app, as an older release would be: a copy of
+/// the production build's row under a new id.
+async fn another_build(db: &DatabaseConnection, of: Uuid) -> Uuid {
+    let row = app_builds::Entity::find_by_id(of)
+        .one(db)
+        .await
+        .expect("build")
+        .expect("the production build exists");
+    let id = Uuid::new_v4();
+    let mut copy: app_builds::ActiveModel = row.into();
+    copy.id = ActiveValue::Set(id);
+    copy.build_id = ActiveValue::Set(format!("older-{}", id.simple()));
+    copy.insert(db).await.expect("insert the older build");
+    id
+}
+
+async fn serving_production(db: &DatabaseConnection, install_id: Uuid) -> Option<Uuid> {
+    let install = reload(db, install_id).await.expect("the install exists");
+    oxy_custom_apps::catalog::serving_builds(db, &install, &Default::default())
+        .await
+        .expect("serving builds")
+        .environments
+        .production
+}
+
+#[tokio::test]
+async fn an_unpinned_install_serves_the_catalog_production() {
+    let s = served().await;
+    assert_eq!(
+        serving_production(&s.db, s.install_id).await,
+        Some(s.published)
+    );
+}
+
+#[tokio::test]
+async fn a_pinned_install_serves_its_pinned_build() {
+    use oxy_custom_apps::catalog::install_state::{StoreState, record};
+    let s = served().await;
+    let older = another_build(&s.db, s.published).await;
+    let install = reload(&s.db, s.install_id).await.expect("install");
+    record(
+        &s.db,
+        &install,
+        StoreState::Failed,
+        Some(older),
+        Some("0002 failed".into()),
+    )
+    .await
+    .expect("record the failed state");
+    assert_eq!(serving_production(&s.db, s.install_id).await, Some(older));
+}
+
+#[tokio::test]
+async fn the_batch_agrees_with_the_single_read() {
+    use oxy_custom_apps::catalog::install_state::{StoreState, record};
+    let s = served().await;
+    let older = another_build(&s.db, s.published).await;
+    let install = reload(&s.db, s.install_id).await.expect("install");
+    record(&s.db, &install, StoreState::Failed, Some(older), None)
+        .await
+        .expect("record");
+    let batch = oxy_custom_apps::catalog::serving_environments_batch(&s.db, &[install])
+        .await
+        .expect("batch");
+    assert_eq!(batch[&s.install_id].production, Some(older));
+    assert_eq!(serving_production(&s.db, s.install_id).await, Some(older));
 }

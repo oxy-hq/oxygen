@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "slug": "hr",
+  "slug": "people",
   "name": "People",
   "description": "Employee records on top of the org's own people, places and positions. A catalog app: built once, installed into many orgs.",
   "icon": "icon.svg",

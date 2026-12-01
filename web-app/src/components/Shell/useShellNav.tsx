@@ -83,8 +83,9 @@ export function appRailItems(apps: readonly CustomAppSummary[]): RailItem[] {
     }));
 }
 
-/** Home on its own; the apps get their own divided group when the org has any. No
- *  Chat entry: the Chat page (`/threads`) opens by address only. */
+/** Home, then the built-in apps (Oxy's, in every org: internal-docs/catalog-apps.md
+ *  §2.6) right under it; the org's own apps get their own divided group when it has
+ *  any. No Chat entry: the Chat page (`/threads`) opens by address only. */
 export function useRailGroups(apps: readonly CustomAppSummary[]): RailItem[][] {
   const navigate = useNavigate();
   const { org, homeLit } = useShellPlace();
@@ -98,8 +99,9 @@ export function useRailGroups(apps: readonly CustomAppSummary[]): RailItem[][] {
     },
     navigate
   );
-  const appItems = appRailItems(apps);
-  return appItems.length ? [[hq], appItems] : [[hq]];
+  const first = [hq, ...appRailItems(apps.filter((app) => app.built_in))];
+  const own = appRailItems(apps.filter((app) => !app.built_in));
+  return own.length ? [first, own] : [first];
 }
 
 /**

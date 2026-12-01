@@ -136,6 +136,8 @@ const ROUTES = {
     EXPLORER: "/admin/explorer",
     AUDIT: "/admin/audit",
     CUSTOMER_APPS: "/admin/apps",
+    /** Built-in apps: the catalog apps Oxy installs into every org. */
+    CATALOG: "/admin/catalog",
     AIRHOUSE: "/admin/airhouse",
     APP_ADMINS: "/admin/app-admins",
     /**

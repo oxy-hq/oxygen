@@ -236,12 +236,10 @@ async fn response(
     })
 }
 
-/// An install's store migrated before the org can use it
-/// (`custom_apps_migrations::install`). The store itself is an operator's to
-/// provision; when the org has none, or a migration fails, the new row is
-/// rolled back, as a failed scaffold is, and the answer says what to do: an
-/// install whose functions would find no tables is not one to keep. Any other
-/// new row passes through.
+/// An install's store brought to its catalog app's production files when the
+/// org has one (`catalog_installs::refresh_store`), its state recorded either
+/// way: provisioning the store is an operator's act, and an install no longer
+/// waits for it (§2.6). Any other new row passes through.
 pub(super) async fn set_up_install_store(
     db: &DatabaseConnection,
     created: Json<super::dto::AppResponse>,
@@ -254,14 +252,8 @@ pub(super) async fn set_up_install_store(
         .await
         .map_err(internal)?
         .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "App not found."))?;
-    let Err(e) = crate::custom_apps_migrations::migrate_new_install(db, &row).await else {
-        return Ok(created);
-    };
-    tracing::warn!(app_id = %row.id, error = %e, "install store not ready; rolling back app row");
-    let _ = Apps::delete_by_id(row.id).exec(db).await;
-    crate::custom_apps_cache::invalidate_app_resolution_cache();
-    Err(api_err(
-        StatusCode::CONFLICT,
-        format!("The install's store is not ready: {e}"),
-    ))
+    crate::catalog_installs::refresh_store(db, &row)
+        .await
+        .map_err(internal)?;
+    Ok(created)
 }

@@ -135,6 +135,9 @@ pub(super) enum PrepareError {
     CatalogInstall {
         power: &'static str,
     },
+    /// A catalog install whose org has no store for it yet, called by a
+    /// function that uses one (`install_gate::NOT_READY_CODE`).
+    InstallNotReady,
 }
 
 impl From<EnvironmentRefused> for PrepareError {
@@ -230,6 +233,11 @@ impl PrepareError {
                 crate::custom_apps_publish::CATALOG_INSTALL_CODE,
                 &install_gate::refused_message(function_name, power),
             ),
+            Self::InstallNotReady => json_error(
+                S::SERVICE_UNAVAILABLE,
+                install_gate::NOT_READY_CODE,
+                install_gate::NOT_READY_MESSAGE,
+            ),
         }
     }
 
@@ -253,6 +261,7 @@ impl PrepareError {
             Self::BuildStore(e) => format!("build store fetch failed: {e}"),
             Self::ArtifactMissing(artifact_rel) => format!("artifact '{artifact_rel}' not found"),
             Self::CatalogInstall { power } => install_gate::refused_message(function_name, power),
+            Self::InstallNotReady => install_gate::NOT_READY_MESSAGE.to_string(),
         }
     }
 }
@@ -315,6 +324,7 @@ pub(super) async fn admit(
         .and_then(|j| serde_json::from_value(j.clone()).ok())
         .unwrap_or_default();
     refuse_what_an_install_lacks(app, &manifest)?;
+    refuse_an_install_not_ready(db, app, &manifest).await?;
     Ok(Admitted {
         resolved,
         admission,
@@ -336,6 +346,27 @@ fn refuse_what_an_install_lacks(
     match install_gate::lacks(manifest) {
         Some(power) => Err(PrepareError::CatalogInstall { power }),
         None => Ok(()),
+    }
+}
+
+/// A catalog install's function that uses `ctx.oltp` while the org has no store
+/// for it yet answers that the app is being set up, before any invocation row
+/// (§2.6). An install with no state row predates them and runs as before.
+async fn refuse_an_install_not_ready(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    manifest: &FunctionManifestEntry,
+) -> Result<(), PrepareError> {
+    use oxy_custom_apps::catalog::install_state::{StoreState, state_of};
+    if !oxy_custom_apps::source::is_catalog_install(app) || !manifest.oltp_enabled() {
+        return Ok(());
+    }
+    let state = state_of(db, app.id)
+        .await
+        .map_err(|e| PrepareError::EnvironmentLookup(e.to_string()))?;
+    match state.and_then(|row| StoreState::parse(&row.store)) {
+        Some(StoreState::NeedsStore) => Err(PrepareError::InstallNotReady),
+        _ => Ok(()),
     }
 }
 

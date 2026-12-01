@@ -70,6 +70,7 @@ pub mod app_lifecycle;
 pub mod appearance;
 pub mod automation_run;
 pub mod beacon;
+pub mod catalog_installs;
 pub mod client;
 pub mod custom_app_provenance;
 pub mod custom_app_template;

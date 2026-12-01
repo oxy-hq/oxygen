@@ -711,6 +711,12 @@ const oxyAccessKeys = {
   grants: () => [...oxyAccessKeys.all, "grants"] as const
 };
 
+/** The staff Catalog page: built-in apps and their installs. */
+const catalogKeys = {
+  all: ["admin", "catalog"] as const,
+  list: () => [...catalogKeys.all, "list"] as const
+};
+
 const featureFlagKeys = {
   all: ["admin", "feature-flags"] as const,
   list: () => [...featureFlagKeys.all, "list"] as const,
@@ -1243,6 +1249,7 @@ const queryKeys = {
   oxyAccess: oxyAccessKeys,
   orgSubdomain: orgSubdomainKeys,
   featureFlags: featureFlagKeys,
+  catalog: catalogKeys,
   usageReport: usageReportKeys,
   notifications: notificationKeys,
   internalJobs: internalJobsKeys,

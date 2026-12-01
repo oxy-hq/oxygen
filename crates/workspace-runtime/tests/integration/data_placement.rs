@@ -312,6 +312,13 @@ const TABLES: &[(&str, Placement)] = &[
         ),
     ),
     (
+        "catalog_install_state",
+        Control(
+            "whether a catalog install's store took the catalog app's production files: \
+             ids, a state, the build it keeps serving, and an operator-facing error",
+        ),
+    ),
+    (
         "chat_channel_members",
         Backlog {
             holds: "chat channel membership",

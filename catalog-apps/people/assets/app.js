@@ -49,6 +49,13 @@ function readFrames(raw) {
   return out;
 }
 
+/** The org's store for this app is not provisioned yet: Oxy is setting it up. */
+class NotReady extends Error {
+  constructor() {
+    super("People is still being set up for your organization.");
+  }
+}
+
 async function call(body) {
   const org = encodeURIComponent(app.orgSlug || "");
   const slug = encodeURIComponent(app.slug || "");
@@ -58,6 +65,7 @@ async function call(body) {
     body: JSON.stringify(body)
   });
   const raw = await response.text();
+  if (response.status === 503 && raw.includes("install_not_ready")) throw new NotReady();
   if (!response.ok) throw new Error(raw.trim() || `HTTP ${response.status}`);
   const out = readFrames(raw);
   if (out.error) throw new Error(out.error);
@@ -155,8 +163,23 @@ async function load() {
     renderStats();
     renderRoster();
   } catch (e) {
+    if (e instanceof NotReady) return settingUp();
     $("rows").replaceChildren(el("tr", {}, el("td", { colspan: 5, class: "state error" }, e.message)));
   }
+}
+
+/** Shown until Oxy has set up the org's store: no roster, no tools, one note. */
+function settingUp() {
+  document.body.dataset.view = "setup";
+  $("org").textContent = app.orgSlug || "";
+  $("detail").replaceChildren(
+    el(
+      "section",
+      { class: "setup" },
+      el("h2", {}, "Being set up"),
+      el("p", { class: "note" }, "People is still being set up for your organization. Check back soon.")
+    )
+  );
 }
 
 // ── One person ──────────────────────────────────────────────────────────────

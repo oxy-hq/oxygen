@@ -359,6 +359,12 @@ const ALLOWED: &[(&str, &str)] = &[
          the custom-app Sentry hub",
     ),
     (
+        "api-custom-apps/src/catalog_installs/sweep.rs",
+        "`spawn_sweep` is a fleet job (started on every worker, run by the one that \
+         claims the interval in `fleet_job_claims`): it installs default catalog apps \
+         and brings waiting installs' stores up to date; it is not on a request path",
+    ),
+    (
         "api-custom-apps/src/custom_apps_env_branch/queue.rs",
         "a queue executor's own task: `EnvBranchExecutor::execute`",
     ),

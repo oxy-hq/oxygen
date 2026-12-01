@@ -17,6 +17,8 @@ pub mod access;
 pub(crate) mod agent_scope;
 /// Whether the app is offered for other orgs to install, and its installs.
 pub mod catalog;
+/// The staff Catalog page: built-in apps, their installs and stores (§2.6).
+pub mod catalog_console;
 /// A read-only browser of an app's own OLTP data, in one environment.
 pub mod data;
 /// The org's declared data flow: sources, pipelines, stores and apps.
@@ -121,6 +123,7 @@ pub(crate) fn router() -> Router<AppState> {
         .merge(oltp_changes::routes())
         .merge(data_flow_routes())
         .merge(catalog::routes())
+        .merge(catalog_console::routes())
 }
 
 /// The org's declared data flow, across its apps and Airway pipelines: the

@@ -36,6 +36,7 @@ pub use super::apps::Entity as Apps;
 pub use super::artifacts::Entity as Artifacts;
 pub use super::audit_events::Entity as AuditEvents;
 pub use super::catalog_apps::Entity as CatalogApps;
+pub use super::catalog_install_state::Entity as CatalogInstallState;
 pub use super::chat_channel_members::Entity as ChatChannelMembers;
 pub use super::chat_channels::Entity as ChatChannels;
 pub use super::chat_messages::Entity as ChatMessages;

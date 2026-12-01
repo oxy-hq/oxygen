@@ -31,6 +31,8 @@
 //! the install's cached entry carries the catalog app's pointers, read when the
 //! entry was filled.
 
+pub mod install_state;
+
 use entity::{apps, catalog_apps};
 use sea_orm::sea_query::Expr;
 use sea_orm::{
@@ -56,7 +58,9 @@ pub struct ServingBuilds {
 /// An `s3` app (and a row whose source does not parse, which serving refuses
 /// on its own) serves its own pointers, with no query. An install reads the
 /// catalog app's pointers, but only while that app is listed: an install of
-/// an app that is not (a row written by hand) serves nothing.
+/// an app that is not (a row written by hand) serves nothing. An install whose
+/// store failed a release serves its pinned build as production
+/// ([`install_state`]).
 pub async fn serving_builds<C: ConnectionTrait>(
     db: &C,
     app: &apps::Model,
@@ -79,11 +83,19 @@ pub async fn serving_builds<C: ConnectionTrait>(
             environments: EnvironmentBuilds::default(),
         });
     }
+    let mut environments: EnvironmentBuilds =
+        crate::environments::fixed_pointers(db, catalog_app_id)
+            .await?
+            .into();
+    if let Some(pinned) = install_state::state_of(db, app.id)
+        .await?
+        .and_then(|row| row.pinned_build_id)
+    {
+        environments.production = Some(pinned);
+    }
     Ok(ServingBuilds {
         app_id: catalog_app_id,
-        environments: crate::environments::fixed_pointers(db, catalog_app_id)
-            .await?
-            .into(),
+        environments,
     })
 }
 
@@ -141,14 +153,24 @@ pub async fn serving_environments_batch<C: ConnectionTrait>(
         .collect();
     let listed_owners: Vec<Uuid> = owners.into_iter().filter(|o| listed.contains(o)).collect();
     let pointers = crate::environments::fixed_pointers_batch(db, &listed_owners).await?;
+    let install_ids: Vec<Uuid> = installs.iter().map(|(install, _)| *install).collect();
+    let states = install_state::states_of(db, &install_ids).await?;
     Ok(installs
         .into_iter()
         .map(|(install, owner)| {
-            let builds = pointers
+            let mut builds = pointers
                 .get(&owner)
                 .cloned()
                 .map(EnvironmentBuilds::from)
                 .unwrap_or_default();
+            // A pin holds only while the app is listed, as the single read's does.
+            if let Some(pinned) = states
+                .get(&install)
+                .and_then(|row| row.pinned_build_id)
+                .filter(|_| listed.contains(&owner))
+            {
+                builds.production = Some(pinned);
+            }
             (install, builds)
         })
         .collect())
@@ -256,6 +278,7 @@ pub async fn list<C: ConnectionTrait>(
         app_id: ActiveValue::Set(app.id),
         listed_by: ActiveValue::Set(listed_by),
         listed_at: ActiveValue::Set(chrono::Utc::now().fixed_offset()),
+        is_default: ActiveValue::Set(false),
     }
     .insert(db)
     .await?;

@@ -196,7 +196,7 @@ pub struct FleetJobSeam {
 /// The fleet jobs the custom-app surface must hand in. A worker without them
 /// would boot, and the storage figures the staff console shows would stop
 /// moving with nothing failing.
-pub const CUSTOM_APP_FLEET_JOBS: [&str; 8] = [
+pub const CUSTOM_APP_FLEET_JOBS: [&str; 9] = [
     "custom_app_asset_lifecycle_verify",
     "custom_app_storage_sweeper",
     "custom_app_usage_backfill_sweep",
@@ -215,6 +215,9 @@ pub const CUSTOM_APP_FLEET_JOBS: [&str; 8] = [
     "oltp_changes_relay_sweep",
     // Without it, a store whose writes no nudge announced is never drained.
     "oltp_changes_weekly_sweep",
+    // Without it, a default catalog app never reaches a new org, and an install
+    // whose store an operator provisioned never gets its tables.
+    "catalog_installs_sweep",
 ];
 
 /// Refuse a fleet-job list that lacks one [`CUSTOM_APP_FLEET_JOBS`] names, or

@@ -85,3 +85,10 @@ body[data-view="self"] .tools,
 body[data-view="self"] .roster { display: none; }
 body[data-view="self"] .layout { grid-template-columns: minmax(0, 640px); justify-content: center; }
 body[data-view="self"] .detail { position: static; max-height: none; }
+
+/* Before Oxy has set up the org's store: one note, nothing else. */
+body[data-view="setup"] .tools,
+body[data-view="setup"] .roster { display: none; }
+body[data-view="setup"] .layout { grid-template-columns: minmax(0, 640px); justify-content: center; }
+body[data-view="setup"] .detail { position: static; max-height: none; }
+.setup { padding: 24px 16px; }

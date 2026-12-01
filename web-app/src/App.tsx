@@ -133,6 +133,7 @@ const PartnerCustomApps = React.lazy(() => import("./pages/partners/PartnerCusto
 const PartnerTeam = React.lazy(() => import("./pages/partners/PartnerTeam"));
 const PartnerActivity = React.lazy(() => import("./pages/partners/PartnerActivity"));
 const AdminFeatureFlags = React.lazy(() => import("./pages/admin/AdminFeatureFlags"));
+const AdminCatalog = React.lazy(() => import("./pages/admin/AdminCatalog"));
 const AdminInternalJobs = React.lazy(() => import("./pages/admin/AdminInternalJobs"));
 const AdminCompiles = React.lazy(() => import("./pages/admin/AdminCompiles"));
 const AdminExplorer = React.lazy(() => import("./pages/admin/AdminExplorer"));
@@ -658,6 +659,8 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
                 four pages. AdminHome asks all four sources at once. */}
             <Route path='admin' element={<AdminHome />} />
             <Route path='admin/feature-flags' element={<AdminFeatureFlags />} />
+            {/* ROUTES.ADMIN.CATALOG — built-in apps and their installs. */}
+            <Route path='admin/catalog' element={<AdminCatalog />} />
             <Route path='admin/internal-jobs' element={<AdminInternalJobs />} />
             <Route path='admin/compiles' element={<AdminCompiles />} />
             {/* ROUTES.ADMIN.INTERNAL_JOBS */}

@@ -85,6 +85,10 @@ pub struct CustomAppSummary {
     /// healthy.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verdict: Option<ListVerdict>,
+    /// An install of one of Oxy's catalog apps: a built-in app, which the rail
+    /// lists under Home and the home shows in its own row
+    /// (`internal-docs/catalog-apps.md` §2.6).
+    pub built_in: bool,
 }
 
 /// The predicate is `oxy_custom_apps::manifest::safe_relative_art_path`; it moved
@@ -186,6 +190,7 @@ impl CustomAppSummary {
         // the `?v=` build pin would have been forgotten.
         let (icon_url, art_url) = icon_art_urls(manifest, org_slug, &m.slug, production_build);
         let visibility = if m.is_restricted() { "members" } else { "org" };
+        let built_in = oxy_custom_apps::source::is_catalog_install(&m);
         Self {
             id: m.id,
             slug: m.slug,
@@ -201,6 +206,7 @@ impl CustomAppSummary {
             status: fields.status,
             visibility: visibility.to_string(),
             verdict: None,
+            built_in,
         }
     }
 }
@@ -439,6 +445,33 @@ pub(crate) async fn launcher_apps(
 #[cfg(test)]
 mod summary_mapping_tests {
     use super::*;
+
+    fn app(source_type: &str, source_config: serde_json::Value) -> AppsModel {
+        serde_json::from_value(serde_json::json!({
+            "id": Uuid::nil(), "slug": "people", "name": "People",
+            "org_id": Uuid::nil(), "project_id": Uuid::nil(), "branch": "main",
+            "source_repo": "oxy-hq/customer-apps", "status": "created",
+            "source_type": source_type, "source_config": source_config,
+            "last_synced_at": null, "manifest_override": null, "bootstrap_pr_url": null,
+            "published_at": null, "repo_path": null, "last_promoted_by": null,
+            "last_promoted_at": null, "visibility": "org",
+            "require_second_person_to_promote": false, "promotion_checks": null,
+            "created_at": "2026-12-01T00:00:00+00:00", "updated_at": "2026-12-01T00:00:00+00:00"
+        }))
+        .expect("an apps row")
+    }
+
+    #[test]
+    fn an_install_of_a_catalog_app_is_built_in_and_an_s3_app_is_not() {
+        let summary =
+            |m| CustomAppSummary::from_model_with_manifest(m, "acme", String::new(), None, None);
+        let install = app(
+            "catalog",
+            serde_json::json!({ "catalog_app_id": Uuid::from_u128(7) }),
+        );
+        assert!(summary(install).built_in);
+        assert!(!summary(app("s3", serde_json::json!({}))).built_in);
+    }
 
     fn manifest_with_images() -> OxyAppManifest {
         serde_json::from_value(serde_json::json!({
