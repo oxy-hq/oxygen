@@ -19,12 +19,12 @@ use axum::Json;
 use axum::extract::Path;
 use entity::org_members::OrgRole;
 use entity::{app_admins, audit_events, org_members, organizations, users};
-use oxy::database::client::establish_connection;
 use oxy_api_identity::admin::users_admin::{
     AddToOrgBody, UpdateRoleBody, add_to_org, remove_from_org, update_role,
 };
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder,

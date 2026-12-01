@@ -18,8 +18,7 @@ edition.workspace = true
 # from the seam's apply_middleware, not re-applied here.
 oxy-app-core = { workspace = true }     # AppState (the router state type), org middlewares
 oxy-compile-runtime = { workspace = true } # reconcile::push: the webhook's compile hand-off
-oxy-server-authz = { workspace = true } # enforce_for, Action, Resource, OrgContextExtractor
-oxy = { workspace = true }              # database client, github core (git client / app auth)
+oxy-server-authz = { workspace = true } # enforce_for, OrgContextExtractor
 oxy-auth = { workspace = true }         # AuthenticatedUserExtractor
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl (the webhook's public declaration)
 entity = { workspace = true }
@@ -38,6 +37,10 @@ sha2 = { workspace = true }
 hex = { workspace = true }
 constant_time_eq = { workspace = true }
 urlencoding = { workspace = true }
+contracts-authz = { workspace = true } # OrgContext
+oxy-authz = { workspace = true } # Action, Resource
+oxy-git = { workspace = true } # the GitHub client, app auth and token lookup
+oxy-platform = { workspace = true } # establish_connection
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
@@ -45,6 +48,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 agentic-connector = { workspace = true, features = ["duckdb"] }
+oxy = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

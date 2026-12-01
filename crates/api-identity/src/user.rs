@@ -80,7 +80,7 @@ pub async fn user_info_from(user: AuthenticatedUser) -> UserInfo {
     // Reported, not decided — so this takes the flag door, not a ring. With no
     // connection we still know the owner half (an env read), and reporting `is_owner:
     // false` at a Global Owner would hide their own UI over a DB blip.
-    let standing = match oxy::database::client::establish_connection().await {
+    let standing = match oxy_platform::db::establish_connection().await {
         Ok(db) => {
             crate::authz::globals::platform_standing(&db, &crate::authz::Caller::from_user(&user))
                 .await
@@ -117,7 +117,7 @@ async fn platform_capabilities_for(caller: &crate::authz::Caller, is_owner: bool
             .map(|c| c.as_str().to_string())
             .collect();
     }
-    let Ok(db) = oxy::database::client::establish_connection().await else {
+    let Ok(db) = oxy_platform::db::establish_connection().await else {
         return Vec::new();
     };
     match crate::authz::globals::platform_grant_checked(&db, caller).await {
@@ -133,7 +133,7 @@ async fn platform_capabilities_for(caller: &crate::authz::Caller, is_owner: bool
 /// DB recovers, rather than the whole `/user` call erroring.
 async fn partner_memberships_for(user: &AuthenticatedUser) -> Vec<PartnerMembershipInfo> {
     use crate::authz::partner_authz::scopes_for_user;
-    let Ok(db) = oxy::database::client::establish_connection().await else {
+    let Ok(db) = oxy_platform::db::establish_connection().await else {
         return Vec::new();
     };
     scopes_for_user(&db, &crate::authz::Caller::from_user(&user))
@@ -188,7 +188,7 @@ async fn end_domain_session(request_headers: &HeaderMap, ctx: &CustomDomainCtx) 
     let Some(jwt) = oxy_auth::built_in::extract_session_cookie(request_headers) else {
         return;
     };
-    let Ok(db) = oxy::database::client::establish_connection().await else {
+    let Ok(db) = oxy_platform::db::establish_connection().await else {
         return;
     };
     oxy_custom_apps::custom_domains::session::end_session(&db, &jwt, &ctx.domain).await;
@@ -254,7 +254,7 @@ pub async fn get_current_user_public(
             // so the standing reported is what that credential holds — the same
             // thing every other route will enforce for it.
             match UserService::find_user_by_identity(
-                oxy::database::client::establish_connection,
+                oxy_platform::db::establish_connection,
                 &identity,
             )
             .await

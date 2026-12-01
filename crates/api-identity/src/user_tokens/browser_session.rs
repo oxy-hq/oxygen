@@ -34,13 +34,13 @@ use chrono::{DateTime, Utc};
 use entity::prelude::{ApiTokens, Users};
 use entity::users::UserStatus;
 use entity::{api_tokens, users};
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit::{RequestActor, TxnAuditSink};
 use oxy_auth::token::browser_session::{self, SESSION_TTL_SECS, Session};
 use oxy_auth::token::{
     CredentialContext, StoredKind, authenticate_browser_session, presents_api_token,
 };
 use oxy_auth::types::AuthenticatedUser;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};

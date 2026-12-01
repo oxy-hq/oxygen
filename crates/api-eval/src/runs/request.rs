@@ -2,7 +2,7 @@
 //! request body, its rules (the ones `oxy test` applied to its flags), and the
 //! payload the queued task carries. No I/O here.
 
-use oxy::config::test_config::TestFileConfig;
+use oxy_config::test_config::TestFileConfig;
 use serde::{Deserialize, Serialize};
 
 pub(crate) const TEST_FILE_SUFFIX: &str = ".test.yml";

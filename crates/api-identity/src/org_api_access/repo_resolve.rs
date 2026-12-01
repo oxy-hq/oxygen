@@ -116,7 +116,7 @@ async fn installation_tokens<C: ConnectionTrait>(db: &C, org_id: Uuid) -> Vec<St
     };
     let mut tokens = Vec::new();
     for namespace in namespaces {
-        match oxy::github::github_token_for_namespace(&namespace).await {
+        match oxy_git::github::workspace_token::github_token_for_namespace(&namespace).await {
             Ok(token) => tokens.push(token),
             Err(e) => tracing::info!(
                 error = %e,

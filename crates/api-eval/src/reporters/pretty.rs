@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 
 use crate::builders::types::{Correctness, EvalResult, MetricKind};
 use oxy::exec_types::ReferenceKind;
-use oxy::theme::StyledText;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 
 use super::Reporter;
 

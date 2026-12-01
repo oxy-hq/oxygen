@@ -8,12 +8,10 @@ use agentic_connector::DatabaseConnector;
 use agentic_ports::platform::ProjectContext;
 use futures::stream::StreamExt;
 
-use oxy::{
-    config::{
-        constants::{EVAL_METRICS_POSTFIX, EVAL_SOURCE},
-        model::ExecutionSolver,
-    },
-    exec_types::{ProgressType, TargetOutput},
+use oxy::exec_types::{ProgressType, TargetOutput};
+use oxy_config::{
+    constants::{EVAL_METRICS_POSTFIX, EVAL_SOURCE},
+    model::ExecutionSolver,
 };
 use oxy_shared::errors::OxyError;
 

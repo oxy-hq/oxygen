@@ -9,9 +9,9 @@ use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use axum::response::Redirect;
 use entity::{document_versions, documents, folders};
-use oxy::database::client::establish_connection;
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
     QuerySelect,

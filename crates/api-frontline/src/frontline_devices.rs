@@ -41,8 +41,8 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use chrono::{Duration, Utc};
 use entity::{locations, org_kiosk_devices as devices, organizations};
-use oxy::database::client::establish_connection;
 use oxy_app_core::{audit, session::session_cookie_user_id};
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
@@ -60,7 +60,7 @@ use super::frontline_kiosk_cookie::{
 use oxy_app_core::session::{
     extract_base_url_from_headers, is_request_secure, validate_return_to_url,
 };
-use oxy_server_authz::Action;
+use oxy_authz::Action;
 use oxy_server_authz::role_guards::{OrgAdminAction, OrgAdminFor};
 
 /// An enrol link is good for a day. Long enough to walk the tablet to the

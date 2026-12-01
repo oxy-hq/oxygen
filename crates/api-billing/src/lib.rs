@@ -34,7 +34,7 @@
 pub mod usage_report;
 
 use oxy_app_core::seams::{AdminSection, GlobalTickSeam, TickPass};
-use oxy_server_authz::Action;
+use oxy_authz::Action;
 
 /// The staff console's sections this crate hands `oxy-server`, merged inside
 /// `/api/admin` before the refusal while acting, each behind the gate

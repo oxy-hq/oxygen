@@ -76,7 +76,7 @@ use axum::{
 pub use peer::PeerAddr;
 pub use personas::dev_login_persona_email;
 
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 
 use oxy_app_core::session::{AuthResponse, login_response};
 

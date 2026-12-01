@@ -17,14 +17,14 @@ use governor::{
 use handlebars::Handlebars;
 use jsonwebtoken::{Validation, decode};
 use once_cell::sync::Lazy;
-use oxy::config::auth::MagicLinkAuth;
+use oxy_config::auth::MagicLinkAuth;
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
 use serde::Deserialize;
 use std::num::NonZeroU32;
 use uuid::Uuid;
 
 use oxy::database::errors::is_unique_violation;
-use oxy::database::{client::establish_connection, filters::UserQueryFilterExt};
+use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
 use oxy_shared::errors::OxyError;
 
 use oxy_app_core::session::{OrgInfo, UserInfo, validate_return_to_url};
@@ -265,7 +265,7 @@ pub(super) async fn exchange_google_code_for_user_info(
     code: &str,
     base_url: &str,
 ) -> Result<OAuthUserInfo, OxyError> {
-    let auth_config = oxy::config::oxy::get_oxy_config()
+    let auth_config = oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|config| config.authentication);
 
@@ -359,7 +359,7 @@ pub(super) async fn exchange_okta_code_for_user_info(
     code: &str,
     base_url: &str,
 ) -> Result<OktaUserInfo, OxyError> {
-    let auth_config = oxy::config::oxy::get_oxy_config()
+    let auth_config = oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|config| config.authentication);
 
@@ -490,7 +490,7 @@ fn is_email_allowed(email: &str, config: &MagicLinkAuth) -> bool {
 #[cfg(test)]
 mod magic_link_eligibility_tests {
     use super::is_email_allowed;
-    use oxy::config::auth::{Authentication, MagicLinkAuth};
+    use oxy_config::auth::{Authentication, MagicLinkAuth};
 
     /// Builds the config the way the server does, from the environment. nextest
     /// runs each test in its own process, so these writes don't leak.
@@ -534,7 +534,7 @@ pub(super) async fn request_magic_link_inner(
     headers: HeaderMap,
     req: MagicLinkRequest,
 ) -> Result<Json<MessageResponse>, StatusCode> {
-    let auth_config = oxy::config::oxy::get_oxy_config()
+    let auth_config = oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|c| c.authentication)
         .and_then(|a| a.magic_link);

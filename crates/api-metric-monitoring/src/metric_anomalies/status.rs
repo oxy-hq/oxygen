@@ -20,8 +20,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::error::AnomalyError;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateStatusRequest {

@@ -17,7 +17,6 @@ edition.workspace = true
 # oxy-server (decompose TR), so not even a dev-dependency remains.
 oxy-app-core = { workspace = true }       # AppState (router state) + pagination
 oxy-custom-apps = { workspace = true }    # the custom-app S3 silo (bucket, presigner)
-oxy = { workspace = true }                # database client
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }   # Caller + the OrgAdmin guard
 oxy-workspace-runtime = { workspace = true } # build_project_context (the ask agent)
@@ -34,6 +33,8 @@ serde_json = { workspace = true }
 serde_with = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+oxy-authz = { workspace = true } # RoleCeiling
+oxy-platform = { workspace = true } # establish_connection
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

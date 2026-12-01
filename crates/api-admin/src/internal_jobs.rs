@@ -9,7 +9,7 @@
 //! cannot see grant **scope**, so every handler here narrows by it — see
 //! `internal_jobs_reach` for the rule.
 //!
-//! Database access is on-demand via `oxy::database::client::establish_connection()`
+//! Database access is on-demand via `oxy_platform::db::establish_connection()`
 //! — same pattern `billing_service()` uses. We deliberately do not put a
 //! pool on `AppState` for this admin-only surface.
 //!

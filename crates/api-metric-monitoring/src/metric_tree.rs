@@ -24,9 +24,9 @@ use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainConfig, ExplainResult}
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::metric_tree_runner;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::{
     MetricTreeError, baseline_scope_core, build_engine, instance_scope_filters, load_layer_at,
     resolve_scan, workspace_databases,
@@ -36,7 +36,7 @@ use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 use oxy_workspace_runtime::request::workspace_context::SemanticEngineCacheCtx;
 
 /// Build the metric tree from an already-resolved scan.
-fn load_tree_at(scan: &oxy::config::ScanDir) -> Result<MetricTree, MetricTreeError> {
+fn load_tree_at(scan: &oxy_config::scan_dir::ScanDir) -> Result<MetricTree, MetricTreeError> {
     let layer = load_layer_at(scan)?;
     Ok(oxy_semantic::build_metric_tree(&layer))
 }

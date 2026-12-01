@@ -34,12 +34,13 @@ use tokio::sync::{mpsc, watch};
 
 use agentic_ports::automation_request::StartAutomationRequest;
 use agentic_ports::drivers::StartAutomation;
-use agentic_ports::platform::{PlatformContext, WorkspaceHost};
+use agentic_ports::platform::PlatformContext;
 use agentic_ports::queued_run::{AutomationAdmission, close_if_never_claimed, held_by_the_queue};
 use agentic_ports::run_metadata::stamp_started_by;
-use agentic_ports::source_types::WORKFLOW_SOURCE_TYPE;
 use agentic_runtime::automation_run::AutomationRunError;
+use agentic_runtime::automation_run::SOURCE_TYPE as WORKFLOW_SOURCE_TYPE;
 use agentic_runtime::crud::TaskScope;
+use agentic_runtime::workspace_host::WorkspaceHost;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use uuid::Uuid;
 

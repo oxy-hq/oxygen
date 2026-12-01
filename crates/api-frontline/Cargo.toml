@@ -21,7 +21,6 @@ edition.workspace = true
 oxy-app-core = { workspace = true }  # AppState (router state) + the audit writer
 oxy-tenancy = { workspace = true }
 oxy-custom-apps = { workspace = true }  # invalidate_access_cache
-oxy = { workspace = true }           # database client
 oxy-auth = { workspace = true }      # AuthenticatedUserExtractor + the PIN primitives
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port AuthPlatform is built on
 oxy-server-authz = { workspace = true } # Caller: the actor with the credential they used
@@ -41,6 +40,8 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 urlencoding = { workspace = true }
 uuid = { workspace = true }
+contracts-authz = { workspace = true } # OrgContext
+oxy-authz = { workspace = true } # Action
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
@@ -48,6 +49,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 agentic-connector = { workspace = true, features = ["duckdb"] }
+oxy = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

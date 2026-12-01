@@ -175,7 +175,7 @@ fn upload_routes() -> Router<AppState> {
 /// radius. If that stops holding, the per-org row is the direction to take.
 pub fn admin_sections() -> Vec<oxy_app_core::seams::AdminSection> {
     vec![oxy_app_core::seams::AdminSection {
-        capability: oxy_server_authz::Action::PlatformOperate,
+        capability: oxy_authz::Action::PlatformOperate,
         routes: admin_routes(),
         decls: Vec::new(),
     }]

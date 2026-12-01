@@ -114,10 +114,10 @@ pub async fn resolve_standing(
             Some(ceiling) => ceiling,
             None => return Ok(ReadStanding::None),
         },
-        Reader::User(_) => oxy_server_authz::RoleCeiling::Owner,
+        Reader::User(_) => oxy_authz::RoleCeiling::Owner,
     };
     let officer_under_ceiling = |role: org_members::OrgRole| {
-        ceiling >= oxy_server_authz::RoleCeiling::Admin
+        ceiling >= oxy_authz::RoleCeiling::Admin
             && matches!(
                 role,
                 org_members::OrgRole::Owner | org_members::OrgRole::Admin

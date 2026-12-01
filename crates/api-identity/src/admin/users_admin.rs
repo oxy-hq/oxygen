@@ -28,9 +28,9 @@ use entity::{
     app_admin_scope_orgs, app_admins, org_invitations, org_members, organizations, users,
     workspace_members,
 };
-use oxy::database::client::establish_connection;
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult,
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement, TransactionTrait,

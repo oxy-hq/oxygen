@@ -3,8 +3,8 @@
 //! the one way to reach an app that leaves no trail. What a change records is
 //! the domain's, [`oxy_tenancy::org_teams::audit::event`]; this writes it.
 
+use contracts_authz::org_context::OrgContext;
 use oxy_app_core::audit::{self, AuditEntry, RequestActor};
-use oxy_server_authz::org_context::OrgContext;
 use oxy_tenancy::org_teams::audit::{APP_ACCESS_CHANGED, AuditActor, Target};
 use sea_orm::DatabaseConnection;
 

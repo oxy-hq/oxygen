@@ -134,12 +134,10 @@ fn unprocessable(message: String) -> Response {
 }
 
 async fn connect() -> Result<DatabaseConnection, Response> {
-    oxy::database::client::establish_connection()
-        .await
-        .map_err(|e| {
-            tracing::error!(?e, "feature_flags: db connect failed");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        })
+    oxy_platform::db::establish_connection().await.map_err(|e| {
+        tracing::error!(?e, "feature_flags: db connect failed");
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
+    })
 }
 
 fn dto(def: &'static FlagDef, row: Option<&entity::feature_flag::Model>) -> FeatureFlagDto {

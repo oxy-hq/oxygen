@@ -5,11 +5,12 @@
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy::config::test_config::TestFileConfig;
-use oxy::config::{ArtifactError, ConfigManager, DiskSlot, EvalTest, EvalTests};
+use oxy::config::{ConfigManager, DiskSlot};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_config::artifacts::{ArtifactError, EvalTest, EvalTests};
+use oxy_config::test_config::TestFileConfig;
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
 use serde::Serialize;
 use uuid::Uuid;
@@ -230,7 +231,7 @@ fn gated_accuracies(results: &serde_json::Value) -> Vec<f64> {
 }
 
 async fn connect() -> Result<DatabaseConnection, ApiError> {
-    oxy::database::client::establish_connection()
+    oxy_platform::db::establish_connection()
         .await
         .map_err(internal)
 }

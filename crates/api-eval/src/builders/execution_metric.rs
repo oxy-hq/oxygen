@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 
-use oxy::theme::StyledText;
+use oxy_shared::theme::StyledText;
 
 use super::types::{Record, Verbose};
 

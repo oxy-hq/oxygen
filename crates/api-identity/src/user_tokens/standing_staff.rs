@@ -32,10 +32,10 @@
 use axum::Json;
 use axum::extract::Path;
 use entity::prelude::ApiTokens;
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::extractor::SessionOnly;
 use oxy_auth::token::standing;
+use oxy_platform::db::establish_connection;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

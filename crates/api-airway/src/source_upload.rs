@@ -65,6 +65,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
+use oxy_config::artifacts::ArtifactError;
 use oxy_server_authz::role_guards::WorkspaceEditor;
 
 /// Body ceiling for an upload.
@@ -330,10 +331,7 @@ fn validate_pipeline_ref(pipeline_ref: &str) -> Result<(), String> {
 /// parse error, and it briefly answered 500 with the error dropped. Sibling
 /// callers draw the same line — `list_monitors` answers 400, `get_automation_file`
 /// 422.
-fn pipeline_read_error(
-    pipeline_ref: &str,
-    err: oxy::config::ArtifactError,
-) -> (StatusCode, String) {
+fn pipeline_read_error(pipeline_ref: &str, err: ArtifactError) -> (StatusCode, String) {
     // `retryable()` tests the WRAPPER, and `ArtifactError::Config` is
     // `#[from] OxyError` — so it carries more than a parse failure.
     // `definition_from_disk` reaches `fs_link` → `validate_path_within_project`,
@@ -344,7 +342,7 @@ fn pipeline_read_error(
     // ran. Match the INNER error instead: only a configuration error is theirs.
     let their_yaml = matches!(
         &err,
-        oxy::config::ArtifactError::Config(oxy_shared::errors::OxyError::ConfigurationError(_))
+        ArtifactError::Config(oxy_shared::errors::OxyError::ConfigurationError(_))
     );
     if !their_yaml {
         // A root this node does not hold, an unreadable file, a boundary that
@@ -1480,7 +1478,6 @@ mod tests {
 #[cfg(test)]
 mod pipeline_read_error_tests {
     use super::*;
-    use oxy::config::ArtifactError;
     use oxy_shared::errors::OxyError;
 
     /// A customer's malformed `.airway.yml` is not a server fault, and the

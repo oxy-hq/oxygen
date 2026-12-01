@@ -1,13 +1,11 @@
-use oxy::{
-    config::{
-        constants::EVAL_SOURCE,
-        model::{
-            CorrectnessSolver, EvalConfig, EvalKind, ExecutionSolver, SolverKind, TestCaseEval,
-            default_correctness_prompt,
-        },
-        test_config::Grader,
+use oxy::exec_types::EventKind;
+use oxy_config::{
+    constants::EVAL_SOURCE,
+    model::{
+        CorrectnessSolver, EvalConfig, EvalKind, ExecutionSolver, SolverKind, TestCaseEval,
+        default_correctness_prompt,
     },
-    exec_types::EventKind,
+    test_config::Grader,
 };
 use oxy_shared::errors::OxyError;
 
@@ -192,7 +190,7 @@ async fn run_one_eval(
 
 /// The test file's cases (after `--case` / `--tag`), whose `expect:` checks a
 /// regrade applies to the recorded runs.
-fn test_cases(kind: &EvalKind) -> &[oxy::config::test_config::TestCase] {
+fn test_cases(kind: &EvalKind) -> &[oxy_config::test_config::TestCase] {
     match kind {
         EvalKind::TestCase(TestCaseEval { cases, .. }) => cases,
         _ => &[],

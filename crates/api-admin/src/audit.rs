@@ -13,8 +13,8 @@ use axum::Router;
 use axum::extract::{OriginalUri, Query};
 use axum::http::StatusCode;
 use axum::routing::get;
-use oxy::database::client::establish_connection;
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
+use oxy_platform::db::establish_connection;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

@@ -1,11 +1,9 @@
 use futures::stream::StreamExt;
 
-use oxy::{
-    config::{
-        constants::{EVAL_METRICS_POSTFIX, EVAL_SOURCE},
-        model::SolverKind,
-    },
-    exec_types::{Output, ProgressType, TargetOutput},
+use oxy::exec_types::{Output, ProgressType, TargetOutput};
+use oxy_config::{
+    constants::{EVAL_METRICS_POSTFIX, EVAL_SOURCE},
+    model::SolverKind,
 };
 use oxy_shared::errors::OxyError;
 

@@ -1,5 +1,5 @@
-use oxy::config::test_config::{ExpectQuerySource, TestExpect};
 use oxy::exec_types::{RunObserved, TargetOutput};
+use oxy_config::test_config::{ExpectQuerySource, TestExpect};
 
 use super::*;
 

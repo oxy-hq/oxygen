@@ -15,7 +15,8 @@
 
 use axum::Json;
 use axum::http::StatusCode;
-use oxy::config::{ArtifactError, ConfigManager, DiskSlot};
+use oxy::config::{ConfigManager, DiskSlot};
+use oxy_config::artifacts::ArtifactError;
 use serde::Serialize;
 
 use super::{ApiError, internal};

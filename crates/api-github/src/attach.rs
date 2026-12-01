@@ -22,16 +22,16 @@ use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, Quer
 use serde::Serialize;
 use uuid::Uuid;
 
+use contracts_authz::org_context::OrgContext;
 use entity::{git_namespaces, github_accounts};
-use oxy::database::client::establish_connection;
-use oxy::github::app_auth::GitHubInstallation;
-use oxy::github::client::GitHubClient;
-use oxy::shared::errors::OxyError;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_git::github::app_auth::GitHubInstallation;
+use oxy_git::github::client::GitHubClient;
+use oxy_platform::db::establish_connection;
 use oxy_server_authz::Caller;
-use oxy_server_authz::org_context::OrgContext;
 use oxy_server_authz::org_context::resolve_org_context;
 use oxy_server_authz::role_guards::OrgAdmin;
+use oxy_shared::errors::OxyError;
 
 /// The `code` of the refusal a caller with no usable GitHub account gets.
 pub const GITHUB_ACCOUNT_NOT_CONNECTED: &str = "github_account_not_connected";

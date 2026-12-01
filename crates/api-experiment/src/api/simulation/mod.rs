@@ -33,7 +33,7 @@ pub use worlds::{SimulationSummary, list_simulations, list_worlds};
 pub(crate) type ApiError = (StatusCode, String);
 
 pub(crate) async fn connect() -> Result<DatabaseConnection, ApiError> {
-    oxy::database::client::establish_connection()
+    oxy_platform::db::establish_connection()
         .await
         .map_err(internal("connect"))
 }

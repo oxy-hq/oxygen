@@ -43,6 +43,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+oxy-authz = { workspace = true } # Action
+oxy-config = { workspace = true } # the pipeline artifacts: ArtifactError, the QuickBooks source
+oxy-platform = { workspace = true } # establish_connection
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
@@ -79,6 +82,7 @@ serde_yaml = { workspace = true }
 oxy-authz = { workspace = true }   # the platform-scope cases build a bounded grant
 tower = { workspace = true, features = ["util"] }   # `oneshot` in the admin mount test
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
+contracts-authz = { workspace = true }
 
 [lints]
 workspace = true

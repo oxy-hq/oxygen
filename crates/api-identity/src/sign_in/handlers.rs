@@ -11,8 +11,8 @@ use oxy_auth::session_key::{self, Purpose};
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use uuid::Uuid;
 
-use oxy::database::{client::establish_connection, filters::UserQueryFilterExt};
 use oxy_app_core::AppState;
+use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
 
 use oxy_app_core::session::{
     AuthResponse, Claims, extract_base_url_from_headers, hydrate_token_session, login_response,
@@ -118,7 +118,7 @@ pub async fn get_config(
     State(app_state): State<AppState>,
     peer: super::PeerAddr,
 ) -> Result<Json<AuthConfigResponse>, StatusCode> {
-    let auth_config = oxy::config::oxy::get_oxy_config()
+    let auth_config = oxy_config::oxy::get_oxy_config()
         .ok()
         .and_then(|config| config.authentication);
 

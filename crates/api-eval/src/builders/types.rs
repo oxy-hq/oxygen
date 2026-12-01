@@ -1,6 +1,7 @@
 use serde::Serialize;
 
-use oxy::{exec_types::ReferenceKind, theme::StyledText};
+use oxy::exec_types::ReferenceKind;
+use oxy_shared::theme::StyledText;
 
 pub use super::execution_metric::{
     Execution, VERDICT_CORRECT, VERDICT_INCORRECT, VERDICT_JUDGE_ERROR,
@@ -16,7 +17,7 @@ pub struct EvalInput {
     /// The test file, already read by the caller: the server reads it from the
     /// compile boundary (`ConfigManager::eval_test`). `None` reads `target_ref`
     /// from the working copy, as `oxy test` does.
-    pub test: Option<oxy::config::test_config::TestFileConfig>,
+    pub test: Option<oxy_config::test_config::TestFileConfig>,
 }
 
 /// Where a regrade's recorded outputs come from.

@@ -72,6 +72,7 @@ oxy-test-utils = { workspace = true }    # the harness takes its Postgres from h
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tokio-util = { workspace = true }
 tower = { workspace = true, features = ["util"] }
+oxy-config = { workspace = true }
 
 [lints]
 workspace = true

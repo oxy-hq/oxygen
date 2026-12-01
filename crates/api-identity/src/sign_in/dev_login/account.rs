@@ -5,7 +5,7 @@ use entity::{org_members, prelude::OrgMembers, prelude::Users, users, users::Use
 use sea_orm::{ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use uuid::Uuid;
 
-use oxy::database::filters::UserQueryFilterExt;
+use oxy_platform::filters::UserQueryFilterExt;
 
 use super::super::ops::insert_user_or_fetch_existing;
 use super::personas::{self, DevLoginRefusal, Persona, Provisioning};

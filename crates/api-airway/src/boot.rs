@@ -126,7 +126,7 @@ pub async fn install_deployment_tier(db: Option<&DatabaseConnection>) -> Deploym
 /// boot (and so cannot reach here with one missing) or does not need the tier
 /// badly enough to refuse to start over it.
 pub async fn install_deployment_tier_from_env() -> DeploymentTierBoot {
-    let db = oxy::database::client::establish_connection().await.ok();
+    let db = oxy_platform::db::establish_connection().await.ok();
     install_deployment_tier(db.as_ref()).await
 }
 

@@ -41,12 +41,12 @@ pub mod oltp;
 pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
-            capability: oxy_server_authz::Action::PlatformOltp,
+            capability: oxy_authz::Action::PlatformOltp,
             routes: admin_oltp_routes(),
             decls: vec![],
         },
         AdminSection {
-            capability: oxy_server_authz::Action::PlatformAirhouse,
+            capability: oxy_authz::Action::PlatformAirhouse,
             routes: admin_airhouse_routes(),
             decls: vec![],
         },

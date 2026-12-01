@@ -6,8 +6,8 @@
 //! expects one (`asks_user: true`); otherwise it fails as a run error, with the
 //! same record as before expectations existed (see [`unexpected_question`]).
 
-use oxy::config::test_config::TestExpect;
 use oxy::exec_types::{RunObserved, TargetOutput};
+use oxy_config::test_config::TestExpect;
 
 use super::types::{Record, VERDICT_CORRECT, VERDICT_INCORRECT};
 

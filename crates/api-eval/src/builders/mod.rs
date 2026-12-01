@@ -8,13 +8,13 @@ use tracing::Instrument;
 use oxy::config::WorkingCopy;
 use oxy::{
     adapters::workspace::manager::WorkspaceManager,
-    config::constants::EVAL_SOURCE_ROOT,
     exec_runtime::{
         renderer::Renderer,
         writer::{BufWriter, EventHandler},
     },
     exec_types::{Event, EventKind, ProgressType, Source},
 };
+use oxy_config::constants::EVAL_SOURCE_ROOT;
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
 use oxy_shared::errors::OxyError;
 use types::{EvalInput, EvalResult};

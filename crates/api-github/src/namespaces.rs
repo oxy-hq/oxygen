@@ -8,11 +8,11 @@ use serde::{Deserialize, Serialize};
 use tracing::error;
 use uuid::Uuid;
 
-use oxy::database::client::establish_connection;
-use oxy::github::client::GitHubClient;
-use oxy::github::github_token_for_namespace;
-use oxy::github::types::{GitHubBranch, GitHubRepository};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_git::github::client::GitHubClient;
+use oxy_git::github::types::{GitHubBranch, GitHubRepository};
+use oxy_git::github::workspace_token::github_token_for_namespace;
+use oxy_platform::db::establish_connection;
 use oxy_server_authz::role_guards::OrgAdmin;
 
 use oxy_server_authz::org_context::OrgContextExtractor;
@@ -201,12 +201,8 @@ pub async fn delete_git_namespace(
         &db,
         &oxy_server_authz::Caller::from_user(&user),
         "namespace.delete",
-        oxy_server_authz::Action::NamespaceDelete,
-        oxy_server_authz::Resource::namespace_with_creator(
-            ns.id,
-            org_ctx.org.id,
-            Some(ns.created_by),
-        ),
+        oxy_authz::Action::NamespaceDelete,
+        oxy_authz::Resource::namespace_with_creator(ns.id, org_ctx.org.id, Some(ns.created_by)),
         legacy,
     )
     .await;

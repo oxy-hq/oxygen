@@ -13,7 +13,6 @@ edition.workspace = true
 # The engine builds its runs on `oxy_workspace_runtime::project_ctx::OxyProjectContext`.
 oxy-workspace-runtime = { workspace = true }
 oxy-compile-runtime = { workspace = true }  # the lazy compile a run enqueues
-oxy-server-authz = { workspace = true }     # EffectiveWorkspaceRole
 oxy-app-core = { workspace = true }        # AppState
 oxy = { workspace = true }
 # The workspace ports an eval run reads its workspace through (depth G5b).
@@ -47,6 +46,8 @@ tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }
+contracts-authz = { workspace = true } # EffectiveWorkspaceRole
+oxy-platform = { workspace = true } # establish_connection
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [lints]

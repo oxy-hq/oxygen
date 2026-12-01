@@ -22,9 +22,9 @@ use std::time::Duration;
 
 use super::error::AnomalyError;
 use crate::runtime_pool::metric_tree_runner;
+use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_server_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
 use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 

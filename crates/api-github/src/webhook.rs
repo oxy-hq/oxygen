@@ -24,7 +24,7 @@
 use axum::body::Bytes;
 use axum::http::{HeaderMap, StatusCode};
 use hmac::{Hmac, KeyInit, Mac};
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use sha2::Sha256;
 
 use oxy_compile_runtime::reconcile::push::{self as push, PushEvent};

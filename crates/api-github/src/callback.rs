@@ -6,10 +6,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use entity::github_accounts;
-use oxy::database::client::establish_connection;
-use oxy::github::client::{GitHubClient, exchange_oauth_code};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_git::github::client::{GitHubClient, exchange_oauth_code};
+use oxy_platform::db::establish_connection;
 
 use super::attach::{
     AttachError, attach_namespace, callers_installation, connect, require_org_admin,

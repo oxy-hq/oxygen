@@ -16,8 +16,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use entity::prelude::AppMembers;
 use entity::{app_members, apps, org_frontline_members, user_credentials, users};
-use oxy::database::client::establish_connection;
 use oxy_app_core::audit;
+use oxy_platform::db::establish_connection;
 
 use oxy_app_core::operating_graph::dto::WorkerAssignment;
 use oxy_app_core::operating_graph::readers as assignments;

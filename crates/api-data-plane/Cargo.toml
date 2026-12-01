@@ -34,6 +34,7 @@ tokio = { workspace = true }         # the OLTP probe's and apply's time budgets
 tracing = { workspace = true }
 uuid = { workspace = true }
 chrono = { workspace = true }      # a minted credential's expires_at
+oxy-authz = { workspace = true } # Action (the platform data-plane checks)
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

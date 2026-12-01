@@ -87,7 +87,11 @@ pub async fn handle_test_command(
 
     let workspace_path = resolve_local_workspace_path()?;
     let workspace_manager = WorkspaceBuilder::new(Uuid::nil())
-        .with_working_copy(&workspace_path, None, oxy::config::OnMissing::Fail)
+        .with_working_copy(
+            &workspace_path,
+            None,
+            oxy_config::workspace_origin::OnMissing::Fail,
+        )
         .await?
         .build()
         .await

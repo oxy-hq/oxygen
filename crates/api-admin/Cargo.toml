@@ -17,7 +17,6 @@ edition.workspace = true
 # (`assume::may_act_as`) are oxy-app-core's; the capability it names (`Action`)
 # is oxy-server-authz's.
 oxy-app-core = { workspace = true }     # AppState, admin_db (connect, db_err, error_body), audit, pagination, seams, pods::role_manifest, assume
-oxy = { workspace = true }              # database client (the audit log's and the grant table's connect)
 oxy-custom-apps = { workspace = true }  # storage::s3, the client the audit anchor is read with
 entity = { workspace = true }           # the audit_events row, the app_admins and app_admin_scope_orgs rows
 tracing = { workspace = true }
@@ -34,6 +33,7 @@ sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
+oxy-platform = { workspace = true } # establish_connection (the audit log's and the grant table's connect)
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
@@ -41,6 +41,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 agentic-connector = { workspace = true, features = ["duckdb"] }
+oxy = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

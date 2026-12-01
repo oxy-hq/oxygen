@@ -55,7 +55,7 @@ pub struct PipelineFile {
     /// button needs (names only, never a secret value), read from the same
     /// definition as `source_kind`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub quickbooks: Option<oxy::config::QuickBooksSource>,
+    pub quickbooks: Option<oxy_config::artifacts::QuickBooksSource>,
 }
 
 /// Test-only: the listing itself always goes through `to_file_with_kind`,
@@ -68,7 +68,7 @@ fn to_file(relative_path: String) -> PipelineFile {
 fn to_file_with_kind(
     relative_path: String,
     source_kind: Option<String>,
-    quickbooks: Option<oxy::config::QuickBooksSource>,
+    quickbooks: Option<oxy_config::artifacts::QuickBooksSource>,
 ) -> PipelineFile {
     let path_b64 = URL_SAFE_NO_PAD.encode(relative_path.as_bytes());
     PipelineFile {
@@ -80,12 +80,12 @@ fn to_file_with_kind(
 }
 
 /// `source.kind` out of a pipeline definition — now shared with both listing
-/// origins in core (`oxy::config::pipeline_source_kind`), so the compiled row
+/// origins in core (`oxy_config::artifacts::pipeline_source_kind`), so the compiled row
 /// and the working-copy read cannot drift. The handler no longer extracts it
 /// (entries arrive with the kind filled in); the pin tests still exercise the
 /// extraction under its old name.
 #[cfg(test)]
-use oxy::config::pipeline_source_kind as source_kind_of;
+use oxy_config::artifacts::pipeline_source_kind as source_kind_of;
 
 /// `GET /{workspace_id}/airway-pipelines` — FleetOk. Boundary first, FS fallback.
 pub async fn list_pipelines(
@@ -128,7 +128,8 @@ mod tests {
                 "refresh_token_var": "QB_REFRESH"
             } },
         });
-        let qb = oxy::config::pipeline_quickbooks_source(&def).expect("a quickbooks source");
+        let qb =
+            oxy_config::artifacts::pipeline_quickbooks_source(&def).expect("a quickbooks source");
         assert_eq!(qb.client_id, "abc");
         assert_eq!(qb.client_secret_var, "QB_SECRET");
         assert_eq!(qb.refresh_token_var, "QB_REFRESH");
@@ -137,7 +138,7 @@ mod tests {
             serde_json::json!({ "source": { "kind": "quickbooks", "config": { "client_id": "abc" } } }),
         ] {
             assert_eq!(
-                oxy::config::pipeline_quickbooks_source(&other),
+                oxy_config::artifacts::pipeline_quickbooks_source(&other),
                 None,
                 "{other}"
             );

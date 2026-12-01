@@ -21,12 +21,13 @@ use entity::{
     simulation_runs, workspaces,
 };
 use migration::MigratorTrait;
-use oxy::config::model::Config;
-use oxy::config::{ConfigBuilder, ConfigManager, Origin, WorkingCopy};
+use oxy::config::{ConfigBuilder, ConfigManager, WorkingCopy};
 use oxy_api_experiment::api::simulation::{
     RunRequest, list_workspace_runs, list_worlds, parse_policies, read_run, start_run,
 };
 use oxy_api_experiment::simulation::{SIMULATION_RUN_KIND, SimulationRunPayload};
+use oxy_config::model::Config;
+use oxy_config::workspace_origin::Origin;
 use oxy_simulation::PolicyKind;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,

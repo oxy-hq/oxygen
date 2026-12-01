@@ -69,7 +69,7 @@ fn input(target_ref: String) -> ScheduleInput {
 /// workspace. Neither reaches it here: an environment's row is refused first.
 async fn platform() -> (Arc<dyn PlatformContext>, tempfile::TempDir) {
     use oxy::adapters::workspace::builder::WorkspaceBuilder;
-    use oxy::config::OnMissing;
+    use oxy_config::workspace_origin::OnMissing;
     let root = tempfile::tempdir().expect("platform dir");
     std::fs::write(
         root.path().join("config.yml"),

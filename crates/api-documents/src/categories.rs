@@ -13,8 +13,8 @@ use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{document_categories, documents};
-use oxy::database::client::establish_connection;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
     QuerySelect, Set, SqlErr,
