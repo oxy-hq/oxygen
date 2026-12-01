@@ -12,7 +12,7 @@
 #   ----------------  -------  --------------------------------------------------
 #   @luong-komorebi   Luong    Platform · custom apps · admin · authz · fleet · airhouse · web shell · CI
 #   @haitrr           Hai      Semantic model · world model · metrics & monitoring · experiments
-#   @hotay            Tay      Cameras/video · airway · connector · agentic runtime · schedules
+#   @hotay            Tay      Cameras/video · airway · connector · agentic runtime · analytics agent · schedules
 #   @nresh            Nick     Onboarding · browser tests · sources
 #   @NTtanh           Mars     Billing · multi-tenancy · secrets · IDE/git · client shell
 #
@@ -495,8 +495,11 @@ web-app/src/pages/ide/observability/               @NTtanh @luong-komorebi
 # Cross-domain areas (primary = domain owner, backup = the adjacent specialist)
 # ═══════════════════════════════════════════════════════════════════════════
 
-# Analytics agent (Hai = anomaly/metric tools; Tay = the runtime it rests on)
-crates/agentic/analytics/                          @haitrr @hotay
+# Analytics agent — moved from Hai to Tay 2026-11-30, on the condition the
+# 2026-11-23 refresh wrote down: Tay built the React analytics agent (#4255 →
+# #4631) and made it the default runtime (#4622), and every feature commit here
+# since 2026-10-05 is his. Hai backs up: the anomaly/metric tools are his.
+crates/agentic/analytics/                          @hotay @haitrr
 # Automation/workflow engine (Luong = engine; Nick = http_request task)
 crates/agentic/automation/                         @luong-komorebi @nresh
 web-app/src/pages/automation/                      @luong-komorebi @NTtanh
