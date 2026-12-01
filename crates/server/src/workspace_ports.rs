@@ -3,7 +3,8 @@
 //! feature-flags port (domain K7). `AppState`, `TaskDeps` and every
 //! `RuntimeHost` carry all three as required values; this module is their one
 //! production implementation. Beside them, the tenancy membership port
-//! `AppState` carries (domain K6).
+//! `AppState` carries (domain K6), and the platform database port its
+//! authorization guards read through (domain wave D).
 //!
 //! Test crates `#[path]`-include this file (as they include
 //! `test-utils/harness/no_compiles.rs`), so the hosts and states a test builds
@@ -55,6 +56,15 @@ pub fn tenancy_membership() -> Arc<dyn oxy_shared::domain::tenancy::TenancyMembe
     Arc::new(oxy_tenancy::membership::ConnectingOrgMembership::new(
         pooled_connection,
     ))
+}
+
+/// The platform database port (`entity::platform_db::PlatformDb`) the
+/// authorization guards open the platform database through, from router state
+/// (`AppState::platform_db`, domain wave D): `oxy-platform`'s
+/// `ProcessPlatformDb`, whose connect is the process pool.
+pub fn platform_db()
+-> Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>> {
+    Arc::new(oxy_platform::ProcessPlatformDb)
 }
 
 /// The process pool, as `ConnectingOrgMembership` asks for a connection.

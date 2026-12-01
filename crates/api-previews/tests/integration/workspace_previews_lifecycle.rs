@@ -185,8 +185,9 @@ fn api(user: AuthenticatedUser) -> Router {
     Router::new()
         .nest("/{workspace_id}/previews", previews)
         .layer(Extension(user))
-        // The compile host `oxy-server` wires into `AppState`.
-        .with_state(oxy_compile_runtime::reconcile::enqueue::compile_host())
+        // The compile host `oxy-server` wires into `AppState`, and the platform
+        // database port the role guards read the caller's facts through.
+        .with_state(crate::preview_api_state::ApiState::real())
 }
 
 async fn send(

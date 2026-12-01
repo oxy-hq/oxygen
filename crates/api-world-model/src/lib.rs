@@ -432,6 +432,7 @@ mod tests {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
             });
         for (tree, router) in [
             ("workspace", workspace_routes().with_state(state.clone())),
@@ -515,6 +516,7 @@ mod tests {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
             },
         ));
         for decl in public_route_roles() {

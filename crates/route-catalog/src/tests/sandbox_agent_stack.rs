@@ -261,7 +261,10 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
     let nest = console_nest(&router);
     guarded_span(&nest);
     assert_eq!(
-        nest.matches(".layer(middleware::from_fn(").count(),
+        nest.matches(".layer(middleware::from_fn(").count()
+            + nest
+                .matches(".layer(middleware::from_fn_with_state(")
+                .count(),
         0,
         "the /customer-apps nest layers something of its own: the stack is \
          `admin::apps::guarded`, and a layer added beside it covers one mount only"
@@ -270,7 +273,10 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
     let stack = source("api-custom-apps/src/admin/apps/mod.rs");
     let guarded = &stack[stack.find("pub fn guarded<S>").expect("guarded")..];
     let guarded = &guarded[..guarded.find("\n}\n").expect("end of guarded")];
-    let layers = guarded.matches(".layer(middleware::from_fn(").count();
+    // Every layer of any kind counts: a stateless `from_fn`, a
+    // `from_fn_with_state` (each of today's four, mounted with the platform
+    // database port it reads through) or any other `.layer(`.
+    let layers = guarded.matches(".layer(").count();
     assert_eq!(
         layers, 4,
         "`admin::apps::guarded` has {layers} layers: state in `stack_of` what the new one \
@@ -279,7 +285,7 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
     for layer in [
         "block_admin_while_acting",
         "app_scope_guard::enforce_app_scope",
-        "platform_cap_guard::require(\n            Action::PlatformApps,",
+        "platform_cap_guard::require(Action::PlatformApps)",
         "oxy_owner_or_app_admin_guard_middleware",
     ] {
         assert!(

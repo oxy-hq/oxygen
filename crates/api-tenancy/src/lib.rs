@@ -42,7 +42,7 @@ pub mod workspace_logo;
 pub mod workspace_provisioning;
 
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
 use oxy_app_core::AppState;
 use oxy_app_core::seams::AdminSection;
@@ -67,7 +67,7 @@ pub(crate) fn caller_of(actor: &oxy_app_core::audit::RequestActor) -> oxy_server
 /// in by #3460 take the FleetOk default; the consent switch, which left
 /// `oxy-app` later, keeps the declaration `route_fleet` gave it
 /// ([`route_roles`]).
-pub fn routes() -> Router<AppState> {
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new()
         // Read-only. Customers do not create orgs: Oxy staff (`POST
         // /admin/orgs`) and partners (`POST /partners/{id}/orgs`) onboard them.
@@ -80,7 +80,7 @@ pub fn routes() -> Router<AppState> {
         .merge(
             Router::new()
                 .nest("/orgs/{org_id}", org_routes())
-                .layer(from_fn(org_middleware)),
+                .layer(from_fn_with_state(platform.clone(), org_middleware)),
         )
 }
 
@@ -247,8 +247,8 @@ mod tests {
     /// handles the write. Moved from `oxy-app`'s router tests with the route.
     #[tokio::test]
     async fn self_serve_org_creation_is_not_mounted() {
-        let router = super::routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
+        let router = super::routes(&crate::workspace_ports::platform_db()).with_state(
+            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
                 authz: oxy_server_authz::enforcer(),
                 compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                 compile_dispatcher: crate::no_compiles::factory(),
@@ -258,8 +258,9 @@ mod tests {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
-            },
-        ));
+                platform_db: crate::workspace_ports::platform_db(),
+            }),
+        );
         let req = Request::builder()
             .method("POST")
             .uri("/orgs")
@@ -380,6 +381,7 @@ mod tests {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
             },
         ));
         for uri in ["/org-subdomain", "/logo"] {

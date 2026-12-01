@@ -10,6 +10,12 @@
 use crate::workspace_cache::{SemanticEngineCache, SemanticLayerCache};
 use oxy_shared::serve_mode::ServeMode;
 
+/// The platform database port (`entity::platform_db::PlatformDb`): what the
+/// authorization guards (`oxy-server-authz`) read the caller's facts through,
+/// from router state. The same type as `oxy_server_authz::PlatformDatabase`.
+pub type PlatformDatabase =
+    std::sync::Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>>;
+
 #[derive(Clone)]
 pub struct AppState {
     pub enterprise: bool,
@@ -108,6 +114,20 @@ pub struct AppState {
     /// ports; the host wires `oxy-tenancy`'s adapter over the process pool
     /// (`crates/server/src/workspace_ports.rs`).
     pub tenancy: std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
+    /// The platform database port (domain wave D, S4): what every authorization
+    /// guard, middleware and extractor opens the platform database through,
+    /// taken from router state (`FromRef`) or handed to `from_fn_with_state`.
+    /// Required like the other ports; the host wires `oxy_platform::ProcessPlatformDb`
+    /// (`crates/server/src/workspace_ports.rs`).
+    pub platform_db: PlatformDatabase,
+}
+
+/// The platform database port for the authorization extractors, which take it
+/// from router state (`oxy_server_authz::role_guards`, domain wave D).
+impl axum::extract::FromRef<AppState> for PlatformDatabase {
+    fn from_ref(state: &AppState) -> Self {
+        state.platform_db.clone()
+    }
 }
 
 /// The tenancy membership port for a handler that takes only it from router
@@ -181,6 +201,7 @@ pub struct BareAppStateParts {
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
     pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
     pub tenancy: std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
+    pub platform_db: PlatformDatabase,
 }
 
 /// An `AppState` carrying nothing but its caches. The router needs a state value
@@ -199,6 +220,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         local_duckdb,
         feature_flags,
         tenancy,
+        platform_db,
     } = parts;
     AppState {
         enterprise: false,
@@ -220,6 +242,7 @@ pub fn bare_app_state(parts: BareAppStateParts) -> AppState {
         local_duckdb,
         feature_flags,
         tenancy,
+        platform_db,
     }
 }
 
@@ -268,6 +291,7 @@ mod tests {
             local_duckdb: workspace_ports::local_duckdb(),
             feature_flags: workspace_ports::feature_flags(),
             tenancy: workspace_ports::tenancy_membership(),
+            platform_db: workspace_ports::platform_db(),
         };
         // Construction does no I/O, so an unroutable URL is fine.
         let store = ClickHouseObservabilityStorage::new(

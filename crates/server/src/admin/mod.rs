@@ -172,7 +172,10 @@ use oxy_server_authz::platform_cap_guard;
 /// provision`, `PlatformAirhouse`) went to `oxy-api-tenancy`, a section each,
 /// and on to `oxy-api-data-plane` in crate-depth B2. In PR 5: the user directory (`/users*`, `PlatformUsers`) is
 /// `oxy-api-identity`'s.
-pub(crate) fn router(extracted: Vec<AdminSection>) -> Router<AppState> {
+pub(crate) fn router(
+    extracted: Vec<AdminSection>,
+    platform: &oxy_server_authz::PlatformDatabase,
+) -> Router<AppState> {
     // route_layer applied per section (in `extracted_sections`) so only an
     // owner-only section gets the strict owner guard; everything else escalates to a
     // capability, and anything not named here runs only under the outer
@@ -186,7 +189,7 @@ pub(crate) fn router(extracted: Vec<AdminSection>) -> Router<AppState> {
     // capability it had here. So did the route-role table
     // (`/routing-manifest`, `PlatformOperate`), the last in-tree router, the
     // same day: the chain now starts with the extracted sections.
-    let staff_surface = extracted_sections(extracted);
+    let staff_surface = extracted_sections(extracted, platform);
     // `route_layer` panics on a router with no routes, which is what a
     // composition handing in no sections (a test's bare seams) builds now that
     // no in-tree router heads the chain; such a console mounts nothing to
@@ -228,7 +231,10 @@ pub(crate) fn router(extracted: Vec<AdminSection>) -> Router<AppState> {
         // Sections from extracted surface crates, each behind the capability it
         // names, are the chain's head above: inside the acting block below, so
         // they are refused while acting exactly as the in-tree sections were.
-        .route_layer(middleware::from_fn(assume::block_admin_while_acting));
+        .route_layer(middleware::from_fn_with_state(
+            platform.clone(),
+            assume::block_admin_while_acting,
+        ));
 
     // Assume-role itself lives at `/api/assume`, NOT here — see
     // `oxy_api_admin::assume::router` (on `SurfaceSeams::api` since the admin
@@ -249,15 +255,19 @@ pub(crate) fn router(extracted: Vec<AdminSection>) -> Router<AppState> {
 /// database and answers a non-owner 403, where the capability guard loads
 /// platform facts and answers 500 when it cannot. The section keeps the guard
 /// it had.
-fn extracted_sections(sections: Vec<AdminSection>) -> Router<AppState> {
+fn extracted_sections(
+    sections: Vec<AdminSection>,
+    platform: &oxy_server_authz::PlatformDatabase,
+) -> Router<AppState> {
     sections.into_iter().fold(Router::new(), |router, section| {
         let routes = match section.capability {
             Action::PlatformOwnerOnly => section.routes.route_layer(middleware::from_fn(
                 oxy_owner_guard::oxy_owner_guard_middleware,
             )),
-            capability => section
-                .routes
-                .route_layer(middleware::from_fn(platform_cap_guard::require(capability))),
+            capability => section.routes.route_layer(middleware::from_fn_with_state(
+                platform.clone(),
+                platform_cap_guard::require(capability),
+            )),
         };
         router.merge(routes)
     })
@@ -361,11 +371,14 @@ mod tests {
     /// capability guard instead, the non-owner below would read 500 here (no
     /// database to load platform facts from), not 403.
     fn test_router() -> Router {
-        let owner_only = extracted_sections(vec![AdminSection {
-            capability: Action::PlatformOwnerOnly,
-            routes: Router::new().route("/owner-only/probe", get(|| async { StatusCode::OK })),
-            decls: Vec::new(),
-        }])
+        let owner_only = extracted_sections(
+            vec![AdminSection {
+                capability: Action::PlatformOwnerOnly,
+                routes: Router::new().route("/owner-only/probe", get(|| async { StatusCode::OK })),
+                decls: Vec::new(),
+            }],
+            &crate::workspace_ports::platform_db(),
+        )
         .with_state(test_app_state());
         // `partners` and `app-admins` mount WITHOUT the strict layer — a Global Admin
         // must reach both. (Partners is the regression guard for the 403-on-partners
@@ -396,11 +409,14 @@ mod tests {
         let bare = probe().with_state(test_app_state());
         assert_eq!(request_as(bare, "/probe", None).await, StatusCode::OK);
 
-        let guarded = extracted_sections(vec![AdminSection {
-            capability: Action::PlatformOrgs,
-            routes: probe(),
-            decls: Vec::new(),
-        }])
+        let guarded = extracted_sections(
+            vec![AdminSection {
+                capability: Action::PlatformOrgs,
+                routes: probe(),
+                decls: Vec::new(),
+            }],
+            &crate::workspace_ports::platform_db(),
+        )
         .with_state(test_app_state());
         assert_eq!(
             request_as(guarded, "/probe", None).await,
@@ -494,6 +510,7 @@ mod tests {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
             compile_dispatcher: std::sync::Arc::new(
                 crate::compile_dispatcher::OxyCompileDispatcherFactory,
             ),

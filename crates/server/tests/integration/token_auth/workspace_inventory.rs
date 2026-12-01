@@ -29,7 +29,10 @@ fn inventory_api() -> Router {
         .layer(middleware::from_fn_with_state(
             oxy_server_authz::enforcer(),
             workspace_access_middleware,
-        ));
+        ))
+        // The platform database port `WorkspaceAdmin` reads the caller's
+        // facts through, as `AppState::platform_db` carries it.
+        .with_state(crate::workspace_ports::platform_db());
     oxy_server::router::api_auth_layers(Router::new().nest("/{workspace_id}", workspace))
 }
 

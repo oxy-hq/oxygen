@@ -35,7 +35,7 @@
 use std::collections::HashMap;
 
 use axum::body::Body;
-use axum::extract::{FromRequestParts, Path};
+use axum::extract::{FromRequestParts, Path, State};
 use axum::http::{Request, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -44,6 +44,7 @@ use oxy_auth::types::AuthenticatedUser;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
+use crate::PlatformDatabase;
 use crate::globals;
 
 /// Enforce the caller's grant scope on whatever app `{id}` names.
@@ -52,7 +53,14 @@ use crate::globals;
 /// path (`/apps`, `/apps/health`, `/templates`), an unparseable id, or an app that
 /// doesn't exist. Those all belong to the handler, which returns its own 404/400; this
 /// layer only ever *subtracts*.
-pub async fn enforce_app_scope(request: Request<Body>, next: Next) -> Result<Response, StatusCode> {
+///
+/// Mounted with `from_fn_with_state(platform, ..)`: `platform` is the platform
+/// database port the app and the caller's reach are read through.
+pub async fn enforce_app_scope(
+    State(platform): State<PlatformDatabase>,
+    request: Request<Body>,
+    next: Next,
+) -> Result<Response, StatusCode> {
     let Some(user) = request.extensions().get::<AuthenticatedUser>().cloned() else {
         // Unauthenticated requests never reach a scoped decision — the outer auth layer
         // owns that verdict, and duplicating it here would be a second opinion.
@@ -70,7 +78,7 @@ pub async fn enforce_app_scope(request: Request<Body>, next: Next) -> Result<Res
         return Ok(next.run(request).await);
     };
 
-    let db = match oxy_platform::db::establish_connection().await {
+    let db = match crate::platform_db::connect(&*platform).await {
         Ok(db) => db,
         // Refuse, exactly as the query arm below does. Pool-acquisition failure and
         // query failure are the SAME outage — which one a request hits is timing — so

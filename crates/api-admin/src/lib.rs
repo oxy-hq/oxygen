@@ -85,8 +85,10 @@ use oxy_shared::fleet_role::RouteRoleDecl;
 /// behind `org_middleware` and no subscription guard (the shell reads it on
 /// the paywall too), as `build_org_routes` mounted it outside its gated tree.
 /// Declared FleetOk in [`route_roles`], as `route_fleet` declared it there.
-pub fn routes() -> Router<AppState> {
-    assume::router().merge(feature_flags::org_routes())
+///
+/// `platform` is the platform database port `org_middleware` reads through.
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+    assume::router().merge(feature_flags::org_routes(platform))
 }
 
 /// Pod placement for [`routes`], absolute (merged at the protected root, so

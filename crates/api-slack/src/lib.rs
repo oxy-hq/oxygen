@@ -57,7 +57,7 @@ pub mod webhooks;
 pub mod workspace;
 
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;
 use oxy_server_authz::org_context::org_middleware;
@@ -90,7 +90,7 @@ pub fn public_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router
 /// remove the org's installation.
 ///
 /// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdmin` reads.
-pub fn routes() -> Router<AppState> {
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new()
         .route(
             "/orgs/{org_id}/slack/install",
@@ -100,7 +100,7 @@ pub fn routes() -> Router<AppState> {
             "/orgs/{org_id}/slack/installation",
             get(oauth::status::get_status).delete(oauth::disconnect::disconnect),
         )
-        .layer(from_fn(org_middleware))
+        .layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
 /// The roles of [`public_routes`]: Postgres and Slack's API only.

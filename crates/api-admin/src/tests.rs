@@ -65,6 +65,7 @@ async fn every_audit_route_is_mounted() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         },
     ));
     let org = "00000000-0000-0000-0000-000000000001";
@@ -115,6 +116,7 @@ async fn every_app_admins_route_is_mounted() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         },
     ));
     let id = "00000000-0000-0000-0000-000000000001";
@@ -159,6 +161,7 @@ async fn every_feature_flag_console_route_is_mounted() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         },
     ));
     let org = "00000000-0000-0000-0000-000000000001";
@@ -213,6 +216,7 @@ async fn the_routing_manifest_is_mounted_in_its_own_section() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         });
     let trace = |uri: &'static str| {
         Request::builder()
@@ -276,8 +280,8 @@ fn the_org_flag_read_is_declared_fleet_ok() {
 /// is asserted there.
 #[tokio::test]
 async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
-    let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_app_core::app_state::BareAppStateParts {
+    let router = routes(&crate::workspace_ports::platform_db()).with_state(
+        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: crate::no_compiles::factory(),
@@ -287,8 +291,9 @@ async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
-        },
-    ));
+            platform_db: crate::workspace_ports::platform_db(),
+        }),
+    );
     let org = "00000000-0000-0000-0000-000000000001";
     for (uri, mounted) in [
         (format!("/orgs/{org}/feature-flags"), true),
@@ -323,8 +328,8 @@ async fn the_api_seam_carries_the_org_flag_read_and_not_the_console() {
 /// running a handler or reaching a database.
 #[tokio::test]
 async fn every_assume_route_is_mounted() {
-    let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
-        oxy_app_core::app_state::BareAppStateParts {
+    let router = routes(&crate::workspace_ports::platform_db()).with_state(
+        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: crate::no_compiles::factory(),
@@ -334,8 +339,9 @@ async fn every_assume_route_is_mounted() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
-        },
-    ));
+            platform_db: crate::workspace_ports::platform_db(),
+        }),
+    );
     for (uri, want) in [
         ("/assume", StatusCode::METHOD_NOT_ALLOWED),
         ("/assume/current", StatusCode::METHOD_NOT_ALLOWED),
@@ -377,6 +383,7 @@ async fn assume_role_is_never_behind_the_staff_door() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         });
     let trees = admin_sections()
         .into_iter()
@@ -418,6 +425,7 @@ async fn every_internal_jobs_route_is_mounted() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         },
     ));
     let task = "task-0";

@@ -10,7 +10,7 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use std::future::Future;
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::Request;
 use axum::middleware::Next;
 use axum::response::Response;
@@ -19,11 +19,10 @@ use entity::prelude::*;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::token::CredentialContext;
 use oxy_auth::types::AuthenticatedUser;
-use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
-use crate::Caller;
+use crate::{Caller, PlatformDatabase};
 
 // The context itself is the port crate's (`contracts_authz::org_context`), so a
 // crate that only reads it from the request (app-core's paywall) needs no
@@ -66,14 +65,23 @@ fn is_workspace_listing(request: &Request<axum::body::Body>) -> bool {
         && request.uri().path().trim_end_matches('/') == "/workspaces"
 }
 
+/// Mounted with `from_fn_with_state(platform, ..)`: `platform` is the platform
+/// database port the org and the membership are read through.
 pub async fn org_middleware(
+    State(platform): State<PlatformDatabase>,
     Path(OrgPath { org_id }): Path<OrgPath>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     mut request: Request<axum::body::Body>,
     next: Next,
 ) -> Result<Response, StatusCode> {
     let caller = Caller::of(&user, request.extensions().get::<CredentialContext>());
-    let ctx = resolve(&user, &caller, org_id, is_workspace_listing(&request)).await?;
+    // The credential's reach first, before any database read, as `resolve` asks it.
+    let ceiling = ceiling_in(&caller, org_id, is_workspace_listing(&request))?;
+    let db = crate::platform_db::connect(&*platform).await.map_err(|e| {
+        tracing::error!("Failed to establish DB connection: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    let ctx = resolve_within(&db, &user, &caller, org_id, ceiling).await?;
     request.extensions_mut().insert(ctx);
     Ok(next.run(request).await)
 }
@@ -89,19 +97,32 @@ pub async fn org_middleware(
 /// than trusting the id. Never the workspace-listing discovery exception: that
 /// is one path's, and no other route is it.
 pub async fn resolve_org_context(
+    db: &DatabaseConnection,
     user: &AuthenticatedUser,
     org_id: Uuid,
 ) -> Result<OrgContext, StatusCode> {
-    resolve(user, &Caller::from_user(user), org_id, false).await
+    resolve(db, user, &Caller::from_user(user), org_id, false).await
 }
 
 /// Who `caller` is in `org_id`, as every org route sees it.
 async fn resolve(
+    db: &DatabaseConnection,
     user: &AuthenticatedUser,
     caller: &Caller,
     org_id: Uuid,
     workspace_listing: bool,
 ) -> Result<OrgContext, StatusCode> {
+    let ceiling = ceiling_in(caller, org_id, workspace_listing)?;
+    resolve_within(db, user, caller, org_id, ceiling).await
+}
+
+/// The ceiling `caller`'s credential holds in `org_id`, or 404 outside its reach.
+/// Asked before the org is looked up (no database read).
+fn ceiling_in(
+    caller: &Caller,
+    org_id: Uuid,
+    workspace_listing: bool,
+) -> Result<oxy_authz::RoleCeiling, StatusCode> {
     // An API token reaches an org's own routes only through an org-wide grant
     // (design §3.2). Outside one it answers 404 — before the org is looked up,
     // so a token cannot tell an org it may not reach from one that does not
@@ -121,14 +142,19 @@ async fn resolve(
         None if caller.touches_org(org_id) && workspace_listing => oxy_authz::RoleCeiling::Viewer,
         None => return Err(StatusCode::NOT_FOUND),
     };
+    Ok(ceiling)
+}
 
-    let db = establish_connection().await.map_err(|e| {
-        tracing::error!("Failed to establish DB connection: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
+/// [`resolve`] once the credential's reach has given `ceiling`.
+async fn resolve_within(
+    db: &DatabaseConnection,
+    user: &AuthenticatedUser,
+    caller: &Caller,
+    org_id: Uuid,
+    ceiling: oxy_authz::RoleCeiling,
+) -> Result<OrgContext, StatusCode> {
     let org = Organizations::find_by_id(org_id)
-        .one(&db)
+        .one(db)
         .await
         .map_err(|e| {
             tracing::error!("Failed to query organization: {e}");
@@ -136,7 +162,7 @@ async fn resolve(
         })?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let (membership, is_global_override) = membership_in(&db, user, caller, org_id).await?;
+    let (membership, is_global_override) = membership_in(db, user, caller, org_id).await?;
 
     // The cap at the source (design §4.4): every org guard reads this role, so
     // capping it here is what makes a token of ceiling `c` on a member of role

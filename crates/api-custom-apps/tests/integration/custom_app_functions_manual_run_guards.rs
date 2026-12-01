@@ -148,7 +148,7 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     let apps = code("crates/api-custom-apps/src/admin/apps/mod.rs");
     assert!(
         fn_body(&apps, "guarded<S>").contains(
-            "routes.layer(middleware::from_fn(block_admin_while_acting)).layer(middleware::from_fn(app_scope_guard::enforce_app_scope)).layer(middleware::from_fn(platform_cap_guard::require(Action::PlatformApps))).layer(middleware::from_fn(oxy_owner_or_app_admin_guard_middleware))"
+            "routes.layer(middleware::from_fn_with_state(platform.clone(),block_admin_while_acting)).layer(middleware::from_fn_with_state(platform.clone(),app_scope_guard::enforce_app_scope)).layer(middleware::from_fn_with_state(platform.clone(),platform_cap_guard::require(Action::PlatformApps))).layer(middleware::from_fn_with_state(platform.clone(),oxy_owner_or_app_admin_guard_middleware))"
         ),
         "`admin::apps::guarded` no longer layers `block_admin_while_acting`, \
          `enforce_app_scope`, `PlatformApps` and the owner-or-app-admin guard, in that order"
@@ -174,8 +174,9 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     // router mounts neither it nor `/admin/apps`.
     let lib = code("crates/api-custom-apps/src/lib.rs");
     assert!(
-        fn_body(&lib, "routes")
-            .contains(".nest(\"/customer-apps\",admin::apps::guarded(admin::apps::router()"),
+        fn_body(&lib, "routes").contains(
+            ".nest(\"/customer-apps\",admin::apps::guarded(admin::apps::router(platform)"
+        ),
         "the `/customer-apps` nest of `oxy_api_custom_apps::routes()` is no longer \
          `admin::apps::guarded(admin::apps::router()…)`"
     );
@@ -183,8 +184,8 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     // Merged bare, or with the seams the composition root layers onto it (the
     // semantic pin port): either way `routes()` is the merged router.
     let seam_body = fn_body(&main, "api_seam_routes");
-    let merges_routes = seam_body.contains(".merge(oxy_api_custom_apps::routes())")
-        || seam_body.contains(".merge(oxy_api_custom_apps::routes().layer(");
+    let merges_routes = seam_body.contains(".merge(oxy_api_custom_apps::routes(platform))")
+        || seam_body.contains(".merge(oxy_api_custom_apps::routes(platform).layer(");
     assert!(
         merges_routes,
         "`api_seam_routes` no longer merges `oxy_api_custom_apps::routes()` (bare, or with \
@@ -198,7 +199,7 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     );
     let admin = code("crates/server/src/admin/mod.rs");
     assert!(
-        !fn_body(&admin, "router").contains("apps::router()"),
+        !fn_body(&admin, "router").contains("apps::router("),
         "`admin::router()` registers the app handlers again; they are mounted once, in this crate's `routes()`"
     );
 }

@@ -6,14 +6,19 @@
 //! flavor of admin they hold). Returns `403 FORBIDDEN` when neither role
 //! matches and `401 UNAUTHORIZED` when no authenticated user is present.
 
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
 use oxy_auth::types::AuthenticatedUser;
 
+use crate::PlatformDatabase;
 use crate::oxy_app_admin_guard::is_oxy_app_admin;
 
+/// Mounted with `from_fn_with_state(platform, ..)`: `platform` is the platform
+/// database port the app-admin half and the facts are read through.
 pub async fn oxy_owner_or_app_admin_guard_middleware(
+    State(platform): State<PlatformDatabase>,
     request: axum::http::Request<axum::body::Body>,
     next: Next,
 ) -> Result<Response, StatusCode> {
@@ -28,11 +33,12 @@ pub async fn oxy_owner_or_app_admin_guard_middleware(
     //
     // Read for the CALLER, so an API token without platform standing is not staff.
     let caller = crate::Caller::of_request(request.extensions(), &user);
-    let legacy = crate::globals::is_global_owner(&caller) || is_oxy_app_admin(&caller).await;
+    let legacy =
+        crate::globals::is_global_owner(&caller) || is_oxy_app_admin(&*platform, &caller).await;
 
     // Platform tier through the shared model — see `Ring::GlobalAdminOrOwner` in
     // `oxy_authz`. `existing && unified`; the ring reads only the global flags.
-    let facts = match oxy_platform::db::establish_connection().await {
+    let facts = match crate::platform_db::connect(&*platform).await {
         Ok(db) => crate::loader::load_platform_facts(&db, &caller).await,
         Err(_) => None,
     };

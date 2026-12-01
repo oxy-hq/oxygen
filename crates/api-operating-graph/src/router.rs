@@ -6,7 +6,7 @@
 //! `apply_middleware` rather than reproducing it.
 
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, put};
 use oxy_app_core::AppState;
 use oxy_server_authz::org_context::org_middleware;
@@ -18,10 +18,10 @@ const FLEET: RouteRole = RouteRole::FleetOk;
 
 /// Every operating-graph route: work items at the root, the registry under
 /// `/orgs/{org_id}`.
-pub fn routes() -> Router<AppState> {
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new()
         .merge(work_routes())
-        .nest("/orgs/{org_id}", org_routes())
+        .nest("/orgs/{org_id}", org_routes(platform))
 }
 
 /// Every route [`routes`] mounts, and which pod may serve it: all FleetOk,
@@ -100,7 +100,7 @@ fn work_routes() -> Router<AppState> {
 ///
 /// Carries `org_middleware`, as oxy-app's `build_org_routes` (where these used
 /// to live) did: it inserts the `OrgContext` the `OrgAdmin` extractor reads.
-fn org_routes() -> Router<AppState> {
+fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new()
         .route(
             "/locations",
@@ -124,18 +124,24 @@ fn org_routes() -> Router<AppState> {
             get(assignments::list).post(assignments::create),
         )
         .route("/assignments/{id}", delete(assignments::delete))
-        .layer(from_fn(org_middleware))
+        .layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// The platform database port the routes' `org_middleware` is mounted
+    /// with: the process pool, which building a router never opens.
+    fn test_platform() -> oxy_server_authz::PlatformDatabase {
+        std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
+    }
+
     /// axum 0.8 checks for route conflicts eagerly as a router is built, so
     /// constructing it is enough to catch a duplicate path within this surface.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes();
+        let _ = routes(&test_platform());
     }
 
     /// Reproduce the merge point against a stand-in of oxy-app's protected
@@ -148,7 +154,7 @@ mod tests {
         let _root: Router<AppState> = Router::new()
             .route("/chat/channels", get(h))
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
-            .merge(routes());
+            .merge(routes(&test_platform()));
     }
 
     /// Nine paths, every one FleetOk.

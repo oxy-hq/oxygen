@@ -74,7 +74,7 @@ pub mod user;
 pub mod user_tokens;
 
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
 use oxy_app_core::AppState;
 use oxy_app_core::seams::{AdminSection, GlobalTickSeam, TickPass};
@@ -90,8 +90,10 @@ use user_tokens::{
 /// The authenticated half, at the `/api` root: the caller's tokens, the
 /// session's halves of `oxyc login`, the calling token, and an org's API
 /// access under `/orgs/{org_id}`.
-pub fn routes() -> Router<AppState> {
-    token_routes().merge(session_routes()).merge(org_routes())
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+    token_routes()
+        .merge(session_routes())
+        .merge(org_routes(platform))
 }
 
 /// The session's own two routes, from `build_global_routes`: logging out, and
@@ -169,10 +171,10 @@ pub fn token_routes() -> Router<AppState> {
 ///
 /// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdminFor` reads,
 /// as these routes were inside oxy-app's `build_org_routes`.
-pub fn org_routes() -> Router<AppState> {
+pub fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new()
         .nest("/orgs/{org_id}", org_api_access_routes())
-        .layer(from_fn(org_middleware))
+        .layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
 /// The org's service accounts, their tokens and trust policies, the tokens

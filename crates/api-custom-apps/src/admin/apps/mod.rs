@@ -78,6 +78,7 @@ use axum::routing::{get, post};
 
 use oxy_app_core::AppState;
 use oxy_authz::Action;
+use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::app_scope_guard;
 use oxy_server_authz::assume::block_admin_while_acting;
 use oxy_server_authz::oxy_owner_or_app_admin_guard::oxy_owner_or_app_admin_guard_middleware;
@@ -98,27 +99,40 @@ use oxy_server_authz::platform_cap_guard;
 /// Applies to the routes registered BEFORE it (axum's `.layer` rule): a route that
 /// must stay outside the stack (`/customer-apps/publish`, which decides its own
 /// authorization inside `publish()`) is added after.
-pub fn guarded<S>(routes: Router<S>) -> Router<S>
+///
+/// Every layer reads the platform database through `platform`, the port the
+/// stack is mounted with.
+pub fn guarded<S>(routes: Router<S>, platform: &PlatformDatabase) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
     routes
-        .layer(middleware::from_fn(block_admin_while_acting))
-        .layer(middleware::from_fn(app_scope_guard::enforce_app_scope))
-        .layer(middleware::from_fn(platform_cap_guard::require(
-            Action::PlatformApps,
-        )))
-        .layer(middleware::from_fn(oxy_owner_or_app_admin_guard_middleware))
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            block_admin_while_acting,
+        ))
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            app_scope_guard::enforce_app_scope,
+        ))
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            platform_cap_guard::require(Action::PlatformApps),
+        ))
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            oxy_owner_or_app_admin_guard_middleware,
+        ))
 }
 
 /// Every admin app handler, paths relative to `/api/customer-apps`.
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router(platform: &PlatformDatabase) -> Router<AppState> {
     core_routes()
         .merge(console_routes())
         .merge(checks_routes())
         // Staff only, and off a publish token's allow-list.
         .merge(oltp_changes::routes())
-        .merge(data_flow_routes())
+        .merge(data_flow_routes(platform))
         .merge(catalog::routes())
         .merge(catalog_console::routes())
 }
@@ -127,10 +141,11 @@ pub(crate) fn router() -> Router<AppState> {
 /// admin Data flow page. `PlatformOperate` on top of the stack, the page's gate
 /// beside Airway's, since it reads pipelines as well as apps. Platform DB only
 /// — FleetOk.
-fn data_flow_routes() -> Router<AppState> {
+fn data_flow_routes(platform: &PlatformDatabase) -> Router<AppState> {
     Router::new().route(
         "/data-flow",
-        get(data_flow::get_data_flow).route_layer(middleware::from_fn(
+        get(data_flow::get_data_flow).route_layer(middleware::from_fn_with_state(
+            platform.clone(),
             platform_cap_guard::require(Action::PlatformOperate),
         )),
     )

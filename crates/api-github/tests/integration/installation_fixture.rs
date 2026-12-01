@@ -212,7 +212,7 @@ pub async fn github_answers(github: &MockServer, token: &str, response: Response
 
 /// The GitHub surface as `user`'s requests reach it, after authentication.
 fn routes_as(user: &AuthenticatedUser) -> Router {
-    oxy_api_github::routes()
+    oxy_api_github::routes(&crate::workspace_ports::platform_db())
         .layer(Extension(user.clone()))
         .with_state(oxy_app_core::app_state::bare_app_state(
             oxy_app_core::app_state::BareAppStateParts {
@@ -225,6 +225,7 @@ fn routes_as(user: &AuthenticatedUser) -> Router {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
             },
         ))
 }

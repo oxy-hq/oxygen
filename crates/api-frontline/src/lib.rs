@@ -46,7 +46,7 @@ pub mod frontline_kiosk_cookie;
 pub mod frontline_kiosk_mode;
 
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post, put};
 use oxy_app_core::AppState;
 use oxy_server_authz::org_context::org_middleware;
@@ -77,10 +77,10 @@ pub fn public_routes() -> Router<AppState> {
 ///
 /// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdmin` reads, as
 /// these routes were inside oxy-app's `build_org_routes`.
-pub fn routes() -> Router<AppState> {
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new()
         .nest("/orgs/{org_id}/frontline", org_frontline_routes())
-        .layer(from_fn(org_middleware))
+        .layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
 fn org_frontline_routes() -> Router<AppState> {
@@ -218,7 +218,7 @@ mod tests {
     /// surface — no server, no DB, no state.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes();
+        let _ = routes(&crate::workspace_ports::platform_db());
         let _ = public_routes();
     }
 
@@ -237,7 +237,7 @@ mod tests {
 
         let root: Router<AppState> = Router::new()
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
-            .merge(routes());
+            .merge(routes(&crate::workspace_ports::platform_db()));
 
         let _ = (public, root);
     }
@@ -295,6 +295,7 @@ mod tests {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
             });
         let public = public_routes().with_state(state.clone());
         let org = Router::new()

@@ -89,7 +89,8 @@ pub(super) fn build_global_routes(
         // node-local disk. `admin::router_roles` states both.
         .nest_declared(
             "/admin",
-            admin::router(admin).layer(middleware::from_fn(
+            admin::router(admin, &app_state.platform_db).layer(middleware::from_fn_with_state(
+                app_state.platform_db.clone(),
                 oxy_owner_or_app_admin_guard::oxy_owner_or_app_admin_guard_middleware,
             )),
             &admin_decls,
@@ -107,7 +108,7 @@ pub(super) fn build_global_routes(
         tree.nest_all(
             &format!("/admin{}", nest.prefix),
             nest.role,
-            staff_nest(nest.routes, nest.capability),
+            staff_nest(nest.routes, nest.capability, &app_state.platform_db),
             nest.why,
         )
     })
@@ -136,11 +137,24 @@ pub(super) fn build_global_routes(
 ///    tree is silently drivable mid-impersonation;
 /// 3. the staff door outermost, the same permissive guard the `/admin` nest
 ///    runs under.
-fn staff_nest(routes: Router<AppState>, capability: oxy_server_authz::Action) -> Router<AppState> {
+///
+/// Each reads the platform database through `platform`, the state's port.
+fn staff_nest(
+    routes: Router<AppState>,
+    capability: oxy_server_authz::Action,
+    platform: &oxy_server_authz::PlatformDatabase,
+) -> Router<AppState> {
     routes
-        .layer(middleware::from_fn(platform_cap_guard::require(capability)))
-        .layer(middleware::from_fn(admin::assume::block_admin_while_acting))
-        .layer(middleware::from_fn(
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            platform_cap_guard::require(capability),
+        ))
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
+            admin::assume::block_admin_while_acting,
+        ))
+        .layer(middleware::from_fn_with_state(
+            platform.clone(),
             oxy_owner_or_app_admin_guard::oxy_owner_or_app_admin_guard_middleware,
         ))
 }
@@ -190,5 +204,11 @@ fn build_org_routes(app_state: &AppState) -> RoleRouter {
     // `/feature-flags` is `oxy-api-admin`'s since 2026-11-21, merged through
     // `SurfaceSeams::api` with `org_middleware` re-applied, declared FleetOk
     // there as `route_fleet` declared it: the shell reads it on every page.
-    org.map_router(|r| r.layer(middleware::from_fn(org_context::org_middleware)))
+    let platform = app_state.platform_db.clone();
+    org.map_router(|r| {
+        r.layer(middleware::from_fn_with_state(
+            platform,
+            org_context::org_middleware,
+        ))
+    })
 }

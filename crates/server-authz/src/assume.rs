@@ -12,13 +12,14 @@
 //! This module is what `oxy_app_core::assume` was until depth D5: the liveness
 //! queries ([`crate::assume_liveness`]) and the authority
 //! ([`crate::assume_authority`]) re-exported beside the middleware, which came
-//! down with it (it opens the platform pool, `oxy_platform::db`, which this
-//! crate already depends on). Callers that named `oxy_app_core::assume::…` name
+//! down with it (it reads the platform database through the port its mount
+//! hands it: `crate::PlatformDatabase`). Callers that named `oxy_app_core::assume::…` name
 //! `oxy_server_authz::assume::…`.
 
+use crate::PlatformDatabase;
+use axum::extract::State;
 use axum::http::StatusCode;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
-use oxy_platform::db::establish_connection;
 
 pub use crate::assume_authority::{ActingAs, may_act_as};
 pub use crate::assume_liveness::{is_session_live, live_assumed_org_ids, live_sessions_for};
@@ -40,14 +41,30 @@ pub use crate::assume_liveness::{is_session_live, live_assumed_org_ids, live_ses
 /// The `/assume` subtree is deliberately NOT behind this layer (it is
 /// `oxy_api_admin::assume::router`, on the api seam outside `/admin`), so the
 /// one-click exit always works. Ending the session restores admin.
+///
+/// **No database refuses.** Whether the actor is acting cannot be told without it,
+/// and the surface this closes is the staff console, so an outage refuses (500)
+/// rather than letting a possibly-acting actor through. Mounted with
+/// `from_fn_with_state(platform, ..)`: the port is a required value, so the only
+/// way here is an outage, never a missing wire.
 pub async fn block_admin_while_acting(
+    State(platform): State<PlatformDatabase>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> Result<axum::response::Response, StatusCode> {
-    let Ok(db) = establish_connection().await else {
-        // Can't tell ⇒ don't invent a lockout. Admin routes have their own guards.
-        return Ok(next.run(request).await);
+    let db = match crate::platform_db::connect(&*platform).await {
+        Ok(db) => db,
+        Err(e) => {
+            tracing::error!(
+                target: "authz",
+                actor = %actor.label(),
+                error = %e,
+                "admin/assume: no platform database — refusing the admin surface rather than \
+                 letting an actor who may be acting through"
+            );
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
+        }
     };
     let caller = crate::Caller::from_user(&actor);
     if !live_sessions_for(&db, &caller).await.is_empty() {

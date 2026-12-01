@@ -10,7 +10,8 @@
 //! custom-app registrations, owners manage org/billing/feature-flags
 //! and add/remove app admins.
 
-use oxy_platform::db::establish_connection;
+use entity::platform_db::PlatformDb;
+use oxy_shared::errors::OxyError;
 
 use crate::Caller;
 use crate::globals::is_app_admin;
@@ -23,8 +24,11 @@ use crate::globals::is_app_admin;
 /// Wraps the cached check in [`is_app_admin`] and treats any DB
 /// error as "not admin" — a transient outage should fail closed for
 /// admin elevation rather than fail open.
-pub async fn is_oxy_app_admin(caller: &Caller) -> bool {
-    let Ok(db) = establish_connection().await else {
+pub async fn is_oxy_app_admin(
+    platform: &dyn PlatformDb<Error = OxyError>,
+    caller: &Caller,
+) -> bool {
+    let Ok(db) = crate::platform_db::connect(platform).await else {
         tracing::warn!("is_oxy_app_admin: DB connection failed; treating as non-admin");
         return false;
     };

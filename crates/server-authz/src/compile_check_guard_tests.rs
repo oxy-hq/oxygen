@@ -4,6 +4,7 @@
 //! guard's own arithmetic: the shipped term, the model, and their conjunction.
 
 use super::*;
+use crate::platform_db::test_support::no_database;
 use crate::role_guards::{ExperimentPricer, WorkspaceEditor};
 use axum::body::Body;
 use axum::http::Request;
@@ -110,7 +111,7 @@ fn role_only(role: WorkspaceRole) -> Parts {
 #[tokio::test]
 async fn the_orgs_account_through_a_ci_run_token_checks_a_compile_at_viewer() {
     let mut parts = account_request(StoredKind::Ci);
-    let CompileChecker(role) = CompileChecker::from_request_parts(&mut parts, &())
+    let CompileChecker(role) = CompileChecker::from_request_parts(&mut parts, &no_database())
         .await
         .expect("the CI gate's account is admitted");
     assert_eq!(role, WorkspaceRole::Viewer);
@@ -122,14 +123,14 @@ async fn the_orgs_account_through_a_ci_run_token_checks_a_compile_at_viewer() {
 async fn the_same_request_is_still_refused_by_every_editor_guard() {
     let mut parts = account_request(StoredKind::Ci);
     assert_eq!(
-        WorkspaceEditor::from_request_parts(&mut parts, &())
+        WorkspaceEditor::from_request_parts(&mut parts, &no_database())
             .await
             .unwrap_err(),
         StatusCode::FORBIDDEN
     );
     let mut parts = account_request(StoredKind::Ci);
     assert_eq!(
-        ExperimentPricer::from_request_parts(&mut parts, &())
+        ExperimentPricer::from_request_parts(&mut parts, &no_database())
             .await
             .unwrap_err(),
         StatusCode::FORBIDDEN
@@ -140,7 +141,7 @@ async fn the_same_request_is_still_refused_by_every_editor_guard() {
 async fn the_accounts_own_long_lived_token_is_refused_at_viewer() {
     let mut parts = account_request(StoredKind::ServiceAccount);
     assert_eq!(
-        CompileChecker::from_request_parts(&mut parts, &())
+        CompileChecker::from_request_parts(&mut parts, &no_database())
             .await
             .unwrap_err(),
         StatusCode::FORBIDDEN
@@ -152,14 +153,14 @@ async fn a_person_keeps_the_editor_guards_answer() {
     // No workspace org to decide in: the shipped term alone, as `WorkspaceEditor`.
     let mut viewer = role_only(WorkspaceRole::Viewer);
     assert_eq!(
-        CompileChecker::from_request_parts(&mut viewer, &())
+        CompileChecker::from_request_parts(&mut viewer, &no_database())
             .await
             .unwrap_err(),
         StatusCode::FORBIDDEN
     );
     let mut member = role_only(WorkspaceRole::Member);
     assert!(
-        CompileChecker::from_request_parts(&mut member, &())
+        CompileChecker::from_request_parts(&mut member, &no_database())
             .await
             .is_ok()
     );
@@ -173,7 +174,7 @@ async fn a_missing_role_is_a_wiring_bug() {
         .into_parts()
         .0;
     assert_eq!(
-        CompileChecker::from_request_parts(&mut parts, &())
+        CompileChecker::from_request_parts(&mut parts, &no_database())
             .await
             .unwrap_err(),
         StatusCode::INTERNAL_SERVER_ERROR

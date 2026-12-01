@@ -7,7 +7,8 @@
 
 use agentic_ports::drivers::AgenticDrivers;
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::extract::FromRef;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post};
 use oxy_app_core::sub_states::RuntimePorts;
 use oxy_server_authz::org_context::org_middleware;
@@ -23,19 +24,47 @@ use crate::{ask, ask_sessions, categories, handlers, manage, review, search, she
 /// Concrete over this surface's own state (domain S1, decided 2026-12-01):
 /// `state` is applied here, so the handlers' code is generated in this crate,
 /// not in the crate that mounts it. The state is exactly what the handlers and
-/// extractors take, never `AppState`: today [`RuntimePorts`], which
-/// `/documents/ask` builds its runtime host from. `oxy-server` builds it from
-/// its `AppState` at the mount (`RuntimePorts::from_ref`).
-pub fn routes(drivers: &AgenticDrivers, state: RuntimePorts) -> Router {
-    surface_routes(drivers).with_state(state)
+/// extractors take, never `AppState`: [`DocumentsState`], the
+/// [`RuntimePorts`] `/documents/ask` builds its runtime host from and the
+/// platform database port the role guards and `org_middleware` read through.
+/// `oxy-server` builds it from its `AppState` at the mount.
+pub fn routes(drivers: &AgenticDrivers, state: DocumentsState) -> Router {
+    let platform = state.platform.clone();
+    surface_routes(drivers, &platform).with_state(state)
+}
+
+/// This surface's router state: one field per piece its handlers, guards and
+/// middleware take, each handed out through its own `FromRef`.
+#[derive(Clone)]
+pub struct DocumentsState {
+    /// What `/documents/ask` builds its runtime host from.
+    pub runtime: RuntimePorts,
+    /// The platform database port (domain wave D): the role guards' facts and
+    /// `org_middleware`'s org and membership are read through it.
+    pub platform: oxy_server_authz::PlatformDatabase,
+}
+
+impl FromRef<DocumentsState> for RuntimePorts {
+    fn from_ref(state: &DocumentsState) -> Self {
+        state.runtime.clone()
+    }
+}
+
+impl FromRef<DocumentsState> for oxy_server_authz::PlatformDatabase {
+    fn from_ref(state: &DocumentsState) -> Self {
+        state.platform.clone()
+    }
 }
 
 /// [`routes`] before its state is applied: what the tests build without a
-/// state value.
-fn surface_routes(drivers: &AgenticDrivers) -> Router<RuntimePorts> {
+/// state value. `platform` is the port `org_middleware` is mounted with.
+fn surface_routes(
+    drivers: &AgenticDrivers,
+    platform: &oxy_server_authz::PlatformDatabase,
+) -> Router<DocumentsState> {
     Router::new()
         .merge(read_routes(drivers))
-        .nest("/orgs/{org_id}", org_routes())
+        .nest("/orgs/{org_id}", org_routes(platform))
 }
 
 /// The routes in [`routes`] that may not take the FleetOk default.
@@ -59,7 +88,7 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// front, which rejects exactly the frontline workers a Knowledge base is for.
 /// The `org_id` therefore arrives as a query parameter and is checked, never
 /// trusted, by `visibility::resolve_standing`.
-fn read_routes(drivers: &AgenticDrivers) -> Router<RuntimePorts> {
+fn read_routes(drivers: &AgenticDrivers) -> Router<DocumentsState> {
     Router::new()
         .route("/documents", get(handlers::list))
         // Static segment, so the router matches it ahead of `/documents/{id}`
@@ -111,7 +140,7 @@ fn read_routes(drivers: &AgenticDrivers) -> Router<RuntimePorts> {
 ///
 /// Carries `org_middleware`, as oxy-app's `build_org_routes` (where these used
 /// to live) did: it inserts the `OrgContext` the `OrgAdmin` extractor reads.
-fn org_routes() -> Router<RuntimePorts> {
+fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<DocumentsState> {
     Router::new()
         .route("/document-folders", post(manage::create_folder))
         .route("/document-categories", post(categories::create))
@@ -146,7 +175,7 @@ fn org_routes() -> Router<RuntimePorts> {
             "/documents/{document_id}/versions/{version_no}/confirm",
             post(versions::confirm),
         )
-        .layer(from_fn(org_middleware))
+        .layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
 #[cfg(test)]
@@ -155,20 +184,31 @@ mod tests {
 
     /// axum 0.8 checks for route conflicts eagerly as a router is built, so
     /// constructing it is enough to catch a duplicate path within this surface.
+    /// The platform database port the routes' guards are mounted with: the
+    /// process pool, which building a router never opens.
+    fn test_platform() -> oxy_server_authz::PlatformDatabase {
+        std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
+    }
+
     #[test]
     fn routes_build_without_conflict() {
-        let _ = surface_routes(&agentic_pipeline::drivers::PipelineDrivers::detached());
+        let _ = surface_routes(
+            &agentic_pipeline::drivers::PipelineDrivers::detached(),
+            &test_platform(),
+        );
     }
 
     /// The surface builds from its own state alone (domain S1): every handler,
-    /// `/documents/ask` included, is a `Handler` for [`RuntimePorts`], with no
+    /// `/documents/ask` included, is a `Handler` for [`DocumentsState`], with no
     /// `AppState` in sight, or this does not compile. A handler that comes to
     /// need another piece of router state must add it to this surface's state
     /// type, where the mount in `oxy-server` has to supply it.
     #[test]
     fn routes_build_from_the_surface_state_alone() {
-        let _: Router<RuntimePorts> =
-            surface_routes(&agentic_pipeline::drivers::PipelineDrivers::detached());
+        let _: Router<DocumentsState> = surface_routes(
+            &agentic_pipeline::drivers::PipelineDrivers::detached(),
+            &test_platform(),
+        );
     }
 
     /// Reproduce the merge point against a stand-in of oxy-app's protected
@@ -178,11 +218,12 @@ mod tests {
     #[test]
     fn merges_into_the_protected_root_without_conflict() {
         async fn h() {}
-        let _root: Router<RuntimePorts> = Router::new()
+        let _root: Router<DocumentsState> = Router::new()
             .route("/work", get(h))
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
             .merge(surface_routes(
                 &agentic_pipeline::drivers::PipelineDrivers::detached(),
+                &test_platform(),
             ));
     }
 }

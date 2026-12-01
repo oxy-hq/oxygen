@@ -10,6 +10,7 @@
 use super::preview_pin::{self, PreviewPin};
 use axum::http::request::Parts;
 use contracts_authz::AuthzEnforcer;
+use entity::platform_db::PlatformDb;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -21,7 +22,7 @@ use uuid::Uuid;
 /// [`for_request`] and removed again before the request goes on, so nothing
 /// downstream can read it.
 #[derive(Clone)]
-struct PreviewEnforcer(Arc<dyn AuthzEnforcer>);
+struct PreviewEnforcer(Arc<dyn AuthzEnforcer>, super::host_state::PlatformDatabase);
 
 /// [`preview_pin::for_request`], consulting [`may_preview`] through
 /// `authz` (the host's enforcer, `AppState.authz`).
@@ -30,10 +31,11 @@ pub(super) async fn for_request<B>(
     query_branch: Option<&str>,
     mut request: axum::http::Request<B>,
     authz: &Arc<dyn AuthzEnforcer>,
+    platform: &super::host_state::PlatformDatabase,
 ) -> (axum::http::Request<B>, Option<PreviewPin>) {
     request
         .extensions_mut()
-        .insert(PreviewEnforcer(authz.clone()));
+        .insert(PreviewEnforcer(authz.clone(), platform.clone()));
     let (mut request, pin) =
         preview_pin::for_request(workspace_id, query_branch, request, may_preview).await;
     request.extensions_mut().remove::<PreviewEnforcer>();
@@ -46,11 +48,16 @@ pub(super) async fn for_request<B>(
 /// closed.
 fn may_preview(parts: &mut Parts) -> Pin<Box<dyn Future<Output = bool> + Send + '_>> {
     Box::pin(async move {
-        let Some(PreviewEnforcer(authz)) = parts.extensions.get::<PreviewEnforcer>().cloned()
+        let Some(PreviewEnforcer(authz, platform)) =
+            parts.extensions.get::<PreviewEnforcer>().cloned()
         else {
             tracing::error!("preview pin ran with no authorization enforcer on the request");
             return false;
         };
-        authz.may_preview(&mut parts.extensions).await
+        // No database, no standing we can vouch for: previews fail closed.
+        let Ok(db) = platform.connect().await else {
+            return false;
+        };
+        authz.may_preview(&db, &mut parts.extensions).await
     })
 }

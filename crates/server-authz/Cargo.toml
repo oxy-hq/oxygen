@@ -15,10 +15,11 @@ oxy-authz = { workspace = true }
 contracts-authz = { workspace = true }
 async-trait = { workspace = true }
 
-# Fact sources: DB entities + platform primitives.
+# Fact sources: DB entities + platform primitives. No oxy-platform: the guards
+# open the pool through the kernel port `entity::platform_db::PlatformDb`, which
+# the host hands them in router state (`PlatformDatabase`, domain phase wave D).
 entity = { workspace = true }
 oxy-auth = { workspace = true }
-oxy-platform = { workspace = true }
 oxy-shared = { workspace = true }
 
 # Database
@@ -42,6 +43,8 @@ serial_test = { workspace = true }
 chrono = { workspace = true }
 # The role-guard extractor tests are `#[tokio::test]`s.
 tokio = { workspace = true, features = ["macros", "rt"] }
+# `oneshot`, to drive a middleware through a router (`no_database_tests`).
+tower = { workspace = true, features = ["util"] }
 
 [lints]
 workspace = true

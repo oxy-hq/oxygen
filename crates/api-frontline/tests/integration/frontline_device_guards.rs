@@ -76,6 +76,11 @@ fn inject_org(
     }
 }
 
+/// The platform database port the `OrgAdmin` guard is handed from state.
+fn platform() -> oxy_server_authz::PlatformDatabase {
+    std::sync::Arc::new(oxy_platform::ProcessPlatformDb) as oxy_server_authz::PlatformDatabase
+}
+
 async fn patch_kiosk_as(role: OrgRole) -> StatusCode {
     let org_id = Uuid::new_v4();
     let router = Router::new()
@@ -83,7 +88,10 @@ async fn patch_kiosk_as(role: OrgRole) -> StatusCode {
             "/orgs/{org_id}/frontline/devices/{id}",
             patch(update_device),
         )
-        .layer(middleware::from_fn(inject_org(org_id, role)));
+        .layer(middleware::from_fn(inject_org(org_id, role)))
+        // The platform database port the guard reads facts through; it never
+        // opens it here (no authenticated user, so the facts are unknown).
+        .with_state(platform());
     let req = Request::builder()
         .method("PATCH")
         .uri(format!("/orgs/{org_id}/frontline/devices/{DEVICE}"))
@@ -124,7 +132,8 @@ async fn leave_kiosk_as(role: OrgRole) -> StatusCode {
     let org_id = Uuid::new_v4();
     let router = Router::new()
         .route("/orgs/{org_id}/frontline/device/leave", post(leave_kiosk))
-        .layer(middleware::from_fn(inject_org(org_id, role)));
+        .layer(middleware::from_fn(inject_org(org_id, role)))
+        .with_state(platform());
     let req = Request::builder()
         .method("POST")
         .uri(format!("/orgs/{org_id}/frontline/device/leave"))

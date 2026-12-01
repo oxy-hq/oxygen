@@ -70,7 +70,7 @@ fn routes() -> Router {
 }
 
 fn with_console_layers(routes: Router) -> Router {
-    let nest = guarded(routes);
+    let nest = guarded(routes, &crate::workspace_ports::platform_db());
     Router::new()
         .nest("/api/customer-apps", nest)
         .layer(middleware::from_fn_with_state(

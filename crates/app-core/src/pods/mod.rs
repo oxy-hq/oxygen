@@ -93,3 +93,17 @@ impl axum::extract::FromRef<FleetState> for std::sync::Arc<dyn contracts_authz::
         state.0.authz.clone()
     }
 }
+
+/// The platform database port on either role wrapper (domain wave D), for the
+/// authorization extractors, as for the authority port above.
+impl axum::extract::FromRef<IdeState> for crate::app_state::PlatformDatabase {
+    fn from_ref(state: &IdeState) -> Self {
+        state.0.platform_db.clone()
+    }
+}
+
+impl axum::extract::FromRef<FleetState> for crate::app_state::PlatformDatabase {
+    fn from_ref(state: &FleetState) -> Self {
+        state.0.platform_db.clone()
+    }
+}

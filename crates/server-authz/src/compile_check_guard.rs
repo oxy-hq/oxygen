@@ -9,13 +9,15 @@
 //! else; every other workspace guard still refuses it (open question 2 of
 //! `internal-docs/oxy-cli-to-oxyc.md`, decided 2026-11-21).
 
-use axum::extract::FromRequestParts;
+use axum::extract::{FromRef, FromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
+use entity::platform_db::PlatformDb;
 use entity::workspace_members::WorkspaceRole;
+use oxy_shared::errors::OxyError;
 use std::future::Future;
 
-use crate::{Action, Caller, Resource, enforce, request_facts};
+use crate::{Action, Caller, PlatformDatabase, Resource, enforce, request_facts};
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 
 const LABEL: &str = "guard.compile_check";
@@ -36,18 +38,23 @@ pub struct CompileChecker(pub WorkspaceRole);
 impl<S> FromRequestParts<S> for CompileChecker
 where
     S: Send + Sync,
+    PlatformDatabase: FromRef<S>,
 {
     type Rejection = StatusCode;
 
     fn from_request_parts(
         parts: &mut Parts,
-        _state: &S,
+        state: &S,
     ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        async move { verdict(parts).await.map(CompileChecker) }
+        let platform = PlatformDatabase::from_ref(state);
+        async move { verdict(parts, &*platform).await.map(CompileChecker) }
     }
 }
 
-async fn verdict(parts: &mut Parts) -> Result<WorkspaceRole, StatusCode> {
+async fn verdict(
+    parts: &mut Parts,
+    platform: &dyn PlatformDb<Error = OxyError>,
+) -> Result<WorkspaceRole, StatusCode> {
     let Some(EffectiveWorkspaceRole(role)) =
         parts.extensions.get::<EffectiveWorkspaceRole>().cloned()
     else {
@@ -63,16 +70,17 @@ async fn verdict(parts: &mut Parts) -> Result<WorkspaceRole, StatusCode> {
             let ci_account = Caller::from_extensions(&parts.extensions).is_some_and(|caller| {
                 caller.is_ci_run() && caller.account_role_in(org_id).is_some()
             });
-            match request_facts(parts).await {
-                Some(facts) => enforce(
+            match request_facts(parts, platform).await {
+                Ok(Some(facts)) => enforce(
                     LABEL,
                     &facts,
                     Action::CompileCheck,
                     &Resource::workspace(workspace_id, org_id),
                     editor || ci_account,
                 ),
-                // Unknown facts: defer to the check that shipped — the editor's.
-                None => editor,
+                // Unknown facts, or no connection to read them: defer to the check
+                // that shipped — the editor's — as this guard always did.
+                Ok(None) | Err(_) => editor,
             }
         }
         // No org to decide in: the editor's term alone, as `WorkspaceEditor` does.

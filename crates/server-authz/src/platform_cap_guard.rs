@@ -21,28 +21,37 @@ use std::future::Future;
 use std::pin::Pin;
 
 use axum::body::Body;
+use axum::extract::State;
 use axum::http::{Request, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
 use oxy_auth::types::AuthenticatedUser;
 
 use crate::oxy_app_admin_guard::is_oxy_app_admin;
-use crate::{Action, Caller, Resource, enforce, globals, loader};
+use crate::{Action, Caller, PlatformDatabase, Resource, enforce, globals, loader};
 
 type GuardFuture = Pin<Box<dyn Future<Output = Result<Response, StatusCode>> + Send>>;
 
-/// A `route_layer`-able guard requiring `action`'s capability.
+/// A `route_layer`-able guard requiring `action`'s capability, mounted with the
+/// platform database port it reads standing through:
 ///
 /// ```ignore
-/// .merge(apps::router().route_layer(middleware::from_fn(require(Action::PlatformApps))))
+/// .merge(apps::router().route_layer(middleware::from_fn_with_state(
+///     platform.clone(),
+///     require(Action::PlatformApps),
+/// )))
 /// ```
 pub fn require(
     action: Action,
-) -> impl Clone + Send + Sync + 'static + Fn(Request<Body>, Next) -> GuardFuture {
-    move |request, next| Box::pin(enforce_cap(action, request, next))
+) -> impl Clone + Send + Sync + 'static + Fn(State<PlatformDatabase>, Request<Body>, Next) -> GuardFuture
+{
+    move |State(platform): State<PlatformDatabase>, request: Request<Body>, next: Next| {
+        Box::pin(enforce_cap(platform, action, request, next)) as GuardFuture
+    }
 }
 
 async fn enforce_cap(
+    platform: PlatformDatabase,
     action: Action,
     request: Request<Body>,
     next: Next,
@@ -69,9 +78,9 @@ async fn enforce_cap(
     // staff here, whoever its bearer is.
     let caller = Caller::of_request(request.extensions(), &user);
     let is_owner = globals::is_global_owner(&caller);
-    let legacy = is_owner || is_oxy_app_admin(&caller).await;
+    let legacy = is_owner || is_oxy_app_admin(&*platform, &caller).await;
 
-    let facts = match oxy_platform::db::establish_connection().await {
+    let facts = match crate::platform_db::connect(&*platform).await {
         Ok(db) => loader::load_platform_facts(&db, &caller).await,
         Err(e) => {
             tracing::error!(

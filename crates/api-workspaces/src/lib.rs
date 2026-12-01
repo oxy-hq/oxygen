@@ -39,7 +39,7 @@ pub mod workspace_oxy_access;
 pub mod workspaces;
 
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, put};
 use oxy_app_core::AppState;
 use oxy_server_authz::org_context::org_middleware;
@@ -51,12 +51,12 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 ///
 /// Carries `org_middleware`, as `build_org_routes` wrapped them: it inserts the
 /// `OrgContext` the handlers' guards read.
-pub fn routes() -> Router<AppState> {
-    Router::new().nest("/orgs/{org_id}", org_routes())
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+    Router::new().nest("/orgs/{org_id}", org_routes(platform))
 }
 
-fn org_routes() -> Router<AppState> {
-    org_handlers().layer(from_fn(org_middleware))
+fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+    org_handlers().layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
 /// The org routes without their two layers, so the mount test can reach the

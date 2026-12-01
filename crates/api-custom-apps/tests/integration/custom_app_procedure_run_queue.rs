@@ -114,6 +114,7 @@ async fn a_queued_run_is_finished_by_a_driver_that_never_saw_the_request() {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
             },
         ))
         .await

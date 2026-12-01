@@ -251,6 +251,9 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // `custom_apps_host_dispatch.rs` with depth D5, where they sat under
     // `#[cfg(test)]` and the walk skipped them).
     "crates/host-dispatch/src/custom_apps_host_dispatch_tests.rs",
+    // Unit-test router exercising the fail-closed guard against a platform
+    // database whose every connect fails; not a served route.
+    "crates/server-authz/src/no_database_tests.rs",
 ];
 
 /// The floor exists so a router refactor the lexical walker can no longer

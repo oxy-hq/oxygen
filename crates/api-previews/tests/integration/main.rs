@@ -65,6 +65,7 @@ mod compile_request {
 }
 
 mod admin_staff_scope;
+mod preview_api_state;
 mod preview_routes;
 mod preview_runs;
 mod preview_samples;

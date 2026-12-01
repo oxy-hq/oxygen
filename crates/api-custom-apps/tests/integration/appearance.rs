@@ -94,6 +94,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         }),
     );
     let path = format!("/projects/{}/shell-context/mode", Uuid::new_v4());
@@ -139,6 +140,7 @@ fn guarded_api() -> Router {
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     tenancy: crate::workspace_ports::tenancy_membership(),
+                    platform_db: crate::workspace_ports::platform_db(),
                 }),
             ),
         )

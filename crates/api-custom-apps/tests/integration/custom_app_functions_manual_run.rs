@@ -158,6 +158,7 @@ fn customer_apps_router() -> Router {
                 get(admin_invocations::list_app_invocations),
             )
             .route(HELD_ROUTE, get(held_writes::get_held_writes)),
+        &crate::workspace_ports::platform_db(),
     );
     let api = Router::new()
         .nest("/customer-apps", apps)
@@ -207,6 +208,7 @@ fn guarded_admin() -> Router {
             )
             .route(HELD_ROUTE, get(held_writes::get_held_writes))
             .route(CALLS_ROUTE, get(invocation_calls::get_invocation_calls)),
+        &crate::workspace_ports::platform_db(),
     );
     Router::new().nest("/api/customer-apps", apps)
 }

@@ -117,9 +117,12 @@ type SeamRouter = axum::Router<router::AppState>;
 /// than inline in `main` so the test below builds the SAME composition boot
 /// does: axum rejects a colliding path eagerly on `.merge`, and each crate's
 /// own probe only merges against a stand-in, never against its siblings.
-fn api_seam_routes() -> SeamRouter {
-    oxy_api_github::routes()
-        .merge(oxy_api_tenancy::routes())
+///
+/// `platform` is the platform database port the surfaces' guards are mounted
+/// with (`from_fn_with_state`): the same one `AppState::platform_db` carries.
+fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
+    oxy_api_github::routes(platform)
+        .merge(oxy_api_tenancy::routes(platform))
         // The partner console publishes a client's app through the custom-app
         // surface's `AppLifecycle`, which this root hands it (a surface may not
         // depend on another).
@@ -127,15 +130,15 @@ fn api_seam_routes() -> SeamRouter {
             oxy_api_tenancy::partner_console::routes()
                 .layer(axum::Extension(custom_apps_seams::app_lifecycle())),
         )
-        .merge(oxy_api_tenancy::onboarding::routes())
+        .merge(oxy_api_tenancy::onboarding::routes(platform))
         // `oxy-api-documents` needs the driver ports: `driver_seams`.
-        .merge(oxy_api_frontline::routes())
-        .merge(oxy_api_identity::routes())
-        .merge(oxy_api_operating_graph::routes())
+        .merge(oxy_api_frontline::routes(platform))
+        .merge(oxy_api_identity::routes(platform))
+        .merge(oxy_api_operating_graph::routes(platform))
         .merge(oxy_api_notifications::routes())
-        .merge(oxy_api_slack::routes())
+        .merge(oxy_api_slack::routes(platform))
         .merge(oxy_api_threads::routes())
-        .merge(oxy_api_workspaces::routes())
+        .merge(oxy_api_workspaces::routes(platform))
         // Assume-role (`/assume*`), `oxy-api-admin`'s since the admin split
         // (2026-11-20): at this root, NOT behind the staff door, because acting
         // closes `/admin` and the exit cannot live behind the door it locks.
@@ -143,14 +146,14 @@ fn api_seam_routes() -> SeamRouter {
         // since 2026-11-21, the org member's flag read
         // (`/orgs/{org_id}/feature-flags`): `org_middleware` re-applied, as
         // `build_org_routes` mounted it, declared FleetOk.
-        .merge(oxy_api_admin::routes())
+        .merge(oxy_api_admin::routes(platform))
         // The environment planes writes pin a semantic branch through a port
         // this crate implements (a surface may not depend on another). The
         // staff console's "Test notifications" reads an app's kinds through a
         // port the notifications surface implements (a surface may not depend
         // on another).
         .merge(
-            oxy_api_custom_apps::routes()
+            oxy_api_custom_apps::routes(platform)
                 .layer(axum::Extension(custom_apps_seams::semantic_pinner()))
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         )
@@ -358,7 +361,7 @@ fn external_seam_routes() -> SeamRouter {
 pub fn surface_seams() -> SurfaceSeams {
     SurfaceSeams {
         api: SurfaceSeam {
-            routes: api_seam_routes(),
+            routes: api_seam_routes(&workspace_ports::platform_db()),
             decls: oxy_api_tenancy::onboarding::route_roles()
                 .iter()
                 .chain(oxy_api_tenancy::route_roles())

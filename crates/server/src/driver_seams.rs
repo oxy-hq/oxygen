@@ -52,14 +52,18 @@ pub const DRIVER_SEAMS: DriverSeams = DriverSeams {
     workspace: &[airway_routes, automations_workspace_routes],
 };
 
-/// `oxy-api-documents`' router, over its own state (domain S1): the
-/// sub-state its handlers take, copied out of `state` here, and applied inside
-/// the surface. Lifted into `AppState`'s tree with the unit state, which the
-/// already-applied router ignores.
+/// `oxy-api-documents`' router, over its own state (domain S1): the pieces
+/// its handlers take — the runtime ports and the platform database port its
+/// guards and `org_middleware` read through — copied out of `state` here, and
+/// applied inside the surface. Lifted into `AppState`'s tree with the unit
+/// state, which the already-applied router ignores.
 fn documents_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<AppState> {
     oxy_api_documents::routes(
         drivers,
-        oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+        oxy_api_documents::DocumentsState {
+            runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+            platform: state.platform_db.clone(),
+        },
     )
     .with_state(())
 }

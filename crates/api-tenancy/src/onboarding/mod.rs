@@ -17,7 +17,7 @@ mod ops;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use oxy_app_core::AppState;
 use oxy_server_authz::org_context::org_middleware;
@@ -87,10 +87,10 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
     ]
 }
 
-pub fn routes() -> Router<AppState> {
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new()
         .nest("/orgs/{org_id}/onboarding", global_onboarding_routes())
-        .layer(from_fn(org_middleware))
+        .layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
 fn global_onboarding_routes() -> Router<AppState> {
@@ -128,7 +128,7 @@ mod tests {
     /// path or a bad pattern within this surface — no server, no DB, no state.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes();
+        let _ = routes(&crate::workspace_ports::platform_db());
         let _ = workspace_routes();
     }
 
@@ -152,7 +152,7 @@ mod tests {
         // SurfaceSeams::api seam: the protected-tree root, which nests /orgs/{org_id}.
         let root: Router<AppState> = Router::new()
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
-            .merge(routes());
+            .merge(routes(&crate::workspace_ports::platform_db()));
 
         // SurfaceSeams::workspace seam: inside the /{workspace_id} nest.
         let workspace: Router<AppState> = Router::new()

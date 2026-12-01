@@ -72,4 +72,4 @@ pub mod storage;
 pub mod versions;
 pub mod visibility;
 
-pub use router::{route_roles, routes};
+pub use router::{DocumentsState, route_roles, routes};

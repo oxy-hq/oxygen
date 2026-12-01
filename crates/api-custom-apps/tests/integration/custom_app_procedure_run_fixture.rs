@@ -173,6 +173,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
         tenancy: crate::workspace_ports::tenancy_membership(),
+        platform_db: crate::workspace_ports::platform_db(),
     };
     Router::new()
         .route(START_ROUTE, post(start_automation_run))

@@ -34,12 +34,15 @@ pub mod oxy_owner_or_app_admin_guard;
 pub mod partner_authz;
 mod partner_reach;
 pub mod platform_cap_guard;
+mod platform_db;
 mod preview_guard;
 pub mod role_guards;
 pub mod staff;
 
 #[cfg(test)]
 mod differential;
+#[cfg(test)]
+mod no_database_tests;
 
 use axum::http::Extensions;
 use axum::http::request::Parts;
@@ -48,26 +51,52 @@ use uuid::Uuid;
 pub use crate::caller::{Caller, cap_org_role, cap_workspace_role};
 pub use crate::enforcement::{ServerAuthz, enforcer};
 use crate::partner_authz::{PartnerCapability, PartnerScope};
-use oxy_platform::db::establish_connection;
+pub use crate::platform_db::PlatformDatabase;
+use contracts_authz::Enforce;
+use entity::platform_db::PlatformDb;
+use oxy_shared::errors::OxyError;
 
 /// The principal's facts for THIS request, loaded once and memoized in the request's
 /// extensions so repeated guard checks in a single request pay the load at most once.
 ///
-/// `None` means the facts are **unknown**: no authenticated user, no connection, or a
-/// lookup that errored. It never means "this principal has no standing" — the caller
-/// decides what unknown costs, and for [`enforce_guard`] that is deferring to the
-/// shipped check.
+/// `Ok(None)` means the facts are **unknown**: no authenticated user, or a lookup that
+/// errored. It never means "this principal has no standing" — the caller decides what
+/// unknown costs, and for [`enforce_guard`] that is deferring to the shipped check.
+///
+/// `Err` means the platform database could not be opened at all. That is not "unknown
+/// facts" to defer on: [`enforce_guard`] refuses on it.
 ///
 /// Only a successful load is memoized, so a blip on one guard doesn't pin an unknown
 /// verdict onto every later guard in the same request.
-pub async fn request_facts(parts: &mut Parts) -> Option<PrincipalFacts> {
-    request_facts_in(&mut parts.extensions).await
+pub async fn request_facts(
+    parts: &mut Parts,
+    platform: &dyn PlatformDb<Error = OxyError>,
+) -> Result<Option<PrincipalFacts>, OxyError> {
+    request_facts_in(&mut parts.extensions, platform).await
 }
 
-/// [`request_facts`] over the request's extensions, which is all it reads: what the
-/// enforcement port's `request_facts` delegates to, for a domain that holds the
-/// extensions but not this crate's `Parts`-taking guards.
-pub async fn request_facts_in(extensions: &mut Extensions) -> Option<PrincipalFacts> {
+/// [`request_facts`] over the request's extensions, which is all it reads.
+pub async fn request_facts_in(
+    extensions: &mut Extensions,
+    platform: &dyn PlatformDb<Error = OxyError>,
+) -> Result<Option<PrincipalFacts>, OxyError> {
+    if let Some(facts) = extensions.get::<PrincipalFacts>() {
+        return Ok(Some(facts.clone()));
+    }
+    if Caller::from_extensions(extensions).is_none() {
+        return Ok(None);
+    }
+    let db = platform_db::connect(platform).await?;
+    Ok(request_facts_with(&db, extensions).await)
+}
+
+/// [`request_facts_in`] over a connection already open: what the enforcement port's
+/// `request_facts` delegates to, for a domain that holds the extensions and a
+/// connection but not this crate's `Parts`-taking guards. `None` is unknown, as above.
+pub async fn request_facts_with(
+    db: &sea_orm::DatabaseConnection,
+    extensions: &mut Extensions,
+) -> Option<PrincipalFacts> {
     if let Some(facts) = extensions.get::<PrincipalFacts>() {
         return Some(facts.clone());
     }
@@ -79,8 +108,7 @@ pub async fn request_facts_in(extensions: &mut Extensions) -> Option<PrincipalFa
     // needle and `grant_of_email` short-circuits a blank key, so "" is the
     // established "no standing" value rather than a hole.
     let caller = Caller::from_extensions(extensions)?;
-    let db = establish_connection().await.ok()?;
-    let facts = loader::load_principal_facts(&db, &caller).await?;
+    let facts = loader::load_principal_facts(db, &caller).await?;
     extensions.insert(facts.clone());
     Some(facts)
 }
@@ -90,43 +118,51 @@ pub async fn request_facts_in(extensions: &mut Extensions) -> Option<PrincipalFa
 /// every route that guard protects — which is why the nine role guards are the highest-
 /// leverage call sites in the system.
 ///
-/// Fail-safe by construction: if the facts are unknown — no authenticated user, no
-/// connection, **or a lookup that errored** — we return `existing_allow` untouched
-/// rather than denying. A database blip must not lock every tenant out of their org.
-/// The model only ever subtracts, so that fallback cannot open a hole either.
+/// Fail-safe by construction: if the facts are unknown — no authenticated user, **or a
+/// lookup that errored** — we return `existing_allow` untouched rather than denying. A
+/// query blip must not lock every tenant out of their org. The model only ever
+/// subtracts, so that fallback cannot open a hole either.
 ///
 /// That last case is the one that used to slip through. The loader averaged a failed
 /// query into an empty set, which reads as the *fact* "belongs to no org" — so the model
 /// denied and the conjunction 403'd a real org officer, never reaching this branch.
 /// Unknown is now `None`, and lands here.
+///
+/// **No connection refuses.** When the platform database cannot be opened at all, the
+/// guard does not defer: it answers `false`. The port is a required value (the router
+/// cannot be built without it), so this branch is an outage, never a wiring gap.
 pub async fn enforce_guard(
     parts: &mut Parts,
-    label: &str,
-    action: Action,
-    resource: Resource,
-    existing_allow: bool,
+    platform: &dyn PlatformDb<Error = OxyError>,
+    ask: Enforce<'_>,
 ) -> bool {
-    enforce_guard_in(
-        &mut parts.extensions,
-        label,
-        action,
-        resource,
-        existing_allow,
-    )
-    .await
+    enforce_guard_in(&mut parts.extensions, platform, ask).await
 }
 
 /// [`enforce_guard`] over the request's extensions, which is all it reads.
 pub async fn enforce_guard_in(
     extensions: &mut Extensions,
-    label: &str,
-    action: Action,
-    resource: Resource,
-    existing_allow: bool,
+    platform: &dyn PlatformDb<Error = OxyError>,
+    ask: Enforce<'_>,
 ) -> bool {
-    match request_facts_in(extensions).await {
-        Some(facts) => enforce(label, &facts, action, &resource, existing_allow),
-        None => existing_allow,
+    match request_facts_in(extensions, platform).await {
+        Ok(Some(facts)) => enforce(
+            ask.label,
+            &facts,
+            ask.action,
+            &ask.resource,
+            ask.existing_allow,
+        ),
+        Ok(None) => ask.existing_allow,
+        Err(e) => {
+            tracing::error!(
+                target: "authz",
+                label = ask.label,
+                error = %e,
+                "no platform database connection in the guard — refusing rather than deferring"
+            );
+            false
+        }
     }
 }
 

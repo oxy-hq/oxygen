@@ -207,13 +207,16 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// single [`admin::apps::guarded`] stack. Gated by `PlatformApps`, not by
 /// OXY_OWNER, so an App Operator can run the lifecycle without org or billing
 /// access.
-pub fn routes() -> Router<AppState> {
+///
+/// `platform` is the platform database port every guard here is mounted with.
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     // The org's home layout (`home_widgets::layout_routes`): behind
     // `org_middleware` alone, so it is layered on its own router, not on the
     // flat routes beside it.
     let org_home = Router::new()
         .nest("/orgs/{org_id}/home", home_widgets::layout_routes::router())
-        .layer(axum::middleware::from_fn(
+        .layer(axum::middleware::from_fn_with_state(
+            platform.clone(),
             oxy_server_authz::org_context::org_middleware,
         ));
     Router::new()
@@ -242,7 +245,7 @@ pub fn routes() -> Router<AppState> {
         .nest(
             "/customer-apps",
             admin::apps::guarded(
-                admin::apps::router()
+                admin::apps::router(platform)
                     .merge(activity_routes())
                     // What the caller's own staging requests held, newest first —
                     // the console's staging banner. 404 unless oxy-authz lets the
@@ -375,6 +378,7 @@ pub fn routes() -> Router<AppState> {
                         "/{id}/publishers/{publisher_id}",
                         delete(custom_apps_publish_oidc::delete_publisher),
                     ),
+                platform,
             )
             // Everything ABOVE is the interactive customer-apps admin surface; the
             // stack it sits behind (`admin::apps::guarded`) covers the routes

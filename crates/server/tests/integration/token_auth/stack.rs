@@ -41,9 +41,13 @@ use super::{Fixture, call};
 /// builds it from the real one, then lifted into the tree.
 fn documents_routes() -> Router<oxy_app_core::AppState> {
     use axum::extract::FromRef;
+    let state = oxy_server::router::bare_app_state();
     oxy_api_documents::routes(
         &oxy_server::agentic_surface::detached_drivers(),
-        oxy_app_core::sub_states::RuntimePorts::from_ref(&oxy_server::router::bare_app_state()),
+        oxy_api_documents::DocumentsState {
+            runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(&state),
+            platform: state.platform_db.clone(),
+        },
     )
     .with_state(())
 }
@@ -59,19 +63,20 @@ fn custom_apps_public_routes() -> Router<oxy_app_core::AppState> {
 /// — the same crates, in the same order, as `api_seam_routes` and
 /// `public_seam_routes` in `lib.rs`.
 pub(crate) fn flat_api() -> Router {
-    let api_seam = oxy_api_github::routes()
-        .merge(oxy_api_tenancy::routes())
+    let platform = crate::workspace_ports::platform_db();
+    let api_seam = oxy_api_github::routes(&platform)
+        .merge(oxy_api_tenancy::routes(&platform))
         .merge(
             oxy_api_tenancy::partner_console::routes().layer(axum::Extension(std::sync::Arc::new(
                 oxy_api_custom_apps::app_lifecycle::Lifecycle,
             )
                 as std::sync::Arc<dyn oxy_app_core::app_lifecycle::AppLifecycle>)),
         )
-        .merge(oxy_api_tenancy::onboarding::routes())
+        .merge(oxy_api_tenancy::onboarding::routes(&platform))
         .merge(documents_routes())
-        .merge(oxy_api_frontline::routes())
-        .merge(oxy_api_identity::routes())
-        .merge(oxy_api_operating_graph::routes())
+        .merge(oxy_api_frontline::routes(&platform))
+        .merge(oxy_api_identity::routes(&platform))
+        .merge(oxy_api_operating_graph::routes(&platform))
         .merge(oxy_api_notifications::routes())
         // Org chat, `oxy-api-threads`' since 2026-11-16 (was
         // `build_global_routes`, which `flat_api_surface` still builds).
@@ -79,12 +84,12 @@ pub(crate) fn flat_api() -> Router {
         // An org's workspace list, delete and rename, `oxy-api-workspaces`'
         // since 2026-11-16 (was `build_org_routes` inside
         // `build_global_routes`).
-        .merge(oxy_api_workspaces::routes())
+        .merge(oxy_api_workspaces::routes(&platform))
         // Assume-role, `oxy-api-admin`'s since the admin split (2026-11-20;
         // was `build_global_routes`), which `assume_binding` drives.
-        .merge(oxy_api_admin::routes())
+        .merge(oxy_api_admin::routes(&platform))
         .merge(
-            oxy_api_custom_apps::routes()
+            oxy_api_custom_apps::routes(&platform)
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         );
     let public_seam = oxy_api_frontline::public_routes()
@@ -132,6 +137,9 @@ fn workspace_tree() -> Router {
             oxy_server_authz::enforcer(),
             workspace_access_middleware,
         ))
+        // The platform database port the role guards read the caller's
+        // facts through, as `AppState::platform_db` carries it.
+        .with_state(crate::workspace_ports::platform_db())
 }
 
 pub(crate) fn workspace_api() -> Router {

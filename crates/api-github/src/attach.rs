@@ -86,8 +86,8 @@ pub async fn require_org_admin(
     org_id: Uuid,
 ) -> Result<OrgContext, StatusCode> {
     user.require_org_reach(org_id)?;
-    let ctx = resolve_org_context(user, org_id).await?;
     let db = connect().await?;
+    let ctx = resolve_org_context(&db, user, org_id).await?;
     let OrgAdmin(ctx) = OrgAdmin::of(&db, &Caller::from_user(user), ctx).await?;
     Ok(ctx)
 }

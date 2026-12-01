@@ -22,7 +22,7 @@
 #![recursion_limit = "256"]
 
 use axum::Router;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, post};
 
 use oxy_app_core::AppState;
@@ -75,10 +75,10 @@ fn user_github_routes() -> Router<AppState> {
 ///
 /// The org half sits behind `org_middleware`, which inserts the `OrgContext`
 /// its handlers' guards read, as in oxy-app's `build_org_routes`.
-pub fn routes() -> Router<AppState> {
+pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     let org = Router::new()
         .nest("/orgs/{org_id}/github", org_github_routes())
-        .layer(from_fn(org_middleware));
+        .layer(from_fn_with_state(platform.clone(), org_middleware));
     let user = Router::new().nest("/user/github", user_github_routes());
     org.merge(user)
 }
@@ -149,6 +149,7 @@ mod tests {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
             },
         ));
         for (uri, want) in [
@@ -177,7 +178,7 @@ mod tests {
     /// pattern within this surface — no server, no DB, no state.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes();
+        let _ = routes(&crate::workspace_ports::platform_db());
     }
 
     /// The seam merges `routes()` into oxy-app's protected tree, which already
@@ -204,7 +205,8 @@ mod tests {
                     .route("/workspaces/{id}", delete(h)),
             )
             .nest("/user", Router::new().route("/settings", get(h)));
-        let _merged: Router<AppState> = protected.merge(routes());
+        let _merged: Router<AppState> =
+            protected.merge(routes(&crate::workspace_ports::platform_db()));
     }
 }
 

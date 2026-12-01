@@ -161,12 +161,16 @@ impl AuthzEnforcer for ServerAuthz {
         crate::assume_liveness::live_assumed_org_ids(db, &wrap(caller)).await
     }
 
-    async fn request_facts(&self, extensions: &mut Extensions) -> Option<PrincipalFacts> {
-        crate::request_facts_in(extensions).await
+    async fn request_facts(
+        &self,
+        db: &DatabaseConnection,
+        extensions: &mut Extensions,
+    ) -> Option<PrincipalFacts> {
+        crate::request_facts_with(db, extensions).await
     }
 
-    async fn may_preview(&self, extensions: &mut Extensions) -> bool {
-        crate::preview_guard::may_preview_in(extensions).await
+    async fn may_preview(&self, db: &DatabaseConnection, extensions: &mut Extensions) -> bool {
+        crate::preview_guard::may_preview_on(db, extensions).await
     }
 }
 
@@ -182,7 +186,7 @@ mod tests {
     }
 
     /// Every caller the wrapper builds carries this crate's enforcer: asked
-    /// through `caller.authz()`, it answers as `request_facts_in` does (from the
+    /// through `caller.authz()`, it answers as `request_facts_with` does (from the
     /// memo, so no database). This is what a domain holding a caller relies on,
     /// with no `AppState` and no process global.
     #[test]
@@ -210,11 +214,18 @@ mod tests {
                 member_orgs: vec![Uuid::from_u128(7)],
                 ..Default::default()
             });
-            let read = block_on(caller.authz().request_facts(&mut extensions));
+            let read = block_on(
+                caller
+                    .authz()
+                    .request_facts(&DatabaseConnection::default(), &mut extensions),
+            );
             assert_eq!(read.map(|f| f.member_orgs), Some(vec![Uuid::from_u128(7)]));
             // The port's caller it converts to keeps the same enforcer.
             let port: contracts_authz::Caller = caller.into();
-            assert!(!block_on(port.authz().may_preview(&mut Extensions::new())));
+            assert!(!block_on(port.authz().may_preview(
+                &DatabaseConnection::default(),
+                &mut Extensions::new()
+            )));
         }
     }
 
@@ -240,7 +251,8 @@ mod tests {
         };
         let mut extensions = Extensions::new();
         extensions.insert(facts);
-        let read = block_on(ServerAuthz.request_facts(&mut extensions));
+        let read =
+            block_on(ServerAuthz.request_facts(&DatabaseConnection::default(), &mut extensions));
         assert_eq!(read.map(|f| f.member_orgs), Some(vec![Uuid::from_u128(7)]));
     }
 
@@ -249,7 +261,8 @@ mod tests {
     #[test]
     fn the_ports_may_preview_fails_closed_without_a_workspace() {
         let mut extensions = Extensions::new();
-        let may = block_on(ServerAuthz.may_preview(&mut extensions));
+        let may =
+            block_on(ServerAuthz.may_preview(&DatabaseConnection::default(), &mut extensions));
         assert!(!may);
     }
 

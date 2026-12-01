@@ -29,8 +29,15 @@ pub struct WorkspaceMiddlewareState(
     pub Arc<dyn IdeForwarder>,
 );
 
+/// The platform database port (`entity::platform_db::PlatformDb`) the
+/// authorization decisions read through: the same type as
+/// `oxy_server_authz::PlatformDatabase`, named here because this crate does
+/// not depend on `oxy-server-authz`.
+pub type PlatformDatabase =
+    Arc<dyn entity::platform_db::PlatformDb<Error = oxy_shared::errors::OxyError>>;
+
 /// What the workspace middleware reads of the host's state (depth E11): the
-/// six values it took from `oxy_app_core::AppState` before this crate stopped
+/// seven values it took from `oxy_app_core::AppState` before this crate stopped
 /// naming that type. `oxy-server` builds it from its `AppState`
 /// (`crates/server/src/workspace_request_state.rs`); every field is required.
 /// The two `Option`s are the host's own optional state, copied as they are,
@@ -40,6 +47,9 @@ pub struct WorkspaceRequestState {
     /// The authority port (`contracts-authz`, T1): who the caller is in this
     /// workspace, the Factory-access and preview-pin decisions.
     pub authz: Arc<dyn contracts_authz::AuthzEnforcer>,
+    /// The platform database port the Factory-access and preview-pin decisions
+    /// read the caller's facts through (`AppState::platform_db`, domain wave D).
+    pub platform_db: PlatformDatabase,
     /// The agentic store's database, `None` when the host runs no agentic
     /// state (`AppState::agentic_state`'s `db`).
     pub agentic_db: Option<Arc<sea_orm::DatabaseConnection>>,

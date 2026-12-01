@@ -417,7 +417,7 @@ pub async fn workspace_middleware(
     // The Factory's routes are for Oxy staff, the org's owners and admins, and the
     // members an operator granted this workspace to. A no-op for every route a customer
     // reaches — see `server::factory_access`.
-    request = match super::factory_access::gate(request, &state.authz).await {
+    request = match super::factory_access::gate(request, &state.authz, &state.platform_db).await {
         Ok(request) => request,
         Err(refusal) => return Ok(refusal),
     };
@@ -431,6 +431,7 @@ pub async fn workspace_middleware(
         query.branch.as_deref(),
         request,
         &state.authz,
+        &state.platform_db,
     )
     .await;
     // There is no working copy to read: the request is served from the

@@ -10,10 +10,11 @@
 use oxy_app_core::AppState;
 use oxy_workspace_runtime::request::workspace_context::WorkspaceRequestState;
 
-/// The six values the middleware reads, from `state`.
+/// The seven values the middleware reads, from `state`.
 pub fn from_app_state(state: &AppState) -> WorkspaceRequestState {
     WorkspaceRequestState {
         authz: state.authz.clone(),
+        platform_db: state.platform_db.clone(),
         agentic_db: state
             .agentic_state
             .as_ref()

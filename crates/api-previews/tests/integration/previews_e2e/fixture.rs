@@ -291,6 +291,7 @@ fn app(user: AuthenticatedUser) -> Router {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
         });
     let previews = previews_tree(&state);
     let databases = get(database_names).with_state(oxy_app_core::pods::FleetState(state.clone()));

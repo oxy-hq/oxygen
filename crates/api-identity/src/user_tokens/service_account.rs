@@ -117,7 +117,7 @@ pub(super) async fn managed_org(
 ) -> Result<organizations::Model, TokenError> {
     let not_found = || TokenError::OrgNotFound(org.to_string());
     let org = org_named(db, org).await?.ok_or_else(not_found)?;
-    let ctx = match resolve_org_context(&actor.user, org.id).await {
+    let ctx = match resolve_org_context(db, &actor.user, org.id).await {
         Ok(ctx) => ctx,
         Err(StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => return Err(not_found()),
         Err(status) => {

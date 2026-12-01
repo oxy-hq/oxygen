@@ -39,6 +39,7 @@ fn router() -> Router {
             .route(INTERVAL_ROUTE, put(oltp_changes::set_interval))
             .route(SYNC_ROUTE, post(oltp_changes::sync))
             .route(STATUS_ROUTE, get(oltp_changes::get_status)),
+        &crate::workspace_ports::platform_db(),
     );
     Router::new()
         .nest("/api/customer-apps", apps)

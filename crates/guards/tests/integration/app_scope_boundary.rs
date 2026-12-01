@@ -207,7 +207,7 @@ fn every_app_route_tree_wears_the_stack_that_carries_the_scope_guard() {
     );
 
     let global = read("crates/api-custom-apps/src/lib.rs");
-    for mount in ["admin::apps::guarded(", "admin::apps::router()"] {
+    for mount in ["admin::apps::guarded(", "admin::apps::router("] {
         assert!(
             global.contains(mount),
             "`oxy-api-custom-apps` no longer mounts the admin app handlers through `{mount}`"
@@ -221,7 +221,7 @@ fn every_app_route_tree_wears_the_stack_that_carries_the_scope_guard() {
     );
     let admin = read("crates/server/src/admin/mod.rs");
     assert!(
-        !admin.contains("apps::router()"),
+        !admin.contains("apps::router("),
         "`admin::router()` mounts the app handlers again, outside `guarded`"
     );
 }

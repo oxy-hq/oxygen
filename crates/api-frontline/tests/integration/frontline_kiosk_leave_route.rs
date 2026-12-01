@@ -91,6 +91,9 @@ pub(crate) fn admin_routes(ctx: OrgContext, admin: AuthenticatedUser) -> Router 
             delete(revoke_device),
         )
         .layer(middleware::from_fn(inject))
+        // The platform database port the `OrgAdmin` guard reads facts through.
+        .with_state(std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
+            as oxy_server_authz::PlatformDatabase)
 }
 
 /// An org, an admin of it, and the routes as that admin.

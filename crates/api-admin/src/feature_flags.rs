@@ -21,7 +21,7 @@ use axum::Json;
 use axum::Router;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch};
 use chrono::{DateTime, Utc};
@@ -109,12 +109,12 @@ pub fn router() -> Router<AppState> {
 /// `/orgs/{org_id}`, behind `org_middleware` and NOT the subscription guard,
 /// as `build_org_routes` mounted it: the shell reads it on every page, the
 /// paywall included.
-pub fn org_routes() -> Router<AppState> {
+pub fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
     Router::new().nest(
         "/orgs/{org_id}",
         Router::new()
             .route("/feature-flags", get(org_flags))
-            .layer(from_fn(org_middleware)),
+            .layer(from_fn_with_state(platform.clone(), org_middleware)),
     )
 }
 

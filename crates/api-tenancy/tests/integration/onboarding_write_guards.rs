@@ -205,6 +205,7 @@ fn app(who: &Who) -> Router {
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
         tenancy: crate::workspace_ports::tenancy_membership(),
+        platform_db: crate::workspace_ports::platform_db(),
     });
     let workspace = workspace_routes().route("/members", get(role_probe)).layer(
         middleware::from_fn_with_state(

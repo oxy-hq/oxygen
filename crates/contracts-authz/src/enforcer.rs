@@ -175,14 +175,20 @@ pub trait AuthzEnforcer: Send + Sync {
     /// Fails closed (empty).
     async fn live_assumed_org_ids(&self, db: &DatabaseConnection, caller: &Caller) -> Vec<Uuid>;
 
-    /// The facts of the request these extensions belong to, loaded once and
-    /// memoized there, capped by the credential the request arrived with.
-    /// `None` means **unknown** (no authenticated user, no connection, a failed
-    /// lookup), never "no standing"; only a successful load is memoized.
-    async fn request_facts(&self, extensions: &mut Extensions) -> Option<PrincipalFacts>;
+    /// The facts of the request these extensions belong to, loaded once over `db`
+    /// and memoized there, capped by the credential the request arrived with.
+    /// `None` means **unknown** (no authenticated user, a failed lookup), never
+    /// "no standing"; only a successful load is memoized. Opening `db` is the
+    /// caller's, and so is deciding what a failed open costs.
+    async fn request_facts(
+        &self,
+        db: &DatabaseConnection,
+        extensions: &mut Extensions,
+    ) -> Option<PrincipalFacts>;
 
     /// May the caller of this request preview the workspace in its extensions
     /// (`Action::WorkspacePreview`, over the shipped staff door)? `false` with
-    /// no workspace, no org, no caller or no database: previews fail closed.
-    async fn may_preview(&self, extensions: &mut Extensions) -> bool;
+    /// no workspace, no org or no caller: previews fail closed. Read over `db`,
+    /// which the caller opened (a caller that could not open it answers `false`).
+    async fn may_preview(&self, db: &DatabaseConnection, extensions: &mut Extensions) -> bool;
 }

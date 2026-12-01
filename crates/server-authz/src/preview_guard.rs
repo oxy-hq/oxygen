@@ -9,13 +9,19 @@
 //! [`WorkspacePreviewer`]: crate::role_guards::WorkspacePreviewer
 
 use axum::http::Extensions;
+use contracts_authz::Enforce;
+use entity::platform_db::PlatformDb;
+use oxy_shared::errors::OxyError;
 
 /// `existing_allow` is the shipped staff door — what the `/admin` console grants
 /// today (`OXY_OWNER` or a platform-grant row, any role). The ring then subtracts
 /// what that door is too coarse to see: an App Operator (apps and nothing else)
 /// and a grant whose scope does not reach this org. A workspace with no org has
 /// no tenant to be staff *in*, so it is never previewable.
-pub async fn may_preview_in(extensions: &mut Extensions) -> bool {
+pub async fn may_preview_in(
+    extensions: &mut Extensions,
+    platform: &dyn PlatformDb<Error = OxyError>,
+) -> bool {
     let Some(ws) = extensions.get::<entity::workspaces::Model>().cloned() else {
         return false;
     };
@@ -25,19 +31,52 @@ pub async fn may_preview_in(extensions: &mut Extensions) -> bool {
     let Some(caller) = crate::Caller::from_extensions(extensions) else {
         return false;
     };
-    let legacy = match oxy_platform::db::establish_connection().await {
-        Ok(db) => crate::globals::platform_standing(&db, &caller)
-            .await
-            .is_staff(),
-        // No database, no standing we can vouch for: previews fail closed.
-        Err(_) => false,
+    // No database, no standing we can vouch for: previews fail closed.
+    let Ok(db) = crate::platform_db::connect(platform).await else {
+        return false;
     };
-    crate::enforce_guard_in(
-        extensions,
-        "guard.workspace_previewer",
-        crate::Action::WorkspacePreview,
-        crate::Resource::workspace(ws.id, org_id),
-        legacy,
-    )
-    .await
+    may_preview_with(&db, extensions, ws.id, org_id, &caller).await
+}
+
+/// [`may_preview_in`] over a connection already open: what the enforcement port's
+/// `may_preview` delegates to. The same decision, the same fail-closed answers.
+pub async fn may_preview_on(db: &sea_orm::DatabaseConnection, extensions: &mut Extensions) -> bool {
+    let Some(ws) = extensions.get::<entity::workspaces::Model>().cloned() else {
+        return false;
+    };
+    let Some(org_id) = ws.org_id else {
+        return false;
+    };
+    let Some(caller) = crate::Caller::from_extensions(extensions) else {
+        return false;
+    };
+    may_preview_with(db, extensions, ws.id, org_id, &caller).await
+}
+
+async fn may_preview_with(
+    db: &sea_orm::DatabaseConnection,
+    extensions: &mut Extensions,
+    workspace_id: uuid::Uuid,
+    org_id: uuid::Uuid,
+    caller: &crate::Caller,
+) -> bool {
+    let legacy = crate::globals::platform_standing(db, caller)
+        .await
+        .is_staff();
+    let ask = Enforce {
+        label: "guard.workspace_previewer",
+        action: crate::Action::WorkspacePreview,
+        resource: crate::Resource::workspace(workspace_id, org_id),
+        existing_allow: legacy,
+    };
+    match crate::request_facts_with(db, extensions).await {
+        Some(facts) => crate::enforce(
+            ask.label,
+            &facts,
+            ask.action,
+            &ask.resource,
+            ask.existing_allow,
+        ),
+        None => ask.existing_allow,
+    }
 }
