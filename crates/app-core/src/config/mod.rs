@@ -29,6 +29,7 @@ pub mod app_checks;
 pub mod duckdb;
 pub mod hosts;
 pub mod metering;
+pub mod preagg;
 pub mod retention;
 pub mod role;
 
@@ -84,6 +85,9 @@ pub struct BootConfig {
     /// What a server-side in-process DuckDB may use. Permissive: unset, each
     /// limit is derived from the container (`oxy_duckdb_limits`).
     pub duckdb: DuckDbConfig,
+    /// `OXY_PREAGG_LEFTOVER_SWEEP`: whether the pre-aggregation cycle sweeps
+    /// leftover rollup tables (`preagg`). Off unless set to `1`/`true`.
+    pub preagg_leftover_sweep: bool,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -105,6 +109,7 @@ impl BootConfig {
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),
+            preagg_leftover_sweep: preagg::parse_leftover_sweep(var),
         }
     }
 
@@ -193,6 +198,7 @@ mod tests {
         assert!(cfg.internal_orgs.is_empty());
         assert_eq!(cfg.service_tokens, None);
         assert_eq!(cfg.run_retention.days(), Some(90));
+        assert!(!cfg.preagg_leftover_sweep);
         assert_eq!(cfg.validate(), Ok(()));
     }
 

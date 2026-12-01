@@ -130,6 +130,7 @@ mod tests {
             schema: "preagg".to_string(),
             database: None,
             manifest_write_lock: Arc::new(tokio::sync::Mutex::new(())),
+            leftover_sweep: false,
         };
         let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));
         let hashes: HashSet<String> = ["h".to_string()].into();

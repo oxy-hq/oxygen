@@ -233,8 +233,8 @@ pub async fn run_preagg_task(
     // per cycle, under the publish lock, drop what the workspace no longer has.
     prune_ledger(&config, &cache_dir, &built, &declared).await;
 
-    // Before the rebuilds, and on the up-to-date path too, so a quiet
-    // workspace still clears what older builds left in its warehouse.
+    // Before the rebuilds, and on the up-to-date path too. Off unless the
+    // deployment opts in (`leftover_tables::sweep_enabled`).
     crate::leftover_tables::sweep_workspace(&host, &config, &views, &request, &cancel).await;
 
     let mut sweep = if generation_stale {

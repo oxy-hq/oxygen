@@ -15,4 +15,8 @@ pub struct PreaggWorkerConfig {
     pub schema: String,
     pub database: Option<String>,
     pub manifest_write_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Whether the cycle sweeps leftover rollup tables
+    /// (`crate::leftover_tables`). Off unless the deployment opts in with
+    /// `OXY_PREAGG_LEFTOVER_SWEEP` (`oxy_app_core::config::BootConfig`).
+    pub leftover_sweep: bool,
 }

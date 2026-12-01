@@ -312,3 +312,49 @@ async fn a_cancelled_sweep_drops_nothing() {
             .contains(&leftover.to_string())
     );
 }
+
+fn worker_config(leftover_sweep: bool) -> PreaggWorkerConfig {
+    PreaggWorkerConfig {
+        renewal_threshold: Duration::from_secs(60),
+        workspace_id: Uuid::nil(),
+        schema: SCHEMA.to_string(),
+        database: None,
+        manifest_write_lock: Arc::new(tokio::sync::Mutex::new(())),
+        leftover_sweep,
+    }
+}
+
+fn cycle_request(target: Option<crate::cycle::RollupTarget>) -> PreaggCycleRequest {
+    PreaggCycleRequest {
+        workspace_id: Uuid::nil(),
+        force: false,
+        target,
+    }
+}
+
+/// The sweep is off unless the deployment opts in: an untargeted cycle on a
+/// deployment that did not set `OXY_PREAGG_LEFTOVER_SWEEP` does not sweep.
+#[test]
+fn the_sweep_does_not_run_unless_the_deployment_opts_in() {
+    assert!(!sweep_enabled(&worker_config(false), &cycle_request(None)));
+    assert!(sweep_enabled(&worker_config(true), &cycle_request(None)));
+}
+
+/// A targeted cycle never sweeps, opted in or not.
+#[test]
+fn a_targeted_cycle_never_sweeps() {
+    let target = || {
+        Some(crate::cycle::RollupTarget {
+            view: "orders".to_string(),
+            rollup: "daily".to_string(),
+        })
+    };
+    assert!(!sweep_enabled(
+        &worker_config(true),
+        &cycle_request(target())
+    ));
+    assert!(!sweep_enabled(
+        &worker_config(false),
+        &cycle_request(target())
+    ));
+}

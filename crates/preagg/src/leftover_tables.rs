@@ -27,6 +27,14 @@
 //!   lock are unbounded, so the age is a day, far past any build still running
 //!   in another process.
 //!
+//! **Off by default** ([`sweep_enabled`]): it runs only where the deployment
+//! sets `OXY_PREAGG_LEFTOVER_SWEEP=1` (`PreaggWorkerConfig::leftover_sweep`).
+//! On staging (2026-12-01) its `information_schema.tables` listing ran about
+//! 350 s on a 20,000-table tenant, past [`SWEEP_TIMEOUT`], and the shared
+//! Airhouse analytics data plane was OOM-killed twice during sweep activity.
+//! It stays off until the listing reads the DuckLake catalog in small batches
+//! under a time and memory budget. The per-build drop is not gated.
+//!
 //! Nothing here fails a cycle: an error is logged and the next cycle tries
 //! again. It runs before the cycle's rebuilds, so it is kept short: at most
 //! [`MAX_DROPS_PER_SWEEP`] tables per database per cycle (a large backlog
@@ -100,8 +108,14 @@ pub(crate) fn select_leftovers(
         .collect()
 }
 
-/// Sweep each Airhouse database the cycle's views run on. A targeted cycle (a
-/// person's Rebuild of one rollup) does not sweep.
+/// Whether this cycle sweeps: only when the deployment opted in, and never for
+/// a targeted cycle (a person's Rebuild of one rollup).
+pub(crate) fn sweep_enabled(config: &PreaggWorkerConfig, request: &PreaggCycleRequest) -> bool {
+    config.leftover_sweep && request.target.is_none()
+}
+
+/// Sweep each Airhouse database the cycle's views run on, when
+/// [`sweep_enabled`] says so.
 pub(crate) async fn sweep_workspace(
     host: &CycleHost,
     config: &PreaggWorkerConfig,
@@ -109,7 +123,7 @@ pub(crate) async fn sweep_workspace(
     request: &PreaggCycleRequest,
     cancel: &CancellationToken,
 ) {
-    if request.target.is_some() {
+    if !sweep_enabled(config, request) {
         return;
     }
     let mut by_database: HashMap<&str, Vec<&str>> = HashMap::new();
