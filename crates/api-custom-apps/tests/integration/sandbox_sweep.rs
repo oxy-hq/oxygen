@@ -7,7 +7,8 @@ use chrono::{DateTime, Duration, Utc};
 use entity::apps;
 use oxy_api_custom_apps::custom_apps_sandboxes::maintenance::{stale_teardown, sweep};
 use oxy_api_custom_apps::custom_apps_sandboxes::teardown::run_id_of;
-use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, activity, idle_ttl, ops};
+use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_custom_apps::sandbox_activity::{self as activity, idle_ttl};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     Statement,

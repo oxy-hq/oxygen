@@ -44,8 +44,8 @@ use crate::custom_apps_functions::check_run::{self, Asked, TriggerError};
 use crate::custom_apps_functions::{
     FunctionJobTrigger, WebhookContract, function_webhook_contract,
 };
-use crate::custom_apps_sandboxes::activity::is_past_idle_expiry;
-use crate::custom_apps_secrets::scope::secret_name;
+use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
+use oxy_custom_apps::secret_scope::secret_name;
 
 type Refusal = (StatusCode, String);
 

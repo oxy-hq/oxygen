@@ -8,9 +8,9 @@
 use axum::http::StatusCode;
 use chrono::{Duration, Utc};
 use entity::app_environments;
-use oxy_api_custom_apps::custom_apps_outbox::{self as outbox, Message};
 use oxy_api_custom_apps::custom_apps_storage::RetentionPolicy;
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_custom_apps::outbox::{self as outbox, Message};
 use sea_orm::EntityTrait;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;

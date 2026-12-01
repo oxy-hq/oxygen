@@ -68,8 +68,8 @@
 // split cuts them into (`core`, `bundles`, `usage`, and `planes`, which is its
 // own directory already), and re-exported here so every
 // `oxy_custom_apps::<module>` path still resolves. `self::` is load-bearing: a
-// bare `core::` here is ambiguous with the `core` crate. `storage` is a child
-// of `planes`, re-exported here as `oxy_custom_apps::storage`.
+// bare `core::` here is ambiguous with the `core` crate. `storage` and `outbox`
+// are children of `planes`, re-exported here as `oxy_custom_apps::{storage, outbox}`.
 pub mod bundles;
 pub mod core;
 pub mod planes;
@@ -80,13 +80,14 @@ pub use self::bundles::{
     function_schema, precompress, publish_attempts, updates,
 };
 pub use self::core::{
-    agent, agent_built, app_check, auth, authenticate, automation_run, build_state, cache, calls,
-    catalog, custom_domains, env_resolve, environments, events, function_trigger, gate,
-    github_oidc_keys, manifest, non_production, platform_access, publish_authz, reach, resolve,
-    sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_grants,
-    secret_scope, source, staging_pin, sync, thread_source, workspace_actions, write_record,
+    agent, agent_built, app_check, app_names, auth, authenticate, automation_run, build_state,
+    cache, calls, catalog, custom_domains, env_resolve, environments, events, function_trigger,
+    gate, github_oidc_keys, manifest, non_production, platform_access, publish_authz, reach,
+    resolve, sandbox_activity, sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention,
+    secret_audit, secret_grants, secret_scope, source, staging_pin, sync, thread_source,
+    workspace_actions, write_record,
 };
-pub use self::planes::storage;
+pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{

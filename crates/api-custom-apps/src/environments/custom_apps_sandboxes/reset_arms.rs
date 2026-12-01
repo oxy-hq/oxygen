@@ -23,9 +23,9 @@ use super::SandboxError;
 use super::airhouse_overlay::reset_airhouse_overlay;
 use super::reset::{PlaneReset, ResetStatus, ResetTarget};
 use crate::custom_apps_migrations::AirhouseDrop;
-use crate::custom_apps_outbox;
 use crate::custom_apps_secrets::delete_environment_secrets;
 use crate::custom_apps_storage::{delete_environment_assets, delete_environment_prefix};
+use oxy_custom_apps::outbox;
 use oxy_custom_apps::planes::{AirhouseMode, Plane, environment_planes};
 
 fn done(plane: Plane) -> PlaneReset {
@@ -75,13 +75,9 @@ pub(super) async fn secrets(target: &ResetTarget<'_>) -> Result<PlaneReset, Sand
 
 /// Delete the environment's captured messages.
 pub(super) async fn messages(target: &ResetTarget<'_>) -> Result<PlaneReset, SandboxError> {
-    delete_environment_prefix(
-        target.app.id,
-        target.environment,
-        custom_apps_outbox::PREFIX,
-    )
-    .await
-    .map_err(|e| SandboxError::db("delete the outbox", e))?;
+    delete_environment_prefix(target.app.id, target.environment, outbox::PREFIX)
+        .await
+        .map_err(|e| SandboxError::db("delete the outbox", e))?;
     Ok(done(Plane::Messages))
 }
 

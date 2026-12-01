@@ -1,12 +1,16 @@
 //! The planes of a custom app: the kinds of state an app has, each of which an
 //! environment or branch gives its own home
 //! (`internal-docs/2026-11-02-custom-app-branches-design.md` §3).
+//!
+//! `outbox` is the messages plane's `capture` home: the email and notifications
+//! a function sent, kept in the environment's own storage silo.
 
 pub mod airhouse;
 mod environment;
 mod fetch;
 #[cfg(test)]
 mod fetch_tests;
+pub mod outbox;
 mod request;
 mod semantic;
 mod spec;

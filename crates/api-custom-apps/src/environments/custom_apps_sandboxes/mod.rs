@@ -18,7 +18,7 @@
 //! * [`planes`] and [`reset`] — `PUT …/planes` and `POST …/reset`: choose the
 //!   modes of an environment's planes, and put a plane back;
 //! * [`delete`] — the first half of a delete, under the sandbox's row lock;
-//! * [`activity`] — when a sandbox was last used, and so when it expires;
+//! * [`activity`](oxy_custom_apps::sandbox_activity) — when a sandbox was last used, and so when it expires;
 //! * `view` — rows to the [`EnvironmentDto`], with the builds, owners and
 //!   invocations they reference looked up once;
 //! * [`handlers`] — the four routes under `/api/customer-apps/{id}/environments`;
@@ -40,7 +40,6 @@
 //! staging) on top of the staff console's own guards, and refuses a publish
 //! token. Ownership is recorded and shown, not enforced.
 
-pub mod activity;
 pub mod agent_draft;
 pub(crate) mod agent_publish;
 pub mod airhouse_overlay;
@@ -93,21 +92,6 @@ pub const MAX_SANDBOXES_PER_APP: u64 = 20;
 /// granted (sandbox agent credential design, decision 2), counting those still
 /// being torn down. A crashed agent leaves at most this many behind.
 pub const MAX_SANDBOXES_PER_TOKEN: u64 = 3;
-
-pub const IDLE_DAYS_ENV: &str = "OXY_APP_SANDBOX_IDLE_DAYS";
-const DEFAULT_IDLE_DAYS: i64 = 7;
-
-/// How long a sandbox may sit unused — no publish and no function invocation
-/// — before the maintenance loop deletes it: `OXY_APP_SANDBOX_IDLE_DAYS`,
-/// default 7, at least 1.
-pub fn idle_ttl() -> chrono::Duration {
-    let days = std::env::var(IDLE_DAYS_ENV)
-        .ok()
-        .and_then(|v| v.trim().parse::<i64>().ok())
-        .unwrap_or(DEFAULT_IDLE_DAYS)
-        .max(1);
-    chrono::Duration::days(days)
-}
 
 /// Who created a sandbox. Shown, never enforced.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -183,7 +167,7 @@ pub struct EnvironmentDto {
 pub enum TeardownReason {
     /// Someone asked for it.
     Deleted,
-    /// It sat idle past [`idle_ttl`].
+    /// It sat idle past [`idle_ttl`](oxy_custom_apps::sandbox_activity::idle_ttl).
     Expired,
     /// Its teardown did not finish, and the maintenance loop queued it again.
     Retried,

@@ -12,7 +12,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use oxy_api_custom_apps::custom_apps_sandboxes::activity;
+use oxy_custom_apps::sandbox_activity as activity;
 use serde_json::{Value, json};
 
 use super::{platform, post_admin, send, spawn_driver, wait_for_run};

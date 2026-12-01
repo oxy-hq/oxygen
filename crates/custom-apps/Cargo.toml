@@ -84,6 +84,9 @@ agentic-core = { workspace = true }
 oxy-test-utils = { workspace = true }
 # `usage_fixtures`' stand-in for Airhouse, for this crate's own tests.
 duckdb = { workspace = true }
+# Tests only: `sandbox_activity` holds its activity filter to the partial
+# index's predicate (`migration::FUNCTION_INVOCATION_ACTIVITY_PREDICATE`).
+migration = { workspace = true }
 # Tests only: the sandbox-agent credential fixture (`agent_fixture`). No
 # normal dependency since depth D5.
 oxy-app-core = { workspace = true, features = ["test-fixtures"] }

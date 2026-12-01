@@ -85,7 +85,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_SANDBOX_IDLE_DAYS",
-        "crates/api-custom-apps/src/environments/custom_apps_sandboxes/mod.rs",
+        "crates/custom-apps/src/core/sandbox_activity.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

@@ -16,6 +16,7 @@ use chrono::{DateTime, SubsecRound, Utc};
 use entity::{app_environments, apps};
 use oxy_app_core::audit;
 use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_custom_apps::sandbox_activity as activity;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect,
@@ -26,7 +27,7 @@ use uuid::Uuid;
 use super::expiry_audit::expiry_entry;
 use super::ops::{require_sandbox, scoped};
 use super::teardown::{self, SandboxTeardownTask};
-use super::{SandboxError, TeardownReason, activity};
+use super::{SandboxError, TeardownReason};
 use crate::custom_apps_environments::{self, EnvAction};
 
 /// Mark the sandbox deleting, clear its pointer and queue its teardown;

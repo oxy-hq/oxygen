@@ -32,7 +32,7 @@ fn rendered() -> RenderedEmail {
     }
 }
 
-fn body_of(message: crate::custom_apps_outbox::Message) -> serde_json::Value {
+fn body_of(message: oxy_custom_apps::outbox::Message) -> serde_json::Value {
     let (_, bytes) = message
         .encode(chrono::Utc::now(), Uuid::nil())
         .expect("encodes");

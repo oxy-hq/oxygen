@@ -5,7 +5,6 @@ use oxy_custom_apps::catalog::install_state::{self, StoreState};
 use oxy_custom_apps::source::AppSource;
 use sea_orm::{DatabaseConnection, DbErr};
 use tracing::warn;
-use uuid::Uuid;
 
 /// Apply what `install`'s store lacks of its catalog app's production files,
 /// and record where it stands:
@@ -30,7 +29,7 @@ pub async fn refresh_store(
         Err(e) => {
             let previous = install_state::state_of(db, install.id).await?;
             let pinned = previous.and_then(|row| row.pinned_build_id);
-            if has_store(db, install, catalog_app_id).await {
+            if install_state::has_store(db, install, catalog_app_id).await {
                 warn!(install_id = %install.id, error = %e, "a catalog install's store did not migrate");
                 (StoreState::Failed, pinned, Some(e.to_string()))
             } else {
@@ -40,22 +39,4 @@ pub async fn refresh_store(
     };
     install_state::record(db, install, state, pinned, error).await?;
     Ok(state)
-}
-
-/// Whether `install`'s org has the store its catalog app's writer names. A
-/// read that fails counts as having one, so the failure is shown, not hidden
-/// as a store still to provision.
-pub(crate) async fn has_store(
-    db: &DatabaseConnection,
-    install: &apps::Model,
-    catalog_app_id: Uuid,
-) -> bool {
-    let Ok(writer) = oxy_oltp::schema::WriterRef::app(
-        oxy_oltp::catalog_writer::catalog_writer_name(catalog_app_id),
-    ) else {
-        return true;
-    };
-    oxy_oltp::resolver::writer_is_provisioned(db, install.org_id, &writer)
-        .await
-        .unwrap_or(true)
 }

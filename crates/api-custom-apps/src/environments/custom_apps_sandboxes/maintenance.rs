@@ -7,7 +7,8 @@
 //!
 //! Each pass ([`sweep`]):
 //! 1. **Expire** up to [`SANDBOXES_PER_PASS`] active sandboxes whose last
-//!    activity (`super::activity`) is more than [`super::idle_ttl`] ago: each
+//!    activity (`oxy_custom_apps::sandbox_activity`) is more than
+//!    [`activity::idle_ttl`] ago: each
 //!    is deleted exactly as a `DELETE` would (`ops::begin_delete`), with no
 //!    actor and the reason `expired`.
 //! 2. **End** the sandboxes of sandbox agent tokens that were revoked or
@@ -49,6 +50,7 @@ use chrono::{DateTime, Utc};
 use entity::{app_environments, apps};
 use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_custom_apps::planes::{AirhouseMode, OltpMode, ResolvedPlanes};
+use oxy_custom_apps::sandbox_activity as activity;
 use oxy_oltp::env_branches::EXPIRY_DAYS;
 use sea_orm::sea_query::{Expr, Func};
 use sea_orm::{
@@ -60,7 +62,7 @@ use uuid::Uuid;
 use super::copies::{expires_row, holding_copies, overlay_key_of};
 use super::delete::forked_at;
 use super::ops::Expect;
-use super::{SandboxError, TeardownReason, activity, ops};
+use super::{SandboxError, TeardownReason, ops};
 
 pub const INTERVAL_ENV: &str = "OXY_APP_SANDBOX_MAINTENANCE_INTERVAL_SECS";
 const DEFAULT_INTERVAL_SECS: u64 = 900;
@@ -164,7 +166,7 @@ pub async fn sweep_with(
     now: DateTime<Utc>,
     expires: fn(&ResolvedPlanes) -> bool,
 ) -> Result<usize, DbErr> {
-    let ttl = super::idle_ttl();
+    let ttl = activity::idle_ttl();
     let idle_since = Expect::IdleSince(now - ttl);
     let idle = activity::idle_sandboxes(db, now, ttl, SANDBOXES_PER_PASS)
         .await?

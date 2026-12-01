@@ -1,7 +1,7 @@
 //! `ctx.email.send` and `ctx.notify` under the messages plane's `capture`
 //! home (`Isolate(Target::Outbox)`): the message is rendered as it would have
 //! gone out, sent to nobody, and kept in the environment's outbox
-//! (`custom_apps_outbox`).
+//! (`oxy_custom_apps::outbox`).
 //!
 //! Capture needs no invoking user, so a scheduled run captures where the
 //! invoker home would refuse it. It still counts against the silo's storage
@@ -17,7 +17,7 @@ use uuid::Uuid;
 use super::super::data_audit::InvocationIdentity;
 use super::super::env_policy::HostOp;
 use super::ProjectFunctionHost;
-use crate::custom_apps_outbox::{self as outbox, Message};
+use oxy_custom_apps::outbox::{self as outbox, Message};
 
 impl ProjectFunctionHost {
     /// Keep a `ctx.email.send` in the outbox. The payload is validated and

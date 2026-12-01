@@ -83,7 +83,7 @@ pub struct ParsedAppHost {
 ///   suffix names the oxy *cluster*, not the app environment.
 /// - The first label splits on `--` into exactly two segments (production) or
 ///   three (environment first). App slugs cannot contain `--`
-///   (`admin/apps/ops.rs::is_valid_slug`) and org slugs cannot either
+///   (`oxy_custom_apps::app_names::is_valid_slug`) and org slugs cannot either
 ///   (`organizations/ops.rs::is_reserved_slug`), so the split is unambiguous.
 /// - A three-segment host must name a non-production environment: production is
 ///   only ever the bare form, so every environment has exactly one host.

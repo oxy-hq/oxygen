@@ -202,7 +202,7 @@ async fn record_outcome(
     let pinned = state_of(db, install.id)
         .await?
         .and_then(|row| row.pinned_build_id);
-    if crate::catalog_installs::refresh::has_store(db, install, catalog_app_id).await {
+    if oxy_custom_apps::catalog::install_state::has_store(db, install, catalog_app_id).await {
         let pin = pinned.or(previous);
         record(db, install, StoreState::Failed, pin, Some(e.to_string())).await
     } else {

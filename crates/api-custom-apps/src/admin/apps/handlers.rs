@@ -26,7 +26,7 @@ use super::ops::*;
 use crate::custom_apps_source::SourceSpec;
 
 pub(crate) use super::dto::{CreateAppRequest, ListAppsQuery};
-pub(crate) use super::ops::validate_display_name;
+use oxy_custom_apps::app_names::{is_valid_slug, validate_display_name};
 pub(crate) use oxy_server_authz::staff::org_filter::{scope_org_filter, scope_org_filter_checked};
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.

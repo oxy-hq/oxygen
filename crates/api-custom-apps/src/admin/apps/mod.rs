@@ -43,6 +43,8 @@ mod invocation_read;
 pub mod invocations;
 /// An app's failures grouped per `(function, fingerprint)` — the pager's key.
 pub mod issues;
+/// The list rows' `availability` field: the per-app availability reading, in one read.
+pub mod list_availability;
 /// The staff routes over an app's OLTP change stream: resync, interval, sync
 /// now and status.
 pub mod oltp_changes;
@@ -59,11 +61,6 @@ pub mod recent_traces;
 /// Production's releases over a window, each beside the one before it, and
 /// the three environments' pointer moves.
 pub mod releases;
-/// Slug validation, re-exported so the (non-admin) `/publish` route can reject a
-/// slug before it becomes a schema name / path — see `custom_apps_publish`.
-pub(crate) use ops::is_valid_slug;
-/// The list rows' `availability` field: the per-app availability reading, in one read.
-pub mod list_availability;
 /// Run now `as=schedule`: a scheduled function run once as its schedule would.
 pub mod run_as_schedule;
 /// The audit row of "run now", for every credential.

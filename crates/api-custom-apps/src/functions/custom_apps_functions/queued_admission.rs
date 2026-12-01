@@ -27,7 +27,7 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DbErr, EntityTrait};
 
 use crate::custom_apps_env_resolve::ResolvedEnvironment;
-use crate::custom_apps_sandboxes::activity;
+use oxy_custom_apps::sandbox_activity as activity;
 
 pub(crate) use oxy_custom_apps::function_trigger::QueuedTrigger;
 

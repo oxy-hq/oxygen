@@ -330,7 +330,7 @@ async fn the_beacon_is_accepted_in_its_own_sandbox_and_no_other_post_is() {
 }
 
 /// What a sandbox's idle clock reads: its pointer's `updated_at` and its
-/// function invocations (`custom_apps_sandboxes::activity`).
+/// function invocations (`oxy_custom_apps::sandbox_activity`).
 async fn activity(db: &DatabaseConnection, app: Uuid) -> (String, i64) {
     let row = db
         .query_one_raw(Statement::from_sql_and_values(

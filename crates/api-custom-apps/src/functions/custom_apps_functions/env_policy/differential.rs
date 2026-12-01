@@ -155,7 +155,7 @@ fn notify_recipients(policy: &EnvPolicy) -> BTreeSet<String> {
 fn outbox_writes(policy: &EnvPolicy) -> BTreeSet<String> {
     policy
         .outbox_silo(APP)
-        .map(|silo| format!("{}{}", silo.prefix(), crate::custom_apps_outbox::PREFIX))
+        .map(|silo| format!("{}{}", silo.prefix(), oxy_custom_apps::outbox::PREFIX))
         .into_iter()
         .collect()
 }

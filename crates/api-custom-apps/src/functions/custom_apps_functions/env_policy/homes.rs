@@ -206,7 +206,7 @@ impl EnvPolicy {
     /// The secret-path segment an op isolated to [`Target::EnvSecrets`]
     /// writes under: `apps/<app_id>/<segment>/<KEY>`. `None` in production.
     pub fn secret_segment(&self) -> Option<String> {
-        crate::custom_apps_secrets::scope::environment_segment(&self.environment)
+        oxy_custom_apps::secret_scope::environment_segment(&self.environment)
     }
 
     /// The silo `op` of `app_id` works in here: production's when the op runs

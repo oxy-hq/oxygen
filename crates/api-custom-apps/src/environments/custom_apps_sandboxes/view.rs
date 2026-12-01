@@ -8,12 +8,13 @@ use chrono::{DateTime, Utc};
 use entity::{app_builds, app_environments, apps, users};
 use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use oxy_app_core::custom_apps_host_dispatch::environment_url_for;
+use oxy_custom_apps::sandbox_activity as activity;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
 use super::copies::{copies_expire_at, holding_copies, overlay_key_of};
 use super::oltp_branch_dto::OltpBranchDto;
-use super::{EnvironmentDto, OwnerDto, activity, oltp_state};
+use super::{EnvironmentDto, OwnerDto, oltp_state};
 use oxy_custom_apps::planes::{PlaneSpec, default_parent};
 
 /// What the rows of one app need looked up to be shown.
@@ -56,7 +57,7 @@ impl<'a> View<'a> {
             builds: load_builds(db, build_ids).await?,
             emails: load_emails(db, owner_ids).await?,
             last_invocations: activity::last_invocations(db, app.id).await?,
-            ttl: super::idle_ttl(),
+            ttl: activity::idle_ttl(),
             oltp_cut: oltp_cut(db, app, rows).await?,
             oltp_branches: oltp_branches(db, app, rows).await?,
             holding: holding(db, rows).await?,

@@ -1,6 +1,6 @@
 //! `GET /api/customer-apps/{id}/environments/{name}/outbox?limit=N` — the
 //! email and notifications an environment captured instead of sending
-//! (`custom_apps_outbox`), newest first.
+//! (`oxy_custom_apps::outbox`), newest first.
 //!
 //! The same door as `…/tail`, which reads the same function output
 //! (`custom_apps_tail::admission`): the app's admins with non-production
@@ -8,7 +8,7 @@
 //! no outbox: `409 production_has_no_planes`.
 //!
 //! `?limit=` is a whole number of at least 1; more than
-//! [`MAX_LIMIT`](crate::custom_apps_outbox::MAX_LIMIT) answers that many.
+//! [`MAX_LIMIT`](oxy_custom_apps::outbox::MAX_LIMIT) answers that many.
 //! The answer is `{"messages": [...], "has_more": bool}`.
 
 use axum::extract::{Path, Query};
@@ -22,8 +22,8 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::SandboxError;
-use crate::custom_apps_outbox::{self as outbox, DEFAULT_LIMIT, MAX_LIMIT};
 use crate::custom_apps_tail::admission::{self, TailError};
+use oxy_custom_apps::outbox::{self as outbox, DEFAULT_LIMIT, MAX_LIMIT};
 
 #[derive(Debug, Deserialize)]
 pub struct OutboxQuery {

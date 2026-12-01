@@ -13,7 +13,7 @@
 //!
 //! The rule is stated twice — [`last_activity`] in Rust for what the API
 //! shows, and [`IDLE_SANDBOXES_SQL`] for what the sweep selects — and
-//! `tests/custom_apps/sandbox_sweep.rs` holds the two together.
+//! `oxy-api-custom-apps`' `tests/integration/sandbox_sweep.rs` holds the two together.
 
 use std::collections::HashMap;
 
@@ -26,6 +26,21 @@ use uuid::Uuid;
 /// activity query below states the filter in its SQL; a test holds the three
 /// to this list.
 pub const NOT_ACTIVITY_MODES: [&str; 2] = ["schedule", "webhook"];
+
+pub const IDLE_DAYS_ENV: &str = "OXY_APP_SANDBOX_IDLE_DAYS";
+const DEFAULT_IDLE_DAYS: i64 = 7;
+
+/// How long a sandbox may sit unused — no publish and no function invocation
+/// — before the maintenance loop deletes it: `OXY_APP_SANDBOX_IDLE_DAYS`,
+/// default 7, at least 1.
+pub fn idle_ttl() -> chrono::Duration {
+    let days = std::env::var(IDLE_DAYS_ENV)
+        .ok()
+        .and_then(|v| v.trim().parse::<i64>().ok())
+        .unwrap_or(DEFAULT_IDLE_DAYS)
+        .max(1);
+    chrono::Duration::days(days)
+}
 
 /// A sandbox's last activity: the later of its last pointer move and its
 /// newest function invocation.
@@ -116,7 +131,7 @@ pub async fn is_past_idle_expiry<C: ConnectionTrait>(
 ) -> Result<bool, DbErr> {
     let invoked = last_invocation(db, row.app_id, &row.name).await?;
     let active = last_activity(row.updated_at.with_timezone(&Utc), invoked);
-    Ok(is_idle(active, now, super::idle_ttl()))
+    Ok(is_idle(active, now, idle_ttl()))
 }
 
 /// Active sandboxes idle since before `$1`, oldest pointer move first, at most
@@ -187,7 +202,7 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        let source = include_str!("activity.rs");
+        let source = include_str!("sandbox_activity.rs");
         let body = source.split("#[cfg(test)]").next().expect("the module");
         assert_eq!(
             body.matches(&filter).count(),
@@ -209,5 +224,18 @@ mod tests {
         assert!(!is_idle(active, at(8, 9), week), "exactly a week: spared");
         assert!(is_idle(active, at(8, 10), week), "an hour past");
         assert!(is_idle(active, at(2, 10), chrono::Duration::days(1)));
+    }
+
+    /// One week by default; the override is whole days, never under one.
+    /// nextest runs each test in its own process, so the env writes are its own.
+    #[test]
+    fn idle_ttl_is_a_week_unless_overridden_and_never_under_a_day() {
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::remove_var(IDLE_DAYS_ENV) };
+        assert_eq!(idle_ttl(), chrono::Duration::days(7));
+        for (raw, days) in [("3", 3), (" 14 ", 14), ("0", 1), ("-5", 1), ("soon", 7)] {
+            unsafe { std::env::set_var(IDLE_DAYS_ENV, raw) };
+            assert_eq!(idle_ttl(), chrono::Duration::days(days), "{raw:?}");
+        }
     }
 }

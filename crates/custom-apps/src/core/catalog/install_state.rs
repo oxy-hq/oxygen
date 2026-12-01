@@ -15,7 +15,9 @@ use std::collections::HashMap;
 
 use entity::{apps, catalog_install_state};
 use sea_orm::sea_query::OnConflict;
-use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Set};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, Set,
+};
 use uuid::Uuid;
 
 /// Where an install's store stands.
@@ -113,6 +115,24 @@ pub async fn record<C: ConnectionTrait>(
     // The pin rides the install's cached resolution.
     crate::cache::invalidate_app_resolution_cache_for_app(install.id);
     Ok(())
+}
+
+/// Whether `install`'s org has the store its catalog app's writer names. A
+/// read that fails counts as having one, so the failure is shown, not hidden
+/// as a store still to provision.
+pub async fn has_store(
+    db: &DatabaseConnection,
+    install: &apps::Model,
+    catalog_app_id: Uuid,
+) -> bool {
+    let Ok(writer) = oxy_oltp::schema::WriterRef::app(
+        oxy_oltp::catalog_writer::catalog_writer_name(catalog_app_id),
+    ) else {
+        return true;
+    };
+    oxy_oltp::resolver::writer_is_provisioned(db, install.org_id, &writer)
+        .await
+        .unwrap_or(true)
 }
 
 #[cfg(test)]

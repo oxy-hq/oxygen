@@ -130,7 +130,7 @@ fn refuse_malformed(input: &PublishInput) -> Result<(), PublishError> {
     if !store::is_valid_build_id(&input.build_id) {
         return Err(PublishError::InvalidBuildId(input.build_id.clone()));
     }
-    if !crate::admin::apps::is_valid_slug(&input.app_slug) {
+    if !oxy_custom_apps::app_names::is_valid_slug(&input.app_slug) {
         return Err(PublishError::InvalidSlug(input.app_slug.clone()));
     }
     Ok(())

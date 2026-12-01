@@ -16,13 +16,13 @@
 use std::future::Future;
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use crate::custom_apps_sandbox_instance::is_of_instance;
-use crate::custom_apps_storage::{self as storage, ListPage, Silo, StorageError};
+use crate::sandbox_instance::is_of_instance;
+use crate::storage::{self as storage, ListPage, Silo, StorageError};
 
 /// Where an environment's captured messages sit, relative to its silo.
 pub const PREFIX: &str = "_outbox/";

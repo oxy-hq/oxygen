@@ -207,7 +207,7 @@ impl PublishForm {
         // chars before it lands in the apps row (defense against injection via
         // the uploaded manifest / multipart field).
         if let Some(n) = &raw.name {
-            crate::admin::apps::handlers::validate_display_name(n).map_err(bad_request)?;
+            oxy_custom_apps::app_names::validate_display_name(n).map_err(bad_request)?;
         }
         if let Some(bad) = raw.semantic_revision_invalid {
             return Err(bad_request(format!(

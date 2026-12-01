@@ -83,7 +83,7 @@ pub use environments::{
     custom_apps_env_branch, custom_apps_env_schedules, custom_apps_nonproduction,
     custom_apps_sandboxes, custom_apps_staging_held, staging_held,
 };
-pub use events::{app_events, custom_apps_outbox, webhooks};
+pub use events::{app_events, webhooks};
 pub use functions::{app_function_executor, custom_apps_functions, function_runtime};
 pub use oltp::{custom_apps_migrations, oltp_changes};
 pub(crate) use publish::custom_apps_publish_audit;

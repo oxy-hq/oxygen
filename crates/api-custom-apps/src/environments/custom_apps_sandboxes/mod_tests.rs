@@ -117,19 +117,6 @@ fn an_internal_error_does_not_leak_its_detail() {
     assert_eq!(error.to_string(), "internal error");
 }
 
-/// One week by default; the override is whole days, never under one.
-/// nextest runs each test in its own process, so the env writes are its own.
-#[test]
-fn idle_ttl_is_a_week_unless_overridden_and_never_under_a_day() {
-    // SAFETY: nextest runs each test in its own process.
-    unsafe { std::env::remove_var(IDLE_DAYS_ENV) };
-    assert_eq!(idle_ttl(), chrono::Duration::days(7));
-    for (raw, days) in [("3", 3), (" 14 ", 14), ("0", 1), ("-5", 1), ("soon", 7)] {
-        unsafe { std::env::set_var(IDLE_DAYS_ENV, raw) };
-        assert_eq!(idle_ttl(), chrono::Duration::days(days), "{raw:?}");
-    }
-}
-
 #[test]
 fn the_environment_object_always_carries_every_field() {
     let now = Utc::now();

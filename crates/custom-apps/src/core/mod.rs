@@ -11,6 +11,7 @@ pub mod agent_built;
 /// The platform checker on a custom app's staging (`Action::AppCheck`) and
 /// its production (`Action::AppCheckProduction`).
 pub mod app_check;
+pub mod app_names;
 pub mod auth;
 pub mod authenticate;
 pub mod automation_run;
@@ -31,6 +32,7 @@ pub mod platform_access;
 pub mod publish_authz;
 pub mod reach;
 pub mod resolve;
+pub mod sandbox_activity;
 pub mod sandbox_instance;
 pub mod sandbox_own;
 pub mod sandbox_reach;

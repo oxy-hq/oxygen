@@ -59,7 +59,7 @@ use tracing::error;
 use uuid::Uuid;
 
 use super::env_policy::{EnvPolicy, SecretsHome};
-use crate::custom_apps_secrets::scope;
+use oxy_custom_apps::secret_scope as scope;
 
 const TTL: Duration = Duration::from_secs(60);
 /// Apps × environments a replica serves live, with room to spare.
@@ -253,7 +253,7 @@ fn secrets_home(policy: &EnvPolicy) -> SecretsHome {
 ///
 /// Outside production the environment's own path, `apps/<app_id>/<env>/<KEY>`,
 /// is read instead, falling back to production's value only for the
-/// manifest's `shared` keys (`custom_apps_secrets::scope`); production reads
+/// manifest's `shared` keys (`oxy_custom_apps::secret_scope`); production reads
 /// its top-level keys only, never an environment's.
 ///
 /// Then the workspace secrets a workspace admin shared with the app, each

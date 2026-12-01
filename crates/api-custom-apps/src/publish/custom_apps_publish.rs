@@ -319,7 +319,7 @@ pub enum PublishError {
     InvalidBuildId(String),
     /// The `app_slug` cannot safely become a schema/role name, a `repo_path`
     /// segment, or the served `/customer-apps/{org}/{slug}/` base path. Surfaced
-    /// as 422 — see `admin::apps::is_valid_slug`. Crucially, an `_` in a slug
+    /// as 422 — see `oxy_custom_apps::app_names::is_valid_slug`. Crucially, an `_` in a slug
     /// would alias a hyphenated sibling onto one OLTP writer (see
     /// `oxy_oltp::schema::app_writer_name`), which `is_valid_slug` forbids.
     #[error(

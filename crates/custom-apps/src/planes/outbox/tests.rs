@@ -1,12 +1,12 @@
 //! The outbox's object and listing, against the filesystem store.
 
 use chrono::{DateTime, Duration, TimeZone, Utc};
-use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_shared::custom_app_environment::AppEnvironment;
 use serde_json::{Map, json};
 use uuid::Uuid;
 
 use super::{Message, PREFIX, captured_at_of_key, list_newest_first, newest_keys, silo, write};
-use crate::custom_apps_storage::{ListPage, RetentionPolicy, Silo, StorageError, StoredObject};
+use crate::storage::{ListPage, RetentionPolicy, Silo, StorageError, StoredObject};
 
 const APP: Uuid = Uuid::from_u128(7);
 
