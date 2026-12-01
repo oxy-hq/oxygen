@@ -145,6 +145,126 @@ t4 = ["oxy-server"]
 # It is empty when the tiers hold, and it has been since depth G6 (2026-12-01).
 allowed = []
 
+[domain_edges]
+# The domain phase's backlog (crate_domain.py; decision F12(a), 2026-12-01).
+# In the target onion a domain and an infrastructure crate sit side by side,
+# and a domain may not depend on infrastructure: it owns a port (in the domain
+# or the kernel), and an adapter above both implements it. Today's tiers still
+# allow T2 -> T1, so every such dependency is debt to pay before the tier map
+# flips. Each one is named below. This list only shrinks.
+# - A T2 -> T1 dependency NOT listed here fails the check. Never add one to make
+#   a build pass: invert it instead (a port, with the adapter at T3).
+# - A listed one that is no longer T2 -> T1 also fails: the PR that removed it,
+#   or re-tiered one of its ends, deletes its line.
+# Dev-dependencies are exempt. The trailing comment names the wave that removes
+# each line (internal-docs/crate-tiers.md, "The domain phase"): T0 re-tiers the
+# contracts to the kernel, R1-R4 agentic contracts, R5 agentic-ports dissolves,
+# S5 authn types, S6 compile-runtime split, S2 app-core, S3 workspace-runtime
+# split, S7 oxy split, D domain inversions, CA custom-apps core.
+# 98 lines from 21 crates on 2026-12-01, after H0a (#4736).
+from = "t2"
+to = "t1"
+allowed = [
+  "agentic-airway -> agentic-runtime",          # R1-R4
+  "agentic-analytics -> agentic-connector",     # R1-R4
+  "agentic-analytics -> agentic-llm",           # R1-R4
+  "agentic-analytics -> agentic-runtime",       # R1-R4
+  "agentic-analytics -> agentic-semantic",      # T0
+  "agentic-automation -> agentic-connector",    # R1-R4
+  "agentic-automation -> agentic-runtime",      # R1-R4
+  "agentic-automation -> agentic-semantic",     # T0
+  "agentic-automation -> omni",                 # D
+  "agentic-automation -> oxy-looker",           # D
+  "agentic-ports -> agentic-connector",         # R5
+  "agentic-ports -> agentic-llm",               # R5
+  "agentic-ports -> agentic-runtime",           # R5
+  "agentic-ports -> agentic-semantic",          # R5
+  "oxy -> oxy-compile",                         # S7
+  "oxy -> oxy-config",                          # S7
+  "oxy -> oxy-git",                             # S7
+  "oxy -> oxy-platform",                        # S7
+  "oxy -> oxy-semantic",                        # S7
+  "oxy-app-core -> agentic-connector",          # S2
+  "oxy-app-core -> agentic-runtime",            # S2
+  "oxy-app-core -> agentic-semantic",           # S2
+  "oxy-app-core -> contracts-authz",            # S2
+  "oxy-app-core -> oxy-auth",                   # S2
+  "oxy-app-core -> oxy-compile",                # S2
+  "oxy-app-core -> oxy-config",                 # S2
+  "oxy-app-core -> oxy-git",                    # S2
+  "oxy-app-core -> oxy-host-dispatch",          # S2
+  "oxy-app-core -> oxy-observability",          # S2
+  "oxy-app-core -> oxy-oltp",                   # S2
+  "oxy-app-core -> oxy-platform",               # S2
+  "oxy-app-core -> oxy-telemetry",              # S2
+  "oxy-cameras -> airhouse",                    # D
+  "oxy-cameras -> oxy-auth",                    # S5
+  "oxy-cameras -> oxy-platform",                # D
+  "oxy-cameras -> oxy-slack-client",            # D
+  "oxy-cameras -> oxy-unifi",                   # D
+  "oxy-compile-runtime -> agentic-runtime",     # S6
+  "oxy-compile-runtime -> oxy-compile",         # S6
+  "oxy-compile-runtime -> oxy-config",          # S6
+  "oxy-compile-runtime -> oxy-feature-flags",   # S6
+  "oxy-compile-runtime -> oxy-git",             # S6
+  "oxy-compile-runtime -> oxy-oltp",            # S6
+  "oxy-compile-runtime -> oxy-platform",        # S6
+  "oxy-compile-runtime -> oxy-telemetry",       # S6
+  "oxy-custom-apps -> agentic-connector",       # R1-R4
+  "oxy-custom-apps -> agentic-runtime",         # R1-R4
+  "oxy-custom-apps -> airhouse",                # CA
+  "oxy-custom-apps -> contracts-authz",         # T0
+  "oxy-custom-apps -> oxy-auth",                # S5
+  "oxy-custom-apps -> oxy-compile",             # CA
+  "oxy-custom-apps -> oxy-config",              # T0
+  "oxy-custom-apps -> oxy-host-dispatch",       # CA
+  "oxy-custom-apps -> oxy-observability",       # CA
+  "oxy-custom-apps -> oxy-oltp",                # CA
+  "oxy-custom-apps -> oxy-platform",            # CA
+  "oxy-custom-apps -> oxy-telemetry",           # CA
+  "oxy-identity -> oxy-auth",                   # S5
+  "oxy-metric-monitoring -> agentic-runtime",   # R1-R4
+  "oxy-preagg -> agentic-connector",            # R1-R4
+  "oxy-preagg -> agentic-runtime",              # R1-R4
+  "oxy-preagg -> agentic-semantic",             # T0
+  "oxy-preagg -> oxy-compile",                  # D
+  "oxy-previews -> agentic-runtime",            # R1-R4
+  "oxy-previews -> airhouse",                   # D
+  "oxy-project -> oxy-config",                  # S7
+  "oxy-project -> oxy-platform",                # S7
+  "oxy-server-authz -> contracts-authz",        # T0
+  "oxy-server-authz -> oxy-auth",               # S5
+  "oxy-server-authz -> oxy-platform",           # D
+  "oxy-slack -> oxy-platform",                  # D
+  "oxy-slack -> oxy-slack-client",              # D
+  "oxy-test-utils -> migration",                # T0
+  "oxy-usage-report -> agentic-llm",            # R1-R4
+  "oxy-usage-report -> agentic-runtime",        # R1-R4
+  "oxy-workspace-health -> agentic-runtime",    # R1-R4
+  "oxy-workspace-health -> oxy-config",         # T0
+  "oxy-workspace-health -> oxy-observability",  # D
+  "oxy-workspace-health -> oxy-slack-client",   # D
+  "oxy-workspace-runtime -> agentic-connector", # S3
+  "oxy-workspace-runtime -> agentic-llm",       # S3
+  "oxy-workspace-runtime -> agentic-runtime",   # S3
+  "oxy-workspace-runtime -> agentic-semantic",  # S3
+  "oxy-workspace-runtime -> airhouse",          # S3
+  "oxy-workspace-runtime -> contracts-authz",   # S3
+  "oxy-workspace-runtime -> oxy-auth",          # S3
+  "oxy-workspace-runtime -> oxy-compile",       # S3
+  "oxy-workspace-runtime -> oxy-config",        # S3
+  "oxy-workspace-runtime -> oxy-feature-flags", # S3
+  "oxy-workspace-runtime -> oxy-git",           # S3
+  "oxy-workspace-runtime -> oxy-host-dispatch", # S3
+  "oxy-workspace-runtime -> oxy-observability", # S3
+  "oxy-workspace-runtime -> oxy-oltp",          # S3
+  "oxy-workspace-runtime -> oxy-platform",      # S3
+  "oxy-world-model -> agentic-semantic",        # T0
+  "oxy-world-model -> oxy-config",              # T0
+  "oxy-world-model -> oxy-platform",            # D
+  "oxy-world-model -> oxy-semantic",            # T0
+]
+
 [kernel]
 # Kernel purity (crate_kernel.py; user decision 2026-11-30). A T0 crate holds
 # vocabulary only: types, traits, errors and pure functions. No I/O, no

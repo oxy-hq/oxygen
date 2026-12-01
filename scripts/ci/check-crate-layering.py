@@ -7,7 +7,9 @@ no agentic crate in it may only get shorter under its own cap, and every
 dependency that breaks the tiers must be named in the config's allowed list,
 which only shrinks. And it holds the kernel (T0) crates to vocabulary only
 (crate_kernel.py): their third-party dependencies are allowlisted, with a
-backlog that only shrinks.
+backlog that only shrinks. And it names every domain -> infra (T2 -> T1)
+dependency the domain phase must still invert (crate_domain.py), in a backlog
+that only shrinks too.
 
 The dependency-direction rules in internal-docs/backend-architecture.md are
 marked HARD and were enforced by nothing but review. This is the check that
@@ -34,6 +36,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).parent))
+import crate_domain  # noqa: E402  (a sibling module, not an installed package)
 import crate_kernel  # noqa: E402  (a sibling module, not an installed package)
 import crate_tiers  # noqa: E402  (a sibling module, not an installed package)
 
@@ -237,12 +240,18 @@ def main(argv: list[str]) -> int:
     )
     failures += kernel_failures
     summary += "".join(f". Notice: {notice}" for notice in kernel_notices)
+    domain_failures, backlog = _check_domain(raw, tier_config, graph)
+    failures += domain_failures
+    summary += f"; {backlog} domain -> infra dependencies in the backlog"
     if failures:
-        print("Crate tiers, depth and kernel purity:", file=sys.stderr)
+        print(
+            "Crate tiers, depth, kernel purity and the domain backlog:", file=sys.stderr
+        )
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         print(
-            "\nThe tiers, kernel purity and why: internal-docs/crate-tiers.md. A new "
+            "\nThe tiers, kernel purity, the domain backlog and why: "
+            "internal-docs/crate-tiers.md. A new "
             f"crate goes in a tier in {RULES_PATH.name}; never raise a ratchet number "
             "or add to a backlog.",
             file=sys.stderr,
@@ -251,6 +260,16 @@ def main(argv: list[str]) -> int:
 
     print(f"{len(graph)} crates, {len(rules)} rules, no violations; {summary}")
     return 0
+
+
+def _check_domain(
+    raw: dict, tiers: crate_tiers.TierConfig, graph: dict[str, frozenset[str]]
+) -> tuple[list[str], int]:
+    """The domain backlog over the internal graph, by the shipped tier map."""
+    internal = crate_tiers.internal_graph(graph, tiers.exclude)
+    return crate_domain.check_domain(
+        crate_domain.load_domain(raw), tiers.tier_of, internal
+    )
 
 
 # --- self-test -------------------------------------------------------------
@@ -439,6 +458,25 @@ def _self_test_parsing() -> int:
     return passed
 
 
+def _self_test_domain_dev_deps() -> int:
+    """A T2 -> T1 dev-dependency is exempt; a normal or build one is debt."""
+    with open(RULES_PATH, "rb") as f:
+        raw = tomllib.load(f)
+    tiers = crate_tiers.load_tiers(raw)
+    empty = {"domain_edges": {"from": "t2", "to": "t1", "allowed": []}}
+    passed = 0
+    for kind, expect in (("dev", 0), (None, 1), ("build", 1)):
+        metadata = {"packages": [
+            {"name": "oxy-cameras",
+             "dependencies": [{"name": "oxy-git", "kind": kind}]},
+            {"name": "oxy-git", "dependencies": []},
+        ]}
+        failures, count = _check_domain(empty, tiers, graph_from_metadata(metadata))
+        assert count == expect and len(failures) == expect, (kind, failures)
+        passed += 1
+    return passed
+
+
 def _self_test_config() -> int:
     """The ways the layer map and the rule file can be wrong."""
     passed = 0
@@ -486,11 +524,13 @@ def _self_test() -> int:
     passed = _self_test_rules() + _self_test_shipped_tiers()
     passed += _self_test_parsing() + _self_test_config()
     passed += crate_tiers.self_test() + crate_kernel.self_test()
+    passed += crate_domain.self_test() + _self_test_domain_dev_deps()
     with open(RULES_PATH, "rb") as f:
         raw = tomllib.load(f)
     crate_tiers.load_tiers(raw)  # the shipped tier map parses
     crate_kernel.load_kernel(raw)  # and so does the shipped kernel allowlist
-    passed += 2
+    crate_domain.load_domain(raw)  # and the shipped domain backlog
+    passed += 3
     print(f"self-test: {passed} cases passed")
     return 0
 
