@@ -7,7 +7,9 @@ description: Use when a heavy Rust build or a full run of the Oxy app would tie 
 
 Crabbox leases an EC2 box, rsyncs the local working tree to it, and runs commands there over SSH. The app binds 127.0.0.1 on the box and is reached only through `crabbox tunnel`. The box holds no credentials.
 
-A new box restores a build cache from S3: a `target/` built from `main` and the cargo registry and git databases. Only what differs on your tree is compiled, so a fresh box reaches a running app in about 3.5 minutes instead of 15.
+A new box restores a build cache from S3: a `target/` built from `main` and the cargo registry and git databases. Only what differs on your tree is compiled, so a fresh box reaches a running app in about 3.5 minutes instead of 15 when the cache is recent, and in 6 to 9 minutes when `main` has moved on since it was built (see "Timings").
+
+`scripts/crabbox/README.md` is the short version of this file for people: setup, one session, cost, and what to do when something fails.
 
 ## When to use it
 
@@ -42,6 +44,8 @@ It runs warmup, then `prepare-workdir.sh` (pins the build path and starts the ca
 It prints a NOTE when the cache does not match your tree: another Rust version (the cache is not restored), another `Cargo.lock`, or a private git dependency the cache lacks (it then runs `seed-cargo-git.sh`). A NOTE means the box is slower, never wrong: see "The build cache".
 
 `CRABBOX_CACHE=none scripts/crabbox/up.sh <slug>` builds everything on the box (about 15 minutes).
+
+For a slug that has no box yet, `up.sh` first counts the Crabbox boxes running in the account and exits 1 without leasing when there are already `CRABBOX_MAX_BOXES` (4). It prints their slugs. Do not raise the limit to get past it: stop a box of your own that you no longer need, or tell the user. See "Limits on boxes and cost".
 
 ## Edit loop
 
@@ -127,7 +131,7 @@ The cache is three zstd tarballs in `s3://oxy-playground-crabbox-cache/oxygen-in
 
 The box reads and writes the bucket without a credential. `up.sh` and `refresh-cache.sh` sign one URL per object on the laptop (`presign.py`, valid 15 to 30 minutes) and pass them to the box. Do not give the box an instance profile.
 
-`scripts/crabbox/refresh-cache.sh` builds the cache: it leases a box, builds everything at a clean `origin/main` without the cache, packs and uploads the three tarballs, replaces `latest.json`, stops the box and deletes all but the two newest caches. It takes about 16 minutes and needs `AWS_PROFILE=oxy-playground` and a `cargo fetch` on the laptop.
+`scripts/crabbox/refresh-cache.sh` builds the cache: it leases a box, builds everything at a clean `origin/main` without the cache, packs and uploads the three tarballs, replaces `latest.json`, stops the box and deletes all but the two newest caches. It takes 15 to 17 minutes and needs `AWS_PROFILE=oxy-playground` and a `cargo fetch` on the laptop. It leases its box through `up.sh`, so it is refused too when the account is at its box limit.
 
 The cache is a starting point; cargo rebuilds whatever differs. Rebuild it when `up.sh` prints a NOTE, or when the first build on a fresh box gets slow:
 
@@ -143,12 +147,36 @@ Whoever sees the NOTE runs `refresh-cache.sh`; an agent may. Nothing runs it on 
 ## Rules
 
 - One slug per agent or worktree. Never share a slug between agents.
-- Always run `scripts/crabbox/down.sh <slug>` when done. A forgotten box keeps costing money until its ttl (4h) or idle timeout (60m) ends.
+- Always run `scripts/crabbox/down.sh <slug>` when done. A forgotten box costs $0.48 an hour until it removes itself, which is 1 to 2 hours after the last command and 5 hours after its launch at the latest ("Limits on boxes and cost"), and until then it takes one of the account's four places.
 - Never copy credentials, `~/.config/gh`, or `.env` files with real keys to the box. The sync sends tracked files and untracked files that git does not ignore; gitignored files such as `.env` stay on the laptop (checked 2026-11-30 with `crabbox sync-plan`). An untracked secrets file that is not gitignored would be sent, so check `git status` before the first sync.
 - `down.sh` also runs `crabbox cleanup`, which covers the whole account but skips running boxes (checked 2026-11-30 with `--dry-run` while another agent's box was up), so it does not stop another agent's live box.
 - The laptop has to stay awake while a command runs on the box. `up.sh` and `refresh-cache.sh` hold it awake themselves on macOS (`caffeinate`); the edit-loop commands do not. If it sleeps mid-command, the command fails with "Network is unreachable" and the box keeps running: stop it with `down.sh` and start again.
 - The box is disposable. Everything on it is lost on stop.
 - Let each `crabbox run` finish, and never run two against one lease at the same time. If the local crabbox process is killed mid-command, the next command on that lease waits about 3 minutes ("waiting for reusable workspace owner") before it runs.
+
+## Limits on boxes and cost
+
+A box is an m8gd.2xlarge at $0.461 an hour on demand in us-west-2 (AWS price list, 2026-12-01), about $0.48 with its 200 GB gp3 root volume. Checked on real boxes on 2026-12-01 unless a row says otherwise:
+
+| What is limited | Limit | What enforces it |
+| ---- | ---- | ---- |
+| Boxes running in the account | 4 (`CRABBOX_MAX_BOXES` in `lib.sh`) | `up.sh`, on the laptop, before it leases a box for a new slug. With one box running and the limit at 1 it exited 1 and leased nothing; for a slug that already had a box it went on. With AWS credentials that do not work it exits with the `aws` error and leases nothing |
+| vCPUs running in the account | 64 on-demand (quota L-1216C47A). Two other instances use 6, which leaves room for seven boxes | AWS. Nobody in the account can exceed it |
+| Size of one box | 8 vCPU | `serverType` in `.crabbox.yaml`. Nothing stops a local edit of that file |
+| A box no command is using | 60 minutes after the last `crabbox` command against it ended (`idleTimeout`) | A systemd timer on the box that Crabbox installs. Every two minutes it reads the box's `expires_at` tag and powers the box off once it has passed; the instance's shutdown behaviour is `terminate`. A box leased with a 3-minute idle timeout and then left alone was terminated 2.5 minutes after its expiry, with the laptop doing nothing |
+| A box whose command or tunnel was cut off (the laptop slept, the terminal was closed) | 2 hours after the last command started | The same timer. The box's `state` tag then stays `running`, and per Crabbox's docs a `running` box is removed one hour after its expiry. The tag was seen staying `running` after a tunnel was killed; the extra hour was not watched |
+| A box's whole life | 4 hours (`ttl`), 5 when its `state` is `running` at the end | The same timer, per Crabbox's docs. Not watched |
+| The account's monthly spend | $350 gross; September to November 2026 were $285 to $294 before any regular Crabbox use, which leaves about 120 box-hours a month | An AWS budget in the management account (`monthly-gross-playground`, infrastructure repo) that emails the AWS alert mailbox on forecast and on actual spend. It stops nothing |
+| The build cache in S3 | the two newest caches, 4 GiB each | `refresh-cache.sh` deletes the older ones |
+
+What this adds up to:
+
+- The box count is a check in `up.sh`, not an AWS rule. A bare `crabbox warmup` is not counted against it, and two `up.sh` started in the same second can both pass. The quota of 64 vCPUs is what AWS itself enforces. An IAM policy cannot limit how many instances run, and every SSO user is an administrator in this account.
+- A command or an open tunnel moves the expiry only when it starts and when it ends (seen over a 100 s command and a 90 s tunnel). A command longer than the idle timeout still finishes, because a `running` box gets the extra hour.
+- An instance carries the tags `crabbox=true`, `slug`, `lease`, `state` and `expires_at`. It carries nothing that names the person who leased it. To find out who started a box, look up its `RunInstances` event in CloudTrail.
+- A box that removed itself leaves its EC2 key pair behind. The next `down.sh` anyone runs deletes it (`crabbox cleanup`). No volume or address is left: the root volume is deleted with the instance. The one security group Crabbox created, `crabbox-runners`, stays.
+- `crabbox list --provider aws` shows every box in the account with its slug.
+- Crabbox has limits on active leases and on monthly spend, per person and for everyone, only with its coordinator, which is not deployed. In direct mode, which this setup uses, it has none.
 
 ## Timings
 
@@ -194,5 +222,5 @@ Other cargo numbers, m8g.2xlarge: a one-line edit in `crates/core` at another wo
 - The build directory is on the instance's local disk. It is not remounted after a reboot, and its contents do not survive a stop. Boxes are disposable, so neither matters unless you reboot one.
 - A prepared AMI was measured and rejected on 2026-11-29. A volume restored from a snapshot read at 5.5 MiB/s (33 MiB/s with 32 parallel readers) and wrote slowly too: the box took 317 s to reach a running app even after all of `target/` had been read once, and the AMI took 48 minutes to create. Crabbox cannot set the volume options that would speed that up.
 - The box has 8 vCPU on purpose. The on-demand vCPU quota in oxy-playground (L-1216C47A) is 64 since 2026-11-29, which is room for about seven 8 vCPU boxes at once. A 16 vCPU box (`serverType: m8gd.4xlarge` in `.crabbox.yaml`; keep the `d`, the build directory needs the local disk) fits, but more cores do not fix a start without the cache: it only shortened the cold build by about a minute and a half, and it halves how many boxes can run. With the cache a 16 vCPU box was not measured.
-- Direct mode: there is no shared spend cap and no automatic cleanup beyond the lease's own expiry. `down.sh` is the only reliable cleanup.
+- Nothing in AWS stops a fifth box or a larger one; see "Limits on boxes and cost" for what does limit them. Options that were looked at and not built: a service control policy on the account that denies `ec2:RunInstances` for other instance types, a budget for the `crabbox` tag alone (the tag first has to be activated as a cost allocation tag in the management account), and Crabbox's coordinator.
 - Spot boxes were reclaimed after 25 minutes in testing, so the config uses on-demand.

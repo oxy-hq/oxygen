@@ -6,7 +6,8 @@
 # background on the box, next to the toolchain install, while the tree syncs. Without a cache, or when the
 # cache was built with another compiler, everything builds on the box, which takes about 15 minutes.
 #
-#   CRABBOX_CACHE=none   do not restore the cache (refresh-cache.sh does this)
+#   CRABBOX_CACHE=none     do not restore the cache (refresh-cache.sh does this)
+#   CRABBOX_MAX_BOXES=<n>  how many boxes may run in the account before a new one is refused (default in lib.sh)
 set -euo pipefail
 slug=${1:?usage: up.sh <slug>}
 [ -n "${AWS_PROFILE:-}" ] || { echo "AWS_PROFILE is not set. Run: export AWS_PROFILE=oxy-playground" >&2; exit 1; }
@@ -17,10 +18,11 @@ keep_laptop_awake
 
 stop_cmd="AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh $slug"
 log=$(mktemp "${TMPDIR:-/tmp}/crabbox-up.XXXXXX")
+leased=0
 on_exit() {
   local rc=$?
   rm -f "$log"
-  [ "$rc" = 0 ] || echo "FAILED. The box may still be running. Stop it with: $stop_cmd" >&2
+  [ "$rc" = 0 ] || [ "$leased" = 0 ] || echo "FAILED. The box may still be running. Stop it with: $stop_cmd" >&2
 }
 trap on_exit EXIT
 
@@ -55,8 +57,23 @@ else
 fi
 
 if crabbox run --id "$slug" --no-hydrate --no-sync --shell true >/dev/null 2>&1; then
+  leased=1
   echo "lease $slug already exists, skipping warmup"
 else
+  # A new box: refuse when the account already runs CRABBOX_MAX_BOXES of them (lib.sh).
+  boxes=$(running_boxes)
+  count=$(printf '%s' "$boxes" | grep -c . || true)
+  if [ "$count" -ge "$CRABBOX_MAX_BOXES" ]; then
+    {
+      echo "Crabbox boxes running in this account: $count. The limit is $CRABBOX_MAX_BOXES. Not leasing another one."
+      echo "Running now (slug, type, started):"
+      echo "$boxes"
+      echo "Stop one that is no longer needed: AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh <slug>"
+      echo "To go over the limit on purpose, set CRABBOX_MAX_BOXES."
+    } >&2
+    exit 1
+  fi
+  leased=1
   step warmup crabbox warmup --provider aws --slug "$slug"
 fi
 

@@ -10,6 +10,21 @@ CRABBOX_CACHE_ROOT=oxygen-internal
 # shellcheck disable=SC2034  # read by the scripts that source this file
 CRABBOX_CACHE_ARCHIVES="target-build target-incremental cargo-home"
 
+# The most Crabbox boxes that may run in the account at once. up.sh refuses to lease one more.
+# The check runs on the laptop, so a bare `crabbox warmup` is not held to it, and two up.sh started in
+# the same second can both pass. What AWS itself enforces is the account's on-demand vCPU quota (64,
+# room for seven 8 vCPU boxes). See "Limits on boxes and cost" in the skill.
+CRABBOX_MAX_BOXES=${CRABBOX_MAX_BOXES:-4}
+
+# One line per Crabbox box that is running or starting in the account: slug, instance type, launch time.
+# Crabbox tags every instance it launches with crabbox=true and slug=<slug> (read 2026-12-01).
+running_boxes() {
+  # shellcheck disable=SC2016  # the backticks are JMESPath literals, not a command substitution
+  aws ec2 describe-instances --region "$CRABBOX_REGION" \
+    --filters Name=tag:crabbox,Values=true Name=instance-state-name,Values=pending,running \
+    --query 'Reservations[].Instances[].[Tags[?Key==`slug`]|[0].Value,InstanceType,LaunchTime]' --output text
+}
+
 sha256_stdin() { shasum -a 256 | cut -d' ' -f1; }
 
 # On macOS, hold the laptop awake until the calling script exits. A laptop that sleeps drops the SSH
