@@ -11207,7 +11207,6 @@ name = "oxy-metric-monitoring"
 version = "0.5.162"
 dependencies = [
  "agentic-core",
- "agentic-runtime",
  "async-trait",
  "augurs-core",
  "augurs-ets",

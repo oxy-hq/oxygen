@@ -155,6 +155,17 @@ contract (`prepare_schema` reads, `introspect_schema` never answers an empty
 schema for a failed read): three source scans in `workspace-runtime` read the
 trait from `src/connector.rs` by path.
 
+## The run queue port (`run_queue`)
+
+`RunQueue<Tx>` is how a domain queues a run of its own (a run row plus its
+root task) without depending on `agentic-runtime` (domain R2). It is generic
+over the caller's transaction so this crate names no database library: the
+domain opens the transaction, calls `submit_root`, and commits, so the run, its
+task and the domain's own rows land together. The adapter is
+`agentic_runtime::run_queue::DurableRunQueue`, for `DatabaseTransaction` only.
+Add a method (a task-only re-enqueue, say) when a caller needs it; do not
+expose `TaskScope` or a parent id until a domain-queued run needs one.
+
 ## Build and test
 
 ```bash

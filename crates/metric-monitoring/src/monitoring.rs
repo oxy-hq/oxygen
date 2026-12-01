@@ -15,16 +15,28 @@ use oxy_airlayer_compat::monitoring::{MonitorConfigAt, MonitoringAdapters, ScanR
 use sea_orm::DatabaseConnection;
 
 use crate::config::{Granularity, default_config_path};
+use crate::notify::DeliveryQueue;
 use crate::store::OxyAnomalyStore;
 
-/// The monitoring ports over Oxy's own tables. Stateless: the database comes
-/// with each call.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct OxyMonitoring;
+/// The monitoring ports over Oxy's own tables. The database comes with each
+/// call; `queue` is where a scan queues its Insights delivery task (the kernel
+/// `RunQueue` port, domain R2).
+#[derive(Clone)]
+pub struct OxyMonitoring {
+    queue: Arc<DeliveryQueue>,
+}
 
-/// The ports as the value `RuntimeHost` and `AppState` carry.
-pub fn adapters() -> Arc<dyn MonitoringAdapters> {
-    Arc::new(OxyMonitoring)
+impl std::fmt::Debug for OxyMonitoring {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OxyMonitoring").finish_non_exhaustive()
+    }
+}
+
+/// The ports as the value `RuntimeHost` and `AppState` carry. `queue` is
+/// required: the composition root passes
+/// `agentic_runtime::run_queue::DurableRunQueue`.
+pub fn adapters(queue: Arc<DeliveryQueue>) -> Arc<dyn MonitoringAdapters> {
+    Arc::new(OxyMonitoring { queue })
 }
 
 fn granularity(name: &str) -> Result<Granularity, String> {
@@ -73,7 +85,8 @@ impl MonitoringAdapters for OxyMonitoring {
         let persisted = crate::persist_scan(db, workspace_id, &scan)
             .await
             .map_err(|e| e.to_string())?;
-        crate::notify::enqueue_if_due(db, workspace_id, scan.notify.as_ref()).await;
+        crate::notify::enqueue_if_due(db, self.queue.as_ref(), workspace_id, scan.notify.as_ref())
+            .await;
         let summary = format!(
             "scanned={} failed={} persisted={}",
             scan.outcomes.len(),

@@ -8,8 +8,7 @@ edition.workspace = true
 authors.workspace = true
 
 [dependencies]
-agentic-core = { workspace = true }      # `TaskSpec`: the delivery task's spec
-agentic-runtime = { workspace = true }   # the delivery task's run row and queue row (`notify::enqueue`)
+agentic-core = { workspace = true }      # `TaskSpec` and the `RunQueue` port: the delivery task (`notify::enqueue`)
 async-trait = { workspace = true }
 augurs-core = { workspace = true }
 augurs-ets = { workspace = true, features = ["mstl"] }

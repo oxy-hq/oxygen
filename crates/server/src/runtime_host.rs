@@ -19,9 +19,12 @@ pub fn compile_dispatcher()
 }
 
 /// The metric-monitoring ports (depth E9d): `AppState::monitoring` and
-/// `TaskDeps` carry them, and every context's host holds them.
+/// `TaskDeps` carry them, and every context's host holds them. A scan queues
+/// its Insights delivery through the runtime's `RunQueue` adapter (domain R2).
 pub fn monitoring() -> std::sync::Arc<dyn oxy_workspace_runtime::runtime_host::MonitoringAdapters> {
-    oxy_metric_monitoring::monitoring::adapters()
+    oxy_metric_monitoring::monitoring::adapters(std::sync::Arc::new(
+        agentic_runtime::run_queue::DurableRunQueue,
+    ))
 }
 
 /// The workspace runtime's host ports, over [`compile_host`],

@@ -41,7 +41,7 @@ pub mod ledger;
 pub mod message;
 
 pub use announce::{AnnounceError, Destination, Heading, announce};
-pub use enqueue::{ANOMALY_NOTIFY_KIND, AnomalyNotifyPayload, enqueue_if_due};
+pub use enqueue::{ANOMALY_NOTIFY_KIND, AnomalyNotifyPayload, DeliveryQueue, enqueue_if_due};
 pub use ledger::Due;
 pub use message::{Bucket, SlackMessage};
 

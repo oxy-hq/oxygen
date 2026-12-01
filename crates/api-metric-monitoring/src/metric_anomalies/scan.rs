@@ -219,6 +219,7 @@ pub async fn run_scan(
             if !backdated {
                 oxy_metric_monitoring::notify::enqueue_if_due(
                     &db_bg,
+                    &agentic_runtime::run_queue::DurableRunQueue,
                     workspace_id,
                     result.notify.as_ref(),
                 )

@@ -22,7 +22,7 @@ use oxy_airlayer_compat::monitoring::{MonitoringAdapters, ScanRequest};
 
 const UNWIRED: &str = "a test used the `no_monitoring` fake: it wires no monitoring ports. \
      A test that scans or reads anomalies must pass \
-     `oxy_metric_monitoring::monitoring::adapters()`";
+     `oxy_metric_monitoring::monitoring::adapters(queue)`";
 
 /// Hands out a [`RefusesAnomalies`] store and refuses every scan.
 pub(crate) struct NoMonitoring;

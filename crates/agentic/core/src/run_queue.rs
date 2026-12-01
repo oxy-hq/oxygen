@@ -1,0 +1,128 @@
+//! The `RunQueue` port (domain R2): how a domain queues a run of its own
+//! without depending on the runtime that drains the queue.
+//!
+//! A queued case (`internal-docs/crate-tiers.md`, "A domain queues through the
+//! kernel") is one `agentic_runs` row plus
+//! its root `agentic_task_queue` row, written together. Those tables are the
+//! runtime's (`agentic_runtime::crud::{insert_run, enqueue_task}`), so a domain
+//! that called them directly held a domain → infra edge. It now names this
+//! trait, and `agentic_runtime::run_queue::DurableRunQueue` implements it.
+//!
+//! **The transaction is the caller's.** The trait is generic over `Tx`, the
+//! handle both writes join, so this crate names no database library and stays
+//! a leaf. The domain picks `Tx` (a `sea_orm::DatabaseTransaction` today),
+//! opens it, and commits it, so the run and its task land atomically, beside
+//! any rows of the domain's own in the same transaction.
+
+use crate::delegation::{TaskPolicy, TaskSpec};
+use uuid::Uuid;
+
+/// A run a domain asks the runtime to execute: its `agentic_runs` row and its
+/// one root task.
+///
+/// The root task's id is the run id, it has no parent, and it is on the
+/// **global** queue (no in-process coordinator owns it; the global-run driver
+/// claims it). That is what every domain-queued run is today; a run an HTTP
+/// request drives itself is not queued through this port.
+#[derive(Debug, Clone)]
+pub struct NewRootRun {
+    /// The run id, which is also the root task's id.
+    pub run_id: String,
+    /// The workspace the run belongs to.
+    pub workspace_id: Uuid,
+    /// What the run is called in the Orchestrator Dashboard (the row's
+    /// `question` column).
+    pub name: String,
+    /// The run's `source_type`: which renderer and which retention rules apply.
+    pub source_type: String,
+    /// The run's `metadata` JSON (e.g. `trigger`).
+    pub metadata: Option<serde_json::Value>,
+    /// What the root task executes.
+    pub spec: TaskSpec,
+    /// The root task's retry policy; `None` means a failure is terminal.
+    pub policy: Option<TaskPolicy>,
+}
+
+/// Why a run could not be queued. The adapter's own error (a `sea_orm::DbErr`
+/// today) is the source, so a caller that cares can downcast it.
+#[derive(Debug, thiserror::Error)]
+#[error("could not queue run {run_id}: {source}")]
+pub struct RunQueueError {
+    pub run_id: String,
+    #[source]
+    pub source: Box<dyn std::error::Error + Send + Sync + 'static>,
+}
+
+/// Queue a domain's run, inside the caller's transaction `Tx`.
+///
+/// Implemented once, in `agentic-runtime`, and handed to the domain by the
+/// composition root as a required value. Implement it for a transaction type
+/// only, never for a bare connection: the two writes must share one.
+#[async_trait::async_trait]
+pub trait RunQueue<Tx: Sync>: Send + Sync {
+    /// Write the run row, then its root task (the queue row references the
+    /// run), both through `tx`. Nothing is visible until the caller commits.
+    async fn submit_root(&self, tx: &Tx, run: NewRootRun) -> Result<(), RunQueueError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    /// A transaction stand-in: what was written through it.
+    #[derive(Default)]
+    struct FakeTx(Mutex<Vec<String>>);
+
+    struct Recording;
+
+    #[async_trait::async_trait]
+    impl RunQueue<FakeTx> for Recording {
+        async fn submit_root(&self, tx: &FakeTx, run: NewRootRun) -> Result<(), RunQueueError> {
+            if run.source_type.is_empty() {
+                return Err(RunQueueError {
+                    run_id: run.run_id,
+                    source: "no source type".into(),
+                });
+            }
+            tx.0.lock().unwrap().push(run.run_id);
+            Ok(())
+        }
+    }
+
+    fn run(source_type: &str) -> NewRootRun {
+        NewRootRun {
+            run_id: "r1".into(),
+            workspace_id: Uuid::nil(),
+            name: "n".into(),
+            source_type: source_type.into(),
+            metadata: None,
+            spec: TaskSpec::Custom {
+                kind: "k".into(),
+                payload: serde_json::Value::Null,
+            },
+            policy: None,
+        }
+    }
+
+    /// The port is object-safe and a domain holds it as `Arc<dyn RunQueue<Tx>>`;
+    /// the write goes through the caller's transaction.
+    #[tokio::test]
+    async fn a_domain_queues_through_the_trait_object_in_its_transaction() {
+        let queue: Arc<dyn RunQueue<FakeTx>> = Arc::new(Recording);
+        let tx = FakeTx::default();
+        queue.submit_root(&tx, run("kind")).await.unwrap();
+        assert_eq!(*tx.0.lock().unwrap(), vec!["r1".to_string()]);
+    }
+
+    /// A refusal names the run and keeps the adapter's error as its source.
+    #[tokio::test]
+    async fn a_refusal_names_the_run_and_keeps_its_source() {
+        let tx = FakeTx::default();
+        let err = Recording.submit_root(&tx, run("")).await.unwrap_err();
+        assert_eq!(err.run_id, "r1");
+        assert_eq!(err.to_string(), "could not queue run r1: no source type");
+        assert!(std::error::Error::source(&err).is_some());
+        assert!(tx.0.lock().unwrap().is_empty());
+    }
+}

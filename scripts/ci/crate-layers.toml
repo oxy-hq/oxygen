@@ -220,7 +220,6 @@ allowed = [
   "oxy-custom-apps -> oxy-platform",            # CA
   "oxy-custom-apps -> oxy-telemetry",           # CA
   "oxy-identity -> oxy-auth",                   # S5
-  "oxy-metric-monitoring -> agentic-runtime",   # R1-R4
   "oxy-preagg -> agentic-semantic",             # T0
   "oxy-previews -> agentic-runtime",            # R1-R4
   "oxy-previews -> airhouse",                   # D

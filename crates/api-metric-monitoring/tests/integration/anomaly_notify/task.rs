@@ -2,6 +2,7 @@
 //! queues, and the executor that runs it.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_runtime::run_queue::DurableRunQueue;
 use agentic_runtime::worker::TaskExecutor;
 use chrono::Utc;
 use entity::workspaces::WorkspaceStatus;
@@ -162,16 +163,19 @@ async fn a_scan_queues_a_delivery_only_when_there_is_something_to_say() {
     let workspace = seed_workspace(&db).await;
     let block = notify_block();
 
-    assert_eq!(enqueue_if_due(&db, workspace, Some(&block)).await, None);
+    assert_eq!(
+        enqueue_if_due(&db, &DurableRunQueue, workspace, Some(&block)).await,
+        None
+    );
     seed(&db, Row::due(workspace, Uuid::new_v4())).await;
     assert_eq!(
-        enqueue_if_due(&db, workspace, None).await,
+        enqueue_if_due(&db, &DurableRunQueue, workspace, None).await,
         None,
         "no `notify:` block"
     );
     assert!(queued(&db).await.is_empty());
 
-    let run_id = enqueue_if_due(&db, workspace, Some(&block))
+    let run_id = enqueue_if_due(&db, &DurableRunQueue, workspace, Some(&block))
         .await
         .expect("a due event and a block queue a task");
 

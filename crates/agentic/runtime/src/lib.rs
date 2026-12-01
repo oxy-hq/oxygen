@@ -49,6 +49,9 @@ pub mod preview_sample;
 /// `ProjectContext` (depth E6).
 pub mod project_host;
 pub mod react;
+/// [`run_queue::DurableRunQueue`], the kernel `RunQueue` port over the run and
+/// task-queue tables (domain R2).
+pub mod run_queue;
 pub mod schedules;
 
 // ── The runtime vocabulary, in `agentic-core` since domain R1 ──────────────

@@ -48,6 +48,8 @@ pub mod react;
 /// [`requester::Requester`], who a run was started for.
 pub mod requester;
 pub mod result;
+/// [`run_queue::RunQueue`], the port a domain queues its own run through (domain R2).
+pub mod run_queue;
 pub mod solver;
 pub mod state;
 /// [`step_review::HttpReview`] and [`step_review::SqlReview`], a host's

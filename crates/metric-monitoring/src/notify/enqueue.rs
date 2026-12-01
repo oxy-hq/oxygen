@@ -25,9 +25,9 @@
 
 use super::{Due, NotifyConfig, ledger};
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
+use agentic_core::run_queue::{NewRootRun, RunQueue};
 use chrono::Utc;
-use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -38,6 +38,11 @@ pub const ANOMALY_NOTIFY_KIND: &str = "anomaly_notify";
 
 /// What the run is called in the Orchestrator Dashboard.
 const RUN_NAME: &str = "Insights delivery";
+
+/// Where the delivery task is queued: the kernel `RunQueue` port (domain R2),
+/// inside this crate's own transaction. The composition root hands in
+/// `agentic_runtime::run_queue::DurableRunQueue`.
+pub type DeliveryQueue = dyn RunQueue<DatabaseTransaction>;
 
 /// The task's payload: the `notify:` block as the scan read it. Carried rather
 /// than re-read so the task needs no workspace files — it runs on whichever
@@ -55,6 +60,7 @@ pub struct AnomalyNotifyPayload {
 /// event that goes unqueued here is still due at the next scan.
 pub async fn enqueue_if_due(
     db: &DatabaseConnection,
+    queue: &DeliveryQueue,
     workspace_id: Uuid,
     notify: Option<&NotifyConfig>,
 ) -> Option<String> {
@@ -83,7 +89,7 @@ pub async fn enqueue_if_due(
         workspace_id,
         notify: notify.clone(),
     };
-    match enqueue(db, &payload).await {
+    match enqueue(db, queue, &payload).await {
         Ok(run_id) => Some(run_id),
         Err(e) => {
             tracing::warn!(
@@ -116,10 +122,15 @@ async fn anything_due(
     Ok(false)
 }
 
-/// Write the run row and its one task together. The task id is the run id —
-/// what the global-run driver expects of a root task — and the run row goes
-/// first because the queue row references it.
-async fn enqueue(db: &DatabaseConnection, payload: &AnomalyNotifyPayload) -> Result<String, DbErr> {
+/// Write the run row and its one task together, through `queue` in one
+/// transaction. The task id is the run id — what the global-run driver expects
+/// of a root task — and the port writes the run row first because the queue
+/// row references it.
+async fn enqueue(
+    db: &DatabaseConnection,
+    queue: &DeliveryQueue,
+    payload: &AnomalyNotifyPayload,
+) -> Result<String, DbErr> {
     let run_id = Uuid::new_v4().to_string();
     let spec = TaskSpec::Custom {
         kind: ANOMALY_NOTIFY_KIND.to_string(),
@@ -130,18 +141,20 @@ async fn enqueue(db: &DatabaseConnection, payload: &AnomalyNotifyPayload) -> Res
         "slack_channel": payload.notify.slack_channel,
         "people": payload.notify.people.len(),
     });
+    let run = NewRootRun {
+        run_id: run_id.clone(),
+        workspace_id: payload.workspace_id,
+        name: RUN_NAME.to_string(),
+        source_type: ANOMALY_NOTIFY_KIND.to_string(),
+        metadata: Some(metadata),
+        spec,
+        policy: None,
+    };
     let txn = db.begin().await?;
-    insert_run(
-        &txn,
-        &run_id,
-        RUN_NAME,
-        None,
-        ANOMALY_NOTIFY_KIND,
-        Some(metadata),
-        payload.workspace_id,
-    )
-    .await?;
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global).await?;
+    queue
+        .submit_root(&txn, run)
+        .await
+        .map_err(|e| DbErr::Custom(e.to_string()))?;
     txn.commit().await?;
     Ok(run_id)
 }
