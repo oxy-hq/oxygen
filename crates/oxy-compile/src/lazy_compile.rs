@@ -18,6 +18,8 @@ use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
+use crate::request::CompileCommands;
+
 /// Seconds a lazy compile backs off after one ran (the throttle window the
 /// compile runtime applies, and the success cooldown the workspace runtime's
 /// `request_compile` applies before asking again).
@@ -34,24 +36,33 @@ pub trait LazyCompile: Send + Sync {
     async fn request_lazy_compile(&self, db: &DatabaseConnection, workspace_id: Uuid);
 }
 
-/// The compile ports a workspace runtime holds, as one required value.
+/// The compile ports a workspace runtime and a surface hold, as one required
+/// value: the lazy-compile ask, and the compiles a surface asks for
+/// ([`CompileCommands`]).
 ///
-/// Today only the lazy-compile ask. It is a struct, not the bare trait object,
-/// so `AppState` and the runtime carry one field that later compile ports
-/// can join.
+/// A struct, not the bare trait objects, so `AppState` and the runtime carry
+/// one field that later compile ports can join. `oxy-api-*` surfaces take it
+/// from `AppState` (`State<CompileHost>`), so none of them names
+/// `oxy-compile-runtime` (domain wave S6).
 #[derive(Clone)]
 pub struct CompileHost {
     lazy: Arc<dyn LazyCompile>,
+    commands: Arc<dyn CompileCommands>,
 }
 
 impl CompileHost {
-    pub fn new(lazy: Arc<dyn LazyCompile>) -> Self {
-        Self { lazy }
+    pub fn new(lazy: Arc<dyn LazyCompile>, commands: Arc<dyn CompileCommands>) -> Self {
+        Self { lazy, commands }
     }
 
     /// Ask for a lazy compile of `workspace_id` (see [`LazyCompile`]).
     pub async fn request_lazy_compile(&self, db: &DatabaseConnection, workspace_id: Uuid) {
         self.lazy.request_lazy_compile(db, workspace_id).await;
+    }
+
+    /// The compiles a surface asks for (see [`CompileCommands`]).
+    pub fn commands(&self) -> &dyn CompileCommands {
+        self.commands.as_ref()
     }
 }
 

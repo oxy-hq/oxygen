@@ -10,17 +10,8 @@
 
 use entity::workspaces;
 
-use super::Refusal;
 use super::from_git::{Unresolved, branch_head};
-
-/// What an operator's compile of `main` will read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MainSource {
-    /// The commit GitHub has at the branch head; any pod can compile it.
-    Git { git_sha: String, branch: String },
-    /// The working copy, on a process that holds one.
-    WorkingCopy,
-}
+use super::{MainSource, Refusal};
 
 /// Decide the source for compiling `workspace`'s `branch` (the workspace's
 /// default branch when `None`).

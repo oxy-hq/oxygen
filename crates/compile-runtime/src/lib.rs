@@ -35,6 +35,19 @@
 //!   `server::compile_worker`, moved on 2026-11-22, the decompose's C4; its
 //!   `oxy_app::server::compile_worker` re-export went in decompose SHM).
 //!
+//! - [`host`]: the adapter behind `oxy_compile::CompileCommands`, the compiles
+//!   a surface asks for through the `oxy_compile::CompileHost` `oxy-server`
+//!   wires (domain wave S6).
+//!
+//! **The compile domain's adapter, not a domain.** Since domain wave S6 it sits
+//! in tier 3 beside the surfaces, and only `oxy-server` names it: the decisions
+//! a route reads (the request vocabulary `oxy_compile::request`, the status read
+//! `oxy_compile::compile_status`, the push payload `oxy_compile::push`, the
+//! revisions in use `oxy_compile::served_revision`) are `oxy-compile`'s, and
+//! re-exported here at their old paths. What stays is the IO: GitHub, the
+//! working copy, the task queue, OLTP, the promote and its reconciles, the
+//! compile-duration timers.
+//!
 //! It is its own crate, not part of `oxy-compile`, because it needs `oxy` (the
 //! strict `Config` and the GitHub client), and `oxy` depends on `oxy-compile`:
 //! `internal-docs/domain-boundaries.md`, End state. It needed `oxy-app-core`
@@ -44,6 +57,7 @@
 
 pub mod config_gate;
 pub mod git;
+pub mod host;
 pub mod maintenance;
 pub mod oltp;
 pub mod ports;

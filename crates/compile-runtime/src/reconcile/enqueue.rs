@@ -255,10 +255,14 @@ impl oxy_compile::LazyCompile for EnqueueLazyCompile {
     }
 }
 
-/// The [`oxy_compile::CompileHost`] over this crate's lazy compile: what
-/// `oxy-server` wires into `AppState` and the workspace runtime.
+/// The [`oxy_compile::CompileHost`] over this crate's lazy compile and its
+/// [`crate::host::CompileRuntimeCommands`]: what `oxy-server` wires into
+/// `AppState` and the workspace runtime, and what the surfaces ask through.
 pub fn compile_host() -> oxy_compile::CompileHost {
-    oxy_compile::CompileHost::new(std::sync::Arc::new(EnqueueLazyCompile))
+    oxy_compile::CompileHost::new(
+        std::sync::Arc::new(EnqueueLazyCompile),
+        std::sync::Arc::new(crate::host::CompileRuntimeCommands),
+    )
 }
 
 /// Queue the first compile of a repository the GitHub import just connected:

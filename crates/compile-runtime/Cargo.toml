@@ -2,7 +2,7 @@
 name = "oxy-compile-runtime"
 version.workspace = true
 authors.workspace = true
-description = "The compile boundary's runtime half: the periodic branch check, the push webhook's reconciler, the env pins and the automatic compile enqueue (`reconcile`), the branch compile a person waits on and its status read (`request`), fetch and unpack a commit for a compile with no working copy (`git`), the config.yml gate (`config_gate`), apply-then-promote for a revision with OLTP schemas (`oltp`) and the revisions reaper and retention loop (`maintenance`), and the compile task's worker (`worker`) with the post-promote rollup nudge it runs (`preagg_promote`). Below oxy-server, above oxy-compile; it does not depend on oxy-app-core: a previewed branch's change check goes out through `ports::PreviewChangeCheck`, and the post-promote reconciles read compiled config through `ports::CompiledConfigReader`; no routes (internal-docs/domain-boundaries.md, End state: no oxy-app)"
+description = "The compile boundary's runtime half: the periodic branch check, the push webhook's reconciler, the env pins and the automatic compile enqueue (`reconcile`), the branch compile a person waits on and its status read (`request`), fetch and unpack a commit for a compile with no working copy (`git`), the config.yml gate (`config_gate`), apply-then-promote for a revision with OLTP schemas (`oltp`) and the revisions reaper and retention loop (`maintenance`), and the compile task's worker (`worker`) with the post-promote rollup nudge it runs (`preagg_promote`). The compile domain's adapter and saga (tier 3 since domain wave S6): only oxy-server names it, and the oxy-api-* surfaces ask through the `oxy_compile::CompileHost` ports it implements (`host`), so the request vocabulary, the status read and the push payload are oxy-compile's. Below oxy-server, above oxy-compile; it does not depend on oxy-app-core: a previewed branch's change check goes out through `ports::PreviewChangeCheck`, and the post-promote reconciles read compiled config through `ports::CompiledConfigReader`; no routes (internal-docs/domain-boundaries.md, End state: no oxy-app)"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -42,7 +42,6 @@ flate2 = { workspace = true }
 http = { workspace = true }
 reqwest = { workspace = true }
 sea-orm = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 tar = { workspace = true }

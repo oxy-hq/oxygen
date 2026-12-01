@@ -62,6 +62,8 @@ mod automation_check;
 pub mod blob_store;
 mod classic_agents;
 pub mod compile;
+/// Where the compile of one commit stands (domain wave S6).
+pub mod compile_status;
 pub mod compiled_revisions;
 pub mod context_documents;
 pub mod duckdb_mirror;
@@ -70,8 +72,14 @@ pub mod eval_tests;
 pub mod lazy_compile;
 pub mod manifest;
 pub mod outcome;
+/// The part of a GitHub `push` delivery compile reads (domain wave S6).
+pub mod push;
+/// A compile a person asks for, and the [`CompileCommands`] port (domain wave S6).
+pub mod request;
 pub mod semantic_gate;
 pub mod servability;
+/// Which revisions are in use (domain wave S6).
+pub mod served_revision;
 pub mod walker;
 pub mod workspace_path;
 pub mod writer;
@@ -90,6 +98,7 @@ pub use entity::workspace_compiled_configs::{CompiledConfig, merge_compiled_conf
 pub use errors::CompileError;
 pub use lazy_compile::{CompileHost, LAZY_COMPILE_BACKOFF_SECS, LazyCompile};
 pub use outcome::{CompileOutcome, FailureKind, FileFailure, Promotion, RevisionStatus};
+pub use request::CompileCommands;
 pub use semantic_gate::{SemanticModelError, SemanticSource};
 // Apply-then-promote lives in `oxy-app`: this crate withholds promotion for a
 // revision carrying `schemas/*.sql` (see [`Promotion::Deferred`]) but cannot

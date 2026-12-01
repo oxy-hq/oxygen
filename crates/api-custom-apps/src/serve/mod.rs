@@ -142,25 +142,32 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
 /// router state rather than request extensions: a missing wire is a compile
 /// error at the mount, not a 500 on the first function call.
 ///
-/// Both fields are required. `query_exec` is the shared data plane a function's
+/// Every field is required. `query_exec` is the shared data plane a function's
 /// `ctx.query` runs through (`oxy-server` builds `DataPlaneQueryExecutor`;
 /// this crate's runtime never imports `data_plane::query`). `preagg` is the
 /// Layer-1 preagg cache the API router owns; a composition that runs no rebuild
 /// worker (tests, any node without one) passes `PreaggCacheCtx::default()`,
 /// whose empty fields are the deliberate "no cache" case, and `ctx.semantic`
-/// then compiles straight to warehouse SQL.
+/// then compiles straight to warehouse SQL. `compile` is what an invocation
+/// with nothing promoted asks its lazy compile through (domain wave S6).
 #[derive(Clone)]
 pub struct ServeState {
-    query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
-    preagg: PreaggCacheCtx,
+    pub(crate) query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
+    pub(crate) preagg: PreaggCacheCtx,
+    pub(crate) compile: oxy_compile::CompileHost,
 }
 
 impl ServeState {
     pub fn new(
         query_exec: std::sync::Arc<dyn FunctionQueryExecutor>,
         preagg: PreaggCacheCtx,
+        compile: oxy_compile::CompileHost,
     ) -> Self {
-        Self { query_exec, preagg }
+        Self {
+            query_exec,
+            preagg,
+            compile,
+        }
     }
 }
 
@@ -250,8 +257,7 @@ pub async fn serve_dispatch(
             uri,
             headers,
             body_bytes,
-            state.query_exec,
-            state.preagg,
+            state,
         )
         .await;
     }

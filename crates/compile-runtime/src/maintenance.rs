@@ -35,25 +35,9 @@ const DEFAULT_INTERVAL_SECS: u64 = 300; // 5 min
 /// tick continues where this one stopped.
 const DELETE_BATCH: i64 = 1000;
 
-/// The retention rule — what keeps a revision alive against **every** delete,
-/// the periodic sweep below and an owner releasing its own revisions early (a
-/// deleted or refreshed workspace preview, `previews::revisions`) alike:
-///
-/// * a workspace serves it (`workspaces.current_revision_id`), or
-/// * a custom-app build pins it (`app_builds.semantic_revision_id`, the staging
-///   pin — "never delete a revision a build pins"), or
-/// * a custom-app environment pins it (`app_environments.semantic_revision_id`,
-///   the environment's own semantic pin).
-///
-/// A SQL predicate over `revisions r`; a delete keeps every row it matches. One
-/// statement of the rule, so an early release can never be looser than retention.
-pub const REVISION_IN_USE: &str = "(EXISTS ( \
-         SELECT 1 FROM workspaces w WHERE w.current_revision_id = r.revision_id \
-     ) OR EXISTS ( \
-         SELECT 1 FROM app_builds b WHERE b.semantic_revision_id = r.revision_id \
-     ) OR EXISTS ( \
-         SELECT 1 FROM app_environments e WHERE e.semantic_revision_id = r.revision_id \
-     ))";
+/// The retention rule (a SQL predicate over `revisions r`), in the compile
+/// domain since wave S6 so a route can name it without this crate.
+pub use oxy_compile::served_revision::REVISION_IN_USE;
 
 #[derive(Clone, Copy, Debug)]
 pub struct CompileMaintenanceConfig {

@@ -12,9 +12,6 @@ edition.workspace = true
 # The preview platform the runs execute on (the preview Airhouse and context,
 # the run resolver, the workspace middleware and SQL execution).
 oxy-workspace-runtime = { workspace = true }
-# The compile request, the commit compile, the revision-in-use clause and the
-# promoted revision the change check compares against (`preagg_promote`).
-oxy-compile-runtime = { workspace = true }
 # The previews' rows (registry, DDL, namespace, sources, pin, the run queue),
 # below oxy-app since 2026-11-22.
 oxy-previews = { workspace = true }
@@ -24,6 +21,10 @@ oxy-auth = { workspace = true }
 oxy-server-authz = { workspace = true } # staff::scope, the compile console's grant fences, role guards
 oxy-authz = { workspace = true }        # Action
 oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
+# The branch compile, the main source and the commit compile go through
+# `oxy_compile::CompileHost` (from AppState, wired by oxy-server); the status
+# read, the revision-in-use clause and the promoted revision the change check
+# compares against are oxy-compile's own (domain wave S6).
 oxy-compile = { workspace = true }
 oxy-git = { workspace = true }
 entity = { workspace = true }
@@ -61,6 +62,10 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
+# takes. Tests only since domain wave S6: `src/` asks through the host's ports
+# (`oxy_compile::CompileHost`), which oxy-server wires.
+oxy-compile-runtime = { workspace = true }
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).
 oxy-tenancy = { workspace = true }

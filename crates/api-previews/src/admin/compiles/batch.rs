@@ -2,15 +2,15 @@
 //! (`/batch/run`) and repoint many workspaces at once (`/batch/promote`).
 
 use axum::Json;
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
-use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::source::enqueue_main;
+use super::source::{CompileVia, enqueue_main};
 use super::{BATCH_MAX_IDS, connect, error_body, promote_one};
 use oxy_server_authz::staff::scope;
 
@@ -40,6 +40,7 @@ pub struct BatchRunResponse {
 /// workspace, enqueue failure) is reported in its result row and does not abort
 /// the rest of the batch.
 pub async fn batch_run_compile(
+    State(compile): State<oxy_compile::CompileHost>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Json(req): Json<BatchRunRequest>,
 ) -> Result<Json<BatchRunResponse>, Response> {
@@ -67,7 +68,11 @@ pub async fn batch_run_compile(
     let mut results = Vec::with_capacity(workspace_ids.len());
     let mut enqueued = 0usize;
     for workspace_id in workspace_ids {
-        let row = match run_one_compile(&db, &actor, workspace_id, req.promote).await {
+        let via = CompileVia {
+            db: &db,
+            host: &compile,
+        };
+        let row = match run_one_compile(via, &actor, workspace_id, req.promote).await {
             Ok(task_id) => {
                 enqueued += 1;
                 BatchRunResultRow {
@@ -96,11 +101,12 @@ pub async fn batch_run_compile(
 /// is per item — and an out-of-scope workspace reports the same "not found" a
 /// missing one does, so a batch cannot be used to probe the workspace directory.
 async fn run_one_compile(
-    db: &DatabaseConnection,
+    via: CompileVia<'_>,
     actor: &AuthenticatedUser,
     workspace_id: Uuid,
     promote: bool,
 ) -> Result<String, String> {
+    let db = via.db;
     scope::deny_out_of_scope_for_workspace(db, actor, workspace_id)
         .await
         .map_err(|status| match status {
@@ -108,7 +114,7 @@ async fn run_one_compile(
             _ => "platform grant could not be read".to_string(),
         })?;
     let owns = oxy_app_core::pods::role_manifest::process_can_compile();
-    enqueue_main(db, workspace_id, None, None, promote, owns)
+    enqueue_main(via, workspace_id, None, None, promote, owns)
         .await
         .map_err(|e| {
             tracing::warn!(%e, %workspace_id, "admin/compiles: batch enqueue refused");

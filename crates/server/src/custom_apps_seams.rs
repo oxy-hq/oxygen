@@ -214,6 +214,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
 pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRuntime> {
     Arc::new(oxy_api_custom_apps::function_runtime::Runtime::new(
         query_executor(drivers),
+        crate::runtime_host::compile_host(),
     ))
 }
 
@@ -469,14 +470,17 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
             ),
         )
         // The function query executor (the shared data plane) and the Layer-1
-        // preagg cache the API router owns, as required router state: a mount
-        // without either does not compile. `custom_apps_functions` runs
+        // preagg cache the API router owns, and the compile host an invocation
+        // on a workspace with nothing promoted asks for its lazy compile
+        // through, as required router state: a mount without any of them does
+        // not compile. `custom_apps_functions` runs
         // `ctx.query` through the trait without importing `data_plane::query`,
         // and a function's `ctx.semantic` compiles through the same rollup-aware
         // path as `/api/projects/{id}/semantic-query`.
         .with_state(custom_apps_serve::ServeState::new(
             query_executor(drivers),
             preagg_ctx,
+            crate::runtime_host::compile_host(),
         ))
 }
 

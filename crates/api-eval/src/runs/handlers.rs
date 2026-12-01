@@ -3,12 +3,13 @@
 //! [`super::executor::EvalRunExecutor`]'s.
 
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::config::{ConfigManager, DiskSlot};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
+use oxy_compile::CompileHost;
 use oxy_config::artifacts::{ArtifactError, EvalTest, EvalTests};
 use oxy_config::test_config::TestFileConfig;
 use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
@@ -32,14 +33,17 @@ pub(crate) struct CreatedRun {
 /// parse; 404 a test file the served revision does not have (a push compiles
 /// it); 503 the compile boundary could not be read (retryable).
 pub(crate) async fn create_run(
+    State(compile): State<CompileHost>,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(_workspace_id): Path<Uuid>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     role: Option<EffectiveWorkspaceRole>,
     Json(req): Json<CreateRunRequest>,
 ) -> Result<(StatusCode, Json<CreatedRun>), ApiError> {
+    // bca: suppress(nargs) -- an axum handler: each extractor is a parameter
     validate(&req).map_err(bad_request)?;
     let (test_files, case_index) = resolve_tests(
+        &compile,
         workspace_manager.workspace_id,
         &workspace_manager.config_manager,
         &req,
@@ -64,6 +68,7 @@ pub(crate) async fn create_run(
 /// The test files a request names, read from the served revision, and its
 /// case as an index.
 async fn resolve_tests<S: DiskSlot>(
+    compile: &CompileHost,
     workspace_id: Uuid,
     manager: &ConfigManager<S>,
     req: &CreateRunRequest,
@@ -71,7 +76,7 @@ async fn resolve_tests<S: DiskSlot>(
     let Some(file) = req.test_file.as_deref() else {
         let tests = match manager.list_eval_tests().await.map_err(boundary)? {
             EvalTests::Read(tests) => tests,
-            EvalTests::NotCompiled => return Err(not_compiled(workspace_id).await),
+            EvalTests::NotCompiled => return Err(not_compiled(compile, workspace_id).await),
         };
         let files: Vec<String> = tests
             .into_iter()
@@ -94,7 +99,7 @@ async fn resolve_tests<S: DiskSlot>(
                 "{file} is not in the served revision. Test files are compiled on push: push it"
             )));
         }
-        EvalTest::NotCompiled => return Err(not_compiled(workspace_id).await),
+        EvalTest::NotCompiled => return Err(not_compiled(compile, workspace_id).await),
     };
     let config =
         TestFileConfig::from_definition(&entry.file_path, entry.definition).map_err(bad_request)?;
@@ -237,11 +242,11 @@ async fn connect() -> Result<DatabaseConnection, ApiError> {
 }
 
 /// The served revision predates test files as a compiled kind: retryable, and
-/// a compile is queued so the next try finds them (`enqueue_lazy_compile`,
-/// throttled per workspace).
-async fn not_compiled(workspace_id: Uuid) -> ApiError {
+/// a compile is queued so the next try finds them (the host's lazy compile,
+/// `enqueue_lazy_compile`, throttled per workspace).
+async fn not_compiled(compile: &CompileHost, workspace_id: Uuid) -> ApiError {
     if let Ok(db) = connect().await {
-        oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(&db, workspace_id).await;
+        compile.request_lazy_compile(&db, workspace_id).await;
     }
     (
         StatusCode::SERVICE_UNAVAILABLE,

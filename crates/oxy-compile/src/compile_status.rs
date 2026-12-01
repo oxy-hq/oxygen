@@ -1,7 +1,10 @@
-//! Where the compile of one commit stands: the status read beside
-//! [`super::compile`]. Postgres only, so any pod answers it.
+//! Where the compile of one commit stands: the status read beside the
+//! branch compile a person waits on ([`crate::request::CompileCommands::compile`],
+//! `oxy-compile-runtime`'s `request::compile`). Postgres only, so any pod
+//! answers it, and a route reads it without the crate that runs a compile
+//! (moved here from `oxy_compile_runtime::request::status`, domain wave S6).
 
-use oxy_compile::{FileFailure, RevisionKind};
+use crate::{FileFailure, RevisionKind};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder, Statement,
@@ -9,7 +12,8 @@ use sea_orm::{
 use serde::Serialize;
 use uuid::Uuid;
 
-/// The answer of [`super::compile`] and of [`status`], and the body of the
+/// The answer of a branch compile (`oxy-compile-runtime`'s `request::compile`)
+/// and of [`status`], and the body of the
 /// two `/compile/staging` routes. `revision_id` is set exactly when `status`
 /// is `ready`: that id is what a caller pins.
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -44,14 +48,16 @@ pub struct CompileState {
 }
 
 impl CompileState {
-    pub(super) fn ready(workspace_id: Uuid, git_sha: String, revision_id: Uuid) -> Self {
+    /// A ready revision of the commit: what a caller pins.
+    pub fn ready(workspace_id: Uuid, git_sha: String, revision_id: Uuid) -> Self {
         Self {
             revision_id: Some(revision_id),
             ..Self::bare(workspace_id, git_sha, "ready")
         }
     }
 
-    pub(super) fn pending(workspace_id: Uuid, git_sha: String, task_id: Option<String>) -> Self {
+    /// Queued (`task_id` when this call queued it), with no revision row yet.
+    pub fn pending(workspace_id: Uuid, git_sha: String, task_id: Option<String>) -> Self {
         Self {
             task_id,
             ..Self::bare(workspace_id, git_sha, "pending")
@@ -117,7 +123,7 @@ pub async fn status(
 ) -> Result<CompileState, DbErr> {
     let git_sha = git_sha.to_string();
     if let Some(revision_id) =
-        oxy_compile::find_reusable_revision(db, workspace_id, kind, &git_sha).await?
+        crate::find_reusable_revision(db, workspace_id, kind, &git_sha).await?
     {
         return Ok(CompileState::ready(workspace_id, git_sha, revision_id));
     }
@@ -187,7 +193,7 @@ pub async fn compile_task_in_flight(
 /// for `ready` waits out its whole timeout on a compile that ended in seconds.
 ///
 /// It looks at every kind a compile of `kind` may reuse, as the row lookup
-/// does, not at `kind` alone: [`super::compile`] joins a compile of the commit
+/// does, not at `kind` alone: a branch compile joins a compile of the commit
 /// that is in flight whatever its kind, so a staging request can be waiting on
 /// a main compile, and has to hear that it failed.
 async fn failed_before_a_revision(
@@ -280,7 +286,7 @@ fn unexplained(queue_status: &str) -> &'static str {
 
 /// Newest revision row of this SHA among the kinds a compile of `kind` may
 /// reuse, whatever its status.
-pub(super) async fn latest_for_sha(
+pub async fn latest_for_sha(
     db: &DatabaseConnection,
     workspace_id: Uuid,
     git_sha: &str,
@@ -296,13 +302,13 @@ pub(super) async fn latest_for_sha(
 }
 
 /// A non-reusable row: in flight, failed, or superseded. A `ready` row that
-/// [`oxy_compile::find_reusable_revision`] skipped (another compiler or schema
+/// [`crate::find_reusable_revision`] skipped (another compiler or schema
 /// version, e.g. a deploy landed mid-poll) reports `stale`, its own status and
 /// not `pending`: `pending` also means "queued, no row yet", where asking
 /// again would enqueue a second compile. On `stale` the caller asks once more,
 /// which enqueues a fresh compile rather than pinning a revision this build
 /// can't read.
-pub(super) fn from_row(
+pub fn from_row(
     workspace_id: Uuid,
     git_sha: String,
     row: entity::revisions::Model,

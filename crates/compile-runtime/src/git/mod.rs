@@ -267,13 +267,12 @@ pub async fn validate_request(
 /// `git_sha` as a full commit id. A branch name or an abbreviation would
 /// fetch — GitHub resolves either — and then label the revision with a name
 /// that moves, which defeats the `(workspace_id, git_sha)` dedupe.
+/// The rule is the compile domain's (`oxy_compile::request::full_commit_sha`),
+/// which the push payload's head reads too.
 pub fn commit_sha(git_sha: Option<&str>) -> Result<String, CompileGitError> {
     let sha = git_sha.unwrap_or_default().trim();
-    let is_full = sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_hexdigit());
-    if !is_full {
-        return Err(CompileGitError::NotACommit(sha.to_string()));
-    }
-    Ok(sha.to_ascii_lowercase())
+    oxy_compile::request::full_commit_sha(sha)
+        .ok_or_else(|| CompileGitError::NotACommit(sha.to_string()))
 }
 
 /// A fetched commit on disk. The directory is removed when this is dropped.

@@ -29,7 +29,6 @@ indexmap = { workspace = true }  # `data_plane::query`: column order in a result
 # router helpers its tests drive are oxy-server's (a dev-dependency, below).
 # What oxy-app's prelude used to hand on, imported from the crates that own it:
 oxy-workspace-runtime = { workspace = true } # the semantic boundary, gates, metric-tree executor, queued runs
-oxy-compile-runtime = { workspace = true }   # the lazy compile enqueue
 oxy-previews = { workspace = true }          # the preview run queue, namespace and sources
 oxy-app-core = { workspace = true }       # AppState, the agent-token body, the function seam traits
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
@@ -140,6 +139,10 @@ oxy-git = { workspace = true } # GitHubAppAuth
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
+# takes. Tests only since domain wave S6: `src/` asks through the host's ports
+# (`oxy_compile::CompileHost`), which oxy-server wires.
+oxy-compile-runtime = { workspace = true }
 # The shared test harness (`#[path]`-included from crates/test-utils/harness) runs
 # the cameras migrator on each fresh database.
 oxy-cameras = { workspace = true }

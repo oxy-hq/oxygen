@@ -11,53 +11,7 @@ use oxy_shared::errors::OxyError;
 
 use crate::git::{CompileGitError, github_repository};
 
-/// Why GitHub is not where this branch can be compiled from. None of these
-/// passes on its own: someone has to push, connect GitHub, or compile once on
-/// the node that holds the files. Until then only a working copy has the
-/// branch.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum NotFromGit {
-    #[error("the workspace has no git remote")]
-    NoRemote,
-    #[error("the workspace's remote {0:?} is not a github.com repository")]
-    UnsupportedRemote(String),
-    #[error("the workspace has no GitHub connection (an App installation or a token) to read with")]
-    NoConnection,
-    #[error("GitHub refused the workspace's token for {owner}/{repo} (HTTP {status})")]
-    Denied {
-        owner: String,
-        repo: String,
-        status: u16,
-    },
-    #[error(
-        "GitHub has no branch {branch:?} in {owner}/{repo}, or the workspace's connection \
-         cannot see that repository"
-    )]
-    BranchNotFound {
-        owner: String,
-        repo: String,
-        branch: String,
-    },
-    #[error(
-        "the workspace has no compiled revision yet, and its first compile runs on the node \
-         that holds its working copy"
-    )]
-    NothingCompiled,
-}
-
-impl NotFromGit {
-    /// A stable name for the reason, for a client that branches on it.
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::NoRemote => "no_git_remote",
-            Self::UnsupportedRemote(_) => "unsupported_remote",
-            Self::NoConnection => "no_github_connection",
-            Self::Denied { .. } => "github_denied",
-            Self::BranchNotFound { .. } => "branch_not_pushed",
-            Self::NothingCompiled => "nothing_compiled",
-        }
-    }
-}
+pub use oxy_compile::request::NotFromGit;
 
 /// Why a branch head is not known.
 #[derive(Debug)]

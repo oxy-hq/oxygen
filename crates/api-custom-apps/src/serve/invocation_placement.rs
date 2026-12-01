@@ -107,14 +107,16 @@ pub(crate) fn elsewhere<'a>(
     db: &'a DatabaseConnection,
     project_id: Uuid,
     arrived: Arrived<'a>,
+    compile: &'a oxy_compile::CompileHost,
 ) -> BoxFuture<'a, Option<Response>> {
-    Box::pin(placed_elsewhere(db, project_id, arrived))
+    Box::pin(placed_elsewhere(db, project_id, arrived, compile))
 }
 
 async fn placed_elsewhere(
     db: &DatabaseConnection,
     project_id: Uuid,
     arrived: Arrived<'_>,
+    compile: &oxy_compile::CompileHost,
 ) -> Option<Response> {
     // A pod with the working copy serves any workspace from it, as it always
     // has, so it does not ask.
@@ -133,7 +135,7 @@ async fn placed_elsewhere(
     // Only a workspace with nothing compiled reaches this line. Deduped across
     // replicas and backed off on repeated failure, so a hot function on an
     // uncompilable workspace does not queue a compile per call.
-    oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(db, project_id).await;
+    compile.request_lazy_compile(db, project_id).await;
     tracing::info!(
         %project_id,
         ?placement,

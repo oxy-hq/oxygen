@@ -1196,8 +1196,7 @@ pub fn handle_function_request<'a>(
     uri: axum::http::Uri,
     headers: HeaderMap,
     body: axum::body::Bytes,
-    query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    ports: crate::serve::ServeState,
 ) -> BoxFuture<'a, Response> {
     // A new-format API token's call is counted as its `/api` requests are
     // (`custom_apps_agent`); read from the presented prefix, so a session, an
@@ -1219,8 +1218,7 @@ pub fn handle_function_request<'a>(
             uri,
             headers,
             body,
-            query_exec,
-            preagg,
+            ports,
         )
         .await
         .unwrap_or_else(|refused| refused)
@@ -1238,11 +1236,10 @@ async fn invoke_function(
     uri: axum::http::Uri,
     headers: HeaderMap,
     body: axum::body::Bytes,
-    query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
-    // Layer-1 preagg cache + renewal threshold, injected at the serve router.
-    // Default (both `None`) means no rollup short-circuit, so `ctx.semantic`
-    // compiles to warehouse SQL.
-    preagg: oxy_app_core::preagg_cache_ctx::PreaggCacheCtx,
+    // The query executor, the Layer-1 preagg cache (default: no rollup
+    // short-circuit, so `ctx.semantic` compiles to warehouse SQL) and the
+    // compile host, injected at the serve router (`ServeState`).
+    ports: crate::serve::ServeState,
 ) -> Result<Response, Response> {
     let environment = route_preflight(&method, &headers)?;
     let outcome = match authenticate_and_authorize(
@@ -1271,7 +1268,7 @@ async fn invoke_function(
         body: &body,
         function_name,
     };
-    let db = connect_and_place(app, &request).await?;
+    let db = connect_and_place(app, &request, &ports.compile).await?;
     // admit → route gates → prepare → acquire → run → record → answer.
     let door = pipeline::Door::Route {
         caller: &outcome.caller,
@@ -1300,8 +1297,8 @@ async fn invoke_function(
             admitted: &admitted,
             call: &call,
             invocation_id,
-            query_exec,
-            preagg,
+            query_exec: ports.query_exec,
+            preagg: ports.preagg,
         };
         Ok(run_route(run, prepared).await)
     }
@@ -1364,6 +1361,7 @@ fn route_preflight(method: &Method, headers: &HeaderMap) -> Result<AppEnvironmen
 async fn connect_and_place(
     app: &entity::apps::Model,
     request: &RouteRequest<'_>,
+    compile: &oxy_compile::CompileHost,
 ) -> Result<sea_orm::DatabaseConnection, Response> {
     let db = establish_connection().await.map_err(|e| {
         error!("db connection failed: {e}");
@@ -1379,7 +1377,7 @@ async fn connect_and_place(
         headers: request.headers,
         body: request.body,
     };
-    match invocation_placement::elsewhere(&db, app.project_id, arrived).await {
+    match invocation_placement::elsewhere(&db, app.project_id, arrived, compile).await {
         Some(response) => Err(response),
         None => Ok(db),
     }

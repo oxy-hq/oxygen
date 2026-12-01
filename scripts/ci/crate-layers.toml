@@ -107,7 +107,7 @@ t1 = [
 # which the tiers exempt. A normal dependency on it is a tier line like any other.
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation", "agentic-ports",
-  "oxy", "oxy-app-core", "oxy-cameras", "oxy-compile-runtime",
+  "oxy", "oxy-app-core", "oxy-cameras",
   "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-test-utils", "oxy-usage-report",
@@ -125,7 +125,13 @@ t3 = [
   # an adapter over `oxy`'s loader (a ConfigManager working copy, the secrets
   # manager, the DuckDB pool) and nothing depends on it, so it takes the tier
   # of what it adapts rather than a port. Kept, not deleted (user, 2026-11-30).
-  "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
+  # oxy-compile-runtime sits here since domain S6 (2026-12-01): it is the
+  # compile domain's adapter and saga (the worker over git, the task queue,
+  # OLTP and telemetry; promote and reconcile), behind `oxy-compile`'s
+  # `CompileHost` ports. Only oxy-server names it; a surface asks through the
+  # host it takes from `AppState`.
+  "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
+  "oxy-api-admin", "oxy-api-airway", "oxy-api-automations",
   "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-data-plane",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
@@ -197,13 +203,6 @@ allowed = [
   "oxy-app-core -> oxy-oltp",                   # S2
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2
-  "oxy-compile-runtime -> agentic-runtime",     # S6
-  "oxy-compile-runtime -> oxy-compile",         # S6
-  "oxy-compile-runtime -> oxy-config",          # S6
-  "oxy-compile-runtime -> oxy-git",             # S6
-  "oxy-compile-runtime -> oxy-oltp",            # S6
-  "oxy-compile-runtime -> oxy-platform",        # S6
-  "oxy-compile-runtime -> oxy-telemetry",       # S6
   "oxy-custom-apps -> agentic-runtime",         # R1-R4
   "oxy-custom-apps -> airhouse",                # CA
   "oxy-custom-apps -> contracts-authz",         # T0

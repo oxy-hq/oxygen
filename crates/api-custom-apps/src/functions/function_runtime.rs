@@ -15,11 +15,17 @@ use oxy_app_core::function_seam::{
 /// action); this crate's own serve route calls the runtime directly.
 pub struct Runtime {
     executor: Arc<dyn FunctionQueryExecutor>,
+    /// The compile host an invocation on a workspace with nothing promoted
+    /// asks for its lazy compile through (domain wave S6).
+    compile: oxy_compile::CompileHost,
 }
 
 impl Runtime {
-    pub fn new(executor: Arc<dyn FunctionQueryExecutor>) -> Self {
-        Self { executor }
+    pub fn new(
+        executor: Arc<dyn FunctionQueryExecutor>,
+        compile: oxy_compile::CompileHost,
+    ) -> Self {
+        Self { executor, compile }
     }
 }
 
@@ -33,8 +39,11 @@ impl FunctionRuntime for Runtime {
             request.uri,
             request.headers,
             request.body,
-            self.executor.clone(),
-            request.preagg,
+            crate::serve::ServeState::new(
+                self.executor.clone(),
+                request.preagg,
+                self.compile.clone(),
+            ),
         )
     }
 }

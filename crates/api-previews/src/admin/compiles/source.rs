@@ -7,8 +7,8 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{error_body, insert_run_and_enqueue_compile};
-use oxy_compile_runtime::git as compile_git;
-use oxy_compile_runtime::request::{MainSource, Refusal, main_source};
+use oxy_compile::CompileHost;
+use oxy_compile::request::{CommitCompile, MainSource, Refusal};
 
 /// `source` on `POST /admin/compiles/run`.
 #[derive(Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +23,15 @@ pub enum CompileSource {
     Git,
 }
 
+/// Where an operator's compile is queued: the platform database, and the
+/// compile host `oxy-server` wires (the compile runtime behind its ports,
+/// domain wave S6).
+#[derive(Clone, Copy)]
+pub struct CompileVia<'a> {
+    pub db: &'a DatabaseConnection,
+    pub host: &'a CompileHost,
+}
+
 /// Enqueue the compile `source` asks for. Returns the task id.
 ///
 /// A `git` request that can never succeed — no remote, not a commit — is
@@ -33,7 +42,7 @@ pub enum CompileSource {
 /// `owns_working_copy`: whether this process can claim a working-copy compile
 /// (`process_can_compile()`); only the handler reads the real value.
 pub(super) async fn enqueue(
-    db: &DatabaseConnection,
+    via: CompileVia<'_>,
     source: CompileSource,
     workspace_id: Uuid,
     git_sha: Option<String>,
@@ -41,9 +50,10 @@ pub(super) async fn enqueue(
     promote: bool,
     owns_working_copy: bool,
 ) -> Result<String, Response> {
+    let CompileVia { db, host } = via;
     match source {
         CompileSource::WorkingCopy => enqueue_main(
-            db,
+            via,
             workspace_id,
             git_sha,
             branch,
@@ -53,11 +63,19 @@ pub(super) async fn enqueue(
         .await
         .map_err(refusal_response),
         CompileSource::Git => {
-            let sha = compile_git::validate_request(db, workspace_id, git_sha.as_deref())
+            let commands = host.commands();
+            let sha = commands
+                .validate_commit_compile(db, workspace_id, git_sha.as_deref())
                 .await
-                .map_err(|e| error_body(StatusCode::BAD_REQUEST, e.code(), Some(e.to_string())))?;
-            let kind = oxy_compile::RevisionKind::Main;
-            compile_git::enqueue(db, workspace_id, &sha, branch.as_deref(), kind, promote)
+                .map_err(|e| error_body(StatusCode::BAD_REQUEST, e.code, Some(e.message)))?;
+            let commit = CommitCompile {
+                git_sha: &sha,
+                branch: branch.as_deref(),
+                kind: oxy_compile::RevisionKind::Main,
+                promote,
+            };
+            commands
+                .enqueue_commit_compile(db, workspace_id, commit)
                 .await
                 .map_err(|e| refusal_response(e.into()))
         }
@@ -72,24 +90,33 @@ pub(super) async fn enqueue(
 /// `git_sha` is only a label for a working-copy compile and is ignored when
 /// GitHub answers: the commit compiled is the one GitHub reports for the branch.
 pub async fn enqueue_main(
-    db: &DatabaseConnection,
+    via: CompileVia<'_>,
     workspace_id: Uuid,
     git_sha: Option<String>,
     branch: Option<String>,
     promote: bool,
     owns_working_copy: bool,
 ) -> Result<String, Refusal> {
+    let CompileVia { db, host } = via;
     let workspace = entity::workspaces::Entity::find_by_id(workspace_id)
         .one(db)
         .await?
         .ok_or_else(|| Refusal::Internal(format!("workspace {workspace_id} not found")))?;
-    match main_source(&workspace, branch.as_deref(), owns_working_copy).await? {
+    let commands = host.commands();
+    match commands
+        .main_source(&workspace, branch.as_deref(), owns_working_copy)
+        .await?
+    {
         MainSource::Git { git_sha, branch } => {
-            let kind = oxy_compile::RevisionKind::Main;
-            Ok(
-                compile_git::enqueue(db, workspace_id, &git_sha, Some(&branch), kind, promote)
-                    .await?,
-            )
+            let commit = CommitCompile {
+                git_sha: &git_sha,
+                branch: Some(&branch),
+                kind: oxy_compile::RevisionKind::Main,
+                promote,
+            };
+            Ok(commands
+                .enqueue_commit_compile(db, workspace_id, commit)
+                .await?)
         }
         MainSource::WorkingCopy => {
             Ok(insert_run_and_enqueue_compile(db, workspace_id, git_sha, branch, promote).await?)

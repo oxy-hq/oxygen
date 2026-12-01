@@ -1,19 +1,20 @@
 //! What the previews API does, behind its thin handlers
 //! (`server::api::workspace_previews`). Compiling goes through the call
-//! custom-app staging uses (`compile_request::compile`, `kind = staging`);
+//! custom-app staging uses (the [`CompileHost`]'s `compile`, `kind = staging`);
 //! status is read back off `revisions` and the task queue
-//! (`compile_request::status`), never stored twice.
+//! (`oxy_compile::compile_status::status`), never stored twice.
 
 use axum::http::StatusCode;
 use chrono::SecondsFormat;
 use entity::workspace_previews::Model;
-use oxy_compile::RevisionKind;
+use oxy_compile::compile_status::{self, CompileState};
+use oxy_compile::request::{Refusal, Target};
+use oxy_compile::{CompileHost, RevisionKind};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait};
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::checks::{CheckSummary, ChecksResponse};
-use oxy_compile_runtime::request::{self as compile_request, CompileState, Refusal, Target};
 
 /// Why a preview request was refused. `InvalidBranch`, `DefaultBranch` and
 /// `UnknownBranch` are the contract's 400s; `CannotCompile` is the staging
@@ -125,6 +126,8 @@ pub fn validate_branch_name(branch: &str) -> Result<(), PreviewRequestError> {
 /// Everything the request side needs about the caller and workspace.
 pub struct PreviewRequest<'a> {
     pub db: &'a DatabaseConnection,
+    /// What compiles the branch: the host `oxy-server` wires (domain wave S6).
+    pub compile: &'a CompileHost,
     pub workspace: &'a entity::workspaces::Model,
     pub branch: &'a str,
     pub requested_by: Uuid,
@@ -149,9 +152,11 @@ impl PreviewRequest<'_> {
             return Err(PreviewRequestError::DefaultBranch(self.branch.to_string()));
         }
         let target = Target::Branch(self.branch);
-        let staged =
-            compile_request::compile(self.db, self.workspace, target, RevisionKind::Staging)
-                .await?;
+        let staged = self
+            .compile
+            .commands()
+            .compile(self.db, self.workspace, target, RevisionKind::Staging)
+            .await?;
         let row = self.record(&staged.git_sha).await?;
         queue_check(self.db, self.workspace.id, self.branch, &staged).await;
         Ok(row)
@@ -205,7 +210,7 @@ pub(crate) async fn queue_check(
 ) {
     let ready = match (staged.revision_id, staged.status.as_str()) {
         (Some(rev), "ready") => Ok(Some(rev)),
-        _ => compile_request::status(db, workspace_id, &staged.git_sha, RevisionKind::Staging)
+        _ => compile_status::status(db, workspace_id, &staged.git_sha, RevisionKind::Staging)
             .await
             .map(|s| s.revision_id.filter(|_| s.status == "ready"))
             .map_err(|e| e.to_string()),
@@ -315,15 +320,15 @@ async fn status_of(
     git_sha: &str,
 ) -> Result<(CompileState, Option<String>), PreviewRequestError> {
     let mut staged =
-        compile_request::status(db, workspace_id, git_sha, RevisionKind::Staging).await?;
+        compile_status::status(db, workspace_id, git_sha, RevisionKind::Staging).await?;
     if staged.status == "pending" {
-        staged.status =
-            if compile_request::compile_task_in_flight(db, workspace_id, git_sha).await? {
-                "compiling"
-            } else {
-                "stale"
-            }
-            .into();
+        staged.status = if compile_status::compile_task_in_flight(db, workspace_id, git_sha).await?
+        {
+            "compiling"
+        } else {
+            "stale"
+        }
+        .into();
     }
     let compiled_at = match staged.revision_id {
         Some(id) => entity::revisions::Entity::find_by_id(id)

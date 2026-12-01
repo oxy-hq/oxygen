@@ -65,7 +65,9 @@ async fn deliver(event: &str, body: &Value, secret: Option<&str>) -> (StatusCode
             format!("sha256={}", hex::encode(mac.finalize().into_bytes())),
         );
     }
-    let router = Router::new().route(PATH_TO_ROUTE, post(github_webhook));
+    let router = Router::new()
+        .route(PATH_TO_ROUTE, post(github_webhook))
+        .with_state(oxy_compile_runtime::reconcile::enqueue::compile_host());
     let response = router
         .oneshot(request.body(Body::from(raw)).unwrap())
         .await

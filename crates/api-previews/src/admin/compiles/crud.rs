@@ -2,7 +2,7 @@
 //! single-revision promote (rollback), and the uncompiled backfill.
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use chrono::{DateTime, Utc};
@@ -311,6 +311,7 @@ pub struct RunCompileResponse {
 }
 
 pub async fn run_compile_now(
+    State(compile): State<oxy_compile::CompileHost>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Json(req): Json<RunCompileRequest>,
 ) -> Result<Json<RunCompileResponse>, Response> {
@@ -331,8 +332,12 @@ pub async fn run_compile_now(
             other => error_body(other, "scope_unreadable", None),
         })?;
 
+    let via = source::CompileVia {
+        db: &db,
+        host: &compile,
+    };
     let task_id = source::enqueue(
-        &db,
+        via,
         req.source,
         req.workspace_id,
         req.git_sha.clone(),

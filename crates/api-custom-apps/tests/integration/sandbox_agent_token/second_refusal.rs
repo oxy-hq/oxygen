@@ -153,8 +153,7 @@ async fn call_unfenced(agent: &Agent, environment: Option<&str>) -> StatusCode {
         uri.parse().expect("a uri"),
         headers,
         axum::body::Bytes::from_static(b"{}"),
-        crate::query_executor(),
-        Default::default(),
+        crate::serve_state(),
     )
     .await
     .status()

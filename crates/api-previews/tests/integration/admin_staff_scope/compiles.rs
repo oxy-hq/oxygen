@@ -3,7 +3,7 @@
 //! enqueue a compile, or repoint which revision a tenant's workspace serves.
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{revisions, workspaces};
@@ -23,6 +23,11 @@ use sea_orm::{
 use uuid::Uuid;
 
 use super::fixture::{World, as_actor, reply, world};
+
+/// The compile host `oxy-server` wires into `AppState`, as a handler's state.
+fn host() -> State<oxy_compile::CompileHost> {
+    State(oxy_compile_runtime::reconcile::enqueue::compile_host())
+}
 
 /// A `ready` `main` revision of `workspace` — promotable.
 async fn revision(db: &DatabaseConnection, workspace: Uuid) -> Uuid {
@@ -151,6 +156,7 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
     for ws in [w.ws_b, w.ws_orphan] {
         let run = reply(
             run_compile_now(
+                host(),
                 as_actor(&w.bounded),
                 Json(RunCompileRequest {
                     workspace_id: ws,
@@ -181,6 +187,7 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
     // out-of-scope id reads as not found.
     let batch = reply(
         batch_run_compile(
+            host(),
             as_actor(&w.bounded),
             Json(BatchRunRequest {
                 workspace_ids: vec![w.ws_a, w.ws_b, w.ws_orphan],
@@ -219,7 +226,7 @@ async fn a_bounded_grant_cannot_compile_or_repoint_another_orgs_workspace() {
 async fn a_bounded_grants_backfill_compiles_only_its_own_orgs_workspaces() {
     let w = world().await;
 
-    let backfill = reply(backfill_uncompiled(as_actor(&w.bounded)).await).await;
+    let backfill = reply(backfill_uncompiled(host(), as_actor(&w.bounded)).await).await;
     assert_eq!(backfill.status, StatusCode::OK);
     assert_eq!(backfill.body["enqueued"], 1, "{}", backfill.body);
     assert_eq!(compiles_enqueued(&w.db, w.ws_a).await, 1);
@@ -227,7 +234,7 @@ async fn a_bounded_grants_backfill_compiles_only_its_own_orgs_workspaces() {
     assert_eq!(compiles_enqueued(&w.db, w.ws_orphan).await, 0);
 
     // Unchanged for an all-orgs grant: every uncompiled workspace on the deployment.
-    let backfill = reply(backfill_uncompiled(as_actor(&w.unbounded)).await).await;
+    let backfill = reply(backfill_uncompiled(host(), as_actor(&w.unbounded)).await).await;
     assert_eq!(backfill.body["enqueued"], 3, "{}", backfill.body);
     assert_eq!(compiles_enqueued(&w.db, w.ws_b).await, 1);
 }
@@ -283,6 +290,7 @@ async fn a_git_source_compile_is_checked_then_queued_as_its_own_kind() {
     let w = world().await;
     let run = |git_sha: &str| {
         run_compile_now(
+            host(),
             as_actor(&w.bounded),
             Json(RunCompileRequest {
                 workspace_id: w.ws_a,
@@ -374,7 +382,7 @@ async fn run_compile_now_queues_the_commit_github_has_when_it_can_serve_the_bran
         promote: true,
         source: CompileSource::default(),
     };
-    let queued = reply(run_compile_now(as_actor(&w.unbounded), Json(body)).await).await;
+    let queued = reply(run_compile_now(host(), as_actor(&w.unbounded), Json(body)).await).await;
     assert_eq!(queued.status, StatusCode::OK, "{}", queued.body);
     assert_eq!(
         runs_of(&w.db, ws, "compile").await,
@@ -399,14 +407,24 @@ async fn run_compile_now_queues_the_commit_github_has_when_it_can_serve_the_bran
 /// operator is told why, and nothing is queued for a node that does not exist.
 #[tokio::test]
 async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
-    use oxy_api_previews::admin::compiles::source::enqueue_main;
+    use oxy_api_previews::admin::compiles::source::{CompileVia, enqueue_main};
     use oxy_compile_runtime::request::Refusal;
     let w = world().await;
     let (_github, ws) = github_workspace(&w, false).await;
 
-    let refused = enqueue_main(&w.db, ws, None, None, true, false)
-        .await
-        .expect_err("no commit and no working copy");
+    let refused = enqueue_main(
+        CompileVia {
+            db: &w.db,
+            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        },
+        ws,
+        None,
+        None,
+        true,
+        false,
+    )
+    .await
+    .expect_err("no commit and no working copy");
     assert!(
         matches!(refused, Refusal::NeedsWorkingCopy { .. }),
         "{refused:?}"
@@ -428,22 +446,42 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
     assert_eq!(rows.n, 0, "a refused compile wrote a queue row");
 
     // No default branch recorded and none named: the same refusal, not a guess.
-    let no_branch = enqueue_main(&w.db, w.ws_a, None, None, true, false)
-        .await
-        .expect_err("nothing says which branch to ask GitHub about");
+    let no_branch = enqueue_main(
+        CompileVia {
+            db: &w.db,
+            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        },
+        w.ws_a,
+        None,
+        None,
+        true,
+        false,
+    )
+    .await
+    .expect_err("nothing says which branch to ask GitHub about");
     assert!(matches!(no_branch, Refusal::Conflict(_)), "{no_branch:?}");
 }
 
 /// A process that does hold the workspace's files compiles them, as it always did.
 #[tokio::test]
 async fn a_process_that_owns_the_working_copy_still_compiles_it() {
-    use oxy_api_previews::admin::compiles::source::enqueue_main;
+    use oxy_api_previews::admin::compiles::source::{CompileVia, enqueue_main};
     let w = world().await;
     let (_github, ws) = github_workspace(&w, false).await;
 
-    enqueue_main(&w.db, ws, None, None, true, true)
-        .await
-        .expect("queued");
+    enqueue_main(
+        CompileVia {
+            db: &w.db,
+            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        },
+        ws,
+        None,
+        None,
+        true,
+        true,
+    )
+    .await
+    .expect("queued");
     assert_eq!(runs_of(&w.db, ws, "compile").await, 1);
     assert_eq!(runs_of(&w.db, ws, "compile_git").await, 0);
 }

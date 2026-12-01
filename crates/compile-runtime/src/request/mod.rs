@@ -30,93 +30,21 @@
 mod enqueue_task;
 mod from_git;
 mod main_source;
-mod status;
 mod working_copy;
 
-use http::StatusCode;
 use oxy_compile::RevisionKind;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-pub use from_git::NotFromGit;
-pub use main_source::{MainSource, main_source};
-pub use status::{CompileState, compile_task_in_flight, status};
+pub use main_source::main_source;
+// The vocabulary and the status read are the compile domain's
+// (`oxy_compile::{request, compile_status}`, domain wave S6), so a route names
+// them without this crate; re-exported at their old paths.
+pub use oxy_compile::compile_status::{CompileState, compile_task_in_flight, status};
+pub use oxy_compile::request::{MainSource, NotFromGit, Refusal, Target};
 
 use from_git::Unresolved;
-
-/// What to compile.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Target<'a> {
-    /// The commit this branch points at now.
-    Branch(&'a str),
-    /// One commit, by its full 40-character SHA. Always fetched: a working
-    /// copy is read by branch, never by commit.
-    Commit(&'a str),
-}
-
-/// Why nothing was compiled or queued.
-#[derive(Debug, thiserror::Error)]
-pub enum Refusal {
-    #[error("invalid branch: {0}")]
-    InvalidBranch(String),
-    #[error("{0}")]
-    NotACommit(String),
-    #[error(
-        "a {0} revision cannot be compiled through this call; it compiles staging revisions only"
-    )]
-    UnsupportedKind(&'static str),
-    /// Neither GitHub nor this node's working copy has the branch.
-    #[error("{0}")]
-    UnknownBranch(String),
-    /// A state someone has to fix first: a detached workspace, uncommitted
-    /// edits in the branch's worktree, a worktree that cannot be made.
-    #[error("{0}")]
-    Conflict(String),
-    /// GitHub cannot serve the branch and this process has no working copy to
-    /// read it from.
-    #[error(
-        "branch {branch:?} cannot be compiled on this server [{}]: {why}. This server holds \
-         no working copy, so it compiles only what is on GitHub — push the branch, or ask \
-         again when the node that holds the workspace's files is running",
-        why.code()
-    )]
-    NeedsWorkingCopy { branch: String, why: NotFromGit },
-    /// GitHub did not say where the branch is. Asking again may work.
-    #[error("could not ask GitHub where branch {branch:?} is: {message}. Try again shortly")]
-    GitHubUnavailable { branch: String, message: String },
-    #[error("{0}")]
-    Internal(String),
-}
-
-impl Refusal {
-    pub(crate) fn internal(error: impl std::fmt::Display) -> Self {
-        Self::Internal(error.to_string())
-    }
-
-    /// Whether the node that holds the workspace's files could answer what
-    /// this process refused.
-    pub fn needs_working_copy(&self) -> bool {
-        matches!(self, Self::NeedsWorkingCopy { .. })
-    }
-
-    pub fn status(&self) -> StatusCode {
-        match self {
-            Self::InvalidBranch(_) | Self::NotACommit(_) | Self::UnsupportedKind(_) => {
-                StatusCode::BAD_REQUEST
-            }
-            Self::UnknownBranch(_) => StatusCode::NOT_FOUND,
-            Self::Conflict(_) | Self::NeedsWorkingCopy { .. } => StatusCode::CONFLICT,
-            Self::GitHubUnavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
-            Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        }
-    }
-}
-
-impl From<sea_orm::DbErr> for Refusal {
-    fn from(error: sea_orm::DbErr) -> Self {
-        Self::Internal(format!("database error: {error}"))
-    }
-}
+use oxy_compile::compile_status;
 
 /// One commit to compile, and where its files are read from.
 struct Commit {
@@ -146,10 +74,10 @@ pub async fn compile(
         return Ok(CompileState::ready(ws, sha, revision_id));
     }
     // One in flight already: answer with it rather than compiling twice.
-    if let Some(latest) = status::latest_for_sha(db, ws, &sha, kind).await?
+    if let Some(latest) = compile_status::latest_for_sha(db, ws, &sha, kind).await?
         && latest.status == "compiling"
     {
-        return Ok(status::from_row(ws, sha, latest));
+        return Ok(compile_status::from_row(ws, sha, latest));
     }
     // Queued but not yet claimed has no revision row, so the check above cannot
     // see it; the queue can. Without this a second request before a worker

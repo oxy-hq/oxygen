@@ -31,7 +31,7 @@
 //! `409` above (single-process mode still compiles it from the directory).
 
 use axum::Json;
-use axum::extract::{Extension, Path, Query};
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
@@ -165,6 +165,7 @@ async fn staged(
 /// Preview a branch: compile its head into a staging revision (or reuse the
 /// ready one for that commit).
 pub async fn create_preview(
+    State(compile): State<oxy_compile::CompileHost>,
     _: WorkspacePreviewer,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Extension(ws): Extension<entity::workspaces::Model>,
@@ -173,6 +174,7 @@ pub async fn create_preview(
     let db = db().await?;
     let created = service::create(&PreviewRequest {
         db: &db,
+        compile: &compile,
         workspace: &ws,
         branch: body.branch.trim(),
         requested_by: user.id,
@@ -183,6 +185,7 @@ pub async fn create_preview(
 
 /// Move a preview to its branch's current head.
 pub async fn refresh_preview(
+    State(compile): State<oxy_compile::CompileHost>,
     _: WorkspacePreviewer,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Extension(ws): Extension<entity::workspaces::Model>,
@@ -191,6 +194,7 @@ pub async fn refresh_preview(
     let db = db().await?;
     let refreshed = service::refresh(&PreviewRequest {
         db: &db,
+        compile: &compile,
         workspace: &ws,
         branch: q.branch.trim(),
         requested_by: user.id,

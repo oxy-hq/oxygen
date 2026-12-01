@@ -492,6 +492,7 @@ pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
     oxy_api_custom_apps::serve::ServeState::new(
         query_executor(),
         oxy_app_core::preagg_cache_ctx::PreaggCacheCtx::default(),
+        oxy_compile_runtime::reconcile::enqueue::compile_host(),
     )
 }
 

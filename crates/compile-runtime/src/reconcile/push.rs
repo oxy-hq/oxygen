@@ -32,125 +32,16 @@
 use entity::workspaces::{self, WorkspaceStatus};
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
-use serde::Deserialize;
 use uuid::Uuid;
 
 use super::check::{Decision, compiled_state, decide};
 use super::enqueue::{CompileEnqueue, enqueue_compile_deduped_as};
-use crate::git::{commit_sha, github_slug_of};
+use crate::git::github_slug_of;
 
-const BRANCH_REF_PREFIX: &str = "refs/heads/";
-
-/// A payload's `commits` is capped (GitHub's documentation has said both 20 and
-/// 2,048), and a push at the cap has been cut off. Below the smaller figure the
-/// list is taken as complete; at or above it, it is not.
-const COMPLETE_COMMIT_LIST_BELOW: usize = 20;
-
-/// Changed paths past which a payload is assumed to be truncated rather than
-/// complete. A push that touches this much is not a case for narrowing.
-const COMPLETE_PATH_LIST_BELOW: usize = 3_000;
-
-/// The part of GitHub's `push` payload this reads.
-#[derive(Debug, Clone, Deserialize)]
-pub struct PushEvent {
-    #[serde(rename = "ref")]
-    pub git_ref: String,
-    #[serde(default)]
-    pub deleted: bool,
-    /// The commit the ref points at after the push. All zeros on a deletion.
-    #[serde(default)]
-    pub after: String,
-    pub repository: PushRepository,
-    #[serde(default)]
-    pub commits: Vec<PushCommit>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct PushRepository {
-    /// `owner/name`.
-    pub full_name: String,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct PushCommit {
-    #[serde(default)]
-    pub added: Vec<String>,
-    #[serde(default)]
-    pub modified: Vec<String>,
-    #[serde(default)]
-    pub removed: Vec<String>,
-}
-
-impl PushEvent {
-    /// The branch pushed, or `None` for a tag or any other ref.
-    pub fn branch(&self) -> Option<&str> {
-        self.git_ref
-            .strip_prefix(BRANCH_REF_PREFIX)
-            .filter(|b| !b.is_empty())
-    }
-
-    /// The commit the branch now points at, or `None` for a deletion and for
-    /// anything that is not a full commit id.
-    pub fn head(&self) -> Option<String> {
-        if self.deleted || self.after.bytes().all(|b| b == b'0') {
-            return None;
-        }
-        commit_sha(Some(&self.after)).ok()
-    }
-
-    /// Whether the payload names `owner/repo`. GitHub treats both as case
-    /// insensitive.
-    pub fn is_for(&self, owner: &str, repo: &str) -> bool {
-        self.repository
-            .full_name
-            .split_once('/')
-            .is_some_and(|(o, r)| o.eq_ignore_ascii_case(owner) && r.eq_ignore_ascii_case(repo))
-    }
-
-    /// Every path the push changed, or `None` when the payload cannot be
-    /// trusted to list them all: no commits (a branch created at an existing
-    /// commit, or a force push to one), or a list long enough that GitHub
-    /// would have cut it off.
-    pub fn changed_paths(&self) -> Option<impl Iterator<Item = &str>> {
-        if self.commits.is_empty() || self.commits.len() >= COMPLETE_COMMIT_LIST_BELOW {
-            return None;
-        }
-        let total: usize = self
-            .commits
-            .iter()
-            .map(|c| c.added.len() + c.modified.len() + c.removed.len())
-            .sum();
-        if total >= COMPLETE_PATH_LIST_BELOW {
-            return None;
-        }
-        Some(self.commits.iter().flat_map(|c| {
-            c.added
-                .iter()
-                .chain(&c.modified)
-                .chain(&c.removed)
-                .map(String::as_str)
-        }))
-    }
-
-    /// Whether the push may have changed files under `subdir`. `None` is the
-    /// repository root, or a workspace nobody has recorded a subdirectory
-    /// for; either way every path is its path.
-    pub fn touches(&self, subdir: Option<&str>) -> bool {
-        let Some(subdir) = subdir
-            .map(|s| s.trim_matches('/'))
-            .filter(|s| !s.is_empty())
-        else {
-            return true;
-        };
-        match self.changed_paths() {
-            None => true,
-            Some(mut paths) => paths.any(|p| {
-                p.strip_prefix(subdir)
-                    .is_some_and(|rest| rest.starts_with('/'))
-            }),
-        }
-    }
-}
+// The payload and the answer are the compile domain's (`oxy_compile::push`,
+// domain wave S6), so the receiver names them without this crate; re-exported
+// at their old paths.
+pub use oxy_compile::push::{Handled, PushCommit, PushEvent, PushRepository};
 
 /// Whether `push` concerns a workspace with these recorded facts. The row's
 /// status is checked by the query, not here.
@@ -167,33 +58,6 @@ pub(super) fn concerns(
         return false;
     };
     default_branch == Some(branch) && push.is_for(&owner, &repo) && push.touches(repo_subdir)
-}
-
-/// Why a delivery did nothing, or what it did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Handled {
-    /// Nothing was looked at.
-    Ignored(&'static str),
-    /// `matched` workspaces were on this repository and branch; for
-    /// `queued` of them the head was neither served nor already compiled, so
-    /// a compile went to the deduped enqueue (which may still decline it).
-    /// `queued` also counts the workspaces whose custom-app environments are
-    /// pinned to the branch and had a compile queued for them
-    /// ([`super::env_pins::on_branch_push`]), which need not be `matched`.
-    Matched { matched: usize, queued: usize },
-}
-
-impl Handled {
-    /// One line for the delivery's response body, which GitHub shows under
-    /// the app's "Recent deliveries".
-    pub fn describe(&self) -> String {
-        match self {
-            Self::Ignored(why) => format!("ignored: {why}"),
-            Self::Matched { matched, queued } => {
-                format!("{matched} workspace(s) match; {queued} handed to the compile queue")
-            }
-        }
-    }
 }
 
 /// Act on one verified `push` delivery.

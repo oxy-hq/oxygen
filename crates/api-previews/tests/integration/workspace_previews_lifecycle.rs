@@ -185,6 +185,8 @@ fn api(user: AuthenticatedUser) -> Router {
     Router::new()
         .nest("/{workspace_id}/previews", previews)
         .layer(Extension(user))
+        // The compile host `oxy-server` wires into `AppState`.
+        .with_state(oxy_compile_runtime::reconcile::enqueue::compile_host())
 }
 
 async fn send(

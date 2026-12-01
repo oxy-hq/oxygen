@@ -10,7 +10,9 @@
 //!     Where that compile stands: `ready` + the revision id once it has
 //!     compiled.
 //!
-//! Both are the HTTP face of `oxy-compile-runtime`'s `request`, which says where the commit comes from
+//! Both are the HTTP face of `oxy-compile-runtime`'s `request` (reached through
+//! the [`CompileHost`] `oxy-server` wires, and `oxy_compile::compile_status`),
+//! which says where the commit comes from
 //! (GitHub, or the working copy for a branch GitHub does not have) and is
 //! shared with the staff previews API ([`crate::service`]). They left
 //! `oxy-app` for this crate on 2026-11-16, and ride the workspace seam
@@ -22,15 +24,16 @@
 //! Mechanics: `internal-docs/compile-boundary.md` § "Staging revisions".
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use oxy_compile::RevisionKind;
+use oxy_compile::compile_status::{self, CompileState};
+use oxy_compile::request::{Refusal, Target};
+use oxy_compile::{CompileHost, RevisionKind};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use oxy_compile_runtime::request::{self as compile_request, CompileState, Refusal, Target};
 use oxy_server_authz::role_guards::CompileChecker;
 
 #[derive(Deserialize)]
@@ -53,6 +56,7 @@ type ApiResult<T> = Result<Json<T>, (StatusCode, String)>;
 /// than shipping main — and the org's service account may through a CI run token at
 /// `viewer` (`Action::CompileCheck`, the customer CI gate `oxyc compile`).
 pub async fn enqueue_staging_compile(
+    State(compile): State<CompileHost>,
     _: CompileChecker,
     Path(workspace_id): Path<Uuid>,
     Query(q): Query<StagingCompileQuery>,
@@ -66,7 +70,11 @@ pub async fn enqueue_staging_compile(
     let target = Target::Branch(&q.branch);
     // A branch GitHub does not have is refused with the reason: nothing is
     // sent on to a Factory.
-    match compile_request::compile(&db, &workspace, target, RevisionKind::Staging).await {
+    let staged = compile
+        .commands()
+        .compile(&db, &workspace, target, RevisionKind::Staging)
+        .await;
+    match staged {
         Ok(state) => Ok(Json(state).into_response()),
         Err(refusal) => Err(refused(refusal)),
     }
@@ -82,7 +90,7 @@ pub async fn staging_compile_status(
     Query(q): Query<StagingStatusQuery>,
 ) -> ApiResult<CompileState> {
     let db = connect().await?;
-    compile_request::status(&db, workspace_id, q.git_sha.trim(), RevisionKind::Staging)
+    compile_status::status(&db, workspace_id, q.git_sha.trim(), RevisionKind::Staging)
         .await
         .map(Json)
         .map_err(internal)

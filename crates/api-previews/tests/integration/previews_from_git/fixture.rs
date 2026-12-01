@@ -229,4 +229,7 @@ fn api(user: AuthenticatedUser) -> Router {
         .nest("/api/{workspace_id}/previews", previews)
         .nest("/api/{workspace_id}", compile)
         .layer(Extension(user))
+        // The compile host `oxy-server` wires into `AppState`: the compile
+        // runtime the staging compile and the previews ask through.
+        .with_state(oxy_compile_runtime::reconcile::enqueue::compile_host())
 }

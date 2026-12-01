@@ -217,11 +217,11 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "outer").contains(
-            ".with_state(custom_apps_serve::ServeState::new(query_executor(drivers),preagg_ctx))"
+            ".with_state(custom_apps_serve::ServeState::new(query_executor(drivers),preagg_ctx,crate::runtime_host::compile_host()))"
         ),
         "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
-         `DataPlaneQueryExecutor` (`query_executor(drivers)`) and the API router's Layer-1 \
-         preagg cache (`preagg_ctx`)"
+         `DataPlaneQueryExecutor` (`query_executor(drivers)`), the API router's Layer-1 \
+         preagg cache (`preagg_ctx`) and the binary's compile host (`compile_host()`)"
     );
     assert!(
         fn_body(&server, "query_executor").contains(

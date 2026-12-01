@@ -317,7 +317,8 @@ pub async fn run_semantic_query(
     // diskless and fell straight through to a scan path that is not there.
     if materialised.is_none() && !proj_ctx.workspace_manager().can_read_disk() {
         if let Ok(db) = oxy_platform::db::establish_connection().await {
-            oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile(&db, project_id).await;
+            let host = &app_state.compile_host;
+            host.request_lazy_compile(&db, project_id).await;
         }
         let mut response = err_with_code(
             StatusCode::SERVICE_UNAVAILABLE,

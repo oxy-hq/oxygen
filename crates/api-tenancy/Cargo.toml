@@ -18,7 +18,7 @@ oxy-tenancy = { workspace = true }      # org teams / app-access grants
 oxy-custom-apps = { workspace = true }  # publish_authz (consent_enabled), the caches write_access flushes
 oxy-server-authz = { workspace = true } # partner_authz, partner_allows, assume_liveness, enforce_for
 contracts-authz = { workspace = true }  # EffectiveWorkspaceRole, OrgContext, cap_org_role
-oxy-compile-runtime = { workspace = true } # enqueue_import_compile (GitHub import)
+oxy-compile = { workspace = true } # CompileHost: the import's first compile (GitHub import)
 oxy-workspace-runtime = { workspace = true } # WorkspacePath, workspace_middleware
 oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access checks)
 oxy = { workspace = true }              # incl. adapters::workspace::extract::WorkspaceManagerReadOnly
@@ -55,6 +55,10 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
+# takes. Tests only since domain wave S6: `src/` asks through the host's ports
+# (`oxy_compile::CompileHost`), which oxy-server wires.
+oxy-compile-runtime = { workspace = true }
 # The tests' hosts and states carry oxy-server's real workspace ports,
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.

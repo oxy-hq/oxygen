@@ -2,12 +2,13 @@
 //! been compiled, a bounded batch at a time.
 
 use axum::Json;
+use axum::extract::State;
 use axum::response::Response;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde::Serialize;
 
-use super::source::enqueue_main;
+use super::source::{CompileVia, enqueue_main};
 use super::{connect, db_err, listing_scope};
 
 /// Max workspaces enqueued per backfill call. Bounds the in-memory load, the
@@ -44,6 +45,7 @@ pub struct SkippedWorkspace {
 /// `remaining` counts only those — it is not told how much of the rest of the
 /// deployment is uncompiled.
 pub async fn backfill_uncompiled(
+    State(compile): State<oxy_compile::CompileHost>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<BackfillResponse>, Response> {
     let db = connect().await?;
@@ -69,7 +71,11 @@ pub async fn backfill_uncompiled(
     let mut task_ids = Vec::new();
     let mut skipped = Vec::new();
     for ws in uncompiled.into_iter().take(BACKFILL_BATCH as usize) {
-        match enqueue_main(&db, ws.id, None, None, true, owns).await {
+        let via = CompileVia {
+            db: &db,
+            host: &compile,
+        };
+        match enqueue_main(via, ws.id, None, None, true, owns).await {
             Ok(task_id) => task_ids.push(task_id),
             // One bad workspace shouldn't abort the whole backfill — report it
             // and keep going so the rest still get queued.

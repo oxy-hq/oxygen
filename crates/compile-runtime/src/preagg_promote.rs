@@ -40,18 +40,9 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::Value;
 use uuid::Uuid;
 
-/// The revision a workspace is currently serving, or `None` when it has never
-/// promoted one. Read before a compile to capture the baseline, and again
-/// after to see what the promote moved to.
-pub async fn promoted_revision(
-    db: &DatabaseConnection,
-    workspace_id: Uuid,
-) -> Result<Option<Uuid>, sea_orm::DbErr> {
-    Ok(entity::workspaces::Entity::find_by_id(workspace_id)
-        .one(db)
-        .await?
-        .and_then(|w| w.current_revision_id))
-}
+/// The revision a workspace is currently serving (a Postgres read), in the
+/// compile domain since wave S6 so a route can read it without this crate.
+pub use oxy_compile::served_revision::promoted_revision;
 
 /// Enqueue a pre-aggregation cycle when the promote that just landed changed
 /// what a rollup is.

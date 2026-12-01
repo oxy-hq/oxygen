@@ -77,7 +77,6 @@ use sea_orm::DatabaseConnection;
 use crate::agent_ask_staging::{non_production_app, refused, workspace_actions_mode};
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
 use oxy_app_core::AppState;
-use oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile;
 use oxy_custom_apps::planes::WorkspaceActionsMode;
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 
@@ -351,7 +350,8 @@ pub async fn start_automation_run(
         // a moment) is the fix.
         Lookup::NothingCompiled | Lookup::Failed => {
             if let Ok(db) = oxy_platform::db::establish_connection().await {
-                enqueue_lazy_compile(&db, project_id).await;
+                let host = &app_state.compile_host;
+                host.request_lazy_compile(&db, project_id).await;
             }
             return err_with_code(
                 StatusCode::SERVICE_UNAVAILABLE,

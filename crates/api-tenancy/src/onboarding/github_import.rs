@@ -141,6 +141,7 @@ async fn place_adopted(
 /// compile that cannot be queued now is queued by the branch check, which a
 /// request for the workspace brings forward, and by the next push.
 pub(super) async fn connect(
+    compile: &oxy_compile::CompileHost,
     placed: PlacedImport,
     head: String,
     branch: String,
@@ -165,13 +166,10 @@ pub(super) async fn connect(
         info!(%workspace_id, "import superseded before it settled; nothing queued");
         return Ok(());
     }
-    oxy_compile_runtime::reconcile::enqueue::enqueue_import_compile(
-        &db,
-        workspace_id,
-        head,
-        branch,
-    )
-    .await;
+    compile
+        .commands()
+        .enqueue_import_compile(&db, workspace_id, head, branch)
+        .await;
     // Tell whoever is waiting on it. Best-effort: the workspace is connected
     // either way, and the setup screen polls until it compiles.
     if let Err(e) = oxy_app_core::notifications::platform::workspace_ready::notify_workspace_ready(

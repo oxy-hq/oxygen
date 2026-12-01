@@ -229,13 +229,16 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
         // The runtime the composition root hands `oxy-app`: the real one, over the
         // same data-plane executor production uses.
         Some(axum::Extension(std::sync::Arc::new(
-            oxy_api_custom_apps::function_runtime::Runtime::new(std::sync::Arc::new(
-                oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
-                    oxy_server::runtime_host::runtime_host(),
-                    // Detached driver ports: nothing here seeds an Airway run.
-                    oxy_server::agentic_surface::detached_drivers().airway,
+            oxy_api_custom_apps::function_runtime::Runtime::new(
+                std::sync::Arc::new(
+                    oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
+                        oxy_server::runtime_host::runtime_host(),
+                        // Detached driver ports: nothing here seeds an Airway run.
+                        oxy_server::agentic_surface::detached_drivers().airway,
+                    ),
                 ),
-            )),
+                oxy_server::runtime_host::compile_host(),
+            ),
         )
             as std::sync::Arc<
                 dyn oxy_app_core::function_seam::FunctionRuntime,
