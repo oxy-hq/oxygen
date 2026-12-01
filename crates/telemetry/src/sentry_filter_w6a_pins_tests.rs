@@ -106,6 +106,11 @@ fn the_automation_run_row_keeps_its_sentry_class_after_the_move() {
         // since 2026-11-26, beside the state machine.
         "oxy_previews::queue::preview_settle",
         "oxy_custom_apps::automation_run::preview_settle",
+        // All three at their paths since CA0 (2026-12-01), under the crate's
+        // `core` group directory.
+        "oxy_custom_apps::core::automation_run",
+        "oxy_custom_apps::core::automation_run::settle",
+        "oxy_custom_apps::core::automation_run::preview_settle",
     ] {
         assert_eq!(
             sentry_disposition(module, &Level::ERROR),
@@ -123,6 +128,11 @@ fn the_automation_run_row_keeps_its_sentry_class_after_the_move() {
     for module in [
         "oxy_custom_apps::automation_run_x",
         "oxy_custom_apps::storage::sweeper",
+        // The exemption is the module, not the `core` group around it.
+        "oxy_custom_apps::core",
+        "oxy_custom_apps::core::automation_run_x",
+        "oxy_custom_apps::core::auth",
+        "oxy_custom_apps::usage::usage_queue",
         "oxy_api_custom_apps::automation_run",
         "oxy_api_custom_apps::automation_run::executor",
     ] {

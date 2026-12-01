@@ -601,5 +601,5 @@ filter = "package(=oxy-api-previews) & kind(lib) & (test(/^analyze::tests::/) | 
 test-group = "serial-db"
 
 [[profile.default.overrides]]
-filter = "package(=oxy-custom-apps) & kind(lib) & test(/^automation_run::settle::tests::/)"
+filter = "package(=oxy-custom-apps) & kind(lib) & test(/^core::automation_run::settle::tests::/)"
 test-group = "serial-db"

@@ -7774,79 +7774,79 @@ metric = "abc"
 value = 41.42463035441596
 
 [[entry]]
-path = "crates/custom-apps/src/asset_manifest.rs"
+path = "crates/custom-apps/src/bundles/asset_manifest.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 706.0
 
 [[entry]]
-path = "crates/custom-apps/src/asset_manifest.rs"
+path = "crates/custom-apps/src/bundles/asset_manifest.rs"
 qualified = "parse_entries"
 metric = "cognitive"
 value = 25.0
 
 [[entry]]
-path = "crates/custom-apps/src/asset_manifest.rs"
+path = "crates/custom-apps/src/bundles/asset_manifest.rs"
 qualified = "preload_link_header"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/custom-apps/src/asset_manifest.rs"
+path = "crates/custom-apps/src/bundles/asset_manifest.rs"
 qualified = "push_entry"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/custom-apps/src/auth.rs"
+path = "crates/custom-apps/src/core/auth.rs"
 qualified = "user_can_access_app"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/custom-apps/src/auth.rs"
+path = "crates/custom-apps/src/core/auth.rs"
 qualified = "user_can_access_app"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/custom-apps/src/build_store.rs"
+path = "crates/custom-apps/src/bundles/build_store.rs"
 qualified = "delete_app"
 metric = "abc"
 value = 43.61192497471305
 
 [[entry]]
-path = "crates/custom-apps/src/build_store.rs"
+path = "crates/custom-apps/src/bundles/build_store.rs"
 qualified = "delete_app"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/custom-apps/src/build_store.rs"
+path = "crates/custom-apps/src/bundles/build_store.rs"
 qualified = "delete_build"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/custom-apps/src/bundle_cache.rs"
+path = "crates/custom-apps/src/bundles/bundle_cache.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 675.0
 
 [[entry]]
-path = "crates/custom-apps/src/environments.rs"
+path = "crates/custom-apps/src/core/environments.rs"
 qualified = "move_sandbox"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/environments.rs"
+path = "crates/custom-apps/src/core/environments.rs"
 qualified = "record_move"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/environments.rs"
+path = "crates/custom-apps/src/core/environments.rs"
 qualified = "upsert_fixed"
 metric = "nargs"
 value = 6.0
@@ -7906,121 +7906,121 @@ metric = "loc.ploc"
 value = 709.0
 
 [[entry]]
-path = "crates/custom-apps/src/telemetry.rs"
+path = "crates/custom-apps/src/usage/telemetry.rs"
 qualified = "record_client_errors"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/custom-apps/src/telemetry.rs"
+path = "crates/custom-apps/src/usage/telemetry.rs"
 qualified = "record_function_logs"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/custom-apps/src/tracking.rs"
+path = "crates/custom-apps/src/usage/tracking.rs"
 qualified = "build_event_model"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/custom-apps/src/tracking.rs"
+path = "crates/custom-apps/src/usage/tracking.rs"
 qualified = "queue_event"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/custom-apps/src/tracking.rs"
+path = "crates/custom-apps/src/usage/tracking.rs"
 qualified = "record_event"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/custom-apps/src/tracking.rs"
+path = "crates/custom-apps/src/usage/tracking.rs"
 qualified = "record_view"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_airhouse.rs"
+path = "crates/custom-apps/src/usage/usage_airhouse.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 823.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_backfill/batch.rs"
+path = "crates/custom-apps/src/usage/usage_backfill/batch.rs"
 qualified = "parked_batch"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_backfill/mod.rs"
+path = "crates/custom-apps/src/usage/usage_backfill/mod.rs"
 qualified = "copy_parked"
 metric = "abc"
 value = 49.92995093127971
 
 [[entry]]
-path = "crates/custom-apps/src/usage_backfill/mod.rs"
+path = "crates/custom-apps/src/usage/usage_backfill/mod.rs"
 qualified = "run_with"
 metric = "abc"
 value = 47.70744176750625
 
 [[entry]]
-path = "crates/custom-apps/src/usage_backfill/mod.rs"
+path = "crates/custom-apps/src/usage/usage_backfill/mod.rs"
 qualified = "run_with"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_backfill/mod.rs"
+path = "crates/custom-apps/src/usage/usage_backfill/mod.rs"
 qualified = "run_with"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_fixtures/history.rs"
+path = "crates/custom-apps/src/usage/usage_fixtures/history.rs"
 qualified = "history::<anon@L76>"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_fixtures/history.rs"
+path = "crates/custom-apps/src/usage/usage_fixtures/history.rs"
 qualified = "history::<anon@L95>"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_queue.rs"
+path = "crates/custom-apps/src/usage/usage_queue.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 657.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_queue.rs"
+path = "crates/custom-apps/src/usage/usage_queue.rs"
 qualified = "write_batch"
 metric = "abc"
 value = 69.86415389883427
 
 [[entry]]
-path = "crates/custom-apps/src/usage_queue.rs"
+path = "crates/custom-apps/src/usage/usage_queue.rs"
 qualified = "write_batch"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_queue.rs"
+path = "crates/custom-apps/src/usage/usage_queue.rs"
 qualified = "write_batch"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_reads/activity.rs"
+path = "crates/custom-apps/src/usage/usage_reads/activity.rs"
 qualified = "airhouse_event_occurrences"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps/src/usage_reads/vitals.rs"
+path = "crates/custom-apps/src/usage/usage_reads/vitals.rs"
 qualified = "airhouse_samples"
 metric = "nargs"
 value = 6.0

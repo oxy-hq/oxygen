@@ -106,10 +106,15 @@ const CUSTOM_APPS_MODULE_MARKER: &str = "custom_apps";
 ///   `customer_app_automation_runs` rows; a line carries a run id and a
 ///   Postgres error, and its failure *text* can quote a warehouse error, which
 ///   is why it is also in [`DATA_PLANE_MODULE_PREFIXES`]: kept as an issue and
-///   shaped in Sentry Logs, exactly as under the `projects` prefix.
-const CUSTOM_APPS_MARKER_EXEMPT: [&str; 2] = [
+///   shaped in Sentry Logs, exactly as under the `projects` prefix. At
+///   `oxy_custom_apps::core::automation_run` since CA0 (2026-12-01), the
+///   crate's `core` group; the old path is kept so its pins hold, and
+///   `automation_run`'s own `sentry_class_pin` test feeds its real
+///   `module_path!()` here, so a further move cannot drop it silently.
+const CUSTOM_APPS_MARKER_EXEMPT: [&str; 3] = [
     "oxy_api_custom_apps::admin::app_publish_tokens",
     "oxy_custom_apps::automation_run",
+    "oxy_custom_apps::core::automation_run",
 ];
 
 /// Whether `name` is one of [`CUSTOM_APPS_MARKER_EXEMPT`], or under one.
@@ -148,7 +153,7 @@ fn is_custom_app_namespace(name: &str) -> bool {
 /// execute nothing, so they are not listed; `oxy::database` is Oxy's own
 /// Postgres, not a tenant warehouse. Prefixes, matched a path segment at a time
 /// by [`is_data_plane_module`].
-const DATA_PLANE_MODULE_PREFIXES: [&str; 11] = [
+const DATA_PLANE_MODULE_PREFIXES: [&str; 12] = [
     // The automation run's row state machine (`settle`), which stayed when its
     // handlers left, and the semantic boundary the twins enter by. (`/query`,
     // `/semantic-query` and the metric tree's twins moved to
@@ -165,6 +170,9 @@ const DATA_PLANE_MODULE_PREFIXES: [&str; 11] = [
     // also in [`CUSTOM_APPS_MARKER_EXEMPT`]: shaped, as it was there, not
     // dropped.
     "oxy_custom_apps::automation_run",
+    // The same module at its path since CA0 (2026-12-01), grouped under the
+    // crate's `core` directory; pinned by `automation_run::sentry_class_pin`.
+    "oxy_custom_apps::core::automation_run",
     // The automation run's preview settle, down from
     // `oxy_app::server::api::projects::automation_run::preview_settle` into
     // the previews rows (2026-11-22). It settles the run through the state
@@ -568,6 +576,8 @@ mod tests {
             "oxy_api_custom_apps::automation_run::preview_mode",
             "oxy_custom_apps::storage::sweeper",
             "oxy_custom_apps::usage_queue",
+            // At its path since CA0 (2026-12-01).
+            "oxy_custom_apps::usage::usage_queue",
         ];
         for target in targets {
             for level in ALL_LEVELS {
@@ -1591,6 +1601,9 @@ mod tests {
             // The row state machine at its new path (2026-11-22).
             "oxy_custom_apps::automation_run",
             "oxy_custom_apps::automation_run::settle",
+            // And at its path since CA0 (2026-12-01).
+            "oxy_custom_apps::core::automation_run",
+            "oxy_custom_apps::core::automation_run::settle",
             // The preview settle at its new path (2026-11-22).
             "oxy_previews::queue::preview_settle",
             "oxy_api_world_model::customer_app::cohort",

@@ -9,7 +9,7 @@
 //! its one constructor is `GatedCaller::from_gate`, and this guard holds the
 //! rest:
 //!
-//! - `from_gate` is called only from `crates/custom-apps/src/gate.rs`;
+//! - `from_gate` is called only from `crates/custom-apps/src/core/gate.rs`;
 //! - both surfaces that open the semantic boundary (`oxy-api-custom-apps`'
 //!   `custom_apps_gates`, `oxy-api-world-model`'s `customer_app`) pass the
 //!   context's `gated()`, so each gets its `staging_pin` from that constructor.
@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 
 const CONSTRUCTOR_CALL: &str = "GatedCaller::from_gate(";
 /// The one file allowed to call [`CONSTRUCTOR_CALL`].
-const THE_ONE_CALLER: &str = "../custom-apps/src/gate.rs";
+const THE_ONE_CALLER: &str = "../custom-apps/src/core/gate.rs";
 /// The surfaces that run the gate and then open the semantic boundary, each
 /// with the call that hands it the gate's answer.
 const SURFACES: &[&str] = &[

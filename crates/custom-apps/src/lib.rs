@@ -64,62 +64,34 @@
 // default type-layout query depth of 128, as the same code did in `oxy-app`.
 #![recursion_limit = "256"]
 
-pub mod agent;
-pub mod agent_built;
-/// The platform checker on a custom app's staging (`Action::AppCheck`) and
-/// its production (`Action::AppCheckProduction`).
-pub mod app_check;
-pub mod asset_manifest;
-pub mod auth;
-pub mod authenticate;
-pub mod automation_run;
-pub mod build_state;
-pub mod build_store;
-pub mod bundle_cache;
-pub mod cache;
-pub mod call_trace;
-pub mod call_trace_store;
+// The modules are grouped into directories that mirror the crates the CA1
+// split cuts them into (`core`, `bundles`, `usage`, and `planes`, which is its
+// own directory already), and re-exported here so every
+// `oxy_custom_apps::<module>` path still resolves. `self::` is load-bearing: a
+// bare `core::` here is ambiguous with the `core` crate. `calls` (core) and
+// `storage` (planes) stay at the root until `oxy-api-custom-apps`'
+// `host_call_attrs` guard, which pins both by file path, moves with them.
+pub mod bundles;
 pub mod calls;
-pub mod catalog;
-pub mod custom_domains;
-pub mod env_resolve;
-pub mod environments;
-pub mod events;
-pub mod function_trigger;
-pub mod gate;
-pub mod github_oidc_keys;
-pub mod manifest;
-pub mod non_production;
+pub mod core;
 pub mod planes;
-pub mod platform_access;
-pub mod precompress;
-pub mod publish_authz;
-pub mod reach;
-pub mod resolve;
-pub mod sandbox_instance;
-pub mod sandbox_reach;
-pub mod secret_audit;
-pub mod secret_grants;
-pub mod secret_scope;
-pub mod source;
-pub mod staging_pin;
 pub mod storage;
-pub mod sync;
-pub mod telemetry;
-pub mod thread_source;
-pub mod tracking;
-pub mod updates;
-pub mod usage_airhouse;
-pub mod usage_backfill;
+pub mod usage;
+
+pub use self::bundles::{asset_manifest, build_store, bundle_cache, precompress, updates};
+pub use self::core::{
+    agent, agent_built, app_check, auth, authenticate, automation_run, build_state, cache, catalog,
+    custom_domains, env_resolve, environments, events, function_trigger, gate, github_oidc_keys,
+    manifest, non_production, platform_access, publish_authz, reach, resolve, sandbox_instance,
+    sandbox_reach, secret_audit, secret_grants, secret_scope, source, staging_pin, sync,
+    thread_source, workspace_actions, write_record,
+};
 #[cfg(any(test, feature = "test-fixtures"))]
-pub mod usage_fixtures;
-pub mod usage_probe;
-pub mod usage_queue;
-pub mod usage_reads;
-pub mod usage_rows;
-pub mod usage_writes;
-pub mod workspace_actions;
-pub mod write_record;
+pub use self::usage::usage_fixtures;
+pub use self::usage::{
+    call_trace, call_trace_store, telemetry, tracking, usage_airhouse, usage_backfill, usage_probe,
+    usage_queue, usage_reads, usage_rows, usage_writes,
+};
 
 /// The auth port every `oxy-auth` entry point in this crate is handed: this
 /// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).

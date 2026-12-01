@@ -55,12 +55,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_ADMINS",
-        "crates/custom-apps/src/auth.rs",
+        "crates/custom-apps/src/core/auth.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_APP_CALL_TRACE_RETENTION_DAYS",
-        "crates/custom-apps/src/call_trace_store.rs",
+        "crates/custom-apps/src/usage/call_trace_store.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -140,7 +140,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_BUNDLE_CACHE_MAX_MB",
-        "crates/custom-apps/src/bundle_cache.rs",
+        "crates/custom-apps/src/bundles/bundle_cache.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -355,7 +355,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOMER_APPS_S3_BUCKET",
-        "crates/custom-apps/src/build_store.rs",
+        "crates/custom-apps/src/bundles/build_store.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -395,12 +395,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOM_APP_UPDATES",
-        "crates/custom-apps/src/updates.rs",
+        "crates/custom-apps/src/bundles/updates.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_CUSTOM_DOMAIN_DOH_URL",
-        "crates/custom-apps/src/custom_domains/dns.rs",
+        "crates/custom-apps/src/core/custom_domains/dns.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -610,7 +610,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_GLOBAL_ADMINS",
-        "crates/custom-apps/src/auth.rs",
+        "crates/custom-apps/src/core/auth.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -950,7 +950,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STATE_DIR",
-        "crates/custom-apps/src/build_store.rs",
+        "crates/custom-apps/src/bundles/build_store.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

@@ -92,3 +92,38 @@ mod tests {
         }
     }
 }
+
+/// This module's lines are kept in Sentry and shaped as data plane, although
+/// its path carries the `custom_apps` marker that drops every other line of
+/// the crate (`oxy_telemetry::sentry_filter`'s `CUSTOM_APPS_MARKER_EXEMPT` and
+/// `DATA_PLANE_MODULE_PREFIXES`). Both name this module by path, so a move
+/// (CA0 put it under `core`) silently drops its lines unless the constants
+/// follow. Fed the real `module_path!()`, this fails where they do not.
+#[cfg(test)]
+mod sentry_class_pin {
+    use oxy_telemetry::sentry_filter::{
+        Disposition, drop_log, is_data_plane_module, sentry_disposition,
+    };
+    use tracing::Level;
+
+    #[test]
+    fn the_automation_run_rows_lines_keep_their_sentry_class_at_its_real_path() {
+        let child = module_path!();
+        let (module, _) = child.rsplit_once("::").expect("a nested module path");
+        assert!(module.ends_with("::automation_run"), "{module}");
+        for path in [module, child] {
+            assert_eq!(
+                sentry_disposition(path, &Level::ERROR),
+                Disposition::Event,
+                "{path}"
+            );
+            assert_eq!(
+                sentry_disposition(path, &Level::WARN),
+                Disposition::Breadcrumb,
+                "{path}"
+            );
+            assert!(!drop_log(Some(path)), "{path}");
+            assert!(is_data_plane_module(path), "{path}");
+        }
+    }
+}

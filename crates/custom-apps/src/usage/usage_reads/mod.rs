@@ -341,8 +341,8 @@ mod tests {
     /// `crates/`: the reads that choose a store, the backfill that copies the
     /// history to Airhouse, and the seed fixture checking its own sentinel row.
     const READERS: [&str; 3] = [
-        "custom-apps/src/usage_reads/",
-        "custom-apps/src/usage_backfill/",
+        "custom-apps/src/usage/usage_reads/",
+        "custom-apps/src/usage/usage_backfill/",
         "api-custom-apps/src/seed_fixture/",
     ];
 

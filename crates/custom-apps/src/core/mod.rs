@@ -1,0 +1,43 @@
+//! The custom-app domain proper: who may open an app and the cached chain
+//! every app-keyed request runs, which build an environment serves, publish
+//! authority, the manifest, secrets, app events and calls, and the automation
+//! run's row state machine. The future `custom-apps-core` crate (CA1).
+//!
+//! Grouped here as a pure move (CA0): `lib.rs` re-exports every module at the
+//! crate root, so `oxy_custom_apps::<module>` paths are unchanged.
+
+pub mod agent;
+pub mod agent_built;
+/// The platform checker on a custom app's staging (`Action::AppCheck`) and
+/// its production (`Action::AppCheckProduction`).
+pub mod app_check;
+pub mod auth;
+pub mod authenticate;
+pub mod automation_run;
+pub mod build_state;
+pub mod cache;
+pub mod catalog;
+pub mod custom_domains;
+pub mod env_resolve;
+pub mod environments;
+pub mod events;
+pub mod function_trigger;
+pub mod gate;
+pub mod github_oidc_keys;
+pub mod manifest;
+pub mod non_production;
+pub mod platform_access;
+pub mod publish_authz;
+pub mod reach;
+pub mod resolve;
+pub mod sandbox_instance;
+pub mod sandbox_reach;
+pub mod secret_audit;
+pub mod secret_grants;
+pub mod secret_scope;
+pub mod source;
+pub mod staging_pin;
+pub mod sync;
+pub mod thread_source;
+pub mod workspace_actions;
+pub mod write_record;
