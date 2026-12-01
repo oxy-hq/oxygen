@@ -482,3 +482,109 @@ fn at_hour_grain_a_read_back_measure_with_no_time_of_day_is_named() {
     let a = read_ask(&cfg(), &unit_candidate(), now());
     assert!(super::reads::hour_read_back_notes(&layer(), &a).is_empty());
 }
+
+/// A read-back or guardrail view on another table than the target's.
+const PROMO_LOG: &str = r#"
+name: promo_log
+datasource: warehouse
+table: promo_log
+entities:
+  - name: store
+    type: foreign
+    key: store_id
+dimensions:
+  - name: store_id
+    type: string
+    expr: store_id
+  - name: logged_on
+    type: date
+    expr: logged_on
+measures:
+  - name: promo_flag
+    type: sum
+    expr: promo_flag
+"#;
+
+fn layer_with(extra: &str) -> SemanticLayer {
+    let views = [STORES, STORE_DAYS, extra]
+        .iter()
+        .map(|y| oxy_airlayer_compat::parse_view_yaml(y).expect("view parses"))
+        .collect();
+    SemanticLayer::new(views, None)
+}
+
+/// The design names the target's calendar; a read-back measure lives elsewhere.
+fn cross_view_ask() -> ReadAsk {
+    let mut a = ask(&unit_candidate());
+    a.panel.time_dimension = Some("store_days.business_date".to_string());
+    a.lag_measures.push("promo_log.promo_flag".to_string());
+    a.read_back_measures
+        .push("promo_log.promo_flag".to_string());
+    a
+}
+
+#[test]
+fn a_measure_on_another_view_with_one_date_prices_on_that_date() {
+    let (exec, calls) = warehouse(Script::default());
+    let r = fetch_readings(&layer_with(PROMO_LOG), &*exec, &cross_view_ask()).expect("readings");
+    assert!(
+        r.notes.iter().all(|n| !n.contains("promo_log")),
+        "{:?}",
+        r.notes
+    );
+    let probed = calls
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|q| q.measures == ["promo_log.promo_flag"]);
+    assert!(probed, "its lag is read on its own calendar");
+}
+
+#[test]
+fn a_measure_on_another_view_with_several_dates_is_refused_before_registration() {
+    let two_dates = PROMO_LOG.replace(
+        "measures:",
+        "  - name: shipped_on\n    type: date\n    expr: shipped_on\nmeasures:",
+    );
+    let (exec, _) = warehouse(Script::default());
+    let err = fetch_readings(&layer_with(&two_dates), &*exec, &cross_view_ask())
+        .err()
+        .expect("a refusal, not a warning");
+    let OxyError::ValidationError(why) = &err else {
+        panic!("expected a validation error, got {err:?}")
+    };
+    assert!(
+        why.contains("promo_log.logged_on")
+            && why.contains("promo_log.shipped_on")
+            && why.contains("`promo_log.promo_flag`"),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_measure_on_another_view_with_no_date_is_refused_before_registration() {
+    let dateless = PROMO_LOG.replace(
+        "  - name: logged_on\n    type: date\n    expr: logged_on\n",
+        "",
+    );
+    let (exec, _) = warehouse(Script::default());
+    let err = fetch_readings(&layer_with(&dateless), &*exec, &cross_view_ask())
+        .err()
+        .expect("a refusal, not a warning");
+    assert!(
+        matches!(&err, OxyError::ValidationError(why)
+            if why.contains("`promo_log`") && why.contains("no date or datetime dimension")),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn a_bad_design_time_dimension_is_still_the_targets_own_refusal() {
+    let mut a = ask(&unit_candidate());
+    a.panel.time_dimension = Some("store_days.store_id".to_string());
+    assert_eq!(
+        calendar_refusal(&layer(), &a),
+        None,
+        "read-back and guardrails on the target's view leave the refusal to the panel"
+    );
+}

@@ -26,6 +26,7 @@ use sea_orm::DatabaseConnection;
 use crate::experiment::panel::{
     GroupMembership, HistoryBounds, PanelContext, PanelRequest, resolve_groups, resolve_spec,
 };
+use crate::experiment::reads::measure_calendar;
 
 #[async_trait]
 pub trait UnitDays: Send + Sync {
@@ -142,12 +143,18 @@ impl Axis {
 
 /// The unit and day members for reading `measure` per `for_each` unit-day —
 /// PR 3's `resolve_spec`, so pricing and read-back share one rule.
+///
+/// The calendar is [`measure_calendar`]'s, pricing's rule: `design.time_dimension`
+/// only on its own view, so a read-back measure on another view reads that view's date.
 pub fn unit_axis(layer: &SemanticLayer, axis: &Axis, measure: &str) -> Result<UnitAxis, String> {
     let for_each = &axis.for_each;
+    let refused = |why: String| format!("resolving `{measure}` per `{for_each}` unit-day: {why}");
+    let calendar =
+        measure_calendar(layer, measure, axis.time_dimension.as_deref()).map_err(refused)?;
     let request = PanelRequest {
         entity: for_each.clone(),
         measure: measure.to_string(),
-        time_dimension: axis.time_dimension.clone(),
+        time_dimension: Some(calendar),
         // Read-back and guardrails read daily values whatever the design's grain.
         grain: oxy_experiment::Grain::Day,
         timezone: None,
@@ -162,8 +169,7 @@ pub fn unit_axis(layer: &SemanticLayer, axis: &Axis, measure: &str) -> Result<Un
         unit_floor: None,
         filters: vec![],
     };
-    let spec = resolve_spec(layer, &request)
-        .map_err(|refusal| format!("resolving `{measure}` per `{for_each}` unit-day: {refusal}"))?;
+    let spec = resolve_spec(layer, &request).map_err(|refusal| refused(refusal.to_string()))?;
     Ok(UnitAxis {
         unit_member: spec.key_dimension,
         time_member: spec.time_dimension,
@@ -421,6 +427,103 @@ measures:
                 .time_member,
             "store_days.day",
             "design.time_dimension settles it (C2a)"
+        );
+    }
+
+    /// A read-back view on another table than the target's: names the store,
+    /// and its own calendar is `logged_on`.
+    const PROMO_LOG: &str = r#"
+name: promo_log
+datasource: local
+table: promo_log
+entities:
+  - name: store
+    type: foreign
+    key: store
+dimensions:
+  - name: store
+    type: string
+    expr: store
+  - name: logged_on
+    type: date
+    expr: logged_on
+measures:
+  - name: promo_flag
+    type: sum
+    expr: promo_flag
+"#;
+
+    fn layers(yamls: &[&str]) -> SemanticLayer {
+        let views = yamls
+            .iter()
+            .map(|y| oxy_airlayer_compat::parse_view_yaml(y).expect("view parses"))
+            .collect();
+        SemanticLayer::new(views, None)
+    }
+
+    /// The target's view holds two dates, so the design names one of them.
+    fn two_date_target() -> String {
+        VIEW.replace(
+            "measures:",
+            "  - name: opened_on\n    type: date\n    expr: opened_on\nmeasures:",
+        )
+    }
+
+    fn named_target_day() -> Axis {
+        Axis {
+            for_each: "store".into(),
+            time_dimension: Some("store_days.day".into()),
+        }
+    }
+
+    #[test]
+    fn a_measure_on_another_view_reads_its_own_views_only_date() {
+        let layer = layers(&[&two_date_target(), PROMO_LOG]);
+        assert_eq!(
+            unit_axis(&layer, &named_target_day(), "promo_log.promo_flag").unwrap(),
+            UnitAxis {
+                unit_member: "promo_log.store".into(),
+                time_member: "promo_log.logged_on".into(),
+            },
+            "design.time_dimension belongs to the target's view, not this one"
+        );
+        assert_eq!(
+            unit_axis(&layer, &named_target_day(), "store_days.promo_active")
+                .unwrap()
+                .time_member,
+            "store_days.day",
+            "on the target's own view design.time_dimension still settles it"
+        );
+    }
+
+    #[test]
+    fn a_measure_on_another_view_with_no_date_is_refused_naming_that_view() {
+        let dateless = PROMO_LOG.replace(
+            "  - name: logged_on\n    type: date\n    expr: logged_on\n",
+            "",
+        );
+        let layer = layers(&[&two_date_target(), &dateless]);
+        let err = unit_axis(&layer, &named_target_day(), "promo_log.promo_flag").unwrap_err();
+        assert!(
+            err.contains("`promo_log`") && err.contains("no date or datetime dimension"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_measure_on_another_view_with_several_dates_is_refused_naming_them() {
+        let two_dates = PROMO_LOG.replace(
+            "measures:",
+            "  - name: shipped_on\n    type: date\n    expr: shipped_on\nmeasures:",
+        );
+        let layer = layers(&[&two_date_target(), &two_dates]);
+        let err = unit_axis(&layer, &named_target_day(), "promo_log.promo_flag").unwrap_err();
+        assert!(
+            err.contains("promo_log.logged_on")
+                && err.contains("promo_log.shipped_on")
+                && err.contains("`store_days.day`")
+                && !err.contains("is not a date or datetime dimension"),
+            "names the candidates, and why design.time_dimension does not settle it: {err}"
         );
     }
 

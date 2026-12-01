@@ -18,7 +18,7 @@ use super::candidate::Candidate;
 use super::lag::{LagReading, guardrail_measures, lag_warnings, read_back_measures, read_lag};
 use super::panel::{
     GroupMembership, HistoryBounds, PanelOutcome, PanelRefusal, PanelRequest, fetch_panel,
-    resolve_spec,
+    measure_view, resolve_spec, time_dimension,
 };
 use super::panel_groups::fetch_groups;
 use super::prior::{PriorEdge, PriorReading, read_prior};
@@ -120,6 +120,54 @@ pub(crate) fn time_dimension_for<'a>(design_td: Option<&'a str>, measure: &str) 
     design_td.filter(|t| view_of(t) == view_of(measure))
 }
 
+/// The calendar `measure` is read on, by [`time_dimension_for`]'s rule: the
+/// design's `time_dimension` on its own view, else the view's only date dimension.
+/// One rule for pricing ([`calendar_refusal`]) and the runner's read-back and
+/// guardrails (`check::reader::unit_axis`), so a measure that prices reads back.
+pub(crate) fn measure_calendar(
+    layer: &SemanticLayer,
+    measure: &str,
+    design_td: Option<&str>,
+) -> Result<String, String> {
+    let view = measure_view(layer, measure).map_err(|e| e.to_string())?;
+    let requested = time_dimension_for(design_td, measure);
+    time_dimension(view, measure, requested).map_err(|refusal| match (design_td, refusal) {
+        (Some(td), PanelRefusal::TimeDimensionAmbiguous { measure, view, found })
+            if requested.is_none() =>
+        {
+            format!(
+                "`{view}`, the view the measure `{measure}` is read from, declares {} date/datetime dimensions [{}], and `design.time_dimension` (`{td}`) belongs to `{}`, not `{view}`, so it cannot pick one; read it through a measure on a view with exactly one date dimension",
+                found.len(),
+                found.join(", "),
+                view_of(td)
+            )
+        }
+        (_, refusal) => refusal.to_string(),
+    })
+}
+
+/// Pricing's refusal of a read-back or guardrail measure with no calendar, which
+/// the runner could never read. A measure on the target's view has a calendar
+/// exactly when the target does, so the panel's own refusal speaks for it; a
+/// measure the model does not declare stays a lag warning, as before.
+pub fn calendar_refusal(layer: &SemanticLayer, ask: &ReadAsk) -> Option<String> {
+    let design_td = ask.panel.time_dimension.as_deref();
+    let target_view = view_of(&ask.panel.measure);
+    let problems: Vec<String> = ask
+        .lag_measures
+        .iter()
+        .filter(|m| view_of(m) != target_view && measure_view(layer, m).is_ok())
+        .filter_map(|m| {
+            measure_calendar(layer, m, design_td).err().map(|why| {
+                format!(
+                    "the read-back or guardrail measure `{m}` has no calendar to read it on: {why}"
+                )
+            })
+        })
+        .collect();
+    (!problems.is_empty()).then(|| problems.join("; "))
+}
+
 fn td_for<'a>(measure: &str, ask: &'a ReadAsk) -> Option<&'a str> {
     time_dimension_for(ask.panel.time_dimension.as_deref(), measure)
 }
@@ -130,6 +178,9 @@ pub fn fetch_readings(
     executor: &QueryExecutor,
     ask: &ReadAsk,
 ) -> Result<Readings, OxyError> {
+    if let Some(reason) = calendar_refusal(layer, ask) {
+        return Err(OxyError::ValidationError(reason));
+    }
     let membership = match &ask.assign_by {
         Some(by) => Some(fetch_groups(layer, executor, &ask.panel.entity, by)?),
         None => None,
