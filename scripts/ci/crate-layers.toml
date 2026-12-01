@@ -90,7 +90,7 @@ t1 = [
   "oxy-auth", "oxy-compile", "oxy-feature-flags", "oxy-git",
   "oxy-config", "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-semantic", "oxy-slack-client", "oxy-telemetry",
-  "oxy-unifi", "oxy-workspace-fs",
+  "oxy-unifi",
 ]
 # T2 domains: never depend on another domain; a domain calls another through
 # its driver port (contracts-*, T1) or a queued task (no event bus). A domain's

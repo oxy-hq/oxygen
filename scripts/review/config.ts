@@ -303,7 +303,7 @@ export const LENSES: readonly Lens[] = [
   {
     id: "compile-boundary",
     prompt: "lens-compile-boundary.md",
-    paths: ["crates/oxy-compile/**", "crates/workspace-fs/**"],
+    paths: ["crates/oxy-compile/**"],
     patch: /ConfigManager::resolve_|\bread_to_string\(|\bworkspace_path\(\)|\.ya?ml"/,
     patchPaths: [...SERVER, "crates/agentic/**", "crates/project/**"]
   },

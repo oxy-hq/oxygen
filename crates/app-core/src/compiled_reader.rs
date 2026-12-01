@@ -228,8 +228,8 @@ impl CompiledVerifiedQuery {
     /// Re-hash the carried body and compare to the `content_sha256` the
     /// compile worker recorded. A mismatch means the body was corrupted on
     /// the Postgres/S3 round-trip — the content-addressing integrity check
-    /// from the compile-complete design (a verifier the loud serve-side
-    /// `WorkspaceFs` impl can use to refuse a corrupt artifact rather than
+    /// from the compile-complete design (a verifier a serve-side reader
+    /// can use to refuse a corrupt artifact rather than
     /// silently serve it). The hash format mirrors `oxy_compile`'s
     /// `compile_verified_query`: lowercase-hex SHA-256 of the raw bytes.
     pub fn integrity_ok(&self) -> bool {

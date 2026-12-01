@@ -11597,15 +11597,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oxy-workspace-fs"
-version = "0.5.162"
-dependencies = [
- "async-trait",
- "oxy-shared",
- "workspace-hack",
-]
-
-[[package]]
 name = "oxy-workspace-health"
 version = "0.5.162"
 dependencies = [

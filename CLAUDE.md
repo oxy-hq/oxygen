@@ -47,7 +47,6 @@ crates/
   shared/                   # (oxy-shared) Shared types, errors, infra
   project/                  # (oxy-project) Project/model config domain
   oxy-compile/              # (oxy-compile) Compile boundary: workspace FS → Postgres rows
-  workspace-fs/             # (oxy-workspace-fs) Workspace filesystem helpers (thin)
   git/                      # (oxy-git) Git client / worktree ops
   platform/                 # (oxy-platform) Platform services
   metric-monitoring/        # (oxy-metric-monitoring) Anomaly monitors / metric tree
