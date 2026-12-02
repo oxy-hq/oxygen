@@ -209,14 +209,14 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
         .merge(oxy_api_identity::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_threads::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_workspaces::workspace_routes())
-        .merge(oxy_api_semantic::workspace_routes())
+    // The semantic surface is built over the state too: `state_seams`.
 }
 
 /// The sibling crates merged into the curated `/external/api/{workspace_id}`
-/// tree standalone apps call. The metric-monitoring anomaly inbox is built
-/// over the state: `state_seams`.
+/// tree standalone apps call. The metric-monitoring anomaly inbox and the
+/// semantic surface's three are built over the state: `state_seams`.
 fn external_seam_routes() -> SeamRouter {
-    oxy_api_world_model::external_routes().merge(oxy_api_semantic::external_routes())
+    oxy_api_world_model::external_routes()
 }
 
 /// Every surface this composition root mounts, by seam. `cli` forwards it into

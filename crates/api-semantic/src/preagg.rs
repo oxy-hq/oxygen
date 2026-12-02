@@ -22,7 +22,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use oxy_app_core::app_state::AppState;
+use oxy_app_core::sub_states::AgenticHandle;
 
 use crate::{ScanInputs, SemanticLayerCacheCtx, WorkspacePath};
 use oxy_workspace_runtime::scan_source::{ErrorResponse, resolve_query_scan_source, semantic_err};
@@ -1134,7 +1134,7 @@ pub struct PreaggRebuildResponse {
 /// `preagg-status` to watch the row fill in; the run row carries the outcome
 /// for anyone who needs the whole story.
 pub async fn rebuild_preagg(
-    State(state): State<AppState>,
+    State(AgenticHandle(agentic)): State<AgenticHandle>,
     ScanInputs(workspace_manager, compile): ScanInputs,
     layer_cache: SemanticLayerCacheCtx,
     Path(WorkspacePath { workspace_id }): Path<WorkspacePath>,
@@ -1186,7 +1186,7 @@ pub async fn rebuild_preagg(
         ));
     }
 
-    let agentic = state.agentic_state.as_ref().ok_or_else(|| {
+    let agentic = agentic.as_ref().ok_or_else(|| {
         semantic_err(
             StatusCode::SERVICE_UNAVAILABLE,
             "agentic runtime unavailable on this instance".to_string(),

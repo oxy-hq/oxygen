@@ -17,7 +17,7 @@ contracts-authz = { workspace = true }    # EffectiveWorkspaceRole
 # envelope (`scan_source`), and the SQL execute and its HTTP answer
 # (`sql_exec`, `sql_http`).
 oxy-workspace-runtime = { workspace = true }
-oxy-app-core = { workspace = true }       # AppState, preagg_context (RollupFreshness, blob_config)
+oxy-app-core = { workspace = true }       # sub_states::AgenticHandle, preagg_cache_ctx, BootConfig
 oxy-shared = { workspace = true }         # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }           # AuthenticatedUserExtractor
 oxy = { workspace = true }                # config::scan, the workspace manager, state_dir

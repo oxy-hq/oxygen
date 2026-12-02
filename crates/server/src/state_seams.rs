@@ -22,6 +22,7 @@
 
 use axum::extract::FromRef;
 use oxy_app_core::seams::AdminNest;
+use oxy_app_core::sub_states::AgenticHandle;
 use oxy_compile::CompileHost;
 use oxy_server_authz::PlatformDatabase;
 
@@ -54,6 +55,9 @@ pub struct StateSeams {
 /// state.
 pub const STATE_SEAMS: StateSeams = StateSeams {
     workspace: &[
+        // The semantic explorer, the SQL execute, the revision reads and the
+        // pre-aggregation status and rebuild.
+        semantic_workspace_routes,
         metric_monitoring_workspace_routes,
         previews_workspace_routes,
         eval_workspace_routes,
@@ -62,8 +66,9 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
     // The GitHub App's webhook receiver hands a verified push to the
     // `CompileHost`.
     public: &[github_public_routes],
-    // The anomaly inbox, for standalone apps.
-    external: &[metric_monitoring_external_routes],
+    // The anomaly inbox, and the SQL execute and the semantic compile and
+    // execute, for standalone apps.
+    external: &[metric_monitoring_external_routes, semantic_external_routes],
     // The compile console (`/admin/compiles`), after `oxy-api-admin`'s task
     // fleet console, the order `oxy-app` nested them in.
     admin_nests: &[previews_admin_nests],
@@ -112,6 +117,26 @@ fn previews_admin_nests(state: &AppState) -> Vec<AdminNest> {
 
 fn eval_workspace_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_eval::workspace_routes(CompileHost::from_ref(state)).with_state(())
+}
+
+/// `oxy-api-semantic`'s state: the compile ports `ScanInputs` resolves the
+/// scan root through, the DuckDB pool the executes take, and the agentic
+/// state a pre-aggregation rebuild enqueues through (`None` on the internal
+/// router, where the rebuild answers 503).
+fn semantic_state(state: &AppState) -> oxy_api_semantic::SemanticState {
+    oxy_api_semantic::SemanticState {
+        compile_host: CompileHost::from_ref(state),
+        local_duckdb: state.local_duckdb,
+        agentic: AgenticHandle::from_ref(state),
+    }
+}
+
+fn semantic_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_semantic::workspace_routes(semantic_state(state)).with_state(())
+}
+
+fn semantic_external_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_semantic::external_routes(semantic_state(state)).with_state(())
 }
 
 fn github_public_routes(state: &AppState) -> axum::Router<AppState> {

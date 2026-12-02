@@ -24,8 +24,11 @@
 //! the revision reads are compiled rows, and the pre-aggregation cache is
 //! keyed on the workspace id with a cross-node read-through from the blob
 //! bucket. `WorkspaceManagerWorkingCopy` resolves only from `IdeState`, so a
-//! handler here that asked for it would not compile against `AppState`: the
-//! type gate `route_fleet` gave survives the move.
+//! handler here that asked for it would not compile against [`SemanticState`]:
+//! the type gate `route_fleet` gave survives the move.
+//!
+//! Both routers are concrete over [`SemanticState`] (domain S1), applied here:
+//! `oxy-server` builds it from `AppState` at the mount (`state_seams`).
 //!
 //! The SQL execution itself (the connector, the 10k-row cap and `truncated`,
 //! the preview write hold) and the error shaping of an execute are the
@@ -59,11 +62,13 @@ pub mod rollup_parquet;
 mod runtime_pool;
 pub mod semantic;
 pub mod semantic_scan;
+mod state;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+
+pub use state::SemanticState;
 
 // The workspace-context extractors the handler modules take, imported once
 // here so each module names them as `crate::…`.
@@ -100,7 +105,7 @@ use oxy_workspace_runtime::request::workspace_context::{
 /// No comment sits between the mounts: the route catalog reads one as the
 /// route's note, and `oxy-app`'s `route_fleet` mounts carried none, so the
 /// generated table stays as it was.
-pub fn workspace_routes() -> Router<AppState> {
+pub fn workspace_routes(state: SemanticState) -> Router {
     Router::new()
         .route("/sql/{pathb64}", post(data::execute_sql))
         .route("/sql/query", post(data::execute_sql_query))
@@ -130,17 +135,19 @@ pub fn workspace_routes() -> Router<AppState> {
         .route("/semantic/preagg-rebuild", post(preagg::rebuild_preagg))
         .route("/semantic/compile", post(semantic::compile_semantic_query))
         .route("/semantic", post(semantic::execute_semantic_query))
+        .with_state(state)
 }
 
 /// The external seam's share: merged inside `/external/api/{workspace_id}`,
 /// where `oxy-app`'s `build_external_workspace_routes` mounted the same three
 /// handlers, so behaviour is identical and only the auth and CORS wrapper
 /// differs.
-pub fn external_routes() -> Router<AppState> {
+pub fn external_routes(state: SemanticState) -> Router {
     Router::new()
         .route("/sql/query", post(data::execute_sql_query))
         .route("/semantic", post(semantic::execute_semantic_query))
         .route("/semantic/compile", post(semantic::compile_semantic_query))
+        .with_state(state)
 }
 
 /// `route_fleet`'s declaration, which is what each of these was in `oxy-app`:
@@ -181,7 +188,7 @@ const WORKSPACE_ROUTE_ROLES: &[RouteRoleDecl] = &[
 /// composition root through `SurfaceSeams::openapi`: `POST
 /// /{workspace_id}/sql/query`, the one `oxy-app`'s `openapi_router` listed.
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa_axum::router::OpenApiRouter::<AppState>::new()
+    utoipa_axum::router::OpenApiRouter::<SemanticState>::new()
         .routes(utoipa_axum::routes!(data::execute_sql_query))
         .into_openapi()
 }
