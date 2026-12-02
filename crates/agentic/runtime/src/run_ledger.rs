@@ -1,0 +1,194 @@
+//! [`DurableRunLedger`], agentic-runtime's adapter of the kernel `RunLedger`
+//! port (domain AC0b): the run record the orchestrator drives, over the
+//! functions it calls today.
+//!
+//! A thin delegation, never new SQL, so a row written through the port is the
+//! row the direct call writes (`tests/integration/run_ledger_test.rs` pins it
+//! both ways). The in-process wake-ups and status cache are the
+//! [`RuntimeState`] the host hands the adapter.
+
+use std::sync::Arc;
+
+use agentic_core::run_ledger::{
+    LedgerError, LedgerEvent, LedgerRun, LedgerSuspension, RunLedger, RunStatus, Transition,
+};
+use sea_orm::{DatabaseConnection, DbErr};
+use serde_json::Value;
+
+use crate::lifecycle::crud;
+use crate::lifecycle::entity::run;
+use crate::lifecycle::state::RuntimeState;
+
+/// The run record over Postgres and `state`'s wake-ups and status cache.
+#[derive(Clone)]
+pub struct DurableRunLedger {
+    state: Arc<RuntimeState>,
+}
+
+impl DurableRunLedger {
+    pub fn new(state: Arc<RuntimeState>) -> Self {
+        Self { state }
+    }
+}
+
+fn fail(run_id: &str) -> impl FnOnce(DbErr) -> LedgerError + '_ {
+    move |e| LedgerError::new(run_id, e)
+}
+
+fn ledger_run(r: run::Model) -> LedgerRun {
+    LedgerRun {
+        id: r.id,
+        parent_run_id: r.parent_run_id,
+        task_status: r.task_status,
+        task_metadata: r.task_metadata,
+        attempt: r.attempt,
+    }
+}
+
+#[async_trait::async_trait]
+impl RunLedger<DatabaseConnection> for DurableRunLedger {
+    async fn run(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+    ) -> Result<Option<LedgerRun>, LedgerError> {
+        let run = crud::get_run(db, run_id).await.map_err(fail(run_id))?;
+        Ok(run.map(ledger_run))
+    }
+
+    async fn task_tree(
+        &self,
+        db: &DatabaseConnection,
+        root_run_id: &str,
+    ) -> Result<Vec<LedgerRun>, LedgerError> {
+        let tree = crud::load_task_tree(db, root_run_id)
+            .await
+            .map_err(fail(root_run_id))?;
+        Ok(tree.into_iter().map(ledger_run).collect())
+    }
+
+    async fn max_event_seq(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+    ) -> Result<i64, LedgerError> {
+        crud::get_max_seq(db, run_id).await.map_err(fail(run_id))
+    }
+
+    async fn suspension(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+    ) -> Result<Option<LedgerSuspension>, LedgerError> {
+        let found = crud::get_suspension_with_start(db, run_id)
+            .await
+            .map_err(fail(run_id))?;
+        Ok(found.map(|(started_at, resume_data)| LedgerSuspension {
+            started_at,
+            resume_data,
+        }))
+    }
+
+    async fn append_event(
+        &self,
+        db: &DatabaseConnection,
+        event: LedgerEvent<'_>,
+    ) -> Result<(), LedgerError> {
+        let LedgerEvent {
+            run_id,
+            seq,
+            event_type,
+            payload,
+            attempt,
+        } = event;
+        crud::insert_event(db, run_id, seq, event_type, payload, attempt)
+            .await
+            .map_err(fail(run_id))
+    }
+
+    async fn transition(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+        to: Transition<'_>,
+    ) -> Result<(), LedgerError> {
+        crud::transition_run(
+            db,
+            run_id,
+            to.task_status,
+            to.task_metadata,
+            to.answer,
+            to.error_message,
+        )
+        .await
+        .map_err(fail(run_id))
+    }
+
+    async fn set_status(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+        task_status: &str,
+        task_metadata: Option<Value>,
+    ) -> Result<(), LedgerError> {
+        crud::update_task_status(db, run_id, task_status, task_metadata)
+            .await
+            .map_err(fail(run_id))
+    }
+
+    async fn set_status_merging_metadata(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+        task_status: &str,
+        task_metadata: Option<Value>,
+    ) -> Result<(), LedgerError> {
+        crate::orchestrator::crud::update_task_status_merging_metadata(
+            db,
+            run_id,
+            task_status,
+            task_metadata,
+        )
+        .await
+        .map_err(fail(run_id))
+    }
+
+    async fn mark_done(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+        answer: &str,
+        metadata_patch: Option<Value>,
+    ) -> Result<(), LedgerError> {
+        crud::update_run_done(db, run_id, answer, metadata_patch)
+            .await
+            .map_err(fail(run_id))
+    }
+
+    async fn mark_failed(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+        error: &str,
+    ) -> Result<(), LedgerError> {
+        crud::update_run_failed(db, run_id, error)
+            .await
+            .map_err(fail(run_id))
+    }
+
+    fn notify(&self, run_id: &str) {
+        self.state.notify(run_id);
+    }
+
+    fn register_notifier(&self, run_id: &str) {
+        self.state.register_notifier(run_id);
+    }
+
+    fn deregister_notifier(&self, run_id: &str) {
+        self.state.deregister_notifier(run_id);
+    }
+
+    fn record_status(&self, run_id: &str, status: RunStatus) {
+        self.state.statuses.insert(run_id.to_string(), status);
+    }
+}

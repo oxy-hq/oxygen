@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use agentic_core::HumanInputQuestion;
 use dashmap::DashMap;
 use sea_orm::DatabaseConnection;
 use tokio::sync::{Notify, mpsc, watch};
@@ -261,24 +260,10 @@ async fn mark_shutdown_if_unfinished(
     Ok(res.rows_affected > 0)
 }
 
-/// Current state of a pipeline run (in-memory cache).
-#[derive(Debug, Clone)]
-pub enum RunStatus {
-    Running,
-    Suspended { questions: Vec<HumanInputQuestion> },
-    Done,
-    Failed(String),
-    Cancelled,
-}
-
-impl RunStatus {
-    pub fn is_terminal(&self) -> bool {
-        matches!(
-            self,
-            RunStatus::Done | RunStatus::Failed(_) | RunStatus::Cancelled
-        )
-    }
-}
+/// Current state of a pipeline run (in-memory cache). Moved to
+/// `agentic_core::run_ledger` (domain AC0b), the orchestrator's port; kept at
+/// this path.
+pub use agentic_core::run_ledger::RunStatus;
 
 /// `agentic_runs.task_status` values after which a run does nothing more, as a
 /// SQL list. Moved to `agentic_core::run_store` (domain R7); kept at this path.

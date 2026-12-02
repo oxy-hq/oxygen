@@ -81,6 +81,9 @@ pub mod retry;
 /// [`run_control::DurableRunControl`], the kernel `RunControl` port over the
 /// run and task-queue tables (domain R7).
 pub mod run_control;
+/// [`run_ledger::DurableRunLedger`], the kernel `RunLedger` port the
+/// orchestrator drives a run's record through (domain AC0b).
+pub mod run_ledger;
 /// Who started a run, on its metadata (domain R5, from `agentic-ports`).
 pub mod run_metadata;
 /// [`run_queue::DurableRunQueue`], the kernel `RunQueue` port over the run and

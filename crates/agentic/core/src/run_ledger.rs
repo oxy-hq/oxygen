@@ -1,0 +1,180 @@
+//! [`RunLedger`], the port the orchestrator drives a run's record through
+//! (domain AC0b, decision B).
+//!
+//! The orchestrator moves out of agentic-runtime into its own infrastructure
+//! crate (AC1). agentic-runtime keeps the run's record: the `agentic_runs` row,
+//! its event log, its suspension and the in-process wake-ups a run stream parks
+//! on. So the orchestrator may not name any of that. What it does to a run's
+//! record is this trait, and agentic-runtime's `DurableRunLedger` is its one
+//! adapter, a thin delegation to the functions the orchestrator calls today.
+//!
+//! Generic over the handle (`Db`), as [`crate::run_store::RunStore`] and
+//! [`crate::run_queue::RunQueue`] are, so this crate names no database. The
+//! adapter implements it for a connection now; the orchestrator's writes that
+//! share a transaction with the queue get an implementation for a transaction
+//! in the PR that moves them.
+//!
+//! [`RunStatus`] lives here too: it is what the orchestrator records in the
+//! in-process status cache, and agentic-runtime re-exports it at its old path
+//! (`agentic_runtime::state::RunStatus`).
+
+use serde_json::Value;
+
+use crate::HumanInputQuestion;
+use crate::human_input::SuspendedRunData;
+
+/// Current state of a pipeline run, as the in-process status cache holds it.
+#[derive(Debug, Clone)]
+pub enum RunStatus {
+    Running,
+    Suspended { questions: Vec<HumanInputQuestion> },
+    Done,
+    Failed(String),
+    Cancelled,
+}
+
+impl RunStatus {
+    pub fn is_terminal(&self) -> bool {
+        matches!(
+            self,
+            RunStatus::Done | RunStatus::Failed(_) | RunStatus::Cancelled
+        )
+    }
+}
+
+/// A run row, as much of it as the orchestrator reads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LedgerRun {
+    pub id: String,
+    pub parent_run_id: Option<String>,
+    pub task_status: Option<String>,
+    pub task_metadata: Option<Value>,
+    pub attempt: i32,
+}
+
+/// A run's open suspension: when it began, and its checkpoint (`None` when the
+/// stored checkpoint does not parse).
+#[derive(Debug, Clone)]
+pub struct LedgerSuspension {
+    pub started_at: chrono::DateTime<chrono::FixedOffset>,
+    pub resume_data: Option<SuspendedRunData>,
+}
+
+/// One event to append to a run's log.
+#[derive(Debug, Clone, Copy)]
+pub struct LedgerEvent<'a> {
+    pub run_id: &'a str,
+    pub seq: i64,
+    pub event_type: &'a str,
+    pub payload: &'a Value,
+    pub attempt: i32,
+}
+
+/// A status transition and what is written with it, in one statement.
+#[derive(Debug, Clone, Default)]
+pub struct Transition<'a> {
+    pub task_status: &'a str,
+    pub task_metadata: Option<Value>,
+    pub answer: Option<&'a str>,
+    pub error_message: Option<&'a str>,
+}
+
+/// A record the ledger could not read or write. The orchestrator retries,
+/// logs or fails on it; it never branches on the store's own error.
+#[derive(Debug, thiserror::Error)]
+#[error("run ledger, run {run_id}: {source}")]
+pub struct LedgerError {
+    pub run_id: String,
+    #[source]
+    pub source: Box<dyn std::error::Error + Send + Sync + 'static>,
+}
+
+impl LedgerError {
+    pub fn new(
+        run_id: &str,
+        source: impl Into<Box<dyn std::error::Error + Send + Sync + 'static>>,
+    ) -> Self {
+        Self {
+            run_id: run_id.to_string(),
+            source: source.into(),
+        }
+    }
+}
+
+/// What the orchestrator does to a run's record, on handle `Db`.
+#[async_trait::async_trait]
+pub trait RunLedger<Db: Sync>: Send + Sync {
+    /// The run row, if there is one.
+    async fn run(&self, db: &Db, run_id: &str) -> Result<Option<LedgerRun>, LedgerError>;
+
+    /// The root and every run under it.
+    async fn task_tree(&self, db: &Db, root_run_id: &str) -> Result<Vec<LedgerRun>, LedgerError>;
+
+    /// The highest event `seq` written for the run, `0` for none.
+    async fn max_event_seq(&self, db: &Db, run_id: &str) -> Result<i64, LedgerError>;
+
+    /// The run's open suspension, if it has one.
+    async fn suspension(
+        &self,
+        db: &Db,
+        run_id: &str,
+    ) -> Result<Option<LedgerSuspension>, LedgerError>;
+
+    /// Append one event to the run's log, ringing the run's streams.
+    async fn append_event(&self, db: &Db, event: LedgerEvent<'_>) -> Result<(), LedgerError>;
+
+    /// Move the run to `to.task_status`, writing the rest of `to` with it.
+    async fn transition(
+        &self,
+        db: &Db,
+        run_id: &str,
+        to: Transition<'_>,
+    ) -> Result<(), LedgerError>;
+
+    /// Set the run's status, replacing its task metadata when one is given.
+    async fn set_status(
+        &self,
+        db: &Db,
+        run_id: &str,
+        task_status: &str,
+        task_metadata: Option<Value>,
+    ) -> Result<(), LedgerError>;
+
+    /// Set the run's status, merging `task_metadata` into what is stored.
+    async fn set_status_merging_metadata(
+        &self,
+        db: &Db,
+        run_id: &str,
+        task_status: &str,
+        task_metadata: Option<Value>,
+    ) -> Result<(), LedgerError>;
+
+    /// The run is done with `answer`; `metadata_patch` is merged into its
+    /// metadata.
+    async fn mark_done(
+        &self,
+        db: &Db,
+        run_id: &str,
+        answer: &str,
+        metadata_patch: Option<Value>,
+    ) -> Result<(), LedgerError>;
+
+    /// The run failed with `error`.
+    async fn mark_failed(&self, db: &Db, run_id: &str, error: &str) -> Result<(), LedgerError>;
+
+    /// Wake whatever in this process streams the run.
+    fn notify(&self, run_id: &str);
+
+    /// Start waking this process's streams of the run.
+    fn register_notifier(&self, run_id: &str);
+
+    /// Stop waking this process's streams of the run.
+    fn deregister_notifier(&self, run_id: &str);
+
+    /// Record the run's status in the in-process cache.
+    fn record_status(&self, run_id: &str, status: RunStatus);
+}
+
+#[cfg(test)]
+#[path = "run_ledger_tests.rs"]
+mod tests;
