@@ -252,7 +252,10 @@ so run `cargo fetch` once on the laptop if it says so.
 1. **Find or lease the box.** If `<user>-shared` answers over ssh, use it. If not, and no box with that
    slug runs, lease one with `scripts/crabbox/up.sh --no-app <user>-shared` from the current worktree:
    lease, cache restore, toolchain and sync, no app. A local lock makes five sessions that start
-   together lease one box, not five.
+   together lease one box, not five. When the slug is still held by an earlier lease (a box that
+   stopped answering), Crabbox leases under a suffixed slug such as `<user>-shared-a804`; `up.sh`
+   then uses that slug for its remaining steps and prints `CRABBOX_SLUG <slug>`, and `rjust` keeps it in
+   `~/.cache/rjust/<slug>/slug` for ssh, heartbeats, `status` and `down` (`rjust down` clears it).
 2. **Connect with plain ssh.** `crabbox ssh --id <slug>` prints the ssh command for the box; `rjust`
    keeps it in `~/.cache/rjust/<slug>/` with a control master, so the calls of one run share a
    connection. It never uses `crabbox run`: Crabbox allows one `crabbox run` per box at a time, and
@@ -395,6 +398,88 @@ dependency graph again. It does not hand over a warm edit loop:
 - **The cache is from `main` when it was made.** Crates that differ in your worktree rebuild, with
   everything downstream of them.
 
+### Warming the seed (`rjust warm-seed`)
+
+A proposal under review. New worktree directories are seeded from `/work/oxygen-internal`, which on a
+new box holds the build cache as restored: built from `main` up to a day ago, and only with the units
+`cargo build -p oxy-server` needs. `rjust warm-seed` keeps it at `main` instead.
+
+```bash
+scripts/crabbox/rjust warm-seed              # origin/main; or name a ref: rjust warm-seed <commit>
+export RJUST_WARM_SEED=1                     # after each recipe, in the background, when main has moved
+```
+
+- **The laptop sends the tree.** The box has no GitHub credential, so it cannot pull. `warm-seed` runs
+  `git archive` of the commit on the laptop and rsyncs it to `/work/rjust/seed-src` under a lock
+  (`/work/rjust/stage.lock`), copying any private git dependency that tree needs, as a recipe does.
+- **The box builds it in the seed.** `shared-box.sh warm` copies the staged tree into
+  `/work/oxygen-internal`, restores mtimes by content, runs `just test-build` (`RJUST_WARM_RECIPE`)
+  under the build lease at `nice 10`, records the manifest and writes `target/.rjust-warm.json`.
+- **One at a time; the tree staged last wins.** A second `warm-seed` while one builds stages its tree
+  and returns; the running one builds it next. A failed build leaves the mark where it was.
+- **Never while a build slot is held.** `warm` checks the lease slots first and does nothing if one is
+  held; the next `warm-seed` tries again. Once started it holds one slot like any recipe.
+- **A new directory waits for a warm build in progress** before it is seeded, so it never copies a
+  half-built seed, and a warm waits for a directory being seeded. Existing directories are never
+  re-seeded; warming helps new ones only.
+- **`RJUST_WARM_SEED` tries a commit once.** It compares `main` with the commit a warm last *started*
+  at, so a warm in progress, or one that failed on a broken `main`, is not restaged after every recipe.
+- **`RJUST_WARM_SWEEP=1` deletes the units the warm build did not read** (off by default). Cargo never
+  deletes a superseded unit, so without it the seed grows by about 24 GiB per 20 merges. cargo-sweep
+  0.8.0 cleans nothing here: it looks for `target/debug/.fingerprint`, which cargo 1.100's layout
+  (`target/debug/build/<pkg>/<hash>/{out,fingerprint}`) does not have. `shared-box.sh` applies its rule
+  to that layout instead: a unit whose `fingerprint/` files were not read during the build, by atime,
+  is deleted. `/work` is mounted `noatime`, so the sweep remounts it `strictatime,lazytime` and checks
+  that a second read moves the atime; if not, it skips. It runs only after a successful build and only
+  when no build slot is held. `incremental/` is left alone, and is now what grows.
+- `rjust status` shows the commit the seed was built at.
+
+Measured 2026-12-02 on one m8gd.2xlarge box (`tay-cache-bench`), with nothing else running. The tree in
+every new directory was `d9ab2c0ca`, the last `main` that compiled that day; first build is
+`just test-build` in a fresh `/work/wt` directory, end to end on the box.
+
+| Seed built at | Age | Merges behind | First build | Crates compiled |
+| ---- | ---- | ---- | ---- | ---- |
+| build cache as restored (99b43e42d, `oxy-server` units only) | 26.8 h | 86 | 379 s | 165 |
+| the same commit, test targets built | 26.8 h | 86 | 395 s | 92 |
+| a749c803c | 6.5 h | 26 | 313 s | 79 |
+| f2e41cdea | 1.5 h | 6 | 269 s | 56 |
+| d9ab2c0ca | 0 | 0 | 127 s | 5 |
+
+`just unit oxy-server`: 308 s from the 26.8 h seed, 187 s from the current one. A seed pays off only
+at or next to `main`: that day's merges touched low crates (`oxy-config`, `agentic-core`), so even one
+merge recompiled about 50 workspace crates, and even at zero drift the first build in a new path
+compiles each workspace crate it touches once (incremental caches are path-bound, above) and runs
+every test binary to list it.
+
+One warm step in the seed, staging included:
+
+| Step | Time | Crates compiled |
+| ---- | ---- | ---- |
+| first warm after a lease (build cache to test targets) | 385 s | 160 |
+| 1 merge | 210 s | 51 |
+| 5 merges | 283 s | 56 |
+| 20 merges | 302 s | 79 |
+| 60 merges | 429 s | 90 |
+
+Steps coalesce (latest wins), so a busy afternoon costs one build at a time, not one per merge. A seed
+with the test targets built is 137 GB (86 GB of units, 51 GB incremental), so it cannot become the S3
+cache, which is 4.1 GiB in three archives of at most 5 GB each.
+
+What the seed is made of, and what the sweep removes (same box, 2026-12-02; each inode counted once):
+
+| | after the first warm (d9ab2c0ca) | 19 merges later (7e7519b76) | after the sweep |
+| ---- | ---- | ---- | ---- |
+| linked test and bin executables | 16.9 GiB | 31.1 GiB | 16.2 GiB |
+| incremental/ | 19.0 GiB | 27.7 GiB | 27.9 GiB |
+| .rlib + .rmeta | 8.6 GiB | 9.8 GiB | 6.8 GiB |
+| build scripts, OUT_DIRs, proc macros, other | 1.1 GiB | 1.2 GiB | 1.0 GiB |
+| **total** | **45.6 GiB** | **69.8 GiB** | **51.9 GiB** |
+
+After the sweep, a no-op `test-build` in the seed compiled 0 crates, and a new directory's first
+`test-build` compiled 5 in 115 s (127 s without the sweep). A sweep frees less on a busy box: the seed's
+files are hardlinked into every worktree directory seeded from it.
+
 ### Exit codes
 
 `rjust` exits with the recipe's code. `just check` and `just build-backend` pipe cargo through `grep`
@@ -410,6 +495,9 @@ when the code matters.
 | `RJUST_BUILD_SLOTS` | 2 | `OXY_BUILD_SLOTS` on the box |
 | `RJUST_MIN_FREE_GB` | 60 | warn below this much free disk |
 | `RJUST_DRY_RUN` | unset | `1` prints the sync and run commands and touches nothing |
+| `RJUST_WARM_SEED` | 0 | `n` warms the seed in the background after a recipe when `origin/main` is `n` or more merges past it; 0 never |
+| `RJUST_WARM_RECIPE` | `test-build` | what `warm-seed` builds in the seed |
+| `RJUST_WARM_SWEEP` | 0 | 1 deletes the seed's build units a warm build did not read, after it succeeds; remounts the box's `/work` `strictatime` |
 
 ### Files
 

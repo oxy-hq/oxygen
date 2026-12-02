@@ -106,6 +106,20 @@ point `crabbox run` or `rebuild-app.sh` at the shared box. The worktree director
 the next `rjust` leases a new one and seeds again. How it works, what it measured and what it does not
 do yet: "One box for all your worktrees" in the skill.
 
+A new worktree directory is seeded from `/work/oxygen-internal`, which holds the build cache as
+restored, often a day older than `main`. To seed from `main` instead, warm the seed (a proposal under
+review):
+
+```bash
+scripts/crabbox/rjust warm-seed              # send origin/main's tree to the box and build its test targets there
+export RJUST_WARM_SEED=1                     # or: after each recipe, warm it in the background when main has moved
+```
+
+The box cannot pull from GitHub, so the laptop sends the tree. A warm build waits for a free moment (it
+never starts while a build slot is held) and a new directory waits for a warm build in progress before
+it is seeded. Directories that already exist are not re-seeded. `export RJUST_WARM_SWEEP=1` also deletes
+the units each warm build did not read, which keeps the seed from growing by about 24 GiB per 20 merges.
+
 ## Limits and cost
 
 A box costs about $0.52 an hour. At most 4 run in the account at once; `up.sh` refuses a fifth, and

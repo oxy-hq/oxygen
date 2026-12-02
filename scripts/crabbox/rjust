@@ -5,6 +5,8 @@
 #   scripts/crabbox/rjust unit oxy-auth          # any just recipe and its arguments
 #   scripts/crabbox/rjust status                 # slots, queue, worktree directories, disk, memory
 #   scripts/crabbox/rjust down                   # stop the box (down.sh, from the claim checkout)
+#   scripts/crabbox/rjust warm-seed [<ref>]      # build origin/main (or <ref>) in the box's seed, so
+#                                                # new worktree directories start from it (see below)
 #
 # Each call: finds the box for slug <user>-shared, or leases one with `up.sh --no-app`; syncs this
 # worktree into its own directory on the box (/work/wt/<worktree>-<hash8>); seeds that directory's
@@ -17,6 +19,11 @@
 #   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default 2; the crabbox skill says why)
 #   RJUST_MIN_FREE_GB=<n>      warn when the box's build disk has less free (default 60)
 #   RJUST_DRY_RUN=1            print the sync and run commands, touch nothing
+#   RJUST_WARM_SEED=<n>        after each recipe, warm the seed in the background when origin/main is
+#                              n or more merges past it (default 0: never; warm-seed by hand still works)
+#   RJUST_WARM_RECIPE=<recipe> what warm-seed builds in the seed (default test-build)
+#   RJUST_WARM_SWEEP=1         after a warm build, delete the seed's build units it did not read; remounts
+#                              the box's /work strictatime to see reads (default 0; see shared-box.sh)
 set -euo pipefail
 
 crabbox_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -56,6 +63,9 @@ claim_root=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." &&
 # account's, so the region is passed explicitly ("lease/server not found" otherwise).
 in_claim_root() { (cd "$claim_root" && CRABBOX_AWS_REGION=$CRABBOX_REGION "$@"); }
 
+# The slug of the box: $slug, unless up.sh leased it under a suffixed one ($state/slug; see up.sh).
+box_id() { cat "$state/slug" 2>/dev/null || echo "$slug"; }
+
 box_ssh() { "$state/ssh" "$(cat "$state/dest")" "$@"; }
 box_answers() { [ -x "$state/ssh" ] && [ -f "$state/dest" ] && box_ssh -o ConnectTimeout=10 true 2>/dev/null; }
 
@@ -64,15 +74,17 @@ resolve_ssh() {
   # --reclaim moves the claim from the worktree that ran up.sh to the claim checkout, once per box.
   # crabbox prints every word quoted: 'ssh' '-i' '<key>' ... 'crabbox@<ip>'. Our -o options go
   # first, so they win over its own.
-  printed=$(in_claim_root crabbox ssh --provider aws --id "$slug" --reclaim 2>/dev/null | grep -E "^ *'?ssh'? " | tail -1) ||
-    die "crabbox ssh --id $slug printed no ssh command"
+  printed=$(in_claim_root crabbox ssh --provider aws --id "$(box_id)" --reclaim 2>/dev/null | grep -E "^ *'?ssh'? " | tail -1) ||
+    die "crabbox ssh --id $(box_id) printed no ssh command"
   mkdir -p "$state"
   python3 - "$printed" "$state" <<'PY'
 import shlex, sys
 words, state = shlex.split(sys.argv[1]), sys.argv[2]
 assert words[0] == "ssh", words
 dest, opts = words[-1], words[1:-1]
-mine = ["-o", f"ControlPath={state}/cm-%C", "-o", "ControlMaster=auto", "-o", "ControlPersist=15m",
+# One box per state directory, so a fixed name: cm-%C (40 hex) overran macOS's 104-byte socket path
+# for a slug as long as tay-cache-bench ("unix_listener: path ... too long").
+mine = ["-o", f"ControlPath={state}/cm", "-o", "ControlMaster=auto", "-o", "ControlPersist=15m",
         "-o", "ServerAliveInterval=30", "-o", "BatchMode=yes"]
 with open(f"{state}/ssh", "w") as f:
     f.write("#!/bin/sh\n# written by scripts/crabbox/rjust from `crabbox ssh`\nexec ssh "
@@ -100,7 +112,7 @@ lock() {
 }
 unlock() { rm -rf "$state/lock"; }
 
-box_is_leased() { running_boxes | awk -v s="$slug" '$1 == s { found = 1 } END { exit !found }'; }
+box_is_leased() { running_boxes | awk -v s="$(box_id)" '$1 == s { found = 1 } END { exit !found }'; }
 
 ensure_box() {
   box_answers && return
@@ -109,7 +121,10 @@ ensure_box() {
   if ! box_answers; then
     if ! box_is_leased; then
       log "no box for $slug; leasing one with scripts/crabbox/up.sh --no-app (about 2 minutes with the build cache)"
-      "$crabbox_dir/up.sh" --no-app "$slug" >&2
+      rm -f "$state/slug"
+      "$crabbox_dir/up.sh" --no-app "$slug" | tee "$state/up.log" >&2
+      leased_as=$(sed -n 's/^CRABBOX_SLUG //p' "$state/up.log" | tail -1)
+      [ -z "$leased_as" ] || [ "$leased_as" = "$slug" ] || { echo "$leased_as" >"$state/slug"; log "the box is $leased_as"; }
     fi
     resolve_ssh
     box_answers || die "the box for $slug does not answer over ssh: $(cat "$state/dest")"
@@ -118,7 +133,7 @@ ensure_box() {
   trap - EXIT
 }
 
-heartbeat() { in_claim_root crabbox heartbeat --provider aws --id "$slug" >/dev/null 2>&1 || log "warning: crabbox heartbeat for $slug failed"; }
+heartbeat() { in_claim_root crabbox heartbeat --provider aws --id "$(box_id)" >/dev/null 2>&1 || log "warning: crabbox heartbeat for $(box_id) failed"; }
 
 # --- the worktree on the box -------------------------------------------------------------------------
 
@@ -172,6 +187,65 @@ run_cmd() {
     "bash ~/.rjust/shared-box.sh run $(q "$remote_dir" "${rel:-.}" "$slots" "$min_free_gb") -- $(q just "$@")"
 }
 
+# --- the seed: /work/oxygen-internal, which new worktree directories are seeded from ------------------
+
+# The box has no GitHub credential, so it cannot pull main: the laptop sends main's tree. It goes to a
+# staging directory (/work/rjust/seed-src) under the box's stage lock, so a build in progress never
+# reads a half-sent tree; `shared-box.sh warm` then copies it into the seed and builds it there when no
+# build slot is held. Latest wins: a tree sent while a warm build runs is built when that one ends.
+warm_seed() {
+  local background=0 ref commit tmp revs warm_cmd rc=0
+  if [ "${1:-}" = --background ]; then background=1; shift; fi
+  ref=${1:-origin/main}
+  [ "$ref" != origin/main ] || git fetch --quiet origin main
+  commit=$(git rev-parse --verify --quiet "$ref^{commit}") || die "warm-seed: no commit $ref"
+  ensure_box
+  upload_box_script
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/rjust-seed.XXXXXX")
+  git archive "$commit" | tar -x -C "$tmp"
+  echo "$commit" >"$tmp/.rjust-commit"
+  # That tree's private git dependencies must be on the box too.
+  revs=$(cd "$tmp" && private_git_revs | tr '\n' ' ')
+  # shellcheck disable=SC2086  # "<repo> <rev>" pairs become arguments
+  box_ssh "bash ~/.rjust/shared-box.sh prepare /work/rjust/seed-src $revs" || rc=$?
+  case $rc in
+    0) ;;
+    3) (cd "$tmp" && push_git_deps) ;;
+    *) rm -rf "$tmp"; exit "$rc" ;;
+  esac
+  local start=$SECONDS
+  rsync -a --checksum --delete "${excludes[@]}" -e "$state/ssh" --rsync-path="flock /work/rjust/stage.lock rsync" \
+    "$tmp/" "$(cat "$state/dest"):/work/rjust/seed-src/"
+  rm -rf "$tmp"
+  log "staged ${commit:0:9} for the seed in $((SECONDS - start))s"
+  # RJUST_WARM_RECIPE is split into words on the box: a recipe and its arguments.
+  warm_cmd="env RJUST_WARM_SWEEP=$(q "${RJUST_WARM_SWEEP:-0}") bash ~/.rjust/shared-box.sh warm $(q "$slots") just ${RJUST_WARM_RECIPE:-test-build}"
+  if [ "$background" = 1 ]; then
+    box_ssh "setsid nohup $warm_cmd >>~/.rjust/warm.log 2>&1 </dev/null &"
+    log "warming the seed on the box in the background (log: ~/.rjust/warm.log on the box)"
+    return 0
+  fi
+  (while sleep 600; do heartbeat; done) </dev/null >/dev/null 2>&1 &
+  local beat=$!
+  rc=0
+  box_ssh "$warm_cmd" || rc=$?
+  kill "$beat" 2>/dev/null || true
+  return "$rc"
+}
+
+# After a recipe, with RJUST_WARM_SEED=<n>: warm the seed when origin/main is n or more merges past the
+# commit the box last built it at or tried to (seed-commit), so a build in progress or a failed one is not
+# restarted after every recipe. A seed with no known commit (no cache restored) counts as far behind.
+auto_warm_seed() {
+  local built behind=9999
+  git fetch --quiet origin main || return 0
+  built=$(box_ssh "bash ~/.rjust/shared-box.sh seed-commit") || return 0
+  [ -z "$built" ] || behind=$(git rev-list --first-parent --count "$built..origin/main" 2>/dev/null || echo 9999)
+  [ "$behind" -ge "$1" ] || return 0
+  log "the seed is $behind merges behind origin/main; warming it"
+  warm_seed --background
+}
+
 # --- commands ----------------------------------------------------------------------------------------
 
 if [ "$dry" = 1 ]; then
@@ -184,19 +258,26 @@ if [ "$dry" = 1 ]; then
 fi
 
 if [ "$1" = down ]; then
-  in_claim_root "$crabbox_dir/down.sh" "$slug"
+  in_claim_root "$crabbox_dir/down.sh" "$(box_id)"
   [ ! -x "$state/ssh" ] || "$state/ssh" -O exit "$(cat "$state/dest")" 2>/dev/null || true
   rm -rf "$state"
   exit 0
 fi
 
 if [ "$1" = status ]; then
-  box_is_leased || { echo "no box is leased for $slug"; exit 0; }
+  box_is_leased || { echo "no box is leased for $(box_id)"; exit 0; }
   box_answers || resolve_ssh
   upload_box_script
   echo "box $slug ($(cat "$state/dest"))"
   box_ssh "bash ~/.rjust/shared-box.sh status $(q "$slots")"
   exit 0
+fi
+
+if [ "$1" = warm-seed ]; then
+  shift
+  keep_laptop_awake
+  warm_seed "$@"
+  exit $?
 fi
 
 keep_laptop_awake
@@ -239,4 +320,8 @@ rc=0
 wait "$sshpid" || rc=$?
 # The idle expiry counts from here. In the background, so the caller gets the exit code at once.
 (heartbeat </dev/null >/dev/null 2>&1 &)
+warm_after=${RJUST_WARM_SEED:-0}
+if [ "$warm_after" -gt 0 ] 2>/dev/null; then
+  (auto_warm_seed "$warm_after" </dev/null >>"$state/warm.log" 2>&1 &)
+fi
 exit "$rc"

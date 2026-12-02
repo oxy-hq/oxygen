@@ -47,7 +47,12 @@ fi
 prefix=$CRABBOX_CACHE_ROOT/$(date -u +%Y%m%dT%H%M%SZ)-$short
 s3=s3://$CRABBOX_CACHE_BUCKET
 
-CRABBOX_CACHE=none scripts/crabbox/up.sh "$slug"
+up_log=$(mktemp "${TMPDIR:-/tmp}/crabbox-refresh.XXXXXX")
+CRABBOX_CACHE=none scripts/crabbox/up.sh "$slug" | tee "$up_log"
+# up.sh says which slug it leased: a suffixed one when $slug was still held by an earlier lease.
+slug=$(sed -n 's/^CRABBOX_SLUG //p' "$up_log" | tail -1)
+rm -f "$up_log"
+[ -n "$slug" ] || { echo "up.sh did not report the slug it leased" >&2; exit 1; }
 
 urls=()
 for archive in $CRABBOX_CACHE_ARCHIVES; do

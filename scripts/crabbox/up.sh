@@ -94,9 +94,19 @@ else
   # The key and the control server go to this one command only. Crabbox puts the key in the box's user data,
   # and the box joins as crabbox-<slug> with tag:crabbox.
   ts_key=$(crabbox_tailnet_key) || { echo "could not read the private-network key $CRABBOX_TAILNET_KEY_PARAM from SSM" >&2; exit 1; }
-  CRABBOX_TAILSCALE_AUTH_KEY=$ts_key TS_CONTROL_URL=$CRABBOX_CONTROL_URL step warmup lease_box "$slug"
+  CRABBOX_TAILSCALE_AUTH_KEY=$ts_key TS_CONTROL_URL=$CRABBOX_CONTROL_URL step warmup lease_box "$slug" 2>&1 | tee "$log"
   unset ts_key
+  # Crabbox leases under a suffixed slug (<slug>-a804) when the name is still held by an earlier lease,
+  # for example a box that has stopped answering. Every later step must use the slug it leased.
+  got=$(sed -n 's/^leased [^ ]* slug=\([^ ]*\) .*/\1/p' "$log" | tail -1)
+  if [ -n "$got" ] && [ "$got" != "$slug" ]; then
+    echo "NOTE: $slug is still held by an earlier lease, so Crabbox leased this box as $got. Using $got."
+    slug=$got
+    stop_cmd="AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh $slug"
+  fi
 fi
+# scripts/crabbox/rjust reads this line to learn the slug of the box it asked for.
+echo "CRABBOX_SLUG $slug"
 
 # Before the first sync: pin the build path, start the restore and start the toolchain install, so that
 # both run while the tree syncs. The tree is not on the box yet, so setup-box.sh travels inside the
