@@ -1,5 +1,9 @@
 //! How the schema inspector writes a name into the SQL it sends.
 //!
+//! Down from `oxy::semantic::inspector::quoting` in domain S7 (F8): the
+//! inspector moved to `oxy-api-workspace-config`, and these rules are pure
+//! functions over this crate's `DatabaseType`, so the kernel holds them.
+//!
 //! A schema name reaches the inspector from two places: `config.yml`, and the
 //! `schema` parameter of the per-schema table listing — a request. Either is
 //! written into SQL one of two ways, and each has its own rule:
@@ -15,7 +19,7 @@
 
 use oxy_shared::errors::OxyError;
 
-use crate::config::model::DatabaseType;
+use crate::model::DatabaseType;
 
 /// The escapes an engine reads inside a `'…'` literal.
 ///
@@ -89,7 +93,7 @@ fn is_bigquery_dataset(name: &str) -> bool {
 /// values the schema summary returned, and those are bare dataset IDs. A
 /// project-qualified name, a region, or anything holding a backtick, a
 /// backslash or a dot is the caller's error, not a name to escape.
-pub(super) fn bigquery_dataset(schema: &str) -> Result<&str, OxyError> {
+pub fn bigquery_dataset(schema: &str) -> Result<&str, OxyError> {
     if is_bigquery_dataset(schema) {
         return Ok(schema);
     }
@@ -109,7 +113,7 @@ pub(super) fn bigquery_dataset(schema: &str) -> Result<&str, OxyError> {
 /// once). Each dot-separated part is letters, digits, underscores, hyphens
 /// and — for a domain-scoped project — colons; nothing that can end a quoted
 /// identifier or start an escape inside one.
-pub(super) fn bigquery_configured_scope(key: &str) -> Result<&str, OxyError> {
+pub fn bigquery_configured_scope(key: &str) -> Result<&str, OxyError> {
     let scope = key
         .strip_prefix('`')
         .and_then(|rest| rest.strip_suffix('`'))
@@ -132,7 +136,7 @@ pub(super) fn bigquery_configured_scope(key: &str) -> Result<&str, OxyError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::model::{ClickHouse, Mysql, Postgres, Redshift};
+    use crate::model::{ClickHouse, Mysql, Postgres, Redshift};
 
     fn clickhouse() -> DatabaseType {
         DatabaseType::ClickHouse(ClickHouse::default())

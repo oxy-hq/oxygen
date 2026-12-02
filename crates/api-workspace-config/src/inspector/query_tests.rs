@@ -4,7 +4,7 @@
 use oxy_shared::errors::OxyError;
 
 use super::{build_inspect_queries, build_schema_summary_queries, build_schema_tables_query};
-use crate::config::model::{ClickHouse, Database, DatabaseType, Postgres};
+use oxy_config::model::{ClickHouse, Database, DatabaseType, Postgres};
 
 fn clickhouse() -> DatabaseType {
     DatabaseType::ClickHouse(ClickHouse::default())

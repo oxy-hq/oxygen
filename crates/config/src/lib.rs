@@ -36,6 +36,7 @@ pub mod semantic_files;
 mod semantic_impls;
 pub mod semantic_query;
 pub mod session_filters;
+pub mod sql_quoting;
 pub mod test_config;
 mod test_expect;
 pub mod tool_params;

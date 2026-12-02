@@ -7648,13 +7648,13 @@ metric = "cyclomatic"
 value = 38.0
 
 [[entry]]
-path = "crates/core/src/semantic/inspector.rs"
+path = "crates/api-workspace-config/src/inspector.rs"
 qualified = "build_inspect_queries"
 metric = "abc"
 value = 44.37341546466758
 
 [[entry]]
-path = "crates/core/src/semantic/inspector.rs"
+path = "crates/api-workspace-config/src/inspector.rs"
 qualified = "build_schema_summary_queries"
 metric = "abc"
 value = 44.37341546466758

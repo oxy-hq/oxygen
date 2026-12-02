@@ -1,3 +1,7 @@
+use crate::inspector::{
+    InspectEvent, InspectionResult, SchemaListResult, SchemaTablesResult, inspect_database,
+    inspect_schema_tables, inspect_schemas,
+};
 use axum::{
     extract::{Json, Path, Query},
     http::StatusCode,
@@ -7,18 +11,36 @@ use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::config::ResolveWorkspaceFile;
 use oxy::semantic::SemanticManager;
-use oxy::semantic::inspector::{
-    InspectEvent, InspectionResult, SchemaListResult, SchemaTablesResult, inspect_database,
-    inspect_schema_tables, inspect_schemas,
-};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::model::SemanticModels;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
 use oxy_shared::request_path::WorkspacePath;
+use oxy_workspace_request::{SqlCaller, WithState, WorkspaceSql};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 use tokio::sync::mpsc;
 use utoipa::ToSchema;
+
+/// The inspector's `connect`: `database` through the workspace SQL port, as
+/// the system (the inspector refuses the one type that needs a person,
+/// `airhouse_managed`, before it calls this).
+fn inspector_connect(
+    sql: Arc<dyn WorkspaceSql>,
+    source: oxy::adapters::workspace::manager::WorkspaceManager<oxy::config::ReadOnly>,
+    database: String,
+) -> impl FnOnce() -> std::pin::Pin<
+    Box<
+        dyn std::future::Future<
+                Output = Result<
+                    Arc<dyn agentic_core::connector::DatabaseConnector>,
+                    oxy_shared::errors::OxyError,
+                >,
+            > + Send,
+    >,
+> {
+    move || Box::pin(async move { sql.connect(&source, &database, SqlCaller::default()).await })
+}
 
 #[derive(Serialize, ToSchema)]
 pub struct DatabaseInfo {
@@ -274,7 +296,10 @@ pub struct InspectDatabaseQuery {
 /// `POST /databases/sync?tables=...` once the user picks tables.
 pub async fn inspect_database_handler(
     _: WorkspaceAdmin,
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), sql): WithState<
+        WorkspaceManagerReadOnly,
+        Arc<dyn WorkspaceSql>,
+    >,
     Path(WorkspacePath {
         workspace_id: _workspace_id,
     }): Path<WorkspacePath>,
@@ -283,7 +308,6 @@ pub async fn inspect_database_handler(
 ) -> Result<impl IntoResponse, StatusCode> {
     let (tx, rx) = mpsc::channel::<InspectEvent>(100);
     let config = workspace_manager.config_manager.clone();
-    let secrets_manager = workspace_manager.secrets_manager.clone();
 
     tokio::spawn(async move {
         let databases: Vec<oxy_config::model::Database> = match &params.database {
@@ -317,7 +341,9 @@ pub async fn inspect_database_handler(
         let mut total_tables: u32 = 0;
         let mut total_elapsed_ms: u64 = 0;
         for db in &databases {
-            match inspect_database(db, &config, &secrets_manager, Some(tx.clone())).await {
+            let connect =
+                inspector_connect(sql.clone(), workspace_manager.clone(), db.name.clone());
+            match inspect_database(db, connect, Some(tx.clone())).await {
                 Ok(result) => {
                     total_tables += result.table_count;
                     total_elapsed_ms += result.elapsed_ms;
@@ -355,15 +381,17 @@ pub async fn inspect_database_handler(
 /// scanning every column in the warehouse.
 pub async fn inspect_schemas_handler(
     _: WorkspaceAdmin,
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), sql): WithState<
+        WorkspaceManagerReadOnly,
+        Arc<dyn WorkspaceSql>,
+    >,
     Path(WorkspacePath {
         workspace_id: _workspace_id,
     }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Query(params): Query<InspectDatabaseQuery>,
 ) -> Result<Json<SchemaListResult>, StatusCode> {
-    let config = workspace_manager.config_manager;
-    let secrets_manager = workspace_manager.secrets_manager;
+    let config = workspace_manager.config_manager.clone();
 
     let database = match &params.database {
         Some(name) => config.resolve_database(name).map_err(|e| {
@@ -383,7 +411,8 @@ pub async fn inspect_schemas_handler(
         }
     };
 
-    match inspect_schemas(&database, &config, &secrets_manager).await {
+    let connect = inspector_connect(sql, workspace_manager, database.name.clone());
+    match inspect_schemas(&database, connect).await {
         Ok(result) => Ok(Json(result)),
         Err(e) => {
             tracing::error!("Schema discovery failed for {}: {}", database.name, e);
@@ -403,15 +432,17 @@ pub struct InspectSchemaTablesQuery {
 /// onboarding picker.
 pub async fn inspect_schema_tables_handler(
     _: WorkspaceAdmin,
-    WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
+    WithState(WorkspaceManagerReadOnly(workspace_manager), sql): WithState<
+        WorkspaceManagerReadOnly,
+        Arc<dyn WorkspaceSql>,
+    >,
     Path(WorkspacePath {
         workspace_id: _workspace_id,
     }): Path<WorkspacePath>,
     AuthenticatedUserExtractor(_user): AuthenticatedUserExtractor,
     Query(params): Query<InspectSchemaTablesQuery>,
 ) -> Result<Json<SchemaTablesResult>, StatusCode> {
-    let config = workspace_manager.config_manager;
-    let secrets_manager = workspace_manager.secrets_manager;
+    let config = workspace_manager.config_manager.clone();
 
     let database = match &params.database {
         Some(name) => config.resolve_database(name).map_err(|e| {
@@ -427,7 +458,8 @@ pub async fn inspect_schema_tables_handler(
         }
     };
 
-    match inspect_schema_tables(&database, &params.schema, &config, &secrets_manager).await {
+    let connect = inspector_connect(sql, workspace_manager, database.name.clone());
+    match inspect_schema_tables(&database, &params.schema, connect).await {
         Ok(result) => Ok(Json(result)),
         // The `schema` parameter is not a name the engine's grammar allows
         // (a BigQuery dataset ID): the caller's error, and no query was built.

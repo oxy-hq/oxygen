@@ -47,6 +47,7 @@
 #![recursion_limit = "256"]
 
 pub mod database;
+pub mod inspector;
 pub mod integration;
 pub mod integrations;
 pub mod secrets;

@@ -10613,6 +10613,7 @@ name = "oxy-api-workspace-config"
 version = "0.5.162"
 dependencies = [
  "agentic-connector",
+ "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",

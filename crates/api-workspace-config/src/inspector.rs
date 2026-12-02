@@ -10,26 +10,26 @@
 //! Snowflake is the worst offender today: 243 schemas → 243
 //! `INFORMATION_SCHEMA.COLUMNS` queries (capped at concurrency 10), which
 //! takes 5+ minutes. With this module it's a single query.
+//!
+//! Moved here from `oxy::semantic::inspector` in domain S7 (F8): it connects
+//! through the workspace SQL port (`oxy_workspace_request::WorkspaceSql`)
+//! instead of `oxy`'s legacy connector, and reads typed rows by column name.
+//! Its quoting rules are `oxy_config::sql_quoting`'s.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Instant;
 
-use crate::adapters::secrets::SecretsManager;
-use crate::config::ConfigManager;
-use crate::config::ResolveWorkspaceFile;
-use crate::config::model::{Database, DatabaseType};
-use crate::connector::Connector;
+use agentic_core::connector::DatabaseConnector;
+use agentic_core::result::{TypedRowStream, TypedValue, truncation_flag_set};
+use futures::TryStreamExt;
+use oxy_config::model::{Database, DatabaseType, SnowflakeAuthType};
+use oxy_config::sql_quoting::{bigquery_configured_scope, bigquery_dataset, sql_string_literal};
 use oxy_shared::errors::OxyError;
 use serde::{Deserialize, Serialize};
-use serde_arrow::from_record_batch;
 use tokio::sync::mpsc;
 use utoipa::ToSchema;
-
-mod quoting;
-
-pub use quoting::sql_string_literal;
-use quoting::{bigquery_configured_scope, bigquery_dataset};
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct DiscoveredTable {
@@ -84,100 +84,193 @@ pub enum InspectEvent {
     Error { message: String },
 }
 
-#[derive(Debug, Deserialize)]
-struct InspectRecord {
-    #[serde(alias = "table_schema", alias = "TABLE_SCHEMA")]
-    schema: String,
-    #[serde(alias = "table_name", alias = "TABLE_NAME")]
-    table: String,
-    #[serde(
-        alias = "column_count",
-        alias = "COLUMN_COUNT",
-        deserialize_with = "deserialize_count"
-    )]
-    column_count: i64,
+/// Who may be inspected, checked before any connection is opened.
+///
+/// - **airhouse_managed:** this entry point inspects as the system, and an
+///   `airhouse_managed` database needs the caller's per-user identity, which
+///   the workspace SQL port would otherwise mint a role for.
+/// - **Snowflake with `private_key_path`:** the key is a file in the working
+///   copy, which no deployed node holds (the Factory is scaled to zero), and
+///   the workspace SQL port does not read it.
+fn refuse_before_connect(database: &Database) -> Result<(), OxyError> {
+    match &database.database_type {
+        DatabaseType::AirhouseManaged(_) => Err(OxyError::ConfigurationError(
+            "Schema inspection of airhouse_managed databases is not supported here — \
+             this entry point doesn't carry the per-user identity that the \
+             credential broker needs. Run the equivalent action inside an \
+             `oxy serve` session (the IDE Database panel and agent runs \
+             both work)."
+                .to_string(),
+        )),
+        DatabaseType::Snowflake(sf)
+            if matches!(sf.auth_type, SnowflakeAuthType::PrivateKey { .. }) =>
+        {
+            Err(OxyError::ConfigurationError(format!(
+                "Schema inspection of '{}' (snowflake): private-key-file auth \
+                 (`private_key_path`) is not supported; hold the key in a secret with \
+                 `private_key_var`",
+                database.name
+            )))
+        }
+        _ => Ok(()),
+    }
 }
 
-#[derive(Debug, Deserialize)]
-struct SchemaSummaryRecord {
-    #[serde(alias = "table_schema", alias = "TABLE_SCHEMA")]
-    schema: String,
-    #[serde(
-        alias = "table_count",
-        alias = "TABLE_COUNT",
-        deserialize_with = "deserialize_count"
-    )]
-    table_count: i64,
+/// A catalog query's answer: its column names and every row.
+pub(crate) struct Rows {
+    pub(crate) columns: Vec<String>,
+    pub(crate) rows: Vec<Vec<TypedValue>>,
 }
 
-#[derive(Debug, Deserialize)]
-struct TableSummaryRecord {
-    #[serde(alias = "table_name", alias = "TABLE_NAME")]
-    table: String,
-    #[serde(
-        alias = "column_count",
-        alias = "COLUMN_COUNT",
-        deserialize_with = "deserialize_count"
-    )]
-    column_count: i64,
+/// Run one catalog query as ONE statement, read to the end.
+///
+/// `execute_query_full_untyped`, not `execute_query`: the latter adds a row
+/// count and per-column statistics (two to five statements per query; on
+/// Snowflake a second `INFORMATION_SCHEMA` scan, which is what this module
+/// exists to avoid), and on ClickHouse its count and sample are separate
+/// statements that can disagree. This is the legacy connector's single
+/// statement, with no sampling and no stats.
+pub(crate) async fn run(connector: &dyn DatabaseConnector, sql: &str) -> Result<Rows, OxyError> {
+    let stream = connector
+        .execute_query_full_untyped(sql)
+        .await
+        .map_err(|e| OxyError::DBError(e.to_string()))?;
+    collect(stream).await
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
-enum AnyInt {
-    I64(i64),
-    U64(u64),
-    I32(i32),
-    U32(u32),
+/// Every row of `stream`. A stream its producer stopped early (the
+/// connector's memory backstop) is an error: a short schema or table list
+/// would read as the warehouse's whole contents.
+pub(crate) async fn collect(stream: TypedRowStream) -> Result<Rows, OxyError> {
+    let columns = stream.columns.iter().map(|c| c.name.clone()).collect();
+    let truncated = stream.truncated.clone();
+    let rows: Vec<Vec<TypedValue>> = stream
+        .rows
+        .try_collect()
+        .await
+        .map_err(|e| OxyError::DBError(e.to_string()))?;
+    if truncation_flag_set(&truncated) {
+        return Err(OxyError::RuntimeError(format!(
+            "the catalog query stopped after {} rows at the connector's result cap; \
+             refusing a partial list",
+            rows.len()
+        )));
+    }
+    Ok(Rows { columns, rows })
 }
 
-/// Tolerate the various integer widths warehouses return for `COUNT(*)`
-/// (Snowflake/BigQuery → Int64, ClickHouse → UInt64, DuckDB → Int64).
-fn deserialize_count<'de, D>(deserializer: D) -> Result<i64, D::Error>
-where
-    D: serde::de::Deserializer<'de>,
-{
-    let value = AnyInt::deserialize(deserializer)?;
-    Ok(match value {
-        AnyInt::I64(v) => v,
-        AnyInt::U64(v) => v as i64,
-        AnyInt::I32(v) => v as i64,
-        AnyInt::U32(v) => v as i64,
+/// The index of the column named any of `names`, ignoring case (Snowflake
+/// answers `TABLE_SCHEMA`, the others `table_schema`).
+pub(crate) fn column(result: &Rows, names: &[&str]) -> Result<usize, OxyError> {
+    result
+        .columns
+        .iter()
+        .position(|c| names.iter().any(|n| c.eq_ignore_ascii_case(n)))
+        .ok_or_else(|| {
+            OxyError::RuntimeError(format!(
+                "Failed to parse inspect results: no `{}` column in {:?}",
+                names[0], result.columns
+            ))
+        })
+}
+
+pub(crate) fn text(cell: &TypedValue, what: &str) -> Result<String, OxyError> {
+    match cell {
+        TypedValue::Text(s) => Ok(s.clone()),
+        other => Err(OxyError::RuntimeError(format!(
+            "Failed to parse inspect results: `{what}` is {other:?}, not text"
+        ))),
+    }
+}
+
+/// A count, as any engine returns one: a 32- or 64-bit integer, a whole
+/// float, a `DECIMAL`, or text spelling either (`"12"`, `"12.000"`; an untyped
+/// stream answers every column as text).
+pub(crate) fn count(cell: &TypedValue, what: &str) -> Result<i64, OxyError> {
+    let whole = |f: f64| (f.is_finite() && f.fract() == 0.0).then_some(f as i64);
+    let from_text = |s: &str| {
+        let s = s.trim();
+        s.parse::<i64>()
+            .ok()
+            .or_else(|| s.parse::<f64>().ok().and_then(whole))
+    };
+    let n = match cell {
+        TypedValue::Int32(n) => Some(i64::from(*n)),
+        TypedValue::Int64(n) => Some(*n),
+        TypedValue::Float64(f) => whole(*f),
+        TypedValue::Decimal(s) | TypedValue::Text(s) => from_text(s),
+        _ => None,
+    };
+    n.ok_or_else(|| {
+        OxyError::RuntimeError(format!(
+            "Failed to parse inspect results: `{what}` is {cell:?}, not a count"
+        ))
     })
+}
+
+const SCHEMA: &[&str] = &["schema", "table_schema"];
+const TABLE: &[&str] = &["table", "table_name"];
+const COLUMN_COUNT: &[&str] = &["column_count"];
+const TABLE_COUNT: &[&str] = &["table_count"];
+
+/// `(schema, table, column_count)` rows.
+fn inspect_rows(result: &Rows) -> Result<Vec<(String, String, i64)>, OxyError> {
+    let (s, t, c) = (
+        column(result, SCHEMA)?,
+        column(result, TABLE)?,
+        column(result, COLUMN_COUNT)?,
+    );
+    result
+        .rows
+        .iter()
+        .map(|r| {
+            Ok((
+                text(&r[s], "schema")?,
+                text(&r[t], "table")?,
+                count(&r[c], "column_count")?,
+            ))
+        })
+        .collect()
+}
+
+/// `(schema, table_count)` rows.
+fn schema_summary_rows(result: &Rows) -> Result<Vec<(String, i64)>, OxyError> {
+    let (s, c) = (column(result, SCHEMA)?, column(result, TABLE_COUNT)?);
+    result
+        .rows
+        .iter()
+        .map(|r| Ok((text(&r[s], "schema")?, count(&r[c], "table_count")?)))
+        .collect()
+}
+
+/// `(table, column_count)` rows.
+fn table_summary_rows(result: &Rows) -> Result<Vec<(String, i64)>, OxyError> {
+    let (t, c) = (column(result, TABLE)?, column(result, COLUMN_COUNT)?);
+    result
+        .rows
+        .iter()
+        .map(|r| Ok((text(&r[t], "table")?, count(&r[c], "column_count")?)))
+        .collect()
 }
 
 /// Inspect a database for its schemas and tables (with per-table column
 /// counts). Emits one `Progress` event before the query, then returns the
 /// aggregated result.
-pub async fn inspect_database<S>(
+///
+/// `connect` opens the database (the handler passes the workspace SQL port's
+/// `connect`); it is called only once `refuse_before_connect` has passed.
+pub async fn inspect_database<C, F>(
     database: &Database,
-    config: &ConfigManager<S>,
-    secrets_manager: &SecretsManager,
+    connect: C,
     progress_tx: Option<mpsc::Sender<InspectEvent>>,
 ) -> Result<InspectionResult, OxyError>
 where
-    ConfigManager<S>: ResolveWorkspaceFile,
+    C: FnOnce() -> F,
+    F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
-    crate::connector::reject_airhouse_managed_for_system_path(
-        config,
-        &database.name,
-        "Schema inspection",
-    )?;
+    refuse_before_connect(database)?;
     let start = Instant::now();
-    let connector = Arc::new(
-        Connector::from_database(
-            &database.name,
-            config,
-            secrets_manager,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        )
-        .await?,
-    );
+    let connector = connect().await?;
 
     if let Some(tx) = &progress_tx {
         let _ = tx
@@ -196,27 +289,16 @@ where
         )));
     }
 
-    let mut records: Vec<InspectRecord> = Vec::new();
+    let mut by_schema: HashMap<String, Vec<DiscoveredTable>> = HashMap::new();
     for query in queries {
         tracing::debug!("Running inspect query: {}", query);
-        let (record_batches, _schema) = connector.run_query_with_limit(&query, None).await?;
-        for record_batch in record_batches {
-            let parsed: Vec<InspectRecord> = from_record_batch(&record_batch).map_err(|e| {
-                OxyError::RuntimeError(format!("Failed to parse inspect results: {e}"))
-            })?;
-            records.extend(parsed);
-        }
-    }
-
-    let mut by_schema: HashMap<String, Vec<DiscoveredTable>> = HashMap::new();
-    for record in records {
-        by_schema
-            .entry(record.schema)
-            .or_default()
-            .push(DiscoveredTable {
-                name: record.table,
-                column_count: record.column_count.max(0) as u32,
+        let result = run(connector.as_ref(), &query).await?;
+        for (schema, table, column_count) in inspect_rows(&result)? {
+            by_schema.entry(schema).or_default().push(DiscoveredTable {
+                name: table,
+                column_count: column_count.max(0) as u32,
             });
+        }
     }
 
     let mut schemas: Vec<DiscoveredSchema> = by_schema
@@ -241,34 +323,17 @@ where
 /// `INFORMATION_SCHEMA.TABLES` scan per database. Used by the onboarding
 /// table picker so the user can expand one schema at a time instead of
 /// waiting for the whole warehouse to inspect.
-pub async fn inspect_schemas<S>(
+pub async fn inspect_schemas<C, F>(
     database: &Database,
-    config: &ConfigManager<S>,
-    secrets_manager: &SecretsManager,
+    connect: C,
 ) -> Result<SchemaListResult, OxyError>
 where
-    ConfigManager<S>: ResolveWorkspaceFile,
+    C: FnOnce() -> F,
+    F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
-    crate::connector::reject_airhouse_managed_for_system_path(
-        config,
-        &database.name,
-        "Schema inspection",
-    )?;
+    refuse_before_connect(database)?;
     let start = Instant::now();
-    let connector = Arc::new(
-        Connector::from_database(
-            &database.name,
-            config,
-            secrets_manager,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        )
-        .await?,
-    );
+    let connector = connect().await?;
 
     let queries = build_schema_summary_queries(database)?;
     if queries.is_empty() {
@@ -281,14 +346,9 @@ where
     let mut by_schema: HashMap<String, i64> = HashMap::new();
     for query in queries {
         tracing::debug!("Running schema summary query: {}", query);
-        let (record_batches, _schema) = connector.run_query_with_limit(&query, None).await?;
-        for record_batch in record_batches {
-            let rows: Vec<SchemaSummaryRecord> = from_record_batch(&record_batch).map_err(|e| {
-                OxyError::RuntimeError(format!("Failed to parse schema summary: {e}"))
-            })?;
-            for row in rows {
-                *by_schema.entry(row.schema).or_default() += row.table_count;
-            }
+        let result = run(connector.as_ref(), &query).await?;
+        for (schema, table_count) in schema_summary_rows(&result)? {
+            *by_schema.entry(schema).or_default() += table_count;
         }
     }
 
@@ -309,53 +369,31 @@ where
 
 /// List tables (with column counts) for a single schema. Called lazily when
 /// the user expands a schema in the onboarding picker.
-pub async fn inspect_schema_tables<S>(
+pub async fn inspect_schema_tables<C, F>(
     database: &Database,
     schema_name: &str,
-    config: &ConfigManager<S>,
-    secrets_manager: &SecretsManager,
+    connect: C,
 ) -> Result<SchemaTablesResult, OxyError>
 where
-    ConfigManager<S>: ResolveWorkspaceFile,
+    C: FnOnce() -> F,
+    F: Future<Output = Result<Arc<dyn DatabaseConnector>, OxyError>>,
 {
-    crate::connector::reject_airhouse_managed_for_system_path(
-        config,
-        &database.name,
-        "Schema inspection",
-    )?;
+    refuse_before_connect(database)?;
     let start = Instant::now();
     // Built before the connector: `schema_name` is a request parameter, and a
     // name the engine's grammar refuses must not cost a connection.
     let query = build_schema_tables_query(database, schema_name)?;
-    let connector = Arc::new(
-        Connector::from_database(
-            &database.name,
-            config,
-            secrets_manager,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        )
-        .await?,
-    );
+    let connector = connect().await?;
 
     tracing::debug!("Running schema-tables query: {}", query);
-    let (record_batches, _schema) = connector.run_query_with_limit(&query, None).await?;
-
-    let mut tables: Vec<DiscoveredTable> = Vec::new();
-    for record_batch in record_batches {
-        let rows: Vec<TableSummaryRecord> = from_record_batch(&record_batch)
-            .map_err(|e| OxyError::RuntimeError(format!("Failed to parse schema tables: {e}")))?;
-        for row in rows {
-            tables.push(DiscoveredTable {
-                name: row.table,
-                column_count: row.column_count.max(0) as u32,
-            });
-        }
-    }
+    let result = run(connector.as_ref(), &query).await?;
+    let mut tables: Vec<DiscoveredTable> = table_summary_rows(&result)?
+        .into_iter()
+        .map(|(name, column_count)| DiscoveredTable {
+            name,
+            column_count: column_count.max(0) as u32,
+        })
+        .collect();
     tables.sort_by(|a, b| a.name.cmp(&b.name));
 
     Ok(SchemaTablesResult {
@@ -642,3 +680,5 @@ fn build_inspect_queries(database: &Database) -> Result<Vec<String>, OxyError> {
 
 #[cfg(test)]
 mod query_tests;
+#[cfg(test)]
+mod run_tests;
