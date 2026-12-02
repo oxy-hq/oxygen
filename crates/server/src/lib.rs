@@ -181,7 +181,6 @@ fn public_seam_routes() -> SeamRouter {
         // (`oxy-api-custom-apps-agent`, domain CA3) and Slack's webhooks need
         // the driver ports: `driver_seams`.
         .merge(oxy_api_custom_apps::public_routes())
-        .merge(oxy_api_world_model::public_routes())
         // The GitHub App's webhook takes the `CompileHost` from the state:
         // `state_seams`.
         // The OAuth callbacks (`/quickbooks/oauth/callback`,
@@ -204,7 +203,6 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
         // `driver_seams`.
         .merge(oxy_api_custom_apps::workspace_routes())
         .merge(oxy_api_experiment::workspace_routes(platform.clone()).with_state(()))
-        .merge(oxy_api_world_model::workspace_routes())
         // Metric monitoring, the staging compile (`oxy-api-previews`), the
         // eval runs and the observability console are built over the state:
         // `state_seams`.
@@ -217,7 +215,7 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
 /// tree standalone apps call. The metric-monitoring anomaly inbox and the
 /// semantic surface's three are built over the state: `state_seams`.
 fn external_seam_routes() -> SeamRouter {
-    oxy_api_world_model::external_routes()
+    oxy_api_world_model::external_routes().with_state(())
 }
 
 /// Every surface this composition root mounts, by seam. `cli` forwards it into

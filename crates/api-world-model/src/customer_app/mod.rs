@@ -44,10 +44,13 @@ fn gate_error_response(e: &oxy_custom_apps::gate::GateError) -> Response {
 /// (`custom_apps_gates::enter_semantic_boundary`); a surface may not import
 /// another, so each states the two steps, and both answer a refusal with
 /// `oxy_app_core::gate_response::gate_refusal`.
+///
+/// `ports` are the host ports the surface state carries
+/// ([`crate::WorldModelState::runtime`]).
 pub async fn enter_semantic_boundary(
     headers: &HeaderMap,
     project_id: Uuid,
-    state: &oxy_app_core::AppState,
+    ports: &oxy_app_core::sub_states::RuntimePorts,
 ) -> Result<(CustomAppContext, SemanticBoundary), Response> {
     // 1. Shared gates (auth → origin → workspace → org membership).
     let app = oxy_custom_apps::gate::check_custom_app_gates(
@@ -62,16 +65,16 @@ pub async fn enter_semantic_boundary(
     //    staging pin that picks the result-cache partition).
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: state.compile_host.clone(),
-            dispatcher: state.compile_dispatcher.clone(),
-            monitoring: state.monitoring.clone(),
-            revisions: state.compiled_revisions.clone(),
+            compile: ports.compile_host.clone(),
+            dispatcher: ports.compile_dispatcher.clone(),
+            monitoring: ports.monitoring.clone(),
+            revisions: ports.compiled_revisions.clone(),
             pool_ceiling: oxy_app_core::config::BootConfig::current()
                 .airhouse_pool
                 .ceiling(),
-            workspace_opener: state.workspace_opener.clone(),
-            local_duckdb: state.local_duckdb,
-            feature_flags: state.feature_flags,
+            workspace_opener: ports.workspace_opener.clone(),
+            local_duckdb: ports.local_duckdb,
+            feature_flags: ports.feature_flags,
         },
     );
     let boundary = open_semantic_boundary(app.gated(), &host).await?;
@@ -81,7 +84,8 @@ pub async fn enter_semantic_boundary(
 /// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the
 /// credential the request arrived with, as the domain built it before it took
 /// a caller (`Caller::from_user`). Org membership is asked through `tenancy`,
-/// the kernel's membership port router state carries (`AppState::tenancy`).
+/// the kernel's membership port the surface state carries
+/// ([`crate::WorldModelState::tenancy`]).
 pub async fn viewer_reach(
     ctx: &CustomAppContext,
     tenancy: &dyn oxy_shared::domain::tenancy::TenancyMembership,

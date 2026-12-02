@@ -66,6 +66,9 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
     // notifications inbox (a function action reads the preagg cache).
     api: &[tenancy_onboarding_routes, notifications_routes],
     workspace: &[
+        // The World Model Graph and peer cohorts, with the live feed, foot
+        // traffic, competitors, cameras and weather.
+        world_model_workspace_routes,
         // The semantic explorer, the SQL execute, the revision reads and the
         // pre-aggregation status and rebuild.
         semantic_workspace_routes,
@@ -81,8 +84,13 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
     // The GitHub App's webhook receiver hands a verified push to the
     // `CompileHost`.
     // ...and signing in, whose `/auth/config` reports how this process was
-    // started.
-    public: &[github_public_routes, identity_public_routes],
+    // started; and the world model's customer-app twins and the Toast order
+    // webhook.
+    public: &[
+        github_public_routes,
+        identity_public_routes,
+        world_model_public_routes,
+    ],
     // The anomaly inbox, and the SQL execute and the semantic compile and
     // execute, for standalone apps.
     external: &[metric_monitoring_external_routes, semantic_external_routes],
@@ -160,6 +168,26 @@ fn semantic_external_routes(state: &AppState) -> axum::Router<AppState> {
 
 fn github_public_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_github::public_routes(CompileHost::from_ref(state)).with_state(())
+}
+
+/// `oxy-api-world-model`'s state: the host ports its scans, DuckDB pool and
+/// customer-app boundary take, the preagg cache, the tenancy membership port
+/// the viewer's reach asks, and the serve profile.
+fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
+    oxy_api_world_model::WorldModelState {
+        runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+        caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
+        tenancy: state.tenancy.clone(),
+        profile: oxy_app_core::sub_states::ServeProfile::from_ref(state),
+    }
+}
+
+fn world_model_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_world_model::workspace_routes(world_model_state(state)).with_state(())
+}
+
+fn world_model_public_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_world_model::public_routes(world_model_state(state)).with_state(())
 }
 
 /// `oxy-api-observability`'s state: the product observability store's handle

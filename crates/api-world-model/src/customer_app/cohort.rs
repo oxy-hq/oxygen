@@ -36,7 +36,7 @@ use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter};
 // cannot drift. `COHORT_TIMEOUT` is THE deadline, not a copy of it: both
 // surfaces query the same warehouse.
 use super::enter_semantic_boundary;
-use oxy_app_core::AppState;
+use crate::WorldModelState;
 use oxy_app_core::operating_graph::binding::NO_REACH_SENTINEL;
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 use oxy_workspace_runtime::semantic_boundary::{
@@ -163,11 +163,12 @@ pub async fn post_cohort(
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
-    State(app_state): State<AppState>,
+    State(state): State<WorldModelState>,
     body: axum::body::Bytes,
 ) -> Response {
     // Gate before the cache read so a cached hit cannot bypass authorization.
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
+    {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -216,7 +217,7 @@ pub async fn post_cohort(
     // A cohort baseline is computed over a population, so the population is
     // the security boundary, not just the row set. Scope it to the caller's
     // reach the way `semantic_query.rs` does.
-    let reach = super::viewer_reach(&app, app_state.tenancy.as_ref(), project_id, req.app).await;
+    let reach = super::viewer_reach(&app, state.tenancy.as_ref(), project_id, req.app).await;
 
     // Resolve the binding BEFORE branching on `everywhere`. `apply_reach_scope`
     // refuses an unscopable query even for an everywhere caller, and for the
@@ -303,8 +304,8 @@ pub async fn post_cohort(
         };
 
     let preagg_ctx = oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
-        cache: app_state.preagg_cache.clone(),
-        renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+        cache: state.caches.preagg_cache.clone(),
+        renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
     };
     let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(&*workspace_manager);
 
@@ -321,7 +322,7 @@ pub async fn post_cohort(
             // A read surface, same as `/semantic-query` and `ctx.semantic`.
             freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
         },
-        crate::runtime_pool::connect_now(app_state.local_duckdb),
+        crate::runtime_pool::connect_now(state.runtime.local_duckdb),
     );
 
     // Wrap rather than pre-filter: `resolve_cohort` builds its own

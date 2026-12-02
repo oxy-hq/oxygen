@@ -59,6 +59,7 @@ mod foot_traffic_seed;
 pub mod graph;
 mod llm_proxy;
 mod runtime_pool;
+mod state;
 // `pub` for its compile-boundary integration test, which drives
 // `load_toast_config` directly.
 pub mod toast_webhook;
@@ -68,12 +69,15 @@ pub mod video;
 
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::BackgroundSeam;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
-/// The seven routes both trees serve, relative to `/{workspace_id}`.
-fn shared_routes() -> Router<AppState> {
+pub use state::WorldModelState;
+
+/// The seven routes both trees serve, relative to `/{workspace_id}`. None of
+/// their extractors reads router state, so they take none: each tree applies
+/// its own over them.
+fn shared_routes() -> Router {
     Router::new()
         // The live feed reads Postgres only: publishers append to
         // `world_model_events` and every pod tails that table onto its own bus,
@@ -109,8 +113,17 @@ fn shared_routes() -> Router<AppState> {
 ///
 /// The graph and cohort routes are the IDE's, so they ride this tree only — not
 /// the external one, whose API-key auth and open CORS they were never under.
-pub fn workspace_routes() -> Router<AppState> {
-    shared_routes()
+///
+/// Concrete over its own state (domain S1), applied here: `oxy-server` builds
+/// [`WorldModelState`] from `AppState` at the mount (`state_seams`).
+pub fn workspace_routes(state: WorldModelState) -> Router {
+    graph_routes().with_state(state).merge(shared_routes())
+}
+
+/// The IDE's World Model Graph and peer cohorts, over the state their
+/// `ScanInputs` and `WithLocalDuckDb` extractors read.
+fn graph_routes() -> Router<WorldModelState> {
+    Router::new()
         // The World Model Graph. The handlers take `WorkspaceManagerReadOnly`
         // and resolve the model through `graph::source` (compile boundary
         // first), as the metric tree does, so any replica serves them.
@@ -146,7 +159,8 @@ pub fn workspace_routes() -> Router<AppState> {
 }
 
 /// The external seam's share: merged inside `/external/api/{workspace_id}`.
-pub fn external_routes() -> Router<AppState> {
+/// No route here reads router state, so it takes none.
+pub fn external_routes() -> Router {
     shared_routes()
         // Thin LLM passthrough for the standalone voice assistant: takes an
         // Anthropic Messages payload (system + messages + optional tools),
@@ -162,7 +176,10 @@ pub fn external_routes() -> Router<AppState> {
 /// outside the auth stack: the customer-app twins, where a bundle authenticates
 /// inline at the customer-app gate (`crate::customer_app`), and the Toast
 /// webhook, which authenticates the sender by HMAC (`crate::toast_webhook`).
-pub fn public_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1), applied here, as
+/// [`workspace_routes`] is.
+pub fn public_routes(state: WorldModelState) -> Router {
     Router::new()
         // Toast's `order_updated` deliveries, published onto the live feed. Out
         // of `oxy-app`'s `build_public_routes` on 2026-11-15.
@@ -189,6 +206,7 @@ pub fn public_routes() -> Router<AppState> {
             "/projects/{project_id}/semantic/cohort",
             post(customer_app::cohort::post_cohort),
         )
+        .with_state(state)
 }
 
 /// Pod placement for [`public_routes`], relative to `/api`. The four twins
@@ -315,6 +333,32 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 mod tests {
     use super::*;
 
+    /// The surface state over the real workspace ports, copied out of a bare
+    /// router state through its sub-states, as `oxy-server`'s mount copies it.
+    fn test_state() -> WorldModelState {
+        use axum::extract::FromRef;
+        use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches, ServeProfile};
+        let state =
+            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+                authz: oxy_server_authz::enforcer(),
+                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                compile_dispatcher: crate::no_compiles::factory(),
+                monitoring: crate::no_monitoring::adapters(),
+                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+                workspace_opener: crate::workspace_ports::workspace_opener(),
+                local_duckdb: crate::workspace_ports::local_duckdb(),
+                feature_flags: crate::workspace_ports::feature_flags(),
+                tenancy: crate::workspace_ports::tenancy_membership(),
+                platform_db: crate::workspace_ports::platform_db(),
+            });
+        WorldModelState {
+            runtime: RuntimePorts::from_ref(&state),
+            caches: SemanticCaches::from_ref(&state),
+            tenancy: state.tenancy.clone(),
+            profile: ServeProfile::from_ref(&state),
+        }
+    }
+
     /// The graph and cohort routes came from `oxy-app`, where `route_fleet`'s
     /// type proved the role. Here the role is a declaration, so hold it: each
     /// is DECLARED FleetOk — not merely unclassified, which also reads FleetOk
@@ -421,22 +465,9 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let state =
-            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            });
         for (tree, router) in [
-            ("workspace", workspace_routes().with_state(state.clone())),
-            ("external", external_routes().with_state(state)),
+            ("workspace", workspace_routes(test_state())),
+            ("external", external_routes()),
         ] {
             for uri in [
                 "/world-model/cameras",
@@ -505,20 +536,7 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let router = public_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = public_routes(test_state());
         for decl in public_route_roles() {
             let uri = decl
                 .path

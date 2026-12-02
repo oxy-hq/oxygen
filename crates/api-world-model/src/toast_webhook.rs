@@ -50,7 +50,7 @@ use sha2::Sha256;
 use uuid::Uuid;
 
 use oxy::config::ReadOnly;
-use oxy_app_core::AppState;
+use oxy_app_core::sub_states::ServeProfile;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
 use oxy_world_model::live_feed::{OrderEvent, publish_order};
@@ -115,7 +115,7 @@ pub struct ToastCheck {
 #[axum::debug_handler]
 #[tracing::instrument(skip_all)]
 pub async fn toast_order_webhook(
-    State(app_state): State<AppState>,
+    State(profile): State<ServeProfile>,
     Query(query): Query<ToastWebhookQuery>,
     headers: HeaderMap,
     body: Bytes,
@@ -134,7 +134,7 @@ pub async fn toast_order_webhook(
             // closed everywhere else so a workspace that hasn't set up Toast
             // (i.e. every workspace on first install) can't have order_ripple
             // events forged against it.
-            if !app_state.mode.is_local() {
+            if !profile.mode.is_local() {
                 tracing::warn!(
                     workspace = %query.project_id,
                     "rejecting unsigned toast webhook: no toast integration configured",
@@ -219,8 +219,8 @@ pub async fn toast_order_webhook(
 ///
 /// `pub` for the `toast_webhook_compile_boundary` integration test (this
 /// crate's `tests/integration/`), which
-/// drives it against a seeded compiled revision — the handler itself needs an
-/// `AppState` and a live axum stack to reach.
+/// drives it against a seeded compiled revision — the handler itself needs a
+/// surface state and a live axum stack to reach.
 pub async fn load_toast_config(
     project_id: Uuid,
 ) -> Result<Option<(String, Vec<String>)>, (StatusCode, String)> {

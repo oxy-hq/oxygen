@@ -37,7 +37,7 @@ pub(crate) fn ceiling() -> PoolCeiling {
 
 /// What this surface's connects draw on: the ceiling, and the local DuckDB
 /// pool the handler took from router state (`WithLocalDuckDb`, or
-/// `AppState::local_duckdb` on the customer-app twins; depth G5b).
+/// `WorldModelState::runtime` on the customer-app twins; depth G5b).
 fn connect_ports(local_duckdb: &'static dyn LocalDuckDb) -> ConnectPorts {
     ConnectPorts {
         ceiling: ceiling(),

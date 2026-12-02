@@ -21,9 +21,9 @@ use oxy::utils::create_sse_stream;
 use uuid::Uuid;
 
 use super::enter_semantic_boundary;
+use crate::WorldModelState;
 use crate::graph::WorkspaceWarehouse;
 use agentic_semantic::config::{SemanticFilter, SemanticFilterType};
-use oxy_app_core::AppState;
 use oxy_workspace_runtime::semantic_boundary::{
     cache_lookup, cache_store, err, err_with_code, load_layer, wants_refresh,
 };
@@ -35,13 +35,14 @@ use oxy_world_model::graph::{
 /// `GET .../world-model` — the entity/measure graph (nodes + promotion/FK
 /// edges), with the `.world-model.yml` display config applied.
 pub async fn get_world_model(
-    State(app_state): State<AppState>,
+    State(state): State<WorldModelState>,
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
     // Gate before cache read so a cached hit can't bypass authorization.
-    let (_app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let (_app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
+    {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -105,12 +106,13 @@ async fn display_config(
 /// `GET .../world-model/instances` — bounded, searchable listing of an
 /// entity's instances (primary key + display label).
 pub async fn get_world_model_instances(
-    State(app_state): State<AppState>,
+    State(state): State<WorldModelState>,
     Path(project_id): Path<Uuid>,
     Query(q): Query<WmInstancesQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
+    {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -122,7 +124,7 @@ pub async fn get_world_model_instances(
     // connection, no second workspace read. Reach only when asked, and it
     // goes into the scan rather than over the page.
     let reach = if q.scope.as_deref() == Some("reach") {
-        Some(super::viewer_reach(&app, app_state.tenancy.as_ref(), project_id, q.app_id()).await)
+        Some(super::viewer_reach(&app, state.tenancy.as_ref(), project_id, q.app_id()).await)
     } else {
         None
     };
@@ -145,7 +147,7 @@ pub async fn get_world_model_instances(
         workspace_manager: boundary.proj_ctx.workspace_source(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
-        local_duckdb: app_state.local_duckdb,
+        local_duckdb: state.runtime.local_duckdb,
     };
     let mut resp = match instances_core(
         workspace_manager,
@@ -153,7 +155,7 @@ pub async fn get_world_model_instances(
         &layer,
         boundary.scan.clone(),
         // No engine cache on this path: `enter_semantic_boundary` is
-        // headers-driven and carries no `AppState`.
+        // headers-driven and carries no engine cache.
         None,
         &q,
         scope_filters,
@@ -173,12 +175,13 @@ pub async fn get_world_model_instances(
 /// one instance's measure (the per-instance RCA view). Streams
 /// `init → value* → done`.
 pub async fn get_measure_breakdown(
-    State(app_state): State<AppState>,
+    State(state): State<WorldModelState>,
     Path(project_id): Path<Uuid>,
     Query(q): Query<WmMeasureBreakdownQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let (app, boundary) = match enter_semantic_boundary(&headers, project_id, &state.runtime).await
+    {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -193,10 +196,10 @@ pub async fn get_measure_breakdown(
         workspace_manager: boundary.proj_ctx.workspace_source(),
         user_id: app.user.id,
         role: WorkspaceRole::Viewer,
-        local_duckdb: app_state.local_duckdb,
+        local_duckdb: state.runtime.local_duckdb,
     };
     // No engine cache on this path: `enter_semantic_boundary` is headers-driven
-    // and carries no `AppState`. `None` keeps today's per-request build.
+    // and carries no engine cache. `None` keeps today's per-request build.
     match measure_breakdown_core(workspace_manager, &warehouse, &layer, None, q).await {
         Ok(rx) => Sse::new(create_sse_stream(rx))
             .keep_alive(KeepAlive::default())
