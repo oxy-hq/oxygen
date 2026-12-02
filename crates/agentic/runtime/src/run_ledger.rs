@@ -143,7 +143,7 @@ impl RunLedger<DatabaseConnection> for DurableRunLedger {
         task_status: &str,
         task_metadata: Option<Value>,
     ) -> Result<(), LedgerError> {
-        crate::orchestrator::crud::update_task_status_merging_metadata(
+        crate::lifecycle::crud::update_task_status_merging_metadata(
             db,
             run_id,
             task_status,

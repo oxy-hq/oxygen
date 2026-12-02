@@ -223,7 +223,7 @@ impl Coordinator {
     /// `original_spec` its own resume reads back (see
     /// `crud::update_task_status_merging_metadata`).
     async fn persist_delegation_state(&self, run_id: &str, meta: Value) {
-        let write = crate::orchestrator::crud::update_task_status_merging_metadata(
+        let write = crate::lifecycle::crud::update_task_status_merging_metadata(
             &self.db,
             run_id,
             "delegating",

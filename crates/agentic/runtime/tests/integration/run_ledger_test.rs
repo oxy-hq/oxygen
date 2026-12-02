@@ -93,7 +93,7 @@ async fn a_delegation_that_completes_writes_the_same_rows_either_way() {
     crud::update_task_status(&db, &direct_child, "running", Some(json!({ "spec": 1 })))
         .await
         .unwrap();
-    agentic_runtime::orchestrator::crud::update_task_status_merging_metadata(
+    agentic_runtime::crud::update_task_status_merging_metadata(
         &db,
         &direct_root,
         "delegating",

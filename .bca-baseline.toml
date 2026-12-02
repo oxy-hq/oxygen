@@ -2251,13 +2251,13 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/crud/outcomes.rs"
+path = "crates/agentic/runtime/src/lifecycle/crud/task_tree.rs"
 qualified = "insert_child_run"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/crud/outcomes.rs"
+path = "crates/agentic/runtime/src/lifecycle/crud/task_tree.rs"
 qualified = "suspend_with_data_txn"
 metric = "nargs"
 value = 7.0
@@ -2299,7 +2299,7 @@ metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/crud/recovery.rs"
+path = "crates/agentic/runtime/src/lifecycle/crud/task_tree.rs"
 qualified = "get_max_child_counter"
 metric = "cognitive"
 value = 18.0

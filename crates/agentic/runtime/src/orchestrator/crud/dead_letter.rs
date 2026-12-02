@@ -56,7 +56,7 @@ pub async fn fail_dead_lettered_run(
     error: &str,
     observers: &crate::lifecycle::run_observers::RunObservers,
 ) -> Result<DeadLetterRun, DbErr> {
-    let Some(run_id) = super::recovery::owning_run_id(db, task_id).await? else {
+    let Some(run_id) = crate::lifecycle::crud::owning_run_id(db, task_id).await? else {
         return Ok(DeadLetterRun::NoRun);
     };
     let rows = db

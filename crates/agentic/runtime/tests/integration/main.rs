@@ -18,6 +18,7 @@ mod integration_tests;
 mod late_child_and_recovery_status_test;
 mod llm_usage_test;
 mod memory_store_test;
+mod orchestrator_run_columns_test;
 mod orphaned_chat_selection_test;
 mod pending_resume_test;
 mod react_store_test;
