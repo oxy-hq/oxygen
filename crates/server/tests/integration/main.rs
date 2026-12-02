@@ -103,6 +103,22 @@ mod staging_agent_ask_handlers;
 #[cfg(feature = "dev-tools")]
 mod staging_automation_run_handlers;
 
+// The promote checks' cases (domain CA3, the second cut, 2026-12-02), from
+// `oxy-api-custom-apps`' group: they drive `oxy-api-custom-apps-build-checks`'
+// handlers and executors over `oxy-api-custom-apps`' publish, promote and
+// fixtures (and the ports it implements for the piece), so they need both
+// surfaces. They build on the demo seed, so they need `dev-tools` too.
+//
+//   | `app_checker` | the platform checker (an `app_checker` service token in `x-api-key`): a staging page opens to it and production's does not; a `/fn` call, a form post or a `PUT` on the serve tree is refused before it runs; the app's own staging data read passes the read gate, while the ordinary gate, a production read and another workspace refuse it; through the served `/api` tree it claims, settles, reads the stylesheets of and reports a build's checks, each answer in the contract's shape, and is refused the console (the checks' own `show` and `rerun` included); it checks staging and no other environment; a sandbox agent token is refused the runner routes by the allow-list, by the handler's extractor and by the model |
+//   | `build_checks` | promote checks, phase 1: a staging publish queues one checks task with its four `queued` rows before it answers, once per build; a staging rollback queues them through the promote path; the registered executor only starts the runner (one workflow dispatch to a fake GitHub, no verdict written), leaves the checks queued where no runner is configured, and closes the attempt as `error` when GitHub refuses; a person with non-production reach drives the four runner routes, a caller without it and a publish token get the bare not-found; a claim starts the build's check functions once and a settle writes their verdict; a claim after staging moved skips what needs staging; a verdict already written is never overwritten; an attempt nobody answers reads `failed` (`no_runner`, `runner_stopped`) and a rerun closes it and starts the next at once; the task kind is a platform daemon in every list and handed to the fleet |
+//   | `promote_checks_production` | promote checks, phases 2 and 3: a production attempt (one kind, `production_smoke`) is claimed, reported and read back with the baseline of the build's own `changes` run; a staging claim answers the screens the manifest declares, what production serves and the limits; an attempt settles once and is handed on once, only with the flag on; the checker opens production's page, assets and beacon and makes the app's two reads, is refused everything else there, and its visits write no usage on any environment; an attempt's files round-trip on the filesystem build store, each refusal says why, the console reads them and the checker cannot, and they go with the build's row and with the app; a person marks changed screens seen once, audited; every move of production to another build queues a production attempt whose task dispatches `environment: production`, and the flag or the setting off queues nothing; a failed `production_smoke` tells the mover and the org's owners and admins and, with `auto_rollback`, rolls production back once, never again for the attempt and never after a rollback |
+#[cfg(feature = "dev-tools")]
+mod app_checker;
+#[cfg(feature = "dev-tools")]
+mod build_checks;
+#[cfg(feature = "dev-tools")]
+mod promote_checks_production;
+
 // What those cases' fixtures, `#[path]`-included from the groups they came
 // from, name under `crate::`.
 /// `oxy-server`'s compile dispatcher, under the name the fixtures use.
@@ -147,3 +163,41 @@ mod custom_app_procedure_run_replica;
 #[path = "../../../api-custom-apps/tests/integration/staging_agent_ask_fixture.rs"]
 #[allow(dead_code)]
 mod staging_agent_ask_fixture;
+// The promote checks' cases' fixtures (domain CA3), and the names they and
+// `sandbox_agent_token`'s fixture reach them by in their own group.
+#[cfg(feature = "dev-tools")]
+#[path = "../../../api-custom-apps/tests/integration/promote_checks_fixture.rs"]
+#[allow(dead_code)]
+mod promote_checks_fixture;
+#[cfg(feature = "dev-tools")]
+#[path = "../../../api-custom-apps/tests/integration/sandbox_agent_token/fixture.rs"]
+#[allow(dead_code)]
+mod sandbox_agent_token_fixture;
+#[cfg(feature = "dev-tools")]
+mod sandbox_agent_token {
+    pub(crate) use crate::sandbox_agent_token_fixture as fixture;
+}
+#[cfg(feature = "dev-tools")]
+mod sandbox_publish {
+    #[allow(unused_imports)]
+    pub(crate) use crate::promote_checks_fixture::{app_row, build_pk, bundle, input, sandbox};
+}
+#[cfg(feature = "dev-tools")]
+mod promote_rollback {
+    #[allow(unused_imports)]
+    pub(crate) use crate::promote_checks_fixture::{
+        audit_rows, fixture_builds, person, pointers, promote, rollback,
+    };
+}
+#[cfg(feature = "dev-tools")]
+mod promote_checks_gate {
+    pub(crate) use crate::promote_checks_fixture::enable_gate;
+}
+#[cfg(feature = "dev-tools")]
+mod app_environments_phase_1b {
+    pub(crate) use crate::promote_checks_fixture::{APP, two_environments};
+}
+#[cfg(feature = "dev-tools")]
+mod custom_apps_publish_function_artifacts {
+    pub(crate) use crate::custom_app_functions_fixture::tar_gz;
+}

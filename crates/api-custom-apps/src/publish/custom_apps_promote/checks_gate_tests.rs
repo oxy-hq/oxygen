@@ -5,7 +5,7 @@ use chrono::{Duration, TimeZone};
 use serde_json::json;
 
 use super::*;
-use crate::custom_apps_build_checks::stalled::NotStarted;
+use oxy_custom_apps::build_checks::stalled::NotStarted;
 
 fn queued_at() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 11, 22, 10, 0, 0).unwrap()

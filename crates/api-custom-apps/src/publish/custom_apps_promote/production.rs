@@ -65,13 +65,13 @@ use super::second_person;
 use super::target::BuildRef;
 use crate::app_events::gate::{self, GateScope};
 use crate::custom_apps_agent_built::AgentBuilt;
-use crate::custom_apps_build_checks::queue as build_checks;
 use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
 use crate::custom_apps_environments::{self, EnvAction};
 use crate::oltp_changes::install::{InstallSummary, install_on_promote};
 use crate::{
     custom_apps_build_history as history, custom_apps_cache, custom_apps_migrations as migrations,
 };
+use oxy_custom_apps::build_checks::queue as build_checks;
 
 /// One move of production's pointer.
 #[derive(Debug, Clone)]
@@ -191,7 +191,7 @@ pub async fn move_production_audited(
         custom_apps_cache::invalidate_app_resolution_cache();
         // Production serves the build now: where the app's org holds promotes
         // on its checks, production is checked too (never awaited).
-        let after = build_checks::after_production_move(db, &app, &build, previous).await;
+        let after = check_production(db, &app, &build, previous).await;
         return Ok(Moved {
             app,
             applied,
@@ -202,6 +202,19 @@ pub async fn move_production_audited(
     }
     let (expected, actual) = last.unwrap_or_default();
     Err(mv.build.moved(expected, actual))
+}
+
+/// Queue production's check of `build`, which it now serves
+/// (`oxy_custom_apps::build_checks::queue::after_production_move`), boxed as
+/// that function hands it back so the mover's frame holds a pointer.
+fn check_production<'a>(
+    db: &'a DatabaseConnection,
+    app: &'a entity::apps::Model,
+    build: &'a entity::app_builds::Model,
+    previous: Option<Uuid>,
+) -> futures::future::BoxFuture<'a, Vec<String>> {
+    let by = crate::publish::build_checks_producer();
+    build_checks::after_production_move(db, by, app, build, previous)
 }
 
 /// The one gate every production move passes (`app_events::gate`), before

@@ -513,7 +513,12 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
         PublishTarget::Channels | PublishTarget::AgentDraft
     ) {
         warnings.extend(
-            crate::custom_apps_build_checks::queue::after_staging_move(ctx.db, built).await,
+            oxy_custom_apps::build_checks::queue::after_staging_move(
+                ctx.db,
+                crate::publish::build_checks_producer(),
+                built,
+            )
+            .await,
         );
     }
     // A promoting publish moved production too (through `move_locked`, which
@@ -526,7 +531,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
 }
 
 /// Queue production's own check of the build a promoting publish made live
-/// (`custom_apps_build_checks::queue::after_production_move`). A publish's
+/// (`oxy_custom_apps::build_checks::queue::after_production_move`). A publish's
 /// build is new, so production served another build, or none, before it.
 async fn production_check(db: &DatabaseConnection, app_id: Uuid, build_pk: Uuid) -> Vec<String> {
     let rows = async {
@@ -538,8 +543,14 @@ async fn production_check(db: &DatabaseConnection, app_id: Uuid, build_pk: Uuid)
     };
     match rows.await {
         Ok(Some((app, build))) => {
-            crate::custom_apps_build_checks::queue::after_production_move(db, &app, &build, None)
-                .await
+            oxy_custom_apps::build_checks::queue::after_production_move(
+                db,
+                crate::publish::build_checks_producer(),
+                &app,
+                &build,
+                None,
+            )
+            .await
         }
         Ok(None) => Vec::new(),
         Err(e) => vec![format!(

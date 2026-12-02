@@ -10,21 +10,15 @@
 use entity::apps;
 use oxy_app_core::audit::{ActorType, AuditEntry};
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use serde_json::{Value, json};
+use serde_json::json;
 use uuid::Uuid;
 
 /// Who the row names.
 pub const ACTOR: &str = "system:promote-checks";
 
-/// A move the platform makes itself, and why.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Unattended {
-    /// The audit row's action (`app.auto_rolled_back`).
-    pub action: &'static str,
-    /// What the row says beside `{from, build, previous}`: an object naming
-    /// what the move answered (the failed check, its attempt).
-    pub because: Value,
-}
+/// A move the platform makes itself, and why: `oxy-custom-apps`' since domain
+/// CA3, so the promote checks can ask for one ([`super::act::PlatformRollback`]).
+pub use oxy_custom_apps::promotion::Unattended;
 
 /// The row of an unattended move. `moved` is `(app, environment)`, `builds`
 /// is `(build, previous)` as every move's row has them; `broken` is what a

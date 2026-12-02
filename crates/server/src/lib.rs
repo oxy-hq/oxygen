@@ -41,6 +41,7 @@ mod commands;
 pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_seams;
+pub use custom_apps_seams::{custom_apps_build_check_routers, custom_apps_build_check_routes};
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
 #[cfg(feature = "dev-tools")]
@@ -135,8 +136,10 @@ fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter 
         // staff console's "Test notifications" reads an app's kinds through a
         // port the notifications surface implements (a surface may not depend
         // on another).
+        // The promote checks' routes are a sibling's (domain CA3), mounted
+        // inside the custom-app console's nest.
         .merge(
-            oxy_api_custom_apps::routes(platform)
+            oxy_api_custom_apps::routes(platform, custom_apps_build_check_routes())
                 .layer(axum::Extension(custom_apps_seams::semantic_pinner()))
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         )

@@ -15,41 +15,14 @@ use std::collections::BTreeMap;
 
 use entity::{app_builds, apps};
 use sea_orm::DatabaseConnection;
-use serde::Serialize;
 
 use super::error::PromoteError;
 use crate::custom_apps_env_schedules::reconcile::reconcile_production;
 use crate::custom_apps_publish::function_specs;
 
-/// One function's cadence.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Cadence {
-    pub function: String,
-    pub cron: String,
-    pub timezone: String,
-}
-
-/// A cadence that changes: what is registered, and what the build declares.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct CadenceChange {
-    pub function: String,
-    pub from: Cadence,
-    pub to: Cadence,
-}
-
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
-pub struct ScheduleChanges {
-    pub added: Vec<Cadence>,
-    /// Retired by the move: each needs confirming by name.
-    pub removed: Vec<Cadence>,
-    pub changed: Vec<CadenceChange>,
-}
-
-impl ScheduleChanges {
-    pub fn removed_functions(&self) -> Vec<String> {
-        self.removed.iter().map(|c| c.function.clone()).collect()
-    }
-}
+// The cadence vocabulary is `oxy-custom-apps`' since domain CA3: the promote
+// checks' advisory summary reads a build's schedule changes too.
+pub use oxy_custom_apps::promotion::{Cadence, CadenceChange, ScheduleChanges};
 
 /// `build`'s cadences against production's registered ones.
 pub async fn diff(

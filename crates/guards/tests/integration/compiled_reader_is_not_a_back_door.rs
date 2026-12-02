@@ -213,23 +213,16 @@ fn source_files() -> Vec<(String, String)> {
     walk(&app_core, &app_core, "../app-core/src/", &mut out);
     // The notifications domain, out of app-core in domain S2: still scanned.
     walk_src("notifications", &mut out);
-    let custom_apps = crate::guards_root().join("../custom-apps/src");
-    walk(&custom_apps, &custom_apps, "../custom-apps/src/", &mut out);
-    let api_custom_apps = crate::guards_root().join("../api-custom-apps/src");
-    walk(
-        &api_custom_apps,
-        &api_custom_apps,
-        "../api-custom-apps/src/",
-        &mut out,
-    );
-    // The agent piece, cut out of `oxy-api-custom-apps` in domain CA3.
-    let custom_apps_agent = crate::guards_root().join("../api-custom-apps-agent/src");
-    walk(
-        &custom_apps_agent,
-        &custom_apps_agent,
-        "../api-custom-apps-agent/src/",
-        &mut out,
-    );
+    // The custom-app domain, its surface and the pieces cut out of that in
+    // domain CA3 (the agent piece, then the promote checks).
+    for name in [
+        "custom-apps",
+        "api-custom-apps",
+        "api-custom-apps-agent",
+        "api-custom-apps-build-checks",
+    ] {
+        walk_src(name, &mut out);
+    }
     let source_upload = crate::guards_root().join("../api-airway/src");
     walk(
         &source_upload,

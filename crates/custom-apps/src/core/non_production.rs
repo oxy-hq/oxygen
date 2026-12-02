@@ -3,7 +3,9 @@
 //! One decision, `Action::AppNonProduction`, asked three ways:
 //!
 //! - [`may_open_non_production`]: of the app as a whole. Staff holding
-//!   `develop_apps` over the app's org; cached for a session.
+//!   `develop_apps` over the app's org; cached for a session. A staff console
+//!   read asks it through [`may_read_non_production`], which refuses a publish
+//!   token first.
 //! - [`may_open_environment`]: of one named environment. The same answer for
 //!   every caller but a sandbox agent token, which holds it only on a sandbox
 //!   it created.
@@ -54,6 +56,23 @@ pub async fn may_open_non_production(
     let allowed = decide_non_production(db, caller, app).await;
     non_production_cache().insert(key, allowed);
     allowed
+}
+
+/// Whether a staff console caller may read `app`'s non-production rows:
+/// never one that rode in on a publish token (`by_publish_token`), otherwise
+/// whoever [`may_open_non_production`] admits. The one statement of the rule
+/// both `Caller::has_reach`es ask (`oxy-api-custom-apps`' `environment_scope`
+/// and the promote checks' `caller`, domain CA3), so they cannot drift.
+///
+/// Never a sandbox agent token either: it reads one named sandbox of its own,
+/// not "every environment", and the decision asked here names none.
+pub async fn may_read_non_production(
+    db: &sea_orm::DatabaseConnection,
+    caller: &contracts_authz::Caller,
+    by_publish_token: bool,
+    app: &apps::Model,
+) -> bool {
+    !by_publish_token && may_open_non_production(db, caller, app).await
 }
 
 /// [`may_open_non_production`] for a call site that knows **which**

@@ -218,6 +218,11 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // Declared FleetOk by hand in its `route_roles()`; they read the
         // compiled revision, the warehouse and Postgres, never a working copy.
         "../api-custom-apps-agent/src",
+        // The promote checks, cut out of the same crate in domain CA3: the
+        // console's four and the runner's five, mounted inside its
+        // `/customer-apps` nest and covered by its `/customer-apps/{*rest}`
+        // declaration. Postgres, the build store and queued tasks.
+        "../api-custom-apps-build-checks/src",
         // Extracted from `src/server/api/source_upload.rs`, merged inside the
         // `/{workspace_id}` nest. Declared FleetOk in its `route_roles()`: it
         // writes to S3 and reads the pipeline definition through

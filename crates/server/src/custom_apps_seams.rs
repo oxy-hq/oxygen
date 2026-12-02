@@ -103,13 +103,14 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             },
         },
         // A build's promote checks, queued by every move that makes staging
-        // serve it (`custom_apps_build_checks`). The task only starts the
-        // runner (one GitHub workflow dispatch): no check runs on the worker.
+        // serve it (`oxy_custom_apps::build_checks::queue`). The task only
+        // starts the runner (one GitHub workflow dispatch): no check runs on
+        // the worker. The piece is `oxy-api-custom-apps-build-checks` (CA3).
         TaskSeam {
-            kind: oxy_api_custom_apps::custom_apps_build_checks::BUILD_CHECKS_KIND,
+            kind: oxy_api_custom_apps_build_checks::BUILD_CHECKS_KIND,
             build: |deps| {
                 Arc::new(
-                    oxy_api_custom_apps::custom_apps_build_checks::executor::BuildChecksExecutor {
+                    oxy_api_custom_apps_build_checks::executor::BuildChecksExecutor {
                         db: deps.db.clone(),
                     },
                 )
@@ -119,12 +120,14 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
         // (`custom_apps_build_checks::production`): the automatic rollback
         // where the app asks for one, then the notice. Queued by the report
         // that stored the failure.
+        // The rollback is the promote saga's own (`act::PlatformRollback`).
         TaskSeam {
-            kind: oxy_api_custom_apps::custom_apps_build_checks::PRODUCTION_FAILED_KIND,
+            kind: oxy_api_custom_apps_build_checks::PRODUCTION_FAILED_KIND,
             build: |deps| {
                 Arc::new(
-                    oxy_api_custom_apps::custom_apps_build_checks::production::followup::ProductionFailedExecutor {
+                    oxy_api_custom_apps_build_checks::production::followup::ProductionFailedExecutor {
                         db: deps.db.clone(),
+                        rollback: Arc::new(oxy_api_custom_apps::custom_apps_promote::act::PlatformRollback),
                     },
                 )
             },
@@ -132,13 +135,15 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
         // The advisory notes the workspace's own model writes on a settled
         // staging attempt (`custom_apps_build_checks::ai`): queued once the
         // attempt's last verdict is stored, where the org's gate is on.
+        // The summary reads the promote plan's own diff (`production_diff`).
         TaskSeam {
-            kind: oxy_api_custom_apps::custom_apps_build_checks::BUILD_CHECKS_AI_KIND,
+            kind: oxy_api_custom_apps_build_checks::BUILD_CHECKS_AI_KIND,
             build: |deps| {
                 Arc::new(
-                    oxy_api_custom_apps::custom_apps_build_checks::ai::executor::BuildChecksAiExecutor {
+                    oxy_api_custom_apps_build_checks::ai::executor::BuildChecksAiExecutor {
                         db: deps.db.clone(),
                         host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts { compile: deps.compile_host.clone(), dispatcher: deps.compile_dispatcher.clone(), monitoring: deps.monitoring.clone(), revisions: deps.compiled_revisions.clone(), pool_ceiling: oxy_app_core::config::BootConfig::current().airhouse_pool.ceiling(), workspace_opener: deps.workspace_opener.clone(), local_duckdb: deps.local_duckdb, feature_flags: deps.feature_flags, metric_usage: deps.metric_usage, }),
+                        diffs: Arc::new(oxy_api_custom_apps::custom_apps_promote::production_diff::PromoteProductionDiffs),
                     },
                 )
             },
@@ -205,6 +210,34 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             },
         },
     ]
+}
+
+/// The promote checks' routes (`oxy-api-custom-apps-build-checks`, domain CA3),
+/// for `oxy_api_custom_apps::routes` to mount in its `/customer-apps` nest:
+/// the console's four inside its guard stack, the runner's five after it,
+/// lifted into the tree's state.
+pub fn custom_apps_build_check_routes() -> oxy_api_custom_apps::BuildCheckRoutes {
+    let (console, runner) = custom_apps_build_check_routers();
+    oxy_api_custom_apps::BuildCheckRoutes {
+        console: console.with_state(()),
+        runner: runner.with_state(()),
+    }
+}
+
+/// The same two routers, `(console, runner)`, over the piece's own state: the
+/// function runtime's check-run trigger (`custom_apps_functions::StagingCheckRuns`)
+/// and this process's run queue. Public so a sibling surface's tests mount
+/// them as served from this one door: they may take `oxy-server` as a
+/// dev-dependency, never the build-checks piece itself.
+pub fn custom_apps_build_check_routers() -> (axum::Router, axum::Router) {
+    let state = oxy_api_custom_apps_build_checks::BuildChecksState {
+        runs: Arc::new(oxy_api_custom_apps::custom_apps_functions::StagingCheckRuns),
+        queue: crate::runtime_host::run_queue(),
+    };
+    (
+        oxy_api_custom_apps_build_checks::console_routes(state.clone()),
+        oxy_api_custom_apps_build_checks::runner_routes(state),
+    )
 }
 
 /// Runs a function request for the `oxy-app` handlers that do on a person's

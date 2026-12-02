@@ -278,10 +278,10 @@ fn core_routes() -> Router<AppState> {
         )
 }
 
-/// The promote checks' console routes (`custom_apps_build_checks`): the app's
-/// gate settings, and one build's checks, their next attempt, a kept file and
-/// the seen mark. The runner's own routes are not here: they sit outside this
-/// tree's guard stack (`crate::routes`).
+/// The promote checks' console route here: the app's gate settings. One
+/// build's checks, their next attempt, a kept file and the seen mark are the
+/// build-checks piece's, and the runner's routes sit outside this tree's
+/// guard stack (both mounted by `crate::routes`).
 fn checks_routes() -> Router<AppState> {
     Router::new()
         // The promote checks gate's settings for the app
@@ -292,34 +292,9 @@ fn checks_routes() -> Router<AppState> {
             "/{id}/promotion-checks",
             axum::routing::put(promotion_checks::set_promotion_checks),
         )
-        // Promote checks, phase 1 (`custom_apps_build_checks`): one build's
-        // checks, and the next attempt of them. Postgres reads and a queued
-        // task — FleetOk with the nest. Each handler also refuses a sandbox
-        // agent token, and answers not-found to a caller without
-        // non-production reach (a publish token included): the rows are a
-        // staging build's evidence.
-        .route(
-            "/{id}/builds/{build}/checks",
-            get(crate::custom_apps_build_checks::handlers::show),
-        )
-        .route(
-            "/{id}/builds/{build}/checks/rerun",
-            post(crate::custom_apps_build_checks::handlers::rerun),
-        )
-        // One file an attempt's runner kept (a screen's picture, a diff, a
-        // changed screen's text): read from the build store, FleetOk with the
-        // nest, the same door as the checks themselves. The checker uploads
-        // them on its own route and cannot read one back here.
-        .route(
-            "/{id}/builds/{build}/checks/files/{name}",
-            get(crate::custom_apps_build_checks::files::get),
-        )
-        // A person marks the screens a build changes as seen: one row write
-        // and an audit row.
-        .route(
-            "/{id}/builds/{build}/checks/changes/seen",
-            post(crate::custom_apps_build_checks::seen::mark),
-        )
+    // One build's promote checks, their next attempt, a kept file and the
+    // seen mark are `oxy-api-custom-apps-build-checks`' (domain CA3),
+    // merged under the same stack by `crate::routes`.
 }
 
 /// What only `/api/customer-apps` serves: the console's lifecycle, batch and

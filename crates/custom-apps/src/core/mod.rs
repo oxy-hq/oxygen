@@ -24,6 +24,9 @@ pub mod custom_domains;
 pub mod env_resolve;
 pub mod environments;
 pub mod events;
+/// A queued function run as the platform reads it, and the promote checks'
+/// check-run port (domain CA3).
+pub mod function_runs;
 pub mod function_trigger;
 pub mod gate;
 pub mod github_oidc_keys;
@@ -31,6 +34,8 @@ pub mod manifest;
 pub mod non_production;
 pub mod oltp_changes;
 pub mod platform_access;
+/// The promote saga's vocabulary the promote checks read, and its two ports.
+pub mod promotion;
 pub mod publish_authz;
 pub mod reach;
 /// The data plane's read-only SQL gate and row cap (`/query`, `ctx.query`).
@@ -45,6 +50,8 @@ pub mod secret_audit;
 pub mod secret_grants;
 pub mod secret_scope;
 pub mod source;
+/// The build staging now serves, as a move hands it on.
+pub mod staging_build;
 pub mod staging_held;
 pub mod staging_pin;
 pub mod sync;

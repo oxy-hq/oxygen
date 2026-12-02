@@ -21,3 +21,15 @@ pub mod custom_apps_publish_oidc;
 pub mod custom_apps_publish_refusal;
 pub mod custom_apps_scaffold;
 pub mod custom_apps_secrets;
+
+/// What a move queues a build's checks through (domain CA3): the org's flags
+/// and the durable run queue. Publish and promote have no surface state to
+/// carry the queue yet, so this is the one place here that names its adapter,
+/// as the promote checks' production follow-up does, until S1's custom-apps
+/// PR hands in `oxy-server`'s `runtime_host::run_queue()`.
+pub(crate) fn build_checks_producer() -> oxy_custom_apps::build_checks::task::Producer<'static> {
+    oxy_custom_apps::build_checks::task::Producer {
+        flags: oxy_feature_flags::port(),
+        queue: &agentic_runtime::run_queue::DurableRunQueue,
+    }
+}

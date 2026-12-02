@@ -1,5 +1,5 @@
 //! How a deployment starts the promote checks' runner
-//! (`oxy_api_custom_apps::custom_apps_build_checks::dispatch`): the GitHub
+//! (`oxy_api_custom_apps_build_checks::dispatch`): the GitHub
 //! Actions workflow it dispatches for every build that reaches a custom app's
 //! staging, and which deployment it tells that workflow to check.
 //!

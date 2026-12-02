@@ -14,10 +14,10 @@
 
 use axum::http::StatusCode;
 use chrono::Utc;
+use entity::app_build_checks;
 use entity::org_members::{self, OrgRole};
-use entity::{app_build_checks, feature_flag};
-use oxy_api_custom_apps::custom_apps_build_checks::kind::{CheckKind, CheckStatus, Outcome};
-use oxy_api_custom_apps::custom_apps_build_checks::store::{self, AttemptKey};
+use oxy_custom_apps::build_checks::kind::{CheckKind, CheckStatus, Outcome};
+use oxy_custom_apps::build_checks::store::{self, AttemptKey};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -36,30 +36,9 @@ const OVERRIDDEN: &str = "app.promote_checks_overridden";
 /// A reason long enough to be one.
 const REASON: &str = "outage: shipping the fix before the checks finish";
 
-/// Turn `promote_checks_gate` on for the fixture's org alone, as a staff
-/// member's org override does, and load the flag cache from the table.
-pub(crate) async fn enable_gate(agent: &Agent) {
-    let orgs: serde_json::Map<String, Value> = [(agent.app.org_id.to_string(), json!("on"))]
-        .into_iter()
-        .collect();
-    feature_flag::ActiveModel {
-        key: Set(oxy_feature_flags::PROMOTE_CHECKS_GATE.to_string()),
-        // The registry default; the kill switch is in the document.
-        enabled: Set(false),
-        updated_at: Set(Utc::now().fixed_offset()),
-        targeting: Set(Some(json!({
-            "enabled": true,
-            "orgs": orgs,
-            "fallthrough": { "type": "variant", "variant": "off" },
-        }))),
-    }
-    .insert(&agent.t.db)
-    .await
-    .expect("write the gate's org override");
-    oxy_feature_flags::cache::load_once(crate::oltp_changes_fixture::flag_db(&agent.t.db))
-        .await
-        .expect("load the flag cache");
-}
+/// The gate on for the fixture's org alone: the promote checks' cases take it
+/// too (`oxy-server`'s group since domain CA3).
+pub(crate) use crate::promote_checks_fixture::enable_gate;
 
 /// Every check row of `build`, by attempt then kind.
 async fn rows(agent: &Agent, build: Uuid) -> Vec<app_build_checks::Model> {

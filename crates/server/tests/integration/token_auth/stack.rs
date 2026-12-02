@@ -132,7 +132,7 @@ pub(crate) fn flat_api() -> Router {
         .merge(state_built_api_surfaces().with_state(()))
         .merge(documents_routes())
         .merge(
-            oxy_api_custom_apps::routes(&platform)
+            oxy_api_custom_apps::routes(&platform, oxy_server::custom_apps_build_check_routes())
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         );
     let public_seam = oxy_api_frontline::public_routes()

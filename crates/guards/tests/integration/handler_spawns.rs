@@ -375,15 +375,15 @@ const ALLOWED: &[(&str, &str)] = &[
          claim unsent, it goes stale and the next failure sends it",
     ),
     (
-        "api-custom-apps/src/build_checks/custom_apps_build_checks/executor.rs",
+        "api-custom-apps-build-checks/src/executor.rs",
         "a queue executor's own task: `BuildChecksExecutor::execute`",
     ),
     (
-        "api-custom-apps/src/build_checks/custom_apps_build_checks/production/followup.rs",
+        "api-custom-apps-build-checks/src/production/followup.rs",
         "a queue executor's own task: `ProductionFailedExecutor::execute`",
     ),
     (
-        "api-custom-apps/src/build_checks/custom_apps_build_checks/ai/executor.rs",
+        "api-custom-apps-build-checks/src/ai/executor.rs",
         "a queue executor's own task: `BuildChecksAiExecutor::execute`, bound to the \
          custom-app Sentry hub",
     ),

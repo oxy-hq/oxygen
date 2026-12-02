@@ -7,17 +7,12 @@ use std::collections::BTreeMap;
 
 use entity::{app_builds, app_functions};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
-use serde::Serialize;
 
 use super::error::PromoteError;
 use crate::custom_apps_build_store as store;
 
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
-pub struct FunctionChanges {
-    pub added: Vec<String>,
-    pub removed: Vec<String>,
-    pub changed: Vec<String>,
-}
+// `oxy-custom-apps`' since domain CA3, with the rest of the diff's vocabulary.
+pub use oxy_custom_apps::promotion::FunctionChanges;
 
 /// One build's functions: name → (manifest entry, artifact key).
 type Functions = BTreeMap<String, (Option<serde_json::Value>, String)>;

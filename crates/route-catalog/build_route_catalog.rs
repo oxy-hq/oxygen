@@ -116,6 +116,18 @@ struct Seed {
     function: &'static str,
 }
 
+type Str = &'static str;
+
+/// A [`Seed`] on one line, for the custom-app pieces' run of them.
+const fn seed(surface: Str, prefix: Str, module: Str, function: Str) -> Seed {
+    Seed {
+        surface,
+        prefix,
+        module,
+        function,
+    }
+}
+
 /// Roots of the live HTTP surface, mirroring `crates/server/src/router/entry.rs`.
 ///
 /// `build_public_routes` / `build_global_routes` / `build_protected_routes` are
@@ -474,43 +486,36 @@ const SEEDS: &[Seed] = &[
     // `/apps/mine` and `/me/apps`. `SurfaceSeams::workspace`: the workspace's own
     // `/custom-apps`. (Its `/customer-apps/{*path}` route rides
     // the outer mount `serve` builds, beside `/api`, and is not a catalog route.)
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_custom_apps",
-        function: "public_routes",
-    },
+    seed("public", "/api", "oxy_api_custom_apps", "public_routes"),
     // The data plane, the metric tree's twins, the one-shot ask, its run
     // stream, the automation run and the bundle's thread history: the agent
     // piece, out of `oxy_api_custom_apps::public_routes` in domain CA3
     // (2026-12-02), merged on the same public seam by `oxy-server`.
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_custom_apps_agent",
-        function: "routes",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_custom_apps",
-        function: "routes",
-    },
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_custom_apps",
-        function: "workspace_routes",
-    },
+    seed("public", "/api", "oxy_api_custom_apps_agent", "routes"),
+    seed("org", "/api", "oxy_api_custom_apps", "routes"),
+    // The promote checks (domain CA3): handed into that `/customer-apps` nest.
+    seed(
+        "org",
+        "/api/customer-apps",
+        "oxy_api_custom_apps_build_checks",
+        "console_routes",
+    ),
+    seed(
+        "org",
+        "/api/customer-apps",
+        "oxy_api_custom_apps_build_checks",
+        "runner_routes",
+    ),
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_custom_apps",
+        "workspace_routes",
+    ),
     // And a fourth: the staff console's CI publish tokens
     // (`/app-publish-tokens*`), out of `oxy-app`'s `admin::app_publish_tokens`
     // in the admin split (PR 2), ride `SurfaceSeams::admin`, inside `/api/admin`.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_custom_apps",
-        function: "admin_routes",
-    },
+    seed("org", "/api/admin", "oxy_api_custom_apps", "admin_routes"),
     // `oxy-api-tenancy` (its onboarding module) also fills the `SurfaceSeams::workspace` seam, which lands
     // inside the `/{workspace_id}` tree rather than beside it — two mount
     // points, so two seeds.
@@ -709,7 +714,7 @@ const SEEDS: &[Seed] = &[
 /// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/api-tenancy/src`,
 /// `crates/api-documents/src`, `crates/api-frontline/src`, `crates/api-identity/src`,
 /// `crates/api-operating-graph/src`,
-/// `crates/api-custom-apps/src`, `crates/api-custom-apps-agent/src`, `crates/api-airway/src`,
+/// `crates/api-custom-apps{,-agent,-build-checks}/src`, `crates/api-airway/src`,
 /// `crates/api-experiment/src`, `crates/api-notifications/src`,
 /// `crates/api-workspace-health/src`, `crates/api-slack/src`,
 /// `crates/api-world-model/src`, `crates/api-previews/src`,
@@ -753,6 +758,7 @@ pub const DOC_DIRS: &[&str] = &[
     // The custom-app data plane and agent surface, cut out of the crate
     // above in domain CA3 (2026-12-02).
     "crates/api-custom-apps-agent/src",
+    "crates/api-custom-apps-build-checks/src",
     "crates/api-airway/src",
     "crates/api-experiment/src",
     "crates/api-notifications/src",
@@ -799,6 +805,7 @@ pub const SOURCE_DIRS: &[&str] = &[
     // The custom-app data plane and agent surface, cut out of the crate
     // above in domain CA3 (2026-12-02).
     "crates/api-custom-apps-agent/src",
+    "crates/api-custom-apps-build-checks/src",
     "crates/api-airway/src",
     "crates/api-experiment/src",
     "crates/api-notifications/src",

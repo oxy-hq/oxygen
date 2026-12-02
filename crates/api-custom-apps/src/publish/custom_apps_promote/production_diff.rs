@@ -17,25 +17,31 @@ use oxy_app_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 
 use super::error::PromoteError;
-use super::functions_diff::{self, FunctionChanges};
+use super::functions_diff;
 use super::plan::{BuildRef, MigrationPlan};
 use super::production::load_build;
-use super::schedules::{self, ScheduleChanges};
+use super::schedules;
 use crate::custom_apps_environments;
 use crate::custom_apps_migrations as migrations;
 
-/// A build against what production serves now.
-#[derive(Debug, Clone)]
-pub struct ProductionDiff {
-    /// What production serves now; `None`: nothing.
-    pub current: Option<BuildRef>,
-    pub functions: Option<FunctionChanges>,
-    pub schedules: Option<ScheduleChanges>,
-    /// The files production's ledger has not recorded: a move applies them
-    /// before the pointer moves.
-    pub migrations: Option<MigrationPlan>,
-    /// The parts that could not be read, by name.
-    pub unread: Vec<&'static str>,
+/// A build against what production serves now: `oxy-custom-apps`' since
+/// domain CA3, the vocabulary the checks read it in.
+pub use oxy_custom_apps::promotion::ProductionDiff;
+
+/// The promote checks' [`ProductionDiffs`](oxy_custom_apps::promotion::ProductionDiffs)
+/// adapter: [`read`], which `oxy-server` hands the advisory notes' executor.
+pub struct PromoteProductionDiffs;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps::promotion::ProductionDiffs for PromoteProductionDiffs {
+    async fn read(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        build: &app_builds::Model,
+    ) -> ProductionDiff {
+        read(db, app, build).await
+    }
 }
 
 /// The build production serves now.

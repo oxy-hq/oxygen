@@ -57,20 +57,8 @@ pub struct BuildSummary {
     pub validation_status: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct BuildRef {
-    pub id: Uuid,
-    pub build_id: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct MigrationPlan {
-    /// `before_move` (production: applied, then the pointer moves) or
-    /// `queued_after` (staging: queued once the pointer has moved).
-    pub when: &'static str,
-    pub oltp: Vec<String>,
-    pub airhouse: Vec<String>,
-}
+// `oxy-custom-apps`' since domain CA3, where the promote checks read them too.
+pub use oxy_custom_apps::promotion::{BuildRef, MigrationPlan};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Plan {

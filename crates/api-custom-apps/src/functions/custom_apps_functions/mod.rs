@@ -44,6 +44,8 @@ mod capabilities;
 /// A queued run in a named app environment: how one is triggered, and the
 /// admission [`queued_admission`] decides for it.
 pub(crate) mod check_run;
+/// The promote checks' check-run port adapter, which `oxy-server` wires.
+pub use check_run::StagingCheckRuns;
 #[cfg(test)]
 mod cli_capabilities_drift;
 // Settles a route invocation as `cancelled` when its caller hangs up mid-run.

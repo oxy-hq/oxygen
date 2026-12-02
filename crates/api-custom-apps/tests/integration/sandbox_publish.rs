@@ -7,11 +7,10 @@
 
 use entity::{app_builds, app_environments, apps};
 use oxy_api_custom_apps::custom_apps_publish::{
-    OrgRef, PublishError, PublishInput, PublishResult, PublishTarget, publish_to,
+    PublishError, PublishResult, PublishTarget, publish_to,
 };
 use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_app_core::custom_app_environment::AppEnvironment;
-use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder, Statement,
@@ -23,82 +22,19 @@ use crate::common::demo_workspace_id;
 use crate::custom_app_functions_fixture::{
     BUILD_ID, FunctionSpec, Tenant, publish_app, seeded_tenant,
 };
-use crate::custom_apps_publish_function_artifacts::tar_gz;
 use crate::staging_functions::make_guest_staff;
 
-const INDEX_HTML: &[u8] =
-    b"<!doctype html><html><head><title>sandbox</title></head><body></body></html>";
-const NOOP_JS: &str = "export default async () => Response.json({});";
+// A sandbox publish's bundle and input, the app and a build by id: the
+// promote checks' cases take them too (`oxy-server`'s group since domain CA3).
+pub(crate) use crate::promote_checks_fixture::{app_row, build_pk, bundle, input, sandbox};
 
-pub(crate) fn sandbox(handle: &str) -> AppEnvironment {
-    AppEnvironment::Dev {
-        handle: handle.into(),
-    }
-}
+const NOOP_JS: &str = "export default async () => Response.json({});";
 
 pub(crate) fn noop(name: &'static str, manifest: Value) -> FunctionSpec {
     FunctionSpec {
         name,
         manifest,
         js: NOOP_JS,
-    }
-}
-
-/// A bundle of `functions`, with `extra` merged into its `oxy-app.json` and
-/// `files` beside it.
-pub(crate) fn bundle(
-    slug: &str,
-    functions: &[FunctionSpec],
-    extra: Value,
-    files: &[(&str, &[u8])],
-) -> Vec<u8> {
-    let declared: serde_json::Map<String, Value> = functions
-        .iter()
-        .map(|f| (f.name.to_string(), f.manifest.clone()))
-        .collect();
-    let mut manifest = json!({ "schemaVersion": 2, "slug": slug, "functions": declared });
-    if let (Some(manifest), Some(extra)) = (manifest.as_object_mut(), extra.as_object()) {
-        manifest.extend(extra.clone());
-    }
-    let manifest = manifest.to_string();
-    let artifacts: Vec<(String, &[u8])> = functions
-        .iter()
-        .map(|f| (format!("functions/{}.js", f.name), f.js.as_bytes()))
-        .collect();
-    let mut all: Vec<(&str, &[u8])> = vec![
-        ("index.html", INDEX_HTML),
-        ("oxy-app.json", manifest.as_bytes()),
-    ];
-    all.extend(artifacts.iter().map(|(path, js)| (path.as_str(), *js)));
-    all.extend_from_slice(files);
-    tar_gz(&all)
-}
-
-/// A draft publish of `tarball` as `build_id`, by the guest.
-pub(crate) fn input(t: &Tenant, slug: &str, build_id: &str, tarball: Vec<u8>) -> PublishInput {
-    PublishInput {
-        org_ref: Some(OrgRef::Id(t.org_id)),
-        app_slug: slug.to_string(),
-        project_id: demo_workspace_id(),
-        branch: None,
-        build_id: build_id.to_string(),
-        name: None,
-        promote: false,
-        tarball,
-        manifest: None,
-        source_repo: None,
-        commit_sha: None,
-        published_by: Some(t.guest_id),
-        published_by_email: Some(LOCAL_GUEST_EMAIL.to_string()),
-        publisher: Some(oxy_server_authz::Caller::without_credential(
-            t.guest_id,
-            LOCAL_GUEST_EMAIL,
-        )),
-        machine_app_id: None,
-        published_via: None,
-        semantic_revision_id: None,
-        confirm_schedule_removals: Vec::new(),
-        sdk_version: None,
     }
 }
 
@@ -120,24 +56,6 @@ pub(crate) async fn publish_to_sandbox(
         PublishTarget::Sandbox(sandbox(handle)),
     )
     .await
-}
-
-pub(crate) async fn app_row(db: &DatabaseConnection, id: Uuid) -> apps::Model {
-    apps::Entity::find_by_id(id)
-        .one(db)
-        .await
-        .expect("read the app")
-        .expect("the app")
-}
-
-pub(crate) async fn build_pk(db: &DatabaseConnection, app: Uuid, build_id: &str) -> Option<Uuid> {
-    app_builds::Entity::find()
-        .filter(app_builds::Column::AppId.eq(app))
-        .filter(app_builds::Column::BuildId.eq(build_id))
-        .one(db)
-        .await
-        .expect("read the build")
-        .map(|build| build.id)
 }
 
 async fn environment_row(

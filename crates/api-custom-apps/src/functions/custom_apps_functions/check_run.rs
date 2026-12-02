@@ -71,20 +71,10 @@ pub(crate) enum TriggerError {
     Db(String),
 }
 
-/// Whether a function's manifest entry marks it as a check. Absent,
-/// non-boolean and `false` all mean no: the grant is to run what the app
-/// DECLARED as a check, so anything the manifest does not say yes to is a no.
-/// A manifest that is missing entirely is the same answer for the same reason.
-///
-/// The one reader of the flag for a decision. `FunctionManifestEntry` does not
-/// carry it, so both the publish-token rule and the environment rule read the
-/// row's raw `manifest_json` through here.
-pub(crate) fn manifest_marks_check(manifest: Option<&serde_json::Value>) -> bool {
-    manifest
-        .and_then(|m| m.get("check"))
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(false)
-}
+/// Whether a function's manifest entry marks it as a check: the one reader
+/// of the flag for a decision, `oxy-custom-apps`' since domain CA3 (the
+/// promote checks read it too).
+pub(crate) use oxy_custom_apps::function_runs::manifest_marks_check;
 
 /// Why the runner refused a queued run: the trigger's rule
 /// ([`queued_admission::decide`]), or the environment gate.
@@ -276,6 +266,32 @@ pub(crate) async fn trigger(
     .map_err(|e| TriggerError::Enqueue(format!("{e:?}")))?;
     txn.commit().await.map_err(enqueue_err)?;
     Ok(run_id)
+}
+
+/// The promote checks' [`CheckRuns`](oxy_custom_apps::function_runs::CheckRuns)
+/// adapter (domain CA3): their `functions` check starts each of a build's
+/// `"check": true` functions on staging through [`trigger`], as a person's
+/// manual run would be queued there, so it is admitted by the same rule. Wired
+/// by `oxy-server` into the build-checks piece's runner routes.
+pub struct StagingCheckRuns;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps::function_runs::CheckRuns for StagingCheckRuns {
+    async fn queue_on_staging(
+        &self,
+        db: &DatabaseConnection,
+        app_id: Uuid,
+        name: &str,
+    ) -> Result<String, String> {
+        let asked = Asked {
+            trigger: FunctionJobTrigger::Manual,
+            environment: &AppEnvironment::Staging,
+            credential_token_id: None,
+        };
+        trigger(db, app_id, name, None, asked)
+            .await
+            .map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]

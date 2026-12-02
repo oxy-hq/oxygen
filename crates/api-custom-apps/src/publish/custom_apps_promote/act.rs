@@ -176,6 +176,31 @@ pub async fn rollback_unattended(
     execute(db, &Mover::Platform(why), resolved, opts).await
 }
 
+/// The promote checks' [`UnattendedRollback`](oxy_custom_apps::promotion::UnattendedRollback)
+/// adapter (domain CA3): [`rollback_unattended`], answered as the build it
+/// moved to or the refusal's own words. `oxy-server` hands it to the failed
+/// production check's follow-up.
+pub struct PlatformRollback;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps::promotion::UnattendedRollback for PlatformRollback {
+    async fn roll_back(
+        &self,
+        db: &DatabaseConnection,
+        app_id: Uuid,
+        serving: Uuid,
+        why: &Unattended,
+    ) -> Result<oxy_custom_apps::promotion::BuildRef, String> {
+        match rollback_unattended(db, app_id, serving, why).await {
+            Ok(plan) => Ok(oxy_custom_apps::promotion::BuildRef {
+                id: plan.build.id,
+                build_id: plan.build.build_id,
+            }),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+
 async fn execute(
     db: &DatabaseConnection,
     mover: &Mover<'_>,
@@ -259,8 +284,13 @@ async fn move_pointer(
         warnings.extend(staging::reconcile_staging_subscriptions(db, &r.app).await);
         // Staging serves the build now: its checks are queued (once per build).
         warnings.extend(
-            crate::custom_apps_build_checks::queue::after_staging_move_of(db, &r.app, &r.build)
-                .await,
+            oxy_custom_apps::build_checks::queue::after_staging_move_of(
+                db,
+                crate::publish::build_checks_producer(),
+                &r.app,
+                &r.build,
+            )
+            .await,
         );
         return Ok(warnings);
     }

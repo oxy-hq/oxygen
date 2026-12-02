@@ -31,25 +31,22 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use entity::app_builds;
 use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionTaskExecutor};
 use oxy_api_custom_apps::custom_apps_environments::{self, EnvAction};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
-use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
+use sea_orm::ConnectionTrait;
 use serde_json::json;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use crate::common::demo_workspace_id;
 use crate::custom_app_functions_fixture::{
-    FunctionSpec, ORG_SLUG, Tenant, bundle, call_function_with, invocations, publish_app,
-    seeded_tenant, serve_router,
+    ORG_SLUG, Tenant, call_function_with, invocations, seeded_tenant, serve_router,
 };
 
-pub(crate) const APP: &str = "env-1b";
-const STAGING_BUILD: &str = "env-1b-staging";
+// The two-environment app: the promote checks' cases take it too
+// (`oxy-server`'s group since domain CA3).
+pub(crate) use crate::promote_checks_fixture::{APP, two_environments};
 
 pub(crate) fn staging_host() -> String {
     format!("staging--{ORG_SLUG}--{APP}.customer-apps.oxygen-hq.com")
@@ -57,66 +54,6 @@ pub(crate) fn staging_host() -> String {
 
 pub(crate) fn production_host() -> String {
     format!("{ORG_SLUG}--{APP}.customer-apps.oxygen-hq.com")
-}
-
-fn functions() -> Vec<FunctionSpec> {
-    vec![FunctionSpec {
-        name: "stamp",
-        manifest: json!({ "route": true }),
-        js: "export default async () => Response.json({ ran: true });",
-    }]
-}
-
-/// The app with a promoted build (production) and a newer one published
-/// without promote (staging). Returns (app_id, production build pk, staging
-/// build pk).
-pub(crate) async fn two_environments(t: &Tenant) -> (Uuid, Uuid, Uuid) {
-    let app_id = publish_app(t, APP, demo_workspace_id(), &functions())
-        .await
-        .app_id;
-    publish(PublishInput {
-        org_ref: Some(OrgRef::Id(t.org_id)),
-        app_slug: APP.to_string(),
-        project_id: demo_workspace_id(),
-        branch: None,
-        build_id: STAGING_BUILD.to_string(),
-        name: None,
-        promote: false,
-        tarball: bundle(APP, &functions()),
-        manifest: None,
-        source_repo: None,
-        commit_sha: None,
-        published_by: Some(t.guest_id),
-        published_by_email: Some(LOCAL_GUEST_EMAIL.to_string()),
-        publisher: Some(oxy_server_authz::Caller::without_credential(
-            t.guest_id,
-            LOCAL_GUEST_EMAIL,
-        )),
-        machine_app_id: None,
-        published_via: None,
-        semantic_revision_id: None,
-        confirm_schedule_removals: Vec::new(),
-        sdk_version: None,
-    })
-    .await
-    .expect("an unpromoted publish lands in staging");
-    let builds = app_builds::Entity::find()
-        .filter(app_builds::Column::AppId.eq(app_id))
-        .all(&t.db)
-        .await
-        .expect("read builds");
-    let pk = |id: &str| {
-        builds
-            .iter()
-            .find(|b| b.build_id == id)
-            .unwrap_or_else(|| panic!("build {id}"))
-            .id
-    };
-    (
-        app_id,
-        pk(crate::custom_app_functions_fixture::BUILD_ID),
-        pk(STAGING_BUILD),
-    )
 }
 
 /// Oxy staff: the Global Owner, the standing `OXY_OWNER` grants. nextest runs

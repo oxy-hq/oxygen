@@ -181,11 +181,12 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
          `admin::apps::guarded(admin::apps::router()…)`"
     );
     let main = code("crates/server/src/lib.rs");
-    // Merged bare, or with the seams the composition root layers onto it (the
-    // semantic pin port): either way `routes()` is the merged router.
+    // Merged with the promote checks' routes it mounts (domain CA3), bare or
+    // with the seams the composition root layers onto it (the semantic pin
+    // port): either way `routes()` is the merged router.
     let seam_body = fn_body(&main, "api_seam_routes");
-    let merges_routes = seam_body.contains(".merge(oxy_api_custom_apps::routes(platform))")
-        || seam_body.contains(".merge(oxy_api_custom_apps::routes(platform).layer(");
+    let merges_routes = seam_body
+        .contains(".merge(oxy_api_custom_apps::routes(platform,custom_apps_build_check_routes())");
     assert!(
         merges_routes,
         "`api_seam_routes` no longer merges `oxy_api_custom_apps::routes()` (bare, or with \

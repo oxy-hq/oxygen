@@ -114,6 +114,11 @@ mod sentry_filter_e6_pins_tests;
 #[cfg(test)]
 mod sentry_filter_ca3_pins_tests;
 
+// And its second cut's (the promote checks into
+// `oxy-api-custom-apps-build-checks`, their producer into `oxy-custom-apps`).
+#[cfg(test)]
+mod sentry_filter_ca3_build_checks_pins_tests;
+
 // Sentry pins for depth E10's moves (the write hold, the statement classifier
 // and the rollup short-circuit out of `oxy-app-core` into
 // `oxy-workspace-runtime`), kept out of the over-budget `sentry_filter.rs`.

@@ -58,7 +58,6 @@
 #![recursion_limit = "256"]
 
 pub mod admin;
-mod build_checks;
 mod environments;
 mod events;
 mod functions;
@@ -77,7 +76,10 @@ pub use admin::{
 // sandbox-agent-token modules that sat in the same group stayed, with the
 // groups that use them.
 pub use admin::custom_apps_agent_refusal;
-pub use build_checks::custom_apps_build_checks;
+// The promote checks (`custom_apps_build_checks`) are
+// `oxy-api-custom-apps-build-checks`' since domain CA3 (2026-12-02): their
+// producer sank into `oxy-custom-apps` (`build_checks::queue`), and their
+// routes arrive in [`routes`] as [`BuildCheckRoutes`].
 pub use environments::{
     custom_apps_env_branch, custom_apps_env_schedules, custom_apps_nonproduction,
     custom_apps_sandboxes, custom_apps_staging_held, staging_held,
@@ -213,7 +215,12 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// access.
 ///
 /// `platform` is the platform database port every guard here is mounted with.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+/// `checks` are the promote checks' routes, mounted inside this nest where
+/// they always were (domain CA3): see [`BuildCheckRoutes`].
+pub fn routes(
+    platform: &oxy_server_authz::PlatformDatabase,
+    checks: BuildCheckRoutes,
+) -> Router<AppState> {
     // The org's home layout (`home_widgets::layout_routes`): behind
     // `org_middleware` alone, so it is layered on its own router, not on the
     // flat routes beside it.
@@ -251,6 +258,11 @@ pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState>
             admin::apps::guarded(
                 admin::apps::router(platform)
                     .merge(activity_routes())
+                    // The promote checks' console routes: one build's checks,
+                    // their next attempt, a kept file and the seen mark
+                    // (`oxy_api_custom_apps_build_checks::console_routes`),
+                    // under this stack like the rest of the console.
+                    .merge(checks.console)
                     // What the caller's own staging requests held, newest first —
                     // the console's staging banner. 404 unless oxy-authz lets the
                     // caller open the app's staging. See `custom_apps_staging_held`.
@@ -407,7 +419,7 @@ pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState>
                     .layer(DefaultBodyLimit::max(64 * 1024 * 1024)),
             )
             // The promote checks' five runner routes
-            // (`custom_apps_build_checks::runner`: claim, functions/settle,
+            // (`oxy_api_custom_apps_build_checks::runner`: claim, functions/settle,
             // stylesheets, report, and a file of the attempt's evidence).
             // Also registered AFTER the layers above: their caller is the
             // platform checker's service token, which holds no console
@@ -418,8 +430,23 @@ pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState>
             // caller with non-production reach; a publish token and a sandbox
             // agent token are refused. Postgres, the build store and queued
             // tasks — FleetOk.
-            .merge(custom_apps_build_checks::runner::routes()),
+            .merge(checks.runner),
         )
+}
+
+/// The promote checks' routes (`oxy-api-custom-apps-build-checks`, a sibling
+/// this crate does not name), built by `oxy-server` and handed to [`routes`],
+/// which mounts them in the `/customer-apps` nest where they have always
+/// been. Both are required: a tree without them has no promote checks. Each
+/// has its own state applied inside the piece (domain S1) and is lifted into
+/// this tree's state by `oxy-server`.
+pub struct BuildCheckRoutes {
+    /// The console's four, merged before the nest's guard stack
+    /// ([`admin::apps::guarded`]), so all four layers cover them.
+    pub console: Router<AppState>,
+    /// The runner's five, merged after it: their caller is the platform
+    /// checker's service token, and each handler decides through oxy-authz.
+    pub runner: Router<AppState>,
 }
 
 /// The AppDetail "Activity" tab's reads, under [`routes`]' guard stack.

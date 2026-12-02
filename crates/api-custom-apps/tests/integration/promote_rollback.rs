@@ -15,13 +15,13 @@
 //! | `agent_built` | a build a sandbox agent token published is `409 draft_published_by_agent` on every new path — promote from staging, a sandbox's promote to staging, a staging rollback — dry runs included |
 
 use axum::http::StatusCode;
-use entity::{app_environment_events, audit_events};
+use entity::app_environment_events;
 use oxy_api_custom_apps::custom_apps_publish::{PublishTarget, publish, publish_to};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
-use serde_json::{Value, json};
+use serde_json::json;
 use uuid::Uuid;
 
-use crate::sandbox_agent_token::fixture::{Agent, send};
+use crate::sandbox_agent_token::fixture::Agent;
 use crate::sandbox_publish::{build_pk, input, sandbox};
 
 mod agent_built;
@@ -34,36 +34,12 @@ mod paths;
 mod rollback;
 mod second_person;
 
-/// One request to `/api` in the minter's own browser session: a staff person.
-pub(crate) async fn person(
-    agent: &Agent,
-    method: &str,
-    uri: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    send(method, uri, &[("cookie", &agent.cookie)], body).await
-}
-
-/// `POST …/environments/{to}/promote` with `body`.
-pub(crate) async fn promote(agent: &Agent, to: &str, body: Value) -> (StatusCode, Value) {
-    let uri = format!("/customer-apps/{}/environments/{to}/promote", agent.app.id);
-    person(agent, "POST", &uri, Some(body)).await
-}
-
-/// `POST …/environments/{environment}/rollback` with `body`.
-pub(crate) async fn rollback(agent: &Agent, environment: &str, body: Value) -> (StatusCode, Value) {
-    let uri = format!(
-        "/customer-apps/{}/environments/{environment}/rollback",
-        agent.app.id
-    );
-    person(agent, "POST", &uri, Some(body)).await
-}
-
-/// `(production, staging)` as the environment rows hold them now.
-pub(crate) async fn pointers(agent: &Agent) -> (Option<Uuid>, Option<Uuid>) {
-    let serving = crate::app_environments::serving(&agent.t.db, agent.app.id).await;
-    (serving.production, serving.staging)
-}
+// A person's promote and rollback, the pointers, the audit rows and the
+// fixture's builds: the promote checks' cases take them too (`oxy-server`'s
+// group since domain CA3).
+pub(crate) use crate::promote_checks_fixture::{
+    audit_rows, fixture_builds, person, pointers, promote, rollback,
+};
 
 /// `(environment, build, action)` of the app's events, oldest first.
 pub(crate) async fn events(agent: &Agent) -> Vec<(String, Option<Uuid>, String)> {
@@ -76,17 +52,6 @@ pub(crate) async fn events(agent: &Agent) -> Vec<(String, Option<Uuid>, String)>
         .into_iter()
         .map(|e| (e.environment, e.build_id, e.action))
         .collect()
-}
-
-/// The app's audit rows with `action`, oldest first.
-pub(crate) async fn audit_rows(agent: &Agent, action: &str) -> Vec<audit_events::Model> {
-    audit_events::Entity::find()
-        .filter(audit_events::Column::Action.eq(action))
-        .filter(audit_events::Column::OrgId.eq(agent.app.org_id))
-        .order_by_asc(audit_events::Column::Seq)
-        .all(&agent.t.db)
-        .await
-        .expect("read the audit rows")
 }
 
 /// A person publishes `tarball` as a draft `build_id`: staging moves to it.
@@ -125,13 +90,4 @@ pub(crate) async fn sandbox_build(
     build_pk(&agent.t.db, agent.app.id, build_id)
         .await
         .expect("the sandbox build")
-}
-
-/// The build the fixture's production serves (`agent-prod`) and staging's
-/// (`agent-stg`).
-pub(crate) async fn fixture_builds(agent: &Agent) -> (Uuid, Uuid) {
-    let db = &agent.t.db;
-    let prod = build_pk(db, agent.app.id, "agent-prod").await;
-    let stg = build_pk(db, agent.app.id, "agent-stg").await;
-    (prod.expect("agent-prod"), stg.expect("agent-stg"))
 }

@@ -34,6 +34,7 @@ use super::dto::RunFunctionJobResponse;
 use crate::custom_apps_env_resolve::may_open_non_production;
 use crate::custom_apps_functions::FunctionJobTrigger;
 use crate::custom_apps_functions::check_run::{self, Asked, TriggerError};
+use oxy_custom_apps::non_production::may_read_non_production;
 
 /// `?environment=<name>` on a verify or read-back route.
 #[derive(Debug, Default, serde::Deserialize)]
@@ -112,9 +113,8 @@ impl<'a> Caller<'a> {
     /// own (`agent_scope`), not "every environment", and the decision asked
     /// here names none.
     pub(crate) async fn has_reach(&self, db: &DatabaseConnection, app: &apps::Model) -> bool {
-        self.marker.is_none()
-            && may_open_non_production(db, &oxy_server_authz::Caller::from_user(self.user), app)
-                .await
+        let caller = oxy_server_authz::Caller::from_user(self.user);
+        may_read_non_production(db, &caller, self.marker.is_some(), app).await
     }
 }
 

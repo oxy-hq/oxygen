@@ -351,6 +351,8 @@ jobs:
               - "crates/api-custom-apps/**"
               # The data plane and the agent ask, cut out of it in domain CA3.
               - "crates/api-custom-apps-agent/**"
+              # The promote checks, cut out of it in CA3's second cut.
+              - "crates/api-custom-apps-build-checks/**"
               - "crates/custom-apps/**"
               - "crates/server/src/router/**"
               - "crates/app-core/**"

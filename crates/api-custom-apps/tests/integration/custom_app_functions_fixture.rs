@@ -423,7 +423,10 @@ pub(crate) fn surface_seams() -> oxy_app_core::seams::SurfaceSeams {
     use oxy_app_core::seams::{SurfaceSeam, SurfaceSeams};
     SurfaceSeams {
         api: SurfaceSeam {
-            routes: oxy_api_custom_apps::routes(&crate::workspace_ports::platform_db()),
+            routes: oxy_api_custom_apps::routes(
+                &crate::workspace_ports::platform_db(),
+                oxy_server::custom_apps_build_check_routes(),
+            ),
             decls: oxy_api_custom_apps::route_roles().to_vec(),
         },
         workspace: SurfaceSeam {

@@ -15,6 +15,7 @@
 
 use std::collections::BTreeSet;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use axum::routing::{MethodRouter, delete, patch, post, put};
@@ -27,7 +28,6 @@ use oxy_api_custom_apps::admin::apps::promotion_rule::set_promotion_rule;
 use oxy_api_custom_apps::admin::apps::storage;
 use oxy_api_custom_apps::admin::apps::test_notification;
 use oxy_api_custom_apps::custom_apps_agent_refusal::REFUSED_WRITES;
-use oxy_api_custom_apps::custom_apps_build_checks::runner::handlers as build_checks_runner;
 use oxy_api_custom_apps::custom_apps_env_schedules::handlers as env_schedules;
 use oxy_api_custom_apps::custom_apps_promote::handlers as promote;
 use oxy_api_custom_apps::custom_apps_publish_oidc::{delete_publisher, register_publisher};
@@ -37,21 +37,36 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::fixture::{Agent, agent, app_model};
-use super::second_refusal::{sent, unfenced};
+use super::second_refusal::{authenticated, sent};
 
 /// One write to an app's production or staging state: its method, its route
-/// template under `/api`, and the handler production mounts there.
+/// template under `/api`, and the handler production mounts there, routed.
 struct Write {
     method: &'static str,
     path: &'static str,
-    handler: MethodRouter,
+    handler: Router,
 }
 
 fn write(method: &'static str, path: &'static str, handler: MethodRouter) -> Write {
     Write {
         method,
         path,
-        handler,
+        handler: Router::new().route(path, handler),
+    }
+}
+
+/// A promote checks write: its handler is `oxy-api-custom-apps-build-checks`'
+/// (a sibling this crate may not name, domain CA3), so it is reached through
+/// the routes production mounts at the `/customer-apps` nest, built by
+/// `oxy-server`'s one door; `runner` picks the runner's five over the
+/// console's four.
+fn checks_write(method: &'static str, path: &'static str, runner: bool) -> Write {
+    let (console, runners) = oxy_server::custom_apps_build_check_routers();
+    let routes = if runner { runners } else { console };
+    Write {
+        method,
+        path,
+        handler: Router::new().nest("/customer-apps", routes),
     }
 }
 
@@ -121,35 +136,35 @@ fn fixed_state_writes() -> Vec<Write> {
             "/customer-apps/{id}/environments/{name}/promote",
             post(promote::promote),
         ),
-        write(
+        checks_write(
             "POST",
             "/customer-apps/{id}/builds/{build}/checks/rerun",
-            post(oxy_api_custom_apps::custom_apps_build_checks::handlers::rerun),
+            false,
         ),
-        write(
+        checks_write(
             "POST",
             "/customer-apps/{id}/builds/{build}/checks/claim",
-            post(build_checks_runner::claim),
+            true,
         ),
-        write(
+        checks_write(
             "POST",
             "/customer-apps/{id}/builds/{build}/checks/functions/settle",
-            post(build_checks_runner::settle),
+            true,
         ),
-        write(
+        checks_write(
             "POST",
             "/customer-apps/{id}/builds/{build}/checks/report",
-            post(build_checks_runner::report),
+            true,
         ),
-        write(
+        checks_write(
             "PUT",
             "/customer-apps/{id}/builds/{build}/checks/files/{name}",
-            put(oxy_api_custom_apps::custom_apps_build_checks::files::put),
+            true,
         ),
-        write(
+        checks_write(
             "POST",
             "/customer-apps/{id}/builds/{build}/checks/changes/seen",
-            post(oxy_api_custom_apps::custom_apps_build_checks::seen::mark),
+            false,
         ),
         write(
             "POST",
@@ -434,7 +449,7 @@ async fn every_production_write_is_refused_with_no_allow_list_in_front() {
         let what = format!("{} {}", write.method, write.path);
         let body = body_for(&agent, write.path, staging);
         let request = request(&write, body, &agent, ("authorization", &bearer));
-        let (status, body) = sent(unfenced(write.path, write.handler), request).await;
+        let (status, body) = sent(authenticated(write.handler), request).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{what}: {body}");
         assert_eq!(body["code"], "sandbox_token_refused", "{what}");
         assert_eq!(body["error"], "sandbox_token_refused", "{what}");
@@ -447,7 +462,7 @@ async fn every_production_write_is_refused_with_no_allow_list_in_front() {
         post(admin::publish_app),
     );
     let request = request(&promote, None, &agent, ("cookie", &agent.cookie));
-    let (status, body) = sent(unfenced(promote.path, promote.handler), request).await;
+    let (status, body) = sent(authenticated(promote.handler), request).await;
     assert_eq!(status, StatusCode::OK, "the minter's session: {body}");
     assert_eq!(
         crate::app_environments::serving(&agent.t.db, agent.app.id)

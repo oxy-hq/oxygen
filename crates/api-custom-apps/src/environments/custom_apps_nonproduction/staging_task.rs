@@ -69,17 +69,9 @@ pub struct QueuedMigration {
     pub sql: String,
 }
 
-/// The build a publish queues staging's migrations for.
-#[derive(Clone, Copy, Debug)]
-pub struct StagingBuild<'a> {
-    pub app_id: Uuid,
-    pub app_slug: &'a str,
-    /// The app's workspace: where the run is filed, and whose Airhouse the
-    /// sibling schema lives in.
-    pub workspace_id: Uuid,
-    pub org_id: Uuid,
-    pub build_pk: Uuid,
-}
+/// The build a publish queues staging's migrations for. In `oxy-custom-apps`
+/// since domain CA3, where the build checks' producer queues for it too.
+pub use oxy_custom_apps::staging_build::StagingBuild;
 
 /// The payload of one staging migration task.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

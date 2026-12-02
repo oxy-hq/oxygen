@@ -64,6 +64,10 @@ oxy-api-custom-apps = { path = "../api-custom-apps", default-features = false }
 # in domain CA3: mounted on the public seam (`driver_seams`), its executors
 # registered in `drivers::driver_tasks`.
 oxy-api-custom-apps-agent = { path = "../api-custom-apps-agent" }
+# The promote checks, cut out of oxy-api-custom-apps in domain CA3: its routes
+# handed into that crate's tree (`custom_apps_seams::build_check_routes`), its
+# executors registered beside the other custom-app tasks.
+oxy-api-custom-apps-build-checks = { path = "../api-custom-apps-build-checks" }
 oxy-custom-apps = { workspace = true }
 oxy-app-core = { workspace = true }
 # The host-dispatch layers and their state (`HostDispatch`), mounted in
@@ -262,6 +266,11 @@ agentic-automation = { workspace = true }
 # `custom_app_ask_recovery`, `queued_chat_recovery`): the monitoring-port fake
 # their fixtures' host takes (`no_monitoring`, the test-utils harness).
 oxy-airlayer-compat = { workspace = true }
+# The promote checks' cases (domain CA3, up from oxy-api-custom-apps' group):
+# the notes' image limits (`agentic_llm::ImageLimits`) and a fake GitHub for
+# the runner's dispatch.
+agentic-llm = { workspace = true }
+wiremock = { workspace = true }
 # `compile` (from oxy-app's `tests/platform`, decompose T-small): the two
 # ignored `oxy compile` smoke tests drive the binary.
 assert_cmd = { workspace = true }

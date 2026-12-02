@@ -1,5 +1,5 @@
 //! One check of one custom-app build: a build × environment × kind × attempt
-//! (`oxy_api_custom_apps::custom_apps_build_checks`).
+//! (`oxy_api_custom_apps_build_checks`).
 //!
 //! Every build that reaches an app's staging is checked: a queued task starts
 //! a runner, and each check has its row here, `queued` when the task is

@@ -35,15 +35,19 @@ use crate::sandbox_publish::{input, queued, sandbox};
 
 /// A handler behind authentication alone: no route allow-list.
 pub(super) fn unfenced(path: &str, handler: axum::routing::MethodRouter) -> Router {
-    Router::new()
-        .route(path, handler)
-        .layer(middleware::from_fn_with_state(
-            AuthState::built_in(
-                SandboxAgent::Admit,
-                oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
-            ),
-            auth_middleware,
-        ))
+    authenticated(Router::new().route(path, handler))
+}
+
+/// `router` with authentication alone in front, as [`unfenced`] mounts one
+/// handler.
+pub(super) fn authenticated(router: Router) -> Router {
+    router.layer(middleware::from_fn_with_state(
+        AuthState::built_in(
+            SandboxAgent::Admit,
+            oxy_auth::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb),
+        ),
+        auth_middleware,
+    ))
 }
 
 pub(super) async fn sent(router: Router, request: Request<Body>) -> (StatusCode, Value) {

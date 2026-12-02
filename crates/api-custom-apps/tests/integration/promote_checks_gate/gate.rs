@@ -1,8 +1,8 @@
 //! The flag, the kinds an attempt is queued with, and the three blockers on
 //! the promote route and on Make Live.
 
-use oxy_api_custom_apps::custom_apps_build_checks::queue;
 use oxy_api_custom_apps::custom_apps_publish::{PublishError, publish};
+use oxy_custom_apps::build_checks::queue;
 
 use super::*;
 use crate::promote_rollback::{audit_rows, draft, fixture_builds, pointers, promote};
@@ -134,7 +134,11 @@ async fn a_promote_waits_for_the_required_checks_of_the_newest_attempt() {
         .await
         .unwrap()
         .expect("the build");
-    let again = queue::rerun(&agent.t.db, &app, &build)
+    let by = oxy_custom_apps::build_checks::task::Producer {
+        flags: oxy_feature_flags::port(),
+        queue: &agentic_runtime::run_queue::DurableRunQueue,
+    };
+    let again = queue::rerun(&agent.t.db, by, &app, &build)
         .await
         .expect("a rerun");
     assert_eq!(again.attempt, 2);

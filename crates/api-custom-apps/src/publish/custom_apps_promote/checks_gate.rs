@@ -41,12 +41,12 @@ use uuid::Uuid;
 use super::checks_override::{AcceptedOverride, ChecksAsk};
 use super::error::{Blocker, CHANGES_NOT_SEEN, CHECKS_NOT_PASSED, CHECKS_RUNNING, PromoteError};
 use super::production::ProductionMove;
-use crate::custom_apps_build_checks::dto::{self, SUMMARY_KIND};
-use crate::custom_apps_build_checks::store;
 use crate::custom_apps_build_history as history;
 use crate::custom_apps_environments::EnvAction;
+use oxy_custom_apps::build_checks::dto::{self, SUMMARY_KIND};
 use oxy_custom_apps::build_checks::kind::{CheckKind, CheckStatus};
 use oxy_custom_apps::build_checks::settings::{self, Settings};
+use oxy_custom_apps::build_checks::store;
 
 /// One row of the attempt, as the plan lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -404,3 +404,9 @@ async fn gate_at_move<C: ConnectionTrait>(
 #[cfg(test)]
 #[path = "checks_gate_tests.rs"]
 mod tests;
+
+// A model's rows hold no promote: up from the promote checks' `ai` with this
+// gate's own reader, which that piece cannot name (domain CA3).
+#[cfg(test)]
+#[path = "checks_gate_advisory_tests.rs"]
+mod advisory_tests;

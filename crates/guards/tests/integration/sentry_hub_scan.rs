@@ -486,11 +486,16 @@ fn oxy_server_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
-/// `oxy-api-custom-apps`' sources, and its agent piece's: the data plane, the
-/// agent ask and the automation run, cut out into `oxy-api-custom-apps-agent`
-/// in domain CA3 (2026-12-02).
+/// `oxy-api-custom-apps`' sources, and its pieces': the data plane, the agent
+/// ask and the automation run, cut out into `oxy-api-custom-apps-agent` in
+/// domain CA3 (2026-12-02), and the promote checks, cut out into
+/// `oxy-api-custom-apps-build-checks` the same way.
 fn custom_app_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
-    for dir in ["../api-custom-apps/src", "../api-custom-apps-agent/src"] {
+    for dir in [
+        "../api-custom-apps/src",
+        "../api-custom-apps-agent/src",
+        "../api-custom-apps-build-checks/src",
+    ] {
         rust_files(&crate_root.join(dir), files);
     }
 }

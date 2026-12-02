@@ -140,7 +140,12 @@ t3 = [
   # the automation run). A sibling surface, so it names no tier-3 crate: the
   # `app.staging.held` writer it needs from oxy-api-custom-apps arrives as the
   # `oxy_custom_apps::staging_held::HeldLog` port, which oxy-server wires.
+  # oxy-api-custom-apps-build-checks too (domain CA3, the second cut: the
+  # promote checks): it reaches the saga through three oxy-custom-apps ports
+  # (CheckRuns, ProductionDiffs, UnattendedRollback) oxy-server wires, and the
+  # saga reaches it through the producer that sank into oxy-custom-apps.
   "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-custom-apps-agent",
+  "oxy-api-custom-apps-build-checks",
   "oxy-api-data-plane",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",

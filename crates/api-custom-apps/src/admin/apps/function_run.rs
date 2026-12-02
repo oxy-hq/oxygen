@@ -26,8 +26,10 @@ use uuid::Uuid;
 
 use super::environment_scope::{self, Caller, RouteError};
 
-mod platform;
-pub(crate) use platform::{PlatformRunReading, read_for_platform};
+// How a run reads (its effective status, the invocation it wrote) is
+// `oxy-custom-apps`' since domain CA3, beside the platform's own reading of a
+// run it queued (`function_runs::read_for_platform`, the promote checks').
+use oxy_custom_apps::function_runs::{attempt_invocation_id, effective_run_status};
 
 #[derive(Debug, Serialize)]
 pub struct FunctionRunDetail {
@@ -126,25 +128,6 @@ fn run_belongs_to_app(source_type: Option<&str>, question: &str, id: Uuid) -> bo
     source_type == Some("app_function") && question.starts_with(&format!("fn:{id}/"))
 }
 
-/// The run's *effective* execution state for the UI. `insert_run` stamps
-/// `task_status="running"` at enqueue time — before any worker claims the task —
-/// so a run that is only *queued* would otherwise read as "running" (a silent
-/// spinner if no worker is draining the queue). Consult the queue: a still-
-/// `queued` task reports `queued` (waiting for a worker), a `dead` task (retries
-/// exhausted) reports `failed`; a terminal run status always wins.
-fn effective_run_status(run_status: Option<&str>, queue_status: Option<&str>) -> String {
-    if let Some(s) = run_status
-        && matches!(s, "done" | "failed" | "cancelled" | "timed_out")
-    {
-        return s.to_string();
-    }
-    match queue_status {
-        Some("queued") => "queued".to_string(),
-        Some("dead") => "failed".to_string(),
-        _ => run_status.unwrap_or("running").to_string(),
-    }
-}
-
 /// The app environment a run was queued for, from its metadata. A run queued
 /// before the field was stamped, and every production run, names none.
 fn run_environment(metadata: Option<&serde_json::Value>) -> String {
@@ -153,32 +136,6 @@ fn run_environment(metadata: Option<&serde_json::Value>) -> String {
         .and_then(serde_json::Value::as_str)
         .unwrap_or("production")
         .to_string()
-}
-
-/// The invocation a run wrote: the last `app_function_completed` event's
-/// (`run_scheduled_function` emits one per attempt, so the last is the attempt
-/// whose outcome the run reports), else the last `app_function_invocation_started`.
-///
-/// **The fallback is the point.** An attempt whose worker loses its claim is
-/// abandoned mid-run and never completes, so a dead-lettered run has only
-/// `started` events — and the `running` row it left behind holds the call
-/// trace that says what it was blocked on. Preferring `completed` keeps a
-/// finished run reporting the attempt whose outcome it reports; falling back
-/// makes the abandoned one reachable instead of reporting nothing.
-fn attempt_invocation_id<'a>(
-    events: impl Iterator<Item = (&'a str, &'a serde_json::Value)>,
-) -> Option<Uuid> {
-    let mut completed = None;
-    let mut started = None;
-    for (event_type, payload) in events {
-        let id = (|| payload.get("invocation_id")?.as_str()?.parse::<Uuid>().ok())();
-        match event_type {
-            "app_function_completed" => completed = id.or(completed),
-            "app_function_invocation_started" => started = id.or(started),
-            _ => {}
-        }
-    }
-    completed.or(started)
 }
 
 /// Whether `caller` may read a run queued in `environment`: anyone the mount

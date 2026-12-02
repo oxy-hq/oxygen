@@ -332,16 +332,9 @@ pub(crate) async fn enable_oltp_changes(t: &Tenant) {
         .expect("load the flag cache");
 }
 
-/// The flag cache's connector for a test: the test's own database handle, so a
-/// load reads the override row the test just wrote, through the connection it
-/// wrote it with (`OXY_DATABASE_URL` points at the same per-test database), not
-/// the process-wide pool.
-pub(crate) fn flag_db(
-    db: &sea_orm::DatabaseConnection,
-) -> impl oxy_feature_flags::ports::FlagDb + 'static {
-    let db = db.clone();
-    move || std::future::ready(Ok::<_, oxy_shared::errors::OxyError>(db.clone()))
-}
+/// The flag cache's connector for a test (with the promote checks' gate
+/// fixture since domain CA3).
+pub(crate) use crate::promote_checks_fixture::flag_db;
 
 /// The same for an auth lookup (`UserService`): the test's own database
 /// handle, not the process-wide pool.

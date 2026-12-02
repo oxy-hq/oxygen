@@ -129,7 +129,8 @@ sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"
 backoff = { workspace = true, features = ["tokio"] }
 sentry = { workspace = true }
 dirs = { workspace = true }
-agentic-llm = { workspace = true } # ImageInput, ImageLimits, ImageRequest (the one-shot image call)
+# agentic-llm (the one-shot image call) went with the promote checks' notes
+# to oxy-api-custom-apps-build-checks (domain CA3).
 contracts-authz = { workspace = true } # Caller
 oxy-compile = { workspace = true } # servability::PinRefusal
 oxy-git = { workspace = true } # GitHubAppAuth
