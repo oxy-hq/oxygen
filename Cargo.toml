@@ -1329,7 +1329,18 @@ airform-core = { git = "https://github.com/oxy-hq/airform.git", rev = "3e3e82886
 # `amazon_ads` pipeline that omits `resources:` WILL run it on its next run
 # (one more report a day); bmg's `ads_api` lists its resources, so it does not
 # until it adds it.
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.70", default-features = false, features = [
+#
+# 0.1.71 carries airway-internal#269: an eleventh seller `sp_api` resource,
+# `order_item_cancellations`, one row per item of a cancelled
+# merchant-fulfilled order, with who requested the cancel and who carried it
+# out, as Amazon sends them. It reads Orders API v2026-01-01 `searchOrders`
+# (GET only, `includedData=CANCELLATION`, one call per page of 100 orders),
+# merged on (amazon_order_id, order_item_id). `git diff --name-only 0.1.70
+# 0.1.71` is the new `sp_api/order_item_cancellations.rs`, `sp_api.rs`,
+# `sp_api/vendor_orders.rs`, CHANGELOG and the version lines: no trait change,
+# no new dependency, no new config field. A seller `sp_api` pipeline that
+# omits `resources:` WILL run it on its next run (bmg's `amazon_sp` does).
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.71", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }
