@@ -55,10 +55,11 @@ impl CompletionPolicy for AutomationCompletionPolicy {
             // task_id. The decider loads state from the DB, so we
             // don't carry an in-memory child answer here.
             return CompletionAction::Chain {
-                spec: TaskSpec::AutomationDecision {
+                spec: crate::task::AutomationDecisionTask {
                     run_id: ctx.run_id.to_string(),
                     pending_child_answer: None,
-                },
+                }
+                .into(),
             };
         }
 
@@ -229,11 +230,12 @@ impl DelegationResolver for AutomationDelegationResolver {
         }
 
         if step_config.is_some() {
-            return TaskSpec::AutomationStep {
+            return crate::task::AutomationStepTask {
                 step_config: step_config.cloned().unwrap_or_default(),
                 render_context: context.get("render_context").cloned().unwrap_or_default(),
                 workflow_context: context.get("workflow_context").cloned().unwrap_or_default(),
-            };
+            }
+            .into();
         }
 
         TaskSpec::Automation {

@@ -18,6 +18,9 @@ pub mod step_decider;
 pub mod step_executor;
 pub mod step_hash;
 pub mod step_orchestrator;
+/// The automation kinds' task payloads (`workflow_step`, `workflow_decision`),
+/// stored through the core shims (domain AC0a part 2).
+pub mod task;
 pub mod variables;
 pub mod workspace;
 

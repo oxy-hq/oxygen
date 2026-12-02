@@ -215,7 +215,7 @@ impl AutomationStepOrchestrator {
                         &outcome_tx,
                         &mut answer_rx,
                         &step_name,
-                        TaskSpec::AutomationStep {
+                        crate::task::AutomationStepTask {
                             step_config,
                             render_context: self.render_context.clone(),
                             workflow_context: self.workflow_context.clone(),
@@ -564,18 +564,19 @@ impl AutomationStepOrchestrator {
 
     // ── Delegation helpers ──────────────────────────────────────────────
 
-    /// Suspend for a single child task and wait for the answer.
+    /// Suspend for a single child task and wait for the answer. `spec` is a
+    /// stored task or a payload that stores as one (`crate::task`).
     async fn suspend_for_step(
         &self,
         outcome_tx: &mpsc::Sender<TaskOutcome>,
         answer_rx: &mut mpsc::Receiver<String>,
         step_name: &str,
-        spec: TaskSpec,
+        spec: impl Into<TaskSpec>,
     ) -> Result<Value, String> {
         let suspend_data = self.build_suspend_data(step_name);
 
         // Determine delegation target from spec.
-        let (target, request, context) = match &spec {
+        let (target, request, context) = match &Into::<TaskSpec>::into(spec) {
             TaskSpec::Agent {
                 agent_id,
                 question,
@@ -621,13 +622,13 @@ impl AutomationStepOrchestrator {
             // `AutomationStep`); the resolver rebuilds the spec from
             // `airway_spec`. Kept in sync with `spec_to_delegation_parts` on
             // the stateless-decider path.
-            TaskSpec::Airway { .. } => (
+            airway @ TaskSpec::Airway { .. } => (
                 DelegationTarget::Automation {
                     workflow_ref: "__airway__".to_string(),
                 },
                 step_name.to_string(),
                 json!({
-                    "airway_spec": serde_json::to_value(&spec).unwrap_or(Value::Null),
+                    "airway_spec": serde_json::to_value(airway).unwrap_or(Value::Null),
                 }),
             ),
             _ => {
@@ -847,7 +848,7 @@ impl AutomationStepOrchestrator {
             // Sequential: delegate one at a time.
             let mut loop_results = Vec::new();
             for target in targets {
-                let iter_spec = TaskSpec::AutomationStep {
+                let iter_spec = crate::task::AutomationStepTask {
                     step_config: target.context["step_config"].clone(),
                     render_context: target.context["render_context"].clone(),
                     workflow_context: target.context["workflow_context"].clone(),

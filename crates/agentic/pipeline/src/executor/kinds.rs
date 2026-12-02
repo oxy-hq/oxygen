@@ -171,36 +171,34 @@ fn automation(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Star
     })
 }
 
+/// A step's payload is `agentic-automation`'s (domain AC0a part 2); a stored
+/// form that does not decode fails the task with the reason.
 fn automation_step(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started> {
     Box::pin(async move {
-        let TaskSpec::AutomationStep {
-            step_config,
-            render_context,
-            workflow_context,
-        } = &a.spec
-        else {
+        if a.spec.kind() != TaskKind::AUTOMATION_STEP {
             return misrouted(TaskKind::AUTOMATION_STEP, &a);
-        };
-        e.execute_automation_step(
-            step_config.clone(),
-            render_context.clone(),
-            workflow_context.clone(),
-        )
-        .await
+        }
+        let step: agentic_automation::task::AutomationStepTask =
+            a.spec.decode().map_err(|e| e.to_string())?;
+        e.execute_automation_step(step.step_config, step.render_context, step.workflow_context)
+            .await
     })
 }
 
+/// A decision's payload is `agentic-automation`'s (domain AC0a part 2).
 fn automation_decision(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started> {
     Box::pin(async move {
-        let TaskSpec::AutomationDecision {
-            run_id,
-            pending_child_answer,
-        } = &a.spec
-        else {
+        if a.spec.kind() != TaskKind::AUTOMATION_DECISION {
             return misrouted(TaskKind::AUTOMATION_DECISION, &a);
-        };
-        e.execute_automation_decision(run_id, pending_child_answer.clone(), a.claim_epoch)
-            .await
+        }
+        let decision: agentic_automation::task::AutomationDecisionTask =
+            a.spec.decode().map_err(|e| e.to_string())?;
+        e.execute_automation_decision(
+            &decision.run_id,
+            decision.pending_child_answer,
+            a.claim_epoch,
+        )
+        .await
     })
 }
 
