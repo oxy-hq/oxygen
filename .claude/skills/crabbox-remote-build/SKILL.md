@@ -5,7 +5,7 @@ description: Use when a heavy Rust build or a full run of the Oxy app would tie 
 
 # Build and run Oxy on a Crabbox box
 
-Crabbox leases an EC2 box, rsyncs the local working tree to it, and runs commands there over SSH. The app binds 127.0.0.1 on the box and is reached only through `crabbox tunnel`. The box holds no credentials.
+Crabbox leases an EC2 box, rsyncs the local working tree to it, and runs commands there over SSH. The app listens on port 3000 on the box and is reached through `crabbox tunnel`, or, from a laptop on the company's private network, at the box's private address (see "View and verify"). The box holds no credentials.
 
 A new box restores a build cache from S3: a `target/` built from `main` and the cargo registry and git databases. Only what differs on your tree is compiled, so a fresh box reaches a running app in about 3.5 minutes instead of 15 when the cache is recent, and in 6 to 9 minutes when `main` has moved on since it was built (see "Timings").
 
@@ -115,7 +115,9 @@ These are separate from the numbers under "Timings", which come from boxes resto
 2. Open `http://127.0.0.1:3000/dev-login?as=staff` in a browser tool. The tunnel makes requests arrive from 127.0.0.1, so dev sign-in works.
 3. Check `http://127.0.0.1:3000/api/ready` returns success.
 
-`run-app.sh` leaves `OXY_DEV_LOGIN_EMAILS` unset on purpose: set-but-empty turns dev sign-in off. No LLM keys are on the box, so chat runs fail.
+Second way, without the tunnel: `run-app.sh` prints a private URL, `http://<the box's private IPv4 address>:3000/dev-login?as=staff`. It works only when the laptop has the Tailscale app joined to `https://headscale.ops.oxy.tech` and the subnet router in `oxy-playground` is running. Check before using it: `tailscale status` must list a device named `oxy-playground-router`. If the command is missing, reports that Tailscale is stopped, or does not list the router, use the tunnel, which always works. Do not join the network on the user's behalf (it needs their Google sign-in) and do not pass `--tailscale` to `crabbox`: Headscale 0.29 refuses the way Crabbox registers a box. Setup for people is in `scripts/crabbox/README.md`, "Open the app over the private network".
+
+`run-app.sh` sets `OXY_DEV_LOGIN_EMAILS` to the global admins plus the persona emails, unless the caller set it (set-but-empty is treated as unset). The server serves the list it infers from `OXY_GLOBAL_ADMINS` to loopback requests only, and the private URL's requests come from the subnet router's address, so the list has to be typed. Consequence: anyone on the private network who can reach port 3000 can sign in without a password and sees the box's demo data. No LLM keys are on the box, so chat runs fail.
 
 ## Why the scripts do what they do
 

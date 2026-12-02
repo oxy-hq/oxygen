@@ -2,7 +2,8 @@
 
 For developers. [Crabbox](https://github.com/openclaw/crabbox) leases an EC2 Linux arm64 box in the
 `oxy-playground` AWS account, copies your working tree to it, builds and runs the app there, and shows it
-on your laptop through an SSH tunnel. Your laptop stays free while cargo runs.
+on your laptop through an SSH tunnel, or at a private URL when your laptop is on the company's private
+network. Your laptop stays free while cargo runs.
 
 Agents use the same scripts through the skill in
 [`.claude/skills/crabbox-remote-build/SKILL.md`](../../.claude/skills/crabbox-remote-build/SKILL.md), which
@@ -38,6 +39,9 @@ Open <http://127.0.0.1:3000/dev-login?as=staff>. `up.sh` takes 3 to 4 minutes wh
 recent, 6 to 9 when `main` has moved on since the cache was built, and about 15 when there is no cache
 it can use.
 
+To open the app without the tunnel, see
+[Open the app over the private network](#open-the-app-over-the-private-network-no-tunnel).
+
 After each edit on the laptop:
 
 ```bash
@@ -59,6 +63,62 @@ When you are done:
 ```bash
 scripts/crabbox/down.sh <slug>
 ```
+
+## Open the app over the private network (no tunnel)
+
+The company runs a private WireGuard network with Headscale, the open-source Tailscale control server.
+A laptop on it reaches the box's private address directly, so there is no second terminal to keep open,
+and the URL also works from your phone or for a teammate.
+
+**It needs the subnet router in `oxy-playground`**, which is in the infrastructure repo
+(`oxy-playground/tailscale-subnet-router.tf`) and has to be applied by an admin. To see whether it is
+there: `tailscale status` lists a device named `oxy-playground-router`. If it does not, use the tunnel.
+The tunnel always works and needs none of this.
+
+### Join the network, once per device
+
+Install the [Tailscale app](https://tailscale.com/download), version 1.104.4 or newer, and point it at
+our server instead of Tailscale's:
+
+```bash
+tailscale login --login-server https://headscale.ops.oxy.tech                   # macOS
+tailscale up --login-server https://headscale.ops.oxy.tech --accept-routes      # Linux
+```
+
+A browser opens for Google sign-in; use your `oxy.tech` account. On Linux `--accept-routes` is required,
+or the box's address is never routed. On macOS the app accepts routes without a setting, and the same
+login server can be set from the menu bar icon (hold Option, Debug, Custom Login Server). Phones and
+Windows: `docs/private-access.md` in the infrastructure repo. The sign-in lasts 30 days.
+
+### In a session
+
+When the app has started, `up.sh` prints two ways to open it. The second is the private URL:
+
+```
+2. Private URL: http://10.20.48.213:3000/dev-login?as=staff
+```
+
+Open it. The address belongs to that one box: a new box has a new address, so take it from the output
+each time (`crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/run-app.sh` prints
+it again).
+
+`?as=` takes `staff`, `owner`, `member`, `operator` or `partner`.
+
+### What it changes, and what it does not
+
+- **Only the app's port (3000) is reachable this way.** `crabbox` itself (SSH, the sync, `crabbox run`)
+  still uses the box's public address, which admits your own address only. Do not pass `--tailscale` to
+  `crabbox` or set `CRABBOX_TAILSCALE`: its own way of joining a box is refused by our Headscale version
+  (0.29 refuses a pre-auth key together with `--advertise-tags`, which Crabbox always passes).
+- **Everyone on the private network can open your box's app and sign in to it.** A request through the
+  router does not come from the box itself, so `run-app.sh` allows dev sign-in from any address that can
+  reach port 3000. That is every signed-in `oxy.tech` person, and nobody on the internet: the box's
+  security group admits port 3000 from the router only. What they get is the seeded demo data. Do not
+  put real customer data on a box.
+- **The connection is plain HTTP.** It is encrypted between your laptop and the router (WireGuard) and
+  not between the router and the box, inside the playground network.
+- **A coding agent on your laptop** can use the private URL in its browser tool when the laptop is on
+  the network. An agent that runs in the cloud is not on the network and cannot.
 
 ## What is running, and what it costs
 
@@ -103,6 +163,7 @@ box-hours for everyone together.
 | `up.sh` prints a `NOTE` about the build cache | The cache is older than your tree, so more compiles on the box. It is slower, not wrong. `scripts/crabbox/refresh-cache.sh` rebuilds the cache from `main` (about 17 minutes; it needs a clean checkout of `origin/main` and a `cargo fetch`) |
 | `aws` or `crabbox` reports an expired token | `aws sso login --profile oxy-playground` |
 | The app does not answer on port 3000 | The tunnel is not running, or the app is down: `crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/run-app.sh` |
+| The private URL does not load | In order: Tailscale is disconnected (`tailscale status`); the list has no `oxy-playground-router` (the router is down or not applied: use the tunnel); on Linux, routes are not accepted (`tailscale set --accept-routes`); the address is from an earlier box; the app was started before this change and listens on loopback only (`run-app.sh` says so when it ends: run `stop-app.sh`, then `run-app.sh`, both through `crabbox run`) |
 
 ## The scripts
 

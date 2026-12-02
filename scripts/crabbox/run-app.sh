@@ -26,9 +26,17 @@ export OXY_APP_EMAIL_LOCAL_TEST=1
 export OXY_OLTP_PROVIDER=local
 export OXY_OLTP_ADMIN_URL=$OXY_DATABASE_URL
 export OXY_GLOBAL_ADMINS=${OXY_GLOBAL_ADMINS:-you@oxy.tech}
-# Leave OXY_DEV_LOGIN_EMAILS UNSET unless the caller set it: set-but-empty turns dev sign-in off,
-# while unset falls back to OXY_GLOBAL_ADMINS for loopback requests (.env.example, DEVELOPMENT.md).
-if [ -n "${OXY_DEV_LOGIN_EMAILS:-}" ]; then export OXY_DEV_LOGIN_EMAILS; else unset OXY_DEV_LOGIN_EMAILS; fi
+# Dev sign-in must work for requests that do not come from loopback (the private URL below). The server
+# only serves the list it infers from OXY_GLOBAL_ADMINS to loopback callers; a list typed in
+# OXY_DEV_LOGIN_EMAILS is served to any caller. So name the list here: the global admins (what
+# ?as=staff signs in as) plus the seeded personas ?as=owner, member, operator and partner sign in as.
+# Anyone who can reach port 3000 can sign in as any of these, with no password. That is people signed in
+# to the company's private network (the box's security group admits nobody else), and what they get is
+# the box's demo data. A caller-set OXY_DEV_LOGIN_EMAILS wins; set-but-empty is treated as unset.
+if [ -z "${OXY_DEV_LOGIN_EMAILS:-}" ]; then
+  OXY_DEV_LOGIN_EMAILS="$OXY_GLOBAL_ADMINS,maya.nguyen@acme.test,amara.larsson@acme.test,app-operator@oxy.local,oliver.okafor@acme.test"
+fi
+export OXY_DEV_LOGIN_EMAILS
 # Not set: LLM keys (chat runs fail without them); OXY_ENCRYPTION_KEY (generated under ~/.local/share/oxy).
 
 # --- Backend, fully detached so it survives the SSH session ---
@@ -37,7 +45,7 @@ mkdir -p .oxy-dev/logs
 if [ -f .oxy-dev/backend.pid ] && kill -0 "$(cat .oxy-dev/backend.pid)" 2>/dev/null; then
   echo "backend already running (pid $(cat .oxy-dev/backend.pid))"
 else
-  setsid nohup "$OXY" serve --enterprise --host 127.0.0.1 --port 3000 \
+  setsid nohup "$OXY" serve --enterprise --host 0.0.0.0 --port 3000 \
     --internal-host 127.0.0.1 --internal-port 3001 \
     </dev/null >.oxy-dev/logs/backend.log 2>&1 &
   echo $! > .oxy-dev/backend.pid
@@ -60,5 +68,21 @@ phase "seed"
 "$OXY" dev seed --workspace-path ./examples
 echo "seed done after ${SECONDS}s"
 
-echo "On the laptop run: crabbox tunnel --id <slug> --local-port 3000 3000"
-echo "then open: http://127.0.0.1:3000/dev-login?as=staff"
+# The box's private IPv4 address, from the instance metadata service (IMDSv2, no credentials); it names
+# the primary network interface, unlike `hostname -I`, which also lists the Docker bridge addresses.
+token=$(curl -sf --max-time 2 -X PUT http://169.254.169.254/latest/api/token \
+  -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' || true)
+private_ip=$(curl -sf --max-time 2 -H "X-aws-ec2-metadata-token: $token" \
+  http://169.254.169.254/latest/meta-data/local-ipv4 || true)
+[ -n "$private_ip" ] || private_ip=$(hostname -I | awk '{print $1}')
+
+echo
+echo "Two ways to open the app:"
+echo "1. Tunnel (always works). On the laptop run: crabbox tunnel --id <slug> --local-port 3000 3000"
+echo "   then open: http://127.0.0.1:3000/dev-login?as=staff"
+echo "2. Private URL: http://$private_ip:3000/dev-login?as=staff"
+echo "   Needs the laptop to be on the company's private network (Tailscale joined to headscale.ops.oxy.tech)."
+if ! curl -sf --max-time 3 "http://$private_ip:3000/api/ready" >/dev/null; then
+  echo "   (the app does not answer on $private_ip:3000: if it was started by an older run-app.sh it listens" >&2
+  echo "   on loopback only; run stop-app.sh, then run-app.sh again)" >&2
+fi
