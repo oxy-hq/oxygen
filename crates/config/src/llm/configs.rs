@@ -10,7 +10,6 @@
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_with::skip_serializing_none;
 use std::collections::HashMap;
 
 /// Header value that can be either a direct string or an environment variable reference.
@@ -53,6 +52,12 @@ pub struct AzureModel {
     pub azure_api_version: String,
 }
 
+// Every `Option` field of `OpenAIModelConfig` and `AnthropicModelConfig`
+// carries `skip_serializing_if = "Option::is_none"`: an unset field is left
+// out of the serialized form rather than written as `null`. This was
+// `serde_with::skip_serializing_none`, spelled out per field so oxy-config
+// can sit in the kernel; `configs_tests.rs` pins the serialized bytes.
+
 /// Default OpenAI API URL.
 pub const OPENAI_API_URL: &str = "https://api.openai.com/v1";
 
@@ -69,17 +74,19 @@ pub fn default_anthropic_api_url() -> Option<String> {
     Some(ANTHROPIC_API_URL.to_string())
 }
 
-#[skip_serializing_none]
 #[derive(Deserialize, Debug, Clone, Serialize, JsonSchema)]
 pub struct OpenAIModelConfig {
     pub name: String,
     pub model_ref: String,
     pub key_var: String,
-    #[serde(default = "default_openai_api_url")]
+    #[serde(
+        default = "default_openai_api_url",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub api_url: Option<String>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub azure: Option<AzureModel>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headers: Option<HashMap<String, HeaderValue>>,
 }
 
@@ -105,15 +112,17 @@ impl OpenAIModelConfig {
     }
 }
 
-#[skip_serializing_none]
 #[derive(Deserialize, Debug, Clone, Serialize, JsonSchema)]
 pub struct AnthropicModelConfig {
     pub name: String,
     pub model_ref: String,
     pub key_var: String,
-    #[serde(default = "default_anthropic_api_url")]
+    #[serde(
+        default = "default_anthropic_api_url",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub api_url: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headers: Option<HashMap<String, HeaderValue>>,
 }
 
@@ -187,3 +196,7 @@ impl OllamaModelConfig {
         None
     }
 }
+
+#[cfg(test)]
+#[path = "configs_tests.rs"]
+mod tests;

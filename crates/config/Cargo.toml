@@ -29,7 +29,6 @@ schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-serde_with = { workspace = true }
 serde_yaml = { workspace = true }
 # The materialised contexts' tempdirs (`scan_dir`, depth G4a).
 tempfile = { workspace = true }
