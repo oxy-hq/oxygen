@@ -10,7 +10,7 @@ edition.workspace = true
 # Infrastructure (T1, scripts/ci/crate-layers.toml): the driving adapter's
 # shared request vocabulary, so a surface takes these extractors without naming
 # the workspace runtime (domain S3, user decision B, 2026-12-02). It names the
-# kernel only. The middleware that writes the facts (`oxy-workspace-runtime`)
+# kernel only; since S3-1 it also holds the workspace SQL port (`workspace_sql`). The middleware that writes the facts (`oxy-workspace-runtime`)
 # does not name this crate: it writes kernel values (entity rows,
 # `oxy_shared::workspace_request_facts`), which the extractors here read.
 [dependencies]
@@ -28,6 +28,11 @@ oxy-shared = { workspace = true }
 # (`oxy_airlayer_compat::request_caches`), and the scan a layer loads from.
 oxy-airlayer-compat = { workspace = true }
 oxy-config = { workspace = true }
+# `workspace_sql`: the connector the workspace SQL port returns
+# (`agentic_core::connector::DatabaseConnector`, kernel) and the trait's
+# `#[async_trait]` (domain S3-1).
+agentic-core = { workspace = true }
+async-trait = { workspace = true }
 
 axum = { workspace = true }
 # `semantic_caches`: the layer load and the engine build run on the blocking pool.

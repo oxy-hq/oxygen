@@ -1,7 +1,7 @@
 use axum::extract::{self, Path};
 use axum::http::StatusCode;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
-use oxy_workspace_runtime::runtime_artifact;
+use oxy_compile::runtime_artifact;
 use uuid::Uuid;
 
 /// Serve a legacy visualize-task chart file (the `:chart{chart_src=NAME}`

@@ -13,6 +13,9 @@ edition.workspace = true
 [dependencies]
 # The shared request extractors (domain S3, decision B).
 oxy-workspace-request = { workspace = true }
+# The runtime-artifact mirror (`oxy_compile::runtime_artifact`), named
+# directly rather than through the workspace runtime's re-export (domain S3-1).
+oxy-compile = { workspace = true }
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server mounts this crate.
 # The workspace-context extractors and the runtime artifact mirror the chart and

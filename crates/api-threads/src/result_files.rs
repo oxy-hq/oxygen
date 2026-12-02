@@ -55,18 +55,11 @@ pub async fn store_result_file(
 
     // Mirror to S3 so a serve replica OTHER than this one can still serve the
     // file via GET /{ws}/results/files/{id} (round-robin fleet). Best-effort;
-    // no-op when no bucket (dev/single-node). See oxy_workspace_runtime::runtime_artifact.
+    // no-op when no bucket (dev/single-node). See oxy_compile::runtime_artifact.
     if let Ok(bytes) = tokio::fs::read(&dest_path).await {
-        let key = oxy_workspace_runtime::runtime_artifact::result_key(
-            workspace_manager.workspace_id,
-            &file_name,
-        );
-        oxy_workspace_runtime::runtime_artifact::mirror(
-            &key,
-            bytes,
-            "application/vnd.apache.parquet",
-        )
-        .await;
+        let key =
+            oxy_compile::runtime_artifact::result_key(workspace_manager.workspace_id, &file_name);
+        oxy_compile::runtime_artifact::mirror(&key, bytes, "application/vnd.apache.parquet").await;
     }
 
     let _ = tokio::fs::remove_file(temp_file_path).await;
@@ -139,11 +132,9 @@ pub async fn get_result_file(
     // back to the S3 mirror before 404ing. No-op store + always-miss fetch in
     // dev (no bucket) means this collapses to the old "404 on local miss".
     if !file_path.exists() {
-        let key = oxy_workspace_runtime::runtime_artifact::result_key(
-            workspace_manager.workspace_id,
-            &file_name,
-        );
-        if let Some(bytes) = oxy_workspace_runtime::runtime_artifact::fetch(&key).await {
+        let key =
+            oxy_compile::runtime_artifact::result_key(workspace_manager.workspace_id, &file_name);
+        if let Some(bytes) = oxy_compile::runtime_artifact::fetch(&key).await {
             let len = bytes.len() as u64;
             return Response::builder()
                 .status(StatusCode::OK)
@@ -228,8 +219,8 @@ pub async fn delete_result_file(
     // Removal comes first and is unconditional, because the node handling the
     // DELETE is often not the node holding the local copy. Gating it behind the
     // local unlink would leave the durable copy undeletable from anywhere else.
-    let mirror_removed = oxy_workspace_runtime::runtime_artifact::remove(
-        &oxy_workspace_runtime::runtime_artifact::result_key(_workspace_id, &file_id),
+    let mirror_removed = oxy_compile::runtime_artifact::remove(
+        &oxy_compile::runtime_artifact::result_key(_workspace_id, &file_id),
     )
     .await;
 

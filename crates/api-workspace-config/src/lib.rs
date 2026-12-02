@@ -57,7 +57,8 @@ use axum::Router;
 use axum::extract::FromRef;
 use axum::routing::{get, post};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
-use oxy_workspace_runtime::runtime_host::LocalDuckDb;
+use oxy_workspace_request::WorkspaceSql;
+use std::sync::Arc;
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`. The two
 /// nests are as `oxy-app` nested them, so each prefix answers exactly what it
@@ -77,12 +78,12 @@ pub fn workspace_routes(state: WorkspaceConfigState) -> Router {
 }
 
 /// The router state of [`workspace_routes`]: the platform database the
-/// `WorkspaceAdmin` guards read their facts through, and the local DuckDB pool
-/// the database inspection reads through (`WithLocalDuckDb`).
+/// `WorkspaceAdmin` guards read their facts through, and the workspace SQL
+/// port the database schema route connects through (domain S3-1).
 #[derive(Clone)]
 pub struct WorkspaceConfigState {
     pub platform: oxy_server_authz::PlatformDatabase,
-    pub local_duckdb: &'static dyn LocalDuckDb,
+    pub sql: Arc<dyn WorkspaceSql>,
 }
 
 impl FromRef<WorkspaceConfigState> for oxy_server_authz::PlatformDatabase {
@@ -91,9 +92,9 @@ impl FromRef<WorkspaceConfigState> for oxy_server_authz::PlatformDatabase {
     }
 }
 
-impl FromRef<WorkspaceConfigState> for &'static dyn LocalDuckDb {
+impl FromRef<WorkspaceConfigState> for Arc<dyn WorkspaceSql> {
     fn from_ref(state: &WorkspaceConfigState) -> Self {
-        state.local_duckdb
+        state.sql.clone()
     }
 }
 
@@ -365,11 +366,13 @@ mod tests {
     }
 
     /// The workspace routes' state, as `oxy-server` builds it: the platform
-    /// database port and the local DuckDB pool.
+    /// database port and the workspace SQL port over the local DuckDB pool.
     fn test_state() -> WorkspaceConfigState {
         WorkspaceConfigState {
             platform: crate::workspace_ports::platform_db(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
+            sql: crate::workspace_sql::WorkspaceSqlAdapter::port(
+                crate::workspace_ports::local_duckdb(),
+            ),
         }
     }
 
@@ -501,3 +504,8 @@ mod tests {
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;
+
+#[cfg(test)]
+#[path = "../../server/src/workspace_sql.rs"]
+// The real workspace SQL port (domain S3-1), as `oxy-server` wires it.
+mod workspace_sql;

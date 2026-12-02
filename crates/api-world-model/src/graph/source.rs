@@ -52,7 +52,7 @@ impl ModelSource {
     /// empty model, which would read as "this workspace models nothing".
     pub(super) async fn resolve<S: DiskSlot>(
         workspace_manager: &WorkspaceManager<S>,
-        compile: &oxy_workspace_runtime::runtime_host::CompileHost,
+        compile: &oxy_compile::CompileHost,
     ) -> Result<Self, WmError> {
         let scan = resolve_query_scan_source(workspace_manager, compile)
             .await
@@ -97,7 +97,7 @@ fn internal(e: impl std::fmt::Display) -> WmError {
 pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
-    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
+    compile: &oxy_compile::CompileHost,
 ) -> Result<LoadedModel, WmError> {
     let source = ModelSource::resolve(workspace_manager, compile).await?;
     let layer = source.layer(layer_cache).await.map_err(internal)?;
@@ -118,7 +118,7 @@ pub(super) async fn load_layer_and_promotions<S: DiskSlot>(
 pub(super) async fn walkable<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
-    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
+    compile: &oxy_compile::CompileHost,
 ) -> Result<LoadedModel, WmError> {
     let loaded = load_layer_and_promotions(workspace_manager, layer_cache, compile).await?;
     let every_view = loaded.0.views.iter().map(|v| v.datasource.as_deref());
@@ -187,7 +187,7 @@ pub(super) async fn load_entity_model<S: DiskSlot>(
     workspace_manager: &WorkspaceManager<S>,
     layer_cache: &SemanticLayerCacheCtx,
     entity: &str,
-    compile: &oxy_workspace_runtime::runtime_host::CompileHost,
+    compile: &oxy_compile::CompileHost,
 ) -> Result<LoadedModel, WmError> {
     let loaded = load_layer_and_promotions(workspace_manager, layer_cache, compile).await?;
     refuse_entity_database(workspace_manager, &loaded.0, entity)?;

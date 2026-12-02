@@ -4,9 +4,10 @@
 
 use std::sync::Arc;
 
+use agentic_connector::LocalDuckDb;
 use axum::extract::FromRef;
+use oxy_compile::CompileHost;
 use oxy_metric_monitoring::notify::DeliveryQueue;
-use oxy_workspace_runtime::runtime_host::{CompileHost, LocalDuckDb};
 
 /// What the metric tree and the anomaly inbox take from router state.
 #[derive(Clone)]

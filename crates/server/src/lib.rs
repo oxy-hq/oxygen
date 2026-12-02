@@ -84,6 +84,7 @@ mod worker_runtime;
 pub mod workspace_ports;
 /// The workspace runtime's request state, built from `AppState` (depth E11).
 pub mod workspace_request_state;
+pub mod workspace_sql;
 
 use router::{SurfaceSeam, SurfaceSeams};
 

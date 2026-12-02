@@ -332,11 +332,11 @@ fn identity_public_routes(state: &AppState) -> axum::Router<AppState> {
 }
 
 /// `oxy-api-workspace-config`'s state: the platform database port its
-/// `WorkspaceAdmin` guards read through and the local DuckDB pool.
+/// `WorkspaceAdmin` guards read through and the workspace SQL port.
 fn workspace_config_workspace_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_workspace_config::workspace_routes(oxy_api_workspace_config::WorkspaceConfigState {
         platform: PlatformDatabase::from_ref(state),
-        local_duckdb: state.local_duckdb,
+        sql: crate::workspace_sql::WorkspaceSqlAdapter::port(state.local_duckdb),
     })
     .with_state(())
 }

@@ -4,7 +4,8 @@
 //!
 //! The semantic layer and engine caches the middleware leaves are
 //! [`semantic_caches`]; [`WithState`] pairs any extractor with a value from
-//! router state.
+//! router state. [`workspace_sql`] is the port a surface connects to a
+//! configured database through (domain S3-1).
 //!
 //! The one T1 home for the shared request extractors (domain S3, user decision
 //! B, 2026-12-02), so a surface reads them without naming
@@ -17,8 +18,10 @@
 //! readers cannot disagree on a key.
 
 pub mod semantic_caches;
+pub mod workspace_sql;
 
 pub use semantic_caches::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
+pub use workspace_sql::{SqlCaller, WorkspaceSql};
 
 use std::convert::Infallible;
 use std::future::Future;

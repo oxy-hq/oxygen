@@ -10200,6 +10200,7 @@ dependencies = [
  "oxy-app-core",
  "oxy-auth",
  "oxy-cameras",
+ "oxy-compile",
  "oxy-compile-runtime",
  "oxy-config",
  "oxy-feature-flags",
@@ -11995,6 +11996,8 @@ dependencies = [
 name = "oxy-workspace-request"
 version = "0.5.162"
 dependencies = [
+ "agentic-core",
+ "async-trait",
  "axum",
  "contracts-authz",
  "entity",

@@ -7,13 +7,13 @@
 //! router state: each handler takes it through `WithLocalDuckDb` and hands it
 //! here.
 
+use agentic_connector::LocalDuckDb;
 use entity::workspace_members::WorkspaceRole;
 use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::ReadOnly;
 use oxy_workspace_runtime::airhouse_pool::ceiling::PoolCeiling;
 use oxy_workspace_runtime::connector::{ConnectPolicy, ConnectPorts};
 use oxy_workspace_runtime::metric_tree_runner::OxyMetricTreeRunner;
-use oxy_workspace_runtime::runtime_host::LocalDuckDb;
 use uuid::Uuid;
 
 /// The process's Airhouse connection ceiling.

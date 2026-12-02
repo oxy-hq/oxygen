@@ -16,6 +16,9 @@ edition.workspace = true
 agentic-connector = { workspace = true }
 # The shared request extractors (domain S3, decision B).
 oxy-workspace-request = { workspace = true }
+# `CompileHost`, named directly rather than through the workspace
+# runtime's re-export (domain S3-1).
+oxy-compile = { workspace = true }
 # No oxy-app dependency (decompose R1, 2026-11-23): the platform runtime comes
 # from the crates that hold it, and oxy-app never depends on this crate.
 oxy-app-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam

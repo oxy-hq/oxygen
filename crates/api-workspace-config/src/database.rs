@@ -61,10 +61,10 @@ pub struct DatabaseSchemaPath {
 }
 
 pub async fn get_database_schema(
-    oxy_workspace_request::WithState(
-        WorkspaceManagerReadOnly(workspace_manager),
-        local_duckdb,
-    ): oxy_workspace_request::WithState<WorkspaceManagerReadOnly, &'static dyn agentic_connector::LocalDuckDb>,
+    oxy_workspace_request::WithState(WorkspaceManagerReadOnly(workspace_manager), sql): oxy_workspace_request::WithState<
+        WorkspaceManagerReadOnly,
+        std::sync::Arc<dyn oxy_workspace_request::WorkspaceSql>,
+    >,
     Path(DatabaseSchemaPath {
         workspace_id: _,
         database_name,
@@ -72,37 +72,27 @@ pub async fn get_database_schema(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
 ) -> Result<Json<DatabaseSchemaResponse>, StatusCode> {
-    // `build_connector_for_db` dispatches both the config + `agentic-connector`
-    // path AND the host-built path (where airhouse lives), so this handler
-    // works uniformly for every database type. Resolution / build failures
-    // surface a 500 with the actual error logged — no more 422 swallowing.
-    //
-    // The free function rather than `OxyProjectContext::build_connector_for`:
-    // the context is pinned to `<WorkingCopy>` and genericizing it would touch 26
-    // construction sites, while this handler needs no disk. A database that
-    // does — a local DuckDB file, a BigQuery key — still says so, through
-    // `try_resolve_file`.
-    let connector = oxy_workspace_runtime::connector::build_connector_for_db(
-        &workspace_manager,
-        &database_name,
-        Some(user.id),
-        Some(role),
-        oxy_workspace_runtime::connector::ConnectPorts {
-            ceiling: oxy_app_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-            local_duckdb,
-        },
-    )
-    .await
-    .map_err(|e| {
-        tracing::error!(
-            "Failed to build connector for schema introspection of {}: {}",
-            database_name,
-            e
-        );
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    // The workspace SQL port (domain S3-1) connects every database type:
+    // the config + `agentic-connector` path AND the host-built path (where
+    // Airhouse lives), with the preview write hold applied. Resolution / build
+    // failures surface a 500 with the actual error logged — no more 422
+    // swallowing. This handler needs no disk; a database that does — a local
+    // DuckDB file, a BigQuery key — still says so, through `try_resolve_file`.
+    let connector = sql
+        .connect(
+            &workspace_manager,
+            &database_name,
+            oxy_workspace_request::SqlCaller::user(user.id, role),
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!(
+                "Failed to build connector for schema introspection of {}: {}",
+                database_name,
+                e
+            );
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
     // Warehouse connectors read their schema here, not when built, and
     // answer the synchronous introspect_schema() call below from that read.

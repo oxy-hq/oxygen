@@ -48,6 +48,11 @@ dev-tools = [
 [dependencies]
 # The shared request extractors (domain S3, decision B).
 oxy-workspace-request = { workspace = true }
+# `workspace_sql`: the workspace source the SQL port's adapter connects from
+# (domain S3-1). The `#[path]`-included api-custom-apps fixture
+# (`custom_app_procedure_run_fixture.rs`) also names
+# `oxy_config::workspace_origin::OnMissing`.
+oxy-config = { workspace = true }
 # `runtime_host::run_queue`: the kernel `RunQueue` port the one adapter is built behind (domain R2).
 agentic-core = { workspace = true }
 # (`oxy-app`, the library this binary drove, was deleted in decompose DEL,
@@ -245,9 +250,6 @@ oxy-authz = { workspace = true }
 # `token_auth` and `operating_graph_surfaces` name the port crate's
 # `EffectiveWorkspaceRole` and `Caller` at their owner.
 contracts-authz = { workspace = true }
-# The `#[path]`-included api-custom-apps fixture (`custom_app_procedure_run_fixture.rs`)
-# names `oxy_config::workspace_origin::OnMissing`.
-oxy-config = { workspace = true }
 # (`migration` and `serde_yaml`, the harness's migrators and the drivers'
 # monitor-config parse, are normal dependencies since decompose CLI.)
 jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }

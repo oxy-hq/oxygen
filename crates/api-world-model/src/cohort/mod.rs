@@ -75,7 +75,7 @@ use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
 use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
 use oxy_workspace_runtime::preagg_context::RollupFreshness;
 type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
-use oxy_workspace_runtime::runtime_host::CompileHost;
+use oxy_compile::CompileHost;
 use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 
 /// `POST /api/{workspace_id}/semantic/cohort` — peer-cohort comparison for the
@@ -126,7 +126,7 @@ struct Caller {
     role: WorkspaceRole,
     preagg: RunnerPreagg,
     /// The local DuckDB pool its connects draw on (depth G5b).
-    local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
+    local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
 }
 
 /// Load the layer, resolve the cohort, install its guard measure and build the

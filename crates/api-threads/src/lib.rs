@@ -11,7 +11,7 @@
 //! - [`artifacts`], [`chart`], [`result_files`]: what a run left behind for
 //!   the conversation to render — an artifact row, a legacy chart file and a
 //!   result parquet file. The two files are written to one pod's disk and
-//!   mirrored to S3, so any replica reads them (`oxy_workspace_runtime::runtime_artifact`).
+//!   mirrored to S3, so any replica reads them (`oxy_compile::runtime_artifact`).
 //!
 //! [`workspace_routes`] rides the workspace seam, merged INSIDE the
 //! `/api/{workspace_id}` nest, so it inherits the session auth stack, the
