@@ -25,6 +25,90 @@ running_boxes() {
     --query 'Reservations[].Instances[].[Tags[?Key==`slug`]|[0].Value,InstanceType,LaunchTime]' --output text
 }
 
+# slug_has_box <slug> < running_boxes output: whether a box carries exactly this slug. Exactly, because
+# Crabbox gives a second box for a taken slug a suffixed one (luong-oltp-ui-6c5b next to luong-oltp-ui).
+slug_has_box() { awk -v slug="$1" '$1 == slug { found = 1 } END { exit !found }'; }
+
+# The boxes join the company's private network (Headscale) and are reached there, not at their public
+# address (.crabbox.yaml, `tailscale:`). Crabbox's SSH rule in the shared security group follows the
+# address of whichever laptop leased last, so a box reached at its public address is cut off when someone
+# on another address leases one (2026-12-02: four swaps in 70 minutes, across two people).
+CRABBOX_CONTROL_URL=${CRABBOX_CONTROL_URL:-https://headscale.ops.oxy.tech}
+CRABBOX_TAILNET_DOMAIN=tailnet.oxy.tech
+# The pre-auth key a box joins with, made by hand in Headscale and kept in SSM, as the dev and prod subnet
+# routers' keys are (infrastructure repo, docs/crabbox.md): tag:crabbox, reusable, ephemeral, 90 days.
+# Crabbox puts it in the box's user data, where any code on the box can read it. Accepted (2026-12-02): a
+# device that joins with it gets only tag:crabbox, which the policy lets open no connection, and which
+# members reach on 22, 2222 and 3000 only. Rotate it if a box may have run something hostile.
+CRABBOX_TAILNET_KEY_PARAM=/oxy-playground/tailscale/crabbox-authkey
+
+# Exit unless this laptop is signed in to the company's private network: every command after the lease
+# reaches the box there.
+require_private_network() {
+  local dns
+  if ! command -v tailscale >/dev/null 2>&1; then
+    echo "The tailscale command is not installed. This laptop must be on the company's private network: see" >&2
+    echo "scripts/crabbox/README.md, \"Set up once\"." >&2
+    exit 1
+  fi
+  dns=$(tailscale status --json 2>/dev/null | python3 -c '
+import json, sys
+try:
+    s = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+if s.get("BackendState") == "Running":
+    print((s.get("Self") or {}).get("DNSName", ""))') || true
+  case "$dns" in
+    *."$CRABBOX_TAILNET_DOMAIN".) ;;
+    *)
+      echo "This laptop is not on the company's private network (tailscale status: ${dns:-not running})." >&2
+      echo "Join it once: tailscale login --login-server $CRABBOX_CONTROL_URL (scripts/crabbox/README.md, \"Set up once\")." >&2
+      exit 1
+      ;;
+  esac
+}
+
+# Print the pre-auth key a new box joins with. Read with the laptop's own SSO session; never printed by up.sh.
+crabbox_tailnet_key() {
+  aws ssm get-parameter --region "$CRABBOX_REGION" --name "$CRABBOX_TAILNET_KEY_PARAM" --with-decryption \
+    --query Parameter.Value --output text
+}
+
+# Where a new box may launch, in order, like CI's arm64 fleet (infrastructure repo,
+# terraform-runs-on/runs-on.tf): Graviton5 only, the types with local NVMe (the build directory needs it)
+# and enough memory (c9gd's 16 GiB is too little, as CI found), across every public subnet of the
+# playground VPC. m9gd first (32 GiB, cheaper), r9gd after (64 GiB). On 2026-12-02 us-west-2a once had no
+# m9gd capacity while us-west-2b had it at once.
+CRABBOX_SERVER_TYPES=${CRABBOX_SERVER_TYPES:-m9gd.2xlarge r9gd.2xlarge}
+CRABBOX_SUBNETS=${CRABBOX_SUBNETS:-subnet-0cfb1e8258278b5ab subnet-06ed29145e0c91791 subnet-0ebeb41b0dea0d395} # us-west-2a, 2b, 2c
+
+# lease_box <slug>: crabbox warmup, trying each type in each subnet until one launches. Only a capacity
+# answer (the errors Crabbox itself treats as retryable for capacity) moves on; any other failure stops.
+lease_box() {
+  local slug=$1 type subnet out rc
+  out=$(mktemp "${TMPDIR:-/tmp}/crabbox-warmup.XXXXXX")
+  for type in $CRABBOX_SERVER_TYPES; do
+    for subnet in $CRABBOX_SUBNETS; do
+      echo "leasing $type in $subnet"
+      rc=0
+      CRABBOX_AWS_SUBNET_ID=$subnet crabbox warmup --provider aws --slug "$slug" --type "$type" 2>&1 | tee "$out" || rc=$?
+      if [ "$rc" = 0 ]; then
+        rm -f "$out"
+        return 0
+      fi
+      if ! grep -q -E 'InsufficientInstanceCapacity|UnfulfillableCapacity|Unsupported' "$out"; then
+        rm -f "$out"
+        return "$rc"
+      fi
+      echo "no $type capacity there; trying the next place"
+    done
+  done
+  rm -f "$out"
+  echo "no capacity for $CRABBOX_SERVER_TYPES in any of $CRABBOX_SUBNETS" >&2
+  return 1
+}
+
 sha256_stdin() { shasum -a 256 | cut -d' ' -f1; }
 
 # On macOS, hold the laptop awake until the calling script exits. A laptop that sleeps drops the SSH

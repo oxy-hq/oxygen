@@ -20,6 +20,7 @@ cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/crabbox/lib.sh
 . scripts/crabbox/lib.sh
 keep_laptop_awake
+require_private_network
 
 stop_cmd="AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh $slug"
 log=$(mktemp "${TMPDIR:-/tmp}/crabbox-up.XXXXXX")
@@ -61,12 +62,23 @@ else
   fi
 fi
 
-if crabbox run --id "$slug" --no-hydrate --no-sync --shell true >/dev/null 2>&1; then
+# Whether this slug already has a box is read from AWS, never from whether SSH answers. A box that does
+# not answer is still there: on 2026-12-02 an SSH probe failed during a lockout, and up.sh leased a second
+# box, which Crabbox named luong-oltp-ui-6c5b and nothing used for an hour.
+boxes=$(running_boxes)
+if slug_has_box "$slug" <<<"$boxes"; then
+  if ! crabbox run --id "$slug" --no-hydrate --no-sync --shell true >/dev/null 2>&1; then
+    {
+      echo "The box for $slug is running but does not answer on the private network. Not leasing another one."
+      echo "A box leased before the boxes joined the private network (2026-12-02) is reached only at its public"
+      echo "address: run up.sh again with CRABBOX_NETWORK=public, or stop it and start over: $stop_cmd"
+    } >&2
+    exit 1
+  fi
   leased=1
   echo "lease $slug already exists, skipping warmup"
 else
   # A new box: refuse when the account already runs CRABBOX_MAX_BOXES of them (lib.sh).
-  boxes=$(running_boxes)
   count=$(printf '%s' "$boxes" | grep -c . || true)
   if [ "$count" -ge "$CRABBOX_MAX_BOXES" ]; then
     {
@@ -79,7 +91,11 @@ else
     exit 1
   fi
   leased=1
-  step warmup crabbox warmup --provider aws --slug "$slug"
+  # The key and the control server go to this one command only. Crabbox puts the key in the box's user data,
+  # and the box joins as crabbox-<slug> with tag:crabbox.
+  ts_key=$(crabbox_tailnet_key) || { echo "could not read the private-network key $CRABBOX_TAILNET_KEY_PARAM from SSM" >&2; exit 1; }
+  CRABBOX_TAILSCALE_AUTH_KEY=$ts_key TS_CONTROL_URL=$CRABBOX_CONTROL_URL step warmup lease_box "$slug"
+  unset ts_key
 fi
 
 # Before the first sync: pin the build path, start the restore and start the toolchain install, so that
@@ -132,6 +148,6 @@ fi
 echo "Total ${SECONDS}s."
 echo "View it:  crabbox tunnel --id $slug --local-port 3000 3000"
 echo "          then open http://127.0.0.1:3000/dev-login?as=staff"
-echo "          or, on the company's private network, the private URL printed above (no tunnel)"
+echo "          or the private URL printed above, http://crabbox-$slug.$CRABBOX_TAILNET_DOMAIN:3000 (no tunnel)"
 echo "After an edit: crabbox run --id $slug --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'"
 echo "Stop it:  $stop_cmd"

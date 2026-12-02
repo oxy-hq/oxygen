@@ -9,7 +9,7 @@
 #    /work/oxygen-internal and the lease directory becomes a symlink to it. Cargo and rustc resolve the
 #    working directory with getcwd(), which returns the fixed path; Crabbox keeps syncing to the lease
 #    path and writes through the symlink.
-# 2. Puts that path on the instance's local NVMe disk when it has one (m8gd in .crabbox.yaml). The root
+# 2. Puts that path on the instance's local NVMe disk when it has one (m9gd in .crabbox.yaml). The root
 #    volume is gp3 at 125 MB/s, and restoring 16 GB onto it takes over two minutes. The disk is mounted
 #    at /work, not at the build path, so that directories beside the build path (rjust's worktree
 #    directories, /work/wt) share its filesystem and can be hardlink-seeded from it. The build path,

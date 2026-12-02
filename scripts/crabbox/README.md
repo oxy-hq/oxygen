@@ -24,6 +24,17 @@ aws sso login --profile oxy-playground
 You need a profile named `oxy-playground` (account 618867225814) in `~/.aws/config`. Every SSO user is an
 administrator in that account, so there is no access to ask for.
 
+Your laptop must also be on the company's private network, because every box joins it and is reached
+there, not at its public address. Install the [Tailscale app](https://tailscale.com/download), version
+1.104.4 or newer, and sign in with your `oxy.tech` Google account:
+
+```bash
+tailscale login --login-server https://headscale.ops.oxy.tech                   # macOS
+tailscale up --login-server https://headscale.ops.oxy.tech                      # Linux
+```
+
+`up.sh` checks this first and says so if the laptop is not on it.
+
 ## A session
 
 Pick a slug that is yours alone, for example `<your-name>-<branch>`. One slug is one box.
@@ -63,26 +74,11 @@ scripts/crabbox/down.sh <slug>
 
 ## Open the app over the private network (no tunnel)
 
-If your laptop is on the company's private network (Headscale), you can skip the tunnel and open the
-"Private URL" that `up.sh` prints, for example `http://10.20.48.213:3000/dev-login?as=staff`. Each box has
-its own address, so take it from the output each time.
+Every box is on the company's private network as `crabbox-<slug>`, so you can skip the tunnel and open
+`http://crabbox-<slug>.tailnet.oxy.tech:3000/dev-login?as=staff`, the "Private URL" `up.sh` prints.
 
-To join the network, once per device: install the [Tailscale app](https://tailscale.com/download), version
-1.104.4 or newer, and sign in with your `oxy.tech` Google account.
-
-```bash
-tailscale login --login-server https://headscale.ops.oxy.tech                   # macOS
-tailscale up --login-server https://headscale.ops.oxy.tech --accept-routes      # Linux
-```
-
-The private URL works only while `tailscale status` lists a device named `oxy-playground-router`. If it
-does not, use the tunnel, which always works.
-
-Two things to know:
-
-- Everyone at the company who is on the private network can open that URL and sign in to your box. A box
-  holds seeded demo data only. Keep it that way: no real customer data on a box.
-- Do not pass `--tailscale` to `crabbox`. Our Headscale refuses the way Crabbox joins a box to a network.
+Everyone at the company who is on the private network can open that URL and sign in to your box. A box
+holds seeded demo data only. Keep it that way: no real customer data on a box.
 
 ## One box for all your worktrees (`rjust`)
 
@@ -105,7 +101,7 @@ do yet: "One box for all your worktrees" in the skill.
 
 ## Limits and cost
 
-A box costs about $0.48 an hour. At most 4 run in the account at once; `up.sh` refuses a fifth, and
+A box costs about $0.52 an hour. At most 4 run in the account at once; `up.sh` refuses a fifth, and
 `crabbox list --provider aws` shows whose they are. A box nobody uses removes itself after one to two
 hours, and every box after 4 hours. Still run `down.sh`, so that the place is free for someone else.
 
@@ -121,10 +117,14 @@ hours, and every box after 4 hours. Still run `down.sh`, so that the place is fr
 | What you see | What to do |
 | ---- | ---- |
 | `Crabbox boxes running in this account: 4. The limit is 4.` | The list under it shows the slugs. Stop yours, or ask the owner of an old one |
+| `no m9gd.2xlarge capacity there; trying the next place` | Nothing to do: AWS had no free box of that type in that zone, and `up.sh` tries the other zones, then `r9gd.2xlarge` |
+| `no capacity for m9gd.2xlarge r9gd.2xlarge in any of ...` | Every zone was full for both types. Try again in a few minutes |
 | AWS refuses the launch for a vCPU limit | Seven boxes already run. Stop one |
 | `Network is unreachable` in the middle of a command | The laptop slept. Run `down.sh <slug>` and start again |
 | `waiting for reusable workspace owner`, for about 3 minutes | An earlier `crabbox` command against this box was killed. Wait; never run two commands against one box at once |
 | `up.sh` prints a `NOTE` about the build cache | The cache is older than your tree: slower, not wrong. `scripts/crabbox/refresh-cache.sh` rebuilds it from `main` (about 17 minutes; it needs a clean checkout of `origin/main`) |
 | `aws` or `crabbox` reports an expired token | `aws sso login --profile oxy-playground` |
 | The app does not answer on port 3000 | The tunnel is not running, or the app is down: `crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/run-app.sh` |
-| The private URL does not load | Tailscale is disconnected, `tailscale status` lists no `oxy-playground-router`, routes are not accepted on Linux (`tailscale set --accept-routes`), or the address is from an earlier box. Use the tunnel meanwhile |
+| `This laptop is not on the company's private network` | Join it once (*Set up once*), or reconnect the Tailscale app, then run `up.sh` again |
+| `The box for <slug> is running but does not answer on the private network` | `up.sh` found your box in AWS and will not lease a second one. Check `tailscale status` on the laptop. A box leased before 2026-12-02 is not on the network: `CRABBOX_NETWORK=public` for it, or `down.sh <slug>` and start over |
+| The private URL does not load | Tailscale is disconnected on the laptop (`tailscale status`), or the box is from before 2026-12-02 and has none. Use the tunnel meanwhile |

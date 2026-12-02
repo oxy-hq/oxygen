@@ -5,7 +5,7 @@ description: Use when a heavy Rust build or a full run of the Oxy app would tie 
 
 # Build and run Oxy on a Crabbox box
 
-Crabbox leases an EC2 box, rsyncs the local working tree to it, and runs commands there over SSH. The app listens on port 3000 on the box and is reached through `crabbox tunnel`, or, from a laptop on the company's private network, at the box's private address (see "View and verify"). The box holds no credentials.
+Crabbox leases an EC2 box, joins it to the company's private network (Headscale) as `crabbox-<slug>`, rsyncs the local working tree to it, and runs commands there over SSH on the private network. The app listens on port 3000 on the box and is reached through `crabbox tunnel`, or at `http://crabbox-<slug>.tailnet.oxy.tech:3000` (see "View and verify"). The box holds one credential: the Headscale pre-auth key it joined with (`tag:crabbox`, reusable, ephemeral, 90 days), which any code on the box can read from the instance's user data. A device joined with it gets only `tag:crabbox`, which the Headscale policy lets open no connection and lets members reach on 22, 2222 and 3000; that exposure was accepted on 2026-12-02, the same way the subnet routers' keys are kept in SSM. No AWS, GitHub or LLM credential is on the box.
 
 A new box restores a build cache from S3: a `target/` built from `main` and the cargo registry and git databases. Only what differs on your tree is compiled, so a fresh box reaches a running app in about 3.5 minutes instead of 15 when the cache is recent, and in 6 to 9 minutes when `main` has moved on since it was built (see "Timings").
 
@@ -29,9 +29,10 @@ This is the remote exception to `oxy-run-and-verify`'s "`just up`, not hand-star
 1. `brew install openclaw/tap/crabbox`
 2. `brew install rsync`. With macOS's built-in rsync a sync with nothing changed took 35-58 s; with rsync 3 it takes 20-27 s.
 3. `aws sso login --profile oxy-playground`, then `export AWS_PROFILE=oxy-playground`. Every crabbox command needs it (direct mode uses your AWS SSO login), and `up.sh` uses it to read the cache bucket.
-4. Only when your `Cargo.lock` names a different revision of a private git dependency (oxy-hq/airform, airlayer, airway-internal, snowflake-rs) than the cache, or there is no cache: `cargo fetch` has been run on the laptop, so they are in `~/.cargo/git/db`. The box cannot fetch them, so `seed-cargo-git.sh` copies them from there.
+4. The laptop is on the company's private network: `tailscale status` runs and this device's name ends in `.tailnet.oxy.tech`. `up.sh` checks it and exits with the join command if not. Do not join on the user's behalf: it needs their Google sign-in (`scripts/crabbox/README.md`, "Set up once"; the `oxy-private-network` skill covers the network itself).
+5. Only when your `Cargo.lock` names a different revision of a private git dependency (oxy-hq/airform, airlayer, airway-internal, snowflake-rs) than the cache, or there is no cache: `cargo fetch` has been run on the laptop, so they are in `~/.cargo/git/db`. The box cannot fetch them, so `seed-cargo-git.sh` copies them from there.
 
-Settings live in `.crabbox.yaml` (m8gd.2xlarge, on-demand, us-west-2, `crates/server/dist` re-included in the sync). Read its comments before changing it.
+Settings live in `.crabbox.yaml` (m9gd.2xlarge, Graviton5 as in CI; on-demand, us-west-2; `tailscale:` with `network: tailscale`; `crates/server/dist` re-included in the sync). Read its comments before changing it.
 
 ## One-command path
 
@@ -118,9 +119,9 @@ These are separate from the numbers under "Timings", which come from boxes resto
 2. Open `http://127.0.0.1:3000/dev-login?as=staff` in a browser tool. The tunnel makes requests arrive from 127.0.0.1, so dev sign-in works.
 3. Check `http://127.0.0.1:3000/api/ready` returns success.
 
-Second way, without the tunnel: `run-app.sh` prints a private URL, `http://<the box's private IPv4 address>:3000/dev-login?as=staff`. It works only when the laptop has the Tailscale app joined to `https://headscale.ops.oxy.tech` and the subnet router in `oxy-playground` is running. Check before using it: `tailscale status` must list a device named `oxy-playground-router`. If the command is missing, reports that Tailscale is stopped, or does not list the router, use the tunnel, which always works. Do not join the network on the user's behalf (it needs their Google sign-in) and do not pass `--tailscale` to `crabbox`: Headscale 0.29 refuses the way Crabbox registers a box. Setup for people is in `scripts/crabbox/README.md`, "Open the app over the private network".
+Second way, without the tunnel: `run-app.sh` prints a private URL, `http://crabbox-<slug>.tailnet.oxy.tech:3000/dev-login?as=staff`, the box's own name on the private network (it also prints the 100.x address). The Headscale policy lets every signed-in person reach a `tag:crabbox` device on 22, 2222 and 3000, so no subnet router is involved.
 
-`run-app.sh` sets `OXY_DEV_LOGIN_EMAILS` to the global admins plus the persona emails, unless the caller set it (set-but-empty is treated as unset). The server serves the list it infers from `OXY_GLOBAL_ADMINS` to loopback requests only, and the private URL's requests come from the subnet router's address, so the list has to be typed. Consequence: anyone on the private network who can reach port 3000 can sign in without a password and sees the box's demo data. No LLM keys are on the box, so chat runs fail.
+`run-app.sh` sets `OXY_DEV_LOGIN_EMAILS` to the global admins plus the persona emails, unless the caller set it (set-but-empty is treated as unset). The server serves the list it infers from `OXY_GLOBAL_ADMINS` to loopback requests only, and the private URL's requests come from the caller's own tailnet (100.x) address, so the list has to be typed. Consequence: anyone on the private network who can reach port 3000 can sign in without a password and sees the box's demo data. No LLM keys are on the box, so chat runs fail.
 
 ## Why the scripts do what they do
 
@@ -152,16 +153,19 @@ Whoever sees the NOTE runs `refresh-cache.sh`; an agent may. Nothing runs it on 
 ## Rules
 
 - One slug per agent or worktree. Never share a slug between agents.
-- Always run `scripts/crabbox/down.sh <slug>` when done. A forgotten box costs $0.48 an hour until it removes itself, which is 1 to 2 hours after the last command and 5 hours after its launch at the latest ("Limits on boxes and cost"), and until then it takes one of the account's four places.
+- Always run `scripts/crabbox/down.sh <slug>` when done. A forgotten box costs about $0.52 an hour until it removes itself, which is 1 to 2 hours after the last command and 5 hours after its launch at the latest ("Limits on boxes and cost"), and until then it takes one of the account's four places.
 - Never copy credentials, `~/.config/gh`, or `.env` files with real keys to the box. The sync sends tracked files and untracked files that git does not ignore; gitignored files such as `.env` stay on the laptop (checked 2026-11-30 with `crabbox sync-plan`). An untracked secrets file that is not gitignored would be sent, so check `git status` before the first sync.
 - `down.sh` also runs `crabbox cleanup`, which covers the whole account but skips running boxes (checked 2026-11-30 with `--dry-run` while another agent's box was up), so it does not stop another agent's live box.
 - The laptop has to stay awake while a command runs on the box. `up.sh` and `refresh-cache.sh` hold it awake themselves on macOS (`caffeinate`); the edit-loop commands do not. If it sleeps mid-command, the command fails with "Network is unreachable" and the box keeps running: stop it with `down.sh` and start again.
 - The box is disposable. Everything on it is lost on stop.
+- Every box is on the private network, and every command after the lease reaches it there (`network: tailscale` in `.crabbox.yaml`). The public SSH rule in the shared security group is used only while a new box boots: Crabbox rewrites it to the leasing laptop's address on every lease, which on 2026-12-02 cut off other people's boxes four times in 70 minutes while they were reached at public addresses. `up.sh` reads the box's key from SSM `/oxy-playground/tailscale/crabbox-authkey` and passes it to `crabbox warmup` with `TS_CONTROL_URL`; a bare `crabbox warmup` has neither and fails. Rotate the key (`docs/crabbox.md` in the infrastructure repo) if a box may have run something hostile.
+- A new box launches like CI's arm64 fleet: `up.sh` tries `m9gd.2xlarge` in us-west-2a, 2b and 2c, then `r9gd.2xlarge` in the same three (`CRABBOX_SERVER_TYPES`, `CRABBOX_SUBNETS` in `lib.sh`), moving on only when AWS answers with a capacity error. `m9gd` was short in 2a once on 2026-12-02. `.crabbox.yaml`'s `serverType` and `subnetId` are only the first choice, for a bare `crabbox warmup`. A box leased before 2026-12-02 has no tailnet address: `CRABBOX_NETWORK=public` for it.
+- `up.sh` decides whether the slug already has a box from AWS (the `slug` tag, matched exactly), not from whether SSH answers. If the box exists and does not answer, it exits 1 with "does not answer on the private network" and leases nothing: before this, a failed SSH probe made it lease a second box under a suffixed slug (`<slug>-6c5b`) that nothing used. Never pass a new slug to get around it.
 - Let each `crabbox run` finish, and never run two against one lease at the same time. If the local crabbox process is killed mid-command, the next command on that lease waits about 3 minutes ("waiting for reusable workspace owner") before it runs.
 
 ## Limits on boxes and cost
 
-A box is an m8gd.2xlarge at $0.461 an hour on demand in us-west-2 (AWS price list, 2026-12-01), about $0.48 with its 200 GB gp3 root volume. Checked on real boxes on 2026-12-01 unless a row says otherwise:
+A box is an m9gd.2xlarge at $0.503 an hour on demand in us-west-2 (AWS price list, 2026-12-02; it was an m8gd.2xlarge at $0.461 until then; the r9gd.2xlarge `up.sh` falls back to when no zone has an m9gd is $0.641), about $0.52 with its 200 GB gp3 root volume. Checked on real boxes on 2026-12-01 unless a row says otherwise:
 
 | What is limited | Limit | What enforces it |
 | ---- | ---- | ---- |

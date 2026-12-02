@@ -6,9 +6,14 @@ architecture: arm64
 # 8 vCPU on purpose: the oxy-playground on-demand quota (L-1216C47A) is 64 vCPUs, room for about seven such boxes,
 # and 16 vCPU only shortened the cold build by a minute and a half. Crabbox's own default class is 192 vCPU, so the
 # type is pinned.
-# The "d" matters: m8gd has a 474 GB local NVMe disk, and scripts/crabbox/prepare-workdir.sh puts the
-# build directory on it. The root volume is gp3 at 125 MB/s, too slow to restore the 16 GB build cache onto.
-serverType: m8gd.2xlarge
+# Graviton5 (m9gd), the generation CI's Rust and web jobs run on (infrastructure repo,
+# terraform-runs-on/runs-on.tf). The "d" matters: m9gd has a 474 GB local NVMe disk, and
+# scripts/crabbox/prepare-workdir.sh puts the build directory on it. The root volume is gp3 at 125 MB/s,
+# too slow to restore the 16 GB build cache onto.
+# This type and the subnet below are only the first choice, used as they are by a bare `crabbox warmup`.
+# scripts/crabbox/up.sh falls back across types and zones on a capacity error (CRABBOX_SERVER_TYPES and
+# CRABBOX_SUBNETS in lib.sh), as CI's fleet does.
+serverType: m9gd.2xlarge
 idleTimeout: 60m
 ttl: 4h
 warmup:
@@ -21,7 +26,7 @@ aws:
   region: us-west-2
   # The root volume holds the system, docker and ~/.cargo; the build directory is on the local disk.
   rootGB: 200
-  # oxy-playground-public-1
+  # oxy-playground-public-1 (us-west-2a), the first choice; up.sh also tries public-2 and public-3
   subnetId: "subnet-0cfb1e8258278b5ab"
 sync:
   # false: the repo is private and the box holds no GitHub credential, so it cannot git-clone a seed
@@ -35,3 +40,17 @@ sync:
 env:
   allow:
     - CI
+# Every box joins the company's private network (Headscale) and every command after the lease reaches it
+# there, so the laptop's public address does not matter once the box is up. Crabbox's own SSH rule in the
+# security group follows whichever laptop leased last, which on 2026-12-02 cut off other people's boxes.
+# The key carries tag:crabbox and Crabbox asks for the same tag, which Headscale accepts since main-00822e6.
+# up.sh reads the key from SSM and sets TS_CONTROL_URL; a bare `crabbox warmup` without them fails. The
+# laptop must be on the private network too (scripts/crabbox/README.md, "Set up once").
+tailscale:
+  enabled: true
+  tags:
+    - tag:crabbox
+  hostnameTemplate: crabbox-{slug}
+  # tailscale, not auto: a box that does not answer on the private network is an error to see, not a
+  # silent fall back to the public address and the security-group rule this avoids.
+  network: tailscale

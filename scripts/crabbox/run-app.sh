@@ -31,8 +31,8 @@ export OXY_GLOBAL_ADMINS=${OXY_GLOBAL_ADMINS:-you@oxy.tech}
 # OXY_DEV_LOGIN_EMAILS is served to any caller. So name the list here: the global admins (what
 # ?as=staff signs in as) plus the seeded personas ?as=owner, member, operator and partner sign in as.
 # Anyone who can reach port 3000 can sign in as any of these, with no password. That is people signed in
-# to the company's private network (the box's security group admits nobody else), and what they get is
-# the box's demo data. A caller-set OXY_DEV_LOGIN_EMAILS wins; set-but-empty is treated as unset.
+# to the company's private network (its policy admits members to tag:crabbox on 22, 2222 and 3000, and the
+# box's security group admits no one on 3000 from the internet), and what they get is the box's demo data. A caller-set OXY_DEV_LOGIN_EMAILS wins; set-but-empty is treated as unset.
 if [ -z "${OXY_DEV_LOGIN_EMAILS:-}" ]; then
   OXY_DEV_LOGIN_EMAILS="$OXY_GLOBAL_ADMINS,maya.nguyen@acme.test,amara.larsson@acme.test,app-operator@oxy.local,oliver.okafor@acme.test"
 fi
@@ -68,21 +68,24 @@ phase "seed"
 "$OXY" dev seed --workspace-path ./examples
 echo "seed done after ${SECONDS}s"
 
-# The box's private IPv4 address, from the instance metadata service (IMDSv2, no credentials); it names
-# the primary network interface, unlike `hostname -I`, which also lists the Docker bridge addresses.
-token=$(curl -sf --max-time 2 -X PUT http://169.254.169.254/latest/api/token \
-  -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' || true)
-private_ip=$(curl -sf --max-time 2 -H "X-aws-ec2-metadata-token: $token" \
-  http://169.254.169.254/latest/meta-data/local-ipv4 || true)
-[ -n "$private_ip" ] || private_ip=$(hostname -I | awk '{print $1}')
+# The box's address on the company's private network: it joined Headscale when it was leased
+# (.crabbox.yaml, `tailscale:`). MagicDNS gives it a name, crabbox-<slug>.tailnet.oxy.tech.
+# Crabbox records both under /var/lib/crabbox when the box joins; the tailscale CLI is the fallback.
+ts_ip=$(cat /var/lib/crabbox/tailscale-ipv4 2>/dev/null || tailscale ip -4 2>/dev/null | head -1 || true)
+ts_name=$(cat /var/lib/crabbox/tailscale-fqdn 2>/dev/null || true)
+ts_name=${ts_name%.}
 
 echo
 echo "Two ways to open the app:"
 echo "1. Tunnel (always works). On the laptop run: crabbox tunnel --id <slug> --local-port 3000 3000"
 echo "   then open: http://127.0.0.1:3000/dev-login?as=staff"
-echo "2. Private URL: http://$private_ip:3000/dev-login?as=staff"
-echo "   Needs the laptop to be on the company's private network (Tailscale joined to headscale.ops.oxy.tech)."
-if ! curl -sf --max-time 3 "http://$private_ip:3000/api/ready" >/dev/null; then
-  echo "   (the app does not answer on $private_ip:3000: if it was started by an older run-app.sh it listens" >&2
-  echo "   on loopback only; run stop-app.sh, then run-app.sh again)" >&2
+if [ -n "$ts_ip" ]; then
+  echo "2. Private URL: http://${ts_name:-$ts_ip}:3000/dev-login?as=staff  (or http://$ts_ip:3000)"
+  echo "   Needs the laptop to be on the company's private network (Tailscale joined to headscale.ops.oxy.tech)."
+  if ! curl -sf --max-time 3 "http://$ts_ip:3000/api/ready" >/dev/null; then
+    echo "   (the app does not answer on $ts_ip:3000: if it was started by an older run-app.sh it listens" >&2
+    echo "   on loopback only; run stop-app.sh, then run-app.sh again)" >&2
+  fi
+else
+  echo "2. No private URL: this box is not on the private network (leased before 2026-12-02?). Use the tunnel."
 fi
