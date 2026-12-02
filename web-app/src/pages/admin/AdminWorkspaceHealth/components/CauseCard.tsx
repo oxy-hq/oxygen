@@ -5,7 +5,11 @@ import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
 import ROUTES from "@/libs/utils/routes";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
-import { workspaceHealthTone } from "@/pages/admin/components/workspaceHealthTone";
+import {
+  HEALTH_CLASS,
+  shortDate,
+  workspaceHealthTone
+} from "@/pages/admin/components/workspaceHealthTone";
 import { DIMENSION_LABEL, type HealthCause } from "../groupByCause";
 
 /**
@@ -21,11 +25,20 @@ import { DIMENSION_LABEL, type HealthCause } from "../groupByCause";
  */
 export const CauseCard = ({ cause }: { cause: HealthCause; index?: number }) => {
   const [open, setOpen] = useState(false);
-  const tone = ADMIN_TONE[workspaceHealthTone(cause.status)];
+  // Opted out is the tenant's choice, not a problem: listed so the frozen verdicts are
+  // explained, in no colour, because colour here means something is wrong.
+  const tone =
+    ADMIN_TONE[
+      (cause.stale ? HEALTH_CLASS[cause.stale].tone : null) ?? workspaceHealthTone(cause.status)
+    ];
   const count = cause.workspaces.length;
 
   return (
-    <section data-testid='admin-workspace-health-cause' data-status={cause.status}>
+    <section
+      data-testid='admin-workspace-health-cause'
+      data-status={cause.status}
+      data-stale={cause.stale}
+    >
       <button
         type='button'
         onClick={() => setOpen((v) => !v)}
@@ -84,20 +97,27 @@ export const CauseCard = ({ cause }: { cause: HealthCause; index?: number }) => 
                     <span className='ml-2 text-muted-foreground text-xs'>{ws.org_name}</span>
                   ) : null}
                 </span>
-                <span className='shrink-0 text-muted-foreground text-xs tabular-nums'>
-                  {ws.checked_at ? (
-                    <span title={new Date(ws.checked_at).toLocaleString()}>
-                      {timeAgo(ws.checked_at)}
-                    </span>
-                  ) : (
-                    "—"
-                  )}
-                </span>
+                <CheckedWhen ws={ws} stale={cause.stale !== undefined} />
               </Link>
             </li>
           ))}
         </ul>
       ) : null}
     </section>
+  );
+};
+
+/**
+ * When a workspace in a cause was last checked. A stale cause names the verdict each
+ * workspace last had and its date instead: "healthy" frozen in August is the thing to
+ * read there.
+ */
+const CheckedWhen = ({ ws, stale }: { ws: HealthCause["workspaces"][number]; stale: boolean }) => {
+  const at = ws.checked_at;
+  const title = at ? new Date(at).toLocaleString() : undefined;
+  return (
+    <span className='shrink-0 text-muted-foreground text-xs tabular-nums' title={title}>
+      {stale ? `was ${ws.status} · ${shortDate(at)}` : at ? timeAgo(at) : "—"}
+    </span>
   );
 };

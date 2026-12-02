@@ -1,3 +1,9 @@
+import {
+  classifyHealth,
+  STALE_WHY_LABEL,
+  type StaleWhy,
+  shortDate
+} from "@/pages/admin/components/workspaceHealthTone";
 import type {
   WorkspaceHealthDimensionKey,
   WorkspaceHealthEntry,
@@ -32,6 +38,8 @@ export type HealthCause = {
   dimensions: WorkspaceHealthDimensionKey[];
   /** Affected workspaces, in the order the backend ranked them. */
   workspaces: WorkspaceHealthEntry[];
+  /** Set on a cause that is "this verdict is old", not a failure (see `groupStale`). */
+  stale?: StaleWhy;
 };
 
 const RANK: Record<WorkspaceHealthStatus, number> = { unhealthy: 0, degraded: 1, healthy: 2 };
@@ -91,6 +99,53 @@ export function groupByCause(workspaces: WorkspaceHealthEntry[]): HealthCause[] 
   return [...byReason.values()].sort(
     (a, b) => RANK[a.status] - RANK[b.status] || b.workspaces.length - a.workspaces.length
   );
+}
+
+const STALE_ORDER: StaleWhy[] = ["not_running", "unscheduled", "opted_out"];
+
+/**
+ * Split a fleet into the workspaces whose verdict is current and the ones whose is not.
+ *
+ * A stale verdict is not a cause: "unhealthy since August" says nothing about August's
+ * failure today, and "healthy since August" says nothing at all. So stale workspaces
+ * leave `groupByCause` and become causes of their own, one per reason the schedule
+ * gives (`STALE_WHY_LABEL`), the oldest check named in the line. They rank as `degraded`
+ * — someone should look — but never as `unhealthy`: nothing is known to be broken.
+ */
+export function groupStale(
+  workspaces: WorkspaceHealthEntry[],
+  now = Date.now()
+): { current: WorkspaceHealthEntry[]; stale: HealthCause[] } {
+  const current: WorkspaceHealthEntry[] = [];
+  const byWhy = new Map<StaleWhy, WorkspaceHealthEntry[]>();
+  for (const ws of workspaces) {
+    const c = classifyHealth(ws, now);
+    if (c === "healthy" || c === "failing") {
+      current.push(ws);
+      continue;
+    }
+    const list = byWhy.get(c) ?? [];
+    list.push(ws);
+    byWhy.set(c, list);
+  }
+  const stale = STALE_ORDER.filter((why) => byWhy.has(why)).map((why): HealthCause => {
+    const list = byWhy.get(why) ?? [];
+    // The oldest check is the headline: it is how long the console has been guessing.
+    const dated = list
+      .map((w) => w.checked_at)
+      .filter((at): at is string => at !== null)
+      .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
+    const never = dated.length < list.length;
+    return {
+      id: `stale:${why}`,
+      reason: `${never ? "Never checked" : `Not checked since ${shortDate(dated[0] ?? null, now)}`} — ${STALE_WHY_LABEL[why]}`,
+      status: "degraded",
+      dimensions: [],
+      workspaces: list,
+      stale: why
+    };
+  });
+  return { current, stale };
 }
 
 /** Human label for a dimension key, for the chip beside a cause. */

@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { AdminOrgMeta, AdminUserRow, AdminWorkspaceRow } from "@/services/api/adminTenants";
+import type { AirhouseFleet, AirhouseFleetRow } from "@/services/api/airhouseAdmin";
 import type { WorkspaceCompileRow } from "@/services/api/compiles";
 import type { QueueStatusCounts } from "@/services/api/internalJobs";
+import type { OltpTenantRow } from "@/services/api/oltp";
 import type { WorkspaceHealthEntry } from "@/services/api/workspaceHealth";
 import type { AppHealth, AppHealthRow, FleetHealthResponse } from "@/types/apps";
 import {
+  airhouseReport,
   appsReport,
   compilesReport,
+  evidenceAge,
   findStaleOrgs,
   healthReport,
   jobsReport,
+  oltpReport,
   rankFindings,
   tenantsReport
 } from "./findings";
@@ -41,7 +46,11 @@ const ws = (status: WorkspaceHealthEntry["status"], reasons: string[]): Workspac
   smoke_probes: [],
   last_smoke_at: null,
   changed_at: null,
-  checked_at: null
+  // Checked a minute ago on an hourly schedule: a current verdict. Staleness has its
+  // own cases below.
+  checked_at: new Date(Date.now() - 60_000).toISOString(),
+  schedule_enabled: true,
+  interval_secs: 3600
 });
 const health = (...workspaces: WorkspaceHealthEntry[]) => ({ data: { workspaces } });
 
@@ -148,7 +157,7 @@ describe("healthReport", () => {
   it("is quiet when every workspace is healthy, and says how many it checked", () => {
     const r = healthReport(health(ws("healthy", []), ws("healthy", [])));
     expect(r.findings).toEqual([]);
-    expect(r.ok).toBe("All 2 workspaces healthy.");
+    expect(r.ok).toBe("All 2 workspaces healthy · checked 1m ago.");
     expect(r.okTone).toBeUndefined();
   });
 
@@ -184,7 +193,7 @@ describe("jobsReport", () => {
     );
     const stale = r.findings.find((f) => f.id === "jobs-stale-workers");
     expect(stale?.tone).toBe("danger");
-    expect(stale?.detail).toBe("of 2 in the fleet");
+    expect(stale?.detail).toBe("of 2 in the current fleet");
   });
 
   it("says so plainly when the entire fleet has gone stale", () => {
@@ -350,5 +359,246 @@ describe("compilesReport — a workspace failing behind a good revision", () => 
       }
     });
     expect(r.findings.map((f) => [f.id, f.tone])).toEqual([["compiles-failing", "danger"]]);
+  });
+});
+
+/**
+ * The trust fixes (2026-12-02): four places the home said "all clear" on prod when it
+ * was not. Each case below is the prod shape that slipped past.
+ */
+describe("healthReport — a verdict nobody refreshed is not evidence", () => {
+  const NOW = Date.parse("2026-12-02T14:00:00Z");
+  const at = (iso: string, over: Partial<WorkspaceHealthEntry> = {}) => ({
+    ...ws("healthy", []),
+    checked_at: iso,
+    ...over
+  });
+
+  it("does not call a fleet healthy on verdicts nobody refreshed", () => {
+    // Scheduled, but the evaluator has not reached them since August: a platform problem.
+    const r = healthReport(
+      health(
+        at("2026-12-02T13:51:00Z"),
+        at("2026-08-31T10:24:36Z", { schedule_enabled: true }),
+        at("2026-07-27T07:31:14Z", { schedule_enabled: null })
+      ),
+      NOW
+    );
+    expect(r.findings.map((f) => [f.id, f.tone])).toEqual([["health-stale", "warn"]]);
+    expect(r.findings[0].title).toBe("2 workspaces not checked recently");
+    expect(r.findings[0].detail).toBe("oldest Jul 27 — 1 scheduled, not evaluated, 1 no schedule");
+  });
+
+  it("reads all clear when the only stale rows opted out, and says how many", () => {
+    // Prod, 2026-12-02: thirteen workspaces switched checks off in config.yml. Their
+    // tenants chose that; nobody here can act on it, so it is not a finding.
+    const r = healthReport(
+      health(
+        at("2026-12-02T13:51:00Z"),
+        at("2026-08-31T10:24:36Z", { schedule_enabled: false }),
+        at("2026-08-03T16:04:53Z", { schedule_enabled: false, status: "unhealthy", reasons: ["x"] })
+      ),
+      NOW
+    );
+    expect(r.findings).toEqual([]);
+    expect(r.ok).toBe("All 1 workspace healthy · checked 9m ago · 2 opted out.");
+  });
+
+  it("does not count a stale workspace's old failure as a current one", () => {
+    const r = healthReport(
+      health(at("2026-08-03T16:04:53Z", { status: "unhealthy", reasons: ["old"] })),
+      NOW
+    );
+    expect(r.findings.map((f) => f.id)).toEqual(["health-stale"]);
+  });
+
+  it("measures stale against the workspace's own interval", () => {
+    // Two and a half hours old: current on a daily schedule, stale on an hourly one.
+    const old = "2026-12-02T11:30:00Z";
+    expect(healthReport(health(at(old, { interval_secs: 86_400 })), NOW).findings).toEqual([]);
+    expect(healthReport(health(at(old, { interval_secs: 600 })), NOW).findings).toHaveLength(1);
+  });
+
+  it("names the age of the oldest check behind an all-clear", () => {
+    const r = healthReport(health(at("2026-12-02T13:50:00Z"), at("2026-12-02T12:00:00Z")), NOW);
+    expect(r.ok).toBe("All 2 workspaces healthy · checked 2h ago.");
+  });
+});
+
+describe("evidenceAge", () => {
+  const NOW = Date.parse("2026-12-02T14:00:00Z");
+  it("is coarse: minutes, hours, then days", () => {
+    expect(evidenceAge("2026-12-02T13:59:50Z", NOW)).toBe("checked just now");
+    expect(evidenceAge("2026-12-02T13:15:00Z", NOW)).toBe("checked 45m ago");
+    expect(evidenceAge("2026-12-02T11:00:00Z", NOW)).toBe("checked 3h ago");
+    expect(evidenceAge("2026-11-28T14:00:00Z", NOW)).toBe("checked 4d ago");
+    expect(evidenceAge(null, NOW)).toBeNull();
+  });
+});
+
+describe("compilesReport — a compile refused before it wrote a revision", () => {
+  it("reads failing, not up to date", () => {
+    // Gia Foods on prod: last revision ready in September, a DuckDB-file refusal every ~6h.
+    const r = compilesReport(
+      compiles(
+        row({ latest_status: "ready", latest_attempt_failed_at: "2026-12-02T08:59:25Z" }),
+        row()
+      )
+    );
+    expect(r.findings.map((f) => [f.id, f.tone])).toEqual([["compiles-failing", "danger"]]);
+    expect(r.findings[0].title).toBe("1 workspace failing to compile");
+  });
+});
+
+describe("jobsReport — retired workers", () => {
+  const now = Date.now();
+  const ago = (mins: number) => new Date(now - mins * 60_000).toISOString();
+  const pod = (rs: string, suffix: string) => `local·oxy-worker-${rs}-${suffix}·abcd1234`;
+
+  it("does not alarm over earlier rollouts' pods", () => {
+    // Prod: 3 pods of the current ReplicaSet claiming, 9 of three older ones silent.
+    const current = ["nxhhg", "5jzxj", "72wln"].map((p) => ({
+      worker_id: pod("6c87bd6bd7", p),
+      last_claim_at: ago(1)
+    }));
+    const old = [
+      ["69759f9bdb", "mhsjb", 180],
+      ["69759f9bdb", "qzwmk", 180],
+      ["9d8c5fd7b", "ldwc5", 440],
+      ["796b9bc88c", "87jdp", 680]
+    ].map(([rs, p, m]) => ({
+      worker_id: pod(rs as string, p as string),
+      last_claim_at: ago(m as number)
+    }));
+    const r = jobsReport(stats(), fleetOf(...current, ...old), now);
+    expect(r.findings).toEqual([]);
+    expect(r.ok).toBe("Queue clear; 3 workers answering (4 retired) · last claim 1m ago.");
+  });
+
+  it("still flags a current-rollout pod that stopped claiming", () => {
+    const r = jobsReport(
+      stats(),
+      fleetOf(
+        { worker_id: pod("6c87bd6bd7", "nxhhg"), last_claim_at: ago(1) },
+        { worker_id: pod("6c87bd6bd7", "5jzxj"), last_claim_at: ago(30) }
+      ),
+      now
+    );
+    expect(r.findings.map((f) => [f.id, f.detail])).toEqual([
+      ["jobs-stale-workers", "of 2 in the current fleet"]
+    ]);
+  });
+});
+
+describe("oltpReport", () => {
+  const tenant = (org_name: string, over: Partial<OltpTenantRow> = {}): OltpTenantRow => ({
+    org_id: org_name,
+    org_name,
+    database: "db",
+    host: "h",
+    provider: "neon",
+    region: "r",
+    status: "active",
+    schemas: [],
+    analyst_ready: true,
+    platform_drift: false,
+    ...over
+  });
+
+  it("reports drift as its own warning, as the OLTP page counts it", () => {
+    const r = oltpReport({
+      data: [
+        tenant("A", { platform_drift: true }),
+        tenant("B", { platform_drift: true }),
+        tenant("C", { analyst_ready: false }),
+        tenant("D"),
+        tenant("E", { status: "none" }),
+        tenant("F", { status: "pending_delete", platform_drift: true })
+      ]
+    });
+    expect(r.findings.map((f) => [f.id, f.tone, f.title])).toEqual([
+      ["oltp-broken", "danger", "1 org database not serving"],
+      ["oltp-drift", "warn", "2 org databases with schema drift"]
+    ]);
+    expect(r.findings[1].detail).toBe("platform schema behind — A, B");
+  });
+
+  it("is clear, and counts only provisioned databases, when nothing is wrong", () => {
+    const r = oltpReport({ data: [tenant("A"), tenant("B", { status: "none" })] });
+    expect(r.findings).toEqual([]);
+    expect(r.ok).toBe("All 1 org database serving.");
+  });
+
+  it("is unanswered when the fleet did not load", () => {
+    expect(oltpReport({ data: undefined, isError: true }).okTone).toBe("unknown");
+  });
+});
+
+describe("airhouseReport", () => {
+  const NOW = Date.parse("2026-12-02T14:00:00Z");
+  const DAY = 86_400_000;
+  const wh = (org_name: string, over: Partial<AirhouseFleetRow> = {}): AirhouseFleetRow =>
+    ({
+      workspace_id: org_name,
+      workspace_name: "w",
+      org_id: org_name,
+      org_name,
+      status: "active",
+      service_account_ready: true,
+      sa_rotated_at: null,
+      sa_created_at: new Date(NOW - 10 * DAY).toISOString(),
+      ...over
+    }) as AirhouseFleetRow;
+  const fleetData = (
+    rows: AirhouseFleetRow[],
+    provisionedCut = false
+  ): { data: AirhouseFleet } => ({
+    data: { rows, truncated: { unprovisioned: false, provisioned: provisionedCut } }
+  });
+
+  it("flags keys never rotated in 90 days, and leaves a new one alone", () => {
+    // Prod: amber "never rotated · 199d" on the Airhouse page, nothing on the home.
+    const r = airhouseReport(
+      fleetData([wh("Old", { sa_created_at: new Date(NOW - 199 * DAY).toISOString() }), wh("New")]),
+      NOW
+    );
+    expect(r.findings.map((f) => [f.id, f.tone, f.title])).toEqual([
+      ["airhouse-keys", "warn", "1 Airhouse key never rotated"]
+    ]);
+    expect(r.findings[0].detail).toBe("90+ days old — Old");
+  });
+
+  it("calls a warehouse with no service account a failure", () => {
+    const r = airhouseReport(fleetData([wh("X", { service_account_ready: false })]), NOW);
+    expect(r.findings[0]).toMatchObject({ id: "airhouse-attention", tone: "danger" });
+  });
+
+  it("does not speak for warehouses it did not read", () => {
+    const r = airhouseReport(fleetData([wh("A")], true), NOW);
+    expect(r.ok).toBe("The 1 warehouse read: all serving, keys in date.");
+  });
+});
+
+describe("tenantsReport — counts from one page", () => {
+  const user = (org_count: number) =>
+    ({ id: `u${Math.random()}`, org_count, status: "active" }) as unknown as AdminUserRow;
+
+  it("counts the users the linked list shows, so not service accounts", () => {
+    const sa = { ...user(0), is_service_account: true } as AdminUserRow;
+    const r = tenantsReport({ users: { data: [user(0), sa] }, pageSize: 200 });
+    expect(r.findings[0].title).toBe("1 active user in no org");
+  });
+
+  it("links the org-less finding to exactly those users", () => {
+    const r = tenantsReport({ users: { data: [user(0)] }, pageSize: 200 });
+    expect(r.findings[0].to).toBe("/admin/tenants?type=users&filter=no-org");
+  });
+
+  it("says 200+ when the page came back full", () => {
+    const users = Array.from({ length: 3 }, (_, i) => user(i === 0 ? 0 : 1));
+    const full = tenantsReport({ users: { data: users }, pageSize: 3 });
+    expect(full.findings[0].title).toBe("1+ active users in no org");
+    const short = tenantsReport({ users: { data: users.slice(1) }, pageSize: 3 });
+    expect(short.ok).toBe("2 users — nothing stranded.");
   });
 });

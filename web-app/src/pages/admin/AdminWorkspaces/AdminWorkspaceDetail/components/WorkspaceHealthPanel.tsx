@@ -21,7 +21,7 @@ import { AdminEmptyState } from "../../../components/AdminEmptyState";
 import { AdminSectionLabel } from "../../../components/AdminSectionLabel";
 import { AdminStatusPill } from "../../../components/AdminStatusPill";
 import { ADMIN_TONE } from "../../../components/adminTone";
-import { workspaceHealthTone } from "../../../components/workspaceHealthTone";
+import { healthPill, workspaceHealthTone } from "../../../components/workspaceHealthTone";
 import { HealthHistory } from "./HealthHistory";
 import { SmokeTestSection } from "./SmokeTestSection";
 
@@ -120,10 +120,9 @@ export default function WorkspaceHealthPanel({ workspaceId }: { workspaceId: str
               <section className='space-y-4 border border-border/60 bg-card p-6'>
                 <div className='flex flex-wrap items-center gap-3'>
                   <HealthIcon status={health.status} />
-                  <AdminStatusPill
-                    tone={workspaceHealthTone(health.status)}
-                    label={health.status}
-                  />
+                  {/* The same rule as the rollup: a frozen verdict reads "stale" or
+                      "opted out", not the status it last had. */}
+                  <AdminStatusPill {...healthPill(health)} />
                   {health.changed_at ? (
                     <span className='text-muted-foreground text-xs'>
                       in this state since {new Date(health.changed_at).toLocaleString()}

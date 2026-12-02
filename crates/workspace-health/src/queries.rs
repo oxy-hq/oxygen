@@ -245,6 +245,65 @@ pub async fn gather_workspace_labels(
         .collect())
 }
 
+/// A workspace's `health_eval` schedule row, as the rollup reports it: whether
+/// the eval still fires, and how often.
+///
+/// The rollup reads `workspace_health_state`, which only the eval pass writes and
+/// nothing deletes, so a workspace whose schedule was switched off (no
+/// `health_check:` block since health checks became opt-in, #2838) keeps its last
+/// verdict forever. On prod that was ten "healthy" rows last written in July and
+/// August. This is what lets the console tell a frozen verdict from a live one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HealthSchedule {
+    pub enabled: bool,
+    /// The cadence, from the row's `@interval:<secs>` sentinel. `None` for a row
+    /// whose expression is not one (never written by the reconcile today).
+    pub interval_secs: Option<i64>,
+}
+
+#[derive(Debug, FromQueryResult)]
+struct HealthScheduleRow {
+    workspace_id: Uuid,
+    enabled: bool,
+    cron_expr: String,
+}
+
+/// The `@interval:<secs>` sentinel `agentic_runtime::schedules::health_interval_cron`
+/// writes. Restated rather than imported: this crate sits below the runtime.
+const INTERVAL_SENTINEL: &str = "@interval:";
+
+pub(crate) fn interval_secs_of(cron_expr: &str) -> Option<i64> {
+    cron_expr.strip_prefix(INTERVAL_SENTINEL)?.parse().ok()
+}
+
+/// Every workspace's `health_eval` schedule, keyed by workspace. A workspace
+/// with no row has never had a promoted compile reconcile one.
+pub async fn gather_health_schedules(
+    db: &DatabaseConnection,
+) -> Result<HashMap<Uuid, HealthSchedule>, DbErr> {
+    let rows = HealthScheduleRow::find_by_statement(Statement::from_string(
+        DatabaseBackend::Postgres,
+        "SELECT workspace_id, enabled, cron_expr \
+         FROM agentic_schedules \
+         WHERE target_kind = 'health_eval'"
+            .to_string(),
+    ))
+    .all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.workspace_id,
+                HealthSchedule {
+                    enabled: r.enabled,
+                    interval_secs: interval_secs_of(&r.cron_expr),
+                },
+            )
+        })
+        .collect())
+}
+
 fn ensure_entry(map: &mut HashMap<Uuid, WorkspaceSignals>, ws: Uuid) {
     map.entry(ws).or_insert_with(|| blank_signals(ws));
 }

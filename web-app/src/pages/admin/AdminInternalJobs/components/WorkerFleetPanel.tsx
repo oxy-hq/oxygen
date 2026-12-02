@@ -6,9 +6,9 @@ import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import {
+  fleetLiveness,
   WORKER_LIVENESS_LABEL,
-  WORKER_LIVENESS_TONE,
-  workerLiveness
+  WORKER_LIVENESS_TONE
 } from "@/pages/admin/components/workerLiveness";
 import type { WorkerDto } from "@/services/api/internalJobs";
 import { relativeTime } from "../../utils";
@@ -76,13 +76,16 @@ const WorkerGrid = ({ workers }: { workers: WorkerDto[] }) => {
   // Hoisted out of the worker .map so the busiest-worker scan is O(n)
   // instead of O(n²). Trivial at typical fleet sizes (2-8) but cheap.
   const inflightMax = Math.max(...workers.map((w) => w.inflight_count), 1);
+  // Read across the fleet, so an earlier rollout's pod reads Retired here as it does on
+  // the console home, rather than Stale on one page and nothing on the other.
+  const liveness = fleetLiveness(workers);
 
   return (
     <div className='grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3'>
       {workers.map((w) => {
-        const liveness = workerLiveness(w.last_claim_at);
-        const label = WORKER_LIVENESS_LABEL[liveness];
-        const tone = WORKER_LIVENESS_TONE[liveness];
+        const state = liveness.get(w.worker_id) ?? "stale";
+        const label = WORKER_LIVENESS_LABEL[state];
+        const tone = WORKER_LIVENESS_TONE[state];
         const v = ADMIN_TONE[tone];
         const inflightPct = (w.inflight_count / inflightMax) * 100;
         return (

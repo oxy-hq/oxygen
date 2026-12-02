@@ -125,6 +125,15 @@ export interface WorkspaceHealthEntry {
   changed_at: string | null;
   /** ISO timestamp of the last eval-pass sweep ("last checked"), refreshed every pass even when status is unchanged; null until the first pass records it. */
   checked_at: string | null;
+  /**
+   * Whether the workspace's health schedule still fires: `false` once it was switched
+   * off (no `health_check:` block, or `enabled: false`), `null` with no schedule row.
+   * Either way `checked_at` stops moving and the verdict is frozen — the state row is
+   * never deleted. Absent from servers that predate the field.
+   */
+  schedule_enabled?: boolean | null;
+  /** The schedule's cadence in seconds. */
+  interval_secs?: number | null;
 }
 
 export interface WorkspaceHealthResponse {

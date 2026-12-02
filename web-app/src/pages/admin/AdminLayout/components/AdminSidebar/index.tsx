@@ -9,6 +9,7 @@ import { useWorkspaceHealth } from "@/hooks/api/workspaceHealth/useWorkspaceHeal
 import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
 import { ADMIN_TONE } from "../../../components/adminTone";
+import { isUnhealthyNow, needsAttention } from "../../../components/workspaceHealthTone";
 import { ADMIN_NAV, ADMIN_NAV_GROUPS, itemReachable, navItemReachable } from "../../adminNav";
 import { Footer } from "./components/Footer";
 
@@ -57,8 +58,11 @@ function useAdminRail(): { groups: RailItem[][]; groupTitles: string[] } {
   const { data: health } = useWorkspaceHealth({
     enabled: navItemReachable(ROUTES.ADMIN.WORKSPACE_HEALTH, { isOwner, capabilities })
   });
-  const attentionCount = health?.workspaces.filter((ws) => ws.status !== "healthy").length ?? 0;
-  const hasUnhealthy = health?.workspaces.some((ws) => ws.status === "unhealthy") ?? false;
+  // The page's own rule (`needsAttention`): a stale verdict counts, and only a current
+  // "unhealthy" turns the badge red — one frozen since August is not today's outage.
+  const now = Date.now();
+  const attentionCount = health?.workspaces.filter((ws) => needsAttention(ws, now)).length ?? 0;
+  const hasUnhealthy = health?.workspaces.some((ws) => isUnhealthyNow(ws, now)) ?? false;
 
   // One rule per item, in the same order the server applies them: owner-only rooms are
   // a boolean the capability model deliberately cannot reach (the grant table

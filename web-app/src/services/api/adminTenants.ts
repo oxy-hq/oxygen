@@ -211,6 +211,8 @@ export interface AdminUserRow {
   partners: UserPartnerRef[];
   /** Highest org role ("owner" | "admin" | "member") — tenant hierarchy, not just a count. */
   top_org_role: string | null;
+  /** An org's service account: in no org by membership, by design. */
+  is_service_account?: boolean;
 }
 
 export interface AdminUserDetail extends AdminUserRow {

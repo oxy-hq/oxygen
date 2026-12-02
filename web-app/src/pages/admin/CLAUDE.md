@@ -252,8 +252,11 @@ per-app console on one route. Three rules came out of that, and they generalise:
 The pure parts are unit-tested and the tests are the specification: `adminNav.test.ts`
 (who reaches what, and what each page is called), `AdminAsync.test.tsx` (which of the
 four states wins), `groupByCause.test.ts` (nine identical failures are one incident),
-`AdminHome/findings.test.ts` (what is worth waking someone for — and what is not:
-an idle worker on a quiet queue, an app with no traffic), `fleetColumns.test.ts` (a
+`AdminHome/findings.test.ts` (what is worth waking someone for — a verdict nobody
+refreshed, a compile refused before it wrote a revision — and what is not: an idle
+worker on a quiet queue, an earlier rollout's pods, an app with no traffic),
+`workerLiveness.test.ts` (which silent worker is retired, not down — per Deployment),
+`healthClass.test.tsx` (one health class, read the same by every surface), `fleetColumns.test.ts` (a
 column nothing can answer is absent and named, never `—` per row) and
 `fleetFilters.test.ts` (a chip that selects everything is not a filter). The usage
 report applies the `fleetColumns` rule to its own table in

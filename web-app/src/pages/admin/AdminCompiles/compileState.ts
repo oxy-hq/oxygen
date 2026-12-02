@@ -7,7 +7,7 @@ import type { WorkspaceCompileRow } from "@/services/api/compiles";
  * "up to date" — which is true of a workspace still serving a revision from weeks ago
  * while every compile since has failed. On dev that read "ready · up to date" over a
  * history of 52 failures. The state below reads the latest main run against the last good
- * one. Draft and staging compiles (custom-app preview builds) are never promoted, so the
+ * one, and the newest finished compile *task* (`latest_attempt_failed_at`). Draft and staging compiles (custom-app preview builds) are never promoted, so the
  * rollup leaves them out of `latest_*`: a failed preview build is not a failing workspace.
  */
 export type CompileState = "failing" | "behind" | "compiling" | "none" | "ok";
@@ -16,6 +16,10 @@ const IN_FLIGHT = new Set(["queued", "pending", "compiling", "running"]);
 
 export function compileState(row: WorkspaceCompileRow): CompileState {
   if (row.latest_status === "failed") return "failing";
+  // A compile refused before it writes a revision (a DuckDB file database, say) leaves
+  // `latest_status` "ready" from weeks ago; only the failed task says otherwise. That is
+  // how Gia Foods read "up to date" on prod while its compile failed every ~6h.
+  if (row.latest_attempt_failed_at) return "failing";
   if (row.latest_status && IN_FLIGHT.has(row.latest_status)) return "compiling";
   if (!row.current_revision_id) return "none";
   if (!row.current_is_latest_ready) return "behind";

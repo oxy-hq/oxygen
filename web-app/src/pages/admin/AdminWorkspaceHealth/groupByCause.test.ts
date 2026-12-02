@@ -4,7 +4,7 @@ import type {
   WorkspaceHealthEntry,
   WorkspaceHealthStatus
 } from "@/services/api/workspaceHealth";
-import { groupByCause, normalizeReason, worseStatus } from "./groupByCause";
+import { groupByCause, groupStale, normalizeReason, worseStatus } from "./groupByCause";
 
 /**
  * The seeded fleet is the motivating case and the first test: nine workspaces, nine
@@ -153,5 +153,47 @@ describe("groupByCause", () => {
 
   it("returns nothing for an all-healthy fleet", () => {
     expect(groupByCause([entry("a", "healthy", []), entry("b", "healthy", [])])).toEqual([]);
+  });
+});
+
+describe("groupStale", () => {
+  const NOW = Date.parse("2026-12-02T14:00:00Z");
+  const at = (
+    name: string,
+    status: WorkspaceHealthStatus,
+    checked_at: string | null,
+    schedule_enabled: boolean | null = true
+  ): WorkspaceHealthEntry => ({
+    ...entry(name, status, status === "healthy" ? [] : ["old failure"]),
+    checked_at,
+    schedule_enabled,
+    interval_secs: 3600
+  });
+
+  it("takes stale verdicts out of the causes and groups them by why", () => {
+    // Prod, 2026-12-02: two live workspaces, the rest frozen since July/August.
+    const { current, stale } = groupStale(
+      [
+        at("pokehouse", "unhealthy", "2026-12-02T13:51:00Z"),
+        at("luong-test", "unhealthy", "2026-08-03T16:04:53Z", false),
+        at("mvp", "healthy", "2026-08-31T10:08:22Z", false),
+        at("ryi", "healthy", "2026-07-27T07:31:14Z", null),
+        at("stuck", "healthy", "2026-12-01T09:00:00Z", true)
+      ],
+      NOW
+    );
+    expect(current.map((w) => w.workspace_name)).toEqual(["pokehouse"]);
+    expect(stale.map((c) => [c.stale, c.workspaces.length, c.reason])).toEqual([
+      ["not_running", 1, "Not checked since Dec 1 — scheduled, but not evaluated"],
+      ["unscheduled", 1, "Not checked since Jul 27 — no health schedule"],
+      ["opted_out", 2, "Not checked since Aug 3 — health checks are off in config.yml"]
+    ]);
+    // Warn, never danger: nothing is known to be broken.
+    expect(stale.every((c) => c.status === "degraded")).toBe(true);
+  });
+
+  it("says never when a stale workspace was never checked", () => {
+    const { stale } = groupStale([at("new", "healthy", null)], NOW);
+    expect(stale[0].reason).toMatch(/^Never checked/);
   });
 });

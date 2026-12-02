@@ -45,6 +45,13 @@ function renderAs(isOwner: boolean, capabilities: PlatformCapability[], open = t
   return healthCalls.map((c) => c.enabled);
 }
 
+/** A verdict written a minute ago: current. Staleness has its own case. */
+const fresh = (status: string) => ({
+  status,
+  checked_at: new Date(Date.now() - 60_000).toISOString(),
+  interval_secs: 3600
+});
+
 describe("AdminSidebar's workspace-health badge", () => {
   beforeEach(() => {
     cleanup();
@@ -66,7 +73,7 @@ describe("AdminSidebar's workspace-health badge", () => {
 
   it("counts the workspaces that are not healthy, in the danger tone once one is unhealthy", () => {
     health.value = {
-      workspaces: [{ status: "healthy" }, { status: "degraded" }, { status: "unhealthy" }]
+      workspaces: [fresh("healthy"), fresh("degraded"), fresh("unhealthy")]
     };
     renderAs(true, []);
     const count = screen.getByTestId("workspace-health-nav-badge");
@@ -80,13 +87,28 @@ describe("AdminSidebar's workspace-health badge", () => {
   });
 
   it("says one workspace in the singular", () => {
-    health.value = { workspaces: [{ status: "degraded" }] };
+    health.value = { workspaces: [fresh("degraded")] };
     renderAs(true, []);
     expect(screen.getByRole("link", { name: "Workspace health, 1 workspace needs attention" }));
   });
 
+  it("counts a stale verdict, but never as a current outage", () => {
+    // Prod, 2026-12-02: thirteen verdicts frozen since July/August, one "unhealthy".
+    health.value = {
+      workspaces: [
+        fresh("healthy"),
+        { status: "unhealthy", checked_at: "2026-08-03T16:04:53Z", interval_secs: 3600 },
+        { status: "healthy", checked_at: "2026-08-31T10:24:36Z", interval_secs: 3600 }
+      ]
+    };
+    renderAs(true, []);
+    const count = screen.getByTestId("workspace-health-nav-badge");
+    expect(count.textContent).toBe("2");
+    expect(count.className.split(" ")).toContain(ADMIN_TONE.warn.text);
+  });
+
   it("shows a dot, not the number, on the closed rail", () => {
-    health.value = { workspaces: [{ status: "degraded" }] };
+    health.value = { workspaces: [fresh("degraded")] };
     renderAs(true, [], false);
     expect(screen.queryByTestId("workspace-health-nav-badge")).toBeNull();
     expect(screen.getByTestId("workspace-health-nav-badge-dot").className.split(" ")).toContain(

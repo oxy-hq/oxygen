@@ -1,13 +1,36 @@
 import ROUTES from "@/libs/utils/routes";
+import {
+  fleetSummary as airhouseSummary,
+  isProvisioned as isAirhouseProvisioned
+} from "@/pages/admin/AdminAirhouse/airhouseBrowserModel";
+import { credentialAge, STALE_AFTER_DAYS } from "@/pages/admin/AdminAirhouse/credentialAge";
 import { compileState } from "@/pages/admin/AdminCompiles/compileState";
 import { lifecycleVerdict } from "@/pages/admin/AdminCustomApps/appStatus";
-import { groupByCause } from "@/pages/admin/AdminWorkspaceHealth/groupByCause";
+import {
+  isProvisioned as isOltpProvisioned,
+  needsAttention as oltpNeedsAttention,
+  tenantProblem
+} from "@/pages/admin/AdminOltp/oltpBrowserModel";
+import {
+  groupByCause,
+  groupStale,
+  type HealthCause
+} from "@/pages/admin/AdminWorkspaceHealth/groupByCause";
 import type { AdminTone } from "@/pages/admin/components/adminTone";
-import { workerLiveness } from "@/pages/admin/components/workerLiveness";
+import { fleetLiveness } from "@/pages/admin/components/workerLiveness";
+import {
+  classifyHealth,
+  countByClass,
+  HEALTH_CLASS,
+  STALE_WHY_SHORT,
+  shortDate
+} from "@/pages/admin/components/workspaceHealthTone";
 import type { AdminOrgMeta, AdminUserRow, AdminWorkspaceRow } from "@/services/api/adminTenants";
+import type { AirhouseFleet } from "@/services/api/airhouseAdmin";
 import type { WorkspaceCompileRow } from "@/services/api/compiles";
 import type { QueueStatsResponse, WorkersResponse } from "@/services/api/internalJobs";
-import type { WorkspaceHealthResponse } from "@/services/api/workspaceHealth";
+import type { OltpTenantRow } from "@/services/api/oltp";
+import type { WorkspaceHealthEntry, WorkspaceHealthResponse } from "@/services/api/workspaceHealth";
 import type { FleetHealthResponse } from "@/types/apps";
 
 /**
@@ -68,7 +91,60 @@ const unanswered = (base: Omit<SourceReport, "findings">, what: string): SourceR
   okTone: "unknown"
 });
 
-export function healthReport(query: SourceInput<WorkspaceHealthResponse>): SourceReport {
+/**
+ * "Checked 3h ago": how old the evidence behind an all-clear is. `at` is the *oldest*
+ * of the checks it stands for, so the line never sounds fresher than its weakest part.
+ */
+export function evidenceAge(at: string | null | undefined, now = Date.now()): string | null {
+  const a = ago(at, now);
+  return a ? `checked ${a}` : null;
+}
+
+/** "3h ago", coarse on purpose: a home line, not a log. */
+export function ago(at: string | null | undefined, now = Date.now()): string | null {
+  if (!at) return null;
+  const mins = Math.max(0, Math.round((now - new Date(at).getTime()) / 60_000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+/** The earliest of some timestamps, or `null` when there are none. */
+function oldest(stamps: Array<string | null | undefined>): string | null {
+  return extreme(stamps, (a, b) => a < b);
+}
+
+/** The latest of some timestamps, or `null` when there are none. */
+function newest(stamps: Array<string | null | undefined>): string | null {
+  return extreme(stamps, (a, b) => a > b);
+}
+
+function extreme(
+  stamps: Array<string | null | undefined>,
+  wins: (a: number, b: number) => boolean
+): string | null {
+  let best: string | null = null;
+  for (const at of stamps) {
+    if (at && (best === null || wins(new Date(at).getTime(), new Date(best).getTime()))) best = at;
+  }
+  return best;
+}
+
+/** "oldest Jul 27 — 1 scheduled, not evaluated, 9 checks off in config.yml". */
+function staleDetail(stale: HealthCause[], now: number): string {
+  const since = oldest(stale.flatMap((c) => c.workspaces.map((w) => w.checked_at)));
+  const parts = stale.map(
+    (c) => `${c.workspaces.length} ${c.stale ? STALE_WHY_SHORT[c.stale] : ""}`
+  );
+  return `${since ? `oldest ${shortDate(since, now)} — ` : ""}${parts.join(", ")}`;
+}
+
+export function healthReport(
+  query: SourceInput<WorkspaceHealthResponse>,
+  now = Date.now()
+): SourceReport {
   const base = {
     key: "health",
     label: "Workspace health",
@@ -78,34 +154,64 @@ export function healthReport(query: SourceInput<WorkspaceHealthResponse>): Sourc
   if (query.isError || !query.data) return unanswered(base, "workspace health");
   const data = query.data;
 
-  const attention = data.workspaces.filter((w) => w.status !== "healthy");
-  if (attention.length === 0) {
-    return {
-      ...base,
-      findings: [],
-      ok: `All ${plural(data.workspaces.length, "workspace")} healthy.`
-    };
+  // A verdict nobody has refreshed in three check intervals is not evidence: on prod ten
+  // "healthy" rows were last written in July and August, and the home called the fleet
+  // healthy on their word. Stale workspaces are their own finding, never part of the
+  // all-clear, and never counted among the failing (their failure, if any, is history).
+  // A workspace that switched checks off in its config.yml is absent, not stale: it is
+  // the tenant's choice and nobody here can act on it, so it is named in the all-clear
+  // and never raised as a finding.
+  const { current, stale: allStale } = groupStale(data.workspaces, now);
+  const stale = allStale.filter((c) => c.stale && HEALTH_CLASS[c.stale].attention);
+  const n = countByClass(data.workspaces, now);
+  const staleCount = n.not_running + n.unscheduled;
+  const failing = current.filter((w) => classifyHealth(w, now) === "failing");
+  const findings: Finding[] = [];
+
+  if (failing.length > 0) {
+    const causes = groupByCause(failing);
+    const unhealthy = failing.filter((w) => w.status === "unhealthy").length;
+    findings.push({
+      id: "health-attention",
+      tone: unhealthy > 0 ? "danger" : "warn",
+      title: `${plural(failing.length, "workspace")} need${failing.length === 1 ? "s" : ""} attention`,
+      // The number that changes what you do: one cause is one fix, nine is an outage.
+      detail: `from ${plural(causes.length, "distinct cause")}`,
+      to: ROUTES.ADMIN.WORKSPACE_HEALTH
+    });
   }
-  const causes = groupByCause(attention);
-  const unhealthy = attention.filter((w) => w.status === "unhealthy").length;
-  return {
-    ...base,
-    findings: [
-      {
-        id: "health-attention",
-        tone: unhealthy > 0 ? "danger" : "warn",
-        title: `${plural(attention.length, "workspace")} need${attention.length === 1 ? "s" : ""} attention`,
-        // The number that changes what you do: one cause is one fix, nine is an outage.
-        detail: `from ${plural(causes.length, "distinct cause")}`,
-        to: ROUTES.ADMIN.WORKSPACE_HEALTH
-      }
-    ]
-  };
+  if (staleCount > 0) {
+    findings.push({
+      id: "health-stale",
+      tone: "warn",
+      title: `${plural(staleCount, "workspace")} not checked recently`,
+      // One line per reason, worst first: "scheduled, but not evaluated" is the
+      // platform's problem; "health checks are off" is a config.yml the tenant changed.
+      detail: staleDetail(stale, now),
+      to: `${ROUTES.ADMIN.WORKSPACE_HEALTH}?view=workspaces`
+    });
+  }
+  if (findings.length > 0) return { ...base, findings };
+
+  return { ...base, findings: [], ok: healthAllClear(current, n.opted_out, now) };
+}
+
+/**
+ * The all-clear: every workspace checked is healthy, how old the oldest check is, and how
+ * many opted out. With nothing checked it says so, never "All 0 workspaces healthy" — a
+ * claim of health over an empty set.
+ */
+function healthAllClear(current: WorkspaceHealthEntry[], optedOut: number, now: number): string {
+  const tail = optedOut > 0 ? ` · ${optedOut} opted out` : "";
+  if (current.length === 0) return `No workspace is being checked${tail}.`;
+  const age = evidenceAge(oldest(current.map((w) => w.checked_at)), now);
+  return `All ${plural(current.length, "workspace")} healthy${age ? ` · ${age}` : ""}${tail}.`;
 }
 
 export function jobsReport(
   statsQuery: SourceInput<QueueStatsResponse>,
-  workersQuery: SourceInput<WorkersResponse>
+  workersQuery: SourceInput<WorkersResponse>,
+  now = Date.now()
 ): SourceReport {
   const base = {
     key: "jobs",
@@ -147,27 +253,50 @@ export function jobsReport(
 
   // `supported: false` means the deployment's schema predates the column — that is a
   // missing capability, not a broken fleet, so it must not read as an alert.
-  if (workers?.supported) {
-    const stale = workers.workers.filter((w) => workerLiveness(w.last_claim_at) === "stale");
-    if (stale.length > 0) {
-      findings.push({
-        id: "jobs-stale-workers",
-        tone: "danger",
-        title: `${plural(stale.length, "worker")} stale`,
-        detail:
-          stale.length === workers.workers.length
-            ? "the whole fleet has stopped claiming"
-            : `of ${workers.workers.length} in the fleet`,
-        to: ROUTES.ADMIN.INTERNAL_JOBS
-      });
-    }
-  }
+  if (!workers?.supported) return { ...base, findings };
+  const fleet = workerFindings(workers, now);
+  return {
+    ...base,
+    findings: [...findings, ...fleet.findings],
+    ok: fleet.size > 0 ? fleet.ok : base.ok
+  };
+}
 
-  const ok =
-    workers?.supported && workers.workers.length > 0
-      ? `Queue clear; ${plural(workers.workers.length, "worker")} answering.`
-      : base.ok;
-  return { ...base, findings, ok };
+/**
+ * The worker half of the jobs source. Retired workers — earlier rollouts' pods, still
+ * listed — are left out of both the finding and its denominator: "9 stale of 12" was nine
+ * old pods and a healthy fleet.
+ */
+function workerFindings(
+  workers: WorkersResponse,
+  now: number
+): { findings: Finding[]; size: number; ok: string } {
+  const liveness = fleetLiveness(workers.workers, now);
+  const retired = [...liveness.values()].filter((l) => l === "retired").length;
+  const size = workers.workers.length - retired;
+  const stale = workers.workers.filter((w) => liveness.get(w.worker_id) === "stale").length;
+  const findings: Finding[] =
+    stale === 0
+      ? []
+      : [
+          {
+            id: "jobs-stale-workers",
+            tone: "danger",
+            title: `${plural(stale, "worker")} stale`,
+            detail:
+              stale === size
+                ? "the whole fleet has stopped claiming"
+                : `of ${size} in the current fleet`,
+            to: ROUTES.ADMIN.INTERNAL_JOBS
+          }
+        ];
+  const lastClaim = newest(workers.workers.map((w) => w.last_claim_at));
+  const parts = [
+    `Queue clear; ${plural(size, "worker")} answering`,
+    retired > 0 ? ` (${retired} retired)` : "",
+    lastClaim ? ` · last claim ${ago(lastClaim, now)}` : ""
+  ];
+  return { findings, size, ok: `${parts.join("")}.` };
 }
 
 export function compilesReport(
@@ -288,12 +417,130 @@ export function appsReport(query: SourceInput<FleetHealthResponse>): SourceRepor
   return { ...base, findings, ok: `All ${plural(data.apps.length, "published app")} serving.` };
 }
 
+/**
+ * The org OLTP fleet: the same rule as the OLTP page's own "need attention" number
+ * (`needsAttention` in its browser model), so the two can never disagree. Drift is split
+ * out from the rest because it is the common case and a different fix: a platform schema
+ * behind but still serving, where `failed` and "no analyst" serve nothing.
+ */
+export function oltpReport(query: SourceInput<OltpTenantRow[]>): SourceReport {
+  const base = {
+    key: "oltp",
+    label: "OLTP",
+    to: ROUTES.ADMIN.OLTP,
+    ok: "Every org database is serving its current schema."
+  };
+  if (query.isError || !query.data) return unanswered(base, "the OLTP fleet");
+  const provisioned = query.data.filter(isOltpProvisioned);
+  const attention = provisioned.filter(oltpNeedsAttention);
+  const findings: Finding[] = [];
+
+  const broken = attention.filter((r) => tenantProblem(r)?.tone === "danger");
+  const drift = attention.filter((r) => tenantProblem(r)?.label === "drift");
+  const other = attention.filter((r) => !broken.includes(r) && !drift.includes(r));
+  if (broken.length > 0) {
+    findings.push({
+      id: "oltp-broken",
+      tone: "danger",
+      title: `${plural(broken.length, "org database")} not serving`,
+      detail: summarize(broken.map((r) => `${r.org_name} (${tenantProblem(r)?.label})`)),
+      to: ROUTES.ADMIN.OLTP
+    });
+  }
+  if (drift.length > 0) {
+    findings.push({
+      id: "oltp-drift",
+      tone: "warn",
+      title: `${plural(drift.length, "org database")} with schema drift`,
+      detail: `platform schema behind — ${summarize(drift.map((r) => r.org_name))}`,
+      to: ROUTES.ADMIN.OLTP
+    });
+  }
+  if (other.length > 0) {
+    findings.push({
+      id: "oltp-other",
+      tone: "warn",
+      title: `${plural(other.length, "org database")} not active`,
+      detail: summarize(other.map((r) => `${r.org_name} (${tenantProblem(r)?.label})`)),
+      to: ROUTES.ADMIN.OLTP
+    });
+  }
+  return { ...base, findings, ok: `All ${plural(provisioned.length, "org database")} serving.` };
+}
+
+/**
+ * The Airhouse fleet: a warehouse that cannot serve (the page's `fleetSummary`), and a
+ * service-account key past its rotation age (`credentialAge`, 90 days). The key is the
+ * quiet one: it works until the day it is revoked, and the page drew it in amber — "never
+ * rotated · 199d" — where nobody looking at the home would see it.
+ */
+export function airhouseReport(query: SourceInput<AirhouseFleet>, now = Date.now()): SourceReport {
+  const base = {
+    key: "airhouse",
+    label: "Airhouse",
+    to: ROUTES.ADMIN.AIRHOUSE,
+    ok: "Every warehouse is serving and its key is in date."
+  };
+  if (query.isError || !query.data) return unanswered(base, "the Airhouse fleet");
+  const rows = query.data.rows;
+  const summary = airhouseSummary(rows);
+  const findings: Finding[] = [];
+
+  if (summary.attention > 0) {
+    findings.push({
+      id: "airhouse-attention",
+      tone: summary.broken > 0 ? "danger" : "warn",
+      title: `${plural(summary.attention, "warehouse")} cannot serve`,
+      detail: [
+        summary.broken > 0 ? `${summary.broken} with no service account` : null,
+        summary.degraded > 0 ? `${summary.degraded} not active` : null
+      ]
+        .filter(Boolean)
+        .join(", "),
+      to: ROUTES.ADMIN.AIRHOUSE
+    });
+  }
+  const overdue = rows.filter((r) => isAirhouseProvisioned(r) && credentialAge(r, now).overdue);
+  if (overdue.length > 0) {
+    const never = overdue.filter((r) => !r.sa_rotated_at).length;
+    findings.push({
+      id: "airhouse-keys",
+      tone: "warn",
+      title: `${plural(overdue.length, "Airhouse key")} ${never === overdue.length ? "never rotated" : "overdue for rotation"}`,
+      detail: `${STALE_AFTER_DAYS}+ days old — ${summarize(overdue.map((r) => r.org_name))}`,
+      to: ROUTES.ADMIN.AIRHOUSE
+    });
+  }
+  // A truncated provisioned half is a prefix: say the all-clear covers what was read.
+  const ok = query.data.truncated.provisioned
+    ? `The ${plural(summary.provisioned, "warehouse")} read: all serving, keys in date.`
+    : `All ${plural(summary.provisioned, "warehouse")} serving, keys in date.`;
+  return { ...base, findings, ok };
+}
+
+/** "Acme, Globex and 3 more". */
+function summarize(names: string[], show = 2): string {
+  const unique = [...new Set(names)];
+  if (unique.length <= show) return unique.join(", ");
+  return `${unique.slice(0, show).join(", ")} and ${unique.length - show} more`;
+}
+
 /** The three tenant directories the tenants source reads, each optional by grant. */
 export type TenantInputs = {
   orgs?: SourceInput<AdminOrgMeta[]>;
   users?: SourceInput<AdminUserRow[]>;
   workspaces?: SourceInput<AdminWorkspaceRow[]>;
+  /**
+   * The page size each directory was read with. The lists carry no total, so a full
+   * page is a fleet this never saw the end of: its counts read "200+", not "200".
+   */
+  pageSize?: number;
 };
+
+/** "94 users", or "94+ users" when it was counted on a page that came back full. */
+function counted(n: number, one: string, more: boolean): string {
+  return `${n}${more ? "+" : ""} ${n === 1 && !more ? one : `${one}s`}`;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -306,9 +553,14 @@ export function findStaleOrgs(orgs: AdminOrgMeta[], days = 90, now = Date.now())
   );
 }
 
-/** Active users who belong to no org — signed up, and landed nowhere. */
+/**
+ * Active users who belong to no org — signed up, and landed nowhere. Service accounts
+ * are org-owned and in no org by membership on purpose, and the Users list this finding
+ * links to (`filter=no-org`) leaves them out; counting them made Home's number larger
+ * than the list it opened (prod: 94 here, 91 there).
+ */
 function findOrglessUsers(users: AdminUserRow[]): AdminUserRow[] {
-  return users.filter((u) => u.org_count === 0 && u.status === "active");
+  return users.filter((u) => u.org_count === 0 && u.status === "active" && !u.is_service_account);
 }
 
 /**
@@ -321,7 +573,7 @@ function findOrglessUsers(users: AdminUserRow[]): AdminUserRow[] {
  * otherwise), and a directory that did not answer makes the whole source unanswered
  * rather than quietly reporting the others as all clear.
  */
-export function tenantsReport({ orgs, users, workspaces }: TenantInputs): SourceReport {
+export function tenantsReport({ orgs, users, workspaces, pageSize }: TenantInputs): SourceReport {
   const base = {
     key: "tenants",
     label: "Tenants",
@@ -334,19 +586,44 @@ export function tenantsReport({ orgs, users, workspaces }: TenantInputs): Source
     return unanswered(base, "the tenant directories");
   }
 
+  const findings: Finding[] = [
+    ...(workspaces?.data ? workspaceFindings(workspaces.data) : []),
+    ...(users?.data ? orglessFindings(users.data, pageWasFull(users.data, pageSize)) : []),
+    ...(orgs?.data ? staleOrgFindings(orgs.data) : [])
+  ];
+  const totals = [
+    orgs?.data ? counted(orgs.data.length, "org", pageWasFull(orgs.data, pageSize)) : null,
+    users?.data ? counted(users.data.length, "user", pageWasFull(users.data, pageSize)) : null,
+    workspaces?.data
+      ? counted(workspaces.data.length, "workspace", pageWasFull(workspaces.data, pageSize))
+      : null
+  ].filter(Boolean);
+  return { ...base, findings, ok: `${totals.join(", ")} — nothing stranded.` };
+}
+
+/** Whether a directory page came back full: its counts are then a floor, not a total. */
+function pageWasFull(rows: unknown[], pageSize: number | undefined): boolean {
+  return pageSize !== undefined && rows.length >= pageSize;
+}
+
+/** "Acme", or "Acme and 3 more". */
+function firstAndMore(names: string[]): string {
+  return names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} more`;
+}
+
+function workspaceFindings(rows: AdminWorkspaceRow[]): Finding[] {
   const findings: Finding[] = [];
-  const failed = workspaces?.data?.filter((w) => w.status === "failed") ?? [];
+  const failed = rows.filter((w) => w.status === "failed");
   if (failed.length > 0) {
     findings.push({
       id: "tenants-failed-workspaces",
       tone: "danger",
       title: `${plural(failed.length, "workspace")} failed to provision`,
-      detail:
-        failed.length === 1 ? failed[0].name : `${failed[0].name} and ${failed.length - 1} more`,
+      detail: firstAndMore(failed.map((w) => w.name)),
       to: `${ROUTES.ADMIN.WORKSPACES}?status=failed`
     });
   }
-  const orphan = workspaces?.data?.filter((w) => w.org_id === null) ?? [];
+  const orphan = rows.filter((w) => w.org_id === null);
   if (orphan.length > 0) {
     findings.push({
       id: "tenants-orphan-workspaces",
@@ -356,33 +633,37 @@ export function tenantsReport({ orgs, users, workspaces }: TenantInputs): Source
       to: ROUTES.ADMIN.WORKSPACES
     });
   }
-  const orgless = users?.data ? findOrglessUsers(users.data) : [];
-  if (orgless.length > 0) {
-    findings.push({
+  return findings;
+}
+
+function orglessFindings(rows: AdminUserRow[], pageFull: boolean): Finding[] {
+  const orgless = findOrglessUsers(rows);
+  if (orgless.length === 0) return [];
+  return [
+    {
       id: "tenants-orgless-users",
       tone: "warn",
-      title: `${plural(orgless.length, "active user")} in no org`,
+      // A count from one page of users is a floor once that page came back full.
+      title: `${counted(orgless.length, "active user", pageFull)} in no org`,
       detail: "signed up and landed nowhere",
-      to: ROUTES.ADMIN.TENANTS_OF("users")
-    });
-  }
-  const stale = orgs?.data ? findStaleOrgs(orgs.data) : [];
-  if (stale.length > 0) {
-    findings.push({
+      // Straight to the users the finding is about, not the whole directory.
+      to: `${ROUTES.ADMIN.TENANTS_OF("users")}&filter=no-org`
+    }
+  ];
+}
+
+function staleOrgFindings(rows: AdminOrgMeta[]): Finding[] {
+  const stale = findStaleOrgs(rows);
+  if (stale.length === 0) return [];
+  return [
+    {
       id: "tenants-stale-orgs",
       tone: "warn",
       title: `${plural(stale.length, "org")} with no members after 90 days`,
-      detail: stale.length === 1 ? stale[0].name : `${stale[0].name} and ${stale.length - 1} more`,
+      detail: firstAndMore(stale.map((o) => o.name)),
       to: ROUTES.ADMIN.TENANTS_OF("orgs")
-    });
-  }
-
-  const counted = [
-    orgs?.data ? plural(orgs.data.length, "org") : null,
-    users?.data ? plural(users.data.length, "user") : null,
-    workspaces?.data ? plural(workspaces.data.length, "workspace") : null
-  ].filter(Boolean);
-  return { ...base, findings, ok: `${counted.join(", ")} — nothing stranded.` };
+    }
+  ];
 }
 
 const TONE_RANK: Record<Finding["tone"], number> = { danger: 0, warn: 1 };

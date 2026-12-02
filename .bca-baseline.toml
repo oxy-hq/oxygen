@@ -14819,39 +14819,9 @@ value = 49.72926703662542
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminHome/findings.ts"
-qualified = "jobsReport"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminHome/findings.ts"
-qualified = "tenantsReport"
-metric = "cognitive"
-value = 18.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminHome/findings.ts"
 qualified = "tenantsReport"
 metric = "cyclomatic"
-value = 27.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminHome/index.tsx"
-qualified = "AdminHome"
-metric = "abc"
-value = 59.16924876994806
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminHome/index.tsx"
-qualified = "AdminHome"
-metric = "cognitive"
-value = 35.0
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminHome/index.tsx"
-qualified = "AdminHome"
-metric = "cyclomatic"
-value = 37.0
+value = 17.0
 
 [[entry]]
 path = "web-app/src/pages/admin/AdminInternalJobs/components/JobsConsole/JobRow.tsx"

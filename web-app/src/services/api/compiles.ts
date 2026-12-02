@@ -78,6 +78,14 @@ export interface WorkspaceCompileRow {
   ready_count: number;
   failed_count: number;
   current_is_latest_ready: boolean;
+  /**
+   * When the newest finished main compile *task* failed and nothing compiled since. A
+   * compile refused before it writes a revision leaves `latest_status` untouched, so
+   * this is the only trace of it. Absent from servers that predate the field.
+   */
+  latest_attempt_failed_at?: string | null;
+  /** That attempt's error, as its run recorded it. */
+  latest_attempt_error?: string | null;
 }
 
 export interface ListWorkspaceCompilesResponse {

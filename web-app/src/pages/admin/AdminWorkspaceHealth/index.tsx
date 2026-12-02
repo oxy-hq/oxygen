@@ -9,9 +9,10 @@ import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
 import { AdminPage } from "@/pages/admin/components/AdminPage";
+import { countByClass } from "@/pages/admin/components/workspaceHealthTone";
 import { CauseCard } from "./components/CauseCard";
 import { WorkspaceTable } from "./components/WorkspaceTable";
-import { groupByCause } from "./groupByCause";
+import { groupByCause, groupStale } from "./groupByCause";
 
 /**
  * Cross-tenant workspace health rollup, from `GET /admin/workspace-health`.
@@ -91,9 +92,20 @@ export default function AdminWorkspaceHealthPage() {
         }
       >
         {(data) => {
-          const causes = groupByCause(data.workspaces);
-          const unhealthy = data.workspaces.filter((w) => w.status !== "healthy").length;
-          const healthy = data.workspaces.length - unhealthy;
+          // A verdict older than three of its own check intervals is not a cause: it
+          // leaves the failure grouping and is listed as stale, by why it stopped.
+          const { current, stale } = groupStale(data.workspaces);
+          const failures = groupByCause(current);
+          const causes = [...failures, ...stale];
+          // Every count reads the one classifier (`countByClass`): opted out is listed,
+          // muted, and counted on its own; only the stale verdicts the platform owes need
+          // a person.
+          const n = countByClass(data.workspaces);
+          const optedOut = n.opted_out;
+          const staleCount = n.not_running + n.unscheduled;
+          const failing = n.failing;
+          const attention = failing + staleCount;
+          const healthy = n.healthy;
 
           return (
             <>
@@ -105,23 +117,39 @@ export default function AdminWorkspaceHealthPage() {
                   {
                     id: "attention",
                     label: "Need attention",
-                    value: unhealthy,
+                    value: attention,
                     caption: `of ${data.workspaces.length} evaluated`,
-                    tone: "danger",
-                    quiet: unhealthy === 0
+                    tone: failing > 0 ? "danger" : "warn",
+                    quiet: attention === 0
+                  },
+                  {
+                    id: "stale",
+                    label: "Stale",
+                    value: staleCount,
+                    caption: "scheduled, not checked in 3 intervals",
+                    tone: "warn",
+                    quiet: staleCount === 0
+                  },
+                  {
+                    id: "opted-out",
+                    label: "Opted out",
+                    value: optedOut,
+                    caption: "checks off in config.yml",
+                    quiet: true
                   },
                   {
                     id: "causes",
                     label: "Distinct causes",
-                    value: causes.length,
+                    // Failures only: "not checked since" is not a cause, it has its own number.
+                    value: failures.length,
                     caption: "one failure, every workspace it hit",
-                    quiet: causes.length === 0
+                    quiet: failures.length === 0
                   },
                   {
                     id: "healthy",
                     label: "Healthy",
                     value: healthy,
-                    caption: "passing every check",
+                    caption: "passing every check, checked recently",
                     quiet: healthy === 0
                   }
                 ]}

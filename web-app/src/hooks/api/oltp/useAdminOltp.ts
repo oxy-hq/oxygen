@@ -106,8 +106,10 @@ export function useDeprovisionOltp(orgId: string | undefined) {
 }
 
 /** The fleet-wide list backing the OLTP sidebar page. */
-export function useOltpTenants() {
+/** `enabled: false` for a caller whose grant cannot reach the route (the console home). */
+export function useOltpTenants({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: tenantsKey(),
     queryFn: listOltpTenants,
     staleTime: 30_000

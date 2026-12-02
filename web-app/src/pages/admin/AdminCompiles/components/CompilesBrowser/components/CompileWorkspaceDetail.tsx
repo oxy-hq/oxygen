@@ -89,6 +89,21 @@ export const CompileWorkspaceDetail = ({ row }: { row: WorkspaceCompileRow }) =>
         ]}
       />
 
+      {row.latest_attempt_failed_at ? (
+        // A compile refused before it wrote a revision has no revision to open, so its
+        // error is printed here, whole: it is why this workspace reads Failing.
+        <section className='space-y-1' data-testid='admin-compiles-workspace-attempt-failed'>
+          <p className={cn("font-medium text-xs", ADMIN_TONE.danger.text)}>
+            Latest compile failed {formatRelative(row.latest_attempt_failed_at)}
+          </p>
+          {row.latest_attempt_error ? (
+            <p className='whitespace-pre-wrap break-words font-mono text-muted-foreground text-xs leading-relaxed'>
+              {row.latest_attempt_error}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
       <nav className='flex flex-wrap gap-4 text-xs'>
         <PaneLink to={ROUTES.ADMIN.WORKSPACE_DETAIL(row.workspace_id)} testId='workspace'>
           Workspace

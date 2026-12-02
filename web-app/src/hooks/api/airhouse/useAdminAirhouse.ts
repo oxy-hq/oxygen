@@ -24,8 +24,10 @@ export function airhouseErrorMessage(err: unknown, fallback: string): string {
 }
 
 /** Every workspace, with its Airhouse tenant when it has one. */
-export function useAirhouseFleet() {
+/** `enabled: false` for a caller whose grant cannot reach the route (the console home). */
+export function useAirhouseFleet({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: fleetKey(),
     queryFn: listAirhouseFleet,
     // Provisioning is slow and rare; nothing else mutates this behind our back.

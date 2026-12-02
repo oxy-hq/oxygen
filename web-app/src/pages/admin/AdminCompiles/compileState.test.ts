@@ -26,6 +26,16 @@ describe("compileState", () => {
     // The dev case: serving a ready revision from 18 days ago, every compile since failed.
     expect(compileState(row({ latest_status: "failed", failed_count: 52 }))).toBe("failing");
   });
+  it("calls a workspace failing when its last compile was refused before any revision", () => {
+    // Gia Foods on prod: last revision ready in September, refused every ~6h since — the
+    // refusal (a DuckDB file database) happens before a revision row is written.
+    expect(
+      compileState(
+        row({ latest_status: "ready", latest_attempt_failed_at: "2026-12-02T08:59:25Z" })
+      )
+    ).toBe("failing");
+    expect(compileState(row({ latest_attempt_failed_at: null }))).toBe("ok");
+  });
   it("calls one behind when a newer good revision is not promoted", () => {
     expect(compileState(row({ current_is_latest_ready: false }))).toBe("behind");
   });

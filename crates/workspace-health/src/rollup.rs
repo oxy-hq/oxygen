@@ -77,6 +77,15 @@ pub struct WorkspaceHealthRow {
     /// the "last checked" display so operators can tell stale rollups from live
     /// ones (the sweep runs every 10 minutes).
     checked_at: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Whether this workspace's `health_eval` schedule still fires: `false` when
+    /// it was switched off (no `health_check:` block, or `enabled: false`), `None`
+    /// when it has no schedule row at all. Either way `checked_at` stops moving
+    /// and the verdict above is frozen — the state row is never deleted — so the
+    /// console reads this to say *why* a verdict is old, not just that it is.
+    schedule_enabled: Option<bool>,
+    /// The schedule's cadence in seconds, so "older than a few check intervals"
+    /// is measured against this workspace's interval rather than a guess.
+    interval_secs: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -96,6 +105,7 @@ pub async fn health_rollup(
         return Ok(Vec::new());
     }
     let labels = queries::gather_workspace_labels(db).await?;
+    let schedules = queries::gather_health_schedules(db).await?;
 
     let mut find = entity::workspace_health_state::Entity::find();
     if let Some(ids) = workspace_ids {
@@ -110,7 +120,8 @@ pub async fn health_rollup(
         .into_iter()
         .filter_map(|r| {
             let label = labels.get(&r.workspace_id)?;
-            Some(row_from_state(r, label))
+            let schedule = schedules.get(&r.workspace_id).copied();
+            Some(row_from_state(r, label, schedule))
         })
         .collect();
     // Worst-first: Unhealthy > Degraded > Healthy.
@@ -171,6 +182,7 @@ fn payload_parts(
 fn row_from_state(
     r: entity::workspace_health_state::Model,
     label: &queries::WorkspaceLabel,
+    schedule: Option<queries::HealthSchedule>,
 ) -> WorkspaceHealthRow {
     let changed_at = r.changed_at;
     let checked_at = r.updated_at;
@@ -191,6 +203,8 @@ fn row_from_state(
         last_smoke_at,
         changed_at: Some(changed_at),
         checked_at: Some(checked_at),
+        schedule_enabled: schedule.map(|s| s.enabled),
+        interval_secs: schedule.and_then(|s| s.interval_secs),
     }
 }
 
@@ -260,6 +274,15 @@ mod tests {
         assert_eq!(parts.reconciliation.as_array().unwrap().len(), 1);
         assert_eq!(parts.smoke.as_array().unwrap().len(), 1);
         assert_eq!(parts.smoke_probes.as_array().unwrap().len(), 1);
+    }
+
+    /// The cadence is read back from the sentinel the reconcile writes; anything
+    /// else is "unknown", never a guessed number.
+    #[test]
+    fn interval_is_read_from_the_sentinel_only() {
+        assert_eq!(queries::interval_secs_of("@interval:1800"), Some(1800));
+        assert_eq!(queries::interval_secs_of("0 * * * *"), None);
+        assert_eq!(queries::interval_secs_of("@interval:soon"), None);
     }
 
     /// Anomalies no longer vote on the verdict (see `evaluator::WorkspaceSignals`),

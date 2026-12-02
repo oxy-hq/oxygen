@@ -60,6 +60,16 @@ pub struct WorkspaceRow {
     /// `false` when a newer ready `main` revision exists that is NOT the
     /// promoted current — i.e. a good revision sitting un-promoted.
     pub current_is_latest_ready: bool,
+    /// When the workspace's newest finished **main** compile *task* failed, if it did
+    /// and nothing compiled since. A compile can be refused before it writes a revision
+    /// (a `duckdb_file_database` config is refused at the door), so `latest_status`
+    /// alone read "ready · up to date" over a workspace whose every compile for a week
+    /// had failed: Gia Foods on prod, every ~6h. `None` when the newest attempt
+    /// succeeded, or is older than the latest main revision (a completed task is kept
+    /// 7 days and a failed one 30, so an old failure can outlive the success after it).
+    pub latest_attempt_failed_at: Option<DateTime<Utc>>,
+    /// That failed attempt's error, as its run recorded it.
+    pub latest_attempt_error: Option<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -87,6 +97,8 @@ struct WorkspaceAggRow {
     revision_count: i64,
     ready_count: i64,
     failed_count: i64,
+    latest_attempt_failed_at: Option<DateTime<Utc>>,
+    latest_attempt_error: Option<String>,
 }
 
 impl From<WorkspaceAggRow> for WorkspaceRow {
@@ -114,6 +126,8 @@ impl From<WorkspaceAggRow> for WorkspaceRow {
             ready_count: r.ready_count,
             failed_count: r.failed_count,
             current_is_latest_ready,
+            latest_attempt_failed_at: r.latest_attempt_failed_at,
+            latest_attempt_error: r.latest_attempt_error,
         }
     }
 }
@@ -179,6 +193,27 @@ pub async fn list_workspaces(
     }))
 }
 
+/// The newest finished main compile task of the row's workspace, whatever became of
+/// it. Its predicates are `idx_task_queue_compile_terminal`'s
+/// (`((spec->>'workspace_id'), updated_at DESC) WHERE spec->>'type' = 'compile'`), the
+/// index the compile self-heal's backoff read already rides — change them together.
+const ATTEMPT_LATERAL: &str = "LEFT JOIN LATERAL ( \
+        SELECT q.queue_status, q.updated_at, run.error_message \
+        FROM agentic_task_queue q \
+        LEFT JOIN agentic_runs run ON run.id = q.run_id \
+        WHERE q.spec->>'type' = 'compile' \
+          AND q.spec->>'workspace_id' = w.id::text \
+          AND q.queue_status IN ('completed', 'failed', 'dead', 'cancelled') \
+          AND COALESCE(q.spec->>'kind', 'main') = 'main' \
+        ORDER BY q.updated_at DESC LIMIT 1 \
+    ) attempt ON true";
+
+/// When that attempt failed, if it is the workspace's last word: failed or dead, and
+/// newer than its latest main revision.
+const ATTEMPT_FAILED: &str = "(CASE WHEN attempt.queue_status IN ('failed', 'dead') \
+        AND (latest.started_at IS NULL OR attempt.updated_at > latest.started_at) \
+        THEN attempt.updated_at END)";
+
 /// The rollup's statement. `in_scope` is the grant fence, already bound into the
 /// values after `$1..$4`. Pure, so the shape that decides each row's state — which
 /// revisions count as its latest — is testable without a database.
@@ -199,7 +234,10 @@ fn workspaces_sql(in_scope: &str) -> String {
         lr.latest_ready_revision_id AS latest_ready_revision_id, \
         COALESCE(agg.revision_count, 0) AS revision_count, \
         COALESCE(agg.ready_count, 0) AS ready_count, \
-        COALESCE(agg.failed_count, 0) AS failed_count \
+        COALESCE(agg.failed_count, 0) AS failed_count, \
+        {ATTEMPT_FAILED} AS latest_attempt_failed_at, \
+        CASE WHEN {ATTEMPT_FAILED} IS NOT NULL THEN attempt.error_message END \
+            AS latest_attempt_error \
     FROM workspaces w \
     LEFT JOIN organizations o ON o.id = w.org_id \
     LEFT JOIN ( \
@@ -221,12 +259,13 @@ fn workspaces_sql(in_scope: &str) -> String {
         WHERE r.workspace_id = w.id AND r.status = 'ready' AND r.kind = 'main' \
         ORDER BY started_at DESC LIMIT 1 \
     ) lr ON true \
+    {ATTEMPT_LATERAL} \
     WHERE (w.path IS NOT NULL OR agg.revision_count IS NOT NULL) \
         AND ($3::text IS NULL OR w.id::text ILIKE '%' || $3 || '%' \
              OR w.name ILIKE '%' || $3 || '%' \
              OR o.name ILIKE '%' || $3 || '%') \
         AND ($4::text IS NULL OR cur.status = $4){in_scope} \
-    ORDER BY (latest.status = 'failed') DESC NULLS LAST, \
+    ORDER BY (latest.status = 'failed' OR {ATTEMPT_FAILED} IS NOT NULL) DESC NULLS LAST, \
         latest.started_at DESC NULLS LAST \
     LIMIT $1 OFFSET $2"
     )
@@ -264,7 +303,32 @@ mod tests {
     fn failing_workspaces_sort_first() {
         let sql = workspaces_sql("");
         assert!(
-            sql.contains("ORDER BY (latest.status = 'failed') DESC NULLS LAST"),
+            sql.contains("ORDER BY (latest.status = 'failed' OR "),
+            "{sql}"
+        );
+    }
+
+    /// A compile refused before it wrote a revision is still a failing workspace:
+    /// the newest finished main compile task is read, and a failed one leads the page.
+    #[test]
+    fn a_failed_compile_task_counts_without_a_revision() {
+        let sql = workspaces_sql("");
+        assert!(
+            sql.contains("attempt.queue_status IN ('failed', 'dead')"),
+            "{sql}"
+        );
+        assert!(
+            sql.contains("ORDER BY (latest.status = 'failed' OR (CASE WHEN attempt"),
+            "{sql}"
+        );
+        // Only main compiles: a failed staging preview build is not the workspace's.
+        assert!(
+            sql.contains("COALESCE(q.spec->>'kind', 'main') = 'main'"),
+            "{sql}"
+        );
+        // An old failure is not the last word once a newer revision exists.
+        assert!(
+            sql.contains("attempt.updated_at > latest.started_at"),
             "{sql}"
         );
     }
