@@ -232,7 +232,6 @@ pub async fn get_current_user(
     )
 )]
 pub async fn get_current_user_public(
-    axum::extract::State(_app_state): axum::extract::State<oxy_app_core::AppState>,
     headers: axum::http::HeaderMap,
 ) -> Result<Json<Option<UserInfo>>, StatusCode> {
     // Try to authenticate using the same logic as the middleware

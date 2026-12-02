@@ -188,13 +188,13 @@ fn router(db: DatabaseConnection) -> axum::Router {
 /// [`router`] with the `AlertSender` fake the caller inspects.
 fn router_with_alerts(db: DatabaseConnection, alerts: Arc<RecordingAlerts>) -> axum::Router {
     axum::Router::new()
-        .merge(routes::router::<()>(
+        .merge(routes::router(
             db.clone(),
             oxy_api_cameras::airhouse::shared(),
         ))
         .nest(
             "/{workspace_id}",
-            routes::workspace_routes::<()>(
+            routes::workspace_routes(
                 db,
                 alerts,
                 oxy_api_cameras::org_secrets::shared(),
@@ -4561,7 +4561,7 @@ async fn external_clip_route_mounted_and_rejects_cross_workspace_key() {
     // build_external_workspace_routes mounts it — no auth/db layer.
     let app = axum::Router::<()>::new().nest(
         "/{workspace_id}",
-        oxy_api_cameras::routes::external_clip_routes::<()>(),
+        oxy_api_cameras::routes::external_clip_routes(),
     );
     let foreign_key = format!("compliance/{}/2026-05-30/abc.mp4", ws_b);
     let report_id = Uuid::new_v4();

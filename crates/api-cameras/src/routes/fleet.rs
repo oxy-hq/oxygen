@@ -39,10 +39,7 @@ use oxy_cameras::service::fleet::{
     self, AnnounceInput, AnnounceOutcome, BootstrapInput, decode_signature,
 };
 
-pub fn routes<S>() -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
+pub fn routes() -> Router {
     Router::new()
         .route("/fleet/announce/{device_id}", post(announce))
         .route("/fleet/bootstrap/{device_id}", post(bootstrap))

@@ -316,10 +316,13 @@ pub async fn api_router_with_state(
     //     integrations/unifi/*) is merged into build_workspace_routes,
     //     so it sits behind workspace_middleware + auth_middleware and
     //     trusts the URL's workspace_id.
-    let camera_routes = oxy_api_cameras::routes::router::<AppState>(
+    //   Neither needs router state (domain S1), so each is lifted into its
+    //   tree with `.with_state(())`.
+    let camera_routes = oxy_api_cameras::routes::router(
         agentic.state.db.clone(),
         oxy_api_cameras::airhouse::shared(),
-    );
+    )
+    .with_state(());
     // The function runtime, for the handlers that run a function on a
     // person's behalf (a notification's function action), built here over the
     // process's driver ports, since a function's `ctx.airway` seeds through

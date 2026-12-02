@@ -6,6 +6,7 @@ use crate::error::SlackError;
 use crate::events::execution::SlackRunHost;
 use crate::signature::verify_request;
 use crate::types::{Event, EventCallback, EventPayload};
+use crate::webhooks::state::SlackWebhookState;
 use crate::webhooks::tenant_resolver::{ResolvedTenant, resolve};
 use axum::Json;
 use axum::body::Bytes;
@@ -13,31 +14,29 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use chrono::Utc;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use serde_json::json;
 
 /// What a webhook handler factory's handler returns: the route's future, boxed.
 pub type WebhookFuture =
     std::pin::Pin<Box<dyn std::future::Future<Output = axum::response::Response> + Send>>;
 
-/// Axum entry point. Its only job is to lift the node's rollup cache out of
-/// `AppState` — this route is public and never passes through the workspace
-/// middleware, so nothing else inserts a `PreaggCacheCtx` for it.
+/// Axum entry point. Its only job is to build the agent run's host out of
+/// [`SlackWebhookState`], the router state `oxy-server` copies out of its
+/// `AppState` at the mount (domain S1) — this route is public and never passes
+/// through the workspace middleware, so nothing else inserts a
+/// `PreaggCacheCtx` for it.
 ///
 /// The signature-verification and dispatch logic lives in [`handle_events`],
-/// which takes the cache directly so the webhook smoke tests can drive it
-/// without standing up an `AppState`.
+/// which takes the run host directly so the webhook smoke tests can drive it
+/// without standing up any router state.
 // The handler over `analytics`, the driver port `oxy-server` hands
 // `crate::public_routes` (depth agentic-4, B2): a closure, not an `Extension`,
 // so the route cannot be mounted without the port. The body is
 // [`handle_events_route`].
 pub fn handle_events_route_with(
     analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
-) -> impl Fn(HeaderMap, State<oxy_app_core::AppState>, Bytes) -> WebhookFuture
-+ Clone
-+ Send
-+ Sync
-+ 'static {
+) -> impl Fn(HeaderMap, State<SlackWebhookState>, Bytes) -> WebhookFuture + Clone + Send + Sync + 'static
+{
     move |headers, state, body| {
         let analytics = analytics.clone();
         Box::pin(async move {
@@ -48,36 +47,15 @@ pub fn handle_events_route_with(
     }
 }
 
-/// [`handle_events_route_with`]'s body: lift the rollup cache and the host
-/// ports out of `AppState`, then [`handle_events`].
+/// [`handle_events_route_with`]'s body: build the run host out of the router
+/// state, then [`handle_events`].
 pub async fn handle_events_route(
     analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
     headers: HeaderMap,
-    State(app_state): State<oxy_app_core::AppState>,
+    State(state): State<SlackWebhookState>,
     body: Bytes,
 ) -> impl IntoResponse {
-    let preagg = SlackRunHost {
-        preagg: PreaggCacheCtx {
-            cache: app_state.preagg_cache.clone(),
-            renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
-        },
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: app_state.compile_host.clone(),
-                dispatcher: app_state.compile_dispatcher.clone(),
-                monitoring: app_state.monitoring.clone(),
-                revisions: app_state.compiled_revisions.clone(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: app_state.workspace_opener.clone(),
-                local_duckdb: app_state.local_duckdb,
-                feature_flags: app_state.feature_flags,
-            },
-        ),
-        analytics,
-    };
-    handle_events(headers, preagg, body).await
+    handle_events(headers, state.run_host(analytics), body).await
 }
 
 pub async fn handle_events(

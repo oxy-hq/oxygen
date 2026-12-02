@@ -18,10 +18,9 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, QueryOrde
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
 use oxy_app_core::org_host_dispatch;
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router {
     Router::new().route(
         "/orgs/{org_id}/subdomain",
         get(get_subdomain).put(set_subdomain),

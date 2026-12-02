@@ -72,7 +72,7 @@ const REQUIRED_ENV: &[&str] = &[
 /// production platform port.
 /// The edge tree over the real tenant client, as `oxy-server` mounts it.
 fn edge_router(db: DatabaseConnection) -> axum::Router {
-    routes::router::<()>(db, oxy_api_cameras::airhouse::shared())
+    routes::router(db, oxy_api_cameras::airhouse::shared())
 }
 
 fn provisioner(db: DatabaseConnection, client: AirhouseAdminClient) -> TenantProvisioner {

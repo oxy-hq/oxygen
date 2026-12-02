@@ -38,9 +38,8 @@ use axum::Router;
 use axum::routing::{get, post};
 
 use crate::user_tokens::standing_staff::{list_standing_tokens, revoke_standing_token};
-use oxy_app_core::AppState;
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router {
     Router::new()
         .route("/standing-tokens", get(list_standing_tokens))
         .route("/standing-tokens/{id}/revoke", post(revoke_standing_token))

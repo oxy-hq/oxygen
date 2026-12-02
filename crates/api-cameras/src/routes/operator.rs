@@ -64,13 +64,10 @@ use crate::unifi::UnifiApi;
 /// `/cameras/sites` and `/cameras/edge-boxes` correctly win over
 /// `/cameras/{cam_id}` even with both registered.
 ///
-/// Returned as a single `Router<S>` so the app crate can mount it
-/// alongside the rest of `build_workspace_routes` (which is also
-/// generic over `AppState`).
-pub fn routes<S>() -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
+/// Needs no router state (domain S1): every handler reads its ports from
+/// request extensions, so the router is `Router<()>`, lifted into the
+/// workspace tree at the mount.
+pub fn routes() -> Router {
     Router::new()
         // List/detail (literal segments first; axum's matcher prefers
         // them over `{cam_id}` anyway, but registering in this order
@@ -2122,10 +2119,7 @@ async fn unifi_import(
 /// Live-stream subtree for the EXTERNAL API surface: registry list, WHEP
 /// signaling, HLS proxy, compliance + alert reads. Reuses the operator
 /// handlers above where the full DTO is safe to expose.
-pub fn external_stream_routes<S>() -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
+pub fn external_stream_routes() -> Router {
     Router::new()
         .route("/registry", get(list_stream_registry))
         .route("/compliance-summary", get(get_fleet_compliance_summary))
@@ -2144,10 +2138,7 @@ where
 /// compliance clips. Reuses [`get_clip_playback_url`] — `clips::mint_get_url`
 /// re-checks the `key` is under the workspace's prefix, so an API-key holder
 /// can only mint URLs for its own tenant's clips.
-pub fn external_clip_routes<S>() -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
+pub fn external_clip_routes() -> Router {
     Router::new().route("/cameras/clips/{report_id}/url", get(get_clip_playback_url))
 }
 

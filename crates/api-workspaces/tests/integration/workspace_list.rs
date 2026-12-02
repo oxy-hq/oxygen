@@ -11,34 +11,16 @@
 //! `cargo nextest run -p oxy-api-workspaces --test integration -E 'test(workspace_list)'`
 
 use axum::Json;
-use axum::extract::State;
 use contracts_authz::org_context::OrgContext;
 use entity::org_members::{self, OrgRole};
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, users, workspaces};
 use oxy_api_workspaces::workspaces::list_workspaces;
-use oxy_app_core::app_state::bare_app_state;
 use oxy_server_authz::org_context::OrgContextExtractor;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 
 use crate::common::test_db;
-
-/// The bare app state, carrying the real enforcer.
-fn app_state() -> oxy_app_core::app_state::AppState {
-    bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-        authz: oxy_server_authz::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        compile_dispatcher: crate::no_compiles::factory(),
-        monitoring: crate::no_monitoring::adapters(),
-        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-        workspace_opener: crate::workspace_ports::workspace_opener(),
-        local_duckdb: crate::workspace_ports::local_duckdb(),
-        feature_flags: crate::workspace_ports::feature_flags(),
-        tenancy: crate::workspace_ports::tenancy_membership(),
-        platform_db: crate::workspace_ports::platform_db(),
-    })
-}
 
 /// A database a `--local` run once touched carries a nil "Local" row in its
 /// org; listed, the post-login dispatcher picks it and the workspace shell
@@ -106,7 +88,6 @@ async fn the_workspace_list_never_offers_the_local_mode_nil_workspace() {
     let Json(listed) = list_workspaces(
         OrgContextExtractor(ctx),
         oxy_server_authz::Caller::without_credential(user.id, ""),
-        State(app_state()),
     )
     .await
     .expect("list workspaces");

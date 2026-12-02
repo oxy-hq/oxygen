@@ -8,7 +8,7 @@
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, put};
-use oxy_app_core::AppState;
+use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -18,10 +18,16 @@ const FLEET: RouteRole = RouteRole::FleetOk;
 
 /// Every operating-graph route: work items at the root, the registry under
 /// `/orgs/{org_id}`.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the `OrgAdmin` guards read their facts through, is the one piece of
+/// router state the handlers take. It is applied here, so the router never
+/// names `AppState`; `org_middleware` is mounted with the same port.
+pub fn routes(platform: PlatformDatabase) -> Router {
     Router::new()
         .merge(work_routes())
-        .nest("/orgs/{org_id}", org_routes(platform))
+        .nest("/orgs/{org_id}", org_routes(&platform))
+        .with_state(platform)
 }
 
 /// Every route [`routes`] mounts, and which pod may serve it: all FleetOk,
@@ -85,7 +91,7 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 ///
 /// Authorization is the query filter — you see what you are assigned,
 /// supervise, or hold the addressed role for. See [`work`].
-fn work_routes() -> Router<AppState> {
+fn work_routes() -> Router<PlatformDatabase> {
     Router::new()
         .route(
             "/work",
@@ -100,7 +106,7 @@ fn work_routes() -> Router<AppState> {
 ///
 /// Carries `org_middleware`, as oxy-app's `build_org_routes` (where these used
 /// to live) did: it inserts the `OrgContext` the `OrgAdmin` extractor reads.
-fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+fn org_routes(platform: &PlatformDatabase) -> Router<PlatformDatabase> {
     Router::new()
         .route(
             "/locations",
@@ -133,7 +139,7 @@ mod tests {
 
     /// The platform database port the routes' `org_middleware` is mounted
     /// with: the process pool, which building a router never opens.
-    fn test_platform() -> oxy_server_authz::PlatformDatabase {
+    fn test_platform() -> PlatformDatabase {
         std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
     }
 
@@ -141,7 +147,7 @@ mod tests {
     /// constructing it is enough to catch a duplicate path within this surface.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes(&test_platform());
+        let _ = routes(test_platform());
     }
 
     /// Reproduce the merge point against a stand-in of oxy-app's protected
@@ -151,10 +157,10 @@ mod tests {
     #[test]
     fn merges_into_the_protected_root_without_conflict() {
         async fn h() {}
-        let _root: Router<AppState> = Router::new()
+        let _root: Router = Router::new()
             .route("/chat/channels", get(h))
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
-            .merge(routes(&test_platform()));
+            .merge(routes(test_platform()));
     }
 
     /// Nine paths, every one FleetOk.

@@ -22,11 +22,10 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
 use oxy_app_core::audit::{self, RequestActor};
 use oxy_server_authz::staff::scope;
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router {
     Router::new()
         .route("/workspaces-meta", get(list_workspaces))
         .route(

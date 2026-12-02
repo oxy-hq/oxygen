@@ -44,8 +44,8 @@ pub mod workspace_provisioning;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
-use oxy_app_core::AppState;
 use oxy_app_core::seams::AdminSection;
+use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -67,7 +67,18 @@ pub(crate) fn caller_of(actor: &oxy_app_core::audit::RequestActor) -> oxy_server
 /// in by #3460 take the FleetOk default; the consent switch, which left
 /// `oxy-app` later, keeps the declaration `route_fleet` gave it
 /// ([`route_roles`]).
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the org guards (`OrgAdmin`, `OrgOwner`, `WorkspaceAdmin`) read their
+/// facts through, is the one piece of router state the handlers take. It is
+/// applied here, so the router never names `AppState`; `org_middleware` is
+/// mounted with the same port.
+pub fn routes(platform: PlatformDatabase) -> Router {
+    surface_routes(&platform).with_state(platform)
+}
+
+/// [`routes`] before its state is applied.
+fn surface_routes(platform: &PlatformDatabase) -> Router<PlatformDatabase> {
     Router::new()
         // Read-only. Customers do not create orgs: Oxy staff (`POST
         // /admin/orgs`) and partners (`POST /partners/{id}/orgs`) onboard them.
@@ -84,7 +95,7 @@ pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState>
         )
 }
 
-fn org_routes() -> Router<AppState> {
+fn org_routes() -> Router<PlatformDatabase> {
     Router::new()
         .route(
             "/",
@@ -167,7 +178,10 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// modes), where `build_workspace_routes` mounted them: the org subdomain's
 /// read-only status (owner-only, in the handler) and the org's uploaded logo.
 /// Both read Postgres only.
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Needs no router state (domain S1): neither handler nor extractor reads any,
+/// so the router is `Router<()>` and never names `AppState`.
+pub fn workspace_routes() -> Router {
     Router::new()
         .route("/org-subdomain", get(org_subdomain::get_org_subdomain))
         .route("/logo", get(workspace_logo::get_workspace_logo))
@@ -201,19 +215,21 @@ pub fn admin_sections() -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: oxy_authz::Action::PlatformOrgs,
-            routes: admin_routes(),
+            // Lifted into the console's tree: the section needs no router state.
+            routes: admin_routes().with_state(()),
             decls: vec![],
         },
         AdminSection {
             capability: oxy_authz::Action::PlatformPartners,
-            routes: admin_partner_routes(),
+            routes: admin_partner_routes().with_state(()),
             decls: vec![],
         },
     ]
 }
 
 /// Relative to `/admin`. Its own function so the route catalog can seed it.
-pub fn admin_routes() -> Router<AppState> {
+/// Needs no router state (domain S1).
+pub fn admin_routes() -> Router {
     admin::orgs::router()
         .merge(admin::workspaces::router())
         .merge(admin::org_subdomains::router())
@@ -222,7 +238,7 @@ pub fn admin_routes() -> Router<AppState> {
 /// The partner registry, relative to `/admin`. Its own function (and its own
 /// section) because it sits behind a different capability from
 /// [`admin_routes`], and so the route catalog can seed it.
-pub fn admin_partner_routes() -> Router<AppState> {
+pub fn admin_partner_routes() -> Router {
     Router::new().merge(admin::partners::router())
 }
 
@@ -230,7 +246,7 @@ pub fn admin_partner_routes() -> Router<AppState> {
 /// document by `oxy-server`. `/orgs` is one of the lookups an agent needs to
 /// turn a customer into the ids everything else takes.
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa_axum::router::OpenApiRouter::<AppState>::new()
+    utoipa_axum::router::OpenApiRouter::<()>::new()
         .routes(utoipa_axum::routes!(organizations::list_orgs))
         .into_openapi()
 }
@@ -247,20 +263,7 @@ mod tests {
     /// handles the write. Moved from `oxy-app`'s router tests with the route.
     #[tokio::test]
     async fn self_serve_org_creation_is_not_mounted() {
-        let router = super::routes(&crate::workspace_ports::platform_db()).with_state(
-            oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            }),
-        );
+        let router = super::routes(crate::workspace_ports::platform_db());
         let req = Request::builder()
             .method("POST")
             .uri("/orgs")
@@ -370,20 +373,7 @@ mod tests {
     /// probed through the served router in `oxy-server` instead.
     #[tokio::test]
     async fn the_workspace_routes_are_mounted() {
-        let router = super::workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = super::workspace_routes();
         for uri in ["/org-subdomain", "/logo"] {
             assert_eq!(
                 trace(&router, uri).await,
@@ -399,12 +389,6 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
-mod no_compiles;
-#[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
-mod no_monitoring;
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

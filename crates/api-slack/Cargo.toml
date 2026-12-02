@@ -16,7 +16,7 @@ edition.workspace = true
 oxy-server-authz = { workspace = true }       # the OrgAdmin role guard, OrgContextExtractor
 # The workspace runtime (`OxyProjectContext`) and the runtime-artifact S3 mirror.
 oxy-workspace-runtime = { workspace = true }
-oxy-app-core = { workspace = true }  # AppState, compiled_reader, PreaggCacheCtx
+oxy-app-core = { workspace = true }  # the router sub-states (`sub_states`), compiled_reader, PreaggCacheCtx
 oxy-slack = { workspace = true }     # config, installations, user links (shared with notifications)
 oxy-slack-client = { workspace = true }
 oxy = { workspace = true }

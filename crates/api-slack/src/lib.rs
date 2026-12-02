@@ -59,15 +59,25 @@ pub mod workspace;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
+use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+
+pub use webhooks::state::SlackWebhookState;
 
 const FLEET: RouteRole = RouteRole::FleetOk;
 
 /// The unauthenticated half: Slack's webhooks, the OAuth callback and the
 /// account-link landing page.
-pub fn public_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `state`, the semantic caches and
+/// runtime ports the two webhooks build an agent run's host from, is applied
+/// here, so the router never names `AppState`. `oxy-server` copies it out of
+/// its `AppState` at the mount (`driver_seams`).
+pub fn public_routes(
+    drivers: &agentic_ports::drivers::AgenticDrivers,
+    state: SlackWebhookState,
+) -> Router {
     Router::new()
         .route("/slack/oauth/callback", get(oauth::callback::callback))
         .route(
@@ -84,13 +94,18 @@ pub fn public_routes(drivers: &agentic_ports::drivers::AgenticDrivers) -> Router
         )
         .route("/slack/link", get(linking::landing::landing))
         .route("/slack/link/confirm", post(linking::landing::confirm))
+        .with_state(state)
 }
 
 /// The org half, at `/orgs/{org_id}/slack/*`: start an install, read and
 /// remove the org's installation.
 ///
 /// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdmin` reads.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port `OrgAdmin` reads its facts through, applied here; `org_middleware` is
+/// mounted with the same port.
+pub fn routes(platform: PlatformDatabase) -> Router {
     Router::new()
         .route(
             "/orgs/{org_id}/slack/install",
@@ -101,6 +116,7 @@ pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState>
             get(oauth::status::get_status).delete(oauth::disconnect::disconnect),
         )
         .layer(from_fn_with_state(platform.clone(), org_middleware))
+        .with_state(platform)
 }
 
 /// The roles of [`public_routes`]: Postgres and Slack's API only.

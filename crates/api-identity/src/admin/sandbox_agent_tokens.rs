@@ -19,9 +19,8 @@ use axum::Router;
 use axum::routing::{get, post};
 
 use crate::user_tokens::sandbox_staff::{list_sandbox_agent_tokens, revoke_sandbox_agent_token};
-use oxy_app_core::AppState;
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router {
     Router::new()
         .route("/sandbox-agent-tokens", get(list_sandbox_agent_tokens))
         .route(

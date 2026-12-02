@@ -40,7 +40,6 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::partner_console::partner_context::{PartnerActor, partner_middleware};
-use oxy_app_core::AppState;
 use oxy_app_core::audit::events_for_partner;
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_server_authz::partner_authz::{PartnerCapability, PartnerScope, scopes_for_user};
@@ -57,13 +56,16 @@ pub use route_roles::route_roles;
 /// which means HA-safe and not workspace-scoped. A route added here that touches
 /// the workspace FS, `.git`, or the state dir must be declared IdeOnly in
 /// [`route_roles`].
-pub fn routes() -> Router<AppState> {
+///
+/// Needs no router state (domain S1): `partner_middleware` and every handler
+/// read only the request, so the router is `Router<()>`.
+pub fn routes() -> Router {
     Router::new()
         .route("/partners", get(list_my_partners))
         .nest("/partners/{partner_org_id}", scoped_routes())
 }
 
-fn scoped_routes() -> Router<AppState> {
+fn scoped_routes() -> Router {
     Router::new()
         .route("/", get(overview))
         // A partner can now ONBOARD a client itself (`create_orgs`) — the hole that

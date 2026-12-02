@@ -42,6 +42,7 @@ use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, put};
 use oxy_app_core::AppState;
+use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -51,11 +52,18 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 ///
 /// Carries `org_middleware`, as `build_org_routes` wrapped them: it inserts the
 /// `OrgContext` the handlers' guards read.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
-    Router::new().nest("/orgs/{org_id}", org_routes(platform))
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port `OrgAdmin` reads its facts through, is the one piece of router state
+/// the handlers take. It is applied here, so the router never names
+/// `AppState`; `org_middleware` is mounted with the same port.
+pub fn routes(platform: PlatformDatabase) -> Router {
+    Router::new()
+        .nest("/orgs/{org_id}", org_routes(&platform))
+        .with_state(platform)
 }
 
-fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+fn org_routes(platform: &PlatformDatabase) -> Router<PlatformDatabase> {
     org_handlers().layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 
@@ -67,7 +75,7 @@ fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState>
 /// would read one as the route's note, and these routes had none. The list is
 /// named through `workspaces::handlers` so the catalog finds its doc rather
 /// than the staff compile console's `oxy_api_previews::admin::compiles::workspaces::list_workspaces`.
-fn org_handlers() -> Router<AppState> {
+fn org_handlers() -> Router<PlatformDatabase> {
     Router::new()
         .route("/workspaces", get(workspaces::handlers::list_workspaces))
         .route("/workspaces/{id}", delete(workspaces::delete_workspace))

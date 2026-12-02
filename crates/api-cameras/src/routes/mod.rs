@@ -49,19 +49,20 @@ use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
 ///
 /// ```ignore
 /// let db = agentic_state.db.clone();
-/// app_router = app_router.merge(oxy_api_cameras::routes::router::<AppState>(db, airhouse));
+/// app_router = app_router.merge(oxy_api_cameras::routes::router(db, airhouse).with_state(()));
 /// ```
-pub fn router<S>(db: DatabaseConnection, airhouse: SharedCameraAirhouse) -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
-    let edge_routes = edge::routes::<S>().route_layer(middleware::from_fn(require_device_token));
-    let mtx_auth_routes = mtx_auth::routes::<S>();
+///
+/// Every router here needs no router state (domain S1): the handlers read
+/// their ports from request extensions, so each is `Router<()>` and the mount
+/// lifts it into its tree with `.with_state(())`.
+pub fn router(db: DatabaseConnection, airhouse: SharedCameraAirhouse) -> Router {
+    let edge_routes = edge::routes().route_layer(middleware::from_fn(require_device_token));
+    let mtx_auth_routes = mtx_auth::routes();
     // Fleet routes carry their own auth (shared secret for factory-
     // enroll, HMAC for announce) so they don't sit behind
     // require_device_token. Devices that hit /fleet/* don't yet
     // have a JWT-issuing identity row to authenticate against.
-    let fleet_routes = fleet::routes::<S>();
+    let fleet_routes = fleet::routes();
     Router::new()
         .merge(edge_routes)
         .merge(mtx_auth_routes)
@@ -79,7 +80,7 @@ where
 ///
 /// ```ignore
 /// // crates/server/src/router/workspace.rs
-/// .merge(oxy_api_cameras::routes::workspace_routes::<AppState>(db.clone(), alerts, secrets, airhouse))
+/// .merge(oxy_api_cameras::routes::workspace_routes(db.clone(), alerts, secrets, airhouse).with_state(()))
 /// ```
 ///
 /// Each route here trusts `workspace_id` from the URL — the upstream
@@ -93,16 +94,13 @@ where
 /// are kept and read through (`crate::org_secrets::shared`); `airhouse` is the
 /// `ports::airhouse` adapter every Airhouse read and write goes through
 /// (`crate::airhouse::shared`).
-pub fn workspace_routes<S>(
+pub fn workspace_routes(
     db: DatabaseConnection,
     alerts: std::sync::Arc<dyn oxy_cameras::service::alerts::AlertSender>,
     secrets: oxy_cameras::ports::org_secrets::SharedOrgSecretStore,
     airhouse: SharedCameraAirhouse,
-) -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
-    operator::routes::<S>()
+) -> Router {
+    operator::routes()
         .layer(Extension(db))
         .layer(Extension(alerts))
         .layer(Extension(secrets))
@@ -112,14 +110,8 @@ where
 /// Live-stream subtree for the EXTERNAL API surface. Nested by the app
 /// crate under `/{workspace_id}/world-model/camera-stream` behind
 /// API-key-only auth.
-pub fn external_stream_routes<S>(
-    db: DatabaseConnection,
-    airhouse: SharedCameraAirhouse,
-) -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
-    operator::external_stream_routes::<S>()
+pub fn external_stream_routes(db: DatabaseConnection, airhouse: SharedCameraAirhouse) -> Router {
+    operator::external_stream_routes()
         .layer(Extension(db))
         .layer(Extension(airhouse))
 }
@@ -128,9 +120,6 @@ where
 /// into the `/{workspace_id}` external tree behind API-key-only auth, so
 /// customer apps can play archived evidence/compliance clips. No DB needed —
 /// the handler only mints a presigned S3 GET after a workspace-prefix check.
-pub fn external_clip_routes<S>() -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
-    operator::external_clip_routes::<S>()
+pub fn external_clip_routes() -> Router {
+    operator::external_clip_routes()
 }

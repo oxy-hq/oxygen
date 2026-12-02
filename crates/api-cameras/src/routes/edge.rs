@@ -27,10 +27,7 @@ use oxy_cameras::service::{
 };
 use sea_orm::{EntityTrait, Set};
 
-pub fn routes<S>() -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
+pub fn routes() -> Router {
     Router::new()
         .route("/control/boxes/{box_id}/config", get(get_config))
         .route("/control/boxes/{box_id}/target", get(get_target))

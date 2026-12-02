@@ -68,11 +68,21 @@ fn documents_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<
     .with_state(())
 }
 
-/// The builders below are over `AppState` still and need no state value.
-fn slack_public_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
-    oxy_api_slack::public_routes(drivers)
+/// `oxy-api-slack`'s public router, over its own state (domain S1): the
+/// semantic caches and runtime ports its two webhooks build an agent run's
+/// host from, copied out of `state` here and applied inside the surface.
+fn slack_public_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<AppState> {
+    oxy_api_slack::public_routes(
+        drivers,
+        oxy_api_slack::SlackWebhookState {
+            caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
+            runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+        },
+    )
+    .with_state(())
 }
 
+/// The builder below is over `AppState` still and needs no state value.
 fn custom_apps_public_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
     oxy_api_custom_apps::public_routes(drivers)
 }

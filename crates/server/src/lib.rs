@@ -125,33 +125,11 @@ type SeamRouter = axum::Router<router::AppState>;
 /// as that state too, and its applied `Router<()>` is lifted into this tree
 /// with `.with_state(())`.
 fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
-    oxy_api_github::routes(platform.clone())
+    concrete_api_surfaces(platform)
         .with_state(())
-        .merge(oxy_api_tenancy::routes(platform))
-        // The partner console publishes a client's app through the custom-app
-        // surface's `AppLifecycle`, which this root hands it (a surface may not
-        // depend on another).
-        .merge(
-            oxy_api_tenancy::partner_console::routes()
-                .layer(axum::Extension(custom_apps_seams::app_lifecycle())),
-        )
         .merge(oxy_api_tenancy::onboarding::routes(platform))
         // `oxy-api-documents` needs the driver ports: `driver_seams`.
-        .merge(oxy_api_frontline::routes(platform.clone()).with_state(()))
-        .merge(oxy_api_identity::routes(platform))
-        .merge(oxy_api_operating_graph::routes(platform))
         .merge(oxy_api_notifications::routes())
-        .merge(oxy_api_slack::routes(platform))
-        .merge(oxy_api_threads::routes().with_state(()))
-        .merge(oxy_api_workspaces::routes(platform))
-        // Assume-role (`/assume*`), `oxy-api-admin`'s since the admin split
-        // (2026-11-20): at this root, NOT behind the staff door, because acting
-        // closes `/admin` and the exit cannot live behind the door it locks.
-        // Undeclared (FleetOk), as `oxy-app`'s global tree merged it. With it
-        // since 2026-11-21, the org member's flag read
-        // (`/orgs/{org_id}/feature-flags`): `org_middleware` re-applied, as
-        // `build_org_routes` mounted it, declared FleetOk.
-        .merge(oxy_api_admin::routes(platform).with_state(()))
         // The environment planes writes pin a semantic branch through a port
         // this crate implements (a surface may not depend on another). The
         // staff console's "Test notifications" reads an app's kinds through a
@@ -162,6 +140,35 @@ fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter 
                 .layer(axum::Extension(custom_apps_seams::semantic_pinner()))
                 .layer(axum::Extension(oxy_api_notifications::live_kinds())),
         )
+}
+
+/// The api seam's surfaces whose routers are concrete over their own state
+/// (domain S1): each applies `platform` (or no state) inside the surface, and
+/// [`api_seam_routes`] lifts the merged `Router<()>` into its tree once.
+fn concrete_api_surfaces(platform: &oxy_server_authz::PlatformDatabase) -> axum::Router {
+    oxy_api_github::routes(platform.clone())
+        .merge(oxy_api_tenancy::routes(platform.clone()))
+        // The partner console publishes a client's app through the custom-app
+        // surface's `AppLifecycle`, which this root hands it (a surface may not
+        // depend on another).
+        .merge(
+            oxy_api_tenancy::partner_console::routes()
+                .layer(axum::Extension(custom_apps_seams::app_lifecycle())),
+        )
+        .merge(oxy_api_frontline::routes(platform.clone()))
+        .merge(oxy_api_identity::routes(platform.clone()))
+        .merge(oxy_api_operating_graph::routes(platform.clone()))
+        .merge(oxy_api_slack::routes(platform.clone()))
+        .merge(oxy_api_threads::routes())
+        .merge(oxy_api_workspaces::routes(platform.clone()))
+        // Assume-role (`/assume*`), `oxy-api-admin`'s since the admin split
+        // (2026-11-20): at this root, NOT behind the staff door, because acting
+        // closes `/admin` and the exit cannot live behind the door it locks.
+        // Undeclared (FleetOk), as `oxy-app`'s global tree merged it. With it
+        // since 2026-11-21, the org member's flag read
+        // (`/orgs/{org_id}/feature-flags`): `org_middleware` re-applied, as
+        // `build_org_routes` mounted it, declared FleetOk.
+        .merge(oxy_api_admin::routes(platform))
 }
 
 /// The sibling crates merged beside the public tree, outside the auth stack.
@@ -178,7 +185,7 @@ fn public_seam_routes() -> SeamRouter {
         // `/oauth/{provider}/callback`), `oxy-api-workspace-config`'s since
         // 2026-11-21: the vendor redirects a bare browser here, and the
         // single-use state nonce is the guard.
-        .merge(oxy_api_workspace_config::public_routes())
+        .merge(oxy_api_workspace_config::public_routes().with_state(()))
 }
 
 /// The sibling crates merged inside the `/{workspace_id}` nest. `platform` is
@@ -186,7 +193,7 @@ fn public_seam_routes() -> SeamRouter {
 /// the surfaces concrete over it (domain S1).
 fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
     oxy_api_tenancy::onboarding::workspace_routes()
-        .merge(oxy_api_tenancy::workspace_routes())
+        .merge(oxy_api_tenancy::workspace_routes().with_state(()))
         // Airway's leases and the schedules' fires need the driver ports:
         // `driver_seams`.
         .merge(oxy_api_custom_apps::workspace_routes())
@@ -196,7 +203,7 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
         // eval runs are built over the state: `state_seams`.
         .merge(oxy_api_observability::workspace_routes())
         .merge(oxy_api_workspace_config::workspace_routes())
-        .merge(oxy_api_identity::workspace_routes())
+        .merge(oxy_api_identity::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_threads::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_workspaces::workspace_routes())
         .merge(oxy_api_semantic::workspace_routes())

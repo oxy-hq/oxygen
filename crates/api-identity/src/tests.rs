@@ -51,12 +51,14 @@ async fn every_declared_path_is_mounted() {
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
         });
+    // The api and workspace halves are concrete over the platform database
+    // port (domain S1); the public half is still over `AppState`.
     let api = token_routes()
         .merge(session_routes())
         .merge(Router::new().nest("/orgs/{org_id}", org_api_access_routes()))
-        .with_state(state.clone());
-    let public = public_routes().with_state(state.clone());
-    let workspace = workspace_routes().with_state(state);
+        .with_state(crate::workspace_ports::platform_db());
+    let public = public_routes().with_state(state);
+    let workspace = workspace_routes(crate::workspace_ports::platform_db());
     for (seam, router, decls) in [
         ("api", api, route_roles()),
         ("public", public, public_route_roles()),

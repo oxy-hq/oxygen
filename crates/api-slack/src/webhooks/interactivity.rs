@@ -3,19 +3,19 @@ use crate::events::execution::SlackRunHost;
 use crate::signature::verify_request;
 use crate::types::InteractivityPayload;
 use crate::webhooks::handlers;
+use crate::webhooks::state::SlackWebhookState;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use chrono::Utc;
-use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 
 // The `POST /slack/interactivity` handler over `analytics`, the driver port
 // `oxy-server` hands `crate::public_routes` (depth agentic-4, B2): a closure,
 // not an `Extension`. The body is `handle_interactivity`.
 pub fn handle_interactivity_with(
     analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
-) -> impl Fn(HeaderMap, State<oxy_app_core::AppState>, Bytes) -> crate::webhooks::events::WebhookFuture
+) -> impl Fn(HeaderMap, State<SlackWebhookState>, Bytes) -> crate::webhooks::events::WebhookFuture
 + Clone
 + Send
 + Sync
@@ -33,7 +33,7 @@ pub fn handle_interactivity_with(
 pub async fn handle_interactivity(
     analytics: std::sync::Arc<dyn agentic_ports::drivers::AnalyticsRuns>,
     headers: HeaderMap,
-    State(app_state): State<oxy_app_core::AppState>,
+    State(state): State<SlackWebhookState>,
     body: Bytes,
 ) -> impl IntoResponse {
     let cfg = match SlackConfig::cached().as_runtime() {
@@ -70,27 +70,7 @@ pub async fn handle_interactivity(
 
     // The picker actions below start an agent run, so they need the node's
     // rollup cache the same way an inbound event does.
-    let preagg = SlackRunHost {
-        preagg: PreaggCacheCtx {
-            cache: app_state.preagg_cache.clone(),
-            renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
-        },
-        host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-            oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: app_state.compile_host.clone(),
-                dispatcher: app_state.compile_dispatcher.clone(),
-                monitoring: app_state.monitoring.clone(),
-                revisions: app_state.compiled_revisions.clone(),
-                pool_ceiling: oxy_app_core::config::BootConfig::current()
-                    .airhouse_pool
-                    .ceiling(),
-                workspace_opener: app_state.workspace_opener.clone(),
-                local_duckdb: app_state.local_duckdb,
-                feature_flags: app_state.feature_flags,
-            },
-        ),
-        analytics,
-    };
+    let preagg = state.run_host(analytics);
     dispatch_interactivity(payload, preagg).await;
     (StatusCode::OK, "").into_response()
 }

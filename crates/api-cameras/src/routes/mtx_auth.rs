@@ -47,10 +47,7 @@ use oxy_cameras::service::webrtc;
 /// there's no ambiguity at validation time.
 const TURN_AUTH_SECRET_ENV: &str = "OXY_CAMERAS_TURN_AUTH_SECRET";
 
-pub fn routes<S>() -> Router<S>
-where
-    S: Clone + Send + Sync + 'static,
-{
+pub fn routes() -> Router {
     Router::new().route("/control/mtx-auth", post(post_mtx_auth))
 }
 

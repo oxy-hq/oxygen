@@ -79,6 +79,7 @@ use axum::routing::{delete, get, patch, post};
 use oxy_app_core::AppState;
 use oxy_app_core::seams::{AdminSection, GlobalTickSeam, TickPass};
 use oxy_authz::Action;
+use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::org_context::org_middleware;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
@@ -90,16 +91,23 @@ use user_tokens::{
 /// The authenticated half, at the `/api` root: the caller's tokens, the
 /// session's halves of `oxyc login`, the calling token, and an org's API
 /// access under `/orgs/{org_id}`.
-pub fn routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port the org guards (`OrgAdminFor`, `OrgAdmin`) read their facts through, is
+/// the one piece of router state the handlers take. It is applied here, so the
+/// router never names `AppState`; `org_middleware` is mounted with the same
+/// port.
+pub fn routes(platform: PlatformDatabase) -> Router {
     token_routes()
         .merge(session_routes())
-        .merge(org_routes(platform))
+        .merge(org_routes(&platform))
+        .with_state(platform)
 }
 
 /// The session's own two routes, from `build_global_routes`: logging out, and
 /// the mobile app's sign-in approval (the same session-only approval `oxyc
 /// login` takes, for a code bound to an `oxygen://` redirect URI).
-pub fn session_routes() -> Router<AppState> {
+fn session_routes() -> Router<PlatformDatabase> {
     Router::new()
         .route("/logout", get(user::logout))
         .route("/auth/mobile/authorize", post(sign_in::mobile::authorize))
@@ -107,7 +115,7 @@ pub fn session_routes() -> Router<AppState> {
 
 /// Personal access tokens and the calling-token pair. Session-only, every
 /// management route: a token cannot mint, widen, extend or revoke a token.
-pub fn token_routes() -> Router<AppState> {
+fn token_routes() -> Router<PlatformDatabase> {
     Router::new()
         .route(
             "/user/tokens",
@@ -171,7 +179,7 @@ pub fn token_routes() -> Router<AppState> {
 ///
 /// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdminFor` reads,
 /// as these routes were inside oxy-app's `build_org_routes`.
-pub fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppState> {
+fn org_routes(platform: &PlatformDatabase) -> Router<PlatformDatabase> {
     Router::new()
         .nest("/orgs/{org_id}", org_api_access_routes())
         .layer(from_fn_with_state(platform.clone(), org_middleware))
@@ -179,7 +187,7 @@ pub fn org_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<AppSt
 
 /// The org's service accounts, their tokens and trust policies, the tokens
 /// that reach the org, and its token policy. Relative to `/orgs/{org_id}`.
-fn org_api_access_routes() -> Router<AppState> {
+fn org_api_access_routes() -> Router<PlatformDatabase> {
     Router::new()
         .route(
             "/service-accounts",
@@ -346,7 +354,15 @@ fn token_public_routes() -> Router<AppState> {
 /// activity of a legacy API key. The format is gone, so the routes are too: a
 /// request to one now 404s, which is the honest answer for a surface that no
 /// longer exists.
-pub fn workspace_routes() -> Router<AppState> {
+///
+/// Concrete over its own state (domain S1): `platform`, the platform database
+/// port `WorkspaceAdmin` reads its facts through, applied here.
+pub fn workspace_routes(platform: PlatformDatabase) -> Router {
+    surface_workspace_routes().with_state(platform)
+}
+
+/// [`workspace_routes`] before its state is applied.
+fn surface_workspace_routes() -> Router<PlatformDatabase> {
     Router::new()
         // Read-only, Postgres only (api_tokens, api_token_grants, org_members,
         // users). The tokens that can reach this workspace, for its admins.
@@ -361,14 +377,16 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // and does not hold this; they manage their own on `/user/tokens`.
         AdminSection {
             capability: Action::PlatformOperate,
-            routes: admin::sandbox_agent_tokens::router(),
+            // Each section is lifted into the console's tree: none needs
+            // router state (domain S1).
+            routes: admin::sandbox_agent_tokens::router().with_state(()),
             decls: Vec::new(),
         },
         // Every personal token that carries a standing, across owners: the
         // grant table's capability governs the grant in credential form.
         AdminSection {
             capability: Action::PlatformGrants,
-            routes: admin::standing_tokens::router(),
+            routes: admin::standing_tokens::router().with_state(()),
             decls: Vec::new(),
         },
         // The cross-tenant user directory, behind the capability it had in
@@ -376,7 +394,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         // grant passes this gate; the handlers fence each person and org.
         AdminSection {
             capability: Action::PlatformUsers,
-            routes: admin_users_routes(),
+            routes: admin_users_routes().with_state(()),
             decls: Vec::new(),
         },
     ]
@@ -384,14 +402,14 @@ pub fn admin_sections() -> Vec<AdminSection> {
 
 /// The user directory (`/users*`), relative to `/admin`: its own section
 /// (`PlatformUsers`), and its own function so the route catalog can seed it.
-pub fn admin_users_routes() -> Router<AppState> {
+pub fn admin_users_routes() -> Router {
     Router::new().merge(admin::users_admin::router())
 }
 
 /// The two token sections, relative to `/admin`, for the route catalog's
 /// seed only: [`admin_sections`] mounts them one capability each. The user
 /// directory has its own seed, [`admin_users_routes`].
-pub fn admin_routes() -> Router<AppState> {
+pub fn admin_routes() -> Router {
     admin::sandbox_agent_tokens::router().merge(admin::standing_tokens::router())
 }
 
@@ -399,7 +417,7 @@ pub fn admin_routes() -> Router<AppState> {
 /// reads it). It held the legacy `/api-keys` operations until those routes
 /// were removed.
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa_axum::router::OpenApiRouter::<AppState>::new()
+    utoipa_axum::router::OpenApiRouter::<()>::new()
         .routes(utoipa_axum::routes!(user::get_current_user_public))
         .into_openapi()
 }

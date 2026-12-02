@@ -40,10 +40,9 @@ use serde_json::json;
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
 use oxy_app_core::audit::{self, AuditEntry};
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router {
     Router::new()
         .route("/partners", get(list_partners))
         // Grant a partnership to an EXISTING org (atomic: grant + ceiling + first

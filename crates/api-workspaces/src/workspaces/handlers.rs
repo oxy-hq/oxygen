@@ -464,7 +464,6 @@ pub async fn build_workspace_details_response(
 pub async fn list_workspaces(
     oxy_server_authz::org_context::OrgContextExtractor(ctx): oxy_server_authz::org_context::OrgContextExtractor,
     caller: authz::Caller,
-    State(_app_state): State<AppState>,
 ) -> Result<ResponseJson<Vec<WorkspaceSummary>>, StatusCode> {
     use entity::prelude::Workspaces;
     use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
@@ -718,7 +717,6 @@ pub async fn delete_workspace(
     // `OrgAdmin` FIRST: axum runs extractors in argument order, and resolving a
     // workspace before checking authority would leak existence.
     _: OrgAdmin,
-    State(_app_state): State<AppState>,
     Path((org_id, workspace_id)): Path<(Uuid, Uuid)>,
     Query(query): Query<DeleteProjectQuery>,
 ) -> Result<StatusCode, StatusCode> {

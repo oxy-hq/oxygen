@@ -34,7 +34,7 @@ impl AlertSender for RecordingAlerts {
 
 /// The operator tree as the router tests mount it, with a fresh fake.
 pub fn workspace_routes(db: DatabaseConnection) -> axum::Router {
-    routes::workspace_routes::<()>(
+    routes::workspace_routes(
         db,
         RecordingAlerts::shared(),
         oxy_api_cameras::org_secrets::shared(),
