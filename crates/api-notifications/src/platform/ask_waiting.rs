@@ -29,6 +29,7 @@ use agentic_runtime::lifecycle::notice_request::notice_requested_at;
 use agentic_runtime::lifecycle::suspend_hook::{RunSuspendedObserver, set_run_suspended_observer};
 use async_trait::async_trait;
 use chrono::Utc;
+use oxy_notifications::ports::DeliveryQueue;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -42,14 +43,17 @@ use super::subjects::Record;
 pub const TITLE: &str = "Oxygen has a question for you";
 
 /// Install the observer. Called at `oxy serve` and `oxy worker` boot, beside
-/// `ask_finished::install`: either can drive a run to a suspension.
-pub fn install() {
-    set_run_suspended_observer(Arc::new(AskWaitingNotices));
+/// `ask_finished::install`: either can drive a run to a suspension. `queue`
+/// is where the notice's delivery is queued, handed down by oxy-server.
+pub fn install(queue: Arc<DeliveryQueue>) {
+    set_run_suspended_observer(Arc::new(AskWaitingNotices { queue }));
 }
 
 /// The suspend observer. Holds no connection: it takes the process's pool when
 /// a run stops, so installing it at boot needs no database yet.
-pub struct AskWaitingNotices;
+pub struct AskWaitingNotices {
+    queue: Arc<DeliveryQueue>,
+}
 
 #[async_trait]
 impl RunSuspendedObserver for AskWaitingNotices {
@@ -61,7 +65,10 @@ impl RunSuspendedObserver for AskWaitingNotices {
                 return;
             }
         };
-        log_outcome(run_id, notify_ask_waiting(&db, run_id).await);
+        log_outcome(
+            run_id,
+            notify_ask_waiting(&db, self.queue.as_ref(), run_id).await,
+        );
     }
 }
 
@@ -69,6 +76,7 @@ impl RunSuspendedObserver for AskWaitingNotices {
 /// asked to hear before it began. `Ok(None)` when nobody is to be told.
 pub async fn notify_ask_waiting(
     db: &DatabaseConnection,
+    queue: &DeliveryQueue,
     run_id: &str,
 ) -> Result<Option<PlatformSent>, DbErr> {
     let Some(row) = run::Entity::find_by_id(run_id.to_string()).one(db).await? else {
@@ -101,9 +109,7 @@ pub async fn notify_ask_waiting(
             at: suspension.created_at.with_timezone(&Utc),
         },
     };
-    notify(db, &crate::delivery_queue::RuntimeQueue, &notice, &[owner])
-        .await
-        .map(Some)
+    notify(db, queue, &notice, &[owner]).await.map(Some)
 }
 
 /// Whether a run row is an Ask run waiting on the person's input. Pure, so

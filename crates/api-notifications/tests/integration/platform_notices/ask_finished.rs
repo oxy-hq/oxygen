@@ -111,20 +111,26 @@ async fn platform_notices_ask_finished_tells_the_asker_once_and_only_when_asked(
 
     let done = seed_run(&db, ws, thread, "analytics", "done", false).await;
     assert!(
-        notify_ask_finished(&db, &done).await.unwrap().is_none(),
+        notify_ask_finished(&db, &agentic_runtime::run_queue::DurableRunQueue, &done)
+            .await
+            .unwrap()
+            .is_none(),
         "nobody asked: watching it finish is enough"
     );
     assert!(told(&db, ASK_FINISHED, &done).await.is_empty());
 
     ask(&db, &done).await;
-    let sent = notify_ask_finished(&db, &done)
+    let sent = notify_ask_finished(&db, &agentic_runtime::run_queue::DurableRunQueue, &done)
         .await
         .unwrap()
         .expect("sent");
     assert_eq!(sent.recipients, 1);
     let rows = told(&db, ASK_FINISHED, &done).await;
     assert_eq!(people(&rows), vec![org.member], "the thread's owner");
-    let again = notify_ask_finished(&db, &done).await.unwrap().unwrap();
+    let again = notify_ask_finished(&db, &agentic_runtime::run_queue::DurableRunQueue, &done)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         (again.recipients, again.already_told),
         (0, 1),
@@ -158,7 +164,7 @@ async fn platform_notices_ask_finished_tells_the_asker_once_and_only_when_asked(
 
     let failed = seed_run(&db, ws, thread, "analytics", "failed", false).await;
     ask(&db, &failed).await;
-    notify_ask_finished(&db, &failed)
+    notify_ask_finished(&db, &agentic_runtime::run_queue::DurableRunQueue, &failed)
         .await
         .unwrap()
         .expect("sent");
@@ -205,7 +211,10 @@ async fn platform_notices_ask_finished_skips_cancels_other_runs_and_unowned_thre
         let run = seed_run(&db, ws, thread, source, status, cancelled).await;
         ask(&db, &run).await;
         assert!(
-            notify_ask_finished(&db, &run).await.unwrap().is_none(),
+            notify_ask_finished(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
+                .await
+                .unwrap()
+                .is_none(),
             "{what}"
         );
         assert!(told(&db, ASK_FINISHED, &run).await.is_empty(), "{what}");
@@ -220,21 +229,38 @@ struct SendWith(DatabaseConnection);
 #[async_trait]
 impl RunDoneObserver for SendWith {
     async fn root_run_done(&self, run_id: &str) {
-        notify_ask_finished(&self.0, run_id).await.expect("send");
+        notify_ask_finished(
+            &self.0,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            run_id,
+        )
+        .await
+        .expect("send");
     }
 }
 
 #[async_trait]
 impl RunFailureObserver for SendWith {
     async fn root_run_failed(&self, run_id: &str) {
-        announce_failure(&self.0, run_id).await;
+        announce_failure(
+            &self.0,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            run_id,
+        )
+        .await;
     }
 }
 
 #[async_trait]
 impl NoticeRequestObserver for SendWith {
     async fn requested_after_end(&self, run_id: &str) {
-        notify_ask_finished(&self.0, run_id).await.expect("send");
+        notify_ask_finished(
+            &self.0,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            run_id,
+        )
+        .await
+        .expect("send");
     }
 }
 
@@ -376,7 +402,12 @@ async fn platform_notices_ask_finished_a_late_request_sends_only_the_ask_notice(
     assert!(told(&db, RUN_FAILED, &answer).await.is_empty());
 
     // Not vacuous: the failure observer itself does announce the automation.
-    announce_failure(&db, &automation).await;
+    announce_failure(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        &automation,
+    )
+    .await;
     assert!(
         !told(&db, RUN_FAILED, &automation).await.is_empty(),
         "the stand-in observer sends oxy.run_failed when the run ends"

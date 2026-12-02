@@ -35,6 +35,7 @@ use agentic_runtime::lifecycle::notice_request::{
 };
 use async_trait::async_trait;
 use entity::{threads, workspaces};
+use oxy_notifications::ports::DeliveryQueue;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -57,19 +58,23 @@ const ANALYTICS: &str = "analytics";
 
 /// Install the observers. Called at `oxy serve` and `oxy worker` boot, beside
 /// `run_failed::install`: either can drive a run to its end, and either can
-/// answer the request route.
-pub fn install() {
-    set_run_done_observer(Arc::new(AskFinishedNotices));
-    set_notice_request_observer(Arc::new(AskFinishedNotices));
+/// answer the request route. `queue` is where the notice's delivery is
+/// queued, handed down by oxy-server.
+pub fn install(queue: Arc<DeliveryQueue>) {
+    let notices = Arc::new(AskFinishedNotices { queue });
+    set_run_done_observer(notices.clone());
+    set_notice_request_observer(notices);
 }
 
 /// The done observer, and the request route's for a run that already ended.
 /// Holds no connection: it takes the process's pool when it is called, so
 /// installing it at boot needs no database yet.
-pub struct AskFinishedNotices;
+pub struct AskFinishedNotices {
+    queue: Arc<DeliveryQueue>,
+}
 
 impl AskFinishedNotices {
-    async fn send(run_id: &str) {
+    async fn send(&self, run_id: &str) {
         let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
             Err(e) => {
@@ -77,21 +82,24 @@ impl AskFinishedNotices {
                 return;
             }
         };
-        log_outcome(run_id, notify_ask_finished(&db, run_id).await);
+        log_outcome(
+            run_id,
+            notify_ask_finished(&db, self.queue.as_ref(), run_id).await,
+        );
     }
 }
 
 #[async_trait]
 impl RunDoneObserver for AskFinishedNotices {
     async fn root_run_done(&self, run_id: &str) {
-        Self::send(run_id).await;
+        self.send(run_id).await;
     }
 }
 
 #[async_trait]
 impl NoticeRequestObserver for AskFinishedNotices {
     async fn requested_after_end(&self, run_id: &str) {
-        Self::send(run_id).await;
+        self.send(run_id).await;
     }
 }
 
@@ -110,6 +118,7 @@ pub(super) fn log_outcome(run_id: &str, outcome: Result<Option<PlatformSent>, Db
 /// failed or timed out. `Ok(None)` when nobody is to be told.
 pub async fn notify_ask_finished(
     db: &DatabaseConnection,
+    queue: &DeliveryQueue,
     run_id: &str,
 ) -> Result<Option<PlatformSent>, DbErr> {
     let Some(row) = run::Entity::find_by_id(run_id.to_string()).one(db).await? else {
@@ -134,9 +143,7 @@ pub async fn notify_ask_finished(
             run_id,
         },
     };
-    notify(db, &crate::delivery_queue::RuntimeQueue, &notice, &[owner])
-        .await
-        .map(Some)
+    notify(db, queue, &notice, &[owner]).await.map(Some)
 }
 
 /// The org and the person to tell about `row`: its thread's owner, while a

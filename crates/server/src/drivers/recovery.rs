@@ -252,6 +252,7 @@ pub(super) fn build_custom_task_registry(
     let compiled_revisions = oxy_app_core::app_state::compiled_revisions();
     let workspace_opener: std::sync::Arc<dyn oxy_workspace_runtime::runtime_host::WorkspaceOpener> =
         crate::workspace_ports::workspace_opener();
+    let run_queue = crate::runtime_host::run_queue();
     let deps = oxy_app_core::seams::TaskDeps {
         db,
         preagg,
@@ -262,6 +263,7 @@ pub(super) fn build_custom_task_registry(
         workspace_opener: &workspace_opener,
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
+        run_queue: &run_queue,
     };
     for seam in tasks.seams.iter() {
         reg.register(seam.kind, (seam.build)(&deps));

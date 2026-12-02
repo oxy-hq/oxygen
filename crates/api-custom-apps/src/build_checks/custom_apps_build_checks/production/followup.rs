@@ -228,7 +228,7 @@ pub async fn notify(
     let who = recipients(db, app.org_id, moved_by).await?;
     let sent = oxy_notifications::platform::notify(
         db,
-        &crate::functions::notify_ports::RuntimeQueue,
+        &agentic_runtime::run_queue::DurableRunQueue,
         &notice,
         &who,
     )

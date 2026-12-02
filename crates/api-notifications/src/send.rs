@@ -17,7 +17,7 @@ pub async fn send(db: &DatabaseConnection, out: Outgoing) -> Result<Sent, SendEr
     let sent = oxy_notifications::send::send(
         db,
         &super::inbox_store::OltpInbox,
-        &super::delivery_queue::RuntimeQueue,
+        &agentic_runtime::run_queue::DurableRunQueue,
         out,
     )
     .await?;

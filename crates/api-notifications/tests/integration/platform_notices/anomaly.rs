@@ -59,7 +59,7 @@ async fn platform_notices_anomaly_reads_as_the_measure_and_opens_the_anomalies_v
     };
     notify(
         &db,
-        &oxy_api_notifications::delivery_queue::RuntimeQueue,
+        &agentic_runtime::run_queue::DurableRunQueue,
         &notice,
         &[org.admin],
     )

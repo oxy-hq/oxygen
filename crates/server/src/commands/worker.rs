@@ -247,7 +247,7 @@ pub async fn run_worker(args: WorkerArgs, seams: WorkerSeams) -> Result<(), OxyE
     // hear about (`oxy.ask_finished`) and its questions (`oxy.ask_waiting`) —
     // and the push transports.
     if let Some(hooks) = notifications
-        && !(hooks.install)()
+        && !(hooks.install)(crate::runtime_host::run_queue())
     {
         tracing::info!("no push transport configured — notifications are inbox-only");
     }

@@ -35,6 +35,7 @@ use agentic_runtime::lifecycle::failure_hook::{RunFailureObserver, set_run_failu
 use async_trait::async_trait;
 use chrono::Utc;
 use entity::workspaces;
+use oxy_notifications::ports::DeliveryQueue;
 use sea_orm::{DatabaseConnection, DbErr, EntityTrait, TransactionTrait};
 use uuid::Uuid;
 
@@ -45,14 +46,17 @@ use super::send::{self, PlatformSent, notify};
 use super::subjects::run_record;
 
 /// Install the observer. Called at `oxy serve` and `oxy worker` boot: either
-/// can drive a run to its end.
-pub fn install() {
-    set_run_failure_observer(Arc::new(RunFailureNotices));
+/// can drive a run to its end. `queue` is where the notice's delivery is
+/// queued, handed down by oxy-server.
+pub fn install(queue: Arc<DeliveryQueue>) {
+    set_run_failure_observer(Arc::new(RunFailureNotices { queue }));
 }
 
 /// The observer. Holds no connection: it takes the process's pool when a run
 /// fails, so installing it at boot needs no database yet.
-pub struct RunFailureNotices;
+pub struct RunFailureNotices {
+    queue: Arc<DeliveryQueue>,
+}
 
 #[async_trait]
 impl RunFailureObserver for RunFailureNotices {
@@ -64,15 +68,15 @@ impl RunFailureObserver for RunFailureNotices {
                 return;
             }
         };
-        announce_failure(&db, run_id).await;
+        announce_failure(&db, self.queue.as_ref(), run_id).await;
     }
 }
 
 /// What the observer does once it has a connection: the `oxy.run_failed`
 /// notice when the run warrants one, then the `oxy.ask_finished` one when it
 /// is an Ask run whose asker wanted to hear. Logs, never fails.
-pub async fn announce_failure(db: &DatabaseConnection, run_id: &str) {
-    match notify_run_failed(db, run_id).await {
+pub async fn announce_failure(db: &DatabaseConnection, queue: &DeliveryQueue, run_id: &str) {
+    match notify_run_failed(db, queue, run_id).await {
         Ok(Some(sent)) if sent.recipients == 0 && sent.already_told > 0 => tracing::info!(
             %run_id,
             already_told = sent.already_told,
@@ -89,13 +93,14 @@ pub async fn announce_failure(db: &DatabaseConnection, run_id: &str) {
     }
     super::ask_finished::log_outcome(
         run_id,
-        super::ask_finished::notify_ask_finished(db, run_id).await,
+        super::ask_finished::notify_ask_finished(db, queue, run_id).await,
     );
 }
 
 /// The notice for run `run_id`, if it is one that warrants one.
 pub async fn notify_run_failed(
     db: &DatabaseConnection,
+    queue: &DeliveryQueue,
     run_id: &str,
 ) -> Result<Option<PlatformSent>, DbErr> {
     let Some(row) = run::Entity::find_by_id(run_id.to_string()).one(db).await? else {
@@ -128,18 +133,22 @@ pub async fn notify_run_failed(
     };
     let recipients = recipients(db, org_id, &row).await?;
     let Some(source) = Source::of(&row) else {
-        return notify(
-            db,
-            &crate::delivery_queue::RuntimeQueue,
-            &notice,
-            &recipients,
-        )
-        .await
-        .map(Some);
+        return notify(db, queue, &notice, &recipients).await.map(Some);
     };
-    notify_once_per_streak(db, &source, &row.id, &notice, &recipients)
+    let streak = Streak {
+        source: &source,
+        run_id: &row.id,
+    };
+    notify_once_per_streak(db, queue, streak, &notice, &recipients)
         .await
         .map(Some)
+}
+
+/// The failing streak a notice is about: the run's source, locked while the
+/// streak is read, and the run that failed.
+struct Streak<'a> {
+    source: &'a Source,
+    run_id: &'a str,
 }
 
 /// [`notify`] the `recipients` not told about `run_id`'s streak in the last
@@ -148,8 +157,8 @@ pub async fn notify_run_failed(
 /// moment sees the first one's notice.
 async fn notify_once_per_streak(
     db: &DatabaseConnection,
-    source: &Source,
-    run_id: &str,
+    queue: &DeliveryQueue,
+    Streak { source, run_id }: Streak<'_>,
     notice: &PlatformNotice,
     recipients: &[Uuid],
 ) -> Result<PlatformSent, DbErr> {
@@ -178,14 +187,7 @@ async fn notify_once_per_streak(
             already_told: people.len(),
         });
     }
-    let mut sent = send::write(
-        &txn,
-        &crate::delivery_queue::RuntimeQueue,
-        notice,
-        &fresh,
-        workspace,
-    )
-    .await?;
+    let mut sent = send::write(&txn, queue, notice, &fresh, workspace).await?;
     txn.commit().await?;
     send::after_commit(db, notice, &sent, workspace).await;
     sent.already_told += told.len();

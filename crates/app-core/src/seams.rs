@@ -17,12 +17,13 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 
+use agentic_core::run_queue::RunQueue;
 use agentic_runtime::worker::TaskExecutor;
 use axum::Router;
 use chrono::{DateTime, Utc};
 use oxy_authz::Action;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -144,6 +145,10 @@ pub struct TaskDeps<'a> {
     pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
     /// The feature-flags port (`AppState::feature_flags`, domain K7).
     pub feature_flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
+    /// The kernel `RunQueue` (domain R2) an executor queues a run of its own
+    /// through, e.g. insights delivery's inbox notices; oxy-server's one
+    /// adapter (`runtime_host::run_queue`).
+    pub run_queue: &'a Arc<dyn RunQueue<DatabaseTransaction>>,
 }
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor
@@ -365,8 +370,10 @@ pub struct NotificationsSeam {
     /// crate delivers through (`oxy_notifications::inline`), the
     /// agentic-runtime observers that raise run notices (`oxy.run_failed`,
     /// `oxy.ask_finished`, `oxy.ask_waiting`), and the push transports. Answers
-    /// whether any push transport is configured, for the boot log.
-    pub install: fn() -> bool,
+    /// whether any push transport is configured, for the boot log. The queue
+    /// the observers' notices are delivered through is the kernel `RunQueue`
+    /// (domain R2), required: oxy-server passes its one adapter.
+    pub install: fn(Arc<dyn RunQueue<DatabaseTransaction>>) -> bool,
     /// After migrations: the settings reconcile (mutes written while a release
     /// was rolled back, into the settings table). Best-effort, never a reason
     /// not to start.
@@ -1010,7 +1017,7 @@ mod tests {
         assert!(SurfaceSeams::empty().require_notifications().is_err());
         let seams = SurfaceSeams {
             notifications: Some(NotificationsSeam {
-                install: || false,
+                install: |_| false,
                 after_migrations: || Box::pin(async {}),
             }),
             ..SurfaceSeams::empty()

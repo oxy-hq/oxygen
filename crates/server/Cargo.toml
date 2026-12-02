@@ -46,6 +46,8 @@ dev-tools = [
 ]
 
 [dependencies]
+# `runtime_host::run_queue`: the kernel `RunQueue` port the one adapter is built behind (domain R2).
+agentic-core = { workspace = true }
 # (`oxy-app`, the library this binary drove, was deleted in decompose DEL,
 # 2026-11-25: every piece of it lives in this crate or a crate below it.)
 oxy-api-admin = { path = "../api-admin" }
@@ -234,7 +236,6 @@ contracts-authz = { workspace = true }
 # The `#[path]`-included api-custom-apps fixture (`custom_app_procedure_run_fixture.rs`)
 # names `oxy_config::workspace_origin::OnMissing`.
 oxy-config = { workspace = true }
-agentic-core = { workspace = true }
 # (`migration` and `serde_yaml`, the harness's migrators and the drivers'
 # monitor-config parse, are normal dependencies since decompose CLI.)
 jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }

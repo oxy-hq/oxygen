@@ -19,7 +19,6 @@ use std::sync::Arc;
 use oxy_app_core::seams::TaskSeam;
 use oxy_metric_monitoring::notify::ANOMALY_NOTIFY_KIND;
 
-mod delivery_queue;
 pub mod executor;
 pub mod people;
 pub mod slack_secrets;
@@ -36,6 +35,7 @@ pub fn tasks() -> Vec<TaskSeam> {
         build: |deps| {
             Arc::new(executor::AnomalyNotifyExecutor {
                 db: deps.db.clone(),
+                queue: deps.run_queue.clone(),
             })
         },
     }]

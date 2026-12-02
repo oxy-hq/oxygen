@@ -24,7 +24,7 @@ use super::send::{PlatformSent, notify};
 /// `None` when it is not ready, belongs to no org, or is gone.
 pub async fn notify_workspace_ready(
     db: &DatabaseConnection,
-    queue: &dyn DeliveryQueue,
+    queue: &DeliveryQueue,
     workspace_id: Uuid,
 ) -> Result<Option<PlatformSent>, DbErr> {
     let Some(ws) = workspaces::Entity::find_by_id(workspace_id).one(db).await? else {

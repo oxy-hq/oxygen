@@ -11,7 +11,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-agentic-runtime = { workspace = true }  # reconcile_health_schedule, cleanup_workspace_schedules (`schedules`)
+agentic-runtime = { workspace = true }  # reconcile_health_schedule, cleanup_workspace_schedules (`schedules`); `DurableRunQueue` (workspace-ready notice)
 oxy-app-core = { workspace = true }     # AppState (router state), the admin seam (AdminSection) + the audit reader
 oxy-notifications = { workspace = true }  # the workspace-ready notice (domain S2)
 oxy-workspace-health = { workspace = true } # the partner console's health rollup
@@ -36,7 +36,6 @@ sea-orm = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
-# `onboarding::delivery_queue`: the notifications `DeliveryQueue` port's adapter (domain S2).
 async-trait = { workspace = true }
 chrono = { workspace = true }
 tokio = { workspace = true }            # tokio::spawn (fire-and-forget invite email) + #[tokio::test]

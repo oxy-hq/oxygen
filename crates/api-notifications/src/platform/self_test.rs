@@ -64,7 +64,7 @@ pub async fn send_test(
     let workspace = send::delivery_workspace(&txn, &notice).await?;
     let sent = send::write(
         &txn,
-        &crate::delivery_queue::RuntimeQueue,
+        &agentic_runtime::run_queue::DurableRunQueue,
         &notice,
         &[user_id],
         workspace,

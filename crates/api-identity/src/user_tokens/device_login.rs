@@ -215,7 +215,7 @@ fn tell_approver(db: DatabaseConnection, user_id: Uuid, user_code: String, as_of
         }
         if let Err(e) = notify_cli_approval(
             &db,
-            &super::delivery_queue::RuntimeQueue,
+            &agentic_runtime::run_queue::DurableRunQueue,
             user_id,
             &user_code,
         )

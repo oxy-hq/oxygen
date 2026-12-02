@@ -1,6 +1,8 @@
 //! `notify.people`: an `oxy.anomaly` inbox notice per event to the org members
 //! a `.monitor.yml` names, claimed on its own ledger channel.
 
+use std::sync::Arc;
+
 use chrono::Utc;
 use entity::org_members::{self, OrgRole};
 use entity::workspaces::WorkspaceStatus;
@@ -126,9 +128,15 @@ async fn people_are_told_each_event_once_on_their_own_channel() {
     )
     .await;
 
-    let to = PeopleInbox::resolve(&db, w.org, w.workspace, &people_block(admins()))
-        .await
-        .expect("resolve");
+    let to = PeopleInbox::resolve(
+        &db,
+        Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        w.org,
+        w.workspace,
+        &people_block(admins()),
+    )
+    .await
+    .expect("resolve");
     assert_eq!(to.reach(), 1, "admins and above: the one admin");
     assert_eq!(
         announce(&db, due(w.workspace), HEADING, &to)
@@ -170,9 +178,15 @@ async fn a_people_list_that_names_nobody_refuses_and_keeps_the_event_due() {
         email: Some("ghost@example.com".into()),
         ..Default::default()
     }];
-    let to = PeopleInbox::resolve(&db, w.org, w.workspace, &people_block(nobody))
-        .await
-        .expect("resolve");
+    let to = PeopleInbox::resolve(
+        &db,
+        Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        w.org,
+        w.workspace,
+        &people_block(nobody),
+    )
+    .await
+    .expect("resolve");
     let err = announce(&db, due(w.workspace), HEADING, &to)
         .await
         .expect_err("nobody to tell");

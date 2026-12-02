@@ -12,6 +12,9 @@ edition.workspace = true
 test-fixtures = []
 
 [dependencies]
+# `NotificationsSeam::install` takes the kernel `RunQueue` (domain R2); `seams`' tests
+# build a `TaskExecutor` (`agentic_core::delegation::TaskAssignment`).
+agentic-core = { workspace = true }
 # The config model and the workspace ports (depth G4c: no `oxy`).
 oxy-config = { workspace = true }
 oxy-platform = { workspace = true }
@@ -47,7 +50,8 @@ agentic-connector = { workspace = true }
 agentic-runtime = { workspace = true }
 
 # (`notifications`, `widgets` and `audience` left for `oxy-notifications` in
-# domain S2, and `agentic-core` with them: only `seams`' tests name it now.)
+# domain S2; `agentic-core` is back as a normal dependency for the seam's
+# `RunQueue`.)
 handlebars = { workspace = true }
 once_cell = { workspace = true }
 hex = { workspace = true }
@@ -88,8 +92,6 @@ urlencoding = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# `seams`' tests build a `TaskExecutor` (`agentic_core::delegation::TaskAssignment`).
-agentic-core = { workspace = true }
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).
 oxy-tenancy = { workspace = true }

@@ -75,7 +75,7 @@ pub async fn start_server_and_web_app(
     let notifications = seams.notifications;
     crate::router::require_notifications(notifications.as_ref()).map_err(OxyError::RuntimeError)?;
     if let Some(hooks) = notifications
-        && !(hooks.install)()
+        && !(hooks.install)(crate::runtime_host::run_queue())
     {
         tracing::info!(
             "no push transport configured — notifications are inbox-only \

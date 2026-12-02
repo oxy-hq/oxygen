@@ -8,16 +8,18 @@
 //!   the org's OLTP store, not in Oxy's database ([`super::send`], step 2);
 //!   the adapter is over `oxy_oltp::inbox`.
 //! - [`DeliveryQueue`]: the delivery run and its task, queued in the send's own
-//!   transaction ([`super::task`]); the adapter is over `agentic_runtime::crud`.
+//!   transaction ([`super::task`]). Not a port of this domain's own: it is the
+//!   kernel `RunQueue` (domain R2), whose one adapter is
+//!   `agentic_runtime::run_queue::DurableRunQueue`, built by oxy-server.
 //! - [`AppHosts`]: where an app's environment and the admin console are
 //!   reached, for a link that leaves the product ([`super::links`]); the
 //!   adapter is over `oxy_host_dispatch::custom_apps_host_dispatch`.
 //! - [`RoleAssignments`]: who holds a role, for a `ctx.notify` that names one
 //!   ([`super::recipients`]); the adapter is over the operating graph's reads.
 
-use agentic_core::delegation::{TaskPolicy, TaskSpec};
+use agentic_core::run_queue::RunQueue;
 use async_trait::async_trait;
-use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use uuid::Uuid;
 
 use oxy_shared::custom_app_environment::AppEnvironment;
@@ -65,29 +67,12 @@ pub trait InboxWriter: Send + Sync {
     ) -> Result<(), InboxWriteError>;
 }
 
-/// One delivery run and its root task, as [`super::task`] builds them: the
-/// task id is the run id, as the global-run driver expects of a root task, and
-/// it is queued in the global scope.
-#[derive(Debug, Clone)]
-pub struct RootTask {
-    pub run_id: String,
-    /// What the run is called in the Orchestrator Dashboard.
-    pub name: &'static str,
-    /// The run's `source_type`, also the task's `kind`.
-    pub source_type: &'static str,
-    pub metadata: serde_json::Value,
-    pub workspace_id: Uuid,
-    pub spec: TaskSpec,
-    pub policy: TaskPolicy,
-}
-
 /// The durable task queue, written inside the caller's transaction so a queued
-/// delivery can never refer to a send that rolled back.
-#[async_trait]
-pub trait DeliveryQueue: Send + Sync {
-    /// Record `task`'s run and queue the task, both in `txn`.
-    async fn enqueue(&self, txn: &DatabaseTransaction, task: RootTask) -> Result<(), DbErr>;
-}
+/// delivery can never refer to a send that rolled back. The kernel `RunQueue`
+/// port over a `sea_orm` transaction: the delivery is one run and its root
+/// task, which is exactly what `RunQueue::submit_root` writes, so this domain
+/// needs no port of its own (same alias as `oxy_metric_monitoring::notify`).
+pub type DeliveryQueue = dyn RunQueue<DatabaseTransaction>;
 
 /// Where this deployment is reached, for a link in an email or a Slack message.
 pub trait AppHosts: Send + Sync {

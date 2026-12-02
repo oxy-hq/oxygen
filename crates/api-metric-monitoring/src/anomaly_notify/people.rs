@@ -10,6 +10,7 @@
 //! new admin hears about the next event, and a removed member does not.
 
 use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use entity::org_members::OrgRole;
@@ -22,10 +23,13 @@ use uuid::Uuid;
 
 use oxy_notifications::platform::people::org_members_from;
 use oxy_notifications::platform::{PlatformNotice, notify};
+use oxy_notifications::ports::DeliveryQueue;
 
 /// The org members one workspace's `notify.people` names.
 pub struct PeopleInbox {
     db: DatabaseConnection,
+    /// Where each notice's delivery is queued (`TaskDeps::run_queue`).
+    queue: Arc<DeliveryQueue>,
     org_id: Uuid,
     workspace_id: Uuid,
     people: Vec<Uuid>,
@@ -37,6 +41,7 @@ impl PeopleInbox {
     /// and refuses, so the run says why.
     pub async fn resolve(
         db: &DatabaseConnection,
+        queue: Arc<DeliveryQueue>,
         org_id: Uuid,
         workspace_id: Uuid,
         notify: &NotifyConfig,
@@ -55,6 +60,7 @@ impl PeopleInbox {
         }
         Ok(Self {
             db: db.clone(),
+            queue,
             org_id,
             workspace_id,
             people,
@@ -99,14 +105,9 @@ impl Destination for PeopleInbox {
                 workspace_id: self.workspace_id,
                 event_id: *event_id,
             };
-            notify(
-                &self.db,
-                &super::delivery_queue::RuntimeQueue,
-                &notice,
-                &self.people,
-            )
-            .await
-            .map_err(|e| format!("write the inbox notices: {e}"))?;
+            notify(&self.db, self.queue.as_ref(), &notice, &self.people)
+                .await
+                .map_err(|e| format!("write the inbox notices: {e}"))?;
         }
         Ok(Some(events.len()))
     }

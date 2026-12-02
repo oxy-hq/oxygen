@@ -2,57 +2,26 @@
 //! for this crate's sends (`ctx.notify`, the console's test notification, the
 //! production-check follow-up):
 //!
-//! - [`RuntimeQueue`] (`DeliveryQueue`): the delivery run and its task on
-//!   `agentic_runtime`'s durable queue;
 //! - [`HostDispatchHosts`] (`AppHosts`): where an app's environment and the
 //!   admin console are reached, from `oxy_host_dispatch`;
 //! - [`OperatingGraphRoles`] (`RoleAssignments`): who holds a role, from the
 //!   operating graph's reads.
 //!
-//! The inbox store's adapter is `crate::oltp::notification_inbox`. A surface
+//! The inbox store's adapter is `crate::oltp::notification_inbox`. The queue
+//! (`DeliveryQueue`) is the kernel `RunQueue`, whose one adapter is
+//! `agentic_runtime::run_queue::DurableRunQueue`. A surface
 //! never imports another (S3), so each surface that sends a notification holds
 //! its own copies; they only translate, and what is sent is decided in
 //! `oxy_notifications`.
 
-use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
 use async_trait::async_trait;
 use oxy_app_core::operating_graph::dto::AssignmentsQuery;
 use oxy_app_core::operating_graph::readers;
 use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, environment_url_for};
-use oxy_notifications::ports::{AppHosts, DeliveryQueue, RoleAssignments, RoleHolder, RootTask};
+use oxy_notifications::ports::{AppHosts, RoleAssignments, RoleHolder};
 use oxy_shared::custom_app_environment::AppEnvironment;
-use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
+use sea_orm::DatabaseConnection;
 use uuid::Uuid;
-
-/// The run row and its root task, in the caller's transaction: the task id is
-/// the run id and the scope global, as [`RootTask`] says.
-pub struct RuntimeQueue;
-
-#[async_trait]
-impl DeliveryQueue for RuntimeQueue {
-    async fn enqueue(&self, txn: &DatabaseTransaction, task: RootTask) -> Result<(), DbErr> {
-        insert_run(
-            txn,
-            &task.run_id,
-            task.name,
-            None,
-            task.source_type,
-            Some(task.metadata),
-            task.workspace_id,
-        )
-        .await?;
-        enqueue_task(
-            txn,
-            &task.run_id,
-            &task.run_id,
-            None,
-            &task.spec,
-            Some(&task.policy),
-            TaskScope::Global,
-        )
-        .await
-    }
-}
 
 /// The deployment's host config, as `oxy_host_dispatch` reads it.
 pub struct HostDispatchHosts;

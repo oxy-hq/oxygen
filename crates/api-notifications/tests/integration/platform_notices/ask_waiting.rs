@@ -71,9 +71,15 @@ async fn platform_notices_ask_waiting_tells_the_asker_of_each_question_then_the_
 
     set_status(&db, &run, "awaiting_input").await;
     suspend(&db, &run, "Which region do you mean?\nAnd which quarter?").await;
-    let sent = notify_ask_waiting(&db, &run).await.unwrap().expect("sent");
+    let sent = notify_ask_waiting(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
+        .await
+        .unwrap()
+        .expect("sent");
     assert_eq!(sent.recipients, 1);
-    let again = notify_ask_waiting(&db, &run).await.unwrap().unwrap();
+    let again = notify_ask_waiting(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         (again.recipients, again.already_told),
         (0, 1),
@@ -101,7 +107,7 @@ async fn platform_notices_ask_waiting_tells_the_asker_of_each_question_then_the_
     set_status(&db, &run, "running").await;
     set_status(&db, &run, "awaiting_input").await;
     suspend(&db, &run, "Gross or net revenue?").await;
-    notify_ask_waiting(&db, &run)
+    notify_ask_waiting(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
         .await
         .unwrap()
         .expect("the second question is a second notice");
@@ -117,7 +123,7 @@ async fn platform_notices_ask_waiting_tells_the_asker_of_each_question_then_the_
 
     // Then it answers.
     set_status(&db, &run, "done").await;
-    notify_ask_finished(&db, &run)
+    notify_ask_finished(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
         .await
         .unwrap()
         .expect("the answer is told too");
@@ -142,7 +148,10 @@ async fn platform_notices_ask_waiting_skips_a_question_already_showing_when_aske
 
     assert!(request_notice(&db, &run).await.unwrap());
     assert!(
-        notify_ask_waiting(&db, &run).await.unwrap().is_none(),
+        notify_ask_waiting(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
+            .await
+            .unwrap()
+            .is_none(),
         "asked while the question was on screen"
     );
     assert!(waiting_notices(&db, &run).await.is_empty());
@@ -150,7 +159,7 @@ async fn platform_notices_ask_waiting_skips_a_question_already_showing_when_aske
     set_status(&db, &run, "running").await;
     set_status(&db, &run, "awaiting_input").await;
     suspend(&db, &run, "Gross or net revenue?").await;
-    notify_ask_waiting(&db, &run)
+    notify_ask_waiting(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
         .await
         .unwrap()
         .expect("a later question");
@@ -222,7 +231,10 @@ async fn platform_notices_ask_waiting_skips_runs_that_are_not_the_askers() {
         set_status(&db, &run, "awaiting_input").await;
         suspend(&db, &run, "Which region do you mean?").await;
         assert!(
-            notify_ask_waiting(&db, &run).await.unwrap().is_none(),
+            notify_ask_waiting(&db, &agentic_runtime::run_queue::DurableRunQueue, &run)
+                .await
+                .unwrap()
+                .is_none(),
             "{}",
             case.what
         );

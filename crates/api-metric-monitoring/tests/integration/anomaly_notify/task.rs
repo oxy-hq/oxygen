@@ -1,6 +1,8 @@
 //! The edges of the feature: the request Slack receives, the task a scan
 //! queues, and the executor that runs it.
 
+use std::sync::Arc;
+
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::run_queue::DurableRunQueue;
 use agentic_runtime::worker::TaskExecutor;
@@ -211,6 +213,7 @@ fn assignment(kind: &str, payload: Value) -> TaskAssignment {
 async fn the_executor_refuses_what_is_not_its_task() {
     let executor = AnomalyNotifyExecutor {
         db: central_db().await,
+        queue: Arc::new(DurableRunQueue),
     };
     let payload = json!({ "workspace_id": Uuid::new_v4(), "notify": notify_block() });
 
@@ -238,6 +241,7 @@ async fn the_executor_refuses_what_is_not_its_task() {
 async fn a_task_for_a_vanished_workspace_ends_failed_rather_than_hanging() {
     let executor = AnomalyNotifyExecutor {
         db: central_db().await,
+        queue: Arc::new(DurableRunQueue),
     };
     let payload = json!({ "workspace_id": Uuid::new_v4(), "notify": notify_block() });
 

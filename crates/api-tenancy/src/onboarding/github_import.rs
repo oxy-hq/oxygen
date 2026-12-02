@@ -174,7 +174,7 @@ pub(super) async fn connect(
     // either way, and the setup screen polls until it compiles.
     if let Err(e) = oxy_notifications::platform::workspace_ready::notify_workspace_ready(
         &db,
-        &super::delivery_queue::RuntimeQueue,
+        &agentic_runtime::run_queue::DurableRunQueue,
         workspace_id,
     )
     .await

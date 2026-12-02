@@ -16,7 +16,7 @@ use super::send::{PlatformSent, notify};
 /// org: there is nowhere to file the notice.
 pub async fn notify_cli_approval(
     db: &DatabaseConnection,
-    queue: &dyn DeliveryQueue,
+    queue: &DeliveryQueue,
     user_id: Uuid,
     user_code: &str,
 ) -> Result<Option<PlatformSent>, DbErr> {

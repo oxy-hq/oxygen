@@ -49,9 +49,11 @@ urlencoding = { workspace = true }
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 utoipa-axum = { workspace = true }
 uuid = { workspace = true }
-# `user_tokens::delivery_queue`: the notifications `DeliveryQueue` port's adapter
-# (domain S2), on agentic-runtime's durable queue.
+# `user_tokens::device_login`: `DurableRunQueue`, the kernel `RunQueue` adapter
+# the CLI approval notice's delivery is queued through (domain R2), until this
+# surface's state carries oxy-server's.
 agentic-runtime = { workspace = true }
+# `no_compiles`'s refusing `CompileDispatcher` (tests).
 async-trait = { workspace = true }
 contracts-authz = { workspace = true } # Caller
 oxy-config = { workspace = true } # the auth config (magic link) and get_oxy_config

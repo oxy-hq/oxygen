@@ -10,7 +10,6 @@
 //! - [`handlers`]: the HTTP handler functions themselves.
 
 mod airhouse;
-mod delivery_queue;
 mod dto;
 mod github_import;
 mod handlers;

@@ -8,6 +8,8 @@
 //! names (`people.rs`). What is announced, and the claim around it, is
 //! `oxy_metric_monitoring::notify`.
 
+use std::sync::Arc;
+
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
@@ -15,6 +17,7 @@ use chrono::Utc;
 use entity::{organizations, workspaces};
 use futures::future::FutureExt;
 use oxy_metric_monitoring::notify::{Destination, Due, Heading, SlackMessage, announce};
+use oxy_notifications::ports::DeliveryQueue;
 use oxy_slack_client::SlackClient;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tokio::sync::mpsc;
@@ -29,6 +32,9 @@ use oxy_slack::installations::InstallationsService;
 
 pub struct AnomalyNotifyExecutor {
     pub db: DatabaseConnection,
+    /// Where the people destination's inbox notices queue their delivery:
+    /// oxy-server's `RunQueue` adapter, through `TaskDeps::run_queue`.
+    pub queue: Arc<DeliveryQueue>,
 }
 
 #[async_trait]
@@ -50,6 +56,7 @@ impl TaskExecutor for AnomalyNotifyExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let cancel = CancellationToken::new();
         let db = self.db.clone();
+        let queue = self.queue.clone();
 
         tokio::spawn(async move {
             let _ = event_tx
@@ -58,7 +65,9 @@ impl TaskExecutor for AnomalyNotifyExecutor {
                     serde_json::json!({ "workspace_id": payload.workspace_id }),
                 ))
                 .await;
-            let _ = outcome_tx.send(outcome_of(&db, &payload).await).await;
+            let _ = outcome_tx
+                .send(outcome_of(&db, queue, &payload).await)
+                .await;
         });
 
         Ok(ExecutingTask {
@@ -72,9 +81,13 @@ impl TaskExecutor for AnomalyNotifyExecutor {
 
 /// Run the delivery and turn whatever happened into a terminal outcome — a
 /// panic included, or the run would sit `running` with nothing left to end it.
-async fn outcome_of(db: &DatabaseConnection, payload: &AnomalyNotifyPayload) -> TaskOutcome {
+async fn outcome_of(
+    db: &DatabaseConnection,
+    queue: Arc<DeliveryQueue>,
+    payload: &AnomalyNotifyPayload,
+) -> TaskOutcome {
     let workspace_id = payload.workspace_id;
-    let result = std::panic::AssertUnwindSafe(deliver(db, payload))
+    let result = std::panic::AssertUnwindSafe(deliver(db, queue, payload))
         .catch_unwind()
         .await;
     match result {
@@ -97,6 +110,7 @@ async fn outcome_of(db: &DatabaseConnection, payload: &AnomalyNotifyPayload) -> 
 /// what to change.
 async fn deliver(
     db: &DatabaseConnection,
+    queue: Arc<DeliveryQueue>,
     payload: &AnomalyNotifyPayload,
 ) -> Result<String, String> {
     let workspace = workspaces::Entity::find_by_id(payload.workspace_id)
@@ -130,7 +144,7 @@ async fn deliver(
         }
     }
     if !payload.notify.people.is_empty() {
-        match PeopleInbox::resolve(db, org_id, workspace.id, &payload.notify).await {
+        match PeopleInbox::resolve(db, queue, org_id, workspace.id, &payload.notify).await {
             Ok(to) => match announce(db, due, heading, &to).await {
                 Ok(0) => {}
                 Ok(events) => said.push(format!(

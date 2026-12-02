@@ -47,7 +47,7 @@ pub struct PlatformSent {
 /// `queue` is the durable task queue, behind its port.
 pub async fn notify(
     db: &DatabaseConnection,
-    queue: &dyn DeliveryQueue,
+    queue: &DeliveryQueue,
     notice: &PlatformNotice,
     recipients: &[Uuid],
 ) -> Result<PlatformSent, DbErr> {
@@ -91,7 +91,7 @@ pub async fn delivery_workspace(
 /// once the transaction commits.
 pub async fn write(
     txn: &DatabaseTransaction,
-    queue: &dyn DeliveryQueue,
+    queue: &DeliveryQueue,
     notice: &PlatformNotice,
     people: &[Uuid],
     workspace: Option<Uuid>,

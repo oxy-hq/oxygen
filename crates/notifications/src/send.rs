@@ -143,7 +143,7 @@ pub fn thread_key(app: Option<Uuid>, thread: &str) -> String {
 pub async fn send(
     db: &DatabaseConnection,
     inbox: &dyn InboxWriter,
-    queue: &dyn DeliveryQueue,
+    queue: &DeliveryQueue,
     out: Outgoing,
 ) -> Result<Sent, SendError> {
     let hash = out.idempotency_key.as_deref().map(key_hash);
@@ -201,7 +201,7 @@ async fn prior_send(
 /// unique index — answer with that one.
 async fn record_or_dedupe(
     db: &DatabaseConnection,
-    queue: &dyn DeliveryQueue,
+    queue: &DeliveryQueue,
     id: Uuid,
     out: &Outgoing,
     hash: Option<&str>,
@@ -225,7 +225,7 @@ async fn record_or_dedupe(
 /// The send row, a signal per recipient, and the delivery task — together.
 async fn record(
     db: &DatabaseConnection,
-    queue: &dyn DeliveryQueue,
+    queue: &DeliveryQueue,
     id: Uuid,
     out: &Outgoing,
     hash: Option<&str>,

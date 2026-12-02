@@ -98,7 +98,6 @@ pub mod channels;
 pub mod compose;
 pub mod deliver;
 pub mod delivery;
-pub mod delivery_queue;
 pub mod devices;
 pub mod fcm;
 pub mod filter;
@@ -283,15 +282,18 @@ pub fn seam() -> NotificationsSeam {
 /// The inline transport the write path below this crate delivers a
 /// workspace-less send through, the agentic-runtime observers that raise run
 /// notices, and the push transports; whether any push transport is configured.
-fn install_process_hooks() -> bool {
+///
+/// `queue` is the kernel `RunQueue` the observers' notices are delivered
+/// through: oxy-server's one adapter, handed in through the seam.
+fn install_process_hooks(queue: Arc<oxy_notifications::ports::DeliveryQueue>) -> bool {
     oxy_notifications::inline::install(delivery::deliver_inline);
     // A run this process drives to a terminal failure is announced to whoever
     // started it (`oxy.run_failed`); an Ask run whose asker wanted to hear when
     // it ended, done or failed, to them (`oxy.ask_finished`), and each time it
     // stops to ask them something (`oxy.ask_waiting`).
-    platform::run_failed::install();
-    platform::ask_finished::install();
-    platform::ask_waiting::install();
+    platform::run_failed::install(queue.clone());
+    platform::ask_finished::install(queue.clone());
+    platform::ask_waiting::install(queue);
     web_push::register_if_configured()
 }
 

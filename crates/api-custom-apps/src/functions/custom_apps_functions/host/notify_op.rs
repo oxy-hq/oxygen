@@ -202,7 +202,7 @@ impl ProjectFunctionHost {
         send(
             &self.db,
             &crate::oltp::notification_inbox::OltpInbox,
-            &crate::functions::notify_ports::RuntimeQueue,
+            &agentic_runtime::run_queue::DurableRunQueue,
             out,
         )
         .await
