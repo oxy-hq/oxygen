@@ -29,7 +29,6 @@ pub mod managed_secret;
 pub mod model;
 pub mod monitor_timezone;
 pub mod oxy;
-mod parser;
 pub mod preagg_check;
 pub mod scan_dir;
 pub mod schema_type_converter;

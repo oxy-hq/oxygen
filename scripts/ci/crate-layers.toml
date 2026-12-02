@@ -332,11 +332,13 @@ why = "colored and terminal-light are `theme` (StyledText), the one CLI output s
 #
 # Kernel I/O the check cannot see (decision K: a follow-up, not a T0 blocker).
 # The kernel rule is "no I/O", and these named sites still read the disk or
-# the environment: oxy-config `parser.rs` (files), `config_impl.rs`
-# (`read_dir`), `auth.rs::from_env` and `validate.rs` (env vars); oxy-semantic
-# `parser.rs` (`parse_semantic_layer_from_dir`); agentic-semantic
-# `rollup_manifests.rs` (the state-dir manifest). Each moves to its adapter or
-# behind a port at its next touch. Precedent: oxy-shared's `state_dir`.
+# the environment: oxy-config `auth.rs::from_env` and `validate.rs` (env
+# vars); oxy-semantic `parser.rs` (`parse_semantic_layer_from_dir`, the
+# `parse_*_file` readers). Each moves to its adapter or behind a port at its
+# next touch; this list only shrinks. Gone: oxy-config's `parser.rs` and
+# `config_impl.rs` directory readers (dead, deleted), and agentic-semantic's
+# `rollup_manifests.rs`, whose reader is test-only (the port's adapter is
+# above the kernel). Precedent: oxy-shared's `state_dir`.
 [kernel.exceptions.oxy-config]
 crates = ["garde", "minijinja", "schemars", "secrecy", "url", "utoipa"]
 why = "It is the workspace configuration language: garde's Validate rules and schemars' JSON schema are its published contract, utoipa (without axum_extras) its OpenAPI schemas, url parses its connection strings, secrecy is its secret value type, and minijinja its templated values (`Variables`, the prompt syntax check)."
