@@ -19,9 +19,8 @@ use parquet::{arrow::ArrowWriter, basic::Compression, file::properties::WriterPr
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    connector::load_result,
     exec_types::utils::record_batches_to_json,
-    utils::{create_parent_dirs, truncate_datasets},
+    utils::{create_parent_dirs, load_result, truncate_datasets},
 };
 use oxy_shared::errors::OxyError;
 

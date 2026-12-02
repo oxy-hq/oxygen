@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::config::model::{BarChartDisplay, LineChartDisplay, PieChartDisplay};
+use oxy_config::model::{BarChartDisplay, LineChartDisplay, PieChartDisplay};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]

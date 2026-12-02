@@ -20,8 +20,8 @@ use crate::render::{CapturedSqlArtifact, QueuedChart, SlackRenderer};
 use crate::resolution::thread_context::{CreateThreadContext, ThreadContextService};
 use entity::slack_installations::Model as InstallationRow;
 use entity::slack_user_links::Model as UserLinkRow;
-use oxy::types::AnswerStream;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_exec_types::types::AnswerStream;
 use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -288,7 +288,7 @@ async fn run_agentic_for_slack(
         .await
     });
 
-    let render_result = oxy::render_stream(answer_rx, renderer).await;
+    let render_result = oxy_exec_types::render_stream(answer_rx, renderer).await;
     let bridge_result = bridge_handle
         .await
         .map_err(|e| OxyError::RuntimeError(format!("agentic bridge task panicked: {e}")))?;

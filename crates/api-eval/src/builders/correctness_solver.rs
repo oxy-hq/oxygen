@@ -1,6 +1,6 @@
 use minijinja::{Value, context};
 
-use oxy::exec_types::{Output, TargetOutput};
+use oxy_exec_types::exec_types::{Output, TargetOutput};
 
 use super::EvalRun;
 use oxy_shared::errors::OxyError;

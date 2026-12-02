@@ -21,6 +21,7 @@ members = [
   "crates/preagg",
   "crates/workspace-runtime",
   "crates/workspace-request",
+  "crates/exec-types",
   "crates/compile-runtime",
   "crates/previews",
   "crates/feature-flags",
@@ -143,6 +144,7 @@ oxy-usage-report = { path = "crates/usage-report" }
 oxy-preagg = { path = "crates/preagg" }
 oxy-workspace-runtime = { path = "crates/workspace-runtime" }
 oxy-workspace-request = { path = "crates/workspace-request" }
+oxy-exec-types = { path = "crates/exec-types" }
 oxy-compile-runtime = { path = "crates/compile-runtime" }
 oxy-previews = { path = "crates/previews" }
 oxy-feature-flags = { path = "crates/feature-flags" }
@@ -962,8 +964,8 @@ deno_core = "0.413"
 # for deno_core 0.413.
 deno_error = "0.7"
 rkyv = "0.8.18"
-# Model types only: `oxy` core converts its output into `rmcp::model::ContentBlock`
-# (`crates/core/src/exec_types/output_container.rs`). No MCP transport is served
+# Model types only: `oxy-exec-types` converts its output into `rmcp::model::ContentBlock`
+# (`crates/exec-types/src/exec_types/output_container.rs`). No MCP transport is served
 # from this workspace (`oxyc mcp` replaced `oxy mcp sse`), so it takes only the
 # `server` feature.
 rmcp = "3.11.0"

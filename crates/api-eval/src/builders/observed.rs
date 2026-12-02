@@ -4,7 +4,7 @@
 
 use agentic_analytics::AnalyticsEvent;
 use agentic_core::events::{CoreEvent, Event as AgenticEvent};
-use oxy::exec_types::RunObserved;
+use oxy_exec_types::exec_types::RunObserved;
 
 use super::run_timing::source_name;
 

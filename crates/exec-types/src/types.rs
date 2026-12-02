@@ -2,13 +2,13 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    config::model::SemanticFilter,
     exec_types::{
         ReferenceKind, Table, Usage,
         event::{ArtifactKind, SandboxInfo, Step},
     },
     utils::get_file_stem,
 };
+use oxy_config::model::SemanticFilter;
 use oxy_config::tool_params::OmniQueryParams;
 
 pub mod agent;

@@ -15,6 +15,9 @@ oxy-workspace-runtime = { workspace = true }
 oxy-compile = { workspace = true }  # CompileHost: the lazy compile a run asks for
 oxy-app-core = { workspace = true }        # AppState
 oxy = { workspace = true }
+# The run-output vocabulary (events, outputs, content blocks, the renderer), down
+# from `oxy` in domain S7.
+oxy-exec-types = { workspace = true }
 # The workspace ports an eval run reads its workspace through (depth G5b).
 oxy-config = { workspace = true }
 oxy-auth = { workspace = true }            # AuthenticatedUserExtractor

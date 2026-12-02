@@ -82,7 +82,7 @@ fn pair(actual_sql: Option<&str>, gold_sql: &str) -> (TargetOutput, TargetOutput
         output: "answer".into(),
         final_sql: actual_sql.map(str::to_string),
         llm_rounds: 3,
-        timing: Some(oxy::exec_types::RunTiming {
+        timing: Some(oxy_exec_types::exec_types::RunTiming {
             wall_ms: 42,
             ..Default::default()
         }),

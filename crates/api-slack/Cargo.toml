@@ -20,6 +20,9 @@ oxy-app-core = { workspace = true }  # the router sub-states (`sub_states`), com
 oxy-slack = { workspace = true }     # config, installations, user links (shared with notifications)
 oxy-slack-client = { workspace = true }
 oxy = { workspace = true }
+# The run-output vocabulary (events, outputs, content blocks, the renderer), down
+# from `oxy` in domain S7.
+oxy-exec-types = { workspace = true }
 oxy-config = { workspace = true }
 # `runtime_artifact`: the chart image's S3 mirror (domain S3 B2).
 oxy-compile = { workspace = true }

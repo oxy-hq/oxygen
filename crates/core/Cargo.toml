@@ -110,8 +110,6 @@ serde_json = { workspace = true }
 serde_urlencoded = { workspace = true }
 slugify = { workspace = true }
 syntect = { workspace = true }
-tabled = { workspace = true }
-terminal_size = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-stream = { workspace = true }
@@ -128,8 +126,6 @@ uuid = { workspace = true, features = ["v4", "serde"] }
 reqwest = { workspace = true, features = ["json"] }
 secrecy = { workspace = true }
 snowflake-api = { workspace = true }
-# Model types only (`rmcp::model::ContentBlock`); no transport is served from here.
-rmcp = { workspace = true, features = ["server"] }
 serde_with = { workspace = true }
 # we use chrono::DateTimeWithTimeZone, which is not currently supported by utoipa
 # need to use this until this PR is released https://github.com/juhaku/utoipa/pull/1367

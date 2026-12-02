@@ -45,8 +45,10 @@ use agentic_analytics::{AnalyticsEvent, ChartConfig, QuerySource};
 use agentic_core::events::Event;
 use agentic_runtime::drivers::{AnalyticsRuns, EventRow, HeadlessMode, HeadlessRequest};
 use agentic_runtime::platform::PlatformContext;
-use oxy::exec_types::event::ArtifactKind;
-use oxy::types::{AnswerContent, AnswerStream, ArtifactValue, ExecuteSQL, SemanticQuery};
+use oxy_exec_types::exec_types::event::ArtifactKind;
+use oxy_exec_types::types::{
+    AnswerContent, AnswerStream, ArtifactValue, ExecuteSQL, SemanticQuery,
+};
 use oxy_shared::errors::OxyError;
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -66,7 +68,7 @@ pub struct BridgeTarget {
 /// `answer_tx`. Returns the final answer text from the orchestrator.
 ///
 /// The caller is expected to drain `answer_rx` through a `SlackRenderer`
-/// concurrently (typically via `oxy::render_stream(rx, renderer).await`).
+/// concurrently (typically via `oxy_exec_types::render_stream(rx, renderer).await`).
 /// `answer_tx` is closed once the run finishes so the consumer's loop
 /// terminates.
 pub async fn run_with_renderer(

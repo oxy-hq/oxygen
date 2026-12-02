@@ -13,7 +13,7 @@
 //!      reads only `TargetOutput.output` (+ `task_description` on the *expected*
 //!      side) — it never touches `relevant_contexts` / `references`.
 //!
-//! `TargetOutput` is still imported from `oxy::exec_types`; relocating that
+//! `TargetOutput` is still imported from `oxy_exec_types::exec_types`; relocating that
 //! data type out of the old executor is a later (Tier-C) step.
 
 use std::collections::HashMap;
@@ -24,7 +24,7 @@ use agentic_analytics::AnalyticsEvent;
 use agentic_core::events::{CoreEvent, Event as AgenticEvent};
 use agentic_runtime::drivers::{EventRow, HeadlessMode, HeadlessRequest};
 use agentic_runtime::eval_memory::EvalMemory;
-use oxy::exec_types::{RunObserved, TargetOutput};
+use oxy_exec_types::exec_types::{RunObserved, TargetOutput};
 use oxy_shared::errors::OxyError;
 use tokio::sync::mpsc;
 

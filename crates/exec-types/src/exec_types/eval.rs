@@ -1,4 +1,4 @@
-use crate::config::constants::AGENT_SOURCE_PROMPT;
+use oxy_config::constants::AGENT_SOURCE_PROMPT;
 use oxy_shared::errors::OxyError;
 
 use super::{Document, Metadata, OutputContainer, ReferenceKind};
@@ -40,7 +40,7 @@ pub struct TargetOutput {
     /// question); agentic eval target only.
     pub observed: Option<super::RunObserved>,
     /// The case's behaviour checks; expected side only.
-    pub expect: Option<crate::config::test_config::TestExpect>,
+    pub expect: Option<oxy_config::test_config::TestExpect>,
 }
 
 #[derive(Debug)]

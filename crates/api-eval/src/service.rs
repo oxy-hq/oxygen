@@ -4,12 +4,12 @@ use indicatif::{ProgressBar, ProgressStyle};
 use itertools::Itertools;
 use tokio::sync::Mutex;
 
-use oxy::{
-    adapters::workspace::manager::WorkspaceManager,
+use oxy::adapters::workspace::manager::WorkspaceManager;
+use oxy_config::constants::EVAL_SOURCE;
+use oxy_exec_types::{
     exec_runtime::writer::EventHandler,
     exec_types::{Event, EventKind, ProgressType},
 };
-use oxy_config::constants::EVAL_SOURCE;
 use oxy_shared::errors::OxyError;
 
 use crate::builders::EvalLauncher;

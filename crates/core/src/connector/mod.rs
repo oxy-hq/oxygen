@@ -48,7 +48,7 @@ pub use connection_string::{
 pub use managed::{
     ManagedConnectionResolver, managed_connection_resolver, set_managed_connection_resolver,
 };
-pub use utils::{load_result, write_to_ipc};
+pub use utils::write_to_ipc;
 
 #[enum_dispatch::enum_dispatch(Engine)]
 #[derive(Debug)]

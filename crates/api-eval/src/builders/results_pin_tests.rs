@@ -5,7 +5,7 @@
 //! A change here is a contract change: update the fixture, the skill reference
 //! and `sdk/cli`'s copy of the fixture together.
 
-use oxy::exec_types::TargetOutput;
+use oxy_exec_types::exec_types::TargetOutput;
 
 use super::solver::{errored_record, judged_record};
 use super::types::{Correctness, EvalResult, MetricKind, RunStats};

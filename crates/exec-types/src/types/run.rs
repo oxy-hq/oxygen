@@ -1,4 +1,4 @@
-use crate::service::types::block::{Block, GroupKind};
+use crate::types::block::{Block, GroupKind};
 use indexmap::IndexMap;
 use oxy_shared::errors::OxyError;
 use sea_orm::FromQueryResult;

@@ -96,7 +96,7 @@ t0 = [
 t1 = [
   "agentic-connector", "agentic-llm", "agentic-runtime",
   "airhouse", "migration", "omni",
-  "oxy-auth", "oxy-compile", "oxy-decision", "oxy-git",
+  "oxy-auth", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi",
@@ -105,6 +105,11 @@ t1 = [
   # leaves on a request. It names the kernel only, and the middleware writes
   # kernel values it reads, so oxy-workspace-runtime never names it.
   "oxy-workspace-request",
+  # oxy-exec-types sits here since domain S7 (user decision G, 2026-12-02): the
+  # run-output vocabulary (run events and outputs, chat content blocks, the
+  # renderer) the eval, Slack and thread surfaces share, down from `oxy`. It
+  # names the kernel only (oxy-config's model types, oxy-shared), and nothing
+  # in `oxy` names it, so `oxy` can leave for T3 without taking it along.
 ]
 # T2 domains: never depend on another domain; a domain calls another through
 # its driver port (contracts-*, T0 since domain T0) or a queued task (no event bus). A domain's

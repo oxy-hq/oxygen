@@ -1,11 +1,6 @@
 use std::{fs::File, path::Path};
 
-use arrow::{
-    array::RecordBatch,
-    datatypes::SchemaRef,
-    error::ArrowError,
-    ipc::{reader::FileReader, writer::FileWriter},
-};
+use arrow::{array::RecordBatch, datatypes::SchemaRef, ipc::writer::FileWriter};
 
 use oxy_shared::errors::OxyError;
 
@@ -43,19 +38,6 @@ pub(super) fn format_error_chain(e: &(dyn std::error::Error + 'static)) -> Strin
         current = src.source();
     }
     parts.join(" | ")
-}
-
-pub fn load_result(file_path: &str) -> anyhow::Result<(Vec<RecordBatch>, SchemaRef)> {
-    let file = File::open(file_path).map_err(|_| {
-      anyhow::Error::msg("Executed query did not generate a valid output file. If you are using an agent to generate the query, consider giving it a shorter prompt.".to_string())
-  })?;
-    let reader = FileReader::try_new(file, None)?;
-    let schema = reader.schema();
-    // Collect results and handle potential errors
-    let batches: Result<Vec<RecordBatch>, ArrowError> = reader.collect();
-    let batches = batches?;
-
-    Ok((batches, schema))
 }
 
 pub fn write_to_ipc<P: AsRef<Path>>(

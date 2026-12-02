@@ -10,7 +10,7 @@ use std::time::Instant;
 use agentic_analytics::AnalyticsEvent;
 use agentic_core::events::{CoreEvent, Event as AgenticEvent};
 use agentic_runtime::react::{MEMORY_TOOLS, REFLECT_STATE};
-use oxy::exec_types::{MAX_TOOL_ERROR_CHARS, ReflectTiming};
+use oxy_exec_types::exec_types::{MAX_TOOL_ERROR_CHARS, ReflectTiming};
 
 /// Whether `ev` starts the reflection turn.
 pub(super) fn starts(ev: &AgenticEvent<AnalyticsEvent>) -> bool {

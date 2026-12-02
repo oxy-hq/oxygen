@@ -12,8 +12,8 @@ use std::time::Instant;
 
 use agentic_analytics::{AnalyticsEvent, QuerySource};
 use agentic_core::events::{CoreEvent, Event as AgenticEvent};
-use oxy::exec_types::RunTiming;
-use oxy::exec_types::{MAX_TOOL_ERROR_CHARS, MAX_TOOL_ERRORS};
+use oxy_exec_types::exec_types::RunTiming;
+use oxy_exec_types::exec_types::{MAX_TOOL_ERROR_CHARS, MAX_TOOL_ERRORS};
 
 pub(super) struct TimingAccumulator {
     start: Instant,

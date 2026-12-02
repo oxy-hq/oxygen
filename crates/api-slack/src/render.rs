@@ -1,4 +1,4 @@
-//! `SlackRenderer` — [`oxy::ClientRenderer`] impl for Slack.
+//! `SlackRenderer` — [`oxy_exec_types::ClientRenderer`] impl for Slack.
 //!
 //! Prose is buffered, not streamed: live token reveal looks frozen during
 //! tool calls (the bubble shows "Let me check…" while SQL runs for 10s).
@@ -24,10 +24,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use oxy::ClientRenderer;
-use oxy::exec_types::Usage;
-use oxy::exec_types::event::{ArtifactKind, Step};
-use oxy::types::ArtifactValue;
+use oxy_exec_types::ClientRenderer;
+use oxy_exec_types::exec_types::Usage;
+use oxy_exec_types::exec_types::event::{ArtifactKind, Step};
+use oxy_exec_types::types::ArtifactValue;
 use uuid::Uuid;
 
 use crate::chart_render::{ensure_chart_png_cached, get_or_render_chart_png};

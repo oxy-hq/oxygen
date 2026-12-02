@@ -6,13 +6,14 @@ use utoipa::{
     openapi::{RefOr, Schema},
 };
 
+use oxy_config::model::Automation;
+
 use crate::{
-    config::model::Automation,
     exec_types::{
         VizParams,
         event::{ArtifactKind, DataApp, SandboxAppKind, Step},
     },
-    service::types::task::TaskMetadata,
+    types::task::TaskMetadata,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

@@ -4,7 +4,6 @@ use crate::config::model::Dimension;
 use crate::theme::*;
 use aes_gcm::aead::{Aead, Generate, Nonce as AeadNonce};
 use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
-use arrow::array::RecordBatch;
 use async_stream::stream;
 use axum::response::sse::Event;
 use base64::{Engine as _, engine::general_purpose};
@@ -37,17 +36,6 @@ pub fn truncate_with_ellipsis(s: &str, max_width: Option<usize>) -> String {
         prefix.push('…');
     }
     prefix
-}
-
-pub fn truncate_datasets(
-    batches: &Vec<RecordBatch>,
-    max_display_rows: Option<usize>,
-) -> (Vec<RecordBatch>, bool) {
-    let max_rows = max_display_rows.unwrap_or(MAX_DISPLAY_ROWS);
-    if !batches.is_empty() && batches[0].num_rows() > max_rows {
-        return (vec![batches[0].slice(0, max_rows)], true);
-    }
-    (batches.to_vec(), false)
 }
 
 pub fn format_table_output(table: &str, truncated: bool) -> String {
@@ -440,14 +428,6 @@ pub fn create_sse_stream_from_stream<T: Serialize>(
             }
         }
     }
-}
-
-pub fn get_file_stem<P: AsRef<Path>>(path: P) -> String {
-    path.as_ref()
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .map(|s| s.to_string())
-        .unwrap_or(path.as_ref().to_string_lossy().to_string())
 }
 
 pub fn encrypt_value(key: &[u8; 32], value: &str) -> Result<String, OxyError> {

@@ -7552,67 +7552,67 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/core/src/exec_types/output_container.rs"
+path = "crates/exec-types/src/exec_types/output_container.rs"
 qualified = "OutputContainer::to_json"
 metric = "abc"
 value = 83.87490685538792
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 646.0
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table"
 metric = "nom"
 value = 67.0
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table"
 metric = "wmc"
 value = 121.0
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_categorical_stats_json"
 metric = "abc"
 value = 41.30375285612676
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_categorical_stats_json"
 metric = "cognitive"
 value = 34.0
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_numeric_stats_json"
 metric = "abc"
 value = 65.55913361233506
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_numeric_stats_json"
 metric = "cognitive"
 value = 36.0
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_numeric_stats_json"
 metric = "cyclomatic"
 value = 24.0
 
 [[entry]]
-path = "crates/core/src/exec_types/table.rs"
+path = "crates/exec-types/src/exec_types/table.rs"
 qualified = "Table::to_json"
 metric = "abc"
 value = 40.311288741492746
 
 [[entry]]
-path = "crates/core/src/exec_types/utils.rs"
+path = "crates/exec-types/src/exec_types/utils.rs"
 qualified = "record_batches_to_table"
 metric = "abc"
 value = 41.677331968349414
@@ -7636,7 +7636,7 @@ metric = "abc"
 value = 43.22036556994862
 
 [[entry]]
-path = "crates/core/src/render.rs"
+path = "crates/exec-types/src/render.rs"
 qualified = "dispatches_each_variant_to_its_callback"
 metric = "abc"
 value = 46.04345773288535
@@ -7672,42 +7672,6 @@ metric = "abc"
 value = 41.737273509418415
 
 [[entry]]
-path = "crates/core/src/service/formatters/artifact_tracker.rs"
-qualified = "ArtifactTracker"
-metric = "wmc"
-value = 62.0
-
-[[entry]]
-path = "crates/core/src/service/formatters/block_handler.rs"
-qualified = "BlockHandler::handle_content_update"
-metric = "abc"
-value = 76.8570100901668
-
-[[entry]]
-path = "crates/core/src/service/formatters/block_handler.rs"
-qualified = "BlockHandler::handle_content_update"
-metric = "cognitive"
-value = 45.0
-
-[[entry]]
-path = "crates/core/src/service/formatters/block_handler.rs"
-qualified = "BlockHandler::handle_content_update"
-metric = "cyclomatic"
-value = 25.0
-
-[[entry]]
-path = "crates/core/src/service/formatters/block_handler.rs"
-qualified = "BlockHandler::handle_event"
-metric = "abc"
-value = 45.92385001282014
-
-[[entry]]
-path = "crates/core/src/service/formatters/block_handler.rs"
-qualified = "BlockHandler::handle_event"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
 path = "crates/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService"
 metric = "nom"
@@ -7738,19 +7702,19 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/core/src/types.rs"
+path = "crates/exec-types/src/types.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 689.0
 
 [[entry]]
-path = "crates/core/src/types.rs"
+path = "crates/exec-types/src/types.rs"
 qualified = "Block::as_log_items"
 metric = "abc"
 value = 49.49747468305833
 
 [[entry]]
-path = "crates/core/src/types.rs"
+path = "crates/exec-types/src/types.rs"
 qualified = "Block::as_log_items"
 metric = "cyclomatic"
 value = 16.0

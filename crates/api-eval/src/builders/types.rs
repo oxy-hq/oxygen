@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use oxy::exec_types::ReferenceKind;
+use oxy_exec_types::exec_types::ReferenceKind;
 use oxy_shared::theme::StyledText;
 
 pub use super::execution_metric::{
@@ -280,7 +280,7 @@ pub struct Record {
     pub gold_preview: Option<String>,
     /// Per-question wall-time breakdown (agentic target runs only).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub timing: Option<oxy::exec_types::RunTiming>,
+    pub timing: Option<oxy_exec_types::exec_types::RunTiming>,
     /// Which agent runtime answered: `react` or `fsm`. Absent in records written before the field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime: Option<String>,
@@ -290,7 +290,7 @@ pub struct Record {
     /// What the run did (agentic target runs that answered or asked): tools
     /// called, query sources, pre-aggregation, charts, the question it asked.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub observed: Option<oxy::exec_types::RunObserved>,
+    pub observed: Option<oxy_exec_types::exec_types::RunObserved>,
     /// The case's `expect:` checks the run failed, each named; any one fails
     /// the record.
     #[serde(skip_serializing_if = "Vec::is_empty")]

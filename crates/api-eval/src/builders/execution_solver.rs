@@ -7,12 +7,12 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use agentic_connector::{DatabaseConnector, ProjectConnectors};
 use futures::stream::StreamExt;
 
-use oxy::exec_types::{ProgressType, TargetOutput};
 use oxy_config::{
     constants::{EVAL_METRICS_POSTFIX, EVAL_SOURCE},
     model::{DatabaseType, ExecutionSolver},
     workspace_source::WorkspaceConfig,
 };
+use oxy_exec_types::exec_types::{ProgressType, TargetOutput};
 use oxy_shared::errors::OxyError;
 
 use super::{

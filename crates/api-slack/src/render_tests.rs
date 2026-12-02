@@ -1,7 +1,7 @@
 use super::*;
 use crate::client::SlackClient;
-use oxy::exec_types::event::ArtifactKind;
-use oxy::types::{ArtifactValue, ExecuteSQL, SemanticQuery};
+use oxy_exec_types::exec_types::event::ArtifactKind;
+use oxy_exec_types::types::{ArtifactValue, ExecuteSQL, SemanticQuery};
 
 /// `finalize()` calls `assistant_threads_set_status` (logged-and-swallowed
 /// on error). Pointing the test client at an unreachable address makes

@@ -1,4 +1,3 @@
-use oxy::exec_types::EventKind;
 use oxy_config::{
     constants::EVAL_SOURCE,
     model::{
@@ -7,6 +6,7 @@ use oxy_config::{
     },
     test_config::Grader,
 };
+use oxy_exec_types::exec_types::EventKind;
 use oxy_shared::errors::OxyError;
 
 use super::{

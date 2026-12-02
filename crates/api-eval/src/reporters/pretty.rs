@@ -3,7 +3,7 @@ use std::io::Write;
 use indexmap::IndexMap;
 
 use crate::builders::types::{Correctness, EvalResult, MetricKind};
-use oxy::exec_types::ReferenceKind;
+use oxy_exec_types::exec_types::ReferenceKind;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 

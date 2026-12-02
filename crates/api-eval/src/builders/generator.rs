@@ -1,7 +1,7 @@
 use futures::stream::StreamExt;
 
-use oxy::exec_types::{EventKind, ProgressType, TargetOutput, Usage};
 use oxy_config::model::EvalKind;
+use oxy_exec_types::exec_types::{EventKind, ProgressType, TargetOutput, Usage};
 use oxy_shared::errors::OxyError;
 
 use super::{EvalRun, expectations, target_agentic::run_target, types::AgenticInput};

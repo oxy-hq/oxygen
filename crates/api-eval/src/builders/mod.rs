@@ -5,17 +5,17 @@ use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use tokio::sync::mpsc::Sender;
 use tracing::Instrument;
 
+use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy::config::WorkingCopy;
-use oxy::{
-    adapters::workspace::manager::WorkspaceManager,
+use oxy_config::constants::EVAL_SOURCE_ROOT;
+use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
+use oxy_exec_types::{
     exec_runtime::{
         renderer::Renderer,
         writer::{BufWriter, EventHandler},
     },
     exec_types::{Event, EventKind, ProgressType, Source},
 };
-use oxy_config::constants::EVAL_SOURCE_ROOT;
-use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSecretWrites};
 use oxy_shared::errors::OxyError;
 use types::{EvalInput, EvalResult};
 

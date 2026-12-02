@@ -26,6 +26,9 @@ oxy-auth = { workspace = true }          # AuthenticatedUserExtractor
 oxy-server-authz = { workspace = true }
 oxy-authz = { workspace = true }
 oxy = { workspace = true }
+# The run-output vocabulary (events, outputs, content blocks, the renderer), down
+# from `oxy` in domain S7.
+oxy-exec-types = { workspace = true }
 oxy-platform = { workspace = true }
 # Deleting a thread refuses while a run is live on it (`thread_has_live_run`).
 agentic-runtime = { workspace = true }

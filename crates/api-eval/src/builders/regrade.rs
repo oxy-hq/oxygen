@@ -9,8 +9,8 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use oxy::exec_types::{RunObserved, RunTiming, TargetOutput};
 use oxy_config::test_config::TestCase;
+use oxy_exec_types::exec_types::{RunObserved, RunTiming, TargetOutput};
 use oxy_shared::errors::OxyError;
 
 /// The prefix `failed_run_record` puts on the `actual_output` of a run that
