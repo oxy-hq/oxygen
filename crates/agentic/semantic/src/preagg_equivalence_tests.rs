@@ -159,10 +159,10 @@ fn render(value: &duckdb::types::Value) -> String {
 
 /// One throwaway workspace's cache directory, removed on drop.
 ///
-/// The fixture writes where `try_resolve_preagg` reads — the process-wide
-/// state dir — rather than a tempdir, so these tests exercise the shipped
-/// lookup rather than a parallel one. `Drop` rather than a tail cleanup so a
-/// failing assertion doesn't leave debris in a developer's real state dir.
+/// The fixture writes where `try_resolve_preagg` reads through the tests'
+/// port (`test_rollups::DirManifests`, which reads a directory the way the
+/// state-dir adapter does). `Drop` rather than a tail cleanup so a failing
+/// assertion doesn't leave debris behind.
 struct ScratchWorkspace {
     id: uuid::Uuid,
     dir: std::path::PathBuf,
@@ -171,7 +171,7 @@ struct ScratchWorkspace {
 impl ScratchWorkspace {
     fn new() -> Self {
         let id = uuid::Uuid::new_v4();
-        let dir = oxy_shared::state_dir::get_airlayer_cache_dir(id);
+        let dir = crate::rollup_manifests::test_rollups::cache_dir(id);
         std::fs::create_dir_all(&dir).expect("cache dir");
         Self { id, dir }
     }
@@ -187,6 +187,7 @@ fn preagg_ctx(workspace: &ScratchWorkspace, blob: Option<BlobConfig>) -> PreaggC
     PreaggContext {
         workspace_id: workspace.id,
         cache: Arc::new(RwLock::new(RefreshKeyCache::new())),
+        manifests: Arc::new(crate::rollup_manifests::test_rollups::DirManifests),
         // 0 means "trust nothing cached", which keeps freshness out of what
         // these tests are measuring.
         renewal_threshold_secs: 0,

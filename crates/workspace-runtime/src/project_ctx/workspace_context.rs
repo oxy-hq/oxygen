@@ -60,6 +60,10 @@ impl SemanticWorkspace for OxyProjectContext {
         Some((cache, self.workspace_manager().workspace_id()))
     }
 
+    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+        Some(Arc::new(crate::preagg_context::StateDirRollups))
+    }
+
     fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
         crate::preagg_context::blob_config()
     }

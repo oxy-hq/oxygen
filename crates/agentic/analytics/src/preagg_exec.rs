@@ -167,3 +167,36 @@ mod tests {
         assert_eq!(refused, NO_ROLLUP_READER);
     }
 }
+
+/// The tests' `RollupManifests`: it reads the process-wide state dir the way
+/// `oxy_workspace_runtime::preagg_context::StateDirRollups` does, so the
+/// fixtures that write there are found. The adapter itself sits in a crate
+/// that depends on this one, so a test here cannot take it; its own tests
+/// are beside it.
+///
+/// Here, under `preagg_exec`, because a react test names it and
+/// `react_boundary_guard` allows react this module.
+#[cfg(test)]
+pub(crate) mod test_rollups {
+    use std::path::PathBuf;
+
+    use agentic_semantic::RollupManifests;
+
+    pub(crate) struct StateDirRollups;
+
+    impl RollupManifests for StateDirRollups {
+        fn manifest(
+            &self,
+            workspace_id: uuid::Uuid,
+        ) -> Option<oxy_airlayer_compat::preagg::LocalManifest> {
+            let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
+            let content = std::fs::read_to_string(cache_dir.join("manifest.json")).ok()?;
+            serde_json::from_str(&content).ok()
+        }
+
+        fn local_file(&self, workspace_id: uuid::Uuid, file_name: &str) -> Option<PathBuf> {
+            let local = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id).join(file_name);
+            local.is_file().then_some(local)
+        }
+    }
+}

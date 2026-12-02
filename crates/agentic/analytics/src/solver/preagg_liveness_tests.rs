@@ -116,8 +116,8 @@ fn catalog(yaml: &str) -> SemanticCatalog {
 
 /// One throwaway workspace's cache directory, removed on drop.
 ///
-/// Writes where `try_resolve_preagg` reads — the process-wide state dir — so
-/// these exercise the shipped lookup rather than a parallel one. `Drop` rather
+/// Writes where `try_resolve_preagg` reads through the tests' state-dir port
+/// (the process-wide state dir, read as the shipped adapter reads it). `Drop` rather
 /// than a tail cleanup so a failing assertion leaves no debris in a
 /// developer's real state dir.
 struct ScratchWorkspace {
@@ -195,6 +195,7 @@ fn preagg_ctx(workspace: &ScratchWorkspace) -> PreaggContext {
     PreaggContext {
         workspace_id: workspace.id,
         cache: Arc::new(RwLock::new(RefreshKeyCache::new())),
+        manifests: Arc::new(crate::preagg_exec::test_rollups::StateDirRollups),
         // 0 means "trust nothing cached", which keeps freshness out of what
         // these tests measure.
         renewal_threshold_secs: 0,

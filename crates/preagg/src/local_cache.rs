@@ -2,8 +2,12 @@
 //! and the hot swap that publishes a staged Parquet.
 //!
 //! Up from `agentic_semantic::preagg` in domain R6: this crate is the only
-//! one that writes the cache, and the semantic compile keeps no file IO it does
-//! not need (its own read of the manifest is in `try_resolve_preagg`).
+//! one that writes the cache, and the semantic compile keeps no file IO. Its
+//! read of the manifest goes through `agentic_semantic::RollupManifests`,
+//! whose adapter is `oxy_workspace_runtime::preagg_context::StateDirRollups`
+//! (domain R6 part 2): that crate builds every `PreaggContext`, and it cannot
+//! name this one (both are tier 2), so the reader and this writer agree on the
+//! layout through `oxy_shared::state_dir`, not through shared code.
 
 use std::path::Path;
 

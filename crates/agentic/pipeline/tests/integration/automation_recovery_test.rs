@@ -1529,6 +1529,11 @@ impl agentic_pipeline::platform::ConnectorProvider for FakePlatform {
 }
 
 impl agentic_pipeline::platform::SemanticWorkspace for FakePlatform {
+    /// No rollup tier: a test host runs no rebuild worker.
+    fn rollup_manifests(&self) -> Option<std::sync::Arc<dyn agentic_automation::RollupManifests>> {
+        None
+    }
+
     fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
         vec![]
     }

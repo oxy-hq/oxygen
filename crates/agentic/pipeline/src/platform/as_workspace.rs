@@ -74,6 +74,10 @@ where
         SemanticWorkspace::preagg_workspace_id(&*self.0)
     }
 
+    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+        SemanticWorkspace::rollup_manifests(&*self.0)
+    }
+
     fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
         SemanticWorkspace::preagg_blob(&*self.0)
     }

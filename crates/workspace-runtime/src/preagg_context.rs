@@ -6,11 +6,41 @@
 //! a node that never built it points DuckDB at the `s3://` object instead of
 //! fetching it, exactly as `connector::duckdb` does for an S3-mirrored
 //! local-file warehouse. The compile path stays synchronous and this module
-//! stays a config lookup.
+//! stays a config lookup, plus the one synchronous read the compile does
+//! through [`StateDirRollups`]: this node's manifest and Parquet.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
+use agentic_semantic::RollupManifests;
 use agentic_semantic::compile::{BlobConfig, PreaggContext, PreaggSource};
+
+/// [`RollupManifests`] over this process's state directory, where the rebuild
+/// (`oxy_preagg::local_cache`) writes each workspace's manifest and Parquet:
+/// `<state_dir>/airlayer/cache/<workspace_id>/`.
+///
+/// Here rather than beside the writer because this crate builds every
+/// [`PreaggContext`] and `oxy-preagg` sits beside it in the same tier, so it
+/// cannot be named from here (domain R6 part 2). The read is the one
+/// `try_resolve_preagg` used to do itself, unchanged: a missing or unparseable
+/// manifest is no rollup, and the query takes the warehouse.
+pub struct StateDirRollups;
+
+impl RollupManifests for StateDirRollups {
+    fn manifest(
+        &self,
+        workspace_id: uuid::Uuid,
+    ) -> Option<oxy_airlayer_compat::preagg::LocalManifest> {
+        let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
+        let content = std::fs::read_to_string(cache_dir.join("manifest.json")).ok()?;
+        serde_json::from_str(&content).ok()
+    }
+
+    fn local_file(&self, workspace_id: uuid::Uuid, file_name: &str) -> Option<PathBuf> {
+        let local = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id).join(file_name);
+        local.is_file().then_some(local)
+    }
+}
 
 /// Where this process's rollup objects live, or `None` when no blob bucket is
 /// configured — in which case the local file is the only copy and a node that
@@ -140,6 +170,7 @@ pub fn preagg_context(
     Some(PreaggContext {
         workspace_id,
         cache: cache?,
+        manifests: Arc::new(StateDirRollups),
         renewal_threshold_secs: renewal_threshold_secs
             .unwrap_or(oxy_config::preagg_check::DEFAULT_RENEWAL_SECS),
         blob: blob_config(),
@@ -255,6 +286,7 @@ mod tests {
             cache: std::sync::Arc::new(std::sync::RwLock::new(
                 agentic_semantic::refresh_key_cache::RefreshKeyCache::new(),
             )),
+            manifests: std::sync::Arc::new(super::StateDirRollups),
             renewal_threshold_secs: 0,
             require_fresh,
             blob: Some(BlobConfig {
@@ -359,5 +391,103 @@ mod tests {
             "orders__deadbeef.parquet",
         );
         assert_eq!(uri, &format!("s3://oxy-blobs/{mirror_key}"));
+    }
+
+    /// The adapter reads the state dir the rebuild writes, and fails closed: a
+    /// missing or unparseable manifest is no rollup, and only a regular file
+    /// counts as this node holding the Parquet.
+    #[test]
+    fn state_dir_rollups_reads_the_manifest_and_probes_the_parquet() {
+        use agentic_semantic::RollupManifests;
+        let rollups = super::StateDirRollups;
+        let workspace_id = uuid::Uuid::from_u128(1237);
+        let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id);
+        std::fs::create_dir_all(&cache_dir).expect("cache dir");
+        let _cleanup = CacheDirGuard(cache_dir.clone());
+
+        assert!(
+            rollups.manifest(workspace_id).is_none(),
+            "no manifest on disk is no rollup"
+        );
+        std::fs::write(cache_dir.join("manifest.json"), "{ not json").expect("writes");
+        assert!(
+            rollups.manifest(workspace_id).is_none(),
+            "an unparseable manifest is no rollup"
+        );
+
+        write_one_rollup_manifest(&cache_dir);
+        let manifest = rollups.manifest(workspace_id).expect("the manifest parses");
+        assert_eq!(manifest.rollups.len(), 1);
+        assert_eq!(manifest.rollups[0].file, "orders__deadbeef.parquet");
+        assert!(
+            rollups.manifest(uuid::Uuid::from_u128(1238)).is_none(),
+            "another workspace's manifest is never borrowed"
+        );
+
+        let file = "orders__deadbeef.parquet";
+        assert_eq!(
+            rollups.local_file(workspace_id, file),
+            None,
+            "not built here"
+        );
+        std::fs::create_dir_all(cache_dir.join(file)).expect("a directory by that name");
+        assert_eq!(
+            rollups.local_file(workspace_id, file),
+            None,
+            "only a regular file is a Parquet this node holds"
+        );
+        std::fs::remove_dir(cache_dir.join(file)).expect("removes");
+        std::fs::write(cache_dir.join(file), b"").expect("parquet writes");
+        assert_eq!(
+            rollups.local_file(workspace_id, file),
+            Some(cache_dir.join(file))
+        );
+    }
+
+    /// `agentic_semantic::sql_escape` is a copy of
+    /// `oxy_shared::duckdb_s3::escape_string` (agentic-semantic takes no
+    /// workspace crate since domain R6 part 2). This crate sees both, so it
+    /// holds them equal: the function's text, byte for byte, and its answers.
+    mod escape_copy_tests {
+        /// `pub fn escape_string` through its closing brace, from `src`.
+        fn function_of(src: &'static str) -> &'static str {
+            const START: &str = "pub fn escape_string(s: &str) -> String {";
+            let from = &src[src.find(START).expect("the function")..];
+            &from[..from.find("\n}").expect("its closing brace") + 2]
+        }
+
+        #[test]
+        fn the_semantic_copy_is_the_original_code() {
+            let original = function_of(include_str!("../../shared/src/duckdb_s3.rs"));
+            let copy = function_of(include_str!("../../agentic/semantic/src/sql_escape.rs"));
+            assert!(original.contains("replace"), "the scan lost the original");
+            assert!(
+                original == copy,
+                "agentic-semantic's sql_escape.rs is no longer a copy of \
+                 oxy_shared::duckdb_s3::escape_string: copy the original over it"
+            );
+        }
+
+        #[test]
+        fn the_copy_answers_as_the_original() {
+            for text in [
+                "",
+                "plain",
+                "'",
+                "''",
+                "O'Brien",
+                "/tmp/it's here/orders__deadbeef.parquet",
+                "s3://bucket/runtime/preagg/x/a'b.parquet",
+                "'; DROP TABLE t; --",
+                "naïve résumé — ünïcode '",
+                "\\'",
+            ] {
+                assert_eq!(
+                    agentic_semantic::sql_escape::escape_string(text),
+                    oxy_shared::duckdb_s3::escape_string(text),
+                    "on {text:?}"
+                );
+            }
+        }
     }
 }

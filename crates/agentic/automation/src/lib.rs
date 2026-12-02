@@ -32,6 +32,8 @@ mod workspace_forwarding_tests;
 // extraction into `agentic-semantic`. The rollup reads are not here: they are
 // `agentic_connector::rollup` since domain R6, which a step reaches through
 // `ports::RollupReads`.
+/// The rollup-manifest port a host hands the compile (domain R6 part 2).
+pub use agentic_semantic::RollupManifests;
 pub use agentic_semantic::compile as semantic;
 pub use agentic_semantic::refresh_key_cache;
 

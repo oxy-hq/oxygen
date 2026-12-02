@@ -861,4 +861,6 @@ mod read_error_shape_tests {
 }
 
 #[cfg(test)]
+mod rollup_tier_tests;
+#[cfg(test)]
 mod semantic_scan_root_tests;

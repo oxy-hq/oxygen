@@ -10,7 +10,6 @@ authors.workspace = true
 [dependencies]
 chrono = { workspace = true }
 chrono-english = { workspace = true }
-oxy-shared = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

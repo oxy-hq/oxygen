@@ -23,6 +23,7 @@ use oxy_airlayer_compat::{request_dialect, substitute_params};
 use crate::config::{SemanticFilterType, SemanticQueryConfig, TimeGranularity};
 use crate::error::SemanticError;
 use crate::refresh_key_cache::RefreshKeyCache;
+use crate::rollup_manifests::RollupManifests;
 
 pub use crate::engine_compile::{compile_request_with_engine, compile_with_engine};
 
@@ -98,7 +99,7 @@ impl PreaggSource {
 /// blob store: the bucket, and the endpoint details `httpfs` wants.
 ///
 /// Credentials are deliberately absent — the connection uses the pod's own
-/// credential chain (see `oxy_shared::duckdb_s3`), so nothing secret travels
+/// credential chain (see `agentic_connector::rollup`), so nothing secret travels
 /// through the compile path.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BlobConfig {
@@ -124,6 +125,10 @@ pub struct PreaggContext {
     pub workspace_id: uuid::Uuid,
     /// Layer-1 in-process refresh-key cache, shared with the rebuild worker.
     pub cache: Arc<RwLock<RefreshKeyCache>>,
+    /// This node's rollup cache: the manifest and the local Parquet probe.
+    /// Required: a context with a rollup tier always has somewhere to read
+    /// it from, and a manifest it cannot find means the warehouse.
+    pub manifests: Arc<dyn RollupManifests>,
     pub renewal_threshold_secs: u64,
     /// Where to read a rollup this node did not build. `None` → local disk
     /// only, which is correct for a single-node deployment and for any
@@ -162,13 +167,11 @@ pub struct PreaggContext {
 
 impl PreaggContext {
     /// Prefix every one of this workspace's rollup objects lives under.
-    /// Mirrors `oxy_preagg::blob`, which writes them.
+    /// Mirrors `oxy_preagg::blob`, which writes them under the cache key
+    /// `oxy_shared::state_dir::airlayer_cache_key`, the workspace id;
+    /// `oxy_workspace_runtime::preagg_context`'s tests hold the two equal.
     fn blob_key(&self, file_name: &str) -> String {
-        format!(
-            "runtime/preagg/{}/{}",
-            oxy_shared::state_dir::airlayer_cache_key(self.workspace_id),
-            file_name
-        )
+        format!("runtime/preagg/{}/{}", self.workspace_id, file_name)
     }
 }
 
@@ -339,11 +342,8 @@ pub fn try_resolve_preagg(
     warehouse_database: &str,
     live: Option<&oxy_airlayer_compat::preagg::LiveRollups>,
 ) -> Option<CompiledQuery> {
-    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(preagg.workspace_id);
-    let manifest_path = cache_dir.join("manifest.json");
-    let content = std::fs::read_to_string(&manifest_path).ok()?;
-    let manifest: oxy_airlayer_compat::preagg::LocalManifest =
-        serde_json::from_str(&content).ok()?;
+    // No manifest (or one that does not parse) is no rollup: the warehouse.
+    let manifest = preagg.manifests.manifest(preagg.workspace_id)?;
 
     let entry = oxy_airlayer_compat::preagg::check_coverage(request, &manifest.rollups, live)?;
     let is_fresh = check_and_seed_freshness(
@@ -369,7 +369,7 @@ pub fn try_resolve_preagg(
         );
     }
 
-    let source = resolve_source(preagg, &cache_dir, &entry.file)?;
+    let source = resolve_source(preagg, &entry.file)?;
     // `generate_reagg_sql` takes the FROM clause as a string, so the same
     // request produces the same projection, grouping and re-aggregation for
     // either tier — only the source differs.
@@ -392,13 +392,8 @@ pub fn try_resolve_preagg(
 /// Local file if this node holds it, blob store if it is configured, nothing
 /// otherwise — in which case the caller takes the warehouse, which is always a
 /// correct answer, just a slower one.
-fn resolve_source(
-    preagg: &PreaggContext,
-    cache_dir: &Path,
-    file_name: &str,
-) -> Option<PreaggSource> {
-    let local = cache_dir.join(file_name);
-    if local.is_file() {
+fn resolve_source(preagg: &PreaggContext, file_name: &str) -> Option<PreaggSource> {
+    if let Some(local) = preagg.manifests.local_file(preagg.workspace_id, file_name) {
         return Some(PreaggSource::Local(local));
     }
     let config = preagg.blob.clone()?;
@@ -417,12 +412,11 @@ fn from_clause(source: &PreaggSource) -> String {
     match source {
         PreaggSource::Local(path) => format!(
             "read_parquet('{}')",
-            oxy_shared::duckdb_s3::escape_string(&path.to_string_lossy())
+            crate::sql_escape::escape_string(&path.to_string_lossy())
         ),
-        PreaggSource::Blob { uri, .. } => format!(
-            "read_parquet('{}')",
-            oxy_shared::duckdb_s3::escape_string(uri)
-        ),
+        PreaggSource::Blob { uri, .. } => {
+            format!("read_parquet('{}')", crate::sql_escape::escape_string(uri))
+        }
     }
 }
 
@@ -883,11 +877,12 @@ mod tests {
 
     /// A cache directory for one throwaway workspace, removed on drop.
     ///
-    /// `get_airlayer_cache_dir` resolves the process-wide state dir, so these
-    /// tests genuinely write under `~/.local/share/oxy/airlayer/cache/`. A
+    /// The directory [`DirManifests`] reads, under the system temp dir (the
+    /// state-dir adapter has its own tests in `oxy-workspace-runtime`). A
     /// tail cleanup only runs on the happy path; a failing assertion unwinds
-    /// past it and leaves debris in a developer's real state dir, so the
-    /// cleanup is a `Drop` instead.
+    /// past it and leaves debris behind, so the cleanup is a `Drop` instead.
+    ///
+    /// [`DirManifests`]: crate::rollup_manifests::test_rollups::DirManifests
     struct ScratchCache {
         workspace_id: uuid::Uuid,
         dir: std::path::PathBuf,
@@ -898,7 +893,7 @@ mod tests {
             let workspace_id = uuid::Uuid::new_v4();
             Self {
                 workspace_id,
-                dir: oxy_shared::state_dir::get_airlayer_cache_dir(workspace_id),
+                dir: crate::rollup_manifests::test_rollups::cache_dir(workspace_id),
             }
         }
     }
@@ -913,6 +908,7 @@ mod tests {
         PreaggContext {
             workspace_id,
             cache: Arc::new(RwLock::new(RefreshKeyCache::new())),
+            manifests: Arc::new(crate::rollup_manifests::test_rollups::DirManifests),
             renewal_threshold_secs: 120,
             blob,
             // These tests exercise source resolution and SQL generation, not

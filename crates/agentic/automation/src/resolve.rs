@@ -151,6 +151,13 @@ mod tests {
 
     #[async_trait]
     impl WorkspaceContext for FakeWorkspace {
+        /// No rollup tier: a test host runs no rebuild worker.
+        fn rollup_manifests(
+            &self,
+        ) -> Option<std::sync::Arc<dyn agentic_semantic::RollupManifests>> {
+            None
+        }
+
         fn workspace_path(&self) -> Option<&std::path::Path> {
             Some(std::path::Path::new("/fake"))
         }

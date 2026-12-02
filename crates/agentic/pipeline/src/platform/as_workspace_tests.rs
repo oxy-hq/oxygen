@@ -170,6 +170,11 @@ impl ConnectorProvider for Overriding {
 }
 
 impl SemanticWorkspace for Overriding {
+    /// No rollup tier: a test host runs no rebuild worker.
+    fn rollup_manifests(&self) -> Option<std::sync::Arc<dyn agentic_semantic::RollupManifests>> {
+        None
+    }
+
     fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
         vec![]
     }

@@ -518,7 +518,6 @@ dependencies = [
  "chrono-english",
  "duckdb",
  "oxy-airlayer-compat",
- "oxy-shared",
  "serde",
  "serde_json",
  "serde_yaml",

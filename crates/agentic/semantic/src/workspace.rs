@@ -37,6 +37,19 @@ pub trait SemanticWorkspace: Send + Sync {
         None
     }
 
+    /// This node's rollup cache: the manifest and the local Parquet probe the
+    /// short-circuit reads through.
+    ///
+    /// **No default, on purpose.** A defaulted `None` would let a host that
+    /// serves rollups forget this and quietly hand every query to the
+    /// warehouse, with nothing failing. So every host states its answer: the
+    /// adapter (`oxy_workspace_runtime::preagg_context::StateDirRollups`) where
+    /// it serves rollups, `None` where it has no rollup tier by design (a
+    /// preview, which reads a branch the rollups were not built from; a CLI or
+    /// test host with no rebuild worker). `None` compiles every query to
+    /// warehouse SQL.
+    fn rollup_manifests(&self) -> Option<Arc<dyn crate::RollupManifests>>;
+
     /// Where to read a rollup this node did not build. `None` keeps single-node
     /// behavior: the local file is the only copy.
     fn preagg_blob(&self) -> Option<crate::BlobConfig> {
@@ -83,6 +96,7 @@ pub trait SemanticWorkspace: Send + Sync {
         Some(crate::PreaggContext {
             workspace_id: self.preagg_workspace_id()?,
             cache: self.refresh_key_cache()?,
+            manifests: self.rollup_manifests()?,
             renewal_threshold_secs: self.preagg_renewal_threshold_secs(),
             blob: self.preagg_blob(),
             require_fresh: self.preagg_require_fresh(),

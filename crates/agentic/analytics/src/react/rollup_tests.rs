@@ -109,7 +109,9 @@ impl RollupReader for Reader {
 }
 
 /// One throwaway workspace's cache directory, removed on drop. It is where
-/// `try_resolve_preagg` reads, so the shipped lookup runs.
+/// `try_resolve_preagg` reads through the tests' state-dir port (a copy of
+/// the shipped adapter's read, which has its own tests), so the shipped
+/// compile runs over it.
 struct Scratch {
     id: uuid::Uuid,
     dir: std::path::PathBuf,
@@ -176,6 +178,7 @@ impl Scratch {
         PreaggContext {
             workspace_id: self.id,
             cache: Arc::new(RwLock::new(RefreshKeyCache::new())),
+            manifests: Arc::new(crate::preagg_exec::test_rollups::StateDirRollups),
             renewal_threshold_secs: 0,
             blob: None,
             // The read-surface posture, as a served chat has it.

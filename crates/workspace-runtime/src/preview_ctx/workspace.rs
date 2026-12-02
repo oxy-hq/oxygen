@@ -180,6 +180,12 @@ impl SemanticWorkspace for PreviewPlatformContext {
         None
     }
 
+    /// `None`: a preview reads the branch's model, and rollups are built from
+    /// the promoted one (see [`Self::preagg_workspace_id`]).
+    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+        None
+    }
+
     fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
         None
     }

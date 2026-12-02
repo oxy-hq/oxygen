@@ -43,6 +43,11 @@ macro_rules! fake_host {
     ($host:ident, $($overrides:tt)*) => {
         #[async_trait]
         impl WorkspaceContext for $host {
+            /// No rollup tier: a test host runs no rebuild worker.
+            fn rollup_manifests(&self) -> Option<std::sync::Arc<dyn agentic_semantic::RollupManifests>> {
+                None
+            }
+
             fn workspace_path(&self) -> Option<&Path> {
                 None
             }

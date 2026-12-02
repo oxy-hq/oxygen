@@ -119,6 +119,10 @@ pub trait WorkspaceContext: Send + Sync {
         None
     }
 
+    /// See [`SemanticWorkspace::rollup_manifests`]. No default, for the same
+    /// reason.
+    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>>;
+
     /// See [`SemanticWorkspace::preagg_blob`].
     fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {
         None
@@ -144,6 +148,7 @@ pub trait WorkspaceContext: Send + Sync {
         Some(agentic_semantic::PreaggContext {
             workspace_id: self.preagg_workspace_id()?,
             cache: self.refresh_key_cache()?,
+            manifests: self.rollup_manifests()?,
             renewal_threshold_secs: self.preagg_renewal_threshold_secs(),
             blob: self.preagg_blob(),
             require_fresh: self.preagg_require_fresh(),
@@ -245,6 +250,10 @@ where
 
     fn preagg_workspace_id(&self) -> Option<uuid::Uuid> {
         SemanticWorkspace::preagg_workspace_id(self)
+    }
+
+    fn rollup_manifests(&self) -> Option<Arc<dyn agentic_semantic::RollupManifests>> {
+        SemanticWorkspace::rollup_manifests(self)
     }
 
     fn preagg_blob(&self) -> Option<agentic_semantic::BlobConfig> {

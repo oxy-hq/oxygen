@@ -198,6 +198,11 @@ struct Host(Arc<Mutex<Vec<String>>>);
 
 #[async_trait]
 impl WorkspaceContext for Host {
+    /// No rollup tier: a test host runs no rebuild worker.
+    fn rollup_manifests(&self) -> Option<std::sync::Arc<dyn agentic_semantic::RollupManifests>> {
+        None
+    }
+
     fn workspace_path(&self) -> Option<&Path> {
         None
     }

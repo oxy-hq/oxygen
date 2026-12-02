@@ -7,7 +7,9 @@
 //! It decides which rollup answers a query and writes the SQL that reads it
 //! (`CompiledQuery::Preaggregation`); it runs nothing. The DuckDB reads and
 //! the rollup Parquet write moved to `agentic_connector::rollup` in domain R6,
-//! so this crate names no engine and no agentic crate.
+//! so this crate names no engine and no agentic crate. The manifest read and
+//! the local-file probe moved behind [`RollupManifests`] in R6 part 2, so it
+//! does no file IO and names no workspace crate but `oxy-airlayer-compat`.
 
 pub mod compile;
 pub mod config;
@@ -22,6 +24,9 @@ pub mod metric_workspace;
 #[cfg(test)]
 mod preagg_equivalence_tests;
 pub mod refresh_key_cache;
+pub mod rollup_manifests;
+/// A copy of `oxy_shared::duckdb_s3::escape_string` (domain R6 part 2).
+pub mod sql_escape;
 pub mod workspace;
 
 pub use compile::{
@@ -31,4 +36,5 @@ pub use compile::{
 pub use error::SemanticError;
 pub use metric_sink::{AnalyticsMetricSink, SharedMetricSink};
 pub use metric_workspace::MetricWorkspace;
+pub use rollup_manifests::RollupManifests;
 pub use workspace::SemanticWorkspace;
