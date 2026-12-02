@@ -10,24 +10,21 @@ const HEAD_CLS =
   "h-8 bg-muted/40 font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow";
 
 /**
- * Aggregated "By workspace" grid — the default view. Sticky header,
- * workspace select-all, and rows that expand into per-workspace revision
- * history. Workspace selection feeds "Recompile selected"; expanded
- * revision selection feeds "Promote selected".
+ * Aggregated "By workspace" grid, the overview's default. Sticky header and workspace
+ * select-all; workspace selection feeds "Recompile selected". A workspace's history is
+ * one click away in the browser's Revisions column (`hrefFor`).
  */
 export const WorkspaceTable = ({
   rows,
-  paused,
   selection,
-  revisionSelection
+  hrefFor
 }: {
   rows: WorkspaceCompileRow[];
-  paused: boolean;
   selection: Selection;
-  revisionSelection: Selection;
+  hrefFor: (workspaceId: string) => string;
 }) => (
   <div className='overflow-hidden border border-border/60 bg-card'>
-    <div className='max-h-[calc(100vh-18rem)] overflow-auto'>
+    <div className='overflow-auto'>
       <Table className='text-xs'>
         <TableHeader className='sticky top-0 z-10'>
           <TableRow className='border-border/60 hover:bg-transparent'>
@@ -40,7 +37,6 @@ export const WorkspaceTable = ({
                 aria-label='Select all workspaces'
               />
             </TableHead>
-            <TableHead className={`${HEAD_CLS} w-7 pr-0`} />
             <TableHead className={`${HEAD_CLS} w-[26%]`}>Workspace</TableHead>
             <TableHead className={HEAD_CLS}>State</TableHead>
             <TableHead className={`${HEAD_CLS} w-[12%]`}>Git</TableHead>
@@ -54,11 +50,9 @@ export const WorkspaceTable = ({
             <WorkspaceRow
               key={row.workspace_id}
               row={row}
-              paused={paused}
+              href={hrefFor(row.workspace_id)}
               selected={selection.isSelected(row.workspace_id)}
               onToggleWorkspace={selection.toggle}
-              isRevisionSelected={revisionSelection.isSelected}
-              onToggleRevision={revisionSelection.toggle}
             />
           ))}
         </TableBody>

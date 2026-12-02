@@ -4,7 +4,7 @@ import { useQueueStats } from "@/hooks/api/internalJobs";
 import queryKeys from "@/hooks/api/queryKey";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminPage } from "../components/AdminPage";
-import { FailureGroups } from "./components/FailureGroups";
+import { FailureBrowser } from "./components/FailureBrowser";
 import { HealthRibbon } from "./components/HealthRibbon";
 import { JobsConsole } from "./components/JobsConsole";
 import { LiveIndicator } from "./components/LiveIndicator";
@@ -68,9 +68,9 @@ function PageBody() {
       </AdminAsync>
 
       {/* What is broken, by cause, before the job-by-job list: the question this page
-          is opened with is "what broke and why", and one recurring failure used to
-          fill the whole list. */}
-      <FailureGroups />
+          is opened with is "what broke and why". A column browser — cause, its jobs, the
+          job — because that one question is a hierarchy; the rest of the page is not. */}
+      <FailureBrowser />
 
       <JobsConsole />
 

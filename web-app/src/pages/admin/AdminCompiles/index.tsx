@@ -1,73 +1,107 @@
-import { CircleNotchIcon, FileTextIcon, HammerIcon } from "@phosphor-icons/react";
+import { CircleNotchIcon, HammerIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useBackfillUncompiled } from "@/hooks/api/compiles";
 import queryKeys from "@/hooks/api/queryKey";
-import { useRowSelection } from "@/hooks/useRowSelection";
+import type { WorkspaceCompileRow } from "@/services/api/compiles";
 import { LiveIndicator } from "../AdminInternalJobs/components/LiveIndicator";
 import { AdminAsync } from "../components/AdminAsync";
-import { AdminEmptyState } from "../components/AdminEmptyState";
-import { AdminPage } from "../components/AdminPage";
 import { compilesSentence } from "./compileState";
-import { BulkActionBar } from "./components/BulkActionBar";
-import { CompileFilters, type CompileView } from "./components/CompileFilters";
-import { RevisionTable } from "./components/RevisionTable";
+import { compilesSummary, cutNote } from "./compilesBrowserModel";
+import { CompileSearch } from "./components/CompileFilters";
+import { CompilesBrowser } from "./components/CompilesBrowser";
 import { RunCompileSheet } from "./components/RunCompileSheet";
-import { WorkspaceTable } from "./components/WorkspaceTable";
 import { useAdminCompiles } from "./useAdminCompiles";
-
-// Stable empty list for the rollup-view revision selection (ids load lazily in
-// child rows). A fresh `[]` each render would needlessly churn the hook's memos.
-const NO_IDS: string[] = [];
+import { useCompilesSelection } from "./useCompilesSelection";
 
 /**
- * `/admin/compiles` — operator console for the compile boundary.
+ * `/admin/compiles` — the operator console for the compile boundary, as a column
+ * browser (`components/CompilesBrowser`): workspaces, then a workspace's revisions,
+ * then the revision.
  *
- *   - Default "By workspace" rollup (one dense row per tenant) that
- *     expands into per-workspace revision history; "All revisions" keeps
- *     the original flat list.
- *   - 5s polling with a LiveIndicator pause/refresh.
- *   - Batch ops: recompile selected workspaces / promote selected
- *     revisions, both behind a confirm with a summarised toast.
- *   - "Run compile now" lives in a header Sheet to keep the grid dense.
+ * **The frame is the column browsers' (`/admin/apps`, `/admin/oltp`), not `AdminPage`'s.**
+ * A browser owns the viewport: its tiers scroll on their own and the path bar sits on the
+ * bottom edge, which a padded, page-scrolling frame cannot hold. So the page is a
+ * full-height column with a one-line bar; the heading is the top bar's breadcrumb. What
+ * the old header held stays in that bar: the summary, the search and status filter (they
+ * narrow the Workspaces column too), "Run compile", the backfill, and the 5s live poll.
+ *
+ * Selection, filters and view live in the URL (`?ws=`, `?rev=`, `?q=`, `?status=`,
+ * `?view=`), so any workspace or revision is a link and Back walks the clicks.
  */
 export default function AdminCompilesPage() {
   const qc = useQueryClient();
-  const c = useAdminCompiles();
+  const selection = useCompilesSelection();
+  const c = useAdminCompiles(selection);
 
-  // Three selection sets. Workspace selection drives "Recompile"; both
-  // revision sets drive "Promote". They are mutually exclusive at the
-  // bulk-bar level (see `bulk` below), so the operator never recompiles
-  // and promotes in the same gesture.
-  const wsSelection = useRowSelection(
-    useMemo(() => c.workspaceRows.map((r) => r.workspace_id), [c.workspaceRows])
+  return (
+    <div className='flex h-[calc(100vh-3.5rem)] flex-col' data-testid='admin-compiles'>
+      <header className='flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5'>
+        {/* The surface's one line, absent until there is a fleet to summarise. */}
+        <span
+          className='min-w-48 flex-1 truncate text-muted-foreground text-xs tabular-nums'
+          data-testid='admin-compiles-summary'
+        >
+          {c.workspaces.data ? <SummaryLine rows={c.workspaces.data.rows} /> : null}
+        </span>
+        <CompileSearch
+          query={selection.query}
+          onQueryChange={selection.setQuery}
+          status={selection.status}
+          onStatusChange={selection.setStatus}
+        />
+        <RunCompileSheet />
+        <BackfillButton />
+        <LiveIndicator
+          updatedAt={c.workspaces.dataUpdatedAt || undefined}
+          paused={c.paused}
+          onTogglePaused={() => c.setPaused((p) => !p)}
+          onRefresh={() => qc.invalidateQueries({ queryKey: queryKeys.compiles.all })}
+          isFetching={c.workspaces.isFetching}
+        />
+      </header>
+
+      {/* The workspace rollup is the browser's spine: its first column, and the overview's
+          table. A failed read is said once, here, with a Retry. */}
+      <AdminAsync
+        query={c.workspaces}
+        noun='compiles'
+        className='p-6'
+        skeleton={<Skeleton className='m-6 h-64' />}
+      >
+        {() => (
+          <CompilesBrowser
+            selection={selection}
+            workspaces={c.workspaces}
+            revisions={c.revisions}
+            paused={c.paused}
+          />
+        )}
+      </AdminAsync>
+    </div>
   );
-  // Expanded-revision selection (rollup view). filterStale:false because these
-  // ids are loaded lazily inside WorkspaceRow and never reach NO_IDS — without
-  // it, every selection is filtered out and batch promote can't be triggered.
-  const wsRevSelection = useRowSelection(NO_IDS, { filterStale: false });
-  const flatSelection = useRowSelection(
-    useMemo(() => c.revisionRows.map((r) => r.revision_id), [c.revisionRows])
+}
+
+/** The bar's one line, plus where the list was cut when the server cut it. */
+const SummaryLine = ({ rows }: { rows: WorkspaceCompileRow[] }) => {
+  const note = cutNote(compilesSummary(rows));
+  return (
+    <>
+      {compilesSentence(rows)}
+      {note ? (
+        <span className='ml-1.5 text-foreground' data-testid='admin-compiles-cut-note'>
+          {note}
+        </span>
+      ) : null}
+    </>
   );
+};
 
-  // Flip the view and drop every selection in the same gesture so the
-  // bulk bar can't carry stale ids across modes. Also clear the search box:
-  // the rollup view free-text searches (q), but the flat view's only filter is
-  // an exact workspace UUID — carrying rollup text over would filter to nothing.
-  const onViewChange = (next: CompileView) => {
-    wsSelection.clear();
-    wsRevSelection.clear();
-    flatSelection.clear();
-    c.setQuery("");
-    c.setView(next);
-  };
-
-  const onRefresh = () => qc.invalidateQueries({ queryKey: queryKeys.compiles.all });
-
+/** "Compile all uncompiled": the one-time backfill for projects older than the boundary. */
+const BackfillButton = () => {
   const backfill = useBackfillUncompiled();
   const onBackfill = () => {
     if (
@@ -86,124 +120,21 @@ export default function AdminCompilesPage() {
       onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Backfill failed")
     });
   };
-
-  // Pick the active bulk action. Flat view → flat revisions. Rollup view →
-  // workspaces, unless the operator instead selected expanded revisions.
-  const bulk =
-    c.view === "revisions"
-      ? ({ mode: "revisions", sel: flatSelection } as const)
-      : wsRevSelection.selectedIds.length > 0
-        ? ({ mode: "revisions", sel: wsRevSelection } as const)
-        : ({ mode: "workspace", sel: wsSelection } as const);
-
-  // The table is tall, so bars would misrepresent it — keep the single block the
-  // page already showed while loading.
-  const tableSkeleton = <Skeleton className='h-40 w-full' />;
-
   return (
-    // `pb-20` survives the frame swap: the BulkActionBar is `fixed bottom-4`, and
-    // without the clearance it covers the last row of a full table.
-    <AdminPage
-      width='wide'
-      className='pb-20'
-      info={
-        <>
-          One row per workspace, expandable to its full revision history. GitHub pushes enqueue
-          compiles with <code className='font-mono'>promote=true</code> on their own; the tools here
-          are for ad-hoc, batch and rollback compiles.
-        </>
-      }
-      actions={
-        <>
-          <RunCompileSheet />
-          <Button
-            size='sm'
-            variant='outline'
-            onClick={onBackfill}
-            disabled={backfill.isPending}
-            className='h-8 gap-1.5'
-          >
-            {backfill.isPending ? (
-              <CircleNotchIcon className='size-3.5 animate-spin' />
-            ) : (
-              <HammerIcon className='size-3.5' />
-            )}
-            Compile all uncompiled
-          </Button>
-          <LiveIndicator
-            updatedAt={c.active.dataUpdatedAt || undefined}
-            paused={c.paused}
-            onTogglePaused={() => c.setPaused((p) => !p)}
-            onRefresh={onRefresh}
-            isFetching={c.active.isFetching}
-          />
-        </>
-      }
-      data-testid='admin-compiles'
+    <Button
+      size='sm'
+      variant='outline'
+      onClick={onBackfill}
+      disabled={backfill.isPending}
+      className='h-7 shrink-0 gap-1.5 text-xs'
+      title='Enqueue a compile for every workspace never compiled'
     >
-      <section className='space-y-3' data-testid='admin-compiles-results'>
-        <CompileFilters
-          view={c.view}
-          onViewChange={onViewChange}
-          query={c.query}
-          onQueryChange={c.setQuery}
-          status={c.status}
-          onStatusChange={c.setStatus}
-          totalLabel={c.totalLabel}
-        />
-
-        {/* One AdminAsync per view rather than one over `c.active`: the two queries
-            return different row types, and gating them separately keeps each
-            branch's rows narrowed to its own table. */}
-        {c.view === "workspace" ? (
-          <AdminAsync
-            query={c.workspaces}
-            noun='compiles'
-            skeleton={tableSkeleton}
-            isEmpty={(d) => d.rows.length === 0}
-            empty={
-              <AdminEmptyState
-                icon={FileTextIcon}
-                title='No workspaces have compiled yet.'
-                description='Run a compile or backfill to populate this view.'
-              />
-            }
-          >
-            {(d) => (
-              <div className='space-y-2'>
-                {/* The page's first answer: is anything failing, and how much. */}
-                <p className='text-muted-foreground text-xs' data-testid='admin-compiles-sentence'>
-                  {compilesSentence(d.rows)}
-                </p>
-                <WorkspaceTable
-                  rows={d.rows}
-                  paused={c.paused}
-                  selection={wsSelection}
-                  revisionSelection={wsRevSelection}
-                />
-              </div>
-            )}
-          </AdminAsync>
-        ) : (
-          <AdminAsync
-            query={c.revisions}
-            noun='compiles'
-            skeleton={tableSkeleton}
-            isEmpty={(d) => d.rows.length === 0}
-            empty={
-              <AdminEmptyState
-                icon={FileTextIcon}
-                title='No revisions yet.'
-                description='The first compile will appear here once it runs.'
-              />
-            }
-          >
-            {(d) => <RevisionTable rows={d.rows} selection={flatSelection} />}
-          </AdminAsync>
-        )}
-      </section>
-
-      <BulkActionBar mode={bulk.mode} selectedIds={bulk.sel.selectedIds} onClear={bulk.sel.clear} />
-    </AdminPage>
+      {backfill.isPending ? (
+        <CircleNotchIcon className='size-3 animate-spin' />
+      ) : (
+        <HammerIcon className='size-3' />
+      )}
+      Compile uncompiled
+    </Button>
   );
-}
+};

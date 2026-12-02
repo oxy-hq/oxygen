@@ -1,0 +1,133 @@
+import { useMemo } from "react";
+import { Skeleton } from "@/components/ui/shadcn/skeleton";
+import { useFailureGroups, useRecentFailures } from "@/hooks/api/internalJobs";
+import { AdminAsync } from "@/pages/admin/components/AdminAsync";
+import type { FailureGroup, QueueRow } from "@/services/api/internalJobs";
+import { PathBar } from "../../../AdminCustomApps/components/AppBrowser/PathBar";
+import { useRailFocus } from "../../../AdminCustomApps/components/AppBrowser/useRailFocus";
+import {
+  causesFrom,
+  causesPath,
+  causesSentence,
+  causesSummary,
+  jobsForCause
+} from "../../failureCauses";
+import { useLive } from "../../LiveContext";
+import { useFailureSelection } from "../../useFailureSelection";
+import { CauseJobsColumn } from "./components/CauseJobsColumn";
+import { CausesColumn } from "./components/CausesColumn";
+import { FailureDetailPane } from "./components/FailureDetailPane";
+
+/** The window the causes cover. A week: a nightly failure reads as recurring. */
+const DAYS = 7;
+/** The recent failures the jobs console holds, and so the jobs a cause can show. */
+const RECENT = 200;
+const NO_JOBS: QueueRow[] = [];
+
+/**
+ * "What broke and why", as a column browser: causes, then the jobs one cause took down,
+ * then the job's debug panel. It replaces the failing-groups list, which was a row per
+ * cause *per workspace* (seven rows of `27 of 30 rollups failed` on dev, one fault) and
+ * whose "Show jobs" filled the console's search with a workspace name — so it showed
+ * that workspace's other failures too, and scrolled away from the cause to do it.
+ *
+ * **Only this part of the page converts.** The health ribbon is a live reading, the jobs
+ * console below is where dead jobs are retried and deleted in batches, and the worker
+ * fleet and schedules are status panels; none of those is a hierarchy to walk. So the
+ * browser is a fixed-height region inside the page, not the page.
+ *
+ * **Below `lg` the columns are hidden**, as in every browser here; because this is one
+ * section of a page that otherwise works at any width, the pane then lists the causes and
+ * a cause's jobs itself (`RailFallbackList`).
+ */
+export function FailureBrowser() {
+  const { paused } = useLive();
+  const groups = useFailureGroups(DAYS, { paused });
+  return (
+    <section className='space-y-2' data-testid='admin-internal-jobs-failing'>
+      <h3 className='font-semibold text-md'>Failing now</h3>
+      <AdminAsync
+        query={groups}
+        noun='failure groups'
+        skeleton={<Skeleton className='h-128 w-full' />}
+      >
+        {(data) => <FailureBrowserBody groups={data.groups} days={data.days} />}
+      </AdminAsync>
+    </section>
+  );
+}
+
+function FailureBrowserBody({ groups, days }: { groups: FailureGroup[]; days: number }) {
+  const { paused } = useLive();
+  const recent = useRecentFailures(RECENT, { paused });
+  const selection = useFailureSelection();
+  const causes = useMemo(() => causesFrom(groups), [groups]);
+  const summary = useMemo(() => causesSummary(causes), [causes]);
+  const cause = causes.find((c) => c.id === selection.cause) ?? null;
+  const jobs = useMemo(
+    () => (cause ? jobsForCause(recent.data ?? NO_JOBS, cause) : NO_JOBS),
+    [cause, recent.data]
+  );
+  const job = jobs.find((j) => j.task_id === selection.job) ?? null;
+
+  const depths = useMemo(() => (cause ? [0, 1] : [0]), [cause]);
+  const { railRef, moveFocus } = useRailFocus(depths);
+
+  return (
+    <>
+      <p
+        className='text-muted-foreground text-xs'
+        data-testid='admin-internal-jobs-failing-sentence'
+      >
+        {causesSentence(summary, days)}
+      </p>
+      <div
+        className='flex h-128 flex-col border border-border/60 bg-card'
+        data-testid='admin-internal-jobs-browser'
+      >
+        <div className='flex min-h-0 flex-1'>
+          <div
+            ref={railRef}
+            className='flex min-h-0 min-w-0 shrink-0 overflow-x-auto max-lg:hidden'
+            data-testid='admin-internal-jobs-browser-rail'
+          >
+            <CausesColumn
+              causes={causes}
+              summary={summary}
+              selection={selection}
+              onLeaveColumn={(delta) => moveFocus(0, delta)}
+            />
+            {cause ? (
+              <CauseJobsColumn
+                jobs={jobs}
+                selection={selection}
+                onLeaveColumn={(delta) => moveFocus(1, delta)}
+              />
+            ) : null}
+          </div>
+          <div
+            className='min-h-0 min-w-0 flex-1 overflow-y-auto p-4'
+            data-testid='admin-internal-jobs-pane'
+          >
+            <FailureDetailPane
+              summary={summary}
+              days={days}
+              causes={causes}
+              cause={cause}
+              jobs={jobs}
+              job={job}
+              recentLimit={RECENT}
+              selection={selection}
+            />
+          </div>
+        </div>
+        <div className='flex shrink-0 items-center border-t'>
+          <PathBar
+            segments={causesPath(selection.pathname, selection.params, cause, job)}
+            testId='admin-internal-jobs-browser-path'
+          />
+        </div>
+      </div>
+    </>
+  );
+}

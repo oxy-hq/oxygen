@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FailureGroup } from "@/services/api/internalJobs";
-import { groupQuery, groupsSentence, groupTone, spanPhrase } from "./failureGroups";
+import { groupTone, spanPhrase } from "./failureGroups";
 
 const NOW = Date.parse("2026-11-17T12:00:00Z");
 const group = (over: Partial<FailureGroup> = {}): FailureGroup => ({
@@ -30,28 +30,10 @@ describe("groupTone", () => {
   });
 });
 
-describe("groupsSentence", () => {
-  it("counts causes against failures", () => {
-    expect(groupsSentence([group(), group({ occurrences: 3 })], 7)).toBe(
-      "2 causes behind 1,214 failures in the last 7 days."
-    );
-  });
-  it("says so when nothing failed", () => {
-    expect(groupsSentence([], 7)).toBe("Nothing has failed in the last 7 days.");
-  });
-});
-
 describe("spanPhrase", () => {
   it("tells a long-running cause from a fresh one", () => {
     expect(spanPhrase(group())).toBe("over 18 days");
     expect(spanPhrase(group({ first_seen: "2026-11-17T04:00:00Z" }))).toBe("over 3h");
     expect(spanPhrase(group({ occurrences: 1 }))).toBe("once");
-  });
-});
-
-describe("groupQuery", () => {
-  it("searches by workspace, or by task type for a job with none", () => {
-    expect(groupQuery(group())).toBe("pokehouse-oxy");
-    expect(groupQuery(group({ workspace_name: null, task_type: "reaper" }))).toBe("reaper");
   });
 });

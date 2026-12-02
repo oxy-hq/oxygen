@@ -1,58 +1,39 @@
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
-import { usePromoteCompile } from "@/hooks/api/compiles";
 import { cn } from "@/libs/shadcn/utils";
 import { CopyableId } from "@/pages/admin/components/CopyableId";
 import type { CompileRow } from "@/services/api/compiles";
+import { canPromote } from "../compilesBrowserModel";
+import { usePromoteRevision } from "../usePromoteRevision";
 import { formatMs, formatRelative, toneBadgeClass } from "../utils";
 import { CompileDetailSheet } from "./CompileDetailSheet";
 import { StatusBadge } from "./StatusBadge";
 
 /**
- * One revision row in either the flat "All revisions" table or a
- * workspace's expanded history. `nested` tones the row down so expanded
- * children read as a sub-table. Carries its own single-row promote lever
- * alongside the batch selection checkbox.
+ * One revision row in the overview's flat "All revisions" timeline. Carries its own
+ * single-row promote lever alongside the batch selection checkbox.
  */
 export const RevisionRow = ({
   row,
   selected,
-  onToggle,
-  nested = false
+  onToggle
 }: {
   row: CompileRow;
   selected: boolean;
   onToggle: (id: string, shiftKey: boolean) => void;
-  nested?: boolean;
 }) => {
-  const promote = usePromoteCompile();
+  const promote = usePromoteRevision();
   const [detailOpen, setDetailOpen] = useState(false);
-  const canPromote = row.status === "ready" && row.kind === "main" && !row.is_current_for_workspace;
-
-  const onPromote = () => {
-    if (
-      !window.confirm(
-        `Repoint this workspace to revision ${row.revision_id.slice(0, 8)}? This is a manual ` +
-          "rollback — the runtime will immediately serve this revision's definitions."
-      )
-    )
-      return;
-    promote.mutate(row.revision_id, {
-      onSuccess: () => toast.success("Workspace repointed to this revision."),
-      onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Promote failed")
-    });
-  };
+  const promotable = canPromote(row);
 
   return (
     <TableRow
       data-state={selected ? "selected" : undefined}
-      className={nested ? "bg-muted/10" : ""}
       data-testid={`admin-compiles-revision-row-${row.revision_id}`}
     >
       <TableCell className='pl-3'>
@@ -115,11 +96,11 @@ export const RevisionRow = ({
         {row.compiler_version}
       </TableCell>
       <TableCell className='pr-3 text-right'>
-        {canPromote ? (
+        {promotable ? (
           <Button
             size='sm'
             variant='ghost'
-            onClick={onPromote}
+            onClick={() => promote.promote(row.revision_id)}
             disabled={promote.isPending}
             className='h-6 gap-1 px-2 text-2xs'
           >
