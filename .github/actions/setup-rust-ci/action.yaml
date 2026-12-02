@@ -206,8 +206,12 @@ runs:
         # `apt-get update`, not trimming the package set. The repo's three
         # other protoc installs (ci.yaml, build-oxy-cli, Dockerfile.fleet) are
         # plain installs, and this one stays one too.
-        sudo apt-get install -y protobuf-compiler \
-          || { sudo apt-get update && sudo apt-get install -y protobuf-compiler; }
+        #
+        # apt-install.sh keeps that index-first order, retries `apt-get update`
+        # and the install when a mirror is mid-sync (any `E:` line is a failure,
+        # since update can exit 0 having ignored the index it could not fetch),
+        # and fails with a named `::error::` when protoc is still missing.
+        "$GITHUB_ACTION_PATH/apt-install.sh" --require protoc protobuf-compiler
         # Unconditional, so a protoc that did not install still fails here
         # rather than at some crate's build script.
         protoc --version

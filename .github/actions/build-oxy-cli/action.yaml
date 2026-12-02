@@ -119,8 +119,8 @@ runs:
       shell: bash
       run: |
         if [[ "$RUNNER_OS" == "Linux" ]]; then
-          sudo apt-get update
-          sudo apt-get install -y protobuf-compiler
+          # Retries a mirror mid-sync; see the script's header.
+          "$GITHUB_ACTION_PATH/../setup-rust-ci/apt-install.sh" --require protoc protobuf-compiler
         elif [[ "$RUNNER_OS" == "macOS" ]]; then
           brew install protobuf
         else

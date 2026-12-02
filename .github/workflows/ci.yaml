@@ -2494,8 +2494,8 @@ jobs:
       - name: Install Protoc (build path)
         if: needs.cargo-check-and-test.result == 'skipped'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y protobuf-compiler
+          # Retries a mirror mid-sync; see the script's header.
+          .github/actions/setup-rust-ci/apt-install.sh --require protoc protobuf-compiler
           protoc --version
       - name: Build oxy (build path)
         if: needs.cargo-check-and-test.result == 'skipped'
