@@ -2,8 +2,8 @@
 # Runs on the laptop and touches no bucket and no box: scripts/crabbox/cache-guards.test.sh
 #
 # Tests the guards that keep two refresh-cache.sh runs from breaking the build cache (lib.sh:
-# cache_is_older, publish_latest, cache_ids_to_prune, and refresh-cache.sh calling them), and
-# seed-cargo-git.sh's choice of bare clone. `aws` and `crabbox` are stubs on PATH: the bucket is a
+# cache_is_older, publish_latest, cache_ids_to_prune, and refresh-cache.sh calling them), ci-cache.sh's
+# choice between a cold and an incremental build, and seed-cargo-git.sh's choice of bare clone. `aws` and `crabbox` are stubs on PATH: the bucket is a
 # directory, an ETag is a hash of the file, and put-object honours --if-match and --if-none-match the
 # way S3's conditional writes do.
 set -euo pipefail
@@ -157,7 +157,7 @@ for id in 20261130T0000Z-c3 20261201T0000Z-x 20261201T0100Z-y; do
 done
 entry 20261130T0000Z-c3 "$c3" >"$latest"
 rc=0
-out=$(CRABBOX_CACHE_BUCKET=test-bucket CACHE_ANY_REF=1 AWS_PROFILE=stub bash ${REFRESH_TRACE:-} scripts/crabbox/refresh-cache.sh 2>&1) || rc=$?
+out=$(CRABBOX_CACHE_BUCKET=test-bucket CACHE_ANY_REF=1 AWS_PROFILE=stub bash scripts/crabbox/refresh-cache.sh 2>&1) || rc=$?
 [ "$rc" = 0 ] || sed 's/^/    | /' <<<"$out"
 check "an older refresh exits 0" 0 "$rc"
 check "  and leaves latest.json on c3" "$c3" "$(json_field "$(cat "$latest")" commit)"
@@ -170,9 +170,29 @@ check "  and stops its box" 1 "$(grep -c "^down cache-build-${c1:0:9}$" "$STUB_C
 : >"$STUB_CRABBOX_LOG"
 rc=0
 out=$(STUB_BOXES="cache-build-${c1:0:9}	m9gd.2xlarge	2026-12-02T00:00:00Z" CRABBOX_CACHE_BUCKET=test-bucket CACHE_ANY_REF=1 \
-  AWS_PROFILE=stub bash ${REFRESH_TRACE:-} scripts/crabbox/refresh-cache.sh 2>&1) || rc=$?
+  AWS_PROFILE=stub bash scripts/crabbox/refresh-cache.sh 2>&1) || rc=$?
 check "a second refresh of one commit is refused" 1 "$rc"
 check "  and leases nothing" 0 "$(grep -c "cache-build" "$STUB_CRABBOX_LOG" || true)"
+
+# --- ci-cache.sh plan: cold or incremental ----------------------------------------------------------
+cp "$here/ci-cache.sh" scripts/crabbox/
+plan() { # <latest.json content or empty> [env...]: prints mode and base_prefix
+  if [ -n "$1" ]; then printf '%s\n' "$1" >"$latest"; else rm -f "$latest"; fi
+  shift
+  env "$@" CRABBOX_CACHE_BUCKET=test-bucket bash scripts/crabbox/ci-cache.sh plan 2>/dev/null |
+    sed -n -E 's/^(mode|base_prefix)=//p' | tr '\n' ' ' | sed 's/ *$//'
+}
+fresh=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+cached() { printf '{"prefix":"%s/old","commit":"%s","rust_key":"%s","cold_built_at":"%s"}' "$CRABBOX_CACHE_ROOT" "$c1" "$1" "$2"; }
+check "plan: no cache yet is cold" "cold" "$(plan "")"
+check "plan: a recent chain is incremental on it" "incremental $CRABBOX_CACHE_ROOT/old" "$(plan "$(cached 1.0.0 "$fresh")")"
+check "plan: another Rust is cold" "cold" "$(plan "$(cached 0.9.0 "$fresh")")"
+check "plan: a chain without cold_built_at is cold" "cold" "$(plan "$(cached 1.0.0 "")")"
+check "plan: a chain 8 days old is cold" "cold" "$(plan "$(cached 1.0.0 2020-01-01T00:00:00Z)")"
+check "plan: CACHE_COLD=true is cold" "cold" "$(plan "$(cached 1.0.0 "$fresh")" CACHE_COLD=true)"
+check "plan: CACHE_COLD=false stays incremental" "incremental $CRABBOX_CACHE_ROOT/old" "$(plan "$(cached 1.0.0 "$fresh")" CACHE_COLD=false)"
+check "plan: incremental carries cold_built_at forward" "$fresh" \
+  "$(printf '%s\n' "$(cached 1.0.0 "$fresh")" >"$latest"; CRABBOX_CACHE_BUCKET=test-bucket bash scripts/crabbox/ci-cache.sh plan 2>/dev/null | sed -n 's/^cold_built_at=//p')"
 cd "$repo"
 
 # --- seed-cargo-git.sh: the revision is only in the second bare clone ------------------------------
@@ -193,7 +213,8 @@ check "seed-cargo-git finds the revision in the second clone" 0 "$rc"
 check "  and copies that clone, not the first" "airlayer-2222" \
   "$(sed -n 's#^git/db/\(airlayer-[0-9]*\)/$#\1#p' "$STUB_CRABBOX_LOG" | sort -u | tr '\n' ' ' | sed 's/ $//')"
 check "  and sends it to the box" 1 "$(grep -c 'crabbox cp --id test-slug' "$STUB_CRABBOX_LOG")"
-printf 'source = "git+https://github.com/oxy-hq/airlayer?rev=%s#%s"\n' "${rev%?}0" "${rev%?}0" >"$proj/Cargo.lock"
+missing=deadbeefdeadbeefdeadbeefdeadbeefdeadbeef  # in neither clone, whatever $rev is
+printf 'source = "git+https://github.com/oxy-hq/airlayer?rev=%s#%s"\n' "$missing" "$missing" >"$proj/Cargo.lock"
 rc=0; out=$(seed) || rc=$?
 check "a revision in no clone is refused" 1 "$rc"
 check "  and says so" 1 "$(grep -c 'in none of the 2 bare clones' <<<"$out")"

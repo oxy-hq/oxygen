@@ -196,6 +196,35 @@ publish_latest() {
   return 1
 }
 
+# latest_entry <prefix> <commit> <cold_built_at>: the one-line latest.json for a cache built from this
+# checkout (the keys read rust-toolchain.toml and Cargo.lock in the current directory).
+# cold_built_at is when the chain of caches this one was built on started from an empty target/:
+# ci-cache.sh builds on the previous cache and starts cold again when that is a week old, so units
+# nothing addresses any more do not pile up.
+latest_entry() {
+  printf '{"prefix":"%s","commit":"%s","rust_key":"%s","private_git_key":"%s","cargo_lock_key":"%s","cold_built_at":"%s"}\n' \
+    "$1" "$2" "$(rust_key)" "$(private_git_key)" "$(cargo_lock_key)" "$3"
+}
+
+# prune_old_caches: delete every cache but the two newest by name, for boxes restoring right now,
+# and always the one latest.json names, which another refresh may have written since: it is read
+# again here rather than assumed. Prints what latest.json names.
+prune_old_caches() {
+  local current old id s3=s3://$CRABBOX_CACHE_BUCKET/$CRABBOX_CACHE_ROOT
+  current=$(json_field "$(cache_latest)" prefix)
+  if [ -z "$current" ]; then
+    echo "could not read latest.json; deleting no old cache" >&2
+    return 0
+  fi
+  old=$(aws s3 ls --region "$CRABBOX_REGION" "$s3/" | sed -n 's#^ *PRE \(.*\)/$#\1#p' |
+    cache_ids_to_prune "${current#"$CRABBOX_CACHE_ROOT"/}")
+  for id in $old; do
+    echo "deleting old cache $CRABBOX_CACHE_ROOT/$id" >&2
+    aws s3 rm --region "$CRABBOX_REGION" --recursive --quiet "$s3/$id/"
+  done
+  echo "$current"
+}
+
 # cache_ids_to_prune <keep> < cache ids, one per line: the ids to delete. Everything but the two
 # newest by name (the ids start with a UTC timestamp), and never <keep>, the cache latest.json names,
 # however old it is.

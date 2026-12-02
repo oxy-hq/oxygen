@@ -1,0 +1,228 @@
+# Keeps the Crabbox build cache fresh: the target/ and ~/.cargo a new box restores from
+# s3://oxy-playground-crabbox-cache/oxygen-internal/ before it builds (scripts/crabbox/README.md,
+# .claude/skills/crabbox-remote-build/SKILL.md "The build cache").
+#
+# Why on every push to main: a cache goes stale in hours, not days. Measured 2026-12-02 over the 108
+# merges after one cache: 70 of the 84 workspace crates in oxy-server's graph were dirty 4.8 hours
+# later and all of them by 7.3, because the kernel crates change all the time and everything depends
+# on them. A box on a day-old cache spent 276-281 s in cargo against about 20 s on a fresh one.
+#
+# How: scripts/crabbox/ci-cache.sh. It builds on the previous cache (a few minutes) and starts cold
+# when Rust changes or the chain is a week old; it builds in the box's OS, paths and settings, so a
+# box restoring the result compiles nothing at that commit; and it publishes through the same guard
+# as refresh-cache.sh (lib.sh publish_latest), so a slower, older run never moves latest.json back.
+#
+# Newest wins: one run at a time, and while it runs only the newest push waits (GitHub replaces a
+# pending run in the group). A run is never cancelled half way, so a burst of merges still lands a
+# cache.
+#
+# Runner: WarpBuild arm64 8x, not the runs-on fleet, by the rule in internal-docs/ci-runners.md
+# ("Publishes, signs, or holds an environment secret"): pull-request jobs share the fleet's cache
+# namespace (action tarballs among it) and could change what this job runs, and this job publishes
+# a target/ whose build scripts and proc macros every box runs. 8x: a cold build is about 35 minutes
+# of cargo on 4 vCPU.
+#
+# Credentials:
+#   - AWS: role oxy-playground-crabbox-cache-refresh (infrastructure repo,
+#     oxy-workload/618867225814/us-west-2/oxy-playground/crabbox-cache-refresh.tf), by GitHub OIDC. It
+#     trusts the subject `repo:oxy-hq/oxygen-internal:environment:crabbox-cache` only, and the
+#     environment `crabbox-cache` allows the main branch only: a pull request or another branch
+#     cannot assume it. It can read and write the cache prefix and nothing else.
+#   - The GitHub App token, read-only on the four private dependency repositories, as in
+#     .github/actions/setup-rust-ci.
+#   The build itself runs in a container that holds neither (ci-cache.sh, "No credential in the build").
+#
+# On a pull request that changes how the cache is built, the build runs cold and the archives are
+# uploaded as artifacts instead (one day), so the change can be checked on a box before it reaches
+# the bucket: scripts/crabbox/verify-ci-cache.sh <run id>.
+name: Crabbox build cache
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "scripts/crabbox/**"
+      - ".github/workflows/crabbox-cache.yaml"
+  pull_request:
+    paths:
+      - "scripts/crabbox/ci-cache.sh"
+      - "scripts/crabbox/setup-box.sh"
+      - "scripts/crabbox/build-app.sh"
+      - "scripts/crabbox/cargo.sh"
+      - "scripts/crabbox/pack-cache.sh"
+      - "scripts/crabbox/source-mtimes.py"
+      - "scripts/crabbox/lib.sh"
+      - "scripts/crabbox/wait-restore.sh"
+      - "scripts/crabbox/stop-app.sh"
+      - ".github/workflows/crabbox-cache.yaml"
+  workflow_dispatch:
+    inputs:
+      cold:
+        description: Build from an empty target/ instead of on the previous cache
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crabbox-cache-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ROLE_ARN: arn:aws:iam::618867225814:role/oxy-playground-crabbox-cache-refresh
+  AWS_REGION: us-west-2
+
+# bash -eo pipefail: a step like `ci-cache.sh plan | tee` must fail when the script does, not when tee
+# does. (A step with no shell gets bash -e, without pipefail.)
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  refresh:
+    name: Refresh the cache
+    if: github.repository == 'oxy-hq/oxygen-internal' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: warp-ubuntu-latest-arm64-8x
+    environment: crabbox-cache
+    permissions:
+      contents: read
+      id-token: write
+    # A cold build is the long case.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # publish_latest asks git whether latest.json's commit is newer than this one.
+          fetch-depth: 50
+      # About 20 GB of target/ plus 4 GB of archives: make the room the runner image does not leave.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        id: app-token
+        with:
+          client-id: ${{ vars.ARGO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ARGO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          repositories: |
+            airlayer
+            airform
+            airway-internal
+            snowflake-rs
+      - uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: crabbox-cache-plan-${{ github.run_id }}
+      - name: Plan
+        id: plan
+        env:
+          CACHE_COLD: ${{ inputs.cold }}
+        run: scripts/crabbox/ci-cache.sh plan | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the previous cache
+        if: steps.plan.outputs.mode == 'incremental'
+        env:
+          BASE_PREFIX: ${{ steps.plan.outputs.base_prefix }}
+        run: scripts/crabbox/ci-cache.sh restore "$BASE_PREFIX"
+      - name: Build
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: scripts/crabbox/ci-cache.sh build "$RUNNER_TEMP/crabbox-cache-out"
+      # A fresh session: a cold build outlasts the first one.
+      - uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: crabbox-cache-publish-${{ github.run_id }}
+      - name: Publish
+        env:
+          PREFIX: ${{ steps.plan.outputs.prefix }}
+          COLD_BUILT_AT: ${{ steps.plan.outputs.cold_built_at }}
+          MODE: ${{ steps.plan.outputs.mode }}
+        run: |
+          scripts/crabbox/ci-cache.sh publish "$RUNNER_TEMP/crabbox-cache-out" "$PREFIX" "$COLD_BUILT_AT"
+          {
+            echo "### Crabbox build cache ($MODE)"
+            echo
+            echo "\`$PREFIX\`, built from \`$GITHUB_SHA\`"
+            echo
+            echo '```'
+            ls -l "$RUNNER_TEMP/crabbox-cache-out"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  # A pull request that changes how the cache is built: build cold and keep the archives as artifacts,
+  # with no AWS role. scripts/crabbox/verify-ci-cache.sh <run id> checks them on a box.
+  check:
+    name: Build the cache (no publish)
+    if: github.repository == 'oxy-hq/oxygen-internal' && github.event_name == 'pull_request'
+    runs-on: warp-ubuntu-latest-arm64-8x
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The branch's own commit, not the merge commit: the box that checks the archives syncs it.
+          ref: ${{ github.event.pull_request.head.sha }}
+      # About 20 GB of target/ plus 4 GB of archives: make the room the runner image does not leave.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        id: app-token
+        with:
+          client-id: ${{ vars.ARGO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ARGO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          repositories: |
+            airlayer
+            airform
+            airway-internal
+            snowflake-rs
+      - name: Build
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: scripts/crabbox/ci-cache.sh build "$RUNNER_TEMP/crabbox-cache-out"
+      # archive: false keeps each archive as it is, so a box can stream it from the artifact's URL into
+      # the same restore as the bucket's.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ runner.temp }}/crabbox-cache-out/target-build.tar.zst
+          archive: false
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ runner.temp }}/crabbox-cache-out/target-incremental.tar.zst
+          archive: false
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ runner.temp }}/crabbox-cache-out/cargo-home.tar.zst
+          archive: false
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ runner.temp }}/crabbox-cache-out/crabbox-cache.json
+          archive: false
+          retention-days: 1

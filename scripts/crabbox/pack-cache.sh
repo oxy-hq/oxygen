@@ -7,6 +7,8 @@
 #   target-build        target/ without target/debug/incremental
 #   target-incremental  target/debug/incremental (rustc's per-crate caches, the workspace crates only)
 #   cargo-home          ~/.cargo/registry and ~/.cargo/git, so a box downloads no crate and needs no git credential
+# A URL may be file://<path> instead: the archive is left there, not uploaded (ci-cache.sh, which
+# uploads with its own credential).
 # Three archives because they restore in parallel (zstd decompresses on one core per stream) and because
 # a presigned PUT takes at most 5 GB.
 set -euo pipefail
@@ -42,6 +44,13 @@ pack_and_upload() { # <name> <url> <tar args...>
   tar "$@" | zstd -T0 -3 -q -o "$file" -f
   size=$(stat -c %s "$file")
   [ "$size" -lt 5000000000 ] || { echo "$name is $size bytes; a presigned PUT takes at most 5 GB. Split it further." >&2; exit 1; }
+  # file://<path>: leave the archive there instead of uploading it. ci-cache.sh packs this way
+  # and uploads with the job's own credential, which the build never sees.
+  if [ "${url#file://}" != "$url" ]; then
+    mv "$file" "${url#file://}"
+    echo "$name: $((size / 1048576)) MiB packed to ${url#file://} in $((SECONDS - start))s"
+    return
+  fi
   code=$(curl -sS -o /dev/null -w '%{http_code}' -T "$file" "$url")
   rm -f "$file"
   [ "$code" = 200 ] || { echo "upload of $name failed with HTTP $code" >&2; exit 1; }

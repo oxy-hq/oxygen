@@ -115,12 +115,18 @@ if ! command -v just >/dev/null; then
 fi
 
 echo "==> docker (Postgres 18 container; optional Airhouse/ClickHouse)"
-if ! command -v docker >/dev/null; then
-  curl -fsSL https://get.docker.com | sudo sh
+# CRABBOX_SETUP_NO_DOCKER=1: ci-cache.sh runs this script inside a container, to build the cache
+# the way a box does; it runs no app, and a container has no systemd.
+if [ "${CRABBOX_SETUP_NO_DOCKER:-}" = 1 ]; then
+  echo "skipped (CRABBOX_SETUP_NO_DOCKER=1)"
+else
+  if ! command -v docker >/dev/null; then
+    curl -fsSL https://get.docker.com | sudo sh
+  fi
+  sudo systemctl enable --now docker
+  id -nG | grep -qw docker || sudo usermod -aG docker "$USER"
+  # Pulled here so that run-app.sh does not wait for it. Same tag as run-app.sh.
+  sudo docker pull -q postgres:18-alpine
 fi
-sudo systemctl enable --now docker
-id -nG | grep -qw docker || sudo usermod -aG docker "$USER"
-# Pulled here so that run-app.sh does not wait for it. Same tag as run-app.sh.
-sudo docker pull -q postgres:18-alpine
 
 echo "Versions: $(rustc --version) | node $(node -v) | pnpm $(pnpm --version 2>/dev/null || echo '?')"

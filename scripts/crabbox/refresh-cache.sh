@@ -64,7 +64,8 @@ for archive in $CRABBOX_CACHE_ARCHIVES; do
 done
 # latest.json last: until it is replaced, new boxes keep restoring the previous cache. publish_latest
 # (lib.sh) leaves it alone when it already names a newer commit: another refresh finished first.
-latest="{\"prefix\":\"$prefix\",\"commit\":\"$commit\",\"rust_key\":\"$rust\",\"private_git_key\":\"$private_git\",\"cargo_lock_key\":\"$cargo_lock\"}"
+# This build started from an empty target/, so it starts a new chain (latest_entry in lib.sh).
+latest=$(latest_entry "$prefix" "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
 rc=0
 publish_latest "$latest" "$commit" || rc=$?
 case $rc in
@@ -75,17 +76,5 @@ esac
 
 scripts/crabbox/down.sh "$slug"
 
-# Keep the two newest caches by name, for boxes that are restoring right now, and always the one
-# latest.json names, which another refresh may have written since: read it again rather than assume.
-current=$(json_field "$(cache_latest)" prefix)
-if [ -z "$current" ]; then
-  echo "could not read latest.json; deleting no old cache" >&2
-else
-  old=$(aws s3 ls --region "$CRABBOX_REGION" "$s3/$CRABBOX_CACHE_ROOT/" | sed -n 's#^ *PRE \(.*\)/$#\1#p' |
-    cache_ids_to_prune "${current#"$CRABBOX_CACHE_ROOT"/}")
-  for id in $old; do
-    echo "deleting old cache $CRABBOX_CACHE_ROOT/$id"
-    aws s3 rm --region "$CRABBOX_REGION" --recursive --quiet "$s3/$CRABBOX_CACHE_ROOT/$id/"
-  done
-fi
+current=$(prune_old_caches)
 echo "Done. up.sh now restores ${current:-whatever latest.json names}."
