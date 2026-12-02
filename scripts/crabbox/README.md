@@ -35,6 +35,13 @@ tailscale up --login-server https://headscale.ops.oxy.tech                      
 
 `up.sh` checks this first and says so if the laptop is not on it.
 
+Then `crabbox doctor` should print no `failed` line. It wants its own config file at mode 0600:
+`chmod 600 "$(crabbox config path)"`.
+
+Use Crabbox through these scripts only. Do not run `crabbox init` or install Crabbox's own published
+skill in this repo: both assume a setup we do not have (the skill's "Crabbox's own skill and commands"
+section says what fails).
+
 ## A session
 
 Pick a slug that is yours alone, for example `<your-name>-<branch>`. One slug is one box.
@@ -123,6 +130,8 @@ hours, and every box after 4 hours. Still run `down.sh`, so that the place is fr
 | `Network is unreachable` in the middle of a command | The laptop slept. Run `down.sh <slug>` and start again |
 | `waiting for reusable workspace owner`, for about 3 minutes | An earlier `crabbox` command against this box was killed. Wait; never run two commands against one box at once |
 | `up.sh` prints a `NOTE` about the build cache | The cache is older than your tree: slower, not wrong. `scripts/crabbox/refresh-cache.sh` rebuilds it from `main` (about 17 minutes; it needs a clean checkout of `origin/main`) |
+| `Run 'cargo fetch' in this repo on the laptop … then retry` | Your `Cargo.lock` names a private dependency revision the laptop's cargo has not fetched. Run `cargo fetch` on the laptop, then `up.sh` again |
+| The box seems stale or out of sync | `down.sh <slug>`, then `up.sh` again. Never `crabbox run --full-resync`: it moves the build off the restored cache, and the next build starts from nothing |
 | `aws` or `crabbox` reports an expired token | `aws sso login --profile oxy-playground` |
 | The app does not answer on port 3000 | The tunnel is not running, or the app is down: `crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/run-app.sh` |
 | `This laptop is not on the company's private network` | Join it once (*Set up once*), or reconnect the Tailscale app, then run `up.sh` again |

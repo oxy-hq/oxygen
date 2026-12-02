@@ -1,6 +1,6 @@
 ---
 name: crabbox-remote-build
-description: Use when a heavy Rust build or a full run of the Oxy app would tie up the laptop, or several agents each need their own build machine. Leases an EC2 Linux arm64 box with Crabbox (oxy-playground account), restores a build cache from S3, syncs the working tree, builds and runs the app there, and shows it on the laptop through an SSH tunnel. Triggers on "build on a remote box", "crabbox", "offload the build", "run the app remotely", "I need a second build machine", "cargo build is hogging my laptop". Not for a quick `cargo check`, and not for anything that needs a macOS binary.
+description: Use when a heavy Rust build or a full run of the Oxy app would tie up the laptop, or several agents each need their own build machine. Leases an EC2 Linux arm64 box with Crabbox (oxy-playground account), restores a build cache from S3, syncs the working tree, builds and runs the app there, and shows it on the laptop through an SSH tunnel. Also says which of Crabbox's own commands and flags work here (timings, proof for a PR) and replaces Crabbox's generic published skill, which must not be installed in this repo. Triggers on "build on a remote box", "crabbox", "crabbox init", "crabbox skill", "offload the build", "run the app remotely", "I need a second build machine", "cargo build is hogging my laptop", "time the run on the box". Not for a quick `cargo check`, and not for anything that needs a macOS binary.
 ---
 
 # Build and run Oxy on a Crabbox box
@@ -29,8 +29,9 @@ This is the remote exception to `oxy-run-and-verify`'s "`just up`, not hand-star
 1. `brew install openclaw/tap/crabbox`
 2. `brew install rsync`. With macOS's built-in rsync a sync with nothing changed took 35-58 s; with rsync 3 it takes 20-27 s.
 3. `aws sso login --profile oxy-playground`, then `export AWS_PROFILE=oxy-playground`. Every crabbox command needs it (direct mode uses your AWS SSO login), and `up.sh` uses it to read the cache bucket.
-4. The laptop is on the company's private network: `tailscale status` runs and this device's name ends in `.tailnet.oxy.tech`. `up.sh` checks it and exits with the join command if not. Do not join on the user's behalf: it needs their Google sign-in (`scripts/crabbox/README.md`, "Set up once"; the `oxy-private-network` skill covers the network itself).
-5. Only when your `Cargo.lock` names a different revision of a private git dependency (oxy-hq/airform, airlayer, airway-internal, snowflake-rs) than the cache, or there is no cache: `cargo fetch` has been run on the laptop, so they are in `~/.cargo/git/db`. The box cannot fetch them, so `seed-cargo-git.sh` copies them from there.
+4. `crabbox doctor` reports no `failed` line. It fails when the user config (`crabbox config path`) is not mode 0600: `chmod 600` it.
+5. The laptop is on the company's private network: `tailscale status` runs and this device's name ends in `.tailnet.oxy.tech`. `up.sh` checks it and exits with the join command if not. Do not join on the user's behalf: it needs their Google sign-in (`scripts/crabbox/README.md`, "Set up once"; the `oxy-private-network` skill covers the network itself).
+6. Only when your `Cargo.lock` names a different revision of a private git dependency (oxy-hq/airform, airlayer, airway-internal, snowflake-rs) than the cache, or there is no cache: `cargo fetch` has been run on the laptop, so they are in `~/.cargo/git/db`. The box cannot fetch them, so `seed-cargo-git.sh` copies them from there.
 
 Settings live in `.crabbox.yaml` (m9gd.2xlarge, Graviton5 as in CI; on-demand, us-west-2; `tailscale:` with `network: tailscale`; `crates/server/dist` re-included in the sync). Read its comments before changing it.
 
@@ -161,6 +162,8 @@ Whoever sees the NOTE runs `refresh-cache.sh`; an agent may. Nothing runs it on 
 - Every box is on the private network, and every command after the lease reaches it there (`network: tailscale` in `.crabbox.yaml`). The public SSH rule in the shared security group is used only while a new box boots: Crabbox rewrites it to the leasing laptop's address on every lease, which on 2026-12-02 cut off other people's boxes four times in 70 minutes while they were reached at public addresses. `up.sh` reads the box's key from SSM `/oxy-playground/tailscale/crabbox-authkey` and passes it to `crabbox warmup` with `TS_CONTROL_URL`; a bare `crabbox warmup` has neither and fails. Rotate the key (`docs/crabbox.md` in the infrastructure repo) if a box may have run something hostile.
 - A new box launches like CI's arm64 fleet: `up.sh` tries `m9gd.2xlarge` in us-west-2a, 2b and 2c, then `r9gd.2xlarge` in the same three (`CRABBOX_SERVER_TYPES`, `CRABBOX_SUBNETS` in `lib.sh`), moving on only when AWS answers with a capacity error. `m9gd` was short in 2a once on 2026-12-02. `.crabbox.yaml`'s `serverType` and `subnetId` are only the first choice, for a bare `crabbox warmup`. A box leased before 2026-12-02 has no tailnet address: `CRABBOX_NETWORK=public` for it.
 - `up.sh` decides whether the slug already has a box from AWS (the `slug` tag, matched exactly), not from whether SSH answers. If the box exists and does not answer, it exits 1 with "does not answer on the private network" and leases nothing: before this, a failed SSH probe made it lease a second box under a suffixed slug (`<slug>-6c5b`) that nothing used. Never pass a new slug to get around it.
+- Never pass `--full-resync` (or its alias `--fresh-sync`). It "resets the remote workdir": on 2026-12-02 it replaced the lease directory's symlink to `/work/oxygen-internal` with a plain directory and synced the whole tree into it (90 s). The restored 14 GB `target/` stayed behind at the pinned path, out of the build's reach, so the next build compiles everything at a new path. A box that looks stale gets `down.sh` and a new `up.sh`.
+- Do not run `crabbox init` here, and do not install Crabbox's own published skill (`crabbox init --skill`, `gh skill install openclaw/crabbox …`, `npx skills add … --skill crabbox`). See "Crabbox's own skill and commands".
 - Let each `crabbox run` finish, and never run two against one lease at the same time. If the local crabbox process is killed mid-command, the next command on that lease waits about 3 minutes ("waiting for reusable workspace owner") before it runs.
 
 ## Limits on boxes and cost
@@ -414,6 +417,51 @@ when the code matters.
 - `shared-box.sh`, on the box. `rjust` copies it to `~/.rjust/shared-box.sh` on every call, so the box
   always runs the laptop's version. Calls `scripts/seed-target.py` and `source-mtimes.py` from
   `/work/oxygen-internal`.
+
+## Crabbox's own skill and commands
+
+Crabbox publishes a generic `crabbox` skill (crabbox.sh, "Agents"; skills-hub) and writes one with
+`crabbox init`. This file replaces it here. The generic one is written for a Crabbox with a
+coordinator and for boxes that clone the repo, and neither holds here: we run direct mode (no
+coordinator is deployed), and the box cannot clone this private repo. It also triggers on any task in
+a repo with a `.crabbox.yaml`, which here would be every test run.
+
+What `crabbox init --detect` writes for this repo (run in a scratch copy, 2026-12-02): `class: beast`
+(Crabbox's 192 vCPU class; the account's quota is 64), `market: spot`, `gitSeed: true`, a
+`jobs.detected` that runs `pnpm install && pnpm run build && cargo test` on a bare box (a bare
+`cargo test` over the workspace, which `CLAUDE.md` forbids), and a GitHub Actions workflow for a
+self-hosted runner. Over an existing `.crabbox.yaml` it refuses without `--force`, and with
+`--force` it replaces ours.
+
+Its commands, checked against crabbox 0.84 on a real box:
+
+| Use here | What for |
+| ---- | ---- |
+| `crabbox doctor` | Checks before anything else. Not a box command |
+| `crabbox sync-plan` | What the next sync would send, by size; run it before the first sync from a new worktree |
+| `--timing-json` on `crabbox run` | A final JSON line with each phase in ms (lease, ssh, sync and its steps, command, artifacts) |
+| `echo CRABBOX_PHASE:<name>` in the command | Splits the command's time by name in that JSON (`commandPhases`) and the `run summary` line |
+| `--emit-proof <file.md>` | Writes a "Real behavior proof" Markdown block (the command, its output, the lease) after a successful run, ready for a PR body |
+| `--download <remote>=<local>`, `--download-on-failure …` | Brings a file back from the box: a JUnit report, a log, a screenshot |
+| `--preflight` | Prints what the box has (git, node, pnpm, docker, sudo) before the command |
+| `crabbox list --provider aws`, `inspect --id`, `status --id`, `heartbeat --id`, `extend`, `ssh --id`, `tunnel` | Lease housekeeping |
+
+One `crabbox run` with `--no-sync` of a 3 s command took 18 s inside Crabbox and 42 s on the
+laptop's clock: claiming the lease 5 s, ssh over the private network 7 s, preparing the command 12 s.
+
+| Do not use here | Why |
+| ---- | ---- |
+| `crabbox warmup` on its own | No private-network key and no box limit; `up.sh` does both. A bare `--class beast` asks for 192 vCPU |
+| `--full-resync`, `--fresh-sync` | Unpins the build path (Rules) |
+| `--fresh-pr`, `--apply-local-patch`, `actions hydrate`, `prewarm`, `--github-runner` | Need GitHub access the box does not have |
+| `history`, `logs`, `results`, `events`, `attach`, `receipt`, `pool`, `login`, `usage --scope org`, brokered `artifacts publish`, `crabbox code` | Need a coordinator. `crabbox history` answers "command requires a configured coordinator" |
+| `--allow-env`, `--env-from-profile`, `--env-helper` with anything secret | No credential goes to the box (Rules). `env.allow` stays `CI` |
+| `job run`, `init`, `--profile`/`--preset` | Nothing is defined for them here; the scripts are the jobs |
+| desktop, `webvnc`, `vnc`, `screenshot`, `egress`, Windows, Hyper-V, Blacksmith, Cloudflare | Not part of this setup. UI is checked through the tunnel with the laptop's browser |
+
+For a PR's Demo or timings section, add `--timing-json` and `CRABBOX_PHASE:` markers to the run you
+want to report, and `--emit-proof` when the output itself is the evidence. `up.sh` and `rjust` do
+not pass them yet; `up.sh` prints its own per-step seconds.
 
 ## Known limits
 
