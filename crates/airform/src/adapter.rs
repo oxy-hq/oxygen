@@ -11,14 +11,12 @@ use airform_executor::{
 use airform_loader::LoadState;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 
-use oxy::adapters::secrets::SecretsManager;
-use oxy::config::model::{
-    BigQuery, BigQueryKey, ClickHouse, Database, DatabaseType, DuckDB, DuckDBOptions, MotherDuck,
-    Mysql, Postgres, Redshift, Snowflake,
+use oxy_config::model::{
+    BigQuery, BigQueryKey, ClickHouse, Database, DatabaseType, MotherDuck, Mysql, Postgres,
+    Redshift, Snowflake,
 };
-use oxy::config::{ConfigManager, WorkingCopy};
-use oxy::connector::checkout_file_connection;
-use oxy_shared::file_duckdb_limits;
+use oxy_config::workspace_source::WorkspaceConfig;
+use oxy_shared::secret_resolver::SecretResolver;
 
 use crate::config::OxyProjectConfig;
 use crate::error::AirformIntegrationError;
@@ -26,8 +24,8 @@ use crate::error::AirformIntegrationError;
 /// Build an airform `WarehouseAdapter` from a resolved Oxy `Database`.
 pub async fn build_adapter_from_db(
     db: &Database,
-    config_manager: &ConfigManager<WorkingCopy>,
-    secrets_manager: &SecretsManager,
+    config: &dyn WorkspaceConfig,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<Box<dyn WarehouseAdapter>> {
     match &db.database_type {
@@ -39,31 +37,15 @@ pub async fn build_adapter_from_db(
             let target = bigquery_to_dbt_target(bq, secrets_manager, target_schema).await?;
             Ok(Box::new(BigQueryAdapter::from_target(&target)?))
         }
-        DatabaseType::DuckDB(duckdb) => {
-            refuse_file_duckdb_target(&db.name, duckdb, file_duckdb_limits::limits_apply())?;
-            let target = duckdb_to_dbt_target(duckdb, config_manager, target_schema).await?;
-            // For file-backed DuckDB, reuse the process-wide pool connection
-            // rather than opening a fresh `duckdb_database` handle. Two
-            // independent handles on the same file in the same process bypass
-            // OS advisory locking and cause SIGSEGV in DuckDB's native code.
-            let path_str = target
-                .extra
-                .get("path")
-                .and_then(|v| v.as_str())
-                .unwrap_or(":memory:");
-            let adapter = if path_str != ":memory:" {
-                let conn = tokio::task::spawn_blocking({
-                    let path = path_str.to_owned();
-                    move || checkout_file_connection(&path)
-                })
-                .await
-                .map_err(|e| anyhow::anyhow!("spawn_blocking panicked: {e}"))??;
-                DuckDbAdapter::from_connection(conn, path_str)
-            } else {
-                DuckDbAdapter::from_target(&target)?
-            };
-            Ok(Box::new(adapter))
-        }
+        // A DuckDB file or directory: never a target (domain S7-4). File DuckDB
+        // is refused at compile on every cloud role, and Airform is linked into
+        // no binary, so nothing reached the arm that wrote into one; it used
+        // `oxy`'s file pool, which is leaving `oxy`.
+        DatabaseType::DuckDB(_) => anyhow::bail!(
+            "Oxy database '{}' is a DuckDB database, which Airform cannot materialize \
+             models into. Map the dbt target to a warehouse or MotherDuck.",
+            db.name
+        ),
         DatabaseType::Postgres(pg) => {
             let target = postgres_to_dbt_target(pg, secrets_manager, target_schema).await?;
             Ok(Box::new(PostgresAdapter::from_target(&target).await?))
@@ -93,28 +75,6 @@ pub async fn build_adapter_from_db(
     }
 }
 
-/// Refuse, on a cloud role (`limits_apply`), an Airform target that is a file
-/// DuckDB (`dataset:` / `path:`): there it is a read-only fallback, and the
-/// models would land in a file no other node reads. The compile refuses the
-/// mapping too (`compile_config_gate.rs`); this covers a run that reaches the
-/// adapter anyway. The single-process role writes into it, as it always has.
-fn refuse_file_duckdb_target(
-    database: &str,
-    duckdb: &DuckDB,
-    limits_apply: bool,
-) -> anyhow::Result<()> {
-    let is_file = matches!(
-        duckdb.options,
-        DuckDBOptions::Local { .. } | DuckDBOptions::File { .. }
-    );
-    if limits_apply && is_file {
-        return Err(anyhow::anyhow!(
-            file_duckdb_limits::write_refused_error(database, "an Airform run").to_string()
-        ));
-    }
-    Ok(())
-}
-
 /// Full lookup chain: profile target → oxy.yml mapping → Oxy database → adapter.
 ///
 /// The oxy.yml mapping provides the connection (which Oxy database to use).
@@ -123,8 +83,8 @@ fn refuse_file_duckdb_target(
 pub async fn build_adapter(
     load_state: &LoadState,
     oxy_config: &OxyProjectConfig,
-    config_manager: &ConfigManager<WorkingCopy>,
-    secrets_manager: &SecretsManager,
+    config: &dyn WorkspaceConfig,
+    secrets_manager: &dyn SecretResolver,
 ) -> Result<Box<dyn WarehouseAdapter>, AirformIntegrationError> {
     let profile = load_state
         .profile
@@ -139,7 +99,7 @@ pub async fn build_adapter(
             config_path: "oxy.yml".to_string(),
         })?;
 
-    let db = config_manager.resolve_database(oxy_db_name).map_err(|e| {
+    let db = config.resolve_database(oxy_db_name).map_err(|e| {
         AirformIntegrationError::Other(format!(
             "Could not resolve Oxy database '{}' (mapped from dbt target '{}'): {e}",
             oxy_db_name, target_name
@@ -156,7 +116,7 @@ pub async fn build_adapter(
         })
         .unwrap_or("public");
 
-    build_adapter_from_db(&db, config_manager, secrets_manager, target_schema)
+    build_adapter_from_db(&db, config, secrets_manager, target_schema)
         .await
         .map_err(|e| AirformIntegrationError::Other(e.to_string()))
 }
@@ -165,7 +125,7 @@ pub async fn build_adapter(
 
 async fn snowflake_to_dbt_target(
     sf: &Snowflake,
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<DbtTarget> {
     let password = sf
@@ -202,7 +162,7 @@ async fn snowflake_to_dbt_target(
 
 async fn bigquery_to_dbt_target(
     bq: &BigQuery,
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<DbtTarget> {
     let key = bq
@@ -307,45 +267,9 @@ async fn bigquery_service_account_token(key: &serde_json::Value) -> anyhow::Resu
         })
 }
 
-async fn duckdb_to_dbt_target(
-    duckdb: &DuckDB,
-    config_manager: &ConfigManager<WorkingCopy>,
-    target_schema: &str,
-) -> anyhow::Result<DbtTarget> {
-    let mut extra: HashMap<String, serde_yaml::Value> = HashMap::new();
-
-    let db_path = match &duckdb.options {
-        DuckDBOptions::Local { .. } => {
-            anyhow::bail!(
-                "DuckDB directory sources (file_search_path) are read-only and cannot be used \
-                as a dbt output target. Use a DuckDB file database (type: duckdb, path: ...) instead."
-            );
-        }
-        DuckDBOptions::File { path } => config_manager
-            .resolve_file(path)
-            .await
-            .map_err(|e| anyhow::anyhow!("Failed to resolve DuckDB path '{path}': {e}"))?,
-        DuckDBOptions::DuckLake(_) => {
-            anyhow::bail!(
-                "DuckLake is not yet supported for airform modeling. Use a DuckDB file database instead."
-            );
-        }
-    };
-
-    extra.insert("path".into(), serde_yaml::Value::String(db_path));
-
-    Ok(DbtTarget {
-        adapter_type: "duckdb".to_string(),
-        database: None,
-        schema: Some(target_schema.to_string()),
-        threads: None,
-        extra,
-    })
-}
-
 pub(crate) async fn postgres_to_dbt_target(
     pg: &Postgres,
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<DbtTarget> {
     let host = pg
@@ -386,7 +310,7 @@ pub(crate) async fn postgres_to_dbt_target(
 
 pub(crate) async fn redshift_to_dbt_target(
     rs: &Redshift,
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<DbtTarget> {
     let host = rs
@@ -427,7 +351,7 @@ pub(crate) async fn redshift_to_dbt_target(
 
 pub(crate) async fn mysql_to_dbt_target(
     my: &Mysql,
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<DbtTarget> {
     let host = my
@@ -468,7 +392,7 @@ pub(crate) async fn mysql_to_dbt_target(
 
 pub(crate) async fn clickhouse_to_dbt_target(
     ch: &ClickHouse,
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<DbtTarget> {
     let host = ch
@@ -504,7 +428,7 @@ pub(crate) async fn clickhouse_to_dbt_target(
 
 pub(crate) async fn motherduck_to_dbt_target(
     md: &MotherDuck,
-    secrets_manager: &SecretsManager,
+    secrets_manager: &dyn SecretResolver,
     target_schema: &str,
 ) -> anyhow::Result<DbtTarget> {
     let token = md
@@ -653,60 +577,6 @@ mod tests {
         assert_eq!(target.schema.as_deref(), Some("dbt_dev"));
     }
 
-    /// On a cloud role a file DuckDB target is refused by name; on the
-    /// single-process role (`oxy start`) Airform still writes into it.
-    #[test]
-    fn a_file_duckdb_target_is_refused_only_on_a_cloud_role() {
-        let file = DuckDB {
-            options: DuckDBOptions::File {
-                path: "models.duckdb".to_string(),
-            },
-            s3_mirror: None,
-        };
-        let local = DuckDB {
-            options: DuckDBOptions::Local {
-                file_search_path: ".db".to_string(),
-            },
-            s3_mirror: None,
-        };
-        for duckdb in [&file, &local] {
-            let err = refuse_file_duckdb_target("warehouse", duckdb, true)
-                .expect_err("refused on a cloud role")
-                .to_string();
-            assert!(
-                err.contains("`warehouse`") && err.contains("Airhouse"),
-                "{err}"
-            );
-            assert!(refuse_file_duckdb_target("warehouse", duckdb, false).is_ok());
-        }
-    }
-
-    #[tokio::test]
-    async fn test_duckdb_local_to_dbt_target_errors() {
-        use oxy::config::ConfigBuilder;
-        use tempfile::TempDir;
-        let dir = TempDir::new().unwrap();
-        let dir_path = dir.path().to_str().unwrap().to_string();
-        let duckdb = DuckDB {
-            options: DuckDBOptions::Local {
-                file_search_path: dir_path.clone(),
-            },
-            s3_mirror: None,
-        };
-        let config = ConfigBuilder::new()
-            .with_workspace_path(&dir_path)
-            .unwrap()
-            .build_with_working_copy(oxy::config::Origin::Disk, oxy::config::OnMissing::Empty)
-            .await
-            .unwrap();
-        let result = duckdb_to_dbt_target(&duckdb, &config, "dbt_dev").await;
-        assert!(result.is_err());
-        assert!(
-            result.unwrap_err().to_string().contains("read-only"),
-            "expected read-only error"
-        );
-    }
-
     #[tokio::test]
     async fn test_postgres_to_dbt_target_fields() {
         use oxy::config::model::Postgres;
@@ -851,8 +721,12 @@ mod tests {
         let result = build_adapter_from_db(&db, &config, &secrets, "main").await;
         assert!(result.is_err());
         assert!(
-            result.err().unwrap().to_string().contains("read-only"),
-            "expected read-only error for DuckDB Local"
+            result
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("cannot materialize"),
+            "expected a DuckDB database to be refused as a target"
         );
     }
 

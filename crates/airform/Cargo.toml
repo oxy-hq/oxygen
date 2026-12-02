@@ -26,12 +26,16 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 
-oxy = { workspace = true }
+# The workspace config and secrets ports (`oxy_config::workspace_source`,
+# `oxy_shared::secret_resolver`), not the `oxy` adapter (domain S7-4).
+oxy-config = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests build a real `ConfigManager` and `SecretsManager` to pass as the ports.
+oxy = { workspace = true }
 tempfile = { workspace = true }
 
 [lints]

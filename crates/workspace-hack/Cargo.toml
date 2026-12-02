@@ -65,6 +65,7 @@ compression-codecs = { version = "0.4", default-features = false, features = ["b
 const-oid = { version = "0.9", default-features = false, features = ["db", "std"] }
 crc32fast = { version = "1" }
 crossbeam-channel = { version = "0.5" }
+crossbeam-deque = { version = "0.8" }
 crossbeam-utils = { version = "0.8" }
 crypto-bigint = { version = "0.7", features = ["alloc", "getrandom", "hybrid-array", "subtle", "zeroize"] }
 crypto-common = { version = "0.2", default-features = false, features = ["getrandom"] }
@@ -121,6 +122,7 @@ md-5-a6292c17cd707f01 = { package = "md-5", version = "0.11" }
 memchr = { version = "2" }
 mime_guess = { version = "2" }
 minijinja = { version = "2", features = ["custom_syntax", "fuel", "json", "loader", "loop_controls", "preserve_order", "speedups", "unicode", "urlencode"] }
+mysql_common = { version = "0.32", features = ["chrono"] }
 nalgebra = { version = "0.35", features = ["rand-no-std"] }
 native-tls = { version = "0.2", features = ["alpn"] }
 nom = { version = "7" }
@@ -181,6 +183,7 @@ signature = { version = "2", default-features = false, features = ["digest", "ra
 simd-adler32 = { version = "0.3", default-features = false, features = ["std"] }
 slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["const_new", "serde", "union", "write"] }
+socket2 = { version = "0.5", default-features = false, features = ["all"] }
 spin = { version = "0.9", default-features = false, features = ["once", "spin_mutex"] }
 spki = { version = "0.7", default-features = false, features = ["pem", "std"] }
 sqlparser = { version = "0.62", features = ["visitor"] }

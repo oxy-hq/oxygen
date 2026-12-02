@@ -9,14 +9,15 @@ use airform_jinja::{DbtContext, JinjaEngine};
 use airform_loader::LoadState;
 use airform_parser;
 
-use oxy::adapters::secrets::SecretsManager;
-use oxy::config::ConfigManager;
-use oxy::config::model::DatabaseType;
+use std::sync::Arc;
+
+use oxy_config::model::{DatabaseType, DuckDBOptions};
+use oxy_config::workspace_source::WorkspaceConfig;
+use oxy_shared::secret_resolver::SecretResolver;
 
 use crate::config::OxyProjectConfig;
 use crate::error::AirformIntegrationError;
 use crate::types::*;
-use oxy::config::WorkingCopy;
 
 /// Scan `<root>/modeling/` for directories that contain a `dbt_project.yml`.
 pub fn list_projects(root: &std::path::Path) -> Vec<DbtProjectInfo> {
@@ -44,11 +45,13 @@ pub fn list_projects(root: &std::path::Path) -> Vec<DbtProjectInfo> {
     projects
 }
 
-/// Oxy connector context for bridging sources and outputs.
+/// Oxy connector context for bridging sources and outputs: the workspace's
+/// configuration and its secrets, through the `oxy-config` ports (domain S7-4;
+/// they were `oxy`'s `ConfigManager<WorkingCopy>` and `SecretsManager`).
 #[derive(Clone)]
 struct OxyContext {
-    config_manager: ConfigManager<WorkingCopy>,
-    secrets_manager: SecretsManager,
+    config: Arc<dyn WorkspaceConfig + Send + Sync>,
+    secrets: Arc<dyn SecretResolver>,
 }
 
 /// Stateless service that orchestrates airform operations for a given project directory.
@@ -73,13 +76,10 @@ impl AirformService {
     /// databases and register outputs back into the config manager.
     pub fn with_oxy_context(
         mut self,
-        config_manager: ConfigManager<WorkingCopy>,
-        secrets_manager: SecretsManager,
+        config: Arc<dyn WorkspaceConfig + Send + Sync>,
+        secrets: Arc<dyn SecretResolver>,
     ) -> Self {
-        self.oxy = Some(OxyContext {
-            config_manager,
-            secrets_manager,
-        });
+        self.oxy = Some(OxyContext { config, secrets });
         self
     }
 
@@ -1040,8 +1040,8 @@ impl AirformService {
         let adapter = crate::adapter::build_adapter(
             load_state,
             &self.oxy_config,
-            &oxy_ctx.config_manager,
-            &oxy_ctx.secrets_manager,
+            oxy_ctx.config.as_ref(),
+            oxy_ctx.secrets.as_ref(),
         )
         .await?;
         Ok(Executor::with_adapter(adapter, target_schema))
@@ -1077,14 +1077,11 @@ impl AirformService {
                 else {
                     continue;
                 };
-                let Ok(db) = oxy_ctx.config_manager.resolve_database(oxy_db_name) else {
+                let Ok(db) = oxy_ctx.config.resolve_database(oxy_db_name) else {
                     continue;
                 };
-                if let oxy::config::model::DatabaseType::DuckDB(duckdb) = &db.database_type
-                    && matches!(
-                        duckdb.options,
-                        oxy::config::model::DuckDBOptions::Local { .. }
-                    )
+                if let DatabaseType::DuckDB(duckdb) = &db.database_type
+                    && matches!(duckdb.options, DuckDBOptions::Local { .. })
                 {
                     return Err(AirformIntegrationError::DuckDbLocalNotSupported {
                         db_name: oxy_db_name.to_string(),

@@ -138,10 +138,10 @@ t2 = [
 # callers name the driver ports in agentic-runtime (T1) instead (domain R5:
 # agentic-ports dissolved).
 t3 = [
-  # oxy-airform (Airform, dbt-style modeling) sits here since depth G2e: it is
-  # an adapter over `oxy`'s loader (a ConfigManager working copy, the secrets
-  # manager, the DuckDB pool) and nothing depends on it, so it takes the tier
-  # of what it adapts rather than a port. Kept, not deleted (user, 2026-11-30).
+  # oxy-airform (Airform, dbt-style modeling) sits here since depth G2e, and
+  # nothing depends on it. Kept, not deleted (user, 2026-11-30). Since domain
+  # S7-4 it reads the workspace through the `oxy-config` ports
+  # (`WorkspaceConfig`, `SecretResolver`) and no longer names `oxy`.
   # oxy-compile-runtime sits here since domain S6 (2026-12-01): it is the
   # compile domain's adapter and saga (the worker over git, the task queue,
   # OLTP and telemetry; promote and reconcile), behind `oxy-compile`'s

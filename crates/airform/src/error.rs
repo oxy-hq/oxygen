@@ -31,7 +31,7 @@ pub enum AirformIntegrationError {
     },
 
     #[error(
-        "Oxy context (ConfigManager / SecretsManager) is not attached to this AirformService. \
+        "Oxy context (the workspace config and secrets) is not attached to this AirformService. \
         Call AirformService::with_oxy_context() before running models."
     )]
     MissingOxyContext,
