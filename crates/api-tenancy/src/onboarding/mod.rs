@@ -103,20 +103,16 @@ pub fn routes(state: OnboardingState) -> Router {
 
 /// The router state of [`routes`] and [`workspace_routes`]: the compile ports
 /// a GitHub import queues its first compile through, the serve profile the
-/// readiness and setup reads answer local mode from, and the platform database
+/// readiness and setup reads answer local mode from, the platform database
 /// the `OrgWorkspaceProvisioner` and `WorkspaceAdmin` guards read their facts
+/// through, and the run queue the workspace-ready notice's delivery is queued
 /// through.
 #[derive(Clone)]
 pub struct OnboardingState {
     pub compile_host: oxy_compile::CompileHost,
     pub profile: ServeProfile,
     pub platform: oxy_server_authz::PlatformDatabase,
-}
-
-impl FromRef<OnboardingState> for oxy_compile::CompileHost {
-    fn from_ref(state: &OnboardingState) -> Self {
-        state.compile_host.clone()
-    }
+    pub run_queue: std::sync::Arc<oxy_notifications::ports::DeliveryQueue>,
 }
 
 impl FromRef<OnboardingState> for ServeProfile {
@@ -180,6 +176,7 @@ mod tests {
                 startup_cwd: std::path::PathBuf::new(),
             },
             platform: crate::workspace_ports::platform_db(),
+            run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
         }
     }
 

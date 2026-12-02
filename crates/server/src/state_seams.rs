@@ -217,13 +217,15 @@ pub(crate) fn with_state_routes(
 }
 
 /// `oxy-api-tenancy`'s onboarding state: the compile ports a GitHub import
-/// queues through, the serve profile, and the platform database port its
-/// guards and `org_middleware` read through.
+/// queues through, the serve profile, the platform database port its guards
+/// and `org_middleware` read through, and the run queue the workspace-ready
+/// notice is delivered through.
 fn onboarding_state(state: &AppState) -> oxy_api_tenancy::onboarding::OnboardingState {
     oxy_api_tenancy::onboarding::OnboardingState {
         compile_host: CompileHost::from_ref(state),
         profile: ServeProfile::from_ref(state),
         platform: PlatformDatabase::from_ref(state),
+        run_queue: crate::runtime_host::run_queue(),
     }
 }
 
@@ -236,13 +238,18 @@ fn tenancy_onboarding_workspace_routes(state: &AppState) -> axum::Router<AppStat
 }
 
 fn notifications_routes(state: &AppState) -> axum::Router<AppState> {
-    oxy_api_notifications::routes(SemanticCaches::from_ref(state)).with_state(())
+    oxy_api_notifications::routes(oxy_api_notifications::NotificationsState {
+        caches: SemanticCaches::from_ref(state),
+        run_queue: crate::runtime_host::run_queue(),
+    })
+    .with_state(())
 }
 
 fn identity_public_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
         profile: ServeProfile::from_ref(state),
         observability: ObservabilityHandle::from_ref(state),
+        run_queue: crate::runtime_host::run_queue(),
     })
     .with_state(())
 }

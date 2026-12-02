@@ -5500,7 +5500,7 @@ value = 40.8166632639171
 
 [[entry]]
 path = "crates/api-notifications/tests/integration/notification_categories/settings_delivery.rs"
-qualified = "notification_categories_quiet_hours_hold_pushes_and_summarize_them_once::<anon@L226>"
+qualified = "notification_categories_quiet_hours_hold_pushes_and_summarize_them_once::<anon@L228>"
 metric = "abc"
 value = 42.5440947723653
 

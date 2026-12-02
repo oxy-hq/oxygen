@@ -148,18 +148,39 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 /// badge that stops updating during a deploy is a badge nobody trusts
 /// afterwards.
 ///
-/// Concrete over its own state (domain S1): the node's semantic caches, whose
-/// Layer-1 pre-aggregation cache a notification's function action runs
-/// `ctx.semantic` through, applied here, so the router never names
-/// `AppState`. `oxy-server` builds it from its `AppState` at the mount
-/// (`state_seams`).
-pub fn routes(caches: SemanticCaches) -> Router {
-    surface_routes().with_state(caches)
+/// Concrete over its own state (domain S1): [`NotificationsState`], applied
+/// here, so the router never names `AppState`. `oxy-server` builds it from its
+/// `AppState` at the mount (`state_seams`).
+pub fn routes(state: NotificationsState) -> Router {
+    surface_routes().with_state(state)
+}
+
+/// The router state of [`routes`]: the node's semantic caches, whose Layer-1
+/// pre-aggregation cache a notification's function action runs `ctx.semantic`
+/// through, and the run queue a test notice's delivery is queued through.
+#[derive(Clone)]
+pub struct NotificationsState {
+    pub caches: SemanticCaches,
+    pub run_queue: std::sync::Arc<oxy_notifications::ports::DeliveryQueue>,
+}
+
+impl axum::extract::FromRef<NotificationsState> for SemanticCaches {
+    fn from_ref(state: &NotificationsState) -> Self {
+        state.caches.clone()
+    }
+}
+
+impl axum::extract::FromRef<NotificationsState>
+    for std::sync::Arc<oxy_notifications::ports::DeliveryQueue>
+{
+    fn from_ref(state: &NotificationsState) -> Self {
+        state.run_queue.clone()
+    }
 }
 
 /// [`routes`] before its state is applied: what the tests build without a
 /// state value.
-fn surface_routes() -> Router<SemanticCaches> {
+fn surface_routes() -> Router<NotificationsState> {
     Router::new()
         .route("/notifications", get(inbox::list))
         // The badge: Oxy's database only, never an org's store.

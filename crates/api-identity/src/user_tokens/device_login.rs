@@ -46,7 +46,7 @@
 
 use axum::Json;
 use axum::body::Bytes;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
 use oxy_app_core::audit::RequestActor;
@@ -68,6 +68,8 @@ use super::error::TokenError;
 use super::handlers::parse;
 use crate::public_rate_limit::{self, PublicRoute};
 use oxy_notifications::platform::cli_approval::notify_cli_approval;
+use oxy_notifications::ports::DeliveryQueue;
+use std::sync::Arc;
 
 /// What a person's own refusal records, for the CLI to print.
 const DECLINED: &str = "the request was declined in the browser";
@@ -143,7 +145,11 @@ fn rate_limited(route: PublicRoute, headers: &HeaderMap) -> Result<(), TokenErro
 }
 
 /// `POST /auth/cli/device` — open a request. Ten minutes to decide.
-pub async fn start(headers: HeaderMap, body: Bytes) -> Result<Json<StartResponse>, TokenError> {
+pub async fn start(
+    State(queue): State<Arc<DeliveryQueue>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<StartResponse>, TokenError> {
     rate_limited(PublicRoute::DeviceStart, &headers)?;
     let body: StartBody = parse(&body)?;
     let challenge = code_store::clean_challenge(&body.code_challenge).ok_or_else(|| {
@@ -167,7 +173,13 @@ pub async fn start(headers: HeaderMap, body: Bytes) -> Result<Json<StartResponse
     };
     let started = device_login::start(&db, &challenge, &hostname, ask, approver_id).await?;
     if let Some(user_id) = approver_id.filter(|id| *id != device_login::UNRESOLVED_APPROVER) {
-        tell_approver(db, user_id, started.user_code.clone(), started.created_at);
+        tell_approver(
+            db,
+            queue,
+            user_id,
+            started.user_code.clone(),
+            started.created_at,
+        );
     }
     Ok(Json(StartResponse {
         device_code: started.device_code,
@@ -200,7 +212,15 @@ const MAX_NOTICES_PER_APPROVER: u64 = 3;
 /// whether or not the address named anyone, so nothing here may add to its
 /// time. A short write that then queues delivery, never a reason to fail the
 /// start — the CLI still prints the code and the person can be handed the page.
-fn tell_approver(db: DatabaseConnection, user_id: Uuid, user_code: String, as_of: DateTime<Utc>) {
+/// The notice's delivery is queued through `queue`, the run queue port
+/// `oxy-server` hands the router (domain S1).
+fn tell_approver(
+    db: DatabaseConnection,
+    queue: Arc<DeliveryQueue>,
+    user_id: Uuid,
+    user_code: String,
+    as_of: DateTime<Utc>,
+) {
     tokio::spawn(async move {
         let bound = match device_login::bound_pending(&db, user_id, as_of).await {
             Ok(n) => n,
@@ -213,14 +233,7 @@ fn tell_approver(db: DatabaseConnection, user_id: Uuid, user_code: String, as_of
             tracing::info!(approver = %user_id, bound, "cli approval notice withheld: over the pending cap");
             return;
         }
-        if let Err(e) = notify_cli_approval(
-            &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
-            user_id,
-            &user_code,
-        )
-        .await
-        {
+        if let Err(e) = notify_cli_approval(&db, queue.as_ref(), user_id, &user_code).await {
             tracing::warn!(error = %e, "could not notify the named approver of a cli device request");
         }
     });

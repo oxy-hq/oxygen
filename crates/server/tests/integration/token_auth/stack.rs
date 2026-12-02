@@ -105,9 +105,13 @@ fn state_built_api_surfaces() -> Router {
         compile_host: oxy_compile::CompileHost::from_ref(&state),
         profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
         platform: state.platform_db.clone(),
+        run_queue: oxy_server::runtime_host::run_queue(),
     })
     .merge(oxy_api_notifications::routes(
-        oxy_app_core::sub_states::SemanticCaches::from_ref(&state),
+        oxy_api_notifications::NotificationsState {
+            caches: oxy_app_core::sub_states::SemanticCaches::from_ref(&state),
+            run_queue: oxy_server::runtime_host::run_queue(),
+        },
     ))
 }
 
@@ -117,6 +121,7 @@ fn identity_public_routes() -> Router {
     oxy_api_identity::public_routes(oxy_api_identity::IdentityPublicState {
         profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
         observability: oxy_app_core::sub_states::ObservabilityHandle::from_ref(&state),
+        run_queue: oxy_server::runtime_host::run_queue(),
     })
 }
 

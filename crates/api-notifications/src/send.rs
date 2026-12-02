@@ -5,22 +5,23 @@
 //! delivered here, in the request. Delivery is the push, email and Slack
 //! transport, which is this crate's; everything else is re-exported.
 
+use oxy_notifications::ports::DeliveryQueue;
 use sea_orm::DatabaseConnection;
 
 pub use oxy_notifications::send::*;
 
 /// Send one notification; deliver it inline when it has no workspace to queue
 /// the delivery under. See [`oxy_notifications::send::send`] for the
-/// order of writes.
-pub async fn send(db: &DatabaseConnection, out: Outgoing) -> Result<Sent, SendError> {
+/// order of writes. The delivery is queued through `queue`, the run queue
+/// `oxy-server` hands in (domain S1).
+pub async fn send(
+    db: &DatabaseConnection,
+    queue: &DeliveryQueue,
+    out: Outgoing,
+) -> Result<Sent, SendError> {
     let inline = out.workspace_id.is_none();
-    let sent = oxy_notifications::send::send(
-        db,
-        &super::inbox_store::OltpInbox,
-        &agentic_runtime::run_queue::DurableRunQueue,
-        out,
-    )
-    .await?;
+    let sent =
+        oxy_notifications::send::send(db, &super::inbox_store::OltpInbox, queue, out).await?;
     if !sent.deduplicated && sent.recipients > 0 && inline {
         // Best-effort: the inbox row is written, and that is the contract.
         let report = super::delivery::deliver_send(db, sent.id).await;

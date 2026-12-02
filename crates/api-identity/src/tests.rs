@@ -60,6 +60,7 @@ async fn every_declared_path_is_mounted() {
     let public = public_routes(IdentityPublicState {
         profile: oxy_app_core::sub_states::ServeProfile::from_ref(&state),
         observability: oxy_app_core::sub_states::ObservabilityHandle::from_ref(&state),
+        run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
     });
     let workspace = workspace_routes(crate::workspace_ports::platform_db());
     for (seam, router, decls) in [

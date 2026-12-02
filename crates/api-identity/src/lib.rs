@@ -300,11 +300,19 @@ pub fn public_routes(state: IdentityPublicState) -> Router {
 
 /// The router state of [`public_routes`]: the serve profile (mode, internal
 /// and enterprise flags) and the observability store, which `/auth/config`
-/// reports. Every other public handler reads only the request.
+/// reports, and the run queue a device-code start queues the approver's
+/// notice through. Every other public handler reads only the request.
 #[derive(Clone)]
 pub struct IdentityPublicState {
     pub profile: ServeProfile,
     pub observability: ObservabilityHandle,
+    pub run_queue: std::sync::Arc<oxy_notifications::ports::DeliveryQueue>,
+}
+
+impl FromRef<IdentityPublicState> for std::sync::Arc<oxy_notifications::ports::DeliveryQueue> {
+    fn from_ref(state: &IdentityPublicState) -> Self {
+        state.run_queue.clone()
+    }
 }
 
 impl FromRef<IdentityPublicState> for ServeProfile {

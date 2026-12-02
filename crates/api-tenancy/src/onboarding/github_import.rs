@@ -140,8 +140,11 @@ async fn place_adopted(
 /// retry is not refused as `org_has_workspace` until the claim goes stale. A
 /// compile that cannot be queued now is queued by the branch check, which a
 /// request for the workspace brings forward, and by the next push.
+///
+/// `ports` is the surface state: its compile ports queue the first compile and
+/// its run queue the workspace-ready notice's delivery.
 pub(super) async fn connect(
-    compile: &oxy_compile::CompileHost,
+    ports: &super::OnboardingState,
     placed: PlacedImport,
     head: String,
     branch: String,
@@ -166,7 +169,8 @@ pub(super) async fn connect(
         info!(%workspace_id, "import superseded before it settled; nothing queued");
         return Ok(());
     }
-    compile
+    ports
+        .compile_host
         .commands()
         .enqueue_import_compile(&db, workspace_id, head, branch)
         .await;
@@ -174,7 +178,7 @@ pub(super) async fn connect(
     // either way, and the setup screen polls until it compiles.
     if let Err(e) = oxy_notifications::platform::workspace_ready::notify_workspace_ready(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        ports.run_queue.as_ref(),
         workspace_id,
     )
     .await

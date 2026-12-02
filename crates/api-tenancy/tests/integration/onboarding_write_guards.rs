@@ -213,6 +213,7 @@ fn app(who: &Who) -> Router {
             &state,
         ),
         platform: state.platform_db.clone(),
+        run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
     };
     let workspace = workspace_routes(onboarding)
         .route("/members", get(role_probe))

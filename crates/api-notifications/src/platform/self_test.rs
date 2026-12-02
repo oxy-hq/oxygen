@@ -39,9 +39,11 @@ pub enum TestSent {
 }
 
 /// Send `user_id` a test notice filed under `org_id`, unless they got one less
-/// than [`COOLDOWN`] ago. `via` is the API token the request came with.
+/// than [`COOLDOWN`] ago. `via` is the API token the request came with; the
+/// delivery is queued through `queue`.
 pub async fn send_test(
     db: &DatabaseConnection,
+    queue: &oxy_notifications::ports::DeliveryQueue,
     user_id: Uuid,
     org_id: Uuid,
     via: Option<Uuid>,
@@ -62,14 +64,7 @@ pub async fn send_test(
         subject: TestSubject { at: now, via },
     };
     let workspace = send::delivery_workspace(&txn, &notice).await?;
-    let sent = send::write(
-        &txn,
-        &agentic_runtime::run_queue::DurableRunQueue,
-        &notice,
-        &[user_id],
-        workspace,
-    )
-    .await?;
+    let sent = send::write(&txn, queue, &notice, &[user_id], workspace).await?;
     let send_id = sent.id.ok_or_else(|| {
         DbErr::Custom("a test notice's subject is new, yet it was already told".into())
     })?;

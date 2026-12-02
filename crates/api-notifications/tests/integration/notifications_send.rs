@@ -261,9 +261,13 @@ async fn notifications_send_keeps_content_in_the_orgs_store() {
             .await
             .expect("provision");
         let w = seed_world(&fx.db, fx.org_id).await;
-        let sent = send(&fx.db, outgoing(fx.org_id, &w, vec![w.member, w.teammate]))
-            .await
-            .expect("send");
+        let sent = send(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            outgoing(fx.org_id, &w, vec![w.member, w.teammate]),
+        )
+        .await
+        .expect("send");
         assert_eq!(sent.recipients, 2);
         assert!(!sent.deduplicated);
         // Queued in the send's own transaction, for whichever pod drains it.
@@ -333,15 +337,29 @@ async fn notifications_send_dedupes_a_repeated_key() {
         let w = seed_world(&fx.db, fx.org_id).await;
         let mut out = outgoing(fx.org_id, &w, vec![w.member]);
         out.idempotency_key = Some("overdue:42".into());
-        let first = send(&fx.db, out.clone()).await.expect("first");
-        let again = send(&fx.db, out.clone()).await.expect("again");
+        let first = send(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            out.clone(),
+        )
+        .await
+        .expect("first");
+        let again = send(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            out.clone(),
+        )
+        .await
+        .expect("again");
         assert!(again.deduplicated);
         assert_eq!(again.id, first.id);
         assert_eq!(signals(&fx.db, first.id).await.len(), 1);
 
         // The scope is the environment too: staging's key is not production's.
         out.environment = "staging".into();
-        let staging = send(&fx.db, out).await.expect("staging");
+        let staging = send(&fx.db, &agentic_runtime::run_queue::DurableRunQueue, out)
+            .await
+            .expect("staging");
         assert!(!staging.deduplicated);
         assert_ne!(staging.id, first.id);
     })
@@ -371,9 +389,13 @@ async fn notifications_send_delivers_each_channel_once_and_honours_mutes() {
         .await
         .expect("mute");
 
-        let sent = send(&fx.db, outgoing(fx.org_id, &w, vec![w.member, w.teammate]))
-            .await
-            .expect("send");
+        let sent = send(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            outgoing(fx.org_id, &w, vec![w.member, w.teammate]),
+        )
+        .await
+        .expect("send");
         let first = deliver_send(&fx.db, sent.id).await;
         assert_eq!(first.failed, 0, "{first:?}");
         let rows = signals(&fx.db, sent.id).await;
@@ -404,7 +426,13 @@ async fn notifications_send_delivers_each_channel_once_and_honours_mutes() {
 
         let mut critical = outgoing(fx.org_id, &w, vec![w.member]);
         critical.critical = true;
-        let sent = send(&fx.db, critical).await.expect("critical send");
+        let sent = send(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            critical,
+        )
+        .await
+        .expect("critical send");
         deliver_send(&fx.db, sent.id).await;
         let row = signals(&fx.db, sent.id).await.remove(0);
         assert_eq!(
@@ -423,9 +451,13 @@ async fn notifications_send_refuses_an_org_with_no_store() {
     with_fx_on(Schema::All, |fx| async move {
         let org = seed_org(&fx.db).await;
         let w = seed_world(&fx.db, org).await;
-        let err = send(&fx.db, outgoing(org, &w, vec![w.member]))
-            .await
-            .expect_err("no store");
+        let err = send(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            outgoing(org, &w, vec![w.member]),
+        )
+        .await
+        .expect_err("no store");
         assert!(matches!(err, SendError::NoStore(_)), "{err:?}");
         assert!(err.to_string().contains("oxyc oltp provision"), "{err}");
         let any = notifications::Entity::find()

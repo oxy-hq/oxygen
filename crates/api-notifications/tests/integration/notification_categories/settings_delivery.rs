@@ -81,7 +81,9 @@ async fn reasons(
     db: &DatabaseConnection,
     out: Outgoing,
 ) -> Vec<(Uuid, String, String, Option<String>)> {
-    let sent = send(db, out).await.expect("send");
+    let sent = send(db, &agentic_runtime::run_queue::DurableRunQueue, out)
+        .await
+        .expect("send");
     let report = deliver_send(db, sent.id).await;
     assert_eq!(report.failed, 0, "{report:?}");
     let signals = notifications::Entity::find()

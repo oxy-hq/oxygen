@@ -132,7 +132,17 @@ async fn test_notices_reach_only_the_caller_once_per_ten_seconds() {
     join(&db, org, colleague.id, 1).await;
     seed_workspace(&db, org).await;
 
-    let id = sent_id(send_test(&db, caller.id, org, None).await.unwrap());
+    let id = sent_id(
+        send_test(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            caller.id,
+            org,
+            None,
+        )
+        .await
+        .unwrap(),
+    );
     let row = signal(&db, id).await;
     assert_eq!((row.user_id, row.org_id), (caller.id, org));
     assert_eq!(row.kind, TEST);
@@ -146,13 +156,32 @@ async fn test_notices_reach_only_the_caller_once_per_ten_seconds() {
     assert!(!send.email && !send.slack && !send.critical, "push only");
     assert!(send.run_id.is_some(), "the normal path: a queued delivery");
 
-    match send_test(&db, caller.id, org, None).await.unwrap() {
+    match send_test(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        caller.id,
+        org,
+        None,
+    )
+    .await
+    .unwrap()
+    {
         TestSent::RateLimited { retry_after_secs } => {
             assert!((1..=10).contains(&retry_after_secs), "{retry_after_secs}")
         }
         other => panic!("a second test within 10 seconds must be refused: {other:?}"),
     }
-    sent_id(send_test(&db, colleague.id, org, None).await.unwrap());
+    sent_id(
+        send_test(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            colleague.id,
+            org,
+            None,
+        )
+        .await
+        .unwrap(),
+    );
 
     db.execute_raw(Statement::from_sql_and_values(
         db.get_database_backend(),
@@ -161,7 +190,17 @@ async fn test_notices_reach_only_the_caller_once_per_ten_seconds() {
     ))
     .await
     .unwrap();
-    sent_id(send_test(&db, caller.id, org, None).await.unwrap());
+    sent_id(
+        send_test(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            caller.id,
+            org,
+            None,
+        )
+        .await
+        .unwrap(),
+    );
     assert_eq!(tests_for(&db, caller.id).await, 2);
 }
 
@@ -175,8 +214,20 @@ async fn test_notices_sent_at_once_send_one() {
     seed_workspace(&db, org).await;
 
     let (a, b) = tokio::join!(
-        send_test(&db, caller.id, org, None),
-        send_test(&db, caller.id, org, None)
+        send_test(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            caller.id,
+            org,
+            None
+        ),
+        send_test(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            caller.id,
+            org,
+            None
+        )
     );
     let outcomes = [a.unwrap(), b.unwrap()];
     let sent = outcomes
@@ -198,7 +249,17 @@ async fn test_notices_render_in_the_inbox_without_an_app() {
     join(&db, org, caller.id, 1).await;
     seed_workspace(&db, org).await;
 
-    let plain = sent_id(send_test(&db, caller.id, org, None).await.unwrap());
+    let plain = sent_id(
+        send_test(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            caller.id,
+            org,
+            None,
+        )
+        .await
+        .unwrap(),
+    );
     let items = inbox_view::items(&db, vec![signal(&db, plain).await])
         .await
         .unwrap();
@@ -248,7 +309,17 @@ async fn test_notices_ignore_mutes_and_deliver_without_a_workspace() {
         .await
         .expect("seed a mute");
 
-    let id = sent_id(send_test(&db, caller.id, org, None).await.unwrap());
+    let id = sent_id(
+        send_test(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            caller.id,
+            org,
+            None,
+        )
+        .await
+        .unwrap(),
+    );
     let row = signal(&db, id).await;
     let send = notification_sends::Entity::find_by_id(row.message_id.unwrap())
         .one(&db)

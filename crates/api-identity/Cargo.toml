@@ -49,10 +49,6 @@ urlencoding = { workspace = true }
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 utoipa-axum = { workspace = true }
 uuid = { workspace = true }
-# `user_tokens::device_login`: `DurableRunQueue`, the kernel `RunQueue` adapter
-# the CLI approval notice's delivery is queued through (domain R2), until this
-# surface's state carries oxy-server's.
-agentic-runtime = { workspace = true }
 # `no_compiles`'s refusing `CompileDispatcher` (tests).
 async-trait = { workspace = true }
 contracts-authz = { workspace = true } # Caller
@@ -61,6 +57,11 @@ oxy-git = { workspace = true } # github_token_for_namespace
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `no_compiles` (test-utils harness, `#[path]`-included by the tests) and the
+# shared harness: the refusing `CompileDispatcher`. The shipped code queues the
+# CLI approval notice through the run queue its router state carries (domain
+# S1), so this is a dev-dependency only.
+agentic-runtime = { workspace = true }
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).
 oxy-tenancy = { workspace = true }

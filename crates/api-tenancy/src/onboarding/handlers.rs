@@ -26,7 +26,7 @@ use super::ops::*;
 /// Ready and the default branch's head is queued to compile from git, as a push
 /// would. See `github_import`.
 pub async fn setup_github(
-    State(compile): State<oxy_compile::CompileHost>,
+    State(ports): State<super::OnboardingState>,
     OrgWorkspaceProvisioner(ctx): OrgWorkspaceProvisioner,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     axum::Json(req): axum::Json<GitHubSetupRequest>,
@@ -106,7 +106,7 @@ pub async fn setup_github(
     })
     .await?;
     let workspace_id = placed.workspace_id;
-    connect(&compile, placed, head, repo.default_branch.clone()).await?;
+    connect(&ports, placed, head, repo.default_branch.clone()).await?;
 
     Ok(Json(OnboardingResult {
         workspace_type: "github".to_string(),

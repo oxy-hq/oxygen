@@ -31,6 +31,7 @@ use uuid::Uuid;
 
 use super::platform::people;
 use super::platform::self_test::{TestSent, send_test};
+use axum::extract::State;
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,6 +47,7 @@ fn refuse(status: StatusCode, error: &str) -> Response {
 /// `POST /api/notifications/test`
 #[instrument(skip_all, fields(user = %user.id))]
 pub async fn send_test_notification(
+    State(queue): State<std::sync::Arc<oxy_notifications::ports::DeliveryQueue>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     raw: Bytes,
 ) -> Response {
@@ -63,7 +65,7 @@ pub async fn send_test_notification(
         Err(e) => return internal(e),
     };
     let via = user.credential.as_ref().map(|c| c.token_id);
-    match send_test(&db, user.id, org_id, via).await {
+    match send_test(&db, queue.as_ref(), user.id, org_id, via).await {
         Ok(TestSent::Sent { id }) => Json(json!({ "id": id })).into_response(),
         Ok(TestSent::RateLimited { retry_after_secs }) => rate_limited(retry_after_secs),
         Err(e) => internal(e),

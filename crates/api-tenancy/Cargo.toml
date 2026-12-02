@@ -11,7 +11,7 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-agentic-runtime = { workspace = true }  # reconcile_health_schedule, cleanup_workspace_schedules (`schedules`); `DurableRunQueue` (workspace-ready notice)
+agentic-runtime = { workspace = true }  # reconcile_health_schedule, cleanup_workspace_schedules (`schedules`)
 oxy-app-core = { workspace = true }     # AppState (router state), the admin seam (AdminSection) + the audit reader
 oxy-notifications = { workspace = true }  # the workspace-ready notice (domain S2)
 oxy-workspace-health = { workspace = true } # the partner console's health rollup

@@ -61,7 +61,13 @@ async fn push_reason(db: &DatabaseConnection, send_id: Uuid, user: Uuid) -> Stri
 }
 
 async fn sent(db: &DatabaseConnection, org: Uuid, w: &World, kind: &str) -> Uuid {
-    let sent = send(db, outgoing(org, w, kind)).await.expect("send");
+    let sent = send(
+        db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        outgoing(org, w, kind),
+    )
+    .await
+    .expect("send");
     let report = deliver_send(db, sent.id).await;
     assert_eq!(report.failed, 0, "{report:?}");
     sent.id
