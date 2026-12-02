@@ -229,20 +229,13 @@ fn check_declared_table(table: &str, spec: &OltpChangesTable) -> Result<(), Mani
     Ok(())
 }
 
-/// `oxy_shared::oltp_writer::validate_name`'s rule, restated because that function is
-/// `pub(crate)` to `oxy-oltp`: a lowercase ASCII letter, then lowercase
-/// letters, digits or `_`, at most [`MAX_NAME_LEN`] bytes. The bound is the
-/// oltp crate's own constant, so the length cannot drift; the character rule
-/// is the original's, line for line. A declared name reaches the capture SQL
+/// The writer name rule (`oxy_shared::oltp_writer::validate_name`): a
+/// lowercase ASCII letter, then lowercase letters, digits or `_`, at most
+/// `MAX_NAME_LEN` bytes. A declared name reaches the capture SQL
 /// `oxy_oltp::changes` generates, which accepts only what that rule passes, so
 /// refusing the same set here tells the author at publish, not at the install.
 fn is_capturable_name(name: &str) -> bool {
-    if name.is_empty() || name.len() > MAX_NAME_LEN {
-        return false;
-    }
-    let mut chars = name.chars();
-    chars.next().is_some_and(|c| c.is_ascii_lowercase())
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    oxy_shared::oltp_writer::validate_name(name).is_ok()
 }
 
 /// [`is_capturable_name`] as a sentence. `manifest-validate.ts` writes the same.

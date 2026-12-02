@@ -32,7 +32,6 @@ oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing voc
 oxy-host-dispatch = { workspace = true }
 oxy-auth = { workspace = true }
 oxy-authz = { workspace = true }
-oxy-oltp = { workspace = true }
 oxy-platform = { workspace = true }
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }
@@ -84,6 +83,9 @@ uuid = { workspace = true, features = ["v5"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (domain CA4): the change-capture settings' names the provenance
+# test pins against the store's (`oxy_oltp::platform`).
+oxy-oltp = { workspace = true }
 # `automation_run::settle`'s in-source DB tests share the harness in
 # `oxy_test_utils::db`, which runs the central and runtime migrators against
 # `OXY_DATABASE_URL` (the runtime migrator is `agentic-runtime`'s), and queue

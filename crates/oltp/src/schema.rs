@@ -38,8 +38,6 @@ pub use analyst::{
     revoke_analyst_owner_tables_sql, revoke_analyst_schema_sql, revoke_analyst_tables_sql,
 };
 
-/// Postgres identifiers are capped at 63 bytes. Role names are the longest
-/// derived form (`<prefix>_<name>_rw`), so the raw name is bounded well below.
 // The writer vocabulary (names, prefixes, `WriterRef`, `SchemaError`, the
 // name rule) is the kernel's since domain CA4 (`oxy_shared::oltp_writer`), so
 // a domain names an app's writer without this crate; re-exported here.
@@ -48,6 +46,14 @@ pub use oxy_shared::oltp_writer::{
     RO_SUFFIX, RW_SUFFIX, SchemaError, WriterRef, app_writer_name, validate_name,
 };
 
+/// The single read-only role every human and agent query resolves to.
+///
+/// **No human ever gets a writable connection to a per-org OLTP database.**
+/// `airhouse_managed` escalates its warehouse role from the caller's
+/// `effective_role`; this must not. That database holds a customer's live
+/// business records, and an ad-hoc `UPDATE` typed into the SQL IDE is a
+/// catastrophe rather than a feature. Writes come only from published code —
+/// an app function or an Airway pipeline.
 pub const ANALYST_ROLE: &str = "oxy_analyst_ro";
 
 /// Whether a provider puts every tenant on ONE Postgres cluster.

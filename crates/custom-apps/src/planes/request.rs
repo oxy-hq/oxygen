@@ -8,10 +8,7 @@
 //! the second asks the facts a mode depends on, which are not in the request.
 
 use chrono::{DateTime, Utc};
-use entity::app_environments;
-use oxy_oltp::env_branches;
 use oxy_shared::custom_app_environment::AppEnvironment;
-use sea_orm::{DatabaseConnection, DbErr, EntityTrait};
 use serde_json::{Map, Value};
 
 use super::spec::{OltpMode, PRESET_FULL, PlaneSpec};
@@ -23,16 +20,17 @@ use super::{Plane, validate_fetch};
 #[error("{0}")]
 pub struct PlaneError(pub String);
 
-/// The facts [`PlaneSpec::validate`] needs, loaded once for a write by
-/// [`PlaneContext::load`]. A phase whose mode depends on a fact adds the field
-/// here, and the query to `load`.
+/// The facts [`PlaneSpec::validate`] needs, loaded once for a write by the
+/// surface (`oxy-api-custom-apps`' `planes::load_context`, which reads the
+/// org's OLTP branches, since domain CA4). A phase whose mode depends on a fact
+/// adds the field here, and the query there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaneContext {
     /// The environment the choice is for.
     pub environment: AppEnvironment,
     /// The `semantic` branch the write names, **when the workspace was asked
     /// and has it** ([`PlaneContext::with_existing_branch`]). Not a fact
-    /// `load` can read (the lookup is `oxy-app`'s, through
+    /// the load can read (the lookup is `oxy-app`'s, through
     /// `oxy_shared::semantic_pin_seam`), so the route asks the port and
     /// records the answer here. Left `None`, a spec that names a branch is
     /// refused: an unchecked branch is never accepted by default.
@@ -58,41 +56,13 @@ pub struct PlaneContext {
     /// Why the choice's warehouse overrides cannot be stored, when the caller
     /// that can read the workspace's databases and secrets found one: a mapped
     /// database that is production's under another name, or that cannot be
-    /// checked yet. [`PlaneContext::load`] leaves it `None`; the surface that
+    /// checked yet. Loading leaves it `None`; the surface that
     /// owns the check (`custom_apps_nonproduction::check_overrides`) sets it
     /// before it validates a choice that has overrides.
     pub warehouse_refusal: Option<String>,
 }
 
 impl PlaneContext {
-    /// The context of a write to `environment` of `app`: its stored row's
-    /// fork point, if it has a row, and the org's OLTP branch facts. A create
-    /// states its own fork point with [`Self::with_fork_at`].
-    pub async fn load(
-        db: &DatabaseConnection,
-        app: &entity::apps::Model,
-        environment: &AppEnvironment,
-    ) -> Result<PlaneContext, DbErr> {
-        let row = app_environments::Entity::find_by_id((app.id, environment.name()))
-            .one(db)
-            .await?;
-        let own = env_branches::find_for_app(db, app.id, &environment.name()).await?;
-        let org_branches = env_branches::count_for_org(db, app.org_id).await?;
-        Ok(PlaneContext {
-            environment: environment.clone(),
-            existing_semantic_branch: None,
-            fork_at: row
-                .and_then(|row| row.fork_at)
-                .map(|at| at.with_timezone(&Utc)),
-            requested_at: None,
-            now: Utc::now(),
-            org_has_oltp: env_branches::has_tenant(db, app.org_id).await?,
-            other_oltp_branches: org_branches.saturating_sub(u64::from(own.is_some())),
-            max_oltp_branches: env_branches::max_per_org(),
-            warehouse_refusal: None,
-        })
-    }
-
     /// Record that the workspace has `branch`, which the write's `semantic`
     /// choice may then name.
     pub fn with_existing_branch(mut self, branch: &str) -> PlaneContext {
@@ -208,13 +178,13 @@ fn validate_oltp(oltp: Option<OltpMode>, ctx: &PlaneContext) -> Result<(), Plane
         ));
     }
     if ctx.other_oltp_branches >= ctx.max_oltp_branches {
-        return Err(PlaneError(env_branches::cap_refusal(
+        return Err(PlaneError(oxy_shared::oltp_branch_limits::cap_refusal(
             ctx.other_oltp_branches,
             ctx.max_oltp_branches,
         )));
     }
     match ctx.requested_at {
-        Some(at) => env_branches::check_fork_at(at, ctx.now).map_err(PlaneError),
+        Some(at) => oxy_shared::oltp_branch_limits::check_fork_at(at, ctx.now).map_err(PlaneError),
         None => Ok(()),
     }
 }

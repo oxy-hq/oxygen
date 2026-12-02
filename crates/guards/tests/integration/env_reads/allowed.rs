@@ -80,7 +80,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_ENV_OLTP_BRANCHES_MAX",
-        "crates/oltp/src/env_branches.rs",
+        "crates/shared/src/oltp_branch_limits.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
@@ -750,7 +750,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OLTP_BRANCH_HISTORY_HOURS",
-        "crates/oltp/src/env_branches.rs",
+        "crates/shared/src/oltp_branch_limits.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (

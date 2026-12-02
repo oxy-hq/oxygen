@@ -131,8 +131,39 @@ async fn checked(
     planes_pin::requested(db, app, environment, ask, (serving.build_id, None), pinner).await
 }
 
+/// The context of a write to `environment` of `app`: its stored row's fork
+/// point, if it has a row, and the org's OLTP branch facts (`oxy_oltp`'s
+/// `env_branches`, a store read the domain does not make; here since domain
+/// CA4). A create states its own fork point with
+/// [`PlaneContext::with_fork_at`].
+async fn load_context(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    environment: &AppEnvironment,
+) -> Result<PlaneContext, sea_orm::DbErr> {
+    use oxy_oltp::env_branches;
+    let row = app_environments::Entity::find_by_id((app.id, environment.name()))
+        .one(db)
+        .await?;
+    let own = env_branches::find_for_app(db, app.id, &environment.name()).await?;
+    let org_branches = env_branches::count_for_org(db, app.org_id).await?;
+    Ok(PlaneContext {
+        environment: environment.clone(),
+        existing_semantic_branch: None,
+        fork_at: row
+            .and_then(|row| row.fork_at)
+            .map(|at| at.with_timezone(&Utc)),
+        requested_at: None,
+        now: Utc::now(),
+        org_has_oltp: env_branches::has_tenant(db, app.org_id).await?,
+        other_oltp_branches: org_branches.saturating_sub(u64::from(own.is_some())),
+        max_oltp_branches: env_branches::max_per_org(),
+        warehouse_refusal: None,
+    })
+}
+
 /// Whether `spec` may be stored for `environment`: the facts its modes depend
-/// on, loaded (`PlaneContext::load`, plus the workspace check of the warehouse
+/// on, loaded ([`load_context`], plus the workspace check of the warehouse
 /// overrides), then `PlaneSpec::validate`. A refusal is `400 invalid_planes`.
 /// The one door both writers of `planes` (this route and the create) use,
 /// through [`planes_pin::requested`].
@@ -154,7 +185,7 @@ pub(super) async fn validate_choice(
     build: Option<Uuid>,
     (fork_at, existing_branch): (Option<DateTime<Utc>>, Option<&str>),
 ) -> Result<(), SandboxError> {
-    let mut ctx = PlaneContext::load(db, app, environment)
+    let mut ctx = load_context(db, app, environment)
         .await
         .map_err(|e| SandboxError::db("load the plane context", e))?
         .with_fork_at(fork_at);

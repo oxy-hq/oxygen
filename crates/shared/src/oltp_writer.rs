@@ -10,6 +10,8 @@ use std::fmt;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
+/// Postgres identifiers are capped at 63 bytes. Role names are the longest
+/// derived form (`<prefix>_<name>_rw`), so the raw name is bounded well below.
 pub const MAX_IDENT_LEN: usize = 63;
 pub const APP_PREFIX: &str = "app_";
 pub const RAW_PREFIX: &str = "raw_";
@@ -19,15 +21,7 @@ pub const RO_SUFFIX: &str = "_ro";
 /// Longest prefix + longest suffix that can wrap a caller-supplied name.
 pub const MAX_NAME_LEN: usize = MAX_IDENT_LEN - APP_PREFIX.len() - RW_SUFFIX.len();
 
-/// The single read-only role every human and agent query resolves to.
-///
-/// **No human ever gets a writable connection to a per-org OLTP database.**
-/// `airhouse_managed` escalates its warehouse role from the caller's
-/// `effective_role`; this must not. That database holds a customer's live
-/// business records, and an ad-hoc `UPDATE` typed into the SQL IDE is a
-/// catastrophe rather than a feature. Writes come only from published code —
-/// an app function or an Airway pipeline.
-
+/// What [`validate_name`] accepts, in words, for an error message.
 pub const IDENT_RE_DESCRIPTION: &str =
     "lowercase letter followed by lowercase alphanumerics or underscores";
 

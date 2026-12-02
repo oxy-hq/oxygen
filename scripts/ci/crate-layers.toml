@@ -250,7 +250,6 @@ allowed = [
   "oxy-custom-apps -> airhouse",                # CA
   "oxy-custom-apps -> oxy-auth",                # S5
   "oxy-custom-apps -> oxy-host-dispatch",       # CA
-  "oxy-custom-apps -> oxy-oltp",                # CA
   "oxy-custom-apps -> oxy-platform",            # CA
   "oxy-custom-apps -> oxy-telemetry",           # CA
   "oxy-previews -> airhouse",                   # D
