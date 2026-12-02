@@ -13,7 +13,6 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{Router, get, put};
-use oxy_app_core::AppState;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_notifications::widgets::layout::{CatalogEntry, check, read};
 use oxy_platform::db::establish_connection;
@@ -27,9 +26,10 @@ use uuid::Uuid;
 use super::describe::{OrgRef, describe};
 use super::layout_store::{self, WriteError};
 use super::load::{self, AppWidgets};
+use crate::CustomAppsState;
 
 /// Mounted under `/orgs/{org_id}/home`, behind `org_middleware`.
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<CustomAppsState> {
     Router::new()
         .route("/", get(get_home))
         .route("/layout", put(put_layout).delete(reset_layout))

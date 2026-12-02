@@ -64,7 +64,12 @@ pub struct StateSeams {
 pub const STATE_SEAMS: StateSeams = StateSeams {
     // Tenancy's onboarding (a GitHub import queues a compile) and the
     // notifications inbox (a function action reads the preagg cache).
-    api: &[tenancy_onboarding_routes, notifications_routes],
+    // ...and the custom-app console, lists and home (`custom_apps_seams`).
+    api: &[
+        tenancy_onboarding_routes,
+        notifications_routes,
+        crate::custom_apps_seams::custom_apps_api_routes,
+    ],
     workspace: &[
         // The World Model Graph and peer cohorts, with the live feed, foot
         // traffic, competitors, cameras and weather.
@@ -79,6 +84,8 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
         tenancy_onboarding_workspace_routes,
         workspace_config_workspace_routes,
         workspaces_workspace_routes,
+        // The workspace's custom apps and their secrets.
+        crate::custom_apps_seams::custom_apps_workspace_routes,
     ],
     previews: &[previews_routes],
     // The GitHub App's webhook receiver hands a verified push to the
@@ -90,12 +97,19 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
         github_public_routes,
         identity_public_routes,
         world_model_public_routes,
+        // The custom-app public tree: health, logs, webhooks, the shell and
+        // events.
+        crate::custom_apps_seams::custom_apps_public_routes,
     ],
     // The anomaly inbox, and the SQL execute and the semantic compile and
     // execute, for standalone apps.
     external: &[metric_monitoring_external_routes, semantic_external_routes],
     // Admin → Observability, over the product store.
-    admin: &[observability_admin_sections],
+    // ...and the custom-app CI publish tokens.
+    admin: &[
+        observability_admin_sections,
+        crate::custom_apps_seams::custom_apps_admin_sections,
+    ],
     // The compile console (`/admin/compiles`), after `oxy-api-admin`'s task
     // fleet console, the order `oxy-app` nested them in.
     admin_nests: &[previews_admin_nests],

@@ -39,7 +39,7 @@ use super::handlers::scope_org_filter_checked;
 use super::ops::{api_err, internal};
 
 /// `/{id}/catalog`, merged into the console tree under its guard stack.
-pub(super) fn routes() -> axum::Router<oxy_app_core::AppState> {
+pub(super) fn routes() -> axum::Router<crate::CustomAppsState> {
     axum::Router::new().route(
         "/{id}/catalog",
         axum::routing::get(get_catalog)

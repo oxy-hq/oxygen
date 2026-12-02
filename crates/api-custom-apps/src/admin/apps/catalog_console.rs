@@ -51,7 +51,7 @@ pub const CATALOG_DEFAULT_SET: &str = "app.catalog_default_set";
 pub const CATALOG_INSTALLED: &str = "app.catalog_installed";
 pub const CATALOG_RETIRED: &str = "app.catalog_retired";
 
-pub(super) fn routes() -> axum::Router<oxy_app_core::AppState> {
+pub(super) fn routes() -> axum::Router<crate::CustomAppsState> {
     use axum::routing::{get, post, put};
     axum::Router::new()
         .route("/catalog", get(list_catalog))

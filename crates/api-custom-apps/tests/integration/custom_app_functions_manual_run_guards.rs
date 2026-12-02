@@ -179,17 +179,21 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
         "the `/customer-apps` nest of `oxy_api_custom_apps::routes()` is no longer \
          `admin::apps::guarded(admin::apps::router()…)`"
     );
-    let main = code("crates/server/src/lib.rs");
-    // Merged with the promote checks' routes it mounts (domain CA3), bare or
-    // with the seams the composition root layers onto it (the semantic pin
-    // port): either way `routes()` is the merged router.
-    let seam_body = fn_body(&main, "api_seam_routes");
-    let merges_routes = seam_body
-        .contains(".merge(oxy_api_custom_apps::routes(platform,custom_apps_build_check_routes())");
+    // Built over the surface's state (domain S1) with the promote checks'
+    // routes it mounts (domain CA3), and the seams the composition root layers
+    // onto it (the semantic pin port), by a builder the api state seam lists.
+    let seams = code("crates/server/src/custom_apps_seams.rs");
+    let builds_routes = fn_body(&seams, "custom_apps_api_routes").contains(
+        "oxy_api_custom_apps::routes(custom_apps_state(state),custom_apps_build_check_routes())",
+    );
+    let state_seams = code("crates/server/src/state_seams.rs");
+    let mounted = between(&state_seams, "api:&[", "]")
+        .contains("crate::custom_apps_seams::custom_apps_api_routes");
     assert!(
-        merges_routes,
-        "`api_seam_routes` no longer merges `oxy_api_custom_apps::routes()` (bare, or with \
-         `.layer(…)` on it), the only mount of the admin app handlers"
+        builds_routes && mounted,
+        "`custom_apps_seams::custom_apps_api_routes` no longer builds \
+         `oxy_api_custom_apps::routes()`, or the api state seam no longer lists it: \
+         it is the only mount of the admin app handlers"
     );
     let global = code("crates/server/src/router/global.rs");
     assert!(

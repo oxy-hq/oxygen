@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use crate::router::{BackgroundSeam, FleetJobSeam, TaskSeam};
+use crate::router::{AppState, BackgroundSeam, FleetJobSeam, TaskSeam};
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::any;
@@ -238,6 +238,55 @@ pub fn custom_apps_build_check_routers() -> (axum::Router, axum::Router) {
         oxy_api_custom_apps_build_checks::console_routes(state.clone()),
         oxy_api_custom_apps_build_checks::runner_routes(state),
     )
+}
+
+/// `oxy-api-custom-apps`' state (domain S1): the platform database port its
+/// guards read, the tenancy membership port the shell context asks, and the
+/// Layer-1 preagg cache a home widget's function compiles through, copied out
+/// of `AppState`'s own fields. Public so a sibling surface's tests build the
+/// state the mount builds.
+pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsState {
+    oxy_api_custom_apps::CustomAppsState {
+        platform: state.platform_db.clone(),
+        tenancy: state.tenancy.clone(),
+        preagg: PreaggCacheCtx {
+            cache: state.preagg_cache.clone(),
+            renewal_threshold_secs: state.preagg_renewal_threshold_secs,
+        },
+    }
+}
+
+/// The custom-app console, the caller's own app lists and the home, on the
+/// api seam. The environment planes' writes pin a semantic branch through a
+/// port this root implements, and the console's "Test notifications" reads an
+/// app's kinds through a port the notifications surface implements (a surface
+/// may not depend on another). The promote checks' routes are a sibling's
+/// (domain CA3), mounted inside the console's nest.
+pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router<AppState> {
+    oxy_api_custom_apps::routes(custom_apps_state(state), custom_apps_build_check_routes())
+        .layer(axum::Extension(semantic_pinner()))
+        .layer(axum::Extension(oxy_api_notifications::live_kinds()))
+        .with_state(())
+}
+
+/// The workspace's own app list and its app and shared secrets, inside
+/// `/{workspace_id}`.
+pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router<AppState> {
+    oxy_api_custom_apps::workspace_routes(custom_apps_state(state)).with_state(())
+}
+
+/// The custom-app public tree: health, logs, webhooks, the shell and events.
+/// Its data plane and one-shot ask (`oxy-api-custom-apps-agent`, domain CA3)
+/// need the driver ports: `driver_seams`.
+pub(crate) fn custom_apps_public_routes(state: &AppState) -> Router<AppState> {
+    oxy_api_custom_apps::public_routes(custom_apps_state(state)).with_state(())
+}
+
+/// The staff console's CI publish tokens, behind `PlatformApps`.
+pub(crate) fn custom_apps_admin_sections(
+    state: &AppState,
+) -> Vec<oxy_app_core::seams::AdminSection> {
+    oxy_api_custom_apps::admin_sections(custom_apps_state(state))
 }
 
 /// Runs a function request for the `oxy-app` handlers that do on a person's

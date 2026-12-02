@@ -72,9 +72,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use crate::CustomAppsState;
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router<CustomAppsState> {
     Router::new()
         .route("/app-publish-tokens", get(list_tokens).post(create_token))
         .route("/app-publish-tokens/{id}/revoke", post(revoke_token))

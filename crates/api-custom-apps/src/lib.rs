@@ -35,7 +35,10 @@
 //! dev-dependency. The sandbox serve-tree fence (`serve_tree_refuses`) is
 //! `oxy_custom_apps::sandbox_reach`.
 //!
-//! Mounted by the `oxy-server` composition root through these seams:
+//! Mounted by the `oxy-server` composition root through these seams. The four
+//! trees ([`routes`], [`workspace_routes`], [`public_routes`] and
+//! [`admin_sections`]) are concrete over [`CustomAppsState`] (domain S1), which
+//! `oxy-server`'s state seams build from `AppState` and apply here:
 //!
 //! - [`routes`] on `SurfaceSeams::api` (authenticated, cloud only), with
 //!   [`route_roles`];
@@ -64,6 +67,9 @@ mod functions;
 mod oltp;
 mod publish;
 pub mod serve;
+mod state;
+
+pub use state::CustomAppsState;
 
 // Every grouped module at the root, where its paths have always been.
 pub use admin::{
@@ -186,7 +192,6 @@ pub mod custom_apps_staging_pin {
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post, put};
-use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 const FLEET: RouteRole = RouteRole::FleetOk;
@@ -214,24 +219,14 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// OXY_OWNER, so an App Operator can run the lifecycle without org or billing
 /// access.
 ///
-/// `platform` is the platform database port every guard here is mounted with.
-/// `checks` are the promote checks' routes, mounted inside this nest where
-/// they always were (domain CA3): see [`BuildCheckRoutes`].
-pub fn routes(
-    platform: &oxy_server_authz::PlatformDatabase,
-    checks: BuildCheckRoutes,
-) -> Router<AppState> {
-    // The org's home layout (`home_widgets::layout_routes`): behind
-    // `org_middleware` alone, so it is layered on its own router, not on the
-    // flat routes beside it.
-    let org_home = Router::new()
-        .nest("/orgs/{org_id}/home", home_widgets::layout_routes::router())
-        .layer(axum::middleware::from_fn_with_state(
-            platform.clone(),
-            oxy_server_authz::org_context::org_middleware,
-        ));
+/// `state` is applied inside (domain S1); its platform database port is the
+/// one every guard here is mounted with. `checks` are the promote checks'
+/// routes, mounted inside this nest where they always were (domain CA3): see
+/// [`BuildCheckRoutes`].
+pub fn routes(state: CustomAppsState, checks: BuildCheckRoutes) -> Router {
+    let platform = &state.platform.clone();
     Router::new()
-        .merge(org_home)
+        .merge(org_home_routes(platform))
         .route("/apps/mine", get(admin::apps::handlers::list_my_apps))
         // The mobile home screen.
         .route("/me/apps", get(me_apps::list_openable_apps))
@@ -432,6 +427,19 @@ pub fn routes(
             // tasks — FleetOk.
             .merge(checks.runner),
         )
+        .with_state(state)
+}
+
+/// The org's home layout (`home_widgets::layout_routes`): behind
+/// `org_middleware` alone, so it is layered on its own router, not on the
+/// flat routes beside it in [`routes`].
+fn org_home_routes(platform: &oxy_server_authz::PlatformDatabase) -> Router<CustomAppsState> {
+    Router::new()
+        .nest("/orgs/{org_id}/home", home_widgets::layout_routes::router())
+        .layer(axum::middleware::from_fn_with_state(
+            platform.clone(),
+            oxy_server_authz::org_context::org_middleware,
+        ))
 }
 
 /// The promote checks' routes (`oxy-api-custom-apps-build-checks`, a sibling
@@ -439,18 +447,18 @@ pub fn routes(
 /// which mounts them in the `/customer-apps` nest where they have always
 /// been. Both are required: a tree without them has no promote checks. Each
 /// has its own state applied inside the piece (domain S1) and is lifted into
-/// this tree's state by `oxy-server`.
+/// this tree's state ([`CustomAppsState`]) by `oxy-server`.
 pub struct BuildCheckRoutes {
     /// The console's four, merged before the nest's guard stack
     /// ([`admin::apps::guarded`]), so all four layers cover them.
-    pub console: Router<AppState>,
+    pub console: Router<CustomAppsState>,
     /// The runner's five, merged after it: their caller is the platform
     /// checker's service token, and each handler decides through oxy-authz.
-    pub runner: Router<AppState>,
+    pub runner: Router<CustomAppsState>,
 }
 
 /// The AppDetail "Activity" tab's reads, under [`routes`]' guard stack.
-fn activity_routes() -> Router<AppState> {
+fn activity_routes() -> Router<CustomAppsState> {
     Router::new()
         // Activity (usage tracking) — see `custom_apps_activity`.
         // Reads usage through `oxy_custom_apps::usage_reads` to
@@ -497,7 +505,8 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// validator that rejects the `/`. Same handler as the staff
 /// `/customer-apps/{id}/secrets` mount, with a `WorkspaceAdmin` guard and a check
 /// that the app belongs to the workspace in the path. Postgres only, so FleetOk.
-pub fn workspace_routes() -> Router<AppState> {
+/// `state` is applied inside (domain S1).
+pub fn workspace_routes(state: CustomAppsState) -> Router {
     Router::new()
         .route("/custom-apps", get(workspace_custom_apps::list_custom_apps))
         .route(
@@ -512,6 +521,7 @@ pub fn workspace_routes() -> Router<AppState> {
             "/shared-secrets/{secret_id}",
             put(custom_apps_secrets::workspace_shared::share),
         )
+        .with_state(state)
 }
 
 /// What [`workspace_routes`] declares, relative to the `/{workspace_id}` nest.
@@ -555,7 +565,8 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 /// The one-shot ask, which needs the driver ports, left with the rest of the
 /// data plane for `oxy-api-custom-apps-agent` (domain CA3, 2026-12-02), so this
 /// tree takes none: `oxy-server` merges it on the public seam directly again.
-pub fn public_routes() -> Router<AppState> {
+/// `state` is applied inside (domain S1).
+pub fn public_routes(state: CustomAppsState) -> Router {
     Router::new()
         .route(
             "/customer-apps/{org_slug}/{app_slug}/health",
@@ -716,6 +727,7 @@ pub fn public_routes() -> Router<AppState> {
             "/customer-apps/{org_slug}/{app_slug}/environments/{environment}/events",
             put(app_events::api::handlers::set_events_switch),
         )
+        .with_state(state)
 }
 
 /// The staff console's CI publish tokens (`/api/admin/app-publish-tokens`),
@@ -723,17 +735,20 @@ pub fn public_routes() -> Router<AppState> {
 /// `PlatformApps`, the capability `oxy-app`'s `admin::router` gave it before
 /// the admin split (PR 2) moved `admin::app_publish_tokens` here. It declares
 /// nothing: the console's `/{*rest}` FleetOk wildcard places it, as before.
-pub fn admin_sections() -> Vec<oxy_app_core::seams::AdminSection> {
+pub fn admin_sections(state: CustomAppsState) -> Vec<oxy_app_core::seams::AdminSection> {
     vec![oxy_app_core::seams::AdminSection {
         capability: oxy_authz::Action::PlatformApps,
-        routes: admin_routes(),
+        routes: admin_routes(state).with_state(()),
         decls: vec![],
     }]
 }
 
 /// Relative to `/admin`. Its own function so the route catalog can seed it.
-pub fn admin_routes() -> Router<AppState> {
-    Router::new().merge(admin::app_publish_tokens::router())
+/// `state` is applied inside (domain S1).
+pub fn admin_routes(state: CustomAppsState) -> Router {
+    Router::new()
+        .merge(admin::app_publish_tokens::router())
+        .with_state(state)
 }
 
 /// Every route [`public_routes`] mounts, and which pod may serve it. All FleetOk:

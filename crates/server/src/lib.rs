@@ -41,7 +41,9 @@ mod commands;
 pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_seams;
-pub use custom_apps_seams::{custom_apps_build_check_routers, custom_apps_build_check_routes};
+pub use custom_apps_seams::{
+    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_state,
+};
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
 #[cfg(feature = "dev-tools")]
@@ -126,23 +128,12 @@ type SeamRouter = axum::Router<router::AppState>;
 /// as that state too, and its applied `Router<()>` is lifted into this tree
 /// with `.with_state(())`.
 fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
-    concrete_api_surfaces(platform)
-        .with_state(())
-        // Tenancy's onboarding and the notifications inbox are built over the
-        // state: `state_seams`.
-        // `oxy-api-documents` needs the driver ports: `driver_seams`.
-        // The environment planes writes pin a semantic branch through a port
-        // this crate implements (a surface may not depend on another). The
-        // staff console's "Test notifications" reads an app's kinds through a
-        // port the notifications surface implements (a surface may not depend
-        // on another).
-        // The promote checks' routes are a sibling's (domain CA3), mounted
-        // inside the custom-app console's nest.
-        .merge(
-            oxy_api_custom_apps::routes(platform, custom_apps_build_check_routes())
-                .layer(axum::Extension(custom_apps_seams::semantic_pinner()))
-                .layer(axum::Extension(oxy_api_notifications::live_kinds())),
-        )
+    concrete_api_surfaces(platform).with_state(())
+    // Tenancy's onboarding and the notifications inbox are built over the
+    // state: `state_seams`.
+    // `oxy-api-documents` needs the driver ports: `driver_seams`.
+    // The custom-app console, lists and home are built over the state
+    // too: `state_seams`.
 }
 
 /// The api seam's surfaces whose routers are concrete over their own state
@@ -179,11 +170,10 @@ fn public_seam_routes() -> SeamRouter {
     core_routes::public_routes()
         .merge(oxy_api_frontline::public_routes().with_state(()))
         // Signing in is built over the state: `state_seams`.
-        // The custom-app public tree: health, logs, webhooks, the shell and
-        // events. Its data plane and one-shot ask
-        // (`oxy-api-custom-apps-agent`, domain CA3) and Slack's webhooks need
-        // the driver ports: `driver_seams`.
-        .merge(oxy_api_custom_apps::public_routes())
+        // The custom-app public tree (health, logs, webhooks, the shell and
+        // events) is built over the state: `state_seams`. Its data plane and
+        // one-shot ask (`oxy-api-custom-apps-agent`, domain CA3) and Slack's
+        // webhooks need the driver ports: `driver_seams`.
         // The GitHub App's webhook takes the `CompileHost` from the state:
         // `state_seams`.
         // The OAuth callbacks (`/quickbooks/oauth/callback`,
@@ -203,8 +193,8 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
     oxy_api_tenancy::workspace_routes()
         .with_state(())
         // Airway's leases and the schedules' fires need the driver ports:
-        // `driver_seams`.
-        .merge(oxy_api_custom_apps::workspace_routes())
+        // `driver_seams`. The workspace's custom apps and their secrets are
+        // built over the state: `state_seams`.
         .merge(oxy_api_experiment::workspace_routes(platform.clone()).with_state(()))
         // Metric monitoring, the staging compile (`oxy-api-previews`), the
         // eval runs and the observability console are built over the state:
@@ -470,7 +460,8 @@ pub fn surface_seams() -> SurfaceSeams {
             .chain(oxy_api_identity::admin_sections())
             // Admin → Observability is built over the state: `state_seams`.
             .chain(oxy_api_threads::admin_sections())
-            .chain(oxy_api_custom_apps::admin_sections())
+            // The custom-app CI publish tokens are built over the state:
+            // `state_seams`.
             // The platform audit log (`/admin/audit*`, `PlatformAudit`) and
             // the grant table (`/admin/app-admins*`, `PlatformGrants`),
             // `oxy-api-admin`'s since 2026-11-20, and the feature-flag console

@@ -2774,7 +2774,10 @@ async fn the_admin_seam_mounts_the_second_split_sections_behind_the_staff_layers
 #[test]
 fn the_composition_carries_the_second_split_sections() {
     use oxy_server_authz::Action;
-    let seams = surface_seams();
+    // With the state seams' sections: the custom-app publish tokens are built
+    // over the surface's state (domain S1).
+    let seams =
+        crate::state_seams::with_state_routes(surface_seams(), &crate::router::bare_app_state());
     for capability in [Action::PlatformPartners, Action::PlatformApps] {
         let sections: Vec<_> = seams
             .admin

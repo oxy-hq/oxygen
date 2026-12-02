@@ -57,10 +57,18 @@ fn documents_routes() -> Router<oxy_app_core::AppState> {
 /// `oxy_server::driver_seams` builds it: its ask starts through them (depth
 /// agentic-4 B3), over its own state, lifted into the tree.
 fn custom_apps_public_routes() -> Router<oxy_app_core::AppState> {
-    oxy_api_custom_apps::public_routes().merge(oxy_server::driver_seams::custom_apps_agent_routes(
-        &oxy_server::agentic_surface::detached_drivers(),
-        &oxy_server::router::bare_app_state(),
-    ))
+    oxy_api_custom_apps::public_routes(custom_apps_state())
+        .with_state(())
+        .merge(oxy_server::driver_seams::custom_apps_agent_routes(
+            &oxy_server::agentic_surface::detached_drivers(),
+            &oxy_server::router::bare_app_state(),
+        ))
+}
+
+/// `oxy-api-custom-apps`' state (domain S1), built from a bare `AppState` by
+/// the door the mount builds it through.
+fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
+    oxy_server::custom_apps_state(&oxy_server::router::bare_app_state())
 }
 
 /// The api seam's surfaces whose routers are concrete over their own state
@@ -132,8 +140,12 @@ pub(crate) fn flat_api() -> Router {
         .merge(state_built_api_surfaces().with_state(()))
         .merge(documents_routes())
         .merge(
-            oxy_api_custom_apps::routes(&platform, oxy_server::custom_apps_build_check_routes())
-                .layer(axum::Extension(oxy_api_notifications::live_kinds())),
+            oxy_api_custom_apps::routes(
+                custom_apps_state(),
+                oxy_server::custom_apps_build_check_routes(),
+            )
+            .layer(axum::Extension(oxy_api_notifications::live_kinds()))
+            .with_state(()),
         );
     let public_seam = oxy_api_frontline::public_routes()
         .with_state(())
@@ -151,7 +163,7 @@ pub(crate) fn flat_api() -> Router {
             // in the place they had in tenancy's list.
             .chain(oxy_api_data_plane::admin_sections())
             .chain(oxy_api_identity::admin_sections())
-            .chain(oxy_api_custom_apps::admin_sections())
+            .chain(oxy_api_custom_apps::admin_sections(custom_apps_state()))
             // The audit log, which `publish_token_mint` and `service_tokens`
             // read back, and the grant table `service_tokens` refuses a
             // service (`oxy-api-admin`'s since 2026-11-20).

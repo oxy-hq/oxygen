@@ -316,6 +316,12 @@ mod no_monitoring;
 #[allow(dead_code)]
 mod workspace_ports;
 
+/// `oxy-api-custom-apps`' state (domain S1), built from a bare `AppState` by
+/// the door the mount builds it through.
+pub(crate) fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
+    oxy_server::custom_apps_state(&oxy_server::router::bare_app_state())
+}
+
 /// The serve route's required state and the data-plane query executor the
 /// tests mount. In `custom_app_functions_fixture`, which has no tests of its
 /// own, so `oxy-server`'s group can include it (depth E6, 5/5).

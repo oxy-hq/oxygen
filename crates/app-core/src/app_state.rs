@@ -136,16 +136,6 @@ impl axum::extract::FromRef<AppState> for PlatformDatabase {
     }
 }
 
-/// The tenancy membership port for a handler that takes only it from router
-/// state (`custom_apps_shell_context::get_shell_context`, domain K6).
-impl axum::extract::FromRef<AppState>
-    for std::sync::Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>
-{
-    fn from_ref(state: &AppState) -> Self {
-        state.tenancy.clone()
-    }
-}
-
 /// The compile ports for an extractor that takes them from router state
 /// (`oxy::adapters::workspace::extract::ScanInputs`).
 impl axum::extract::FromRef<AppState> for oxy_compile::CompileHost {

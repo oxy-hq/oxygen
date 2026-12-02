@@ -31,7 +31,6 @@ use oxy_api_custom_apps::app_events::relay::RelayedEvent;
 use oxy_api_custom_apps::app_events::relay::testing::fan_out;
 use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
 use oxy_api_custom_apps::public_routes;
-use oxy_app_core::app_state::bare_app_state;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::{OxyEvent, event_id, qualified_type};
 use sea_orm::{
@@ -274,20 +273,7 @@ pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (Sta
         None => request.body(Body::empty()),
     }
     .expect("request");
-    let response = public_routes()
-        .with_state(bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        }))
+    let response = public_routes(crate::custom_apps_state())
         .oneshot(request)
         .await
         .expect("oneshot");

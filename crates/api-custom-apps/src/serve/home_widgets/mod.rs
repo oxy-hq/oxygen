@@ -28,7 +28,6 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use futures::StreamExt;
-use oxy_app_core::AppState;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_app_core::function_seam::FunctionRuntime;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
@@ -112,7 +111,7 @@ impl ListResponse {
 /// `GET /api/home/widgets?org=<slug>`
 #[instrument(skip_all, fields(org = %q.org))]
 pub async fn list(
-    State(state): State<AppState>,
+    State(preagg): State<PreaggCacheCtx>,
     runtime: Option<Extension<Arc<dyn FunctionRuntime>>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Query(q): Query<ListQuery>,
@@ -146,7 +145,7 @@ pub async fn list(
     let drawn = without(drawn, |p| home.prefs.hidden.contains(&p.key(&entries)));
     let caller = Caller {
         headers: &headers,
-        preagg: preagg(&state),
+        preagg,
         runtime: runtime.as_ref(),
     };
     // Built up front, not mapped inside the stream: a closure over borrowed
@@ -266,7 +265,7 @@ pub struct PressBody {
 /// `POST /api/home/widgets/{app_id}/{widget}/actions/{action}`
 #[instrument(skip_all, fields(app = %app_id, widget = %widget, action = %action))]
 pub async fn press(
-    State(state): State<AppState>,
+    State(preagg): State<PreaggCacheCtx>,
     runtime: Option<Extension<Arc<dyn FunctionRuntime>>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path((app_id, widget, action)): Path<(Uuid, String, String)>,
@@ -306,7 +305,7 @@ pub async fn press(
     };
     let caller = Caller {
         headers: &headers,
-        preagg: preagg(&state),
+        preagg,
         runtime: runtime.as_ref(),
     };
     let press = Press {
@@ -377,13 +376,6 @@ fn refusal(status: StatusCode, error: &str, message: String) -> Response {
         Json(json!({ "ok": false, "error": error, "message": message })),
     )
         .into_response()
-}
-
-fn preagg(state: &AppState) -> PreaggCacheCtx {
-    PreaggCacheCtx {
-        cache: state.preagg_cache.clone(),
-        renewal_threshold_secs: state.preagg_renewal_threshold_secs,
-    }
 }
 
 fn internal(e: sea_orm::DbErr) -> StatusCode {

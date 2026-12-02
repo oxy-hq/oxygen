@@ -76,13 +76,14 @@ use axum::Router;
 use axum::middleware;
 use axum::routing::{get, post};
 
-use oxy_app_core::AppState;
 use oxy_authz::Action;
 use oxy_server_authz::PlatformDatabase;
 use oxy_server_authz::app_scope_guard;
 use oxy_server_authz::assume::block_admin_while_acting;
 use oxy_server_authz::oxy_owner_or_app_admin_guard::oxy_owner_or_app_admin_guard_middleware;
 use oxy_server_authz::platform_cap_guard;
+
+use crate::CustomAppsState;
 
 /// The one guard stack of the custom-app admin surface, innermost first:
 ///
@@ -126,7 +127,7 @@ where
 }
 
 /// Every admin app handler, paths relative to `/api/customer-apps`.
-pub(crate) fn router(platform: &PlatformDatabase) -> Router<AppState> {
+pub(crate) fn router(platform: &PlatformDatabase) -> Router<CustomAppsState> {
     core_routes()
         .merge(console_routes())
         .merge(checks_routes())
@@ -141,7 +142,7 @@ pub(crate) fn router(platform: &PlatformDatabase) -> Router<AppState> {
 /// admin Data flow page. `PlatformOperate` on top of the stack, the page's gate
 /// beside Airway's, since it reads pipelines as well as apps. Platform DB only
 /// — FleetOk.
-fn data_flow_routes(platform: &PlatformDatabase) -> Router<AppState> {
+fn data_flow_routes(platform: &PlatformDatabase) -> Router<CustomAppsState> {
     Router::new().route(
         "/data-flow",
         get(data_flow::get_data_flow).route_layer(middleware::from_fn_with_state(
@@ -152,7 +153,7 @@ fn data_flow_routes(platform: &PlatformDatabase) -> Router<AppState> {
 }
 
 /// The registry, publish, functions, read-back, access, builds and storage routes.
-fn core_routes() -> Router<AppState> {
+fn core_routes() -> Router<CustomAppsState> {
     Router::new()
         // The list wraps `handlers::list_apps` to add each row's `verdict`.
         .route(
@@ -282,7 +283,7 @@ fn core_routes() -> Router<AppState> {
 /// build's checks, their next attempt, a kept file and the seen mark are the
 /// build-checks piece's, and the runner's routes sit outside this tree's
 /// guard stack (both mounted by `crate::routes`).
-fn checks_routes() -> Router<AppState> {
+fn checks_routes() -> Router<CustomAppsState> {
     Router::new()
         // The promote checks gate's settings for the app
         // (`custom_apps_build_checks::settings`): one row write and an audit
@@ -299,7 +300,7 @@ fn checks_routes() -> Router<AppState> {
 
 /// What only `/api/customer-apps` serves: the console's lifecycle, batch and
 /// storage routes.
-fn console_routes() -> Router<AppState> {
+fn console_routes() -> Router<CustomAppsState> {
     Router::new()
         // New-pipeline build lifecycle: list versioned builds and roll the
         // published channel back to any retained one. Pointer moves only —

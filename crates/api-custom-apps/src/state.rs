@@ -1,0 +1,44 @@
+//! The surface's router state (domain S1): exactly the pieces of router state
+//! its handlers and extractors take, built by `oxy-server` from `AppState` at
+//! the mount (`crates/server/src/custom_apps_seams.rs`) and applied inside this
+//! crate, so no router here names `AppState`.
+
+use std::sync::Arc;
+
+use axum::extract::FromRef;
+use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_server_authz::PlatformDatabase;
+use oxy_shared::domain::tenancy::TenancyMembership;
+
+/// What the custom-app routes take from router state.
+#[derive(Clone)]
+pub struct CustomAppsState {
+    /// The platform database port the role guards (`OrgAdmin`,
+    /// `WorkspaceAdmin`) and the console's guard stack read
+    /// (`AppState::platform_db`).
+    pub platform: PlatformDatabase,
+    /// The kernel's org-membership port the shell context asks
+    /// (`AppState::tenancy`).
+    pub tenancy: Arc<dyn TenancyMembership>,
+    /// The Layer-1 pre-aggregation cache and its renewal threshold, which a
+    /// home widget's function compiles `ctx.semantic` through.
+    pub preagg: PreaggCacheCtx,
+}
+
+impl FromRef<CustomAppsState> for PlatformDatabase {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.platform.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn TenancyMembership> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.tenancy.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for PreaggCacheCtx {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.preagg.clone()
+    }
+}

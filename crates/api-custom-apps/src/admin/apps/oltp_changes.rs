@@ -100,7 +100,7 @@ async fn app_in_scope(
 }
 
 /// The routes, merged into the app admin router (and so behind its guards).
-pub fn routes() -> axum::Router<oxy_app_core::AppState> {
+pub fn routes() -> axum::Router<crate::CustomAppsState> {
     axum::Router::new()
         .route("/{id}/oltp-changes/resync", axum::routing::post(resync))
         .route(

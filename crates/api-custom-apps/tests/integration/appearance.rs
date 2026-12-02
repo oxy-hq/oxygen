@@ -9,7 +9,6 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use oxy_api_custom_apps::appearance::{ColorMode, store};
 use oxy_api_custom_apps::public_routes;
-use oxy_app_core::app_state::bare_app_state;
 use oxy_app_core::custom_app_env_request::{
     NoWorkspaceActions, WorkspaceActions, environment_guard_middleware,
 };
@@ -83,20 +82,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
     // A server with a sign-in configured, as every cloud one is; without one the
     // caller is the zero-config guest.
     oxy_auth::built_in::set_auth_configured(true);
-    let app =
-        public_routes().with_state(bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        }));
+    let app = public_routes(crate::custom_apps_state());
     let path = format!("/projects/{}/shell-context/mode", Uuid::new_v4());
     for (method, body) in [
         ("GET", ""),
@@ -127,24 +113,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
 /// (`wrap_outer_service`): the guard decides before any handler runs.
 fn guarded_api() -> Router {
     Router::new()
-        .nest(
-            "/api",
-            public_routes().with_state(bare_app_state(
-                oxy_app_core::app_state::BareAppStateParts {
-                    authz: oxy_server_authz::enforcer(),
-                    compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    compile_dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                    metric_usage: crate::workspace_ports::metric_usage(),
-                    tenancy: crate::workspace_ports::tenancy_membership(),
-                    platform_db: crate::workspace_ports::platform_db(),
-                },
-            )),
-        )
+        .nest("/api", public_routes(crate::custom_apps_state()))
         .layer(axum::middleware::from_fn_with_state(
             Arc::new(NoWorkspaceActions) as Arc<dyn WorkspaceActions>,
             environment_guard_middleware,
