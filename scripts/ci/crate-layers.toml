@@ -101,15 +101,12 @@ t1 = [
 # store's adapter behind the kernel's `FeatureFlags` port
 # (`oxy_shared::feature_flags`), so a domain reads flags through the port and
 # only oxy-server (which wires it) and a surface name the crate.
-# oxy-test-utils is not a domain: it sits here (depth F4) because it names
-# `migration` (T1) and every crate that uses it does so as a dev-dependency,
-# which the tiers exempt. A normal dependency on it is a tier line like any other.
 t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation",
   "oxy", "oxy-app-core", "oxy-cameras",
   "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
   "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
-  "oxy-slack", "oxy-tenancy", "oxy-test-utils", "oxy-usage-report",
+  "oxy-slack", "oxy-tenancy", "oxy-usage-report",
   "oxy-workspace-health",
   "oxy-workspace-runtime", "oxy-world-model",
 ]
@@ -152,6 +149,12 @@ t3 = [
   "oxy-api-semantic", "oxy-api-slack", "oxy-api-tenancy", "oxy-api-threads",
   "oxy-api-workspace-config", "oxy-api-workspace-health", "oxy-api-workspaces",
   "oxy-api-world-model", "oxy-guards",
+  # oxy-test-utils sits here since domain T0 prep (2026-12-02), not at T2
+  # (depth F4): it is test tooling, not a domain, so its one internal
+  # dependency (`migration`, T1) is no domain -> infra debt. Every crate that
+  # uses it does so as a dev-dependency, which the tiers exempt. A normal
+  # dependency on it is a tier line like any other.
+  "oxy-test-utils",
 ]
 # T4 the binary: the composition root, which wires every adapter.
 t4 = ["oxy-server"]
@@ -227,7 +230,6 @@ allowed = [
   "oxy-project -> oxy-config",                  # S7
   "oxy-project -> oxy-platform",                # S7
   "oxy-server-authz -> contracts-authz",        # T0
-  "oxy-test-utils -> migration",                # T0
   "oxy-usage-report -> agentic-llm",            # R1-R4
   "oxy-workspace-health -> oxy-config",         # T0
   "oxy-workspace-runtime -> agentic-connector", # S3
