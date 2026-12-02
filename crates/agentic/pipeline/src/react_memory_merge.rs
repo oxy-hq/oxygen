@@ -54,6 +54,10 @@ pub(crate) async fn memory_engine(
             max_tokens: config.llm.max_tokens,
             ..EngineConfig::default()
         };
-        Box::new(LlmEngine::new(config.solving_llm_client(&ctx), cfg))
+        // The concrete client the engine drives (domain R7: analytics returns
+        // only its spec).
+        let client = agentic_llm::client_for_spec(&config.solving_client_spec(&ctx))
+            .with_genai_context(ctx.genai.clone());
+        Box::new(LlmEngine::new(client, cfg))
     }))
 }

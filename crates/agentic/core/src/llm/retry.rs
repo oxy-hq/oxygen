@@ -6,13 +6,14 @@
 //! jittered backoff function used to be copy-pasted into each solver, so a
 //! policy fix to one never propagated to the other. They live here now, in the
 //! infrastructure crate both domains already depend on, so there is exactly
-//! one definition.
+//! one definition. It moved to agentic-core (domain R7) so analytics reads it
+//! without the LLM clients; `agentic_llm::retry` re-exports it.
 //!
 //! This module owns the *policy numbers and delay math* only — the retry
 //! control flow (which back-target to re-enter, which suspension to raise)
 //! stays in each domain because it is expressed in domain-specific error and
-//! state types. Pair these with [`crate::constants::parse_retry_after`] (via
-//! [`LlmError::RateLimit::retry_after`]) at the call site.
+//! state types. Pair these with `agentic_llm`'s `parse_retry_after` (via
+//! `LlmError::RateLimit::retry_after`) at the call site.
 
 /// Maximum number of rate-limit (429) retries before surfacing the failure to
 /// the user.

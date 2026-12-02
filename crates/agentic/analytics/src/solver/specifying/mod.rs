@@ -124,16 +124,16 @@ impl AnalyticsSolver {
                     resume_max_tokens_override = resume.data.stage_data["max_tokens_override"]
                         .as_u64()
                         .map(|v| v as u32);
-                    crate::llm::InitialMessages::Messages(
-                        crate::llm::LlmClient::build_continue_messages(&prior),
-                    )
+                    crate::llm::InitialMessages::Messages(crate::llm::build_continue_messages(
+                        &prior,
+                    ))
                 }
                 Some("max_tool_rounds") => {
                     resume_extra_rounds =
                         resume.data.stage_data["extra_rounds"].as_u64().unwrap_or(0) as u32;
-                    crate::llm::InitialMessages::Messages(
-                        crate::llm::LlmClient::build_continue_messages(&prior),
-                    )
+                    crate::llm::InitialMessages::Messages(crate::llm::build_continue_messages(
+                        &prior,
+                    ))
                 }
                 _ => {
                     // ask_user or legacy pre-ground suspension.
@@ -334,16 +334,16 @@ impl AnalyticsSolver {
                     resume_max_tokens_override = resume.data.stage_data["max_tokens_override"]
                         .as_u64()
                         .map(|v| v as u32);
-                    crate::llm::InitialMessages::Messages(
-                        crate::llm::LlmClient::build_continue_messages(&prior),
-                    )
+                    crate::llm::InitialMessages::Messages(crate::llm::build_continue_messages(
+                        &prior,
+                    ))
                 }
                 Some("max_tool_rounds") => {
                     resume_extra_rounds =
                         resume.data.stage_data["extra_rounds"].as_u64().unwrap_or(0) as u32;
-                    crate::llm::InitialMessages::Messages(
-                        crate::llm::LlmClient::build_continue_messages(&prior),
-                    )
+                    crate::llm::InitialMessages::Messages(crate::llm::build_continue_messages(
+                        &prior,
+                    ))
                 }
                 _ => {
                     // ask_user or legacy pre-ground suspension.

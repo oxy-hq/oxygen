@@ -289,7 +289,7 @@ async fn bare_solver() -> agentic_analytics::AnalyticsSolver {
         ..Default::default()
     };
     let (solver, _) = config
-        .build_solver_with_context(Path::new("."), ctx)
+        .build_solver_with_context(Path::new("."), ctx, &agentic_llm::ProviderClientFactory)
         .await
         .expect("the solver builds");
     solver

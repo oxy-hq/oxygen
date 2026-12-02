@@ -14,7 +14,6 @@ duckdb-test = ["dep:duckdb"]
 [dependencies]
 # `agentic_core::connector`: the warehouse connector contract (domain wave R3).
 agentic-core = { workspace = true }
-agentic-llm = { workspace = true }
 agentic-semantic = { workspace = true }
 sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
@@ -47,6 +46,10 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+# The provider-backed client and the strict-schema validator, for this crate's
+# own tests. Never a normal dependency: the domain asks the kernel
+# `LlmClientFactory` for its chats (domain R7).
+agentic-llm = { workspace = true }
 # The rollup engine behind `preagg_exec::RollupReader`, for the tests that read
 # a real Parquet (`preagg_exec::DuckDbRollupsForTests`). Never a normal
 # dependency: a domain does not name infrastructure (domain R6).

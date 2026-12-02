@@ -26,9 +26,9 @@ use tracing::Instrument;
 use agentic_core::events::Event;
 use agentic_core::handle::{PipelineHandle, PipelineOutcome};
 
-use crate::config::{AgentConfig, ConfigError, LlmClientSpec, build_llm_client, resolve_vendor};
+use crate::config::{AgentConfig, ConfigError, resolve_vendor};
 use crate::events::AnalyticsEvent;
-use crate::llm::LlmClient;
+use crate::llm::{AnalyticsChat, ClientSpec};
 use crate::pipeline::PipelineParams;
 
 /// `true` when an agent opts into the one-shot LLM brief path.
@@ -53,7 +53,7 @@ pub fn is_brief_agent(config: &AgentConfig) -> bool {
 ///
 /// Skips solver build, connector resolution, semantic catalog load, and
 /// FSM orchestration. The spawned task does exactly one
-/// [`LlmClient::complete`] and emits a terminal outcome.
+/// [`crate::llm::LlmChat::complete`] and emits a terminal outcome.
 ///
 /// Returns the same [`PipelineHandle<AnalyticsEvent>`] as the FSM
 /// starter so callers don't branch on which path was used. The events
@@ -124,7 +124,8 @@ pub async fn start_brief_pipeline(
     })
 }
 
-/// Resolve an [`LlmClient`] for the brief path.
+/// Build the brief path's chat through `params.llm` (the factory the
+/// composition root hands in).
 ///
 /// Resolution order (matches the FSM path's solver build):
 ///   1. If `params.config.llm` has explicit `api_key` + `model`, use them.
@@ -133,7 +134,7 @@ pub async fn start_brief_pipeline(
 ///      based on the agent's `llm.ref:`.
 ///   3. Otherwise error: the caller hasn't given the brief path enough
 ///      to talk to a model.
-fn brief_llm_client(params: &PipelineParams) -> Result<LlmClient, ConfigError> {
+fn brief_llm_client(params: &PipelineParams) -> Result<AnalyticsChat, ConfigError> {
     let cfg = &params.config.llm;
 
     // Vendor resolves independently of which branch supplies the key/model, and
@@ -154,30 +155,24 @@ fn brief_llm_client(params: &PipelineParams) -> Result<LlmClient, ConfigError> {
 
     // (1) Explicit per-agent override on the YAML.
     if let (Some(api_key), Some(model)) = (cfg.api_key.as_deref(), cfg.model.as_deref()) {
-        return Ok(build_llm_client(LlmClientSpec {
-            vendor,
-            api_key,
-            model,
-            base_url: cfg.base_url.as_deref(),
+        return Ok(AnalyticsChat::new(params.llm.build(&ClientSpec {
+            vendor: vendor.clone(),
+            api_key: api_key.to_string(),
+            model: model.to_string(),
+            base_url: cfg.base_url.clone(),
             azure_deployment_id: None,
             azure_api_version: None,
-            headers,
+            headers: headers.cloned(),
             advisor: None,
-        }));
+        })));
     }
 
     // (2) Project-resolved model from `config.yml`.
     if let Some(info) = params.project_model.as_ref() {
-        return Ok(build_llm_client(LlmClientSpec {
-            vendor,
-            api_key: info.api_key.as_deref().unwrap_or_default(),
-            model: &info.model,
-            base_url: info.base_url.as_deref(),
-            azure_deployment_id: info.azure_deployment_id.as_deref(),
-            azure_api_version: info.azure_api_version.as_deref(),
-            headers,
-            advisor: None,
-        }));
+        return Ok(AnalyticsChat::new(params.llm.build(&ClientSpec {
+            vendor: vendor.clone(),
+            ..ClientSpec::from_model_info(info)
+        })));
     }
 
     // (3) Nothing to build with.

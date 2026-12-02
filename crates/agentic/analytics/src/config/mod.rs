@@ -76,12 +76,10 @@ use chrono_tz::Tz;
 use crate::engine::cube::CubeEngine;
 use crate::engine::looker::LookerEngine;
 use crate::engine::{EngineError, SemanticEngine};
+use crate::events::AnalyticsEvent;
 #[cfg(test)]
 use crate::llm::ReasoningEffort;
-use crate::llm::{
-    AdvisorConfig, AnthropicProvider, LlmClient, OpenAiCompatProvider, OpenAiProvider,
-    ThinkingConfig,
-};
+use crate::llm::{AnalyticsChat, ClientSpec, LlmClientFactory, ThinkingConfig};
 use crate::semantic::SemanticCatalog;
 use crate::solver::AnalyticsSolver;
 use crate::validation::Validator;
@@ -200,10 +198,10 @@ fn push_unique(list: &mut Vec<String>, name: String) {
 
 // ── ResolvedModelInfo ─────────────────────────────────────────────────────────
 
-/// Resolved model information from the project's `config.yml`. Moved to
-/// `agentic-llm` (the host names it without depending on this domain);
+/// Resolved model information from the project's `config.yml`, in
+/// `agentic_core::llm` (the host names it without depending on this domain);
 /// re-exported here for one release.
-pub use agentic_llm::ResolvedModelInfo;
+pub use agentic_core::llm::ResolvedModelInfo;
 
 // ── BuildContext ──────────────────────────────────────────────────────────────
 
@@ -233,7 +231,7 @@ pub struct BuildContext {
     /// Stamped on every inference span the solver's clients open — the
     /// agent, tenant and conversation for per-tenant accounting in the
     /// platform trace store. See `agentic_llm::genai`.
-    pub genai: agentic_llm::GenAiContext,
+    pub genai: crate::llm::GenAiContext,
     /// The agent's `.md` context documents, already resolved by the host.
     ///
     /// `Some` REPLACES whatever [`AgentConfig::resolve_context`] globbed from
@@ -293,97 +291,6 @@ pub(crate) fn resolve_vendor<'a>(
 ) -> &'a LlmVendor {
     const DEFAULT_VENDOR: &LlmVendor = &LlmVendor::Anthropic;
     yaml_vendor.or(ref_vendor).unwrap_or(DEFAULT_VENDOR)
-}
-
-/// Build an [`LlmClient`] from the resolved vendor / key / model / base_url.
-///
-/// Extracted so it can be called both for the global client and for per-state
-/// model overrides (which inherit vendor, key, and base_url).
-///
-/// When `azure_deployment_id` and `azure_api_version` are both `Some`, the
-/// model is Azure OpenAI: `OpenAiCompatProvider` is used with the full Azure
-/// Chat Completions URL regardless of `vendor`.
-/// Everything needed to construct an [`LlmClient`], grouped so the builder
-/// doesn't grow past the argument limit as vendors gain knobs.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct LlmClientSpec<'a> {
-    pub vendor: &'a LlmVendor,
-    pub api_key: &'a str,
-    pub model: &'a str,
-    pub base_url: Option<&'a str>,
-    pub azure_deployment_id: Option<&'a str>,
-    pub azure_api_version: Option<&'a str>,
-    /// Extra request headers, already resolved from `key_var`-style
-    /// references to literal values.
-    pub headers: Option<&'a HashMap<String, String>>,
-    /// The advisor to declare (Anthropic only; react only, see
-    /// [`AgentConfig::react_llm_client`]).
-    pub advisor: Option<&'a AdvisorConfig>,
-}
-
-pub(crate) fn build_llm_client(spec: LlmClientSpec<'_>) -> LlmClient {
-    let LlmClientSpec {
-        vendor,
-        api_key,
-        model,
-        base_url,
-        azure_deployment_id,
-        azure_api_version,
-        headers,
-        advisor,
-    } = spec;
-    let extra_headers = || headers.cloned().unwrap_or_default();
-
-    if let (Some(deployment_id), Some(api_version), Some(base)) =
-        (azure_deployment_id, azure_api_version, base_url)
-    {
-        return LlmClient::with_provider(
-            OpenAiCompatProvider::for_azure(api_key, model, base, deployment_id, api_version)
-                .with_headers(extra_headers()),
-        );
-    }
-    if azure_deployment_id.is_some() && azure_api_version.is_some() && base_url.is_none() {
-        tracing::warn!(
-            "Azure config has deployment_id and api_version set but no base_url; \
-             falling back to standard OpenAI."
-        );
-    } else if azure_deployment_id.is_some() != azure_api_version.is_some() {
-        tracing::warn!(
-            "Azure config is incomplete: both azure_deployment_id and azure_api_version must \
-             be set together. Falling back to standard OpenAI."
-        );
-    }
-    match vendor {
-        LlmVendor::Anthropic => {
-            // `base_url` used to be dropped here, so a `vendor: anthropic`
-            // model with a custom `api_url` silently talked to
-            // api.anthropic.com — the same class of leak as pointing
-            // `vendor: openai` at a Chat-Completions-only gateway. The value is
-            // a root; the provider appends `/messages`, exactly as the OpenAI
-            // providers append `/responses` and `/chat/completions`.
-            let mut provider = match base_url {
-                Some(url) => AnthropicProvider::with_base_url(api_key, model, url),
-                None => AnthropicProvider::new(api_key, model),
-            };
-            if let Some(advisor) = advisor {
-                provider = provider.with_advisor(advisor.clone());
-            }
-            LlmClient::with_provider(provider.with_headers(extra_headers()))
-        }
-        LlmVendor::OpenAi => {
-            let provider = match base_url {
-                Some(url) => OpenAiProvider::with_base_url(api_key, model, url),
-                None => OpenAiProvider::new(api_key, model),
-            };
-            LlmClient::with_provider(provider.with_headers(extra_headers()))
-        }
-        LlmVendor::OpenAiCompat => {
-            let url = base_url.unwrap_or("http://localhost:11434/v1");
-            LlmClient::with_provider(
-                OpenAiCompatProvider::new(api_key, model, url).with_headers(extra_headers()),
-            )
-        }
-    }
 }
 
 /// Parse the optional `timezone:` config value into a [`Tz`].
@@ -526,8 +433,9 @@ impl AgentConfig {
     pub async fn build_solver(
         &self,
         base_dir: &Path,
+        llm: &dyn LlmClientFactory<AnalyticsEvent>,
     ) -> Result<(AnalyticsSolver, Vec<PathBuf>), ConfigError> {
-        self.build_solver_with_context(base_dir, BuildContext::default())
+        self.build_solver_with_context(base_dir, BuildContext::default(), llm)
             .await
     }
 
@@ -540,7 +448,8 @@ impl AgentConfig {
     /// 2. Load semantic files → `Option<SemanticCatalog>`.
     /// 3. Merge [`BuildContext::extra_connectors`] and their introspected schemas.
     /// 4. Build [`SemanticCatalog`] from semantic + merged schema.
-    /// 5. Build [`LlmClient`] with project/env-var fallbacks.
+    /// 5. Build the chat through `llm` (the [`LlmClientFactory`] the
+    ///    composition root hands in) with project/env-var fallbacks.
     /// 6. Construct [`AnalyticsSolver`] with context and global thinking.
     ///
     /// Returns `(solver, automation_files)` where `automation_files` is the list
@@ -549,6 +458,7 @@ impl AgentConfig {
         &self,
         base_dir: &Path,
         build_ctx: BuildContext,
+        llm: &dyn LlmClientFactory<AnalyticsEvent>,
     ) -> Result<(AnalyticsSolver, Vec<PathBuf>), ConfigError> {
         // 1. Resolve context.
         let ctx = self.resolve_context(base_dir)?;
@@ -589,25 +499,26 @@ impl AgentConfig {
         //    model over env vars / defaults (`effective_model_info`, which the
         //    react runtime reads too).
         let effective = self.effective_model_info(build_ctx.project_model_info.as_ref());
-        let spec = LlmClientSpec::from_model_info(&effective);
-        let client = build_llm_client(spec).with_genai_context(build_ctx.genai.clone());
+        let spec = ClientSpec::from_model_info(&effective);
+        let chat_for = |model: &str| -> AnalyticsChat {
+            AnalyticsChat::new(llm.build(&ClientSpec {
+                model: model.to_string(),
+                ..spec.clone()
+            }))
+            .with_genai_context(build_ctx.genai.clone())
+        };
+        let client = chat_for(&spec.model);
 
         // Build per-state clients for states that declare a `model:` override.
         // Inherits vendor / api_key / base_url / headers / azure from the global config.
-        let state_clients: std::collections::HashMap<String, LlmClient> = self
+        let state_clients: std::collections::HashMap<String, AnalyticsChat> = self
             .states
             .keys()
             .filter_map(|state_name| {
                 // The UI override replaces these clients wholesale below
                 // (`with_client_override`); see `AgentConfig::state_model`.
-                self.state_own_model(state_name).map(|state_model| {
-                    let c = build_llm_client(LlmClientSpec {
-                        model: state_model,
-                        ..spec
-                    })
-                    .with_genai_context(build_ctx.genai.clone());
-                    (state_name.clone(), c)
-                })
+                self.state_own_model(state_name)
+                    .map(|state_model| (state_name.clone(), chat_for(state_model)))
             })
             .collect();
 
@@ -674,12 +585,7 @@ impl AgentConfig {
             solver = solver.with_global_thinking(thinking);
         }
         if let Some(ref override_model) = build_ctx.model_override {
-            let override_client = build_llm_client(LlmClientSpec {
-                model: override_model,
-                ..spec
-            })
-            .with_genai_context(build_ctx.genai.clone());
-            solver = solver.with_client_override(override_client);
+            solver = solver.with_client_override(chat_for(override_model));
         }
         // `with_client_override` already sets `extended_thinking_active = true`
         // when a model override is present.  Handle the case where only a

@@ -7,29 +7,11 @@
 use chrono_tz::Tz;
 
 use super::{
-    AdvisorYaml, AgentConfig, BuildContext, ConfigError, LlmClientSpec, LlmVendor,
-    ResolvedModelInfo, build_llm_client, resolve_timezone, resolve_vendor,
+    AdvisorYaml, AgentConfig, BuildContext, ConfigError, LlmVendor, ResolvedModelInfo,
+    resolve_timezone, resolve_vendor,
 };
-use crate::llm::{DEFAULT_MODEL, LlmClient, ThinkingConfig};
+use crate::llm::{ClientSpec, DEFAULT_MODEL, ThinkingConfig};
 use crate::solver::select_thinking;
-
-impl<'a> LlmClientSpec<'a> {
-    /// The borrowed spec [`build_llm_client`] takes for a resolved model.
-    /// (An associated fn here rather than a method on [`ResolvedModelInfo`],
-    /// which lives in `agentic-llm`.)
-    pub(crate) fn from_model_info(info: &'a ResolvedModelInfo) -> Self {
-        LlmClientSpec {
-            vendor: &info.vendor,
-            api_key: info.api_key.as_deref().unwrap_or(""),
-            model: &info.model,
-            base_url: info.base_url.as_deref(),
-            azure_deployment_id: info.azure_deployment_id.as_deref(),
-            azure_api_version: info.azure_api_version.as_deref(),
-            headers: info.headers.as_ref(),
-            advisor: None,
-        }
-    }
-}
 
 impl AgentConfig {
     /// The model the agent's primary client talks to.
@@ -104,27 +86,23 @@ impl AgentConfig {
         info
     }
 
-    /// The client the FSM's `solving` state calls (`client_for_state`),
-    /// stamped with `ctx.genai`.
-    pub fn solving_llm_client(&self, ctx: &BuildContext) -> LlmClient {
-        let info = self.solving_model_info(ctx);
-        build_llm_client(LlmClientSpec::from_model_info(&info))
-            .with_genai_context(ctx.genai.clone())
+    /// The spec of the client the FSM's `solving` state calls
+    /// (`client_for_state`). The caller builds it and stamps `ctx.genai`
+    /// (domain R7: this crate names no client).
+    pub fn solving_client_spec(&self, ctx: &BuildContext) -> ClientSpec {
+        ClientSpec::from_model_info(&self.solving_model_info(ctx))
     }
 
-    /// The react loop's client: [`Self::solving_llm_client`] plus the
-    /// `llm.advisor`, which only react declares (the FSM tool loop does not
-    /// resume a turn paused on the advisor). Only the Anthropic provider
-    /// declares it; on another vendor the react build lists `llm.advisor` as
-    /// an ignored key and leaves it out of the prompt.
-    pub fn react_llm_client(&self, ctx: &BuildContext) -> LlmClient {
-        let info = self.solving_model_info(ctx);
-        let advisor = self.llm.advisor.as_ref().map(AdvisorYaml::to_config);
-        let spec = LlmClientSpec {
-            advisor: advisor.as_ref(),
-            ..LlmClientSpec::from_model_info(&info)
-        };
-        build_llm_client(spec).with_genai_context(ctx.genai.clone())
+    /// The spec of the react loop's client: [`Self::solving_client_spec`]
+    /// plus the `llm.advisor`, which only react declares (the FSM tool loop
+    /// does not resume a turn paused on the advisor). Only the Anthropic
+    /// provider declares it; on another vendor the react build lists
+    /// `llm.advisor` as an ignored key and leaves it out of the prompt.
+    pub fn react_client_spec(&self, ctx: &BuildContext) -> ClientSpec {
+        ClientSpec {
+            advisor: self.llm.advisor.as_ref().map(AdvisorYaml::to_config),
+            ..self.solving_client_spec(ctx)
+        }
     }
 
     /// The thinking setting the FSM's `solving` state runs with: the UI

@@ -2,9 +2,10 @@ use super::clarifying::build_triage_user_prompt;
 use super::interpreting::build_interpret_user_prompt;
 use super::prompts::format_session_turns_section;
 use super::*;
+use crate::llm::LlmClient;
 use crate::{
-    AnalyticsError, AnalyticsIntent, AnalyticsResult, AnalyticsSolution, LlmClient, QuerySpec,
-    QuestionType, ResultShape, SemanticCatalog, SolutionPayload, SolutionSource,
+    AnalyticsError, AnalyticsIntent, AnalyticsResult, AnalyticsSolution, QuerySpec, QuestionType,
+    ResultShape, SemanticCatalog, SolutionPayload, SolutionSource,
 };
 use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult, SqlDialect};
 use agentic_core::state::ProblemState;
@@ -34,7 +35,7 @@ impl agentic_core::connector::DatabaseConnector for StubConnector {
 
 fn make_solver() -> AnalyticsSolver {
     AnalyticsSolver::new(
-        LlmClient::new("dummy"),
+        LlmClient::new("dummy").into(),
         SemanticCatalog::empty(),
         Box::new(StubConnector),
     )
@@ -650,7 +651,7 @@ fn make_solver_with_named_connector(name: &str) -> AnalyticsSolver {
     connectors.insert("default".to_string(), Arc::new(StubConnector));
     connectors.insert(name.to_string(), Arc::new(StubConnector));
     AnalyticsSolver::new_multi(
-        LlmClient::new("dummy"),
+        LlmClient::new("dummy").into(),
         SemanticCatalog::empty(),
         connectors,
         "default".to_string(),
@@ -1430,7 +1431,7 @@ impl crate::llm::LlmProvider for ScriptedProvider {
 
 fn make_solver_with_provider(provider: impl crate::llm::LlmProvider + 'static) -> AnalyticsSolver {
     AnalyticsSolver::new(
-        LlmClient::with_provider(provider),
+        LlmClient::with_provider(provider).into(),
         SemanticCatalog::empty(),
         Box::new(StubConnector),
     )
@@ -1784,7 +1785,7 @@ ORDER BY activity_date ASC
     #[tokio::test]
     async fn execute_method_returns_syntax_error_with_execute_back_target() {
         let mut solver = AnalyticsSolver::new(
-            LlmClient::new("dummy"),
+            LlmClient::new("dummy").into(),
             SemanticCatalog::empty(),
             Box::new(make_duckdb_connector()),
         );
@@ -1810,7 +1811,7 @@ ORDER BY activity_date ASC
     #[tokio::test]
     async fn execute_handler_routes_binder_error_to_solving_not_fatal() {
         let mut solver = AnalyticsSolver::new(
-            LlmClient::new("dummy"),
+            LlmClient::new("dummy").into(),
             SemanticCatalog::empty(),
             Box::new(make_duckdb_connector()),
         );
@@ -1949,7 +1950,7 @@ fn solver_with_no_engine_has_none_engine_field() {
 #[tokio::test]
 async fn execute_solution_vendor_payload_dispatched_to_engine() {
     let mut s = AnalyticsSolver::new(
-        LlmClient::new("dummy"),
+        LlmClient::new("dummy").into(),
         SemanticCatalog::empty(),
         Box::new(StubConnector),
     )
@@ -2006,7 +2007,7 @@ async fn execute_solution_vendor_api_error_maps_to_vendor_error() {
     }
 
     let mut s = AnalyticsSolver::new(
-        LlmClient::new("dummy"),
+        LlmClient::new("dummy").into(),
         SemanticCatalog::empty(),
         Box::new(StubConnector),
     )
@@ -2063,7 +2064,7 @@ impl agentic_core::connector::DatabaseConnector for OkConnector {
 
 fn sql_mode_solver_with_ok_connector() -> AnalyticsSolver {
     AnalyticsSolver::new(
-        LlmClient::new("dummy"),
+        LlmClient::new("dummy").into(),
         SemanticCatalog::empty(),
         Box::new(OkConnector),
     )

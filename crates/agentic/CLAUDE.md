@@ -55,7 +55,7 @@ the analytics solver.
 | `ports` | What surfaces name to enter agentic behaviour (depth agentic-4): the driver ports, the platform handle made of the T1 pieces only, and the domain-free run vocabulary | `AgenticDrivers`, `AnalyticsRuns`, `AutomationRuns`, `AirwayRuns`, `ScheduleFire`, `ProjectContext`, `PlatformContext`, `RunPlatformResolver`, `ThinkingMode` |
 | `analytics` | Analytics solver, semantic model, extension table | `AnalyticsSolver`, `AnalyticsEvent`, `SchemaCatalog`, `AnalyticsMigrator` |
 | `connector` | Database backends behind `agentic_core::connector` | `ConnectorConfig`, `build_connector`, `DuckDbConnector`, `AsArrowConnector` |
-| `llm` | LLM providers implementing `agentic_core::llm` (re-exported at the old paths) | `LlmClient`, `AnthropicProvider`, `OpenAiProvider`, `LlmEngine` |
+| `llm` | LLM providers implementing `agentic_core::llm` (re-exported at the old paths), and the adapters of its chat port: `LlmClient` as `LlmChat`, `ProviderClientFactory` (domain R7) | `LlmClient`, `AnthropicProvider`, `OpenAiProvider`, `LlmEngine`, `ProviderClientFactory`, `client_for_spec` |
 | `http` | Axum route handlers, over the driver ports | `router(state, drivers)`, `automation_router`, `airway_router`, `AgenticRoutes`, route handlers (`AgenticState` re-exported from `agentic_runtime`; no re-export of `new_agentic_state`) |
 | `automation` | Sibling domain: stateless workflow runner + procedure execution + extension table. Implements `agentic_core::subrun::SubrunRunner` via `OxyAutomationRunner` (alias `OxyProcedureRunner`). | `WorkflowDecider`, `WorkflowRunState`, `commit_decision`, `WorkflowMigrator`, `OxyAutomationRunner`, `WorkflowEventBridge` |
 

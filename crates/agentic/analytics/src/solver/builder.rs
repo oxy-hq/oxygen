@@ -4,7 +4,7 @@ use std::sync::Arc;
 use agentic_core::connector::DatabaseConnector;
 
 use crate::engine::SemanticEngine;
-use crate::llm::LlmClient;
+use crate::llm::AnalyticsChat;
 use crate::semantic::SemanticCatalog;
 
 use super::AnalyticsSolver;
@@ -39,7 +39,7 @@ use super::AnalyticsSolver;
 pub struct AnalyticsSolverBuilder {
     connectors: HashMap<String, Arc<dyn DatabaseConnector>>,
     default_connector: Option<String>,
-    client: Option<LlmClient>,
+    client: Option<AnalyticsChat>,
     catalog: Option<SemanticCatalog>,
     engine: Option<Arc<dyn SemanticEngine>>,
 }
@@ -76,7 +76,7 @@ impl AnalyticsSolverBuilder {
         self.add_connector("default", c)
     }
 
-    pub fn llm(mut self, client: LlmClient) -> Self {
+    pub fn llm(mut self, client: AnalyticsChat) -> Self {
         self.client = Some(client);
         self
     }

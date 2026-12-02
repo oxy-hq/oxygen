@@ -205,6 +205,21 @@ tests). A person accepted that until the Flip (2026-12-02): a separate
 `agentic-react` crate fits no tier today (at T0 it would depend on core, at T1
 analytics and the runtime would point sideways or inward at it).
 
+## The chat port (`llm::LlmChat`, `llm::LlmClientFactory`)
+
+How a domain talks to a model without naming the LLM clients (domain R7).
+`LlmChat<Ev>` is object-safe (used as `Arc<dyn LlmChat<Ev>>`): `run_with_tools`
+takes a boxed executor (`ToolExecutor`), plus `complete`, `with_genai_context`
+and `build_resume_messages` (provider-shaped, hence a method). A
+`LlmClientFactory<Ev>` builds one from a `ClientSpec`. The data a client
+carries moved here too (`GenAiContext`, `TraceRedaction`, `AdvisorConfig`,
+`DEFAULT_MODEL`, `retry`, `build_continue_messages`,
+`inject_additional_properties_false`); `agentic-llm` re-exports each at its
+old path. The adapters are `agentic-llm`'s: `LlmClient` implements `LlmChat`,
+`ProviderClientFactory` implements the factory, and the tool loop, the
+inference spans and `reqwest` stay there. The pipeline passes the factory as a
+required value.
+
 ## Build and test
 
 ```bash

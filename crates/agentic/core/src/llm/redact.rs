@@ -4,6 +4,9 @@
 //! or every content attribute (a call whose whole prompt is private). The
 //! model is sent the request unchanged; only the span's copy is redacted.
 //!
+//! Moved to agentic-core (domain R7) with [`super::GenAiContext`], which holds
+//! it; the span code that reads it stays in `agentic_llm::genai`.
+//!
 //! Shared ([`TraceRedaction`] is a handle), because a caller can learn what
 //! is private only after the client is built: a react run adds its notes
 //! section when its memory is loaded.
@@ -81,7 +84,7 @@ impl TraceRedaction {
 
     /// [`Self::messages`] serialized, without copying the history when there
     /// is nothing to redact (every FSM call).
-    pub(crate) fn messages_json(&self, messages: &[Value]) -> String {
+    pub fn messages_json(&self, messages: &[Value]) -> String {
         let nothing = {
             let rules = self.lock();
             !rules.all && rules.texts.is_empty() && rules.tool_args.is_empty()
@@ -94,7 +97,7 @@ impl TraceRedaction {
     }
 
     /// A response tool call's arguments as the span records them.
-    pub(crate) fn tool_input(&self, name: &str, input: &Value) -> Value {
+    pub fn tool_input(&self, name: &str, input: &Value) -> Value {
         let rules = self.lock();
         if rules.tool_args.iter().any(|t| t == name) {
             Value::String(OMITTED_ARGUMENTS.into())
@@ -104,13 +107,13 @@ impl TraceRedaction {
     }
 
     /// The response text as the span records it.
-    pub(crate) fn output_text(&self, text: &str) -> String {
+    pub fn output_text(&self, text: &str) -> String {
         replace_texts(text, &self.lock().texts)
     }
 
     /// Response text as an `llm.output` event records it: redacted, and
     /// empty when no content is recorded.
-    pub(crate) fn recorded_text(&self, text: &str) -> String {
+    pub fn recorded_text(&self, text: &str) -> String {
         match self.omits_all() {
             true => String::new(),
             false => self.output_text(text),
@@ -118,7 +121,7 @@ impl TraceRedaction {
     }
 
     /// Whether the span records no content at all.
-    pub(crate) fn omits_all(&self) -> bool {
+    pub fn omits_all(&self) -> bool {
         self.lock().all
     }
 

@@ -163,7 +163,7 @@ fn unsupported_agent_keys(config: &AgentConfig, ctx: &BuildContext) -> Vec<Ignor
         max_tokens,           // honored on Anthropic only (engine_config)
         thinking: _,          // solving_thinking
         extended_thinking: _, // the served toggle (extended_thinking_overrides)
-        advisor,              // react_llm_client and the prompt; Anthropic only
+        advisor,              // react_client_spec and the prompt; Anthropic only
     } = llm;
     let mut found = Vec::new();
     if semantic_engine.is_some() {

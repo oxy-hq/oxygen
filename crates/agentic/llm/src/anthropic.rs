@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use agentic_core::tools::ToolDef;
 
-use super::advisor::{ADVISOR_BETA, AdvisorConfig};
+use super::advisor::{ADVISOR_BETA, AdvisorConfig, tool_json as advisor_tool_json};
 use super::constants::*;
 use super::genai::ChunkStream;
 use super::strict_schema::sanitize_for_strict;
@@ -366,7 +366,7 @@ impl AnthropicProvider {
         // The advisor goes first so the last tool, which carries the cache
         // breakpoint below, stays a client tool.
         if let Some(advisor) = &self.advisor {
-            tools_json.insert(0, advisor.tool_json());
+            tools_json.insert(0, advisor_tool_json(advisor));
         }
 
         // Thinking. Two shapes exist and which one a model accepts is not a

@@ -540,6 +540,8 @@ impl PipelineBuilder {
             metric_sink: self.platform.metric_sink(),
             human_input: self.human_input.clone(),
             sql_generation_mode: self.analytics_sql_mode,
+            // The kernel chat factory (domain R7): this facade wires the adapter.
+            llm: std::sync::Arc::new(agentic_llm::ProviderClientFactory),
             // Forward the platform's preagg wiring so the analytics
             // Specifying stage can short-circuit to local Parquet.
             preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),
@@ -684,6 +686,8 @@ impl PipelineBuilder {
             metric_sink: self.platform.metric_sink(),
             human_input: self.human_input.clone(),
             sql_generation_mode: self.analytics_sql_mode,
+            // The kernel chat factory (domain R7): this facade wires the adapter.
+            llm: std::sync::Arc::new(agentic_llm::ProviderClientFactory),
             // Forward the platform's preagg wiring so the analytics
             // Specifying stage can short-circuit to local Parquet.
             preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),

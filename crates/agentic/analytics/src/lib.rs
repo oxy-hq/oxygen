@@ -65,7 +65,7 @@ pub use events::{AnalyticsEvent, QuerySource};
 
 // LLM types used only by internal code and tests.
 #[doc(hidden)]
-pub use llm::LlmClient;
+pub use llm::{AnalyticsChat, AnalyticsChatFactory};
 
 // ── Config ──────────────────────────────────────────────────────────────────
 

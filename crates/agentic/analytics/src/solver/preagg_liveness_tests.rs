@@ -25,7 +25,8 @@ use agentic_semantic::refresh_key_cache::RefreshKeyCache;
 use async_trait::async_trait;
 
 use super::AnalyticsSolver;
-use crate::{LlmClient, SemanticCatalog, SolutionPayload};
+use crate::llm::LlmClient;
+use crate::{SemanticCatalog, SolutionPayload};
 
 /// The shipped definition: `total_amount` sums `amount`.
 const ORDERS_V1: &str = r#"
@@ -240,11 +241,15 @@ fn payload_for(manifest_yaml: &str, schema_yaml: &str) -> SolutionPayload {
         &sql.params,
     );
 
-    let solver = AnalyticsSolver::new(LlmClient::new("dummy"), catalog, Box::new(StubConnector))
-        .with_preagg(Some(crate::preagg_exec::Rollups::new(
-            preagg_ctx(&workspace),
-            Arc::new(crate::preagg_exec::DuckDbRollupsForTests),
-        )));
+    let solver = AnalyticsSolver::new(
+        LlmClient::new("dummy").into(),
+        catalog,
+        Box::new(StubConnector),
+    )
+    .with_preagg(Some(crate::preagg_exec::Rollups::new(
+        preagg_ctx(&workspace),
+        Arc::new(crate::preagg_exec::DuckDbRollupsForTests),
+    )));
 
     solver.build_semantic_payload(sql, &request)
 }

@@ -22,38 +22,27 @@ use crate::{AdvisorUsage, ContentBlock};
 /// or replays its blocks.
 pub(crate) const ADVISOR_BETA: &str = "advisor-tool-2026-03-01";
 
-/// An advisor for an Anthropic executor.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AdvisorConfig {
-    /// The advisor model, at least as capable as the executor (the API
-    /// returns 400 for a pair it does not accept).
-    pub model: String,
-    /// Advisor calls allowed per turn; past it the call returns
-    /// `max_uses_exceeded` and the executor continues without advice.
-    pub max_uses: Option<u32>,
-    /// Cap on each call's output (thinking + text); 1024 at least.
-    pub max_tokens: Option<u32>,
-}
+/// An advisor for an Anthropic executor: data, in agentic-core since domain
+/// R7, re-exported here at its old path.
+pub use agentic_core::llm::AdvisorConfig;
 
-impl AdvisorConfig {
-    /// The `tools` entry. The advisor's own prompt cache is always on, and
-    /// never toggled: changing the tool mid-conversation edits `tools`,
-    /// which invalidates replayed thinking blocks.
-    pub(crate) fn tool_json(&self) -> Value {
-        let mut tool = json!({
-            "type": "advisor_20260301",
-            "name": "advisor",
-            "model": self.model,
-            "caching": {"type": "ephemeral", "ttl": "5m"},
-        });
-        if let Some(n) = self.max_uses {
-            tool["max_uses"] = json!(n);
-        }
-        if let Some(n) = self.max_tokens {
-            tool["max_tokens"] = json!(n);
-        }
-        tool
+/// The advisor's `tools` entry. The advisor's own prompt cache is always on,
+/// and never toggled: changing the tool mid-conversation edits `tools`, which
+/// invalidates replayed thinking blocks.
+pub(crate) fn tool_json(cfg: &AdvisorConfig) -> Value {
+    let mut tool = json!({
+        "type": "advisor_20260301",
+        "name": "advisor",
+        "model": cfg.model,
+        "caching": {"type": "ephemeral", "ttl": "5m"},
+    });
+    if let Some(n) = cfg.max_uses {
+        tool["max_uses"] = json!(n);
     }
+    if let Some(n) = cfg.max_tokens {
+        tool["max_tokens"] = json!(n);
+    }
+    tool
 }
 
 /// Whether a streamed content block is one the provider runs (and the
@@ -149,7 +138,7 @@ mod tests {
             max_uses: None,
             max_tokens: None,
         };
-        let t = cfg.tool_json();
+        let t = tool_json(&cfg);
         assert_eq!(t["type"], "advisor_20260301");
         assert_eq!(t["name"], "advisor");
         assert_eq!(t["model"], "claude-opus-5-5");
@@ -157,7 +146,7 @@ mod tests {
         assert!(t.get("max_uses").is_none() && t.get("max_tokens").is_none());
         cfg.max_uses = Some(3);
         cfg.max_tokens = Some(2048);
-        let t = cfg.tool_json();
+        let t = tool_json(&cfg);
         assert_eq!(
             (t["max_uses"].as_u64(), t["max_tokens"].as_u64()),
             (Some(3), Some(2048))

@@ -92,6 +92,10 @@ pub struct PipelineParams {
     /// `output: { mode: sql }` block is present on the task. The
     /// natural-language `interpreting` stage is bypassed.
     pub sql_generation_mode: bool,
+    /// Builds every chat the run's solver (or the brief path) talks to: the
+    /// kernel `LlmClientFactory` port, required (domain R7). The composition
+    /// root passes `agentic_llm::ProviderClientFactory`.
+    pub llm: crate::llm::AnalyticsChatFactory,
     /// The local-rollup short-circuit, forwarded through to the solver so
     /// the Specifying stage can serve from local Parquet. `None` when no
     /// rebuild worker is running.
@@ -148,7 +152,7 @@ pub async fn start_pipeline(
         extra_connectors: params.connectors,
         extra_default_connector: params.default_connector,
         project_model_info: params.project_model,
-        genai: agentic_llm::GenAiContext {
+        genai: crate::llm::GenAiContext {
             agent_name: Some(params.agent_id.clone()),
             workspace_id: Some(params.workspace_id.to_string()),
             ..Default::default()
@@ -162,7 +166,7 @@ pub async fn start_pipeline(
 
     let (solver, _automation_files) = params
         .config
-        .build_solver_with_context(&params.base_dir, build_ctx)
+        .build_solver_with_context(&params.base_dir, build_ctx, &*params.llm)
         .await?;
 
     let (event_tx, event_rx) = mpsc::channel::<Event<AnalyticsEvent>>(256);
@@ -321,7 +325,7 @@ pub async fn resume_pipeline(
         extra_connectors: params.connectors,
         extra_default_connector: params.default_connector,
         project_model_info: params.project_model,
-        genai: agentic_llm::GenAiContext {
+        genai: crate::llm::GenAiContext {
             agent_name: Some(params.agent_id.clone()),
             workspace_id: Some(params.workspace_id.to_string()),
             ..Default::default()
@@ -335,7 +339,7 @@ pub async fn resume_pipeline(
 
     let (solver, _automation_files) = params
         .config
-        .build_solver_with_context(&params.base_dir, build_ctx)
+        .build_solver_with_context(&params.base_dir, build_ctx, &*params.llm)
         .await?;
 
     let (event_tx, event_rx) = mpsc::channel::<Event<AnalyticsEvent>>(256);

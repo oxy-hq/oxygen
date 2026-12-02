@@ -18,7 +18,7 @@ use tracing::Instrument;
 
 use crate::config::StateConfig;
 use crate::events::{AnalyticsEvent, QuerySource};
-use crate::llm::{InitialMessages, LlmClient, ThinkingConfig, ToolLoopConfig};
+use crate::llm::{AnalyticsChat, InitialMessages, ThinkingConfig, ToolLoopConfig};
 use crate::metric_sink::SharedMetricSink;
 use crate::schemas::solve_response_schema;
 use crate::semantic::SemanticCatalog;
@@ -35,7 +35,7 @@ use super::prompts::QUESTION_TYPE_DEFS;
 /// Holds only shared (`Arc`-wrapped) or `Clone` state cloned from the parent
 /// [`AnalyticsSolver`].
 pub struct AnalyticsFanoutWorker {
-    client: LlmClient,
+    client: AnalyticsChat,
     #[allow(dead_code)]
     catalog: Arc<SemanticCatalog>,
     connectors: HashMap<String, Arc<dyn DatabaseConnector>>,
@@ -46,7 +46,7 @@ pub struct AnalyticsFanoutWorker {
     timezone: Option<Tz>,
     sql_examples: Vec<String>,
     state_configs: HashMap<String, StateConfig>,
-    state_clients: HashMap<String, LlmClient>,
+    state_clients: HashMap<String, AnalyticsChat>,
     global_thinking: Option<ThinkingConfig>,
     extended_thinking_active: bool,
     max_tokens: Option<u32>,
@@ -97,7 +97,7 @@ impl AnalyticsFanoutWorker {
     }
 
     /// Return the LLM client for `state`, falling back to the global client.
-    fn client_for_state(&self, state: &str) -> &LlmClient {
+    fn client_for_state(&self, state: &str) -> &AnalyticsChat {
         self.state_clients.get(state).unwrap_or(&self.client)
     }
 

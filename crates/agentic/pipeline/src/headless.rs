@@ -253,7 +253,7 @@ async fn run_agentic_headless(
         announce_fsm(&events);
     }
     let (solver, automation_files) = config
-        .build_solver_with_context(&base_dir, ctx)
+        .build_solver_with_context(&base_dir, ctx, &agentic_llm::ProviderClientFactory)
         .await
         .map_err(|e| HeadlessError::Run(format!("failed to build agentic solver: {e}")))?;
 

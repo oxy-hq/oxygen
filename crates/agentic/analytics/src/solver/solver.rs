@@ -12,7 +12,7 @@ use agentic_core::{
 use crate::config::StateConfig;
 use crate::engine::SemanticEngine;
 use crate::events::AnalyticsEvent;
-use crate::llm::{LlmClient, ThinkingConfig};
+use crate::llm::{AnalyticsChat, ThinkingConfig};
 use crate::metric_sink::SharedMetricSink;
 use crate::metric_tree_runner::MetricTreeRunner;
 use crate::semantic::SemanticCatalog;
@@ -29,7 +29,7 @@ use super::prompts::QUESTION_TYPE_DEFS;
 /// Pipeline stages are split across per-state submodules; this struct holds
 /// all shared state and wires together the [`DomainSolver`] trait impl.
 pub struct AnalyticsSolver {
-    pub(crate) client: LlmClient,
+    pub(crate) client: AnalyticsChat,
     pub(crate) catalog: Arc<SemanticCatalog>,
     /// All configured connectors, keyed by logical name.
     pub(crate) connectors: HashMap<String, Arc<dyn DatabaseConnector>>,
@@ -59,7 +59,7 @@ pub struct AnalyticsSolver {
     ///
     /// Only populated for states that specify an explicit `model:` in their
     /// `StateConfig`.  Falls back to `self.client` for all other states.
-    pub(crate) state_clients: HashMap<String, LlmClient>,
+    pub(crate) state_clients: HashMap<String, AnalyticsChat>,
     /// Global thinking config that overrides the per-state default when set.
     pub(crate) global_thinking: Option<ThinkingConfig>,
     /// When true, `global_thinking` takes absolute precedence over per-state
@@ -149,7 +149,7 @@ pub struct AnalyticsSolver {
 impl AnalyticsSolver {
     /// Create a solver with a single connector registered as `"default"`.
     pub fn new(
-        client: LlmClient,
+        client: AnalyticsChat,
         catalog: SemanticCatalog,
         connector: Box<dyn DatabaseConnector>,
     ) -> Self {
@@ -192,7 +192,7 @@ impl AnalyticsSolver {
 
     /// Create a solver with multiple named database connectors.
     pub fn new_multi(
-        client: LlmClient,
+        client: AnalyticsChat,
         catalog: SemanticCatalog,
         connectors: HashMap<String, Arc<dyn DatabaseConnector>>,
         default_connector: String,
@@ -304,13 +304,13 @@ impl AnalyticsSolver {
     }
 
     /// Set per-state LLM client overrides built from `states.<name>.model`.
-    pub fn with_state_clients(mut self, clients: HashMap<String, LlmClient>) -> Self {
+    pub fn with_state_clients(mut self, clients: HashMap<String, AnalyticsChat>) -> Self {
         self.state_clients = clients;
         self
     }
 
     /// Return the LLM client for `state`, falling back to the global client.
-    pub(crate) fn client_for_state(&self, state: &str) -> &LlmClient {
+    pub(crate) fn client_for_state(&self, state: &str) -> &AnalyticsChat {
         self.state_clients.get(state).unwrap_or(&self.client)
     }
 
@@ -326,7 +326,7 @@ impl AnalyticsSolver {
     /// Per-state **model** clients are cleared so all states use the
     /// overridden client.  Sets `extended_thinking_active` so that the extended thinking
     /// config also takes precedence over per-state overrides.
-    pub fn with_client_override(mut self, client: LlmClient) -> Self {
+    pub fn with_client_override(mut self, client: AnalyticsChat) -> Self {
         self.client = client;
         self.state_clients.clear();
         self.extended_thinking_active = true;

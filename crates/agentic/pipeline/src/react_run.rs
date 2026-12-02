@@ -321,10 +321,11 @@ pub(crate) async fn build_react_run_checked(
     .await;
     let trace = ctx.genai.redact.clone();
     let engine = platform.react_engine().unwrap_or_else(|| {
-        Box::new(LlmEngine::new(
-            config.react_llm_client(&ctx),
-            engine_config(config, &ctx, hint),
-        ))
+        // The concrete client the engine drives (domain R7: analytics returns
+        // only its spec).
+        let client = agentic_llm::client_for_spec(&config.react_client_spec(&ctx))
+            .with_genai_context(ctx.genai.clone());
+        Box::new(LlmEngine::new(client, engine_config(config, &ctx, hint)))
     });
     let analytics = ReactAnalytics::new(ReactInputs {
         instructions: config.instructions.clone().unwrap_or_default(),

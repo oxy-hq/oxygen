@@ -240,9 +240,7 @@ impl LlmClient {
     /// last tool results (before the model's unanswered tool request); pass
     /// back with an increased `max_tool_rounds`.
     pub fn build_continue_messages(prior_messages: &[Value]) -> Vec<Value> {
-        let mut msgs = prior_messages.to_vec();
-        msgs.push(json!({"role": "user", "content": "Please continue."}));
-        msgs
+        agentic_core::llm::build_continue_messages(prior_messages)
     }
 
     /// Send a single-turn completion and return the assistant's text response.

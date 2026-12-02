@@ -133,9 +133,7 @@ impl AnalyticsSolver {
                         })
                         .unwrap_or_else(|| fresh_result_sets.clone());
                     (
-                        InitialMessages::Messages(crate::llm::LlmClient::build_continue_messages(
-                            &prior,
-                        )),
+                        InitialMessages::Messages(crate::llm::build_continue_messages(&prior)),
                         stored,
                     )
                 }

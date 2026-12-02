@@ -114,7 +114,7 @@ read-only gate, the system prompt, answer citations and table rendering. The loo
   delete has to cut those.
 - Must NOT import any other domain crate (`agentic-automation`)
   or upward crates (`agentic-http`, `agentic-pipeline`).
-- May import `agentic-core` (including the `connector` contract and the react loop), `agentic-llm`; not `agentic-runtime` (domain R7) nor `agentic-connector`, the drivers (domain R3).
+- May import `agentic-core` (including the `connector` contract, the react loop and the `llm` chat port); not `agentic-runtime` or `agentic-llm` (domain R7) nor `agentic-connector`, the drivers (domain R3). Every chat is an `AnalyticsChat` (a newtype over `Arc<dyn agentic_core::llm::LlmChat<AnalyticsEvent>>` whose `run_with_tools` takes a plain closure and boxes it) built by the `LlmClientFactory` the composition root passes (`PipelineParams::llm`, `build_solver_with_context`'s `llm`); `agentic_llm::ProviderClientFactory` is the adapter.
 - Cross-domain subrun delegation goes through `agentic_core::subrun::SubrunRunner`.
   `agentic-pipeline` injects a concrete impl (workflow's `OxyAutomationRunner`)
   via `AnalyticsSolver::with_subrun_runner`. Subrun lifecycle events

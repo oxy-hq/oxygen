@@ -72,23 +72,8 @@ fn validate_openai_strict_inner(schema: &Value, path: &str, out: &mut Vec<String
     }
 }
 
-/// Recursively injects `"additionalProperties": false` into every object
-/// schema in `val`.  OpenAI's strict-mode function calling requires this
-/// field on every `{"type": "object"}` node.
-pub fn inject_additional_properties_false(val: &mut Value) {
-    if let Some(obj) = val.as_object_mut() {
-        if obj.get("type").and_then(|v| v.as_str()) == Some("object") {
-            obj.entry("additionalProperties").or_insert(json!(false));
-        }
-        for v in obj.values_mut() {
-            inject_additional_properties_false(v);
-        }
-    } else if let Some(arr) = val.as_array_mut() {
-        for item in arr {
-            inject_additional_properties_false(item);
-        }
-    }
-}
+/// In agentic-core since domain R7 (`agentic_core::llm`); kept at this path.
+pub use agentic_core::llm::inject_additional_properties_false;
 
 // ── OpenAiProvider ────────────────────────────────────────────────────────────
 

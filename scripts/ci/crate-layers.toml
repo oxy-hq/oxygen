@@ -230,7 +230,6 @@ from = "t2"
 to = "t1"
 allowed = [
   "agentic-airway -> agentic-runtime",          # R1-R4
-  "agentic-analytics -> agentic-llm",           # R1-R4
   "agentic-automation -> agentic-runtime",      # R1-R4
   "oxy -> oxy-compile",                         # S7
   "oxy -> oxy-git",                             # S7

@@ -49,31 +49,9 @@ pub const CONTENT_MAX_BYTES: usize = 64 * 1024;
 /// A chunk stream as returned by [`LlmProvider::stream`].
 pub type ChunkStream = Pin<Box<dyn Stream<Item = Result<Chunk, LlmError>> + Send>>;
 
-/// Who is asking, for per-tenant accounting and conversation correlation.
-///
-/// Every field is optional: the client is built in several places and not
-/// all of them know the run. Set what is known with
-/// [`LlmClient::with_genai_context`](crate::LlmClient::with_genai_context);
-/// absent fields are simply not recorded.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct GenAiContext {
-    /// `gen_ai.conversation.id` — the thread / run the messages belong to.
-    pub conversation_id: Option<String>,
-    /// `gen_ai.agent.name` — the agent definition driving the call.
-    pub agent_name: Option<String>,
-    /// `oxy.org_id`, the tenant.
-    pub org_id: Option<String>,
-    /// `oxy.workspace_id`.
-    pub workspace_id: Option<String>,
-    /// `oxy.project_id`.
-    pub project_id: Option<String>,
-    /// What the spans must not record of the content (`redact`). Empty: all
-    /// of it, as always.
-    pub redact: TraceRedaction,
-}
-
-mod redact;
-pub use redact::{OMITTED_ARGUMENTS, TraceRedaction};
+/// Who is asking, and what the spans must not record: data, in agentic-core
+/// since domain R7 (`agentic_core::llm`), re-exported here at their old paths.
+pub use agentic_core::llm::{GenAiContext, OMITTED_ARGUMENTS, TraceRedaction};
 
 /// What the caller is about to send, as far as the span needs to know.
 pub(crate) struct InferenceRequest<'a> {

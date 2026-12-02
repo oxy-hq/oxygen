@@ -21,7 +21,8 @@ pub use constants::DEFAULT_MODEL;
 
 pub mod genai;
 pub mod pricing;
-pub mod retry;
+// `retry` moved to `agentic_core::llm::retry` (domain R7); the glob below
+// re-exports it at `agentic_llm::retry`.
 pub use genai::{GenAiContext, TraceRedaction};
 
 // The contract (provider trait, request/response vocabulary, error, the
@@ -58,6 +59,10 @@ pub use client::LlmClient;
 
 mod model_client;
 pub use model_client::build_llm_client;
+
+// The adapters for the kernel chat port (domain R7).
+mod chat;
+pub use chat::{ProviderClientFactory, client_for_spec};
 
 /// A workspace's model for one completion (domain R5, from `agentic-ports`).
 pub mod one_shot;
