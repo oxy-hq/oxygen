@@ -208,9 +208,11 @@ impl ServeBoot {
             let drivers = crate::agentic_surface::drivers_for(&self.agentic_state);
             crate::runtime_host::start_slack_background(drivers.analytics);
         }
+        let run_queue = crate::runtime_host::run_queue();
         let deps = oxy_app_core::seams::BackgroundDeps {
             db: &self.agentic_state.db,
             shutdown: &self.agentic_state.shutdown_token,
+            run_queue: &run_queue,
         };
         for job in background {
             if let Some(handle) = (job.start)(&deps) {

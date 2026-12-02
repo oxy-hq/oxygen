@@ -33,13 +33,16 @@
 //!   never moves (runs disabled) does not keep the key for ever; a run that
 //!   starts after its schemas went simply creates them again.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_core::delegation::TaskSpec;
+use agentic_core::run_queue::RunQueue;
 use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use chrono::{DateTime, Utc};
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use uuid::Uuid;
 
@@ -92,7 +95,7 @@ pub struct DropClaim {
 /// Spawn the detached sweep loop. Pure DB work, so it runs on any node
 /// regardless of `--no-workers`; the queued drops run wherever the worker
 /// fleet does.
-pub fn spawn(config: MaintenanceConfig) {
+pub fn spawn(config: MaintenanceConfig, run_queue: Arc<dyn RunQueue<DatabaseTransaction>>) {
     tokio::spawn(async move {
         let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
@@ -116,7 +119,7 @@ pub fn spawn(config: MaintenanceConfig) {
             if let Err(e) = sweep_expired(&db, Utc::now()).await {
                 tracing::warn!(error = %e, "preview_maintenance: sweep failed");
             }
-            if let Err(e) = enqueue_compares(&db).await {
+            if let Err(e) = enqueue_compares(&db, run_queue.as_ref()).await {
                 tracing::warn!(error = %e, "preview_maintenance: queueing compares failed");
             }
         }

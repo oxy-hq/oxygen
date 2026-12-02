@@ -17,6 +17,7 @@
 //! the most (a worker that died holding it). Samples cut themselves off before
 //! the ceiling (`previews::sample::deadline`), so this is the backstop.
 
+use agentic_core::run_control::RunControl;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
 
 pub const MAX_MINUTES_ENV: &str = "OXY_PREVIEW_RUN_MAX_MINUTES";
@@ -48,6 +49,7 @@ const OVERDUE_SQL: &str = "\
 /// Retire and finish every run past the ceiling. The run ids retired.
 pub async fn retire_overdue(
     db: &DatabaseConnection,
+    control: &dyn RunControl<DatabaseConnection>,
     max_minutes: i64,
 ) -> Result<Vec<String>, DbErr> {
     let rows = db
@@ -65,7 +67,7 @@ pub async fn retire_overdue(
         let run_id: String = row.try_get("", "run_id")?;
         if row.try_get::<bool>("", "winding_down")? {
             // Ask again each tick; retire once the lease is gone.
-            if let Err(e) = agentic_runtime::crud::request_cancel(db, &run_id).await {
+            if let Err(e) = control.request_cancel(db, &run_id).await {
                 tracing::debug!(target: "preview", %run_id, error = %e, "cancel request not recorded");
             }
             tracing::info!(target: "preview", %run_id,
@@ -82,10 +84,10 @@ pub async fn retire_overdue(
         // briefly overlap. Safe for procedure runs and builds, whose writes
         // are held or land through per-step reviews; an Airway sample, which
         // loads under a lease, is waited for above until that lease drops.
-        if let Err(e) = agentic_runtime::crud::request_cancel(db, &run_id).await {
+        if let Err(e) = control.request_cancel(db, &run_id).await {
             tracing::debug!(target: "preview", %run_id, error = %e, "cancel request not recorded");
         }
-        if let Err(e) = agentic_runtime::crud::retire_run(db, &run_id, &reason).await {
+        if let Err(e) = control.retire(db, &run_id, &reason).await {
             tracing::warn!(target: "preview", %run_id, error = %e,
                 "could not retire an overdue preview run; next tick retries");
             continue;

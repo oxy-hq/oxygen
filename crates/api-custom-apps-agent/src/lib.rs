@@ -47,6 +47,7 @@ pub mod custom_apps_gates;
 pub mod custom_apps_threads;
 pub mod data_plane;
 
+use agentic_core::run_queue::RunQueue;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::{get, post};
@@ -56,6 +57,7 @@ use oxy_app_core::sub_states::{AgenticHandle, RuntimePorts, SemanticCaches};
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use sea_orm::DatabaseTransaction;
 
 const FLEET: RouteRole = RouteRole::FleetOk;
 
@@ -95,6 +97,9 @@ pub struct CustomAppsAgentState {
     /// are recorded through. Required: a router built without it does not
     /// compile.
     pub held: &'static dyn HeldLog,
+    /// The kernel `RunQueue` port (domain R7) a preview-mode automation run
+    /// is started through (`oxy-server`'s `runtime_host::run_queue`).
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
 }
 
 /// Every route this crate serves, at the `/api` root of the public seam,

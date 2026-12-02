@@ -30,6 +30,19 @@ pub fn run_queue()
     std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue)
 }
 
+/// The preview queue's two run ports (domain R7), for the driver's preview
+/// tick (`oxy_previews::queue::sweep`): [`run_queue`] for the runs it starts
+/// and compares it queues, and the runtime's `RunControl` adapter for the
+/// overdue runs it stops and retires. The other preview-run writers (the
+/// previews surface, the staging compile's change check, the custom-app
+/// preview mode) take [`run_queue`] alone.
+pub fn preview_runs() -> oxy_previews::queue::PreviewRuns {
+    oxy_previews::queue::PreviewRuns {
+        queue: run_queue(),
+        control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl),
+    }
+}
+
 /// The metric-monitoring ports (depth E9d): `AppState::monitoring` and
 /// `TaskDeps` carry them, and every context's host holds them. A scan queues
 /// its Insights delivery through [`run_queue`].

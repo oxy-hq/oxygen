@@ -219,10 +219,16 @@ async fn a_check_queues_each_auto_build_once() {
     };
     let ws = seed_workspace(&db).await;
     let staging = seed_revision(&db, ws, "staging").await;
-    let check = ensure_enqueued(&db, ws, "feat/x", staging)
-        .await
-        .unwrap()
-        .unwrap();
+    let check = ensure_enqueued(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        staging,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let row = entity::workspace_preview_runs::Entity::find_by_id(check)
         .one(&db)
         .await
@@ -260,7 +266,15 @@ async fn a_check_queues_each_auto_build_once() {
     // SAFETY: serialised; nextest runs each test in its own process anyway.
     unsafe { std::env::remove_var(runs::RUNS_FLAG_ENV) };
     let mut off = transforms();
-    queue_builds(&db, &scopes, &row, &mut off).await.unwrap();
+    queue_builds(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        &scopes,
+        &row,
+        &mut off,
+    )
+    .await
+    .unwrap();
     assert!(off[0].build_run_id.is_none());
     assert!(
         off[0]
@@ -274,15 +288,39 @@ async fn a_check_queues_each_auto_build_once() {
     // An Airhouse that cannot scope preview writers: nothing is built, and
     // the check says why.
     let mut skipped = transforms();
-    queue_builds(&db, &old, &row, &mut skipped).await.unwrap();
+    queue_builds(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        &old,
+        &row,
+        &mut skipped,
+    )
+    .await
+    .unwrap();
     assert!(skipped[0].build_run_id.is_none(), "{skipped:?}");
     let why = skipped[0].reason.as_deref().unwrap();
     assert!(why.starts_with(super::builds::BUILDS_SKIPPED), "{why}");
     assert_eq!(builds_of(&db, &row.run_id).await, 0, "nothing queued");
 
     let (mut first, mut again) = (transforms(), transforms());
-    queue_builds(&db, &scopes, &row, &mut first).await.unwrap();
-    queue_builds(&db, &scopes, &row, &mut again).await.unwrap();
+    queue_builds(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        &scopes,
+        &row,
+        &mut first,
+    )
+    .await
+    .unwrap();
+    queue_builds(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        &scopes,
+        &row,
+        &mut again,
+    )
+    .await
+    .unwrap();
     unsafe { std::env::remove_var(runs::RUNS_FLAG_ENV) };
     let build = first[0].build_run_id.clone().expect("queued");
     assert_eq!(

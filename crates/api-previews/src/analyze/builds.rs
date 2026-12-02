@@ -4,8 +4,10 @@
 //! (`runs::advance`) starts it; `maintenance::enqueue_compares` compares it
 //! with live once it is done.
 
+use agentic_core::run_queue::RunQueue;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -29,6 +31,7 @@ pub const BUILDS_SKIPPED: &str = "builds skipped: Airhouse can't scope preview w
 /// are read and written, so a re-run check never queues one twice.
 pub async fn queue_builds(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     airhouse: &dyn PreviewAirhousePorts,
     check: &entity::workspace_preview_runs::Model,
     transforms: &mut [TransformReport],
@@ -52,7 +55,7 @@ pub async fn queue_builds(
         t.build_run_id = Some(run_id);
     }
     txn.commit().await?;
-    runs::advance(db, check.workspace_id).await?;
+    runs::advance(db, run_queue, check.workspace_id).await?;
     Ok(())
 }
 

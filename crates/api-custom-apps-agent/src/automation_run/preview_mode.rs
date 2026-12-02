@@ -30,6 +30,7 @@
 //! that ends `failed` is closed here with its real error, not as
 //! `automation_run_orphaned` by a poll that got there first.
 
+use agentic_core::run_queue::RunQueue;
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -43,8 +44,8 @@ use oxy_custom_apps::staging_pin::request::AppRef;
 use oxy_custom_apps::staging_pin::resolve::pin_for_environment;
 use oxy_custom_apps::write_record::WriteRecord;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr,
-    EntityTrait, Statement, TransactionTrait,
+    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
+    DatabaseTransaction, DbErr, EntityTrait, Statement, TransactionTrait,
 };
 use serde_json::{Value as JsonValue, json};
 use tracing::{error, warn};
@@ -203,6 +204,7 @@ async fn automation_path(
 /// so a deployment without preview runs never touches a table.
 pub(super) async fn start(
     gate: &CustomAppContext,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     target: PreviewTarget,
     automation_id: &str,
     params: Option<JsonValue>,
@@ -229,7 +231,7 @@ pub(super) async fn start(
         branch: environment_branch(target.app.id, &target.environment),
         params,
     };
-    start_preview_run(db, gate, &target, run).await
+    start_preview_run(db, run_queue, gate, &target, run).await
 }
 
 /// One preview run to register, built once from the request.
@@ -260,6 +262,7 @@ impl NewPreviewRun<'_> {
 /// plus `"mode": "preview"`.
 async fn start_preview_run(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     gate: &CustomAppContext,
     target: &PreviewTarget,
     run: NewPreviewRun<'_>,
@@ -272,7 +275,7 @@ async fn start_preview_run(
             "could not register automation run",
         );
     }
-    if let Err(e) = preview_runs::advance(db, gate.project_id).await {
+    if let Err(e) = preview_runs::advance(db, run_queue, gate.project_id).await {
         // The row is queued; the sweep's next tick starts it.
         warn!(%run_id, error = %e, "preview automation run queued but not started");
     }

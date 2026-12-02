@@ -78,16 +78,34 @@ async fn a_failed_check_is_requeued_in_place_by_the_next_caller() {
     };
     let ws = seed_workspace(&db).await;
     let rev = seed_revision(&db, ws, "staging").await;
-    let run_id = ensure_enqueued(&db, ws, "feat/x", rev)
-        .await
-        .unwrap()
-        .unwrap();
+    let run_id = ensure_enqueued(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        rev,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     fail(&db, &run_id).await;
 
     // Two refreshes race to ask again: one re-queues the same run.
     let (a, b) = tokio::join!(
-        ensure_enqueued(&db, ws, "feat/x", rev),
-        ensure_enqueued(&db, ws, "feat/x", rev),
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            rev
+        ),
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            rev
+        ),
     );
     let requeued: Vec<String> = [a, b].into_iter().filter_map(|r| r.unwrap()).collect();
     assert_eq!(requeued, vec![run_id.clone()], "the same run, once");
@@ -104,7 +122,18 @@ async fn a_failed_check_is_requeued_in_place_by_the_next_caller() {
     );
 
     // Queued again, it is no longer a failure to re-queue.
-    assert_eq!(ensure_enqueued(&db, ws, "feat/x", rev).await.unwrap(), None);
+    assert_eq!(
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            rev
+        )
+        .await
+        .unwrap(),
+        None
+    );
 }
 
 #[tokio::test]
@@ -116,25 +145,45 @@ async fn a_done_check_or_one_a_worker_holds_is_never_requeued() {
     let ws = seed_workspace(&db).await;
 
     let done_rev = seed_revision(&db, ws, "staging").await;
-    let done = ensure_enqueued(&db, ws, "feat/x", done_rev)
-        .await
-        .unwrap()
-        .unwrap();
+    let done = ensure_enqueued(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        done_rev,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     agentic_runtime::crud::update_run_done(&db, &done, "ok", None)
         .await
         .unwrap();
     assert_eq!(
-        ensure_enqueued(&db, ws, "feat/x", done_rev).await.unwrap(),
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            done_rev
+        )
+        .await
+        .unwrap(),
         None
     );
 
     // Failed on the run, but the task is still claimed: a worker is driving
     // it, and re-queueing would run the check twice.
     let held_rev = seed_revision(&db, ws, "staging").await;
-    let held = ensure_enqueued(&db, ws, "feat/x", held_rev)
-        .await
-        .unwrap()
-        .unwrap();
+    let held = ensure_enqueued(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        held_rev,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     agentic_runtime::crud::update_run_failed(&db, &held, "cancelled elsewhere")
         .await
         .unwrap();
@@ -145,7 +194,15 @@ async fn a_done_check_or_one_a_worker_holds_is_never_requeued() {
     )
     .await;
     assert_eq!(
-        ensure_enqueued(&db, ws, "feat/x", held_rev).await.unwrap(),
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            held_rev
+        )
+        .await
+        .unwrap(),
         None
     );
     assert_eq!(states(&db, &held).await.1.as_deref(), Some("failed"));

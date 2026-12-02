@@ -39,12 +39,17 @@ impl PreviewChangeCheck for OxyPreviewChangeCheck {
         git_sha: Option<&str>,
         revision_id: Uuid,
     ) {
+        // The runtime's `RunQueue` adapter (domain R7). Named directly, not
+        // through `runtime_host`: `oxy-api-previews`' tests include this file.
         oxy_previews::queue::analyze::enqueue_after_staging_compile(
             db,
-            workspace_id,
-            branch,
-            git_sha,
-            revision_id,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            oxy_previews::queue::analyze::StagingCompile {
+                workspace_id,
+                branch,
+                git_sha,
+                revision_id,
+            },
         )
         .await;
     }

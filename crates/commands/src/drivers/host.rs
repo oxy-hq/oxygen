@@ -67,6 +67,10 @@ pub trait DriverHost: Send + Sync {
     /// (`oxy_compile_runtime::reconcile::announce`, tier 3 since domain S6).
     fn announce_reconcile(&self);
 
+    /// The preview queue's run ports (domain R7) the per-pass preview step
+    /// writes runs through (`oxy-server`'s `runtime_host::preview_runs`).
+    fn preview_runs(&self) -> oxy_previews::queue::PreviewRuns;
+
     /// The one-shot startup pass: resume every interrupted run
     /// (`agentic_pipeline::recovery::recover_active_runs`).
     async fn resume_active_runs(&self, args: RecoverArgs<'_>) -> usize;

@@ -3,13 +3,15 @@
 //! worker-fleet work.
 
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy, TaskSpec};
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
+use agentic_core::run_queue::{NewRootRun, RunQueue};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, QueryResult,
     Statement, TransactionTrait,
 };
 use serde_json::json;
 use uuid::Uuid;
+
+use super::ports::queue_err;
 
 /// The `TaskSpec::Custom` kind, and the compare run's `source_type`.
 pub const PREVIEW_COMPARE_KIND: &str = "preview_compare";
@@ -28,7 +30,10 @@ const DUE_SQL: &str = "\
 /// Queue a compare under every finished transform build that has none, at
 /// most one per build: the build's row is locked and re-checked in the same
 /// transaction that queues it. Returns the compare runs queued.
-pub async fn enqueue_compares(db: &DatabaseConnection) -> Result<Vec<String>, DbErr> {
+pub async fn enqueue_compares(
+    db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
+) -> Result<Vec<String>, DbErr> {
     let due = db
         .query_all_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
@@ -39,7 +44,7 @@ pub async fn enqueue_compares(db: &DatabaseConnection) -> Result<Vec<String>, Db
     let mut queued = Vec::new();
     for row in due {
         let build: String = row.try_get("", "run_id")?;
-        if let Some(run_id) = enqueue_one(db, &build).await? {
+        if let Some(run_id) = enqueue_one(db, queue, &build).await? {
             queued.push(run_id);
         }
     }
@@ -48,7 +53,11 @@ pub async fn enqueue_compares(db: &DatabaseConnection) -> Result<Vec<String>, Db
 
 /// Lock the build, check it still has no compare, and queue one — all in one
 /// transaction.
-async fn enqueue_one(db: &DatabaseConnection, build: &str) -> Result<Option<String>, DbErr> {
+async fn enqueue_one(
+    db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
+    build: &str,
+) -> Result<Option<String>, DbErr> {
     let txn = db.begin().await?;
     let Some(b) = lock_uncompared(&txn, build).await? else {
         txn.rollback().await?;
@@ -57,7 +66,7 @@ async fn enqueue_one(db: &DatabaseConnection, build: &str) -> Result<Option<Stri
     let run_id = Uuid::new_v4().to_string();
     let workspace_id: Uuid = b.try_get("", "workspace_id")?;
     insert_row(&txn, &run_id, build, &b).await?;
-    seed(&txn, &run_id, build, &b).await?;
+    seed(&txn, queue, &run_id, build, &b).await?;
     txn.commit().await?;
     tracing::info!(target: "preview", %workspace_id, %run_id, build, "preview compare queued");
     Ok(Some(run_id))
@@ -120,6 +129,7 @@ async fn insert_row(
 /// The compare's `agentic_runs` row and its queued task.
 async fn seed(
     txn: &DatabaseTransaction,
+    queue: &dyn RunQueue<DatabaseTransaction>,
     run_id: &str,
     build: &str,
     b: &QueryResult,
@@ -128,29 +138,19 @@ async fn seed(
     let branch: String = b.try_get("", "branch")?;
     let target_ref: Option<String> = b.try_get("", "target_ref")?;
     let metadata = json!({ "branch": branch, "build_run_id": build, "target_ref": target_ref });
-    agentic_runtime::crud::insert_run(
-        txn,
-        run_id,
-        &format!("Compare a preview build with live: {branch}"),
-        None,
-        PREVIEW_COMPARE_KIND,
-        Some(metadata),
+    let run = NewRootRun {
+        run_id: run_id.to_string(),
         workspace_id,
-    )
-    .await?;
-    agentic_runtime::crud::enqueue_task(
-        txn,
-        run_id,
-        run_id,
-        None,
-        &TaskSpec::Custom {
+        name: format!("Compare a preview build with live: {branch}"),
+        source_type: PREVIEW_COMPARE_KIND.to_string(),
+        metadata: Some(metadata),
+        spec: TaskSpec::Custom {
             kind: PREVIEW_COMPARE_KIND.to_string(),
             payload: json!({ "preview_run_id": run_id }),
         },
-        Some(&retry_policy()),
-        TaskScope::Global,
-    )
-    .await
+        policy: Some(retry_policy()),
+    };
+    queue.submit_root(txn, run).await.map_err(queue_err)
 }
 
 /// A compare fails only when a statement or the database does; a short retry

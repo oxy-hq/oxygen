@@ -53,9 +53,14 @@ async fn compiled_rows(db: &DatabaseConnection, rev: Uuid) -> u64 {
 }
 
 async fn delete(db: &DatabaseConnection, fx: &Fx, branch: &str) {
-    service::delete(db, fx.ws, branch)
-        .await
-        .expect("delete preview");
+    service::delete(
+        db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        branch,
+    )
+    .await
+    .expect("delete preview");
 }
 
 /// A custom app of this workspace whose draft build pins `rev` — #3370's

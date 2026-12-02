@@ -3,8 +3,8 @@
 //! worker-fleet task. Rows only; the sample runs on the fleet.
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
-use sea_orm::{ConnectionTrait, DbErr};
+use agentic_core::run_queue::{NewRootRun, RunQueue};
+use sea_orm::DbErr;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -30,7 +30,11 @@ pub struct SampleSeed<'a> {
 /// the run viewer renders its Airway events, and `metadata.trigger =
 /// "preview"`, so workspace health never counts it — and its task, on the
 /// global queue. No retry policy: a failed sample is looked at, not re-run.
-pub async fn seed<C: ConnectionTrait>(db: &C, s: &SampleSeed<'_>) -> Result<(), DbErr> {
+pub async fn seed<Tx: Sync>(
+    tx: &Tx,
+    queue: &dyn RunQueue<Tx>,
+    s: &SampleSeed<'_>,
+) -> Result<(), DbErr> {
     let metadata = json!({
         "trigger": "preview",
         "branch": s.branch,
@@ -38,27 +42,20 @@ pub async fn seed<C: ConnectionTrait>(db: &C, s: &SampleSeed<'_>) -> Result<(), 
         "target_ref": s.target_ref,
         "pipeline_name": s.options.get("pipeline_name"),
     });
-    agentic_runtime::crud::insert_run(
-        db,
-        s.run_id,
-        &format!("Airway sample of {} on {}", s.target_ref, s.branch),
-        None,
-        PREVIEW_AIRWAY_SAMPLE_KIND,
-        Some(metadata),
-        s.workspace_id,
-    )
-    .await?;
-    agentic_runtime::crud::enqueue_task(
-        db,
-        s.run_id,
-        s.run_id,
-        None,
-        &TaskSpec::Custom {
+    let run = NewRootRun {
+        run_id: s.run_id.to_string(),
+        workspace_id: s.workspace_id,
+        name: format!("Airway sample of {} on {}", s.target_ref, s.branch),
+        source_type: PREVIEW_AIRWAY_SAMPLE_KIND.to_string(),
+        metadata: Some(metadata),
+        spec: TaskSpec::Custom {
             kind: PREVIEW_AIRWAY_SAMPLE_KIND.to_string(),
             payload: json!({ "preview_run_id": s.run_id }),
         },
-        None,
-        TaskScope::Global,
-    )
-    .await
+        policy: None,
+    };
+    queue
+        .submit_root(tx, run)
+        .await
+        .map_err(super::ports::queue_err)
 }

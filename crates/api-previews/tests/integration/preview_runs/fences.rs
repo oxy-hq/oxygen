@@ -177,7 +177,7 @@ async fn an_overdue_run_is_retired_and_the_queue_moves_on() {
         (Some("running"), Some("queued"))
     );
 
-    oxy_api_previews::runs::sweep(&fx.db).await;
+    oxy_api_previews::runs::sweep(&fx.db, &crate::preview_runs_ports()).await;
     assert_eq!(
         run_row(&fx, a).await.task_status.as_deref(),
         Some("running"),
@@ -190,7 +190,7 @@ async fn an_overdue_run_is_retired_and_the_queue_moves_on() {
         vec![a.into()],
     )
     .await;
-    oxy_api_previews::runs::sweep(&fx.db).await;
+    oxy_api_previews::runs::sweep(&fx.db, &crate::preview_runs_ports()).await;
 
     let retired = run_row(&fx, a).await;
     assert_eq!(retired.task_status.as_deref(), Some("failed"));

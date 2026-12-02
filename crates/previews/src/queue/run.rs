@@ -7,8 +7,10 @@
 
 mod automation_seed;
 
+use agentic_core::run_queue::RunQueue;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -39,7 +41,11 @@ const ADVANCE_SQL: &str = "\
 /// running: mark it `running` and seed its run, in one transaction. `Some` is
 /// the run started. Losing the race to another caller is `Ok(None)` — the
 /// `one_running` index refused the second `running` row.
-pub async fn advance(db: &DatabaseConnection, workspace_id: Uuid) -> Result<Option<String>, DbErr> {
+pub async fn advance(
+    db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
+    workspace_id: Uuid,
+) -> Result<Option<String>, DbErr> {
     let txn = db.begin().await?;
     let won = match txn
         .query_one_raw(Statement::from_sql_and_values(
@@ -65,7 +71,7 @@ pub async fn advance(db: &DatabaseConnection, workspace_id: Uuid) -> Result<Opti
         row.try_get("", "kind")?,
         row.try_get("", "preview_key")?,
     );
-    if let Err(e) = seed_started(&txn, workspace_id, &row).await {
+    if let Err(e) = seed_started(&txn, queue, workspace_id, &row).await {
         txn.rollback().await?;
         return Err(DbErr::Custom(format!("seeding preview run {run_id}: {e}")));
     }
@@ -84,6 +90,7 @@ pub async fn advance(db: &DatabaseConnection, workspace_id: Uuid) -> Result<Opti
 /// transform build).
 async fn seed_started(
     txn: &sea_orm::DatabaseTransaction,
+    queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     row: &sea_orm::QueryResult,
 ) -> Result<(), String> {
@@ -106,7 +113,7 @@ async fn seed_started(
             target_ref: target,
             options: &options,
         };
-        return super::sample_seed::seed(txn, &sample)
+        return super::sample_seed::seed(txn, queue, &sample)
             .await
             .map_err(|e| e.to_string());
     }
@@ -118,7 +125,7 @@ async fn seed_started(
         preview_key: &key,
         branch: &branch,
     };
-    automation_seed::seed_preview_automation_run(txn, seed)
+    automation_seed::seed_preview_automation_run(txn, queue, seed)
         .await
         .map_err(|e| e.to_string())
 }

@@ -254,7 +254,7 @@ async fn a_second_run_queues_behind_the_first() {
     agentic_runtime::crud::update_run_done(&fx.db, a, "", None)
         .await
         .unwrap();
-    oxy_api_previews::runs::sweep(&fx.db).await;
+    oxy_api_previews::runs::sweep(&fx.db, &crate::preview_runs_ports()).await;
     let state = |id: &str| {
         let id = id.to_string();
         let db = fx.db.clone();
@@ -322,7 +322,10 @@ async fn the_one_running_index_rejects_a_race() {
     .await;
     exec(&fx.db, insert, row("queued")).await;
     exec(&fx.db, insert, row("queued")).await;
-    let (x, y) = tokio::join!(advance(&fx.db, fx.ws), advance(&fx.db, fx.ws));
+    let (x, y) = tokio::join!(
+        advance(&fx.db, &agentic_runtime::run_queue::DurableRunQueue, fx.ws),
+        advance(&fx.db, &agentic_runtime::run_queue::DurableRunQueue, fx.ws)
+    );
     let started = [x.unwrap(), y.unwrap()].into_iter().flatten().count();
     assert_eq!(started, 1, "exactly one advance wins");
 }
@@ -420,10 +423,16 @@ async fn only_registered_roots_get_the_preview_platform() {
     );
     assert_eq!(platform.compiled_revision(), base.compiled_revision());
 
-    let check = oxy_api_previews::analyze::ensure_enqueued(&fx.db, fx.ws, BRANCH, fx.staging)
-        .await
-        .unwrap()
-        .unwrap();
+    let check = oxy_api_previews::analyze::ensure_enqueued(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        BRANCH,
+        fx.staging,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let platform = resolver
         .platform_for(&get(check).await, base.clone())
         .await

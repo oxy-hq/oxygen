@@ -7,11 +7,11 @@
 //! value. Implemented for [`DatabaseTransaction`] only, so a caller cannot
 //! write the run and its task on a bare connection, non-atomically.
 
-use agentic_core::run_queue::{NewRootRun, RunQueue, RunQueueError};
+use agentic_core::run_queue::{NewRootRun, RequeuedRoot, RunQueue, RunQueueError};
 use sea_orm::DatabaseTransaction;
 
 use crate::lifecycle::crud::insert_run;
-use crate::orchestrator::crud::queue::{TaskScope, enqueue_task};
+use crate::orchestrator::crud::queue::{TaskScope, cancel_queued_tasks_for_run, enqueue_task};
 
 /// Queues a domain's run on the durable queue, for the global-run driver.
 #[derive(Debug, Clone, Copy, Default)]
@@ -53,5 +53,41 @@ impl RunQueue<DatabaseTransaction> for DurableRunQueue {
         )
         .await
         .map_err(fail)
+    }
+
+    async fn resubmit_root(
+        &self,
+        tx: &DatabaseTransaction,
+        root: RequeuedRoot,
+    ) -> Result<(), RunQueueError> {
+        // The same root task as `submit_root` writes; `enqueue_task` upserts
+        // by task id, so the run's old task is replaced.
+        enqueue_task(
+            tx,
+            &root.run_id,
+            &root.run_id,
+            None,
+            &root.spec,
+            root.policy.as_ref(),
+            TaskScope::Global,
+        )
+        .await
+        .map_err(|e| RunQueueError {
+            run_id: root.run_id.clone(),
+            source: Box::new(e),
+        })
+    }
+
+    async fn cancel_queued(
+        &self,
+        tx: &DatabaseTransaction,
+        run_id: &str,
+    ) -> Result<u64, RunQueueError> {
+        cancel_queued_tasks_for_run(tx, run_id)
+            .await
+            .map_err(|e| RunQueueError {
+                run_id: run_id.to_string(),
+                source: Box::new(e),
+            })
     }
 }

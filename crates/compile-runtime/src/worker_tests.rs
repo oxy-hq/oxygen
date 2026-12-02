@@ -27,10 +27,13 @@ impl crate::ports::PreviewChangeCheck for PreviewsChangeCheck {
     ) {
         oxy_previews::queue::analyze::enqueue_after_staging_compile(
             db,
-            workspace_id,
-            branch,
-            git_sha,
-            revision_id,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            oxy_previews::queue::analyze::StagingCompile {
+                workspace_id,
+                branch,
+                git_sha,
+                revision_id,
+            },
         )
         .await;
     }

@@ -54,10 +54,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::run_queue::RunQueue;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use futures::future::FutureExt;
-use sea_orm::{DatabaseConnection, DbErr, EntityTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -181,14 +182,20 @@ async fn live_read<'a>(
 pub struct PreviewAnalyzeExecutor {
     pub db: DatabaseConnection,
     pub airhouse: Arc<dyn PreviewAirhousePorts>,
+    /// The kernel `RunQueue` port (domain R7) a check's builds start through.
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
 }
 
 impl PreviewAnalyzeExecutor {
     /// On the workspace's own Airhouse.
-    pub fn airhouse(db: DatabaseConnection) -> Self {
+    pub fn airhouse(
+        db: DatabaseConnection,
+        run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+    ) -> Self {
         Self {
             db,
             airhouse: WorkspaceAirhouse::shared(),
+            run_queue,
         }
     }
 }
@@ -200,6 +207,7 @@ impl TaskExecutor for PreviewAnalyzeExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let (db, airhouse) = (self.db.clone(), Arc::clone(&self.airhouse));
+        let run_queue = Arc::clone(&self.run_queue);
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -209,7 +217,7 @@ impl TaskExecutor for PreviewAnalyzeExecutor {
                 .await;
             // A panic still owes the runtime a terminal outcome, or the run
             // sits `running` forever.
-            let task = run_task(&db, airhouse.as_ref(), &run_id);
+            let task = run_task(&db, run_queue.as_ref(), airhouse.as_ref(), &run_id);
             let outcome = match std::panic::AssertUnwindSafe(task).catch_unwind().await {
                 Ok(outcome) => outcome,
                 Err(_) => {
@@ -246,6 +254,7 @@ fn preview_run_id(spec: &TaskSpec) -> Result<String, String> {
 
 async fn run_task(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     airhouse: &dyn PreviewAirhousePorts,
     run_id: &str,
 ) -> TaskOutcome {
@@ -257,7 +266,7 @@ async fn run_task(
             .ok_or_else(|| DbErr::RecordNotFound(format!("no analyze preview run {run_id}")))?;
         enqueue::mark_running(db, run_id).await?;
         let mut report = analyze(db, &run, &AirhouseLiveTables::new(run.workspace_id)).await?;
-        queue_builds(db, airhouse, &run, &mut report.transforms).await?;
+        queue_builds(db, run_queue, airhouse, &run, &mut report.transforms).await?;
         enqueue::mark_finished(db, run_id).await?;
         Ok::<_, DbErr>(report)
     }

@@ -179,6 +179,10 @@ pub struct BackgroundDeps<'a> {
     pub db: &'a DatabaseConnection,
     /// Cancelled when the process shuts down.
     pub shutdown: &'a CancellationToken,
+    /// The kernel `RunQueue` port, over the runtime's adapter
+    /// (`runtime_host::run_queue`), as [`TaskDeps::run_queue`]: a job that
+    /// queues runs (the previews' compares) writes through it (domain R7).
+    pub run_queue: &'a Arc<dyn RunQueue<DatabaseTransaction>>,
 }
 
 /// One process-lifetime job an extracted surface needs running in every serve

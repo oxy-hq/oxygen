@@ -1,10 +1,14 @@
 //! What every kind of preview run shares: when its `agentic_runs` row counts
 //! as over, and cancelling a deleted preview's queued runs.
 
+use agentic_core::run_queue::RunQueue;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use uuid::Uuid;
+
+use super::ports::queue_err;
 
 /// `agentic_runs.task_status` values after which a run does nothing more, as a
 /// SQL list. A run in any other status (or none) may still be working. The
@@ -21,10 +25,11 @@ pub const TERMINAL_RUN_STATUSES: &str = agentic_core::run_store::TERMINAL_TASK_S
 /// it (`analyze::ensure_enqueued` re-queues a `cancelled` check).
 pub async fn cancel_queued(
     db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     preview_key: &str,
 ) -> Result<Vec<String>, DbErr> {
-    cancel_queued_where(db, workspace_id, preview_key, None).await
+    cancel_queued_where(db, queue, workspace_id, preview_key, None).await
 }
 
 /// Cancel the queued runs of preview `preview_key` that read a revision of
@@ -33,15 +38,17 @@ pub async fn cancel_queued(
 /// shared by every preview at it). Same effect per run as [`cancel_queued`].
 pub async fn cancel_queued_at(
     db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     preview_key: &str,
     git_sha: &str,
 ) -> Result<Vec<String>, DbErr> {
-    cancel_queued_where(db, workspace_id, preview_key, Some(git_sha)).await
+    cancel_queued_where(db, queue, workspace_id, preview_key, Some(git_sha)).await
 }
 
 async fn cancel_queued_where(
     db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     preview_key: &str,
     git_sha: Option<&str>,
@@ -70,7 +77,7 @@ async fn cancel_queued_where(
         .map(|r| r.try_get::<String>("", "run_id"))
         .collect::<Result<Vec<_>, _>>()?;
     for run_id in &run_ids {
-        agentic_runtime::crud::cancel_queued_tasks_for_run(&txn, run_id).await?;
+        queue.cancel_queued(&txn, run_id).await.map_err(queue_err)?;
         cancel_run(&txn, run_id).await?;
     }
     txn.commit().await?;

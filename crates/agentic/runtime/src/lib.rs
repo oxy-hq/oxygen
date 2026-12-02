@@ -78,6 +78,9 @@ pub mod queued_run;
 pub mod react;
 /// Why a retry was refused (domain R5, from `agentic-ports`).
 pub mod retry;
+/// [`run_control::DurableRunControl`], the kernel `RunControl` port over the
+/// run and task-queue tables (domain R7).
+pub mod run_control;
 /// Who started a run, on its metadata (domain R5, from `agentic-ports`).
 pub mod run_metadata;
 /// [`run_queue::DurableRunQueue`], the kernel `RunQueue` port over the run and

@@ -212,13 +212,42 @@ async fn ensure_enqueued_is_idempotent_per_revision() {
     // Three callers race for the same revision — the compile worker and two
     // refreshes, say. Exactly one wins.
     let (a, b, c) = tokio::join!(
-        ensure_enqueued(&db, ws, "feat/x", rev),
-        ensure_enqueued(&db, ws, "feat/x", rev),
-        ensure_enqueued(&db, ws, "feat/x", rev),
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            rev
+        ),
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            rev
+        ),
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            rev
+        ),
     );
     let winners: Vec<String> = [a, b, c].into_iter().filter_map(|r| r.unwrap()).collect();
     assert_eq!(winners.len(), 1, "one check per revision: {winners:?}");
-    assert_eq!(ensure_enqueued(&db, ws, "feat/x", rev).await.unwrap(), None);
+    assert_eq!(
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            rev
+        )
+        .await
+        .unwrap(),
+        None
+    );
 
     let rows = entity::workspace_preview_runs::Entity::find()
         .all(&db)
@@ -271,10 +300,16 @@ async fn ensure_enqueued_is_idempotent_per_revision() {
     // Another revision is another check.
     let next = seed_revision(&db, ws, "staging").await;
     assert!(
-        ensure_enqueued(&db, ws, "feat/x", next)
-            .await
-            .unwrap()
-            .is_some()
+        ensure_enqueued(
+            &db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            ws,
+            "feat/x",
+            next
+        )
+        .await
+        .unwrap()
+        .is_some()
     );
 }
 

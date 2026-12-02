@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use super::ceiling::{max_minutes, retire_overdue};
 use super::lifecycle::TERMINAL_RUN_STATUSES;
+use super::ports::PreviewRuns;
 use super::run::{advance, runs_enabled};
 
 /// Finish every running preview run whose `agentic_runs` row is terminal
@@ -50,9 +51,9 @@ pub async fn mark_finished<C: ConnectionTrait>(db: &C) -> Result<Vec<Uuid>, DbEr
 
 /// The periodic step: finish what is done, then start what is queued. Errors
 /// are logged; the next tick retries.
-pub async fn sweep(db: &DatabaseConnection) {
+pub async fn sweep(db: &DatabaseConnection, runs: &PreviewRuns) {
     // First, so an overdue run frees its workspace's slot this same tick.
-    if let Err(e) = retire_overdue(db, max_minutes()).await {
+    if let Err(e) = retire_overdue(db, runs.control.as_ref(), max_minutes()).await {
         tracing::warn!(target: "preview", error = %e, "could not retire overdue preview runs");
     }
     match mark_finished(db).await {
@@ -63,7 +64,7 @@ pub async fn sweep(db: &DatabaseConnection) {
         Err(e) => tracing::warn!(target: "preview", error = %e, "could not finish preview runs"),
     }
     // A transform build that just finished gets its compare this tick.
-    if let Err(e) = super::compare::enqueue_compares(db).await {
+    if let Err(e) = super::compare::enqueue_compares(db, runs.queue.as_ref()).await {
         tracing::warn!(target: "preview", error = %e, "could not queue preview compares");
     }
     if !runs_enabled() {
@@ -87,7 +88,7 @@ pub async fn sweep(db: &DatabaseConnection) {
         let Ok(workspace_id) = row.try_get::<Uuid>("", "workspace_id") else {
             continue;
         };
-        if let Err(e) = advance(db, workspace_id).await {
+        if let Err(e) = advance(db, runs.queue.as_ref(), workspace_id).await {
             tracing::warn!(target: "preview", %workspace_id, error = %e, "could not start a queued preview run");
         }
     }

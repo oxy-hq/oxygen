@@ -163,8 +163,18 @@ over the caller's transaction so this crate names no database library: the
 domain opens the transaction, calls `submit_root`, and commits, so the run, its
 task and the domain's own rows land together. The adapter is
 `agentic_runtime::run_queue::DurableRunQueue`, for `DatabaseTransaction` only.
-Add a method (a task-only re-enqueue, say) when a caller needs it; do not
-expose `TaskScope` or a parent id until a domain-queued run needs one.
+Besides `submit_root` it has `resubmit_root` (the root task again, for a run
+whose row was reset in place) and `cancel_queued` (stop a run's queued tasks),
+both for the preview queue (domain R7). Add a method when a caller needs it; do
+not expose `TaskScope` or a parent id until a domain-queued run needs one.
+
+## The run control port (`run_control`)
+
+`RunControl<Db>` is how a domain stops a run of its own: `request_cancel` (the
+cross-process cancel request) and `retire` (terminal with a reason, queued tasks
+cancelled, in one transaction). Generic over the caller's connection; adapter
+`agentic_runtime::run_control::DurableRunControl`. The preview ceiling is its
+caller (domain R7).
 
 ## The run read port (`run_store`)
 

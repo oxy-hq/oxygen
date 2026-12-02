@@ -521,6 +521,8 @@ pub fn spawn_recovery(
             mode = mode.label(),
             "in-process global driver loop enabled (OXY_INPROC_GLOBAL_WORKER)"
         );
+        // The preview step's run ports, built once for the loop's life.
+        let preview_runs = host.preview_runs();
         loop {
             tokio::select! {
                 _ = shutdown.cancelled() => {
@@ -558,7 +560,7 @@ pub fn spawn_recovery(
                         );
                     }
                     // Held workspace-preview runs, and the custom-app runs they ran.
-                    super::preview_tick::run(&db).await;
+                    super::preview_tick::run(&db, &preview_runs).await;
                     // Token hygiene (spent OIDC jtis, long-expired `ci`
                     // tokens, expiry notices, unused tokens) is
                     // `oxy-api-identity`'s tick, run with the other surfaces'

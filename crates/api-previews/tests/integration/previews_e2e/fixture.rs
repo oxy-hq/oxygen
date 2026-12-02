@@ -333,7 +333,7 @@ fn app(user: AuthenticatedUser) -> Router {
 fn previews_tree(state: &oxy_app_core::AppState) -> Router {
     use oxy_api_previews::handlers as p;
     use oxy_workspace_runtime::request::workspace_context::workspace_access_middleware;
-    Router::<oxy_app_core::pods::IdeState>::new()
+    Router::<crate::preview_api_state::ApiState>::new()
         .route(
             "/",
             post(p::create_preview)
@@ -345,7 +345,8 @@ fn previews_tree(state: &oxy_app_core::AppState) -> Router {
         .route("/runs", post(p::start_run).get(p::list_runs))
         .route("/runs/{run_id}", get(p::get_run))
         .route("/sources", get(p::list_sources).put(p::put_source))
-        .with_state(oxy_app_core::pods::IdeState(state.clone()))
+        // The same real ports `AppState` carries (`ApiState::real`).
+        .with_state(crate::preview_api_state::ApiState::real())
         .layer(middleware::from_fn_with_state(
             state.authz.clone(),
             workspace_access_middleware,

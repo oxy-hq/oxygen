@@ -99,6 +99,7 @@ pub fn custom_apps_agent_state(
         agentic: oxy_app_core::sub_states::AgenticHandle::from_ref(state),
         tenancy: state.tenancy.clone(),
         held: oxy_api_custom_apps::staging_held::held_log(),
+        run_queue: crate::runtime_host::run_queue(),
     }
 }
 

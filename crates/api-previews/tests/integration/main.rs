@@ -67,6 +67,15 @@ mod compile_request {
 
 mod admin_staff_scope;
 mod preview_api_state;
+
+/// The preview queue's run ports over the runtime's adapters, as `oxy-server`'s
+/// `runtime_host::preview_runs` builds them for the driver's sweep (domain R7).
+pub(crate) fn preview_runs_ports() -> oxy_previews::queue::PreviewRuns {
+    oxy_previews::queue::PreviewRuns {
+        queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl),
+    }
+}
 mod preview_routes;
 mod preview_runs;
 mod preview_samples;

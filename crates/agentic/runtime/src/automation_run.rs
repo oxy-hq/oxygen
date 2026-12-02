@@ -10,13 +10,10 @@
 
 use sea_orm::DbErr;
 
-use crate::preview_names;
-
-/// The `source_type` an automation run's `agentic_runs` row carries, and the
-/// domain's key in the runtime event registry (the SSE layer looks up the
-/// processor for a run's events by it). Re-exported as
-/// `agentic_automation::SOURCE_TYPE`.
-pub const SOURCE_TYPE: &str = "workflow";
+/// The `source_type` an automation run's `agentic_runs` row carries. Moved to
+/// `agentic_core::automation_runs` (domain R7); kept at this path, and
+/// re-exported as `agentic_automation::SOURCE_TYPE`.
+pub use agentic_core::automation_runs::SOURCE_TYPE;
 
 /// Errors from starting, snapshotting or inlining an automation run
 /// (`agentic_pipeline::automation_run::{start_automation_run,
@@ -38,35 +35,9 @@ pub enum AutomationRunError {
 
 /// The public validator of a workflow ref: non-empty, relative to the
 /// workspace, no `..` segment, and not carrying the reserved preview prefix.
+/// The rule is `agentic_core::automation_runs::check_workflow_ref` (domain R7);
+/// its refusal is [`AutomationRunError::InvalidInput`], word for word.
 pub fn validate_automation_ref(workflow_ref: &str) -> Result<(), AutomationRunError> {
-    if workflow_ref.is_empty() {
-        return Err(AutomationRunError::InvalidInput(
-            "workflow_ref is empty".into(),
-        ));
-    }
-    // `preview:<run_id>:<ref>` is what a workspace-preview run's root task
-    // carries, and only `seed_preview_automation_run` writes one. From any other
-    // caller it would be a forged preview run — or, on a pod that knows
-    // previews, a request to be driven like one.
-    if preview_names::is_scoped(workflow_ref) {
-        return Err(AutomationRunError::InvalidInput(format!(
-            "workflow_ref {workflow_ref:?} uses the reserved `{}` prefix",
-            preview_names::PREVIEW_PREFIX
-        )));
-    }
-    let candidate = std::path::Path::new(workflow_ref);
-    if candidate.is_absolute() {
-        return Err(AutomationRunError::InvalidInput(format!(
-            "workflow_ref {workflow_ref:?} must be relative to the workspace"
-        )));
-    }
-    if candidate
-        .components()
-        .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
-        return Err(AutomationRunError::InvalidInput(format!(
-            "workflow_ref {workflow_ref:?} must not contain `..` segments"
-        )));
-    }
-    Ok(())
+    agentic_core::automation_runs::check_workflow_ref(workflow_ref)
+        .map_err(AutomationRunError::InvalidInput)
 }

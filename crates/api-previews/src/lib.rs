@@ -77,7 +77,7 @@ use oxy_app_core::seams::{BackgroundSeam, TaskSeam};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 pub use admin::admin_nests;
-pub use state::PreviewsState;
+pub use state::{PreviewPorts, PreviewsState};
 
 /// The previews routes, relative to `/{workspace_id}/previews`.
 ///
@@ -197,7 +197,12 @@ pub fn tasks() -> Vec<TaskSeam> {
         // Reader on the workspace's Airhouse.
         TaskSeam {
             kind: analyze::PREVIEW_ANALYZE_KIND,
-            build: |deps| Arc::new(analyze::PreviewAnalyzeExecutor::airhouse(deps.db.clone())),
+            build: |deps| {
+                Arc::new(analyze::PreviewAnalyzeExecutor::airhouse(
+                    deps.db.clone(),
+                    Arc::clone(deps.run_queue),
+                ))
+            },
         },
         // The TTL drop, queued by `maintenance`. Drops only schemas a registry
         // row claimed by the run vouches for, through a system Writer that
@@ -226,8 +231,11 @@ pub fn tasks() -> Vec<TaskSeam> {
 pub fn background() -> Vec<BackgroundSeam> {
     vec![BackgroundSeam {
         name: "preview_maintenance",
-        start: |_deps| {
-            maintenance::spawn(maintenance::MaintenanceConfig::from_env());
+        start: |deps| {
+            maintenance::spawn(
+                maintenance::MaintenanceConfig::from_env(),
+                Arc::clone(deps.run_queue),
+            );
             None
         },
     }]
@@ -333,6 +341,7 @@ mod tests {
         let router = workspace_routes(PreviewsState {
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             platform: crate::workspace_ports::platform_db(),
+            run_queue: Arc::new(agentic_runtime::run_queue::DurableRunQueue),
         });
         for (uri, want) in [
             ("/compile/staging", StatusCode::METHOD_NOT_ALLOWED),

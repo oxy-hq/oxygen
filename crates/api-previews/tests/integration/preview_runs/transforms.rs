@@ -95,13 +95,20 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     .await;
 
     // The check lists the transform and queues its build.
-    let check = oxy_api_previews::analyze::ensure_enqueued(&fx.db, fx.ws, BRANCH, fx.staging)
-        .await
-        .unwrap()
-        .unwrap();
+    let check = oxy_api_previews::analyze::ensure_enqueued(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        BRANCH,
+        fx.staging,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     let analyze = PreviewAnalyzeExecutor {
         db: fx.db.clone(),
         airhouse: ports(),
+        run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
     };
     run_custom(&fx.db, &analyze, PREVIEW_ANALYZE_KIND, &check).await;
     let (status, checks) = send_json(
@@ -126,15 +133,21 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     // The build runs in the preview; its compare is queued once.
     let resolver = airhouse_resolver(&fx.db, ports());
     assert_eq!(drive_with(&fx, &build, resolver).await, "done");
-    let queued = oxy_api_previews::maintenance::enqueue_compares(&fx.db)
-        .await
-        .unwrap();
+    let queued = oxy_api_previews::maintenance::enqueue_compares(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+    )
+    .await
+    .unwrap();
     assert_eq!(queued.len(), 1, "one compare per build");
     assert!(
-        oxy_api_previews::maintenance::enqueue_compares(&fx.db)
-            .await
-            .unwrap()
-            .is_empty(),
+        oxy_api_previews::maintenance::enqueue_compares(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue
+        )
+        .await
+        .unwrap()
+        .is_empty(),
         "and only one"
     );
     let compare = PreviewCompareExecutor {

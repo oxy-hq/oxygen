@@ -4,13 +4,17 @@
 //! status is read back off `revisions` and the task queue
 //! (`oxy_compile::compile_status::status`), never stored twice.
 
+use agentic_core::run_queue::RunQueue;
 use axum::http::StatusCode;
 use chrono::SecondsFormat;
 use entity::workspace_previews::Model;
 use oxy_compile::compile_status::{self, CompileState};
 use oxy_compile::request::{Refusal, Target};
 use oxy_compile::{CompileHost, RevisionKind};
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait};
+use sea_orm::{
+    ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter,
+    TransactionTrait,
+};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -128,6 +132,9 @@ pub struct PreviewRequest<'a> {
     pub db: &'a DatabaseConnection,
     /// What compiles the branch: the host `oxy-server` wires (domain wave S6).
     pub compile: &'a CompileHost,
+    /// The kernel `RunQueue` port (domain R7) the change check and a
+    /// superseded run's cancel go through.
+    pub run_queue: &'a dyn RunQueue<DatabaseTransaction>,
     pub workspace: &'a entity::workspaces::Model,
     pub branch: &'a str,
     pub requested_by: Uuid,
@@ -158,7 +165,14 @@ impl PreviewRequest<'_> {
             .compile(self.db, self.workspace, target, RevisionKind::Staging)
             .await?;
         let row = self.record(&staged.git_sha).await?;
-        queue_check(self.db, self.workspace.id, self.branch, &staged).await;
+        queue_check(
+            self.db,
+            self.run_queue,
+            self.workspace.id,
+            self.branch,
+            &staged,
+        )
+        .await;
         Ok(row)
     }
 
@@ -184,7 +198,7 @@ impl PreviewRequest<'_> {
         let ws = self.workspace.id;
         let key = oxy_previews::namespace::preview_key(ws, self.branch);
         let result = async {
-            crate::runs::cancel_queued_at(self.db, ws, &key, old_sha).await?;
+            crate::runs::cancel_queued_at(self.db, self.run_queue, ws, &key, old_sha).await?;
             crate::revisions::release(self.db, ws, old_sha).await
         }
         .await;
@@ -204,6 +218,7 @@ impl PreviewRequest<'_> {
 /// best-effort, as the compile worker's own request is.
 pub(crate) async fn queue_check(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     branch: &str,
     staged: &CompileState,
@@ -217,7 +232,7 @@ pub(crate) async fn queue_check(
     };
     let result = match ready {
         Ok(Some(revision_id)) => {
-            crate::analyze::ensure_enqueued(db, workspace_id, branch, revision_id)
+            crate::analyze::ensure_enqueued(db, run_queue, workspace_id, branch, revision_id)
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
@@ -259,12 +274,13 @@ pub async fn refresh(req: &PreviewRequest<'_>) -> Result<Model, PreviewRequestEr
 /// key, and its revision, until it does). Idempotent.
 pub async fn delete(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     branch: &str,
 ) -> Result<(), PreviewRequestError> {
     validate_branch_name(branch)?;
     let key = oxy_previews::namespace::preview_key(workspace_id, branch);
-    crate::runs::cancel_queued(db, workspace_id, &key).await?;
+    crate::runs::cancel_queued(db, run_queue, workspace_id, &key).await?;
     oxy_previews::registry::expire_key(db, workspace_id, &key).await?;
     let txn = db.begin().await?;
     if let Some(git_sha) = oxy_previews::store::delete(&txn, workspace_id, branch).await? {

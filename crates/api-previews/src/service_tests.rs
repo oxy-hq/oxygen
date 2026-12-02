@@ -49,8 +49,22 @@ async fn a_revision_ready_when_staged_queues_one_check() {
     let ready = staged(ws, "ready", Some(rev));
 
     // A create, then a refresh at the same commit.
-    queue_check(&db, ws, "feat/x", &ready).await;
-    queue_check(&db, ws, "feat/x", &ready).await;
+    queue_check(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        &ready,
+    )
+    .await;
+    queue_check(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        &ready,
+    )
+    .await;
 
     assert_eq!(checks_queued(&db, ws).await, vec![rev]);
 }
@@ -67,7 +81,14 @@ async fn a_revision_that_became_ready_after_staging_is_queued() {
     let compiling = staged(ws, "compiling", None);
     let rev = seed_revision_at(&db, ws, "staging", Uuid::new_v4(), SHA).await;
 
-    queue_check(&db, ws, "feat/x", &compiling).await;
+    queue_check(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        &compiling,
+    )
+    .await;
 
     assert_eq!(checks_queued(&db, ws).await, vec![rev]);
 }
@@ -82,7 +103,14 @@ async fn a_revision_still_compiling_queues_nothing() {
     };
     let ws = seed_workspace(&db).await;
 
-    queue_check(&db, ws, "feat/x", &staged(ws, "pending", None)).await;
+    queue_check(
+        &db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        ws,
+        "feat/x",
+        &staged(ws, "pending", None),
+    )
+    .await;
 
     assert!(checks_queued(&db, ws).await.is_empty());
 }

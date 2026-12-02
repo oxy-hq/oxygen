@@ -271,8 +271,9 @@ pub(crate) fn api(user: AuthenticatedUser) -> Router {
         .layer(Extension(oxy_auth::request_principal(&user, None)))
         .layer(Extension(user))
         // The platform database port the role guards read the caller's facts
-        // through, as `AppState::platform_db` carries it.
-        .with_state(crate::workspace_ports::platform_db())
+        // through, and the run queue a held run starts through, as
+        // `AppState` carries them.
+        .with_state(crate::preview_api_state::ApiState::real())
 }
 
 pub(crate) async fn get_json(user: &AuthenticatedUser, uri: String) -> (StatusCode, Value) {

@@ -20,9 +20,12 @@ pub mod analyze;
 pub mod ceiling;
 pub mod compare;
 pub mod lifecycle;
+pub mod ports;
 pub mod run;
 pub mod sample_seed;
 pub mod sweep;
+
+pub use ports::PreviewRuns;
 
 #[cfg(test)]
 mod tests {

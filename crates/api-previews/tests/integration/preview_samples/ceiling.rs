@@ -48,7 +48,10 @@ async fn an_overdue_sample_holding_its_lease_is_left_to_wind_down() {
     let run_id = overdue_sample(&fx, 61).await;
 
     assert!(
-        retire_overdue(&fx.db, 60).await.unwrap().is_empty(),
+        retire_overdue(&fx.db, &agentic_runtime::run_control::DurableRunControl, 60)
+            .await
+            .unwrap()
+            .is_empty(),
         "left to wind down"
     );
     assert_eq!(state(&fx, &run_id).await, "running");
@@ -60,7 +63,9 @@ async fn an_overdue_sample_holding_its_lease_is_left_to_wind_down() {
         .await
         .unwrap();
     assert_eq!(
-        retire_overdue(&fx.db, 60).await.unwrap(),
+        retire_overdue(&fx.db, &agentic_runtime::run_control::DurableRunControl, 60)
+            .await
+            .unwrap(),
         vec![run_id.clone()]
     );
     assert_eq!(state(&fx, &run_id).await, "finished");
@@ -68,5 +73,10 @@ async fn an_overdue_sample_holding_its_lease_is_left_to_wind_down() {
 
     // One still holding its lease past the wind-down is retired all the same.
     let stuck = overdue_sample(&fx, 60 + 16).await;
-    assert_eq!(retire_overdue(&fx.db, 60).await.unwrap(), vec![stuck]);
+    assert_eq!(
+        retire_overdue(&fx.db, &agentic_runtime::run_control::DurableRunControl, 60)
+            .await
+            .unwrap(),
+        vec![stuck]
+    );
 }

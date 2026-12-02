@@ -2,7 +2,10 @@
 //! an Airway sample — and start it if the workspace's queue is free.
 
 use agentic_airway::preview::RequestedWindow;
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
+use agentic_core::run_queue::RunQueue;
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -44,6 +47,7 @@ pub struct Submitted {
 /// Record the run and start it if the workspace's queue is free.
 pub async fn submit(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     requested_by: Uuid,
     req: SubmitRun,
@@ -83,7 +87,7 @@ pub async fn submit(
     .await?;
     tracing::info!(target: "preview", %workspace_id, branch, %run_id, kind = %req.kind,
         target_ref = %req.target_ref, "preview run queued");
-    advance(db, workspace_id).await?;
+    advance(db, run_queue, workspace_id).await?;
     Ok(Submitted {
         state: current_state(db, &run_id).await?,
         run_id,

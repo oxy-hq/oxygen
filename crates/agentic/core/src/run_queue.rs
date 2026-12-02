@@ -43,6 +43,19 @@ pub struct NewRootRun {
     pub policy: Option<TaskPolicy>,
 }
 
+/// A root task put back on the queue for a run whose row already exists: a
+/// re-run of a check that ended failed or cancelled (domain R7). Same task id
+/// as the run id, no parent, the global queue, as [`NewRootRun`].
+#[derive(Debug, Clone)]
+pub struct RequeuedRoot {
+    /// The run id, which is also the root task's id.
+    pub run_id: String,
+    /// What the root task executes.
+    pub spec: TaskSpec,
+    /// The root task's retry policy; `None` means a failure is terminal.
+    pub policy: Option<TaskPolicy>,
+}
+
 /// Why a run could not be queued. The adapter's own error (a `sea_orm::DbErr`
 /// today) is the source, so a caller that cares can downcast it.
 #[derive(Debug, thiserror::Error)]
@@ -63,6 +76,15 @@ pub trait RunQueue<Tx: Sync>: Send + Sync {
     /// Write the run row, then its root task (the queue row references the
     /// run), both through `tx`. Nothing is visible until the caller commits.
     async fn submit_root(&self, tx: &Tx, run: NewRootRun) -> Result<(), RunQueueError>;
+
+    /// Queue the root task again for a run whose row already exists, through
+    /// `tx`. The task upserts by id, so a stale terminal task is replaced.
+    async fn resubmit_root(&self, tx: &Tx, root: RequeuedRoot) -> Result<(), RunQueueError>;
+
+    /// Stop every queued (not yet claimed) task of `run_id` from being
+    /// claimed, through `tx`. A claimed task is left to finish. Returns how
+    /// many were cancelled.
+    async fn cancel_queued(&self, tx: &Tx, run_id: &str) -> Result<u64, RunQueueError>;
 }
 
 #[cfg(test)]
@@ -87,6 +109,20 @@ mod tests {
             }
             tx.0.lock().unwrap().push(run.run_id);
             Ok(())
+        }
+
+        async fn resubmit_root(
+            &self,
+            tx: &FakeTx,
+            root: RequeuedRoot,
+        ) -> Result<(), RunQueueError> {
+            tx.0.lock().unwrap().push(format!("again:{}", root.run_id));
+            Ok(())
+        }
+
+        async fn cancel_queued(&self, tx: &FakeTx, run_id: &str) -> Result<u64, RunQueueError> {
+            tx.0.lock().unwrap().push(format!("cancel:{run_id}"));
+            Ok(1)
         }
     }
 
@@ -113,6 +149,29 @@ mod tests {
         let tx = FakeTx::default();
         queue.submit_root(&tx, run("kind")).await.unwrap();
         assert_eq!(*tx.0.lock().unwrap(), vec!["r1".to_string()]);
+    }
+
+    /// The re-queue and the cancel go through the caller's transaction too.
+    #[tokio::test]
+    async fn a_requeue_and_a_cancel_go_through_the_callers_transaction() {
+        let queue: Arc<dyn RunQueue<FakeTx>> = Arc::new(Recording);
+        let tx = FakeTx::default();
+        queue
+            .resubmit_root(
+                &tx,
+                RequeuedRoot {
+                    run_id: "r1".into(),
+                    spec: run("kind").spec,
+                    policy: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(queue.cancel_queued(&tx, "r2").await.unwrap(), 1);
+        assert_eq!(
+            *tx.0.lock().unwrap(),
+            vec!["again:r1".to_string(), "cancel:r2".to_string()]
+        );
     }
 
     /// A refusal names the run and keeps the adapter's error as its source.

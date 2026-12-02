@@ -65,6 +65,8 @@ pub mod react;
 /// [`requester::Requester`], who a run was started for.
 pub mod requester;
 pub mod result;
+/// [`run_control::RunControl`], the port a domain stops its own run through (domain R7).
+pub mod run_control;
 /// [`run_queue::RunQueue`], the port a domain queues its own run through (domain R2).
 pub mod run_queue;
 /// [`run_store::RunStore`], the port a domain reads a run's state through (domain R7).

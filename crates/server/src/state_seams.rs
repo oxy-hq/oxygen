@@ -135,12 +135,14 @@ fn metric_monitoring_external_routes(state: &AppState) -> axum::Router<AppState>
     oxy_api_metric_monitoring::external_routes(metric_monitoring_state(state)).with_state(())
 }
 
-/// `oxy-api-previews`' state: the compile ports and the platform database
-/// port its role guards read through.
+/// `oxy-api-previews`' state: the compile ports, the platform database port
+/// its role guards read through, and the runtime's `RunQueue` adapter its
+/// preview-run writes go through (domain R7).
 fn previews_state(state: &AppState) -> oxy_api_previews::PreviewsState {
     oxy_api_previews::PreviewsState {
         compile_host: CompileHost::from_ref(state),
         platform: PlatformDatabase::from_ref(state),
+        run_queue: crate::runtime_host::run_queue(),
     }
 }
 

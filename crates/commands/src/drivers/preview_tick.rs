@@ -9,11 +9,13 @@
 //! (`internal-docs/crate-tiers.md`, stage A), so the two run here, in the same
 //! tick, in the order the sweep ran them.
 
+use oxy_previews::queue::PreviewRuns;
 use sea_orm::DatabaseConnection;
 
-/// One pass. Errors are logged; the next tick retries.
-pub(super) async fn run(db: &DatabaseConnection) {
-    oxy_previews::queue::sweep::sweep(db).await;
+/// One pass, writing runs through `runs`. Errors are logged; the next tick
+/// retries.
+pub(super) async fn run(db: &DatabaseConnection, runs: &PreviewRuns) {
+    oxy_previews::queue::sweep::sweep(db, runs).await;
     if let Err(e) =
         oxy_custom_apps::automation_run::preview_settle::settle_custom_app_runs(db).await
     {

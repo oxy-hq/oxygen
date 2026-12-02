@@ -40,7 +40,7 @@ use crate::staging_agent_ask_fixture::{held_rows, make_guest_staff, staging_host
 /// runs it: the previews sweep, then custom apps' settle of the preview-mode
 /// runs it finished.
 async fn sweep(db: &sea_orm::DatabaseConnection) {
-    oxy_previews::queue::sweep::sweep(db).await;
+    oxy_previews::queue::sweep::sweep(db, &oxy_server::runtime_host::preview_runs()).await;
     oxy_custom_apps::automation_run::preview_settle::settle_custom_app_runs(db)
         .await
         .expect("settle the custom-app preview runs");

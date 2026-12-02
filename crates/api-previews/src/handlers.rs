@@ -165,7 +165,7 @@ async fn staged(
 /// Preview a branch: compile its head into a staging revision (or reuse the
 /// ready one for that commit).
 pub async fn create_preview(
-    State(compile): State<oxy_compile::CompileHost>,
+    State(ports): State<crate::state::PreviewPorts>,
     _: WorkspacePreviewer,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Extension(ws): Extension<entity::workspaces::Model>,
@@ -174,7 +174,8 @@ pub async fn create_preview(
     let db = db().await?;
     let created = service::create(&PreviewRequest {
         db: &db,
-        compile: &compile,
+        compile: &ports.compile_host,
+        run_queue: ports.run_queue.as_ref(),
         workspace: &ws,
         branch: body.branch.trim(),
         requested_by: user.id,
@@ -185,7 +186,7 @@ pub async fn create_preview(
 
 /// Move a preview to its branch's current head.
 pub async fn refresh_preview(
-    State(compile): State<oxy_compile::CompileHost>,
+    State(ports): State<crate::state::PreviewPorts>,
     _: WorkspacePreviewer,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Extension(ws): Extension<entity::workspaces::Model>,
@@ -194,7 +195,8 @@ pub async fn refresh_preview(
     let db = db().await?;
     let refreshed = service::refresh(&PreviewRequest {
         db: &db,
-        compile: &compile,
+        compile: &ports.compile_host,
+        run_queue: ports.run_queue.as_ref(),
         workspace: &ws,
         branch: q.branch.trim(),
         requested_by: user.id,
@@ -205,12 +207,13 @@ pub async fn refresh_preview(
 
 /// Stop listing a preview. Its revisions age out under staging retention.
 pub async fn delete_preview(
+    State(ports): State<crate::state::PreviewPorts>,
     _: WorkspacePreviewer,
     Extension(ws): Extension<entity::workspaces::Model>,
     Query(q): Query<BranchParam>,
 ) -> Result<StatusCode, PreviewApiError> {
     let db = db().await?;
-    service::delete(&db, ws.id, q.branch.trim()).await?;
+    service::delete(&db, ports.run_queue.as_ref(), ws.id, q.branch.trim()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -242,6 +245,7 @@ fn runs_gate() -> Result<(), PreviewApiError> {
 
 /// Queue a held dry run of a procedure on a previewed branch.
 pub async fn start_run(
+    State(ports): State<crate::state::PreviewPorts>,
     _: WorkspacePreviewer,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Extension(ws): Extension<entity::workspaces::Model>,
@@ -249,7 +253,7 @@ pub async fn start_run(
 ) -> Result<(StatusCode, Json<Submitted>), PreviewApiError> {
     runs_gate()?;
     let db = db().await?;
-    let submitted = runs::submit(&db, ws.id, user.id, body).await?;
+    let submitted = runs::submit(&db, ports.run_queue.as_ref(), ws.id, user.id, body).await?;
     Ok((StatusCode::ACCEPTED, Json(submitted)))
 }
 

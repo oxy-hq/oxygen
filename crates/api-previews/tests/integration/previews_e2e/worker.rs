@@ -61,7 +61,10 @@ pub(super) async fn start(fx: &Fx) -> Worker {
     let mut registry = CustomTaskRegistry::new();
     registry.register(
         PREVIEW_ANALYZE_KIND,
-        Arc::new(PreviewAnalyzeExecutor::airhouse(db.clone())),
+        Arc::new(PreviewAnalyzeExecutor::airhouse(
+            db.clone(),
+            std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        )),
     );
     let registry = Arc::new(registry);
     let state = Arc::new(RuntimeState::new());
@@ -79,7 +82,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
                 agentic_pipeline::recovery::DrivePolicy::ALL,
             )
             .await;
-            oxy_api_previews::runs::sweep(&db).await;
+            oxy_api_previews::runs::sweep(&db, &crate::preview_runs_ports()).await;
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
     }))

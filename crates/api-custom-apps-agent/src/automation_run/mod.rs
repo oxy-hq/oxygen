@@ -226,7 +226,14 @@ pub async fn start_automation_run(
         Err(resp) => return resp,
     };
     if let Some(target) = preview {
-        return preview_mode::start(&gates_ctx, target, &automation_id, req.params).await;
+        return preview_mode::start(
+            &gates_ctx,
+            state.run_queue.as_ref(),
+            target,
+            &automation_id,
+            req.params,
+        )
+        .await;
     }
 
     let agentic_state = match state.agentic.0.as_ref() {

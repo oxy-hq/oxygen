@@ -40,7 +40,10 @@ async fn listed_checks(fx: &Fx) -> Value {
 /// What the coordinator does with a root task's outcome, done by hand: run the
 /// executor and record its `Done` on the run row.
 async fn run_the_check(db: &DatabaseConnection, run_id: &str) {
-    let exec = PreviewAnalyzeExecutor::airhouse(db.clone());
+    let exec = PreviewAnalyzeExecutor::airhouse(
+        db.clone(),
+        std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+    );
     let mut task = exec
         .execute(TaskAssignment {
             task_id: run_id.into(),
@@ -83,10 +86,16 @@ async fn checks_returns_the_latest_outcome() {
         "no check for this revision yet"
     );
 
-    let run_id = oxy_api_previews::analyze::ensure_enqueued(&fx.db, fx.ws, BRANCH, fx.staging)
-        .await
-        .unwrap()
-        .expect("queued");
+    let run_id = oxy_api_previews::analyze::ensure_enqueued(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        BRANCH,
+        fx.staging,
+    )
+    .await
+    .unwrap()
+    .expect("queued");
     assert_eq!(checks(&fx).await["status"], "pending");
     assert_eq!(
         listed_checks(&fx).await,
@@ -192,10 +201,16 @@ async fn a_preview_whose_compile_failed_reads_as_failed_with_the_compile_error()
 #[tokio::test]
 async fn a_failed_check_reads_as_failed_with_its_error() {
     let fx = setup().await;
-    let run_id = oxy_api_previews::analyze::ensure_enqueued(&fx.db, fx.ws, BRANCH, fx.staging)
-        .await
-        .unwrap()
-        .unwrap();
+    let run_id = oxy_api_previews::analyze::ensure_enqueued(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        BRANCH,
+        fx.staging,
+    )
+    .await
+    .unwrap()
+    .unwrap();
     agentic_runtime::crud::update_run_failed(&fx.db, &run_id, "database went away")
         .await
         .unwrap();

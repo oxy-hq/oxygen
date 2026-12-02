@@ -15,12 +15,14 @@
 //! `previews::analyze`'s.
 
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy, TaskSpec};
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
+use agentic_core::run_queue::{NewRootRun, RequeuedRoot, RunQueue};
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use uuid::Uuid;
 
+use super::ports::queue_err;
 use crate::namespace::preview_key;
 
 /// The `TaskSpec::Custom` kind of a change check.
@@ -55,6 +57,7 @@ const REQUEUE_SQL: &str = "\
 /// failed one), `None` when another caller had.
 pub async fn ensure_enqueued(
     db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     branch: &str,
     revision_id: Uuid,
@@ -62,31 +65,51 @@ pub async fn ensure_enqueued(
     let txn = db.begin().await?;
     let queued = match insert_row(&txn, workspace_id, branch, revision_id).await? {
         Some(run_id) => {
-            seed_run(&txn, &run_id, workspace_id, branch, revision_id).await?;
+            // The run row and its root task, in this transaction.
+            let run = NewRootRun {
+                run_id: run_id.clone(),
+                workspace_id,
+                name: format!("Airway change check: {branch}"),
+                source_type: PREVIEW_ANALYZE_KIND.to_string(),
+                metadata: Some(serde_json::json!({
+                    "branch": branch,
+                    "revision_id": revision_id,
+                })),
+                spec: check_spec(&run_id),
+                policy: Some(retry_policy()),
+            };
+            queue.submit_root(&txn, run).await.map_err(queue_err)?;
             Some(run_id)
         }
-        None => requeue_failed(&txn, workspace_id, revision_id).await?,
+        None => match requeue_failed(&txn, workspace_id, revision_id).await? {
+            Some(run_id) => {
+                // The run row is reset in place; its task upserts by id.
+                let root = RequeuedRoot {
+                    run_id: run_id.clone(),
+                    spec: check_spec(&run_id),
+                    policy: Some(retry_policy()),
+                };
+                queue.resubmit_root(&txn, root).await.map_err(queue_err)?;
+                Some(run_id)
+            }
+            None => None,
+        },
     };
     let Some(run_id) = queued else {
         txn.rollback().await?;
         return Ok(None);
     };
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &TaskSpec::Custom {
-            kind: PREVIEW_ANALYZE_KIND.to_string(),
-            payload: serde_json::json!({ "preview_run_id": run_id }),
-        },
-        Some(&retry_policy()),
-        TaskScope::Global,
-    )
-    .await?;
     txn.commit().await?;
     tracing::info!(%workspace_id, %branch, %revision_id, %run_id, "previews: Airway change check queued");
     Ok(Some(run_id))
+}
+
+/// The change check's root task: the `preview_analyze` executor, given the run.
+fn check_spec(run_id: &str) -> TaskSpec {
+    TaskSpec::Custom {
+        kind: PREVIEW_ANALYZE_KIND.to_string(),
+        payload: serde_json::json!({ "preview_run_id": run_id }),
+    }
 }
 
 /// The analyze row, unless the revision already has one.
@@ -112,28 +135,6 @@ async fn insert_row<C: ConnectionTrait>(
         .await?
         .is_some();
     Ok(won.then_some(run_id))
-}
-
-async fn seed_run<C: ConnectionTrait>(
-    db: &C,
-    run_id: &str,
-    workspace_id: Uuid,
-    branch: &str,
-    revision_id: Uuid,
-) -> Result<(), DbErr> {
-    agentic_runtime::crud::insert_run(
-        db,
-        run_id,
-        &format!("Airway change check: {branch}"),
-        None,
-        PREVIEW_ANALYZE_KIND,
-        Some(serde_json::json!({
-            "branch": branch,
-            "revision_id": revision_id,
-        })),
-        workspace_id,
-    )
-    .await
 }
 
 /// The revision's existing check, reset to run again when it ended failed or
@@ -184,16 +185,29 @@ fn retry_policy() -> TaskPolicy {
     }
 }
 
+/// A staging compile that landed `Ready`, as the compile worker reports it.
+#[derive(Debug, Clone, Copy)]
+pub struct StagingCompile<'a> {
+    pub workspace_id: Uuid,
+    pub branch: Option<&'a str>,
+    pub git_sha: Option<&'a str>,
+    pub revision_id: Uuid,
+}
+
 /// After a `Ready` staging compile: queue the check when staff preview that
 /// branch at that commit. Best-effort — a compile never fails over it, and a
 /// refresh of the preview asks again.
 pub async fn enqueue_after_staging_compile(
     db: &DatabaseConnection,
-    workspace_id: Uuid,
-    branch: Option<&str>,
-    git_sha: Option<&str>,
-    revision_id: Uuid,
+    queue: &dyn RunQueue<DatabaseTransaction>,
+    compile: StagingCompile<'_>,
 ) {
+    let StagingCompile {
+        workspace_id,
+        branch,
+        git_sha,
+        revision_id,
+    } = compile;
     let Some(branch) = branch else {
         return;
     };
@@ -206,7 +220,7 @@ pub async fn enqueue_after_staging_compile(
         if git_sha.is_some_and(|sha| sha != preview.git_sha) {
             return Ok(None);
         }
-        ensure_enqueued(db, workspace_id, branch, revision_id).await
+        ensure_enqueued(db, queue, workspace_id, branch, revision_id).await
     }
     .await;
     if let Err(e) = result {

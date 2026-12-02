@@ -277,7 +277,14 @@ async fn deleting_a_preview_expires_it_now() {
         "not due before the delete"
     );
 
-    service::delete(&fx.db, fx.ws, BRANCH).await.unwrap();
+    service::delete(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        BRANCH,
+    )
+    .await
+    .unwrap();
 
     assert!(store::find(&fx.db, fx.ws, BRANCH).await.unwrap().is_none());
     let due = fx
@@ -301,16 +308,35 @@ async fn deleting_a_preview_cancels_its_queued_runs() {
     store::upsert(&fx.db, fx.ws, BRANCH, "feedface", fx.user)
         .await
         .unwrap();
-    let ours = analyze::ensure_enqueued(&fx.db, fx.ws, BRANCH, Uuid::new_v4())
-        .await
-        .unwrap()
-        .expect("queued");
-    let theirs = analyze::ensure_enqueued(&fx.db, fx.ws, "feat/other", Uuid::new_v4())
-        .await
-        .unwrap()
-        .expect("queued");
+    let ours = analyze::ensure_enqueued(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        BRANCH,
+        Uuid::new_v4(),
+    )
+    .await
+    .unwrap()
+    .expect("queued");
+    let theirs = analyze::ensure_enqueued(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        "feat/other",
+        Uuid::new_v4(),
+    )
+    .await
+    .unwrap()
+    .expect("queued");
 
-    service::delete(&fx.db, fx.ws, BRANCH).await.unwrap();
+    service::delete(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        BRANCH,
+    )
+    .await
+    .unwrap();
 
     let state = |run: String| {
         let fx = &fx;

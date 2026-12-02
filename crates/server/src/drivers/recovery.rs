@@ -84,6 +84,10 @@ impl DriverHost for ServerDriverHost {
         oxy_compile_runtime::reconcile::announce();
     }
 
+    fn preview_runs(&self) -> oxy_previews::queue::PreviewRuns {
+        crate::runtime_host::preview_runs()
+    }
+
     async fn resume_active_runs(&self, args: RecoverArgs<'_>) -> usize {
         let db = args.db;
         let platform: Arc<dyn PlatformContext> = args.ctx;

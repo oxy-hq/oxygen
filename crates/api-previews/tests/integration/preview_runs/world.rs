@@ -211,7 +211,7 @@ pub(crate) async fn run_to_the_end_with(fx: &Fx, resolver: Arc<dyn RunPlatformRe
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
     let run_id = body["run_id"].as_str().unwrap().to_string();
     drive_with(fx, &run_id, resolver).await;
-    oxy_api_previews::runs::sweep(&fx.db).await;
+    oxy_api_previews::runs::sweep(&fx.db, &crate::preview_runs_ports()).await;
     let (status, detail) = send_json(
         &fx.staff,
         "GET",
