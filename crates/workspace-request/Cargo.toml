@@ -30,9 +30,13 @@ oxy-airlayer-compat = { workspace = true }
 oxy-config = { workspace = true }
 # `workspace_sql`: the connector the workspace SQL port returns
 # (`agentic_core::connector::DatabaseConnector`, kernel) and the trait's
-# `#[async_trait]` (domain S3-1).
+# `#[async_trait]` (domain S3-1; `metric_executors`' too).
 agentic-core = { workspace = true }
 async-trait = { workspace = true }
+
+# `metric_executors` (domain S3-2): the rollup short-circuit the metric
+# runner and executors read (`agentic_semantic::rollup_freshness`, kernel).
+agentic-semantic = { workspace = true }
 
 axum = { workspace = true }
 # `semantic_caches`: the layer load and the engine build run on the blocking pool.

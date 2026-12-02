@@ -29,9 +29,10 @@
 //! inside `api_router`, after the composition root hands the seams in.
 //!
 //! What stays below, in `oxy-workspace-runtime` (`oxy-app`'s `agentic_wiring`
-//! until 2026-11-22): the executor (`metric_tree_runner`), the executor-facing
-//! core the customer-app twins share (`metric_tree_exec`), both imported from
-//! there directly.
+//! until 2026-11-22): the executor (`metric_tree_runner`) and the scan
+//! resolution, reached only through the metric-executor port
+//! (`oxy_workspace_request::WorkspaceMetricExecutors`, domain S3-2) that
+//! [`metric_exec`] wraps; this crate does not name the runtime.
 //!
 //! Insights delivery is split by layer: the enqueue a scan calls is
 //! `oxy_metric_monitoring::notify::enqueue_if_due`, and its task's executor is
@@ -45,10 +46,10 @@
 
 pub mod anomaly_notify;
 pub mod metric_anomalies;
+pub mod metric_exec;
 pub mod metric_tree;
 pub mod metric_tree_probe;
 pub mod metric_tree_projection;
-mod runtime_pool;
 mod state;
 
 use axum::Router;
@@ -220,7 +221,10 @@ mod tests {
     fn test_state() -> MetricMonitoringState {
         MetricMonitoringState {
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
+            executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
+                oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                crate::workspace_ports::local_duckdb(),
+            ),
             run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
         }
     }
@@ -372,3 +376,8 @@ mod tests {
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;
+
+#[cfg(test)]
+#[path = "../../server/src/workspace_metric_executors.rs"]
+// The real metric-executor port (domain S3-2), as `oxy-server` wires it.
+mod workspace_metric_executors;

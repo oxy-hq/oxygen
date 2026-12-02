@@ -18,20 +18,24 @@ use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionRun, monitor_settings_lossy,
 };
 use oxy_workspace_request::WithState;
-use oxy_workspace_runtime::metric_tree_exec::{baseline_scope_core, load_layer_at, resolve_scan};
-type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+
+use crate::metric_exec::{
+    WithExecutors, baseline_scope_core, load_layer_at, projection_executor_factory, resolve_scan,
+    serve_stale,
+};
 
 // The projection itself (`run_projection`, its error and outcome) lives in
 // `oxy-metric-monitoring` beside the pure half — wire shapes, validation,
 // seasonality, the per-view read and the fit. The executor factory and the
-// instance-scope rule it is handed come from `oxy_workspace_runtime::metric_tree_exec`.
+// instance-scope rule it is handed come from `crate::metric_exec`, over the
+// metric-executor port (domain S3-2).
 // All re-exported so every `metric_tree_projection::` path holds.
+pub use crate::metric_exec::MetricTreeError;
 pub use oxy_metric_monitoring::metric_tree_projection::{
     ForecastPoint, HistoryPoint, MAX_PROJECTION_HORIZON, MeasureProjection, ProjectionRefusal,
     ProjectionRequest, ProjectionResponse, parse_series,
 };
 pub use oxy_metric_monitoring::metric_tree_projection_run::{ProjectionOutcome, run_projection};
-pub use oxy_workspace_runtime::metric_tree_exec::{MetricTreeError, ProjectionExec};
 
 /// The projection's error in this surface's currency, which answers it
 /// through `MetricTreeError`'s `IntoResponse`: an unknown lever or instance is
@@ -48,7 +52,7 @@ fn projection_error(err: ProjectionError) -> MetricTreeError {
 /// `POST .../semantic/metric-tree/projection` — history and forward curve for
 /// the levers and everything downstream of them.
 pub async fn post_projection(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -56,7 +60,7 @@ pub async fn post_projection(
 ) -> Result<Json<ProjectionResponse>, MetricTreeError> {
     // The scan source owns a materialised tempdir; hold it until the
     // projection has finished every read of `scan_path`.
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     // One read of `.monitor.yml`, compiled row first, for BOTH things the
     // projection takes from it: the file-level `timezone` the query buckets in
@@ -69,22 +73,24 @@ pub async fn post_projection(
     // zone explain and scan do (depth E9b).
     let timezone = monitor_timezone_of(&compiled);
     let settings = monitor_settings_lossy(workspace_manager.workspace_id, compiled, timezone);
-    let exec = ProjectionExec {
-        preagg_cache: preagg_ctx.cache.clone(),
-        preagg_renewal_threshold_secs: preagg_ctx
-            .renewal_threshold_secs_or(&workspace_manager.config_manager),
-        workspace_manager: std::sync::Arc::new(workspace_manager),
-        user_id: user.id,
-        role,
-        ports: crate::runtime_pool::projection_ports(local_duckdb),
-    };
+    let preagg = serve_stale(
+        preagg_ctx.cache.clone(),
+        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+    );
+    let executor_factory = projection_executor_factory(
+        &*executors,
+        std::sync::Arc::new(workspace_manager),
+        (user.id, role),
+        source.databases.clone(),
+        preagg,
+    );
     let run = ProjectionRun {
         tree: oxy_semantic::build_metric_tree(&layer),
         layer,
         req,
         settings,
     };
-    let outcome = run_projection(run, baseline_scope_core, exec.executor_factory())
+    let outcome = run_projection(run, baseline_scope_core, executor_factory)
         .await
         .map_err(projection_error)?;
     Ok(Json(outcome.response))

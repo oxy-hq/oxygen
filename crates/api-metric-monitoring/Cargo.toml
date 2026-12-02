@@ -11,20 +11,19 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
-# The local DuckDB pool's port a handler takes beside its extractor
-# (`oxy_workspace_request::WithState`, domain S3).
-agentic-connector = { workspace = true }
-# The shared request extractors (domain S3, decision B).
+# The shared request extractors (domain S3, decision B), and the
+# metric-executor port the metric tree and the anomaly handlers read through
+# (domain S3-2).
 oxy-workspace-request = { workspace = true }
-# `CompileHost`, named directly rather than through the workspace
-# runtime's re-export (domain S3-1).
+# The rollup short-circuit and the instance-scope rule (domain S3-2).
+agentic-semantic = { workspace = true }
+# `CompileHost`, the compile ports `ScanInputs` resolves through.
 oxy-compile = { workspace = true }
 # No oxy-app dependency (decompose R1, 2026-11-23): the platform runtime comes
 # from the crates that hold it, and oxy-app never depends on this crate.
 oxy-app-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam
 oxy-notifications = { workspace = true }  # the anomaly platform notice (domain S2)
 oxy-server-authz = { workspace = true }        # EffectiveWorkspaceRole
-oxy-workspace-runtime = { workspace = true }   # the workspace extractors, the metric-tree executor and the core the customer-app twins share
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half
 oxy-airlayer-compat = { workspace = true }
 oxy-semantic = { workspace = true }
@@ -56,6 +55,10 @@ oxy-config = { workspace = true } # ScanDir
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `crates/server/src/workspace_metric_executors.rs`, `#[path]`-included by the
+# tests: the real metric-executor port's adapter over the workspace runtime
+# (domain S3-2).
+oxy-workspace-runtime = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
 # names the tenancy membership adapter (domain K6).

@@ -23,18 +23,16 @@ use oxy_airlayer_compat::engine::metric_tree_fit::apply_fitted_coefficients;
 use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainConfig, ExplainResult};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
-use crate::runtime_pool::metric_tree_runner;
+use crate::metric_exec::{
+    MetricTreeError, WithExecutors, baseline_scope_core, instance_scope_filters, load_layer_at,
+    resolve_scan, runner, serve_stale,
+};
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_request::WithState;
-use oxy_workspace_runtime::metric_tree_exec::{
-    MetricTreeError, baseline_scope_core, build_engine, instance_scope_filters, load_layer_at,
-    resolve_scan, workspace_databases,
-};
-use oxy_workspace_runtime::metric_tree_runner::{build_drill_query_executor, build_query_executor};
-type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+use oxy_workspace_request::MetricRunnerOptions;
 use oxy_workspace_request::SemanticEngineCacheCtx;
+use oxy_workspace_request::WithState;
 
 /// Build the metric tree from an already-resolved scan.
 fn load_tree_at(scan: &oxy_config::scan_dir::ScanDir) -> Result<MetricTree, MetricTreeError> {
@@ -44,14 +42,14 @@ fn load_tree_at(scan: &oxy_config::scan_dir::ScanDir) -> Result<MetricTree, Metr
 
 // ── Pure ops: tree, sensitivity, predict ────────────────────────────────────
 
-pub use oxy_workspace_runtime::metric_tree_exec::TreeQuery;
+pub use crate::metric_exec::TreeQuery;
 
 /// `GET .../semantic/metric-tree` — the full tree, or `?root=<id>` subtree.
 pub async fn get_metric_tree(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     Query(q): Query<TreeQuery>,
 ) -> Result<Json<MetricTree>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let tree = load_tree_at(&source.scan)?;
     match q.root {
         Some(root) => oxy_semantic::subtree(&tree, &root)
@@ -63,11 +61,11 @@ pub async fn get_metric_tree(
 
 /// `GET .../semantic/metric-tree/{measure_id}/sensitivity` — ranked drivers.
 pub async fn get_sensitivity(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     Path((_workspace_id, measure_id)): Path<(Uuid, String)>,
 ) -> Result<Json<oxy_airlayer_compat::engine::metric_tree_ops::SensitivityResult>, MetricTreeError>
 {
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let tree = load_tree_at(&source.scan)?;
     oxy_semantic::sensitivity(&tree, &measure_id)
         .map(Json)
@@ -76,10 +74,10 @@ pub async fn get_sensitivity(
 
 /// `POST .../semantic/metric-tree/predict` — propagate hypothetical deltas.
 pub async fn post_predict(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     Json(req): Json<PredictRequest>,
 ) -> Result<Json<oxy_airlayer_compat::engine::metric_tree_ops::PredictResult>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     let mut tree = oxy_semantic::build_metric_tree(&layer);
     // Before propagation: a fitted coefficient has to make the edge behave
@@ -94,12 +92,7 @@ pub async fn post_predict(
     reject_lever_conflicts(&tree, &changes).map_err(MetricTreeError::BadRequest)?;
     match req.values {
         Some(values) => {
-            let dialect = predict_dialect(
-                &layer,
-                &workspace_databases(&workspace_manager),
-                &tree,
-                &changes,
-            );
+            let dialect = predict_dialect(&layer, &source.databases, &tree, &changes);
             oxy_semantic::predict_with_values(&tree, &changes, &values, dialect)
         }
         None => oxy_semantic::predict(&tree, &changes),
@@ -113,7 +106,8 @@ pub async fn post_predict(
 // The executor closure that compiles airlayer `QueryRequest`s and runs them
 // through Oxy's connector pool lives in `oxy-workspace-runtime`'s `metric_tree_runner`
 // so both this HTTP handler and the agentic analytics tools route through the
-// same code path. See `build_query_executor` there.
+// same code path. This surface reaches it through the metric-executor port's
+// factories (`crate::metric_exec`, domain S3-2).
 
 /// Soft cap on how long an explain call can run before the handler bails.
 /// Explain can fire 50+ warehouse queries on rich schemas; the UI just
@@ -127,30 +121,35 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 /// the agentic path apply the same dim-pruning policy (the runner strips
 /// high-cardinality numeric dims before passing the layer to airlayer).
 pub async fn post_explain(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Json(req): Json<ExplainRequest>,
 ) -> Result<Json<ExplainResult>, MetricTreeError> {
-    use agentic_analytics::MetricTreeRunner as _;
     // `source` owns the materialised tempdir — it must outlive `runner`, which
     // re-parses the layer from `scan_path` once per run it performs (in the
     // async `snapshot_for_blocking`, not inside the blocking task).
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let config_manager = workspace_manager.config_manager.clone();
-    // Resolved before the manager moves into the runner. What `source` actually
-    // READ, not the request's pinned revision — those differ on a node that
-    // holds a working copy and is pinned to a revision.
-    let source_revision = source.source_revision(&workspace_manager);
-    let runner = metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
-        .with_scan(source.scan.clone())
-        .with_engine_cache(engine_cache.cache.clone(), source_revision)
-        .with_preagg(
-            preagg_ctx.cache.clone(),
-            preagg_ctx.renewal_threshold_secs_or(&config_manager),
-        );
+    // `source.source_revision` is what `source` actually READ, not the
+    // request's pinned revision — those differ on a node that holds a working
+    // copy and is pinned to a revision.
+    let runner = runner(
+        &*executors,
+        workspace_manager,
+        user.id,
+        role,
+        MetricRunnerOptions {
+            scan: Some(source.scan.clone()),
+            engine_cache: Some((engine_cache.cache.clone(), source.source_revision)),
+            preagg: serve_stale(
+                preagg_ctx.cache.clone(),
+                preagg_ctx.renewal_threshold_secs_or(&config_manager),
+            ),
+        },
+    );
     let config = explain_config(req.config);
 
     let result = tokio::time::timeout(
@@ -201,7 +200,7 @@ fn opportunity_scope(
 
 /// `POST .../semantic/metric-tree/opportunity` — segment opportunity sizing.
 pub async fn post_opportunity(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -210,7 +209,7 @@ pub async fn post_opportunity(
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Nothing inside the blocking task reads it — the executor derives
     // its own (different) pre-aggregation cache root from the workspace manager.
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let mut layer = load_layer_at(&source.scan)?;
     // Order is load-bearing. The tree is built from the clean layer: the
     // dispersion measure below is a pass-through, and pass-throughs read as
@@ -239,38 +238,32 @@ pub async fn post_opportunity(
         .target
         .split_once('.')
         .and_then(|(view, _)| count_measure_id(&layer, view));
-    let databases = workspace_databases(&workspace_manager);
+    let databases = source.databases.clone();
     // Off the same `databases` the executor below queries, so the values its
     // downstream predict reads and the dialect it judges them by agree.
     let dialect =
         oxy_airlayer_compat::predict_dialect(&layer, &databases, &tree, &[req.target.as_str()]);
-    // Not cached, and deliberately: `augment_layer_for_opportunity` above
-    // rewrote `layer` for this request's target, so this engine is unique to
-    // the request and shares nothing with the workspace's.
-    let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
-    let handle = tokio::runtime::Handle::current();
-    // Read here: the executor builds its connectors on a blocking thread.
-    let connect = crate::runtime_pool::connect_now(local_duckdb);
-    let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
-        cache: preagg_ctx.cache.clone(),
-        renewal_threshold_secs: preagg_ctx
-            .renewal_threshold_secs_or(&workspace_manager.config_manager),
-        // A read surface: an opportunity sizing is a display of the data, so a
-        // rollup a cycle behind beats a warehouse scan.
-        freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
-    };
+    // The executor's engine is not cached, and deliberately:
+    // `augment_layer_for_opportunity` above rewrote `layer` for this request's
+    // target, so it is unique to the request and shares nothing with the
+    // workspace's. The factory builds it from `layer` on the blocking thread.
+    // A read surface: an opportunity sizing is a display of the data, so a
+    // rollup a cycle behind beats a warehouse scan.
+    let preagg = serve_stale(
+        preagg_ctx.cache.clone(),
+        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+    );
+    // Made here: the executor builds its connectors on a blocking thread, and
+    // the factory reads the preview hold and the runtime handle on this task.
+    let factory = executors.query_executor_factory(
+        std::sync::Arc::new(workspace_manager),
+        user.id,
+        role,
+        preagg,
+    );
 
     let result = tokio::task::spawn_blocking(move || {
-        let executor = build_query_executor(
-            engine,
-            databases,
-            std::sync::Arc::new(workspace_manager),
-            user.id,
-            role,
-            handle,
-            preagg,
-            connect,
-        );
+        let executor = factory(&layer, databases).map_err(MetricTreeError::Op)?;
         oxy_airlayer_compat::engine::metric_tree_ops::opportunity(
             &tree,
             &layer,
@@ -283,10 +276,10 @@ pub async fn post_opportunity(
             dialect,
             &executor,
         )
+        .map_err(|e| MetricTreeError::Op(e.to_string()))
     })
     .await
-    .map_err(|e| MetricTreeError::Op(format!("opportunity task panicked: {e}")))?
-    .map_err(|e| MetricTreeError::Op(e.to_string()))?;
+    .map_err(|e| MetricTreeError::Op(format!("opportunity task panicked: {e}")))??;
 
     // Only "rows" mode divides by the count to form rates; reporting a
     // denominator for a scan that never used one would invite the reader to
@@ -339,6 +332,14 @@ fn baseline_scope(
     .map_err(MetricTreeError::NotFound)
 }
 
+/// What [`run_baseline_query`] reads with: the layer, the workspace's
+/// databases from the same resolved scan, and the instance scope.
+struct BaselineInputs {
+    layer: oxy_airlayer_compat::SemanticLayer,
+    databases: Vec<oxy_airlayer_compat::DatabaseConfig>,
+    scope: Vec<oxy_airlayer_compat::engine::query::QueryFilter>,
+}
+
 /// Build the executor and run the baseline's per-view value and per-group fit
 /// queries (see [`BASELINE_TIMEOUT`]), off the async runtime. Split out of
 /// [`post_baseline`] to stay under the file's function-length budget —
@@ -349,31 +350,33 @@ fn baseline_scope(
 /// the `MetricTreeRunner` trait — so the executor is built directly here.
 #[allow(clippy::too_many_arguments)]
 async fn run_baseline_query(
-    WithState(workspace_manager, local_duckdb): WithLocalDuckDb<
-        WorkspaceManager<oxy::config::ReadOnly>,
-    >,
+    WithState(workspace_manager, executors): WithExecutors<WorkspaceManager<oxy::config::ReadOnly>>,
     user_id: Uuid,
     role: WorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
-    layer: oxy_airlayer_compat::SemanticLayer,
+    inputs: BaselineInputs,
     req: &BaselineRequest,
-    scope: Vec<oxy_airlayer_compat::engine::query::QueryFilter>,
 ) -> Result<BaselineReads, MetricTreeError> {
+    let BaselineInputs {
+        layer,
+        databases,
+        scope,
+    } = inputs;
     let tree = oxy_semantic::build_metric_tree(&layer);
-    let databases = workspace_databases(&workspace_manager);
-    let engine = std::sync::Arc::new(build_engine(layer.clone(), &databases)?);
-    let handle = tokio::runtime::Handle::current();
-    // Read here: the executor builds its connectors on a blocking thread.
-    let connect = crate::runtime_pool::connect_now(local_duckdb);
-    let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
-        cache: preagg_ctx.cache.clone(),
-        renewal_threshold_secs: preagg_ctx
-            .renewal_threshold_secs_or(&workspace_manager.config_manager),
-        // A read surface, same as `post_opportunity` above: a baseline is a
-        // display of the data, so a rollup a cycle behind beats a warehouse
-        // scan across every root in the batch.
-        freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
-    };
+    // A read surface, same as `post_opportunity` above: a baseline is a
+    // display of the data, so a rollup a cycle behind beats a warehouse
+    // scan across every root in the batch.
+    let preagg = serve_stale(
+        preagg_ctx.cache.clone(),
+        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+    );
+    // Made here: the executor builds its connectors on a blocking thread.
+    let factory = executors.query_executor_factory(
+        std::sync::Arc::new(workspace_manager),
+        user_id,
+        role,
+        preagg,
+    );
     let roots = req.roots.clone();
     let period = req.period.clone();
     let time_dimension = req.time_dimension.clone();
@@ -381,17 +384,9 @@ async fn run_baseline_query(
     tokio::time::timeout(
         BASELINE_TIMEOUT,
         tokio::task::spawn_blocking(move || {
-            let executor = build_query_executor(
-                engine,
-                databases,
-                std::sync::Arc::new(workspace_manager),
-                user_id,
-                role,
-                handle,
-                preagg,
-                connect,
-            );
-            baseline_reads(
+            // The engine is built from the request's layer, inside the factory.
+            let executor = factory(&layer, databases)?;
+            Ok::<_, String>(baseline_reads(
                 &tree,
                 &layer,
                 &roots,
@@ -399,7 +394,7 @@ async fn run_baseline_query(
                 (period.0.as_str(), period.1.as_str()),
                 &scope,
                 executor,
-            )
+            ))
         }),
     )
     .await
@@ -409,19 +404,20 @@ async fn run_baseline_query(
             BASELINE_TIMEOUT.as_secs()
         ))
     })?
-    .map_err(|e| MetricTreeError::Op(format!("baseline task panicked: {e}")))
+    .map_err(|e| MetricTreeError::Op(format!("baseline task panicked: {e}")))?
+    .map_err(MetricTreeError::Op)
 }
 
 /// `POST .../semantic/metric-tree/baseline` — current values for the levers
 /// and everything downstream of them.
 pub async fn post_baseline(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
     Json(req): Json<BaselineRequest>,
 ) -> Result<Json<BaselineResponse>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     let tree = oxy_semantic::build_metric_tree(&layer);
 
@@ -438,13 +434,16 @@ pub async fn post_baseline(
     let scope = baseline_scope(&layer, &req)?;
 
     let reads = run_baseline_query(
-        WithState(workspace_manager, local_duckdb),
+        WithState(workspace_manager, executors),
         user.id,
         role,
         preagg_ctx,
-        layer.clone(),
+        BaselineInputs {
+            layer: layer.clone(),
+            databases: source.databases.clone(),
+            scope,
+        },
         &req,
-        scope,
     )
     .await?;
 
@@ -495,7 +494,7 @@ fn opportunity_scope_from_drill(
 /// shared layer (so the drill's mid-recursion synthetic measures compile), and
 /// it calls `opportunity_drill` instead of `opportunity`.
 pub async fn post_opportunity_drill(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -504,7 +503,7 @@ pub async fn post_opportunity_drill(
     // `source` owns the materialised tempdir; hold it until the layer below is
     // parsed. Nothing inside the blocking task reads it — the executor derives
     // its own (different) pre-aggregation cache root from the workspace manager.
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let mut clean_layer = load_layer_at(&source.scan)?;
     // Tree from the CLEAN layer (same reason as post_opportunity: augmentation
     // adds pass-through measures that would sprout graph nodes).
@@ -527,21 +526,23 @@ pub async fn post_opportunity_drill(
     // (sum, or an eligible additive composite).
     let target_supports_rate_basis = target_supports_rate_basis(&clean_layer, &req.target);
 
-    let databases = workspace_databases(&workspace_manager);
+    let databases = source.databases.clone();
     let dialects = oxy_airlayer_compat::DatasourceDialectMap::from_config_databases(&databases);
     let shared: oxy_airlayer_compat::engine::metric_tree_ops::SharedLayer =
         std::sync::Arc::new(std::sync::RwLock::new(clean_layer));
-    let handle = tokio::runtime::Handle::current();
-    // Read here: the executor builds its connectors on a blocking thread.
-    let connect = crate::runtime_pool::connect_now(local_duckdb);
-    let preagg = oxy_workspace_runtime::metric_tree_runner::RunnerPreagg {
-        cache: preagg_ctx.cache.clone(),
-        renewal_threshold_secs: preagg_ctx
-            .renewal_threshold_secs_or(&workspace_manager.config_manager),
-        // A read surface: an opportunity sizing is a display of the data, so a
-        // rollup a cycle behind beats a warehouse scan.
-        freshness: oxy_workspace_runtime::preagg_context::RollupFreshness::ServeStale,
-    };
+    // A read surface: an opportunity sizing is a display of the data, so a
+    // rollup a cycle behind beats a warehouse scan.
+    let preagg = serve_stale(
+        preagg_ctx.cache.clone(),
+        preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
+    );
+    // Made here: the executor builds its connectors on a blocking thread.
+    let factory = executors.drill_executor_factory(
+        std::sync::Arc::new(workspace_manager),
+        user.id,
+        role,
+        preagg,
+    );
     let default_config = oxy_airlayer_compat::engine::metric_tree_ops::DrillConfig::default();
     let config = oxy_airlayer_compat::engine::metric_tree_ops::DrillConfig {
         max_depth: req.max_depth.unwrap_or(default_config.max_depth),
@@ -552,17 +553,7 @@ pub async fn post_opportunity_drill(
 
     let shared_for_exec = shared.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let executor = build_drill_query_executor(
-            shared_for_exec,
-            dialects,
-            databases,
-            std::sync::Arc::new(workspace_manager),
-            user.id,
-            role,
-            handle,
-            preagg,
-            connect,
-        );
+        let executor = factory(shared_for_exec, dialects, databases);
         oxy_airlayer_compat::engine::metric_tree_ops::opportunity_drill(
             &tree,
             &shared,
@@ -601,9 +592,9 @@ pub async fn post_opportunity_drill(
 /// dimensions per view. Lets clients (the metric-tree UI in particular)
 /// drop hardcoded curated maps and discover what's actually queryable.
 pub async fn get_time_dimensions(
-    ScanInputs(workspace_manager, compile): ScanInputs,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
 ) -> Result<Json<TimeDimensionsResponse>, MetricTreeError> {
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let layer = load_layer_at(&source.scan)?;
     Ok(Json(time_dimensions_of(&layer)))
 }
@@ -614,32 +605,36 @@ pub async fn get_time_dimensions(
 /// window immediately before `period`. Callers only specify the period of
 /// interest; ignore the delta fields when rendering a pure distribution.
 pub async fn post_distribution(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
     engine_cache: SemanticEngineCacheCtx,
     Json(req): Json<DistributionRequest>,
 ) -> Result<Json<ExplainResult>, MetricTreeError> {
-    use agentic_analytics::MetricTreeRunner as _;
-
     let baseline = derive_baseline_period(&req.period.0, &req.period.1)
         .ok_or_else(|| MetricTreeError::Op("invalid period dates (expected YYYY-MM-DD)".into()))?;
 
     // `source` owns the materialised tempdir; keep it alive for the whole run.
-    let source = resolve_scan(&workspace_manager, &compile).await?;
+    let source = resolve_scan(&*executors, &workspace_manager).await?;
     let config_manager = workspace_manager.config_manager.clone();
-    // Resolved before the manager moves into the runner. What `source` actually
-    // READ, not the request's pinned revision — those differ on a node that
-    // holds a working copy and is pinned to a revision.
-    let source_revision = source.source_revision(&workspace_manager);
-    let runner = metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
-        .with_scan(source.scan.clone())
-        .with_engine_cache(engine_cache.cache.clone(), source_revision)
-        .with_preagg(
-            preagg_ctx.cache.clone(),
-            preagg_ctx.renewal_threshold_secs_or(&config_manager),
-        );
+    // `source.source_revision` is what `source` actually READ, not the
+    // request's pinned revision — those differ on a node that holds a working
+    // copy and is pinned to a revision.
+    let runner = runner(
+        &*executors,
+        workspace_manager,
+        user.id,
+        role,
+        MetricRunnerOptions {
+            scan: Some(source.scan.clone()),
+            engine_cache: Some((engine_cache.cache.clone(), source.source_revision)),
+            preagg: serve_stale(
+                preagg_ctx.cache.clone(),
+                preagg_ctx.renewal_threshold_secs_or(&config_manager),
+            ),
+        },
+    );
     let config = ExplainConfig::default();
 
     let result = tokio::time::timeout(
@@ -694,6 +689,28 @@ mod tests {
             !core.contains("semantics_scan_path"),
             "workspace-runtime/src/metric_tree_exec.rs must resolve the scan root via \
              resolve_query_scan_source (compile boundary first)"
+        );
+        // Since domain S3-2 the handlers reach it through the metric-executor
+        // port: this crate's wrapper and `oxy-server`'s adapter, which calls
+        // `resolve_query_scan_source`. The guard follows the call down.
+        for (name, src) in [
+            ("metric_exec.rs", include_str!("metric_exec.rs")),
+            (
+                "server/src/workspace_metric_executors.rs",
+                include_str!("../../server/src/workspace_metric_executors.rs"),
+            ),
+        ] {
+            assert!(
+                !src.contains("semantics_scan_path"),
+                "{name} must resolve the scan root via resolve_query_scan_source \
+                 (compile boundary first)"
+            );
+        }
+        assert!(
+            include_str!("../../server/src/workspace_metric_executors.rs")
+                .contains("resolve_query_scan_source"),
+            "the metric-executor adapter must resolve the scan through \
+             resolve_query_scan_source"
         );
         assert!(
             !handler_src().contains("semantics_scan_path"),

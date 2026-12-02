@@ -21,13 +21,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::error::AnomalyError;
-use crate::runtime_pool::metric_tree_runner;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_request::WithState;
-use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
-type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+use oxy_workspace_request::{MetricRunnerOptions, WithState};
+
+use crate::metric_exec::{WithExecutors, require_fresh, resolve_scan, runner};
 
 /// Inside the 60-second request timeout, so a slow warehouse gets this
 /// handler's sentence rather than a bare gateway error.
@@ -36,7 +35,7 @@ const PREVIEW_TIMEOUT: Duration = Duration::from_secs(50);
 /// `POST /workspaces/{workspace_id}/semantic/anomalies/preview` — scan the one
 /// monitor the body names and return what it found.
 pub async fn preview_monitor(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
@@ -58,19 +57,24 @@ pub async fn preview_monitor(
     let entry = selector.find(&config).ok_or(AnomalyError::NoSuchMonitor)?;
 
     // `source` owns the materialised semantic model; it has to outlive the run.
-    let source = resolve_scan(&workspace_manager, &compile)
+    let source = resolve_scan(&*executors, &workspace_manager)
         .await
         .map_err(|_| AnomalyError::Unavailable("the semantic model is not readable yet".into()))?;
     // The same rollup rule the scan runs under, so the two cannot disagree: a
     // rollup whose newest buckets are missing would read as a drop.
-    let runner = Arc::new(
-        metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
-            .with_scan(source.scan.clone())
-            .with_preagg(
+    let runner = runner(
+        &*executors,
+        workspace_manager,
+        user.id,
+        role,
+        MetricRunnerOptions {
+            scan: Some(source.scan.clone()),
+            engine_cache: None,
+            preagg: require_fresh(
                 preagg_ctx.cache.clone(),
                 preagg_ctx.renewal_threshold_secs_or(&config_manager),
-            )
-            .requiring_fresh_rollups(),
+            ),
+        },
     );
     let open_events = monitoring::load_open_events(&state.db, workspace_id)
         .await

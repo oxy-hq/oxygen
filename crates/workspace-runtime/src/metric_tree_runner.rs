@@ -39,52 +39,17 @@ use oxy_airlayer_compat::metric_tree_series::{build_time_series_query_request, t
 use oxy_config::workspace_source::{WorkingCopySource, WorkspaceSource};
 use oxy_config::{scan_dir::ScanDir, workspace_source::WorkspaceConfig};
 
+/// The pre-aggregation short-circuit a runner or executor reads rollups
+/// through: `agentic_semantic::rollup_freshness`'s since domain S3-2,
+/// re-exported here at its old path.
+pub use agentic_semantic::rollup_freshness::RunnerPreagg;
+
 /// Adapter that exposes Oxy's semantic-model + connector pool as a
 /// [`MetricTreeRunner`].
 ///
 /// Holds the smallest set of fields needed to (a) load the on-disk semantic
 /// model and (b) execute SQL through `run_via_agentic_connector`. Built once
 /// per pipeline run from `oxy-app`'s `agentic_wiring::OxyProjectContext`.
-/// The rollup short-circuit a runner carries: the shared Layer-1 cache, the
-/// renewal threshold its freshness check runs against, and what to do with a
-/// rollup that check calls stale.
-///
-/// One struct rather than three arguments because they are only ever correct
-/// together — a call site that attached the cache and forgot the threshold got
-/// 120s while the rebuild cycle honoured the workspace's own setting, and one
-/// that forgot the freshness posture got a read surface's tolerance on a path
-/// that writes anomalies to the Insights Inbox.
-///
-/// `Default` is the no-rollup posture: no cache, so every query compiles to
-/// warehouse SQL.
-#[derive(Clone, Default)]
-pub struct RunnerPreagg {
-    pub cache: Option<Arc<RwLock<RefreshKeyCache>>>,
-    pub renewal_threshold_secs: u64,
-    pub freshness: RollupFreshness,
-}
-
-impl RunnerPreagg {
-    /// This short-circuit, or a cache-less copy of it when the request buckets
-    /// in a non-UTC timezone.
-    ///
-    /// Rollups are built UTC-truncated, and airlayer's rollup match predicate
-    /// considers granularity but not timezone — so a tz'd query served from a
-    /// rollup would get silently UTC-bucketed data. Withholding the cache makes
-    /// the executor take the warehouse path, which is correct by construction.
-    /// UTC monitors keep their rollups. (Timezone-aware rollups are an upstream
-    /// airlayer change.)
-    fn for_timezone(&self, timezone: Option<&str>) -> Self {
-        match timezone {
-            Some(tz) if tz != "UTC" => Self {
-                cache: None,
-                ..self.clone()
-            },
-            _ => self.clone(),
-        }
-    }
-}
-
 pub struct OxyMetricTreeRunner {
     /// The workspace, read-only, as the read port (depth G5b).
     workspace_manager: Arc<dyn WorkspaceSource>,

@@ -5,7 +5,9 @@
 //! The semantic layer and engine caches the middleware leaves are
 //! [`semantic_caches`]; [`WithState`] pairs any extractor with a value from
 //! router state. [`workspace_sql`] is the port a surface connects to a
-//! configured database through (domain S3-1).
+//! configured database through (domain S3-1), and [`metric_executors`] the
+//! one a metric-tree surface resolves its scan and builds its runner and
+//! executors through (domain S3-2).
 //!
 //! The one T1 home for the shared request extractors (domain S3, user decision
 //! B, 2026-12-02), so a surface reads them without naming
@@ -17,9 +19,14 @@
 //! `oxy_shared::workspace_request_facts` keys privately, so the writer and the
 //! readers cannot disagree on a key.
 
+pub mod metric_executors;
 pub mod semantic_caches;
 pub mod workspace_sql;
 
+pub use metric_executors::{
+    DrillExecutorFactory, MetricRunnerOptions, MetricScan, QueryExecutorFactory,
+    WorkspaceMetricExecutors,
+};
 pub use semantic_caches::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 pub use workspace_sql::{SqlCaller, WorkspaceSql};
 

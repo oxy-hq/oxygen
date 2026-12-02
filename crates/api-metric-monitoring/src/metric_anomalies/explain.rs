@@ -23,13 +23,12 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::error::AnomalyError;
-use crate::runtime_pool::metric_tree_runner;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_request::WithState;
-use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
-type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+use oxy_workspace_request::{MetricRunnerOptions, WithState};
+
+use crate::metric_exec::{WithExecutors, require_fresh, resolve_scan, runner};
 
 #[derive(Debug, Deserialize, Default)]
 pub struct ExplainAnomalyQuery {
@@ -46,7 +45,7 @@ pub struct ExplainAnomalyQuery {
 /// survives page refreshes without re-running the 20-30s recursive search.
 /// `?refresh=true` busts the cache for the rescan affordance in the UI.
 pub async fn explain_anomaly(
-    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
+    WithState(ScanInputs(workspace_manager, _), executors): WithExecutors<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,
@@ -88,7 +87,6 @@ pub async fn explain_anomaly(
     // that segment, not the chain-wide aggregate.
     let filters = agentic_analytics::anomaly_store::segment_query_filters(&row.filters);
 
-    use agentic_analytics::MetricTreeRunner as _;
     // Explain is the heaviest metric-tree op there is — a recursive driver
     // search that fires tens of queries — so it is the one that gains most from
     // a rollup. Attached the same way the IDE's `/metric-tree/explain` does; a
@@ -99,13 +97,20 @@ pub async fn explain_anomaly(
     let renewal_threshold_secs =
         preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager);
     // `source` owns the materialised semantic model; it has to outlive the run.
-    let source = resolve_scan(&workspace_manager, &compile)
+    let source = resolve_scan(&*executors, &workspace_manager)
         .await
         .map_err(|_| AnomalyError::Unavailable("the semantic model is not readable yet".into()))?;
-    let runner = metric_tree_runner(workspace_manager, user.id, role, local_duckdb)
-        .with_scan(source.scan.clone())
-        .with_preagg(preagg_ctx.cache.clone(), renewal_threshold_secs)
-        .requiring_fresh_rollups();
+    let runner = runner(
+        &*executors,
+        workspace_manager,
+        user.id,
+        role,
+        MetricRunnerOptions {
+            scan: Some(source.scan.clone()),
+            engine_cache: None,
+            preagg: require_fresh(preagg_ctx.cache.clone(), renewal_threshold_secs),
+        },
+    );
     let mut config = oxy_airlayer_compat::engine::metric_tree_ops::ExplainConfig::default();
     config.deep = false;
 

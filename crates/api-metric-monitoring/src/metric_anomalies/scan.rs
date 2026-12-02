@@ -14,12 +14,12 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use super::error::AnomalyError;
-use crate::runtime_pool::metric_tree_runner;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_request::WithState;
-type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+use oxy_workspace_request::{MetricRunnerOptions, WithState};
+
+use crate::metric_exec::{WithExecutors, require_fresh, runner};
 
 #[derive(Debug, Serialize)]
 pub struct ScanResponse {
@@ -93,7 +93,7 @@ pub struct ScanQuery {
 /// task continues to completion in the background — the anomalies list will
 /// reflect the new results on the next fetch.
 pub async fn run_scan(
-    WithState(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
+    WithState(WorkspaceManagerReadOnly(workspace_manager), executors): WithExecutors<
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -167,13 +167,19 @@ pub async fn run_scan(
     // `persist_scan` writes that to the Insights Inbox, and an unhealthy
     // transition pages Slack. `.monitor.yml`'s `freshness` guards *warehouse*
     // lag and knows nothing about a rollup whose `preagg_cycle` is behind.
-    let runner = Arc::new(
-        metric_tree_runner(workspace_manager.clone(), user.id, role, local_duckdb)
-            .with_preagg(
+    let runner = runner(
+        &*executors,
+        workspace_manager.clone(),
+        user.id,
+        role,
+        MetricRunnerOptions {
+            scan: None,
+            engine_cache: None,
+            preagg: require_fresh(
                 preagg_ctx.cache.clone(),
                 preagg_ctx.renewal_threshold_secs_or(&workspace_manager.config_manager),
-            )
-            .requiring_fresh_rollups(),
+            ),
+        },
     );
     let db = state.db.clone();
 

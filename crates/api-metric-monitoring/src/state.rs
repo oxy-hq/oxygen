@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-use agentic_connector::LocalDuckDb;
 use axum::extract::FromRef;
 use oxy_compile::CompileHost;
 use oxy_metric_monitoring::notify::DeliveryQueue;
+use oxy_workspace_request::WorkspaceMetricExecutors;
 
 /// What the metric tree and the anomaly inbox take from router state.
 #[derive(Clone)]
@@ -15,9 +15,10 @@ pub struct MetricMonitoringState {
     /// The compile ports `ScanInputs` resolves the scan root through
     /// (`AppState::compile_host`).
     pub compile_host: CompileHost,
-    /// The local-directory DuckDB pool `WithLocalDuckDb` hands the executor
-    /// (`AppState::local_duckdb`).
-    pub local_duckdb: &'static dyn LocalDuckDb,
+    /// The metric-executor port the metric tree and the anomaly handlers
+    /// resolve their scan and build their runner and executors through
+    /// (domain S3-2; `oxy-server`'s adapter over the workspace runtime).
+    pub executors: Arc<dyn WorkspaceMetricExecutors>,
     /// Where a manual scan queues its Insights delivery: the kernel
     /// `RunQueue` port (domain R2). `oxy-server` hands in the runtime's
     /// adapter; this crate never names it.
@@ -30,9 +31,9 @@ impl FromRef<MetricMonitoringState> for CompileHost {
     }
 }
 
-impl FromRef<MetricMonitoringState> for &'static dyn LocalDuckDb {
+impl FromRef<MetricMonitoringState> for Arc<dyn WorkspaceMetricExecutors> {
     fn from_ref(state: &MetricMonitoringState) -> Self {
-        state.local_duckdb
+        state.executors.clone()
     }
 }
 

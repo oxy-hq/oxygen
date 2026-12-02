@@ -122,7 +122,10 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
 fn metric_monitoring_state(state: &AppState) -> oxy_api_metric_monitoring::MetricMonitoringState {
     oxy_api_metric_monitoring::MetricMonitoringState {
         compile_host: CompileHost::from_ref(state),
-        local_duckdb: state.local_duckdb,
+        executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
+            CompileHost::from_ref(state),
+            state.local_duckdb,
+        ),
         run_queue: crate::runtime_host::run_queue(),
     }
 }

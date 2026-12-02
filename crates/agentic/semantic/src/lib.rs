@@ -15,8 +15,10 @@ pub mod compile;
 pub mod config;
 mod engine_compile;
 pub mod error;
+pub mod instance_scope;
 #[cfg(test)]
 mod preagg_equivalence_tests;
+pub mod rollup_freshness;
 pub mod rollup_manifests;
 /// A copy of `oxy_shared::duckdb_s3::escape_string` (domain R6 part 2).
 pub mod sql_escape;
