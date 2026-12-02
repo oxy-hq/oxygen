@@ -2,13 +2,19 @@
 //! An earlier attempt's traces (a begun run, a dead claim) are
 //! `custom_app_procedure_run_attempts`.
 //!
-//! **Replicas.** Each [`replica`] is a router over the three production
+//! **Replicas.** Each `replica` is a router over the three production
 //! procedure-run handlers with an `AppState` and `AgenticState` of its own, so
 //! two of them share nothing but the database — which is what two serve pods
 //! share. `production_mounts_the_three_routes_here` pins the paths to
-//! `public_routes()`.
+//! `oxy-api-custom-apps-agent`'s `routes()`. The replica, the driver below and
+//! the started events name that crate's handlers and executor, so since domain
+//! CA3 they are `oxy-server`'s group's (`custom_app_procedure_run_replica`): a
+//! surface may not depend on another, not even for tests. What is left here
+//! (the compiled workspace, the driver's platform, the row reads) names
+//! neither, so this group's `appearance` and `custom_app_gate_revocation` keep
+//! it, and `oxy-server`'s group `#[path]`-includes it.
 //!
-//! **Driver.** Nothing in a replica drives a run. [`spawn_driver`] drains the
+//! **Driver.** Nothing in a replica drives a run. `spawn_driver` drains the
 //! queue through `recover_pending_global_runs` (what
 //! `drivers::recovery::drive_pending` calls) with the production
 //! `ProcedureRunExecutor`, in a `CustomTaskRegistry` and loop of its own:
@@ -22,38 +28,21 @@
 //! **Identity.** `BuiltInAuthenticator` falls back to the guest when no auth
 //! method is configured; `seeded_tenant` makes that guest the org's Owner.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use agentic_pipeline::platform::PlatformContext;
-use agentic_pipeline::recovery::recover_pending_global_runs;
-use agentic_runtime::router::noop_router;
-use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::CustomTaskRegistry;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::routing::{get, post};
 use entity::customer_app_procedure_runs as proc_run;
 use entity::workspaces;
 use oxy::adapters::workspace::builder::WorkspaceBuilder;
-use oxy_api_custom_apps::automation_run::executor::{ProcedureRunExecutor, STARTED_EVENT};
-use oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND;
-use oxy_api_custom_apps::automation_run::{
-    cancel_automation_run, poll_automation_run, start_automation_run,
-};
-use oxy_app_core::AppState;
 use oxy_compile::{CompileRequest, Promotion, RevisionKind, compile_workspace, compiler_version};
 use oxy_compile_runtime::config_gate::runtime_config_gate;
 use oxy_config::workspace_origin::OnMissing;
-use oxy_shared::serve_mode::ServeMode;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
-use oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};
-use tokio::task::JoinHandle;
-use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -144,42 +133,6 @@ pub(crate) async fn fixture_with(files: &[(&str, &str)]) -> Fixture {
         workspace_id,
         _workspace_dir: dir,
     }
-}
-
-/// One serve replica: the three production handlers over state of its own.
-pub(crate) fn replica(db: &DatabaseConnection) -> Router {
-    let agentic = agentic_pipeline::state::new_agentic_state(
-        CancellationToken::new(),
-        db.clone(),
-        Arc::new(OxyThreadOwnerLookup::new(db.clone())),
-    );
-    let state = AppState {
-        enterprise: false,
-        internal: false,
-        mode: ServeMode::Cloud,
-        observability: None,
-        startup_cwd: PathBuf::new(),
-        preagg_cache: None,
-        preagg_renewal_threshold_secs: None,
-        agentic_state: Some(Arc::new(agentic)),
-        semantic_layer_cache: oxy_app_core::workspace_cache::new_semantic_layer_cache(),
-        semantic_engine_cache: oxy_app_core::workspace_cache::new_semantic_engine_cache(),
-        authz: oxy_server_authz::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-        compile_dispatcher: crate::no_compiles::factory(),
-        monitoring: crate::no_monitoring::adapters(),
-        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-        workspace_opener: crate::workspace_ports::workspace_opener(),
-        local_duckdb: crate::workspace_ports::local_duckdb(),
-        feature_flags: crate::workspace_ports::feature_flags(),
-        tenancy: crate::workspace_ports::tenancy_membership(),
-        platform_db: crate::workspace_ports::platform_db(),
-    };
-    Router::new()
-        .route(START_ROUTE, post(start_automation_run))
-        .route(POLL_ROUTE, get(poll_automation_run))
-        .route(CANCEL_ROUTE, post(cancel_automation_run))
-        .with_state(state)
 }
 
 pub(crate) async fn send(app: &Router, request: Request<Body>) -> (StatusCode, Value) {
@@ -280,80 +233,6 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
     )
 }
 
-fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
-    let mut registry = CustomTaskRegistry::new();
-    registry.register(
-        PROCEDURE_RUN_KIND,
-        Arc::new(ProcedureRunExecutor {
-            db: db.clone(),
-            host: oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-                oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                    dispatcher: crate::no_compiles::factory(),
-                    monitoring: crate::no_monitoring::adapters(),
-                    revisions: oxy_app_core::app_state::compiled_revisions(),
-                    pool_ceiling: oxy_app_core::config::BootConfig::current()
-                        .airhouse_pool
-                        .ceiling(),
-                    workspace_opener: crate::workspace_ports::workspace_opener(),
-                    local_duckdb: crate::workspace_ports::local_duckdb(),
-                    feature_flags: crate::workspace_ports::feature_flags(),
-                },
-            ),
-            // Production's port over `db`, as `oxy-server` builds it over its
-            // `AgenticState` (depth agentic-4 B4).
-            automation: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
-                agentic_pipeline::drivers::PipelineDeps {
-                    db: db.clone(),
-                    runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
-                    router: agentic_runtime::router::noop_router(),
-                },
-            )
-            .automation,
-        }),
-    );
-    Arc::new(registry)
-}
-
-/// One pass of the latency worker over `workspace_id`'s Global runs. Returns
-/// how many it took in hand.
-pub(crate) async fn drive_once(
-    db: &DatabaseConnection,
-    state: &Arc<RuntimeState>,
-    platform: &Arc<OxyProjectContext>,
-    workspace_id: Uuid,
-) -> usize {
-    let platform: Arc<dyn PlatformContext> = platform.clone();
-    recover_pending_global_runs(
-        db.clone(),
-        state.clone(),
-        platform,
-        Arc::new(agentic_pipeline::platform::IdentityResolver),
-        noop_router(),
-        Some(workspace_id),
-        Some(registry(db)),
-        // A node that leaves nothing for another: a worker's policy as far as
-        // this kind goes, and `OXY_ROLE=all`'s outright.
-        agentic_pipeline::recovery::DrivePolicy::ALL,
-    )
-    .await
-}
-
-/// A driver process: its own `RuntimeState`, polling as the latency worker does.
-pub(crate) fn spawn_driver(
-    db: DatabaseConnection,
-    platform: Arc<OxyProjectContext>,
-    workspace_id: Uuid,
-) -> JoinHandle<()> {
-    let state = Arc::new(RuntimeState::new());
-    tokio::spawn(async move {
-        loop {
-            drive_once(&db, &state, &platform, workspace_id).await;
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
-    })
-}
-
 pub(crate) async fn queue_status(db: &DatabaseConnection, run_id: &str) -> Option<String> {
     agentic_runtime::crud::get_queue_entry(db, run_id)
         .await
@@ -369,16 +248,6 @@ pub(crate) async fn run_row(db: &DatabaseConnection, run_id: &str) -> proc_run::
         .await
         .expect("run row lookup")
         .expect("the run's row")
-}
-
-pub(crate) async fn started_events(db: &DatabaseConnection, run_id: &str) -> Vec<Value> {
-    agentic_runtime::crud::get_all_events(db, run_id)
-        .await
-        .expect("events")
-        .into_iter()
-        .filter(|event| event.event_type == STARTED_EVENT)
-        .map(|event| event.payload)
-        .collect()
 }
 
 /// Wait until the driver has settled the run's own row, whatever it settled as.

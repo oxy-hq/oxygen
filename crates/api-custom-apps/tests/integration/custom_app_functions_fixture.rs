@@ -409,12 +409,13 @@ pub(crate) async fn invocations(
 /// The custom-app surface as `oxy-server`'s `surface_seams()` hands it to
 /// `oxy-app`: the `api` seam (the admin console and the lists) behind the auth
 /// stack, the `workspace` seam inside `/{workspace_id}`, and the `public` seam
-/// (health, logs, errors, webhooks, publish OIDC, debug,
-/// shell-context, threads) outside it. The public seam carries the roles only:
-/// its routes need the driver ports, so `api_router` merges them from
-/// `driver_seams` (depth agentic-4 B3), and [`flat_api_router`] does the same.
-/// Each route is mounted once; merging `public_routes(..)` onto the seam as
-/// well makes `api_router` panic on `Overlapping method route`.
+/// (health, logs, errors, webhooks, publish OIDC, debug, shell-context)
+/// outside it. The public tree rides the seam again since domain CA3: the
+/// routes that need the driver ports (the data plane and the one-shot ask) left
+/// for `oxy-api-custom-apps-agent`, which `api_router` merges from
+/// `driver_seams` with its own roles. Each route is mounted once; merging
+/// `public_routes()` beside the seam as well makes `api_router` panic on
+/// `Overlapping method route`.
 ///
 /// The jobs, task kinds, outer mount and function runtime `serve` also requires
 /// are not here: no test that routes a request through `oxy-app` reads them.
@@ -429,12 +430,12 @@ pub(crate) fn surface_seams() -> oxy_app_core::seams::SurfaceSeams {
             routes: oxy_api_custom_apps::workspace_routes(),
             decls: oxy_api_custom_apps::workspace_route_roles().to_vec(),
         },
-        // The public tree's routes are not on the seam: since depth agentic-4
-        // B3 they are built over the driver ports and merged by `api_router`
-        // itself (`oxy_server::driver_seams`). Its roles stay here, as in
-        // `oxy_server::surface_seams()`.
+        // The public tree, on the seam as in `oxy_server::surface_seams()`.
+        // The agent piece's routes (`oxy-api-custom-apps-agent`, domain CA3)
+        // arrive through `oxy_server::driver_seams`, as `api_router` merges
+        // them: this crate may not name a sibling surface, even in tests.
         public: SurfaceSeam {
-            routes: Router::new(),
+            routes: oxy_api_custom_apps::public_routes(),
             decls: oxy_api_custom_apps::public_route_roles().to_vec(),
         },
         admin: oxy_api_custom_apps::admin_sections(),
@@ -449,14 +450,15 @@ pub(crate) fn flat_api_router() -> Router {
     let seams = surface_seams();
     oxy_server::router::flat_api_surface(
         seams.api.routes,
-        // The public tree, as `api_router` merges it from the driver seams.
-        // Detached ports: no test that routes through this tree starts an ask
-        // (the one that posts one is refused at the gate).
+        // The agent piece's data plane, ask and automation run, built by
+        // `oxy-server`'s own door over detached driver ports and the same bare
+        // state `flat_api_surface` applies (no test here starts an ask).
         seams
             .public
             .routes
-            .merge(oxy_api_custom_apps::public_routes(
+            .merge(oxy_server::driver_seams::custom_apps_agent_routes(
                 &agentic_pipeline::drivers::PipelineDrivers::detached(),
+                &oxy_server::router::bare_app_state(),
             )),
         seams.admin,
         seams.admin_nests,
@@ -504,7 +506,7 @@ pub(crate) fn serve_state() -> oxy_api_custom_apps::serve::ServeState {
 pub(crate) fn query_executor()
 -> std::sync::Arc<dyn oxy_app_core::function_seam::FunctionQueryExecutor> {
     std::sync::Arc::new(
-        oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor::new(
+        oxy_api_custom_apps::function_query::DataPlaneQueryExecutor::new(
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                     compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),

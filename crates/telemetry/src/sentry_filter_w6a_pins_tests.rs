@@ -136,6 +136,8 @@ fn the_automation_run_row_keeps_its_sentry_class_after_the_move() {
         "oxy_custom_apps::usage::usage_queue",
         "oxy_api_custom_apps::agent::automation_run",
         "oxy_api_custom_apps::agent::automation_run::executor",
+        "oxy_api_custom_apps_agent::automation_run",
+        "oxy_api_custom_apps_agent::automation_run::executor",
     ] {
         assert_eq!(
             sentry_disposition(module, &Level::ERROR),

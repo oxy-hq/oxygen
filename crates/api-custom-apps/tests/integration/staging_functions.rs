@@ -21,7 +21,7 @@
 //! pager (`staging_function_pager`). This module holds the helpers they share.
 
 use entity::{apps, audit_events};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -29,47 +29,14 @@ use crate::common::demo_workspace_id;
 use crate::custom_app_functions_fixture::{
     FnCall, FunctionSpec, Tenant, call_function_with, invocations, publish_build, seeded_tenant,
 };
-/// Oxy staff, and a staging host: in `staging_agent_ask_fixture`, a fixture with
-/// no tests that `oxy-server`'s group includes too (depth E6, 5/5).
-pub(crate) use crate::staging_agent_ask_fixture::{make_guest_staff, staging_host};
-
-pub(crate) fn sandbox_host(t: &Tenant, app: &str, handle: &str) -> String {
-    format!(
-        "dev-{handle}--{}--{app}.customer-apps.oxygen-hq.com",
-        t.org_slug
-    )
-}
-
-/// The sandbox `dev-<handle>` of `app_id`, created the way the API creates it,
-/// with `planes` stored on its row when given (any JSON, readable or not).
-pub(crate) async fn create_sandbox(t: &Tenant, app_id: Uuid, handle: &str, planes: Option<Value>) {
-    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
-
-    let app = apps::Entity::find_by_id(app_id)
-        .one(&t.db)
-        .await
-        .expect("query app")
-        .expect("the app");
-    let environment = oxy_app_core::custom_app_environment::AppEnvironment::Dev {
-        handle: handle.into(),
-    };
-    oxy_api_custom_apps::custom_apps_sandboxes::ops::create(&t.db, &app, &environment, &t.guest())
-        .await
-        .expect("create the sandbox");
-    if let Some(planes) = planes {
-        t.db.execute_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "UPDATE app_environments SET planes = $3 WHERE app_id = $1 AND name = $2",
-            [app_id.into(), environment.name().into(), planes.into()],
-        ))
-        .await
-        .expect("store the planes");
-    }
-}
-
-pub(crate) fn production_host(t: &Tenant, app: &str) -> String {
-    format!("{}--{app}.customer-apps.oxygen-hq.com", t.org_slug)
-}
+/// Oxy staff, the staging, sandbox and production hosts, a sandbox, and the
+/// held rows: in `staging_agent_ask_fixture`, a fixture with no tests that
+/// `oxy-server`'s group includes too (depth E6, 5/5; the hosts, the sandbox and
+/// the held rows since domain CA3, when the agent piece's staging cases went
+/// there).
+pub(crate) use crate::staging_agent_ask_fixture::{
+    create_sandbox, held_rows, make_guest_staff, production_host, sandbox_host, staging_host,
+};
 
 /// `POST …/fn/<name>` addressed to `host`, with `extra` headers.
 pub(crate) async fn call_on(
@@ -87,16 +54,6 @@ pub(crate) async fn call_on(
 pub(crate) fn data(call: &FnCall) -> &Value {
     call.frame("data")
         .unwrap_or_else(|| panic!("no data frame ({}): {}", call.status, call.raw))
-}
-
-/// Every `app.staging.held` row of the tenant's org.
-pub(crate) async fn held_rows(t: &Tenant) -> Vec<audit_events::Model> {
-    audit_events::Entity::find()
-        .filter(audit_events::Column::Action.eq("app.staging.held"))
-        .filter(audit_events::Column::OrgId.eq(t.org_id))
-        .all(&t.db)
-        .await
-        .expect("query audit_events")
 }
 
 /// The host ops a held row lists (`storage.put`, `tx.commit`, …).

@@ -60,6 +60,10 @@ oxy-api-identity = { path = "../api-identity" }
 oxy-api-operating-graph = { path = "../api-operating-graph" }
 # default-features off so the `custom-app-functions` feature above is the one switch for V8.
 oxy-api-custom-apps = { path = "../api-custom-apps", default-features = false }
+# The custom-app data plane and agent surface, cut out of oxy-api-custom-apps
+# in domain CA3: mounted on the public seam (`driver_seams`), its executors
+# registered in `drivers::driver_tasks`.
+oxy-api-custom-apps-agent = { path = "../api-custom-apps-agent" }
 oxy-custom-apps = { workspace = true }
 oxy-app-core = { workspace = true }
 # The host-dispatch layers and their state (`HostDispatch`), mounted in
@@ -252,6 +256,9 @@ tar = { workspace = true }
 # `routing::fleet_canary` (up from oxy-app's `tests/routing` in decompose LIFT)
 # serializes the cases that flip the process-global workspace-fs probe.
 serial_test = { workspace = true }
+# The custom-app agent piece's cases (domain CA3) name `WorkspaceContext` and,
+# through `oxy-api-threads`' queued chat fakes, `IntegrationConfig`.
+agentic-automation = { workspace = true }
 # The recovery cases that need two surfaces (depth E6, 5/5:
 # `custom_app_ask_recovery`, `queued_chat_recovery`): the monitoring-port fake
 # their fixtures' host takes (`no_monitoring`, the test-utils harness).

@@ -34,6 +34,9 @@ const THE_ONE_CALLER: &str = "../custom-apps/src/core/gate.rs";
 /// with the call that hands it the gate's answer.
 const SURFACES: &[&str] = &[
     "../api-custom-apps/src/serve/custom_apps_gates.rs",
+    // Its twin in the agent piece (domain CA3): a surface may not import a
+    // sibling, so the data plane's metric-tree twins state the same wrapper.
+    "../api-custom-apps-agent/src/custom_apps_gates.rs",
     "../api-world-model/src/customer_app/mod.rs",
 ];
 const SURFACE_CALL: &str = "open_semantic_boundary(app.gated(), &host)";
@@ -162,7 +165,7 @@ fn both_surfaces_take_the_gates_answer_from_gated() {
 }
 
 /// `open_semantic_boundary` runs no gate: the surface must have run it. So
-/// its production callers are exactly the two surface wrappers in
+/// its production callers are exactly the surface wrappers in
 /// [`SURFACES`], and in each the gate call comes before the boundary call. A
 /// new caller anywhere else could open the boundary for a caller and a pin
 /// no gate admitted.

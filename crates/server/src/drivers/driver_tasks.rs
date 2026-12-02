@@ -105,9 +105,9 @@ pub(super) fn register(
     // the caller the request authenticated, never from this driver's platform,
     // and runs its steps on the automation port (B4; a `TaskSeam` before).
     reg.register(
-        oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
+        oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND,
         Arc::new(
-            oxy_api_custom_apps::automation_run::executor::ProcedureRunExecutor {
+            oxy_api_custom_apps_agent::automation_run::executor::ProcedureRunExecutor {
                 db: deps.db.clone(),
                 host: host(deps),
                 automation: drivers.automation.clone(),
@@ -199,12 +199,14 @@ fn register_agent_runs(
     // request authenticated, read off the run row, never from this driver's
     // subject-less platform (B3; a `TaskSeam` in `custom_apps_seams` before).
     reg.register(
-        oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND,
-        Arc::new(oxy_api_custom_apps::agent_ask::executor::AgentAskExecutor {
-            db: deps.db.clone(),
-            host: host(deps),
-            analytics: drivers.analytics.clone(),
-        }),
+        oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND,
+        Arc::new(
+            oxy_api_custom_apps_agent::agent_ask::executor::AgentAskExecutor {
+                db: deps.db.clone(),
+                host: host(deps),
+                analytics: drivers.analytics.clone(),
+            },
+        ),
     );
 }
 
@@ -220,8 +222,8 @@ mod tests {
                 oxy_api_eval::runs::executor::EVAL_RUN_KIND,
                 agentic_ports::queued_run::CHAT_RUN_KIND,
                 agentic_ports::queued_run::memory_merge::MEMORY_MERGE_KIND,
-                oxy_api_custom_apps::agent_ask::task::AGENT_ASK_KIND,
-                oxy_api_custom_apps::automation_run::task::PROCEDURE_RUN_KIND,
+                oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND,
+                oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND,
                 oxy_api_previews::sample::PREVIEW_AIRWAY_SAMPLE_KIND,
                 oxy_api_custom_apps::app_function_executor::APP_FUNCTION_KIND,
             ]

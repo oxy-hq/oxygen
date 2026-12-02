@@ -33,6 +33,8 @@ pub mod oltp_changes;
 pub mod platform_access;
 pub mod publish_authz;
 pub mod reach;
+/// The data plane's read-only SQL gate and row cap (`/query`, `ctx.query`).
+pub mod read_only_sql;
 pub mod resolve;
 pub mod sandbox_activity;
 pub mod sandbox_instance;
@@ -43,6 +45,7 @@ pub mod secret_audit;
 pub mod secret_grants;
 pub mod secret_scope;
 pub mod source;
+pub mod staging_held;
 pub mod staging_pin;
 pub mod sync;
 pub mod thread_source;

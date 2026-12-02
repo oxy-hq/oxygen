@@ -48,7 +48,7 @@ fn a_drop_target_reaches_no_sentry_surface_through_the_shipped_layers() {
     const DROPPED: [&str; 3] = [
         "custom_app_function",
         "oxy::app_function",
-        "oxy_api_custom_apps::agent::data_plane::query",
+        "oxy_api_custom_apps_agent::data_plane::query",
     ];
     for target in DROPPED {
         for level in [Level::ERROR, Level::WARN, Level::INFO] {
@@ -62,8 +62,8 @@ fn a_drop_target_reaches_no_sentry_surface_through_the_shipped_layers() {
         tracing::info!(target: "custom_app_function", "tenant info");
         tracing::error!(target: "oxy::app_function", "pager error");
         tracing::warn!(target: "oxy::app_function", "pager warn");
-        tracing::error!(target: "oxy_api_custom_apps::agent::data_plane::query", "query error");
-        tracing::warn!(target: "oxy_api_custom_apps::agent::data_plane::query", "query warn");
+        tracing::error!(target: "oxy_api_custom_apps_agent::data_plane::query", "query error");
+        tracing::warn!(target: "oxy_api_custom_apps_agent::data_plane::query", "query warn");
         tracing::error!(target: "oxy_app::server::api::threads", "oxy's own error");
     });
 

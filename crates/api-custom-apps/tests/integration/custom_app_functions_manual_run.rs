@@ -34,7 +34,6 @@
 //! `held_readback`, `call_trace_readback`, `run_readback`, `log_reads` and
 //! `slug_invocation_reads`;
 //! `publish_token_router` (a real token through real authentication),
-//! `run_stream_scope` (a custom app's own run stream and cancel) and
 //! `partner_audit` (what a partner reads of the audit trail). They hang here
 //! rather than in `main.rs`: they drive the same router and driver.
 //!
@@ -56,7 +55,6 @@ mod publish_token_router;
 mod readback;
 mod run_audit;
 mod run_readback;
-mod run_stream_scope;
 mod sandbox_build_reach;
 mod slug_invocation_reads;
 

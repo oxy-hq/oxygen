@@ -12,12 +12,14 @@ use std::sync::Arc;
 
 use axum::http::{HeaderMap, HeaderValue};
 use entity::users::UserStatus;
+use entity::{apps, audit_events};
 use oxy_auth::types::AuthenticatedUser;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_workspace_runtime::custom_apps_gates::build_project_context;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use oxy_workspace_runtime::write_hold::{HoldScope, scope_if};
-use sea_orm::EntityTrait;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use serde_json::Value;
 use uuid::Uuid;
 
 use crate::common::demo_workspace_id;
@@ -115,4 +117,52 @@ pub(crate) fn make_guest_staff() {
 
 pub(crate) fn staging_host(t: &Tenant, app: &str) -> String {
     format!("staging--{}--{app}.customer-apps.oxygen-hq.com", t.org_slug)
+}
+
+pub(crate) fn sandbox_host(t: &Tenant, app: &str, handle: &str) -> String {
+    format!(
+        "dev-{handle}--{}--{app}.customer-apps.oxygen-hq.com",
+        t.org_slug
+    )
+}
+
+/// The sandbox `dev-<handle>` of `app_id`, created the way the API creates it,
+/// with `planes` stored on its row when given (any JSON, readable or not).
+pub(crate) async fn create_sandbox(t: &Tenant, app_id: Uuid, handle: &str, planes: Option<Value>) {
+    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
+
+    let app = apps::Entity::find_by_id(app_id)
+        .one(&t.db)
+        .await
+        .expect("query app")
+        .expect("the app");
+    let environment = oxy_app_core::custom_app_environment::AppEnvironment::Dev {
+        handle: handle.into(),
+    };
+    oxy_api_custom_apps::custom_apps_sandboxes::ops::create(&t.db, &app, &environment, &t.guest())
+        .await
+        .expect("create the sandbox");
+    if let Some(planes) = planes {
+        t.db.execute_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "UPDATE app_environments SET planes = $3 WHERE app_id = $1 AND name = $2",
+            [app_id.into(), environment.name().into(), planes.into()],
+        ))
+        .await
+        .expect("store the planes");
+    }
+}
+
+pub(crate) fn production_host(t: &Tenant, app: &str) -> String {
+    format!("{}--{app}.customer-apps.oxygen-hq.com", t.org_slug)
+}
+
+/// Every `app.staging.held` row of the tenant's org.
+pub(crate) async fn held_rows(t: &Tenant) -> Vec<audit_events::Model> {
+    audit_events::Entity::find()
+        .filter(audit_events::Column::Action.eq("app.staging.held"))
+        .filter(audit_events::Column::OrgId.eq(t.org_id))
+        .all(&t.db)
+        .await
+        .expect("query audit_events")
 }

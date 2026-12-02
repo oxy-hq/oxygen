@@ -94,10 +94,11 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // The custom-app automation run's start (`POST …/procedures/{procedure_id}/runs`)
     // finds the automation through `ConfigManager::list_automations`, which
     // owns the compiled-vs-disk choice and reads the request's revision; the
-    // route is declared FleetOk in `public_route_roles`, as it was under
-    // `route_fleet` in `oxy-app`. The working-copy needles still apply.
+    // route is declared FleetOk in the agent piece's `route_roles` (in
+    // `public_route_roles` until domain CA3), as it was under `route_fleet` in
+    // `oxy-app`. The working-copy needles still apply.
     (
-        "api-custom-apps/src/agent/automation_run/mod.rs",
+        "api-custom-apps-agent/src/automation_run/mod.rs",
         "ConfigManager",
     ),
     // The eval-run route reads the test files from the compile boundary
@@ -107,7 +108,7 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // Its unit tests build a manager over a temp directory to drive that
     // lookup without a database. Test code, mounted on no route.
     (
-        "api-custom-apps/src/agent/automation_run/tests.rs",
+        "api-custom-apps-agent/src/automation_run/tests.rs",
         "workspace_path",
     ),
 ];
@@ -211,6 +212,12 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // and the function entry reads the promoted revision, so nothing here
         // touches a working copy.
         "../api-custom-apps/src",
+        // The custom-app data plane and agent surface, cut out of the crate
+        // above in domain CA3 (2026-12-02): the query routes, the metric-tree
+        // twins, the ask, the run stream, the automation run and the threads.
+        // Declared FleetOk by hand in its `route_roles()`; they read the
+        // compiled revision, the warehouse and Postgres, never a working copy.
+        "../api-custom-apps-agent/src",
         // Extracted from `src/server/api/source_upload.rs`, merged inside the
         // `/{workspace_id}` nest. Declared FleetOk in its `route_roles()`: it
         // writes to S3 and reads the pipeline definition through

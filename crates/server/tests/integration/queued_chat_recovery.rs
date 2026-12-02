@@ -19,7 +19,7 @@ use agentic_runtime::crud;
 use agentic_runtime::requester::Requester;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::CustomTaskRegistry;
-use oxy_api_custom_apps::agent_ask::caller::CallerRunResolver;
+use oxy_api_custom_apps_agent::agent_ask::caller::CallerRunResolver;
 use serde_json::json;
 
 #[path = "../../../api-threads/tests/integration/queued_chat_run/chat_fixture.rs"]
@@ -27,7 +27,7 @@ use serde_json::json;
 mod chat_fixture;
 #[path = "../../../api-threads/tests/integration/queued_chat_run/fixture.rs"]
 #[allow(dead_code)]
-mod fixture;
+pub(crate) mod fixture;
 use chat_fixture::executor;
 use fixture::{AGENT, HOST, began, fixture, queued_chat, requester};
 

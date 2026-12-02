@@ -83,8 +83,8 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
     // A server with a sign-in configured, as every cloud one is; without one the
     // caller is the zero-config guest.
     oxy_auth::built_in::set_auth_configured(true);
-    let app = public_routes(&agentic_pipeline::drivers::PipelineDrivers::detached()).with_state(
-        bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+    let app =
+        public_routes().with_state(bare_app_state(oxy_app_core::app_state::BareAppStateParts {
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
             compile_dispatcher: crate::no_compiles::factory(),
@@ -95,8 +95,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
             feature_flags: crate::workspace_ports::feature_flags(),
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
-        }),
-    );
+        }));
     let path = format!("/projects/{}/shell-context/mode", Uuid::new_v4());
     for (method, body) in [
         ("GET", ""),
@@ -129,8 +128,8 @@ fn guarded_api() -> Router {
     Router::new()
         .nest(
             "/api",
-            public_routes(&agentic_pipeline::drivers::PipelineDrivers::detached()).with_state(
-                bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+            public_routes().with_state(bare_app_state(
+                oxy_app_core::app_state::BareAppStateParts {
                     authz: oxy_server_authz::enforcer(),
                     compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
                     compile_dispatcher: crate::no_compiles::factory(),
@@ -141,8 +140,8 @@ fn guarded_api() -> Router {
                     feature_flags: crate::workspace_ports::feature_flags(),
                     tenancy: crate::workspace_ports::tenancy_membership(),
                     platform_db: crate::workspace_ports::platform_db(),
-                }),
-            ),
+                },
+            )),
         )
         .layer(axum::middleware::from_fn_with_state(
             Arc::new(NoWorkspaceActions) as Arc<dyn WorkspaceActions>,

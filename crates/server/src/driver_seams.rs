@@ -42,10 +42,11 @@ pub struct DriverSeams {
 pub const DRIVER_SEAMS: DriverSeams = DriverSeams {
     // `/documents/ask` answers through `AnalyticsRuns::headless`.
     api: &[documents_routes],
-    // Slack's webhooks start agent runs; the custom-app public tree's
+    // Slack's webhooks start agent runs; the custom-app agent piece's
     // one-shot ask (`/projects/{project_id}/agents/{agent_id}/asks`) starts
-    // one (depth agentic-4 B3). Its roles stay in `public_route_roles()`.
-    public: &[slack_public_routes, custom_apps_public_routes],
+    // one (depth agentic-4 B3; `oxy-api-custom-apps-agent` since domain CA3).
+    // Their roles stay in `SurfaceSeams::public`.
+    public: &[slack_public_routes, custom_apps_agent_routes],
     // Airway's lease reads and releases (`AirwayRuns`), and a schedule's
     // run-now and backfill (`ScheduleFire`) (depth agentic-4 B4). Their roles
     // stay in `SurfaceSeams::workspace`.
@@ -68,6 +69,28 @@ fn documents_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<
     .with_state(())
 }
 
+/// `oxy-api-custom-apps-agent`'s router (domain CA3), over its own state: the
+/// router state its handlers read and the `app.staging.held` writer
+/// (`oxy_api_custom_apps::staging_held`), the port by which a held ask or
+/// automation run is recorded without the piece naming its sibling. Applied
+/// inside the surface, lifted into `AppState`'s tree with the unit state.
+/// Public so a sibling surface's tests build the tree as served from this one
+/// door (`oxy-api-custom-apps`' flat test router): they may take `oxy-server`
+/// as a dev-dependency, never the agent piece itself.
+pub fn custom_apps_agent_routes(
+    drivers: &AgenticDrivers,
+    state: &AppState,
+) -> axum::Router<AppState> {
+    oxy_api_custom_apps_agent::routes(
+        drivers,
+        oxy_api_custom_apps_agent::CustomAppsAgentState {
+            app: state.clone(),
+            held: oxy_api_custom_apps::staging_held::held_log(),
+        },
+    )
+    .with_state(())
+}
+
 /// `oxy-api-slack`'s public router, over its own state (domain S1): the
 /// semantic caches and runtime ports its two webhooks build an agent run's
 /// host from, copied out of `state` here and applied inside the surface.
@@ -80,11 +103,6 @@ fn slack_public_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Rout
         },
     )
     .with_state(())
-}
-
-/// The builder below is over `AppState` still and needs no state value.
-fn custom_apps_public_routes(drivers: &AgenticDrivers, _: &AppState) -> axum::Router<AppState> {
-    oxy_api_custom_apps::public_routes(drivers)
 }
 
 /// `oxy-api-airway`'s and `oxy-api-automations`' routers, each over its own

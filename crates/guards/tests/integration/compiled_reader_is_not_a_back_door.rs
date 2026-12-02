@@ -222,6 +222,14 @@ fn source_files() -> Vec<(String, String)> {
         "../api-custom-apps/src/",
         &mut out,
     );
+    // The agent piece, cut out of `oxy-api-custom-apps` in domain CA3.
+    let custom_apps_agent = crate::guards_root().join("../api-custom-apps-agent/src");
+    walk(
+        &custom_apps_agent,
+        &custom_apps_agent,
+        "../api-custom-apps-agent/src/",
+        &mut out,
+    );
     let source_upload = crate::guards_root().join("../api-airway/src");
     walk(
         &source_upload,

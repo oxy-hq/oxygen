@@ -32,7 +32,7 @@ use oxy_api_custom_apps::custom_apps_sandboxes::{
 };
 use oxy_api_custom_apps::custom_apps_usage_backfill::{self, USAGE_BACKFILL_KIND};
 use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
-use oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor;
+use oxy_api_custom_apps::function_query::DataPlaneQueryExecutor;
 use oxy_api_custom_apps::oltp_changes::relay as oltp_changes_relay;
 use oxy_api_custom_apps::oltp_changes::relay::sweep as oltp_changes_sweep;
 use oxy_api_custom_apps::serve as custom_apps_serve;
@@ -320,7 +320,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
         BackgroundSeam {
             name: "custom_app_automation_run_sweep",
             start: |deps| {
-                oxy_api_custom_apps::automation_run::spawn_periodic_sweep(
+                oxy_api_custom_apps_agent::automation_run::spawn_periodic_sweep(
                     deps.db.clone(),
                     deps.shutdown.clone(),
                 );

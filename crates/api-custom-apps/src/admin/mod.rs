@@ -5,6 +5,9 @@
 
 pub mod app_publish_tokens;
 pub mod apps;
+/// The console's sandbox-agent refusal tables (out of the `agent` group with
+/// domain CA3, 2026-12-02).
+pub mod custom_apps_agent_refusal;
 pub mod oxy_access;
 
 // The rest of the `admin` group (domain phase CA3), re-exported at the crate root.

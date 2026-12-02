@@ -1,0 +1,80 @@
+[package]
+name = "oxy-api-custom-apps-agent"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "Custom Apps data plane and agent surface: a bundle's /query and /semantic-query, the metric tree's twins, the one-shot agent ask, its run stream, the automation run and the bundle's thread history — a sibling of oxy-api-custom-apps mounted by oxy-server (domain CA3)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps (domain CA3, 2026-12-02). A surface: it names
+# the custom-app cores (oxy-custom-apps) and the tier-2 crates the gate and the
+# runtime host compose, never oxy-api-custom-apps itself (a sibling). What it
+# needs from there arrives through a port oxy-server wires: the
+# `app.staging.held` writer (`oxy_custom_apps::staging_held::HeldLog`).
+[dependencies]
+# `data_plane`: the query routes' OpenAPI operations and request/response schemas.
+utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
+utoipa-axum = { workspace = true }
+indexmap = { workspace = true }  # `data_plane::query`: column order in a result row
+oxy-workspace-runtime = { workspace = true } # the semantic boundary, gates, metric-tree executor, queued runs
+oxy-previews = { workspace = true }          # the preview run queue and namespace (a preview automation run)
+oxy-app-core = { workspace = true }          # AppState, the gate's response envelope, the environment request
+oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget
+oxy-semantic = { workspace = true }          # the metric tree's pure ops: build, subtree, sensitivity, predict
+oxy-custom-apps = { workspace = true }       # the gate's decision half, planes, staging pin, the held-row port
+oxy-config = { workspace = true }            # the workspace ports (`FunctionProjectContext::workspace`)
+oxy-auth = { workspace = true }              # the token kinds
+oxy-platform = { workspace = true }
+oxy-server-authz = { workspace = true }      # Caller, the enforcer the gate is asked with
+contracts-authz = { workspace = true }       # Caller, as `reach_of_viewer` takes it
+oxy-shared = { workspace = true }
+oxy-telemetry = { workspace = true }         # the custom-app Sentry hub
+entity = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+agentic-connector = { workspace = true }
+agentic-core = { workspace = true }
+# The agentic driver ports (depth agentic-4 B3): the ask's start, check, seed
+# and drive (`AnalyticsRuns`), the automation run's (`AutomationRuns`).
+agentic-ports = { workspace = true }
+agentic-automation = { workspace = true }
+agentic-runtime = { workspace = true }
+agentic-semantic = { workspace = true }
+oxy-airlayer-compat = { workspace = true }   # `MetricTreeRunner`, the trait the metric-tree twins drive the runner through
+async-trait = { workspace = true }
+futures = { workspace = true }
+async-stream = { workspace = true }
+serde_yaml = { workspace = true }
+thiserror = { workspace = true }
+regex = { workspace = true }
+sentry = { workspace = true }
+tokio-util = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+# The real `CompileHost` an executor test's runtime host takes.
+oxy-compile-runtime = { workspace = true }
+# Detached driver ports for the executor tests (`PipelineDrivers::detached`).
+agentic-pipeline = { workspace = true }
+# The automation run's tests build a workspace manager over a temp dir, and the
+# `#[path]`-included workspace ports (`crates/server/src/workspace_ports.rs`)
+# name the loader, the flag store and the membership port.
+oxy = { workspace = true }
+oxy-feature-flags = { workspace = true }
+oxy-tenancy = { workspace = true }
+tempfile = { workspace = true }
+# The in-source DB tests' harness (`oxy_test_utils::db`).
+oxy-test-utils = { workspace = true }
+
+[lints]
+workspace = true

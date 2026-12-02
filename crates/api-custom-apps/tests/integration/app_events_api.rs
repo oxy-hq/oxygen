@@ -274,7 +274,7 @@ pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (Sta
         None => request.body(Body::empty()),
     }
     .expect("request");
-    let response = public_routes(&agentic_pipeline::drivers::PipelineDrivers::detached())
+    let response = public_routes()
         .with_state(bare_app_state(oxy_app_core::app_state::BareAppStateParts {
             authz: oxy_server_authz::enforcer(),
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),

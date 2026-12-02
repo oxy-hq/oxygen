@@ -2,7 +2,8 @@
 //! `app.staging.held` audit row.
 //!
 //! **The writer** ([`record_held`]) is the only place an `app.staging.held`
-//! audit row is built. A staging `/fn` invocation's held-write log
+//! audit row is built. The agent piece (`oxy-api-custom-apps-agent`) reaches it
+//! through the [`HeldLog`] port, [`held_log`]. A staging `/fn` invocation's held-write log
 //! (`custom_apps_functions::host::held_log`) calls it on flush, on a late
 //! note and on drop; a staging agent ask and a staging automation run call
 //! it with their own `function_or_surface`. One shape, so the list
@@ -16,43 +17,34 @@
 use oxy_app_core::audit::AuditEntry;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
-use uuid::Uuid;
 
 use crate::write_record_audit::{actor_entry, with_first_target};
-use oxy_custom_apps::write_record::{ACTION_STAGING_HELD, WriteRecord};
+use oxy_custom_apps::write_record::ACTION_STAGING_HELD;
 
-/// Who caused a held row.
-#[derive(Debug, Clone)]
-pub enum HeldActor {
-    /// The verified user (`audit_events.actor_user_id`).
-    User { id: Uuid, email: Option<String> },
-    /// The platform acting for the app (`system:app:<slug>`). Only a
-    /// function run (behind `custom-app-functions`) has no human caller.
-    System,
+// The row's shape is `oxy-custom-apps`', below this crate and the agent
+// piece (`oxy-api-custom-apps-agent`, domain CA3), which record through
+// [`held_log`].
+pub use oxy_custom_apps::staging_held::{HeldActor, HeldLog, HeldRow};
+
+/// The [`HeldLog`] port over [`record_held`]: what `oxy-server` hands the
+/// agent piece, so a held ask or automation run is written by the same writer
+/// as a held `/fn` call.
+pub fn held_log() -> &'static dyn HeldLog {
+    static LOG: AuditHeldLog = AuditHeldLog;
+    &LOG
 }
 
-/// One `app.staging.held` row: every call one staging invocation, ask or run
-/// held or refused.
-#[derive(Debug, Clone)]
-pub struct HeldRow {
-    pub app_id: Uuid,
-    pub app_slug: String,
-    pub org_id: Uuid,
-    pub project_id: Uuid,
-    /// `staging`, or a `dev-<handle>` slot.
-    pub environment: String,
-    pub actor: HeldActor,
-    /// The function's name, or the surface (`agent`, `automation`).
-    pub function_or_surface: String,
-    /// `route` / `schedule` / `airway` / `manual`, or the surface's own.
-    pub mode: String,
-    pub request_id: Option<Uuid>,
-    pub writes: Vec<WriteRecord>,
-    pub invocation_id: Option<Uuid>,
-    pub trace_id: Option<String>,
-    /// The sandbox agent token behind the run, written as `metadata.token_id`
-    /// when there is one. Every other row's metadata is as it was.
-    pub token_id: Option<Uuid>,
+/// [`held_log`]'s value: [`record_held`] on the connection it is handed.
+struct AuditHeldLog;
+
+impl HeldLog for AuditHeldLog {
+    fn record_held<'a>(
+        &'a self,
+        db: &'a DatabaseConnection,
+        row: HeldRow,
+    ) -> oxy_custom_apps::staging_held::HeldFuture<'a> {
+        Box::pin(record_held(db, row))
+    }
 }
 
 /// The audit entry for `row`. Metadata keeps every field the host wrote
@@ -97,6 +89,8 @@ pub async fn record_held(db: &DatabaseConnection, row: HeldRow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oxy_custom_apps::write_record::WriteRecord;
+    use uuid::Uuid;
 
     fn row(actor: HeldActor) -> HeldRow {
         HeldRow {

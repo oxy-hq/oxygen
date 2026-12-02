@@ -276,7 +276,7 @@ where
 }
 
 /// The mechanism behind the two custom-app data-plane spawns (the agent
-/// ask and the automation run, both now `oxy-api-custom-apps`'s
+/// ask and the automation run, both now `oxy-api-custom-apps-agent`'s
 /// `agent_ask` and `automation_run`): both return 202
 /// while the run continues, so by the time the pipeline captures anything
 /// the request's hub has unwound.
@@ -486,9 +486,19 @@ fn oxy_server_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
+/// `oxy-api-custom-apps`' sources, and its agent piece's: the data plane, the
+/// agent ask and the automation run, cut out into `oxy-api-custom-apps-agent`
+/// in domain CA3 (2026-12-02).
+fn custom_app_sources(crate_root: &Path, files: &mut Vec<PathBuf>) {
+    for dir in ["../api-custom-apps/src", "../api-custom-apps-agent/src"] {
+        rust_files(&crate_root.join(dir), files);
+    }
+}
+
 /// Every source file under `src/server`, under `oxy-api-custom-apps`
 /// (`../api-custom-apps/src`, where the function runtime, the job executor
-/// and publish now live) and under `oxy-api-world-model`'s customer-app
+/// and publish now live), under its agent piece (`../api-custom-apps-agent/src`,
+/// the data plane, the ask and the automation run) and under `oxy-api-world-model`'s customer-app
 /// twins (`../api-world-model/src/customer_app`) but this one, as `(path relative to the crate,
 /// raw source)`, sorted — the one traversal both the walk's
 /// scope and the entry-point derivation read, so a violation in either
@@ -499,7 +509,7 @@ fn server_sources() -> Vec<(String, String)> {
     let mut files = Vec::new();
     // oxy-app's `src/server` was walked first until decompose DEL deleted the
     // crate (2026-11-25); it held only re-exports by then.
-    rust_files(&crate_root.join("../api-custom-apps/src"), &mut files);
+    custom_app_sources(crate_root, &mut files);
     // The world model's customer-app twins, which enter through
     // `enter_semantic_boundary` from `oxy-api-world-model`.
     rust_files(
@@ -619,8 +629,9 @@ fn server_sources() -> Vec<(String, String)> {
 /// The driver side of a custom app's procedure run. It passes no gate — the
 /// request that did is long gone — so it is kept in the walk by name, like
 /// the function job executor: it mints [`custom_app_hub`] for a run whose
-/// automation is tenant-authored. `oxy-api-custom-apps`' since 2026-11-14.
-const PROCEDURE_RUN_EXECUTOR: &str = "../api-custom-apps/src/agent/automation_run/executor.rs";
+/// automation is tenant-authored. `oxy-api-custom-apps`' since 2026-11-14, its
+/// agent piece's (`oxy-api-custom-apps-agent`) since domain CA3.
+const PROCEDURE_RUN_EXECUTOR: &str = "../api-custom-apps-agent/src/automation_run/executor.rs";
 
 /// Publish, in `oxy-api-custom-apps`.
 const CUSTOM_APPS_PUBLISH: &str = "../api-custom-apps/src/publish/custom_apps_publish.rs";
@@ -707,12 +718,12 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
 fn every_custom_app_data_plane_spawn_carries_a_hub() {
     const UNHUBBED: &[Unhubbed] = &[
         Unhubbed {
-            file: "../api-custom-apps/src/agent/automation_run/mod.rs",
+            file: "../api-custom-apps-agent/src/automation_run/mod.rs",
             site: "spawn_periodic_sweep",
             why: "a boot-time loop started as a `SurfaceSeams::background` job, not request \
                   work: there is no request hub to inherit. What it can report is Oxy's \
                   own `customer_app_procedure_runs` UPDATE failing, and since 2026-11-14 \
-                  that line comes from `oxy_api_custom_apps::automation_run`, which \
+                  that line comes from `oxy_api_custom_apps_agent::automation_run`, which \
                   `drop_log` drops on every Sentry surface — so a failure shows up only \
                   in the platform logs. A `custom_app_hub()` would change nothing.",
         },
@@ -850,12 +861,12 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
             .collect()
     };
     const THROUGH_THE_HELPER: [&str; 2] = [
-        "../api-custom-apps/src/agent/data_plane/metric_tree.rs",
+        "../api-custom-apps-agent/src/data_plane/metric_tree.rs",
         "../api-world-model/src/customer_app/cohort.rs",
     ];
     const THROUGH_THE_GATE: [&str; 2] = [
-        "../api-custom-apps/src/agent/data_plane/query.rs",
-        "../api-custom-apps/src/agent/data_plane/semantic_query.rs",
+        "../api-custom-apps-agent/src/data_plane/query.rs",
+        "../api-custom-apps-agent/src/data_plane/semantic_query.rs",
     ];
 
     let scope = paths(&GATE_ENTRY_POINTS);
@@ -923,7 +934,7 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
 ///
 /// The SDK's handlers share their names with the IDE's — `post_baseline`
 /// is defined in both `api-metric-monitoring`'s `metric_tree.rs` and
-/// `api-custom-apps`'
+/// `api-custom-apps-agent`'s
 /// `data_plane/metric_tree.rs`
 /// — so a file that *defines* a function of the name is not counted as
 /// calling it: its `name(` is its own. A genuine cross-file call of a

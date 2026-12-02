@@ -255,7 +255,8 @@ async fn the_served_openapi_document_includes_the_surfaces() {
         );
     }
     // The custom-app data plane, which `oxyc schema` answers from: its
-    // handlers moved to `oxy-api-custom-apps` (`data_plane`).
+    // handlers moved to `oxy-api-custom-apps` (`data_plane`), and on to
+    // `oxy-api-custom-apps-agent` in domain CA3.
     for path in [
         "/projects/{project_id}/query",
         "/projects/{project_id}/semantic-query",

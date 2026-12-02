@@ -101,7 +101,7 @@ const ALLOWED: &[(&str, &str)] = &[
          engine.",
     ),
     (
-        "crates/api-custom-apps/src/agent/data_plane/metric_tree.rs",
+        "crates/api-custom-apps-agent/src/data_plane/metric_tree.rs",
         "`run_baseline_query`, on the same customer-app boundary as \
          the world-model breakdown above: these routes are merged beside the \
          public tree, which does not carry `workspace_middleware`, so \

@@ -69,13 +69,14 @@ async fn a_function_reads_the_registry_whole_and_the_roster_by_audience() {
     );
 }
 
-/// The two surfaces that answer `ctx.user.reach` compose the viewer's standing
+/// The surfaces that answer `ctx.user.reach` compose the viewer's standing
 /// (`oxy_custom_apps::reach::viewer_standing`) and positions (`held_by`) each
 /// on their own since depth D5 (`reach_of_viewer` in `oxy-api-custom-apps`'
-/// `custom_apps_gates` and in `oxy-api-world-model`'s `customer_app`). They
-/// must agree, for every viewer, and agree with the rule over the same
-/// standing (`load_reach`): an app is named nowhere here, so neither is an app
-/// admin.
+/// `custom_apps_gates`, in `oxy-api-world-model`'s `customer_app`, and, since
+/// domain CA3, in `oxy-api-custom-apps-agent`'s `custom_apps_gates`, behind
+/// `/semantic-query`). They must agree, for every viewer, and agree with the
+/// rule over the same standing (`load_reach`): an app is named nowhere here,
+/// so none is an app admin.
 #[tokio::test]
 async fn both_surfaces_compose_the_same_reach() {
     use oxy_api_operating_graph::reach::{Caller, load_reach};
@@ -125,7 +126,16 @@ async fn both_surfaces_compose_the_same_reach() {
             None,
         )
         .await;
+        let agent = oxy_api_custom_apps_agent::custom_apps_gates::reach_of_viewer(
+            reads,
+            fx.org,
+            &viewer,
+            Uuid::new_v4(),
+            None,
+        )
+        .await;
         assert_eq!(gates, world_model, "the two surfaces disagree for {who}");
+        assert_eq!(gates, agent, "the agent piece disagrees for {who}");
         let rule = load_reach(&db, fx.org, who, standing).await.expect("reach");
         assert_eq!(gates, rule, "the surfaces drifted from the rule for {who}");
     }

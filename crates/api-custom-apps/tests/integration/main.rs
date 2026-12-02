@@ -57,12 +57,6 @@
 //! | `app_checker` | the platform checker (an `app_checker` service token in `x-api-key`): a staging page opens to it and production's does not; a `/fn` call, a form post or a `PUT` on the serve tree is refused before it runs; the app's own staging data read passes the read gate, while the ordinary gate, a production read and another workspace refuse it; through the served `/api` tree it claims, settles, reads the stylesheets of and reports a build's checks, each answer in the contract's shape, and is refused the console (the checks' own `show` and `rerun` included); it checks staging and no other environment; a sandbox agent token is refused the runner routes by the allow-list, by the handler's extractor and by the model |
 //! | `build_checks` | promote checks, phase 1: a staging publish queues one checks task with its four `queued` rows before it answers, once per build; a staging rollback queues them through the promote path; the registered executor only starts the runner (one workflow dispatch to a fake GitHub, no verdict written), leaves the checks queued where no runner is configured, and closes the attempt as `error` when GitHub refuses; a person with non-production reach drives the four runner routes, a caller without it and a publish token get the bare not-found; a claim starts the build's check functions once and a settle writes their verdict; a claim after staging moved skips what needs staging; a verdict already written is never overwritten; an attempt nobody answers reads `failed` (`no_runner`, `runner_stopped`) and a rerun closes it and starts the next at once; the task kind is a platform daemon in every list and handed to the fleet |
 //! | `promote_checks_production` | promote checks, phases 2 and 3: a production attempt (one kind, `production_smoke`) is claimed, reported and read back with the baseline of the build's own `changes` run; a staging claim answers the screens the manifest declares, what production serves and the limits; an attempt settles once and is handed on once, only with the flag on; the checker opens production's page, assets and beacon and makes the app's two reads, is refused everything else there, and its visits write no usage on any environment; an attempt's files round-trip on the filesystem build store, each refusal says why, the console reads them and the checker cannot, and they go with the build's row and with the app; a person marks changed screens seen once, audited; every move of production to another build queues a production attempt whose task dispatches `environment: production`, and the flag or the setting off queues nothing; a failed `production_smoke` tells the mover and the org's owners and admins and, with `auto_rollback`, rolls production back once, never again for the attempt and never after a rollback |
-//! | `ask_wait` | an ask's `wait_seconds` (`agent_ask::wait`) against a real run table: what counts as settled, a NOTIFY ring ends the wait as soon as the run does, and a wait that runs out says so (moved from `oxy-app`'s platform group with the handler, 2026-11-14) |
-//! | `custom_app_stream_wake` | the agent-run stream (`agent_run_stream::run_events`) wakes on the run-events NOTIFY, not a timer: an event or a row-only terminal write reaches the client on its ring, and a ring with nothing terminal leaves the stream open (moved from `oxy-app`'s platform group with the handler, 2026-11-14) |
-//! | `staging_agent_ask` | a staging-host agent ask (staff only, else 404 `EnvironmentRefused`) builds its platform inside the hold: held from the drive's spawned task, DDL through its connector is refused and listed in `…/staging/held` as `agent`, the run is stamped with the app and startup recovery retires it; production asks are unchanged (no hold, no stamp) |
-//! | `staging_agent_ask_handlers` | the real `start_ask` on the staging host refuses a non-staff caller (404 `EnvironmentRefused`) before writing a thread, and reaches the pipeline for staff (`agent_not_found`); the staging `cancel_ask` reaches only this app's stamped staging runs, production's is unchanged |
-//! | `preview_automation_run_handlers` | an automation run from a staging host whose `workspace-actions` plane is `preview` queues a workspace-preview dry run (poll row and `workspace_preview_runs` row under one id, on the pin or the promoted revision), answers `409 preview_runs_disabled` without `OXY_PREVIEW_RUNS`, and settles its poll row from `agentic_runs` on the preview sweep |
-//! | `staging_automation_run_handlers` | the real `start_automation_run` on the staging host answers `409 held_in_staging` before any run row and logs it held as `automation`; a non-staff caller gets the same `404 EnvironmentRefused` an ask refuses with; production starts the run unaffected |
 //! | `secrets_audit` | a production app-secret set or delete leaves a `custom_app.secret.*` audit row naming `production`, on the staff mount and the tenant (workspace) mount alike |
 //! | `secrets_promote_and_copy` | `?build=` on the staff secrets list reconciles production's keys against a named build (the promote warning), another app's build 404s; `copy_from` copies a value server-side only downhill (production → staging or a sandbox, staging → a sandbox), refused uphill, to a caller who may not open the target, and on the tenant mount; a copy is audited as `custom_app.secret.copied` |
 //! | `staging_secrets_admin` | the staff secrets surface sets, lists and deletes `apps/<id>/staging/<KEY>` for staff only (oxy-authz `AppNonProduction`), audited with the environment; a key is one segment; the tenant project-secrets routes never list or reach a staging row |
@@ -171,7 +165,6 @@ mod app_preflight;
 mod app_role_memo;
 mod app_scoped_secrets;
 mod appearance;
-mod ask_wait;
 mod build_checks;
 mod canary_coverage;
 mod catalog_console;
@@ -181,9 +174,6 @@ mod catalog_install_store;
 mod catalog_installs;
 mod custom_app_access_control;
 mod custom_app_activity_roles;
-mod custom_app_agent_ask_caller;
-mod custom_app_agent_ask_cancel;
-mod custom_app_agent_ask_queue;
 mod custom_app_deletion;
 mod custom_app_functions_clickhouse;
 mod custom_app_functions_client_gone;
@@ -200,16 +190,14 @@ mod custom_app_functions_shape_zoo_oltp;
 mod custom_app_gate_revocation;
 mod custom_app_live_build;
 mod custom_app_platform_runtime;
-mod custom_app_procedure_run_attempts;
+// Shared with `oxy-server`'s group, where the cases that drive the agent
+// piece's handlers went in domain CA3 (`oxy-api-custom-apps-agent`: a surface
+// may not depend on another, not even for tests).
+#[allow(dead_code)]
 mod custom_app_procedure_run_fixture;
-// Shared with `oxy-server`'s `custom_app_ask_recovery` (depth E6, 5/5).
-#[allow(dead_code)] // `replica` and `started_run` serve only oxy-server's cases.
-mod custom_app_agent_ask_caller_fixture;
-mod custom_app_procedure_run_queue;
 mod custom_app_staging_held;
 mod custom_app_staging_pin;
 mod custom_app_storage_routes;
-mod custom_app_stream_wake;
 mod custom_app_usage_airhouse_reads;
 mod custom_app_visibility;
 mod custom_apps_cache_invalidation;
@@ -241,7 +229,6 @@ mod oltp_changes_staff;
 mod oltp_changes_sweeps;
 mod oxygen_access;
 mod platform_facts;
-mod preview_automation_run_handlers;
 mod preview_read_only_session;
 mod promote_checks_gate;
 mod promote_checks_production;
@@ -291,16 +278,12 @@ mod seed_example_app;
 mod sentry_surface_gate;
 mod shape_zoo;
 mod shape_zoo_coverage;
-// The recovery resolver's requester record, from `oxy-api-threads`'
-// `queued_chat_run` (depth E6, 5/5).
-mod recovery_requester_record;
-mod staging_agent_ask;
-// Shared with `oxy-server`'s `custom_app_ask_recovery` (depth E6, 5/5).
+// Shared with `oxy-server`'s `custom_app_ask_recovery` (depth E6, 5/5) and,
+// since domain CA3, the agent piece's staging cases there.
+#[allow(dead_code)]
 mod staging_agent_ask_fixture;
-mod staging_agent_ask_handlers;
 mod staging_airhouse_migrations;
 mod staging_airhouse_sibling;
-mod staging_automation_run_handlers;
 mod staging_branch_migrations;
 mod staging_branch_migrations_races;
 mod staging_destination_guards;
@@ -323,12 +306,6 @@ mod staging_write_probe;
 mod storage_history_query;
 mod warehouse_writes_on_engines;
 
-/// `oxy-server`'s compile dispatcher, for the queued chat run's fixture
-/// (`recovery_requester_record`), as the other groups that drive compiles
-/// include it.
-#[path = "../../../server/src/compile_dispatcher.rs"]
-#[allow(dead_code)]
-mod compile_dispatcher;
 #[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]

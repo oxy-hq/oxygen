@@ -480,6 +480,16 @@ const SEEDS: &[Seed] = &[
         module: "oxy_api_custom_apps",
         function: "public_routes",
     },
+    // The data plane, the metric tree's twins, the one-shot ask, its run
+    // stream, the automation run and the bundle's thread history: the agent
+    // piece, out of `oxy_api_custom_apps::public_routes` in domain CA3
+    // (2026-12-02), merged on the same public seam by `oxy-server`.
+    Seed {
+        surface: "public",
+        prefix: "/api",
+        module: "oxy_api_custom_apps_agent",
+        function: "routes",
+    },
     Seed {
         surface: "org",
         prefix: "/api",
@@ -699,7 +709,7 @@ const SEEDS: &[Seed] = &[
 /// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/api-tenancy/src`,
 /// `crates/api-documents/src`, `crates/api-frontline/src`, `crates/api-identity/src`,
 /// `crates/api-operating-graph/src`,
-/// `crates/api-custom-apps/src`, `crates/api-airway/src`,
+/// `crates/api-custom-apps/src`, `crates/api-custom-apps-agent/src`, `crates/api-airway/src`,
 /// `crates/api-experiment/src`, `crates/api-notifications/src`,
 /// `crates/api-workspace-health/src`, `crates/api-slack/src`,
 /// `crates/api-world-model/src`, `crates/api-previews/src`,
@@ -740,6 +750,9 @@ pub const DOC_DIRS: &[&str] = &[
     "crates/api-identity/src",
     "crates/api-operating-graph/src",
     "crates/api-custom-apps/src",
+    // The custom-app data plane and agent surface, cut out of the crate
+    // above in domain CA3 (2026-12-02).
+    "crates/api-custom-apps-agent/src",
     "crates/api-airway/src",
     "crates/api-experiment/src",
     "crates/api-notifications/src",
@@ -783,6 +796,9 @@ pub const SOURCE_DIRS: &[&str] = &[
     "crates/api-identity/src",
     "crates/api-operating-graph/src",
     "crates/api-custom-apps/src",
+    // The custom-app data plane and agent surface, cut out of the crate
+    // above in domain CA3 (2026-12-02).
+    "crates/api-custom-apps-agent/src",
     "crates/api-airway/src",
     "crates/api-experiment/src",
     "crates/api-notifications/src",

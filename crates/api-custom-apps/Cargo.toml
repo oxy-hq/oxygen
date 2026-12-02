@@ -20,10 +20,13 @@ default = ["custom-app-functions"]
 custom-app-functions = ["deno_core", "deno_error"]
 
 [dependencies]
-# `data_plane`: the query routes' OpenAPI operations and request/response schemas.
-utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
-utoipa-axum = { workspace = true }
-indexmap = { workspace = true }  # `data_plane::query`: column order in a result row
+# The data plane's query routes (and their OpenAPI operations), the metric
+# tree's twins, the agent ask and the automation run are
+# `oxy-api-custom-apps-agent`'s since domain CA3 (2026-12-02), with the
+# dependencies only they used (utoipa, indexmap, oxy-metric-monitoring,
+# oxy-semantic, agentic-automation, async-stream). Their integration cases went
+# to `oxy-server`'s group: they need both crates, and a surface may not depend
+# on another, not even for tests (`oxy-guards`' `surface_contract`).
 # No oxy-app (decompose SD, 2026-11-24): the demo seed hands what it knows
 # into the example-apps seam (`DemoSeedFacts`), and the seed itself and the
 # router helpers its tests drive are oxy-server's (a dev-dependency, below).
@@ -34,8 +37,6 @@ oxy-app-core = { workspace = true }       # AppState, the agent-token body, the 
 oxy-notifications = { workspace = true }  # ctx.notify, the kind catalogue, home widgets, an app's audience (domain S2)
 oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's adapter (domain S2)
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
-oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget
-oxy-semantic = { workspace = true }          # the metric tree's pure ops: build, subtree, sensitivity, predict
 oxy-custom-apps = { workspace = true }    # the serve resolver, build store, caches, usage queue
 oxy-usage-report = { workspace = true }   # platform facts: the customer-run predicate, the token rates, the week
 oxy = { workspace = true }                # database client
@@ -87,11 +88,10 @@ airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", 
 sqlparser = { workspace = true, features = ["visitor"] }
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
-# The agentic driver ports (depth agentic-4 B3): the ask's start, check, seed
-# and drive (`AnalyticsRuns`), the queued-run sequence its executor runs
-# (`queued_run::attempt`), and the platform and resolver traits it names.
+# The agentic ports: the app-function task and queue, function schedules and
+# the one-shot completer (the ask's driver ports went with the agent piece,
+# domain CA3).
 agentic-ports = { workspace = true }
-agentic-automation = { workspace = true }
 # `AirwayPipelineSpec`: the admin data-flow view reads each compiled pipeline
 # the way the worker does.
 agentic-airway = { workspace = true }
@@ -104,7 +104,6 @@ oxy-slack-client = { workspace = true }
 migration = { workspace = true }
 async-trait = { workspace = true }
 futures = { workspace = true }
-async-stream = { workspace = true }
 serde_yaml = { workspace = true }
 thiserror = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["env-filter", "fmt", "json"] }
@@ -172,12 +171,6 @@ tower = { workspace = true, features = ["util"] }
 # default-features off so the test build does not turn on oxy-server's V8
 # forwarding (`custom-app-functions`).
 oxy-server = { path = "../server", default-features = false, features = ["dev-tools"] }
-# `recovery_requester_record` (depth E6, 5/5) builds on `oxy-api-threads`'
-# queued chat fixture and fakes (`#[path]`-included): the fakes name the LLM
-# types, and the fixture's host takes `oxy-server`'s compile dispatcher, which
-# names the git client's trait.
-agentic-llm = { workspace = true }
-oxy-git = { workspace = true }
 # The integration tests reuse the shared harness (`#[path]`-included from
 # crates/test-utils/harness), which clones a per-run template database and needs
 # every migrator `Schema::All` can apply.

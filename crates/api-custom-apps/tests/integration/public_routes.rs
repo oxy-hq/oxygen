@@ -10,20 +10,18 @@ use oxy_app_core::app_state::bare_app_state;
 use tower::ServiceExt;
 
 fn app() -> axum::Router {
-    public_routes(&agentic_pipeline::drivers::PipelineDrivers::detached()).with_state(
-        bare_app_state(oxy_app_core::app_state::BareAppStateParts {
-            authz: oxy_server_authz::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            compile_dispatcher: crate::no_compiles::factory(),
-            monitoring: crate::no_monitoring::adapters(),
-            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
-            platform_db: crate::workspace_ports::platform_db(),
-        }),
-    )
+    public_routes().with_state(bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+        authz: oxy_server_authz::enforcer(),
+        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_dispatcher: crate::no_compiles::factory(),
+        monitoring: crate::no_monitoring::adapters(),
+        compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+        workspace_opener: crate::workspace_ports::workspace_opener(),
+        local_duckdb: crate::workspace_ports::local_duckdb(),
+        feature_flags: crate::workspace_ports::feature_flags(),
+        tenancy: crate::workspace_ports::tenancy_membership(),
+        platform_db: crate::workspace_ports::platform_db(),
+    }))
 }
 
 #[tokio::test]

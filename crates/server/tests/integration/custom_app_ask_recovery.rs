@@ -22,9 +22,9 @@ use std::sync::Arc;
 use agentic_pipeline::platform::preview_stamp::{INTERRUPTED, RUN_STAMP, stamp};
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext, RunPlatformResolver};
 use agentic_runtime::workspace_host::WorkspaceHost;
-use oxy_api_custom_apps::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
-use oxy_api_custom_apps::agent_ask_staging::ask_scope;
 use oxy_api_custom_apps::custom_apps_gates::CustomAppContextExt;
+use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
+use oxy_api_custom_apps_agent::agent_ask_staging::ask_scope;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;
@@ -221,6 +221,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
     let app_id = app(&t, slug).await;
     make_guest_staff();
     let hold = ask_scope(
+        oxy_api_custom_apps::staging_held::held_log(),
         &t.db,
         &on_host(&staging_host(&t, slug)),
         &guest(&t),

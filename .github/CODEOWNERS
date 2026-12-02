@@ -31,6 +31,9 @@
 # The serving half of the surface (the /customer-apps route, health, logs, the
 # browser beacon), lifted out of the custom_apps_* modules below.
 crates/api-custom-apps/                            @luong-komorebi @NTtanh
+# The data plane, the agent ask and the automation run, cut out of it in domain
+# CA3 (2026-12-02); owners unchanged.
+crates/api-custom-apps-agent/                      @luong-komorebi @NTtanh
 # (`crates/app/src/server/api/custom_apps_*` is gone: its last file,
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)
@@ -164,6 +167,15 @@ crates/api-threads/tests/integration/queued_chat_run/    @luong-komorebi @NTtanh
 crates/server/tests/integration/queued_chat_recovery.rs  @luong-komorebi @NTtanh
 # Likewise from crates/api-custom-apps/ (its caller and staging recovery cases).
 crates/server/tests/integration/custom_app_ask_recovery.rs  @luong-komorebi @NTtanh
+# And the custom-app agent piece's cases (the ask, the run stream, the automation
+# run and their staging holds), up from crates/api-custom-apps/ in domain CA3:
+# they drive oxy-api-custom-apps-agent over oxy-api-custom-apps' fixtures.
+crates/server/tests/integration/custom_app_*.rs  @luong-komorebi @NTtanh
+crates/server/tests/integration/staging_agent_ask*.rs  @luong-komorebi @NTtanh
+crates/server/tests/integration/staging_automation_run_handlers.rs  @luong-komorebi @NTtanh
+crates/server/tests/integration/preview_automation_run_handlers.rs  @luong-komorebi @NTtanh
+crates/server/tests/integration/ask_wait.rs  @luong-komorebi @NTtanh
+crates/server/tests/integration/recovery_requester_record.rs  @luong-komorebi @NTtanh
 crates/api-notifications/                          @luong-komorebi @NTtanh
 # The notifications domain (`oxy-notifications`): ctx.notify's write path, the
 # kind catalogue, platform notices, an app's audience and its home widgets, out

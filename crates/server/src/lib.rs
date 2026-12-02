@@ -176,8 +176,11 @@ fn public_seam_routes() -> SeamRouter {
     core_routes::public_routes()
         .merge(oxy_api_frontline::public_routes().with_state(()))
         .merge(oxy_api_identity::public_routes())
-        // The custom-app public tree (its one-shot ask) and Slack's webhooks
-        // need the driver ports: `driver_seams`.
+        // The custom-app public tree: health, logs, webhooks, the shell and
+        // events. Its data plane and one-shot ask
+        // (`oxy-api-custom-apps-agent`, domain CA3) and Slack's webhooks need
+        // the driver ports: `driver_seams`.
+        .merge(oxy_api_custom_apps::public_routes())
         .merge(oxy_api_world_model::public_routes())
         // The GitHub App's webhook takes the `CompileHost` from the state:
         // `state_seams`.
@@ -428,6 +431,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_frontline::public_route_roles())
                 .chain(oxy_api_identity::public_route_roles())
                 .chain(oxy_api_custom_apps::public_route_roles())
+                .chain(oxy_api_custom_apps_agent::route_roles())
                 .chain(oxy_api_slack::public_route_roles())
                 .chain(oxy_api_world_model::public_route_roles())
                 .chain(oxy_api_github::public_route_roles())
@@ -484,7 +488,7 @@ pub fn surface_seams() -> SurfaceSeams {
             core_routes::openapi(),
             oxy_api_tenancy::openapi(),
             oxy_api_identity::openapi(),
-            oxy_api_custom_apps::openapi(),
+            oxy_api_custom_apps_agent::openapi(),
             oxy_api_threads::openapi(),
             oxy_api_workspaces::openapi(),
             oxy_api_semantic::openapi(),

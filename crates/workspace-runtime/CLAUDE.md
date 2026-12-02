@@ -118,10 +118,10 @@ They never see `oxy::*` types.
   exception (depth E6 4/5 and 5/5): the adapters that name the facade
   (`agentic-pipeline`), which this crate no longer depends on, each built on a
   context this crate makes. They are the custom-app function seam's impl,
-  `oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext`, a
+  `oxy_api_custom_apps::function_context::OxyFunctionContext`, a
   newtype over `OxyProjectContext` that delegates to its `pub` methods, whose
   Airway seed drives the facade; the two `RunPlatformResolver`s,
-  `oxy_api_custom_apps::agent_ask::caller::CallerRunResolver` (over
+  `oxy_api_custom_apps_agent::agent_ask::caller::CallerRunResolver` (over
   `build_caller_context` and `queued_analytics::requester`) and
   `oxy_api_previews::preview_runtime::PreviewRunResolver` (over
   `PreviewPlatformContext`), which `oxy-server`'s `drivers::run_resolver`

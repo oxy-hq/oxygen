@@ -1,0 +1,289 @@
+//! Custom Apps data plane and agent surface: what a bundle reads and asks
+//! through the SDK, same-origin, behind the customer-app gate.
+//!
+//! - [`data_plane`]: `POST /projects/{project_id}/query` and
+//!   `/semantic-query`, and the metric tree's analysis twins
+//!   (`/semantic/metric-tree*`), with the result caches keyed `project_id`
+//!   first and read after the gate (`oxy-customer-apps-perf`).
+//! - [`agent_ask`], [`agent_ask_staging`], [`agent_run_stream`]: the one-shot
+//!   agent ask (queued, or held on a staging host), its cancel, and the run's
+//!   SSE stream.
+//! - [`automation_run`]: an automation run's start, poll and cancel, the
+//!   queued executor and the TTL sweep.
+//! - [`custom_apps_threads`]: the bundle's chat history for the SDK Ask dock.
+//! - [`custom_apps_gates`]: the gate chain these routes enter by, stated here
+//!   (see its module docs for why it is a twin).
+//!
+//! Cut out of `oxy-api-custom-apps` (its `agent` group) in domain CA3
+//! (2026-12-02), the first of that crate's pieces, so an edit here no longer
+//! recompiles the ~120k lines of the rest. A sibling: it names the custom-app
+//! core (`oxy-custom-apps`) and the tier-2 crates the gate and the runtime host
+//! compose, never `oxy-api-custom-apps`; the `app.staging.held` writer it
+//! records held asks and automation runs through arrives as a port
+//! ([`CustomAppsAgentState::held`]). The three sandbox-agent-token modules that
+//! sat in the same group (`custom_apps_agent_built`, `custom_apps_agent_refusal`,
+//! `app_function_agent`) stayed in `oxy-api-custom-apps`, with the console,
+//! publish and the function executor that use them.
+//!
+//! Mounted by the `oxy-server` composition root on `SurfaceSeams::public` (its
+//! `driver_seams`, since the ask's start needs the driver ports), with
+//! [`route_roles`] among the public seam's declarations, [`openapi`] in the
+//! served document, and the executors and the sweep built from the items
+//! below (`drivers::driver_tasks`, `custom_apps_seams`).
+//!
+//! **Sentry.** The crate's name carries the `custom_apps` marker, so barrier 1
+//! and `drop_log` (`oxy_telemetry::sentry_filter`) keep every line it writes
+//! out of every Sentry surface, as they did at `oxy_api_custom_apps::agent::*`.
+
+// The ask's and the automation run's chained futures exceed the default
+// type-layout query depth of 128, as they did in `oxy-api-custom-apps`.
+#![recursion_limit = "256"]
+
+pub mod agent_ask;
+pub mod agent_ask_staging;
+pub mod agent_run_stream;
+pub mod automation_run;
+pub mod custom_apps_gates;
+pub mod custom_apps_threads;
+pub mod data_plane;
+
+use agentic_ports::drivers::AgenticDrivers;
+use axum::Router;
+use axum::routing::{get, post};
+use oxy_app_core::AppState;
+use oxy_custom_apps::staging_held::HeldLog;
+use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+
+const FLEET: RouteRole = RouteRole::FleetOk;
+
+const fn fleet(path: &'static str) -> RouteRoleDecl {
+    RouteRoleDecl {
+        method: "*",
+        path,
+        role: FLEET,
+    }
+}
+
+/// This surface's router state (domain S1): the router state its handlers
+/// read, and the ports its routes are built with.
+///
+/// `app` is still the whole `AppState`: the handlers here take
+/// `State<AppState>` as they did in `oxy-api-custom-apps`, and narrowing them
+/// to the sub-states (`oxy_app_core::sub_states`) is S1's custom-apps PR, after
+/// CA3. The state is applied inside [`routes`] either way, so the handlers'
+/// code is generated in this crate.
+#[derive(Clone)]
+pub struct CustomAppsAgentState {
+    pub app: AppState,
+    /// The one `app.staging.held` writer (`oxy_api_custom_apps::staging_held`),
+    /// which a held ask's statements and a held or preview automation start
+    /// are recorded through. Required: a router built without it does not
+    /// compile.
+    pub held: &'static dyn HeldLog,
+}
+
+/// Every route this crate serves, at the `/api` root of the public seam,
+/// with `state` applied.
+///
+/// They authenticate inline at the customer-app gate (a session cookie or an
+/// API key), so they sit beside the public tree rather than under the
+/// workspace middleware, with no auth layer of their own. `drivers` starts the
+/// one-shot ask (`agent_ask::start_ask_with`): `oxy-server` builds this router
+/// once it has them (its `driver_seams`, depth agentic-4 B3).
+pub fn routes(drivers: &AgenticDrivers, state: CustomAppsAgentState) -> Router {
+    surface_routes(drivers, state.held).with_state(state.app)
+}
+
+/// [`routes`] before its state is applied.
+fn surface_routes(drivers: &AgenticDrivers, held: &'static dyn HeldLog) -> Router<AppState> {
+    Router::new()
+        .merge(data_plane_routes())
+        .merge(agent_routes(drivers, held))
+}
+
+/// The data plane's query routes and the metric tree's twins (`data_plane`).
+fn data_plane_routes() -> Router<AppState> {
+    Router::new()
+        // The data plane's query routes (`data_plane`): SQL and semantic
+        // queries against the project's databases. Auth is inline (session
+        // cookie or API key) at the customer-app gate, so they sit beside the
+        // public tree rather than under the workspace middleware.
+        .route(
+            "/projects/{project_id}/query",
+            post(data_plane::query::run_query),
+        )
+        .route(
+            "/projects/{project_id}/semantic-query",
+            post(data_plane::semantic_query::run_semantic_query),
+        )
+        // The metric tree's analysis ops for bundles (`data_plane::metric_tree*`)
+        // — drivers / what-if / RCA / opportunity sizing / the scenario
+        // projection. Same airlayer analyses as the IDE's workspace
+        // `/semantic/metric-tree*` routes, entered through the semantic
+        // boundary and loading the layer from the compile boundary. SDK:
+        // `useMetricTree` / `useSensitivity` / `usePredict` / `useExplain` /
+        // `useOpportunity` / `useDistribution` / `useTimeDimensions` /
+        // `useBaseline` / `useProjection`.
+        .route(
+            "/projects/{project_id}/semantic/metric-tree",
+            get(data_plane::metric_tree::get_metric_tree),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/{measure_id}/sensitivity",
+            get(data_plane::metric_tree::get_sensitivity),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/predict",
+            post(data_plane::metric_tree::post_predict),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/explain",
+            post(data_plane::metric_tree::post_explain),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/opportunity",
+            post(data_plane::metric_tree::post_opportunity),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/time-dimensions",
+            get(data_plane::metric_tree::get_time_dimensions),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/baseline",
+            post(data_plane::metric_tree::post_baseline),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/distribution",
+            post(data_plane::metric_tree::post_distribution),
+        )
+        .route(
+            "/projects/{project_id}/semantic/metric-tree/projection",
+            post(data_plane::metric_tree_projection::post_projection),
+        )
+}
+
+/// The one-shot ask, its cancel and run stream, the automation run and the
+/// bundle's thread history, over the driver ports and the held-row writer.
+fn agent_routes(drivers: &AgenticDrivers, held: &'static dyn HeldLog) -> Router<AppState> {
+    Router::new()
+        // The one-shot ask (`agent_ask`): the start queues an analytics run
+        // and answers 202 (or 200, settled within `wait_seconds`); the bundle
+        // reads its events from `…/agents/runs/{run_id}/events`. No poll
+        // endpoint: the SDK consolidated on that SSE stream. The executor
+        // that drives a queued ask is registered by `oxy-server` with the
+        // driver ports (`drivers::driver_tasks`). Its start takes the analytics
+        // driver port and the held-row writer in a closure, never an
+        // `Extension`, so a route mounted without either does not compile.
+        .route(
+            "/projects/{project_id}/agents/{agent_id}/asks",
+            post(agent_ask::start_ask_with(drivers.analytics.clone(), held)),
+        )
+        .route(
+            "/projects/{project_id}/agents/asks/{run_id}/cancel",
+            post(agent_ask::cancel_ask_with(held)),
+        )
+        // The agent-run SSE stream (`agent_run_stream`): an ask's events in
+        // real time, for the SDK's `useAgentRun`. Gated once at connect, woken
+        // by the run-events NOTIFY.
+        .route(
+            "/projects/{project_id}/agents/runs/{run_id}/events",
+            get(agent_run_stream::stream_agent_run),
+        )
+        // The automation run (`automation_run`): the start queues one
+        // `TaskScope::Global` task and answers 202, the poll reads the run's
+        // row, the cancel closes it. The executor that drives a queued run and
+        // the rows' TTL sweep arrive through `SurfaceSeams::{tasks,background}`.
+        .route(
+            "/projects/{project_id}/procedures/{procedure_id}/runs",
+            post(automation_run::start_automation_run_with(held)),
+        )
+        .route(
+            "/projects/{project_id}/procedures/runs/{run_id}",
+            get(automation_run::poll_automation_run),
+        )
+        .route(
+            "/projects/{project_id}/procedures/runs/{run_id}/cancel",
+            post(automation_run::cancel_automation_run),
+        )
+        // Bundle chat history for the SDK Ask dock. `/threads` lists the viewer's
+        // threads; `/threads/{id}` rebuilds a transcript for restore.
+        .route(
+            "/projects/{project_id}/threads",
+            get(custom_apps_threads::list_threads),
+        )
+        .route(
+            "/projects/{project_id}/threads/{thread_id}",
+            get(custom_apps_threads::get_thread_transcript),
+        )
+}
+
+/// The data plane's two documented operations, merged into the served OpenAPI
+/// document by `build_openapi_doc` through `SurfaceSeams::openapi`. They are
+/// what an agent builds a request for (`oxyc schema /projects/{id}/query`).
+pub fn openapi() -> utoipa::openapi::OpenApi {
+    utoipa_axum::router::OpenApiRouter::<AppState>::new()
+        .routes(utoipa_axum::routes!(data_plane::query::run_query))
+        .routes(utoipa_axum::routes!(
+            data_plane::semantic_query::run_semantic_query
+        ))
+        .into_openapi()
+}
+
+/// Every route [`routes`] mounts, and which pod may serve it. All FleetOk: the
+/// query routes and the metric tree's twins read the compiled revision and the
+/// warehouse, the ask and the automation run queue their work (a driver
+/// anywhere on the fleet claims it) and read Postgres, and the run stream is
+/// woken by the run-events NOTIFY every replica `LISTEN`s — no working copy.
+/// Declared explicitly because the type gate `RoleRouter::route_fleet`
+/// provides does not reach across the crate line. Paths are absolute: the
+/// public seam merges this crate at the `/api` root.
+pub fn route_roles() -> &'static [RouteRoleDecl] {
+    const ROLES: &[RouteRoleDecl] = &[
+        fleet("/projects/{project_id}/query"),
+        fleet("/projects/{project_id}/semantic-query"),
+        fleet("/projects/{project_id}/semantic/metric-tree"),
+        fleet("/projects/{project_id}/semantic/metric-tree/{measure_id}/sensitivity"),
+        fleet("/projects/{project_id}/semantic/metric-tree/predict"),
+        fleet("/projects/{project_id}/semantic/metric-tree/explain"),
+        fleet("/projects/{project_id}/semantic/metric-tree/opportunity"),
+        fleet("/projects/{project_id}/semantic/metric-tree/time-dimensions"),
+        fleet("/projects/{project_id}/semantic/metric-tree/baseline"),
+        fleet("/projects/{project_id}/semantic/metric-tree/distribution"),
+        fleet("/projects/{project_id}/semantic/metric-tree/projection"),
+        fleet("/projects/{project_id}/agents/{agent_id}/asks"),
+        fleet("/projects/{project_id}/agents/asks/{run_id}/cancel"),
+        fleet("/projects/{project_id}/agents/runs/{run_id}/events"),
+        fleet("/projects/{project_id}/procedures/{procedure_id}/runs"),
+        fleet("/projects/{project_id}/procedures/runs/{run_id}"),
+        fleet("/projects/{project_id}/procedures/runs/{run_id}/cancel"),
+        fleet("/projects/{project_id}/threads"),
+        fleet("/projects/{project_id}/threads/{thread_id}"),
+    ];
+    ROLES
+}
+
+// Last in the file on purpose: `oxy-route-catalog`'s build script reads a file only up to
+// its first `#[cfg(test)]`, and the route builders above must be in what it reads.
+
+/// The shared in-source DB harness (`oxy_test_utils::db`), for the automation run's
+/// executor and heartbeat tests (`test_db`: the central and runtime migrators
+/// against `OXY_DATABASE_URL`, one lock key per shared row).
+#[cfg(test)]
+mod test_support {
+    /// [`oxy_test_utils::db::test_db`] with the runtime migrator.
+    pub(crate) async fn test_db() -> Option<sea_orm::DatabaseConnection> {
+        oxy_test_utils::db::test_db::<agentic_runtime::migration::RuntimeMigrator>().await
+    }
+}
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_compiles.rs"]
+mod no_compiles;
+#[cfg(test)]
+#[path = "../../test-utils/harness/no_monitoring.rs"]
+mod no_monitoring;
+#[cfg(test)]
+#[path = "../../server/src/workspace_ports.rs"]
+// The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
+#[allow(dead_code)]
+mod workspace_ports;

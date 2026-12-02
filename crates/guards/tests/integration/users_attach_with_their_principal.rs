@@ -66,7 +66,6 @@ const fn fixture(file: &'static str) -> Allowed {
 const ALLOWED: &[Allowed] = &[
     // Router fixtures that layer a test user, beside the principal.
     fixture("../api-custom-apps/tests/integration/custom_app_functions_manual_run.rs"),
-    fixture("../api-custom-apps/tests/integration/recovery_requester_record.rs"),
     fixture("../api-github/tests/integration/installation_fixture.rs"),
     fixture("../api-notifications/tests/integration/platform_notices/ask_finished.rs"),
     fixture("../api-previews/tests/integration/preview_routes/fixture.rs"),
@@ -97,6 +96,8 @@ const ALLOWED: &[Allowed] = &[
         file: "../notifications/src/recipients.rs",
         layers_principal: false,
     },
+    // Up from `oxy-api-custom-apps`' group with the agent piece's cases (domain CA3).
+    fixture("../server/tests/integration/recovery_requester_record.rs"),
     fixture("../workspace-runtime/tests/integration/airway_fleet_control.rs"),
     fixture("../workspace-runtime/tests/integration/analytics_run_thread_access.rs"),
     fixture("../workspace-runtime/tests/integration/analytics_start_failure_sse.rs"),

@@ -3043,43 +3043,43 @@ metric = "abc"
 value = 51.02940328869229
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/agent_ask/mod.rs"
+path = "crates/api-custom-apps-agent/src/agent_ask/mod.rs"
 qualified = "start_ask"
 metric = "abc"
 value = 74.94664769020693
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/agent_ask/mod.rs"
+path = "crates/api-custom-apps-agent/src/agent_ask/mod.rs"
 qualified = "start_ask"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/agent_ask/mod.rs"
+path = "crates/api-custom-apps-agent/src/agent_ask/mod.rs"
 qualified = "start_ask"
 metric = "cyclomatic"
 value = 31.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/agent_ask/pipeline.rs"
+path = "crates/api-custom-apps-agent/src/agent_ask/pipeline.rs"
 qualified = "ask_pipeline"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/agent_ask/start.rs"
+path = "crates/api-custom-apps-agent/src/agent_ask/start.rs"
 qualified = "drive_here"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/agent_ask/start.rs"
+path = "crates/api-custom-apps-agent/src/agent_ask/start.rs"
 qualified = "queue_ask"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/agent_run_stream.rs"
+path = "crates/api-custom-apps-agent/src/agent_run_stream.rs"
 qualified = "run_events"
 metric = "nargs"
 value = 7.0
@@ -3289,31 +3289,31 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/automation_run/mod.rs"
+path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 606.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/automation_run/mod.rs"
+path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
 qualified = "cancel_automation_run"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/automation_run/mod.rs"
+path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
 qualified = "poll_automation_run"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/automation_run/mod.rs"
+path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
 qualified = "start_automation_run"
 metric = "cyclomatic"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/automation_run/mod.rs"
+path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
 qualified = "sweep_terminal_runs"
 metric = "abc"
 value = 50.49752469181039
@@ -3993,85 +3993,85 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/custom_apps_threads.rs"
+path = "crates/api-custom-apps-agent/src/custom_apps_threads.rs"
 qualified = "get_thread_transcript"
 metric = "abc"
 value = 57.245087125446844
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/custom_apps_threads.rs"
+path = "crates/api-custom-apps-agent/src/custom_apps_threads.rs"
 qualified = "get_thread_transcript"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/custom_apps_threads.rs"
+path = "crates/api-custom-apps-agent/src/custom_apps_threads.rs"
 qualified = "get_thread_transcript"
 metric = "cyclomatic"
 value = 23.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/query.rs"
+path = "crates/custom-apps/src/core/read_only_sql.rs"
 qualified = "contains_statement_terminator"
 metric = "abc"
 value = 43.9203825119955
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/query.rs"
+path = "crates/custom-apps/src/core/read_only_sql.rs"
 qualified = "contains_statement_terminator"
 metric = "cognitive"
 value = 70.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/query.rs"
+path = "crates/custom-apps/src/core/read_only_sql.rs"
 qualified = "contains_statement_terminator"
 metric = "cyclomatic"
 value = 32.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/query.rs"
 qualified = "run_query"
 metric = "abc"
 value = 54.31390245600108
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/query.rs"
 qualified = "run_query"
 metric = "cognitive"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/query.rs"
 qualified = "run_query"
 metric = "cyclomatic"
 value = 29.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/semantic_query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 760.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/semantic_query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
 qualified = "run_semantic_query"
 metric = "abc"
 value = 124.34226956268733
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/semantic_query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
 qualified = "run_semantic_query"
 metric = "cognitive"
 value = 42.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/semantic_query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
 qualified = "run_semantic_query"
 metric = "cyclomatic"
 value = 52.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/agent/data_plane/semantic_query.rs"
+path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
 qualified = "run_semantic_query"
 metric = "nargs"
 value = 6.0
@@ -4347,7 +4347,7 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_agent_ask_queue.rs"
+path = "crates/server/tests/integration/custom_app_agent_ask_queue.rs"
 qualified = "a_latency_pass_drives_a_queued_ask_to_a_terminal_event"
 metric = "abc"
 value = 48.7134478352744
@@ -6231,7 +6231,7 @@ metric = "abc"
 value = 49.05099387372289
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/recovery_requester_record.rs"
+path = "crates/server/tests/integration/recovery_requester_record.rs"
 qualified = "a_workflow_started_for_a_requester_is_driven_from_the_queue"
 metric = "abc"
 value = 73.76313442364011

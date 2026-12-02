@@ -83,7 +83,8 @@ fn the_serve_route_and_its_function_entry_both_run_on_any_replica() {
 /// 2026-11-14 with `the_customer_app_data_plane_is_fleet_ok`. Asked of the
 /// declarations directly, not through `classify`: an undeclared route
 /// classifies FleetOk by default, so a dropped declaration would still pass
-/// there. A custom app must not go down with the ide.
+/// there. A custom app must not go down with the ide. Declared by the agent
+/// piece (`oxy-api-custom-apps-agent`) since domain CA3.
 #[test]
 fn the_metric_tree_twins_are_declared_fleet_ok() {
     let sem = "/projects/{project_id}/semantic/metric-tree";
@@ -98,12 +99,12 @@ fn the_metric_tree_twins_are_declared_fleet_ok() {
         format!("{sem}/distribution"),
         format!("{sem}/projection"),
     ];
-    let roles = public_route_roles();
+    let roles = oxy_api_custom_apps_agent::route_roles();
     for path in &paths {
         let decl = roles
             .iter()
             .find(|d| d.path == path)
-            .unwrap_or_else(|| panic!("`public_route_roles` declares no `{path}`"));
+            .unwrap_or_else(|| panic!("the agent piece's `route_roles` declares no `{path}`"));
         assert_eq!(decl.role, RouteRole::FleetOk, "{path}");
     }
 }

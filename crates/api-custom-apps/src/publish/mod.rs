@@ -6,6 +6,9 @@
 //! crate root, so `oxy_api_custom_apps::<module>` paths still resolve.
 
 pub mod custom_app_template;
+/// What a build a sandbox agent token published may not do: the mark, and the
+/// promote refusal (out of the `agent` group with domain CA3, 2026-12-02).
+pub mod custom_apps_agent_built;
 pub mod custom_apps_build_history;
 /// `oxyc promote` / `oxyc rollback`, and the one function that moves
 /// production's pointer for every writer.

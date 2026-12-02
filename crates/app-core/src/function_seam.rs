@@ -50,7 +50,7 @@ pub type FunctionResponse<'a> = Pin<Box<dyn Future<Output = Response> + Send + '
 /// `max_rows` rows, returning the rows as JSON objects.
 ///
 /// This seam owns the contract (the runtime consumes it); the production
-/// implementation (`oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor`) lives in the shared
+/// implementation (`oxy_api_custom_apps::function_query::DataPlaneQueryExecutor`) lives in the shared
 /// data plane so the read-only gate and outer-LIMIT wrap stay shared with the
 /// `/query` endpoint, and is injected at the composition root (the serve router
 /// and the scheduled-function worker). Depending on this trait rather than
@@ -69,7 +69,7 @@ pub trait FunctionQueryExecutor: Send + Sync {
     /// The project context a function invocation runs against, built from its
     /// workspace row: warehouse connectors, workspace config and the Airway
     /// seed ([`FunctionProjectContext`]). The production executor
-    /// (`oxy_api_custom_apps::data_plane::query::DataPlaneQueryExecutor`) builds it from the data
+    /// (`oxy_api_custom_apps::function_query::DataPlaneQueryExecutor`) builds it from the data
     /// plane's own composition root (`custom_apps_gates`), so the runtime
     /// depends on this trait and not on `agentic_wiring`. The default refuses:
     /// an executor with no data plane behind it (a test fake) cannot build one.
@@ -105,7 +105,7 @@ pub trait FunctionRuntime: Send + Sync {
 /// The per-invocation project context a function runs against — warehouse
 /// connectors, workspace config, and the Airway seed. This seam owns the
 /// contract (the runtime consumes it); the production impl is
-/// `oxy_api_custom_apps::data_plane::function_context::OxyFunctionContext`, a
+/// `oxy_api_custom_apps::function_context::OxyFunctionContext`, a
 /// newtype over `OxyProjectContext` (depth E6), so the runtime depends on the
 /// trait rather than on the workspace runtime. Injected at `ProjectFunctionHost`
 /// construction, exactly like [`FunctionQueryExecutor`].

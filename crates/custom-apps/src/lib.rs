@@ -21,6 +21,8 @@
 //! - `function_trigger`: why a one-off function job was queued, and what the queue reads back.
 //! - `build_state`: what a build row says about whether it may go live.
 //! - `environments`, `publish_authz`: pointer writes and publish authority.
+//! - `staging_held`: the row a held staging call is recorded as, and the port
+//!   (`HeldLog`) the surfaces record it through.
 //! - `staging_pin`: a draft build's semantic pin: read it, validate it at publish,
 //!   resolve it for a non-production request, and the promote drift notice.
 //! - `resolve`, `authenticate`, `agent`: the one cached chain every app-keyed
@@ -83,9 +85,10 @@ pub use self::core::{
     agent, agent_built, app_check, app_names, auth, authenticate, automation_run, build_checks,
     build_state, cache, calls, catalog, custom_domains, env_resolve, environments, events,
     function_trigger, gate, github_oidc_keys, manifest, non_production, oltp_changes,
-    platform_access, publish_authz, reach, resolve, sandbox_activity, sandbox_instance,
-    sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_grants, secret_scope,
-    source, staging_pin, sync, thread_source, workspace_actions, write_record,
+    platform_access, publish_authz, reach, read_only_sql, resolve, sandbox_activity,
+    sandbox_instance, sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_grants,
+    secret_scope, source, staging_held, staging_pin, sync, thread_source, workspace_actions,
+    write_record,
 };
 pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]

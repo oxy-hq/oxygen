@@ -138,7 +138,13 @@ t3 = [
   # oxy-server implements.
   "agentic-http", "agentic-pipeline", "oxy-airform", "oxy-compile-runtime",
   "oxy-api-admin", "oxy-api-airway", "oxy-api-automations", "oxy-commands",
-  "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-data-plane",
+  # oxy-api-custom-apps-agent sits here since domain CA3 (2026-12-02): the
+  # first piece cut out of oxy-api-custom-apps (the data plane, the agent ask,
+  # the automation run). A sibling surface, so it names no tier-3 crate: the
+  # `app.staging.held` writer it needs from oxy-api-custom-apps arrives as the
+  # `oxy_custom_apps::staging_held::HeldLog` port, which oxy-server wires.
+  "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-custom-apps-agent",
+  "oxy-api-data-plane",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
   "oxy-api-identity", "oxy-api-metric-monitoring", "oxy-api-notifications",

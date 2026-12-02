@@ -68,6 +68,41 @@ mod token_auth;
 mod custom_app_ask_recovery;
 mod queued_chat_recovery;
 
+// The custom-app agent piece's cases (domain CA3, 2026-12-02): the one-shot ask
+// (its wait, cancel, queue and caller), the run stream, the automation run and
+// its queue, and the staging and preview holds of both, from
+// `oxy-api-custom-apps`' group. They drive `oxy-api-custom-apps-agent`'s
+// handlers and executors over `oxy-api-custom-apps`' fixtures and its
+// `app.staging.held` writer, so they need both surfaces, and a surface may not
+// depend on another, not even for tests (S3). They build on the demo seed, so
+// they need `dev-tools` too.
+#[cfg(feature = "dev-tools")]
+mod ask_wait;
+#[cfg(feature = "dev-tools")]
+mod custom_app_agent_ask_caller;
+#[cfg(feature = "dev-tools")]
+mod custom_app_agent_ask_cancel;
+#[cfg(feature = "dev-tools")]
+mod custom_app_agent_ask_queue;
+#[cfg(feature = "dev-tools")]
+mod custom_app_procedure_run_attempts;
+#[cfg(feature = "dev-tools")]
+mod custom_app_procedure_run_queue;
+#[cfg(feature = "dev-tools")]
+mod custom_app_run_stream_scope;
+#[cfg(feature = "dev-tools")]
+mod custom_app_stream_wake;
+#[cfg(feature = "dev-tools")]
+mod preview_automation_run_handlers;
+#[cfg(feature = "dev-tools")]
+mod recovery_requester_record;
+#[cfg(feature = "dev-tools")]
+mod staging_agent_ask;
+#[cfg(feature = "dev-tools")]
+mod staging_agent_ask_handlers;
+#[cfg(feature = "dev-tools")]
+mod staging_automation_run_handlers;
+
 // What those cases' fixtures, `#[path]`-included from the groups they came
 // from, name under `crate::`.
 /// `oxy-server`'s compile dispatcher, under the name the fixtures use.
@@ -96,14 +131,18 @@ mod unconfigured_preview_airhouse;
 #[cfg(feature = "dev-tools")]
 #[allow(unused_imports)]
 pub(crate) use custom_app_functions_fixture::serve_state;
+// This group's own since domain CA3: it starts the agent piece's ask.
 #[cfg(feature = "dev-tools")]
-#[path = "../../../api-custom-apps/tests/integration/custom_app_agent_ask_caller_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_agent_ask_caller_fixture;
 #[cfg(feature = "dev-tools")]
 #[path = "../../../api-custom-apps/tests/integration/custom_app_procedure_run_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_procedure_run_fixture;
+// Its halves that name the agent piece's handlers and executor (domain CA3).
+#[cfg(feature = "dev-tools")]
+#[allow(dead_code)]
+mod custom_app_procedure_run_replica;
 #[cfg(feature = "dev-tools")]
 #[path = "../../../api-custom-apps/tests/integration/staging_agent_ask_fixture.rs"]
 #[allow(dead_code)]

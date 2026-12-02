@@ -52,10 +52,11 @@ post-rule = "skip-rules"
 # moved there from oxy-workspace-runtime in depth E4). oxy-api-tenancy's
 # `onboarding_write_guards` `#[path]`-includes `platform_publisher.rs`, the
 # workspace middleware's publisher (depth E6, 5/5), as wr's and
-# oxy-api-previews' groups do.
+# oxy-api-previews' groups do. oxy-api-custom-apps-agent's unit tests
+# `#[path]`-include `workspace_ports.rs` (domain CA3), as api-custom-apps' did.
 [[determinator.path-rule]]
 globs = ["crates/server/src/**"]
-mark-changed = ["oxy-api-custom-apps", "oxy-route-catalog", "oxy-guards", "oxy-workspace-runtime", "oxy-api-previews", "oxy-api-tenancy"]
+mark-changed = ["oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-route-catalog", "oxy-guards", "oxy-workspace-runtime", "oxy-api-previews", "oxy-api-tenancy"]
 post-rule = "skip-rules"
 
 # oxy-route-catalog's build script reads every api-* crate's routes (it depends
@@ -81,6 +82,7 @@ mark-changed = [
   "oxy-api-automations",
   "oxy-api-billing",
   "oxy-api-custom-apps",
+  "oxy-api-custom-apps-agent",
   "oxy-api-documents",
   "oxy-api-experiment",
   "oxy-api-frontline",
@@ -99,16 +101,6 @@ mark-changed = [
   "oxy-api-world-model",
   "oxy-workspace-runtime",
 ]
-post-rule = "skip-rules"
-
-# oxy-api-custom-apps' `recovery_requester_record` `#[path]`-includes
-# oxy-api-threads' queued chat fixture and fakes (depth E6, 5/5: the cases
-# that drive only the recovery resolver, which is api-custom-apps'). It does
-# not depend on oxy-api-threads, so the graph does not see it. (oxy-server's
-# `queued_chat_recovery` includes them too; it depends on oxy-api-threads.)
-[[determinator.path-rule]]
-globs = ["crates/api-threads/tests/integration/queued_chat_run/**"]
-mark-changed = ["oxy-api-custom-apps"]
 post-rule = "skip-rules"
 
 # oxy-auth's token store tests include_str! the api_tokens migration; oxy-auth

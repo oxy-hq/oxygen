@@ -12,6 +12,7 @@ members = [
   "crates/api-identity",
   "crates/api-operating-graph",
   "crates/api-custom-apps",
+  "crates/api-custom-apps-agent",
   "crates/route-catalog",
   "crates/tenancy",
   "crates/identity",
