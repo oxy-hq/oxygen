@@ -65,11 +65,15 @@ const history = [
 ];
 
 const ok = <T,>(data: T) => ({ data, isPending: false, isError: false, isFetching: false });
+const historyFails = { current: false };
 
 // The panes that fetch on their own are not what this test is about: it checks which
 // tiers exist, what each row says, and what selecting does to the URL.
 vi.mock("@/hooks/api/compiles", () => ({
-  useWorkspaceRevisions: (id: string) => ok({ rows: id ? history : [], total_returned: 2 })
+  useWorkspaceRevisions: (id: string) =>
+    historyFails.current
+      ? { data: undefined, isPending: false, isError: true, error: new Error("boom") }
+      : ok({ rows: id ? history : [], total_returned: 2 })
 }));
 vi.mock("./components/CompileRevisionDetail", () => ({
   CompileRevisionDetail: ({ revisionId }: { revisionId: string }) => (
@@ -161,6 +165,18 @@ describe("CompilesBrowser", () => {
       "/admin/compiles?ws=w-demo&rev=r-1",
       "/admin/compiles?ws=w-demo&rev=r-2"
     ]);
+  });
+
+  it("a failed history read says so in the pane, not 'Loading revisions' forever", () => {
+    historyFails.current = true;
+    try {
+      renderAt("/admin/compiles?ws=w-demo");
+      expect(screen.queryByTestId("admin-compiles-revisions-fallback")).toBeNull();
+      expect(screen.queryByText(/Loading revisions/)).toBeNull();
+      expect(screen.getAllByTestId("admin-async-error").length).toBeGreaterThan(0);
+    } finally {
+      historyFails.current = false;
+    }
   });
 
   it("still opens a workspace the list does not hold, and says why it has no summary", () => {

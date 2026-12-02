@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useFailureGroups, useRecentFailures } from "@/hooks/api/internalJobs";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
-import type { FailureGroup, QueueRow } from "@/services/api/internalJobs";
+import type { FailureGroup } from "@/services/api/internalJobs";
 import { PathBar } from "../../../AdminCustomApps/components/AppBrowser/PathBar";
 import { useRailFocus } from "../../../AdminCustomApps/components/AppBrowser/useRailFocus";
 import {
@@ -22,7 +22,6 @@ import { FailureDetailPane } from "./components/FailureDetailPane";
 const DAYS = 7;
 /** The recent failures the jobs console holds, and so the jobs a cause can show. */
 const RECENT = 200;
-const NO_JOBS: QueueRow[] = [];
 
 /**
  * "What broke and why", as a column browser: causes, then the jobs one cause took down,
@@ -64,11 +63,15 @@ function FailureBrowserBody({ groups, days }: { groups: FailureGroup[]; days: nu
   const causes = useMemo(() => causesFrom(groups), [groups]);
   const summary = useMemo(() => causesSummary(causes), [causes]);
   const cause = causes.find((c) => c.id === selection.cause) ?? null;
-  const jobs = useMemo(
-    () => (cause ? jobsForCause(recent.data ?? NO_JOBS, cause) : NO_JOBS),
-    [cause, recent.data]
+  // Only once the recent failures have answered: until then no job is selected, and the
+  // column and pane gate on `recent` themselves rather than reading `data ?? []`.
+  const job = useMemo(
+    () =>
+      cause && recent.data
+        ? (jobsForCause(recent.data, cause).find((j) => j.task_id === selection.job) ?? null)
+        : null,
+    [cause, recent.data, selection.job]
   );
-  const job = jobs.find((j) => j.task_id === selection.job) ?? null;
 
   const depths = useMemo(() => (cause ? [0, 1] : [0]), [cause]);
   const { railRef, moveFocus } = useRailFocus(depths);
@@ -99,7 +102,8 @@ function FailureBrowserBody({ groups, days }: { groups: FailureGroup[]; days: nu
             />
             {cause ? (
               <CauseJobsColumn
-                jobs={jobs}
+                recent={recent}
+                cause={cause}
                 selection={selection}
                 onLeaveColumn={(delta) => moveFocus(1, delta)}
               />
@@ -114,7 +118,7 @@ function FailureBrowserBody({ groups, days }: { groups: FailureGroup[]; days: nu
               days={days}
               causes={causes}
               cause={cause}
-              jobs={jobs}
+              recent={recent}
               job={job}
               recentLimit={RECENT}
               selection={selection}

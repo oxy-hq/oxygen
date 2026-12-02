@@ -1,12 +1,14 @@
 import { Link } from "react-router-dom";
+import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { cn } from "@/libs/shadcn/utils";
 import ROUTES from "@/libs/utils/routes";
+import { AdminAsync, type AdminAsyncQuery } from "@/pages/admin/components/AdminAsync";
 import { AdminToneTag } from "@/pages/admin/components/AdminToneTag";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import { RailFallbackList } from "@/pages/admin/components/RailFallbackList";
 import { relativeTime } from "@/pages/admin/utils";
 import type { FailureGroup, QueueRow } from "@/services/api/internalJobs";
-import type { FailureCause } from "../../../failureCauses";
+import { type FailureCause, jobsForCause } from "../../../failureCauses";
 import { spanPhrase } from "../../../failureGroups";
 
 /**
@@ -14,18 +16,23 @@ import { spanPhrase } from "../../../failureGroups";
  * so it wraps and is never cut — then how often and for how long, then every workspace it
  * reached. That last list is the `groupByCause` rule: state the failure once, list what it
  * took down beneath it.
+ *
+ * The jobs come from a second fetch (the recent failures), so how many of them this page
+ * holds is said only once that fetch has answered: "0 of the latest 200" from a server
+ * that did not answer would claim the cause's jobs aged out.
  */
 export const CauseDetail = ({
   cause,
-  jobs,
+  recent,
   recentLimit,
   jobHref
 }: {
   cause: FailureCause;
-  jobs: readonly QueueRow[];
+  recent: AdminAsyncQuery<QueueRow[]>;
   recentLimit: number;
   jobHref: (taskId: string) => string;
 }) => {
+  const shown = recent.data ? jobsForCause(recent.data, cause).length : null;
   const span = spanPhrase({
     ...cause.groups[0],
     occurrences: cause.occurrences,
@@ -47,8 +54,8 @@ export const CauseDetail = ({
         <span className='font-mono text-foreground'>{cause.taskType}</span> ·{" "}
         {cause.occurrences.toLocaleString("en-US")} failures {span}, last{" "}
         {relativeTime(cause.lastSeen)}
-        {cause.dead > 0 ? ` · ${cause.dead} dead` : ""} · {jobs.length} of the latest {recentLimit}{" "}
-        failed jobs
+        {cause.dead > 0 ? ` · ${cause.dead} dead` : ""}
+        {shown === null ? null : ` · ${shown} of the latest ${recentLimit} failed jobs`}
       </p>
       <section className='space-y-1.5'>
         <h3 className='font-semibold text-md'>Where it landed</h3>
@@ -64,29 +71,50 @@ export const CauseDetail = ({
         </ul>
       </section>
       {/* Below `lg` the Jobs column is hidden, and this is the only way to a job. */}
-      <RailFallbackList
-        title='Jobs'
-        testId='admin-internal-jobs-jobs-fallback'
-        empty='None among the latest failures.'
-        items={jobs.map((j) => ({
-          id: j.task_id,
-          href: jobHref(j.task_id),
-          label: j.workspace_name ?? "No workspace",
-          trailing: (
-            <>
-              <span className='shrink-0 text-3xs text-muted-foreground tabular-nums'>
-                {relativeTime(j.updated_at)}
-              </span>
-              {j.queue_status === "dead" ? (
-                <AdminToneTag problem={{ label: "dead", tone: "danger" }} />
-              ) : null}
-            </>
-          )
-        }))}
-      />
+      <CauseJobsFallback cause={cause} recent={recent} jobHref={jobHref} />
     </div>
   );
 };
+
+/** The narrow-width jobs list, behind the same gate as the Jobs column. */
+const CauseJobsFallback = ({
+  cause,
+  recent,
+  jobHref
+}: {
+  cause: FailureCause;
+  recent: AdminAsyncQuery<QueueRow[]>;
+  jobHref: (taskId: string) => string;
+}) => (
+  <div className='lg:hidden'>
+    <AdminAsync query={recent} noun='recent jobs' skeleton={<Skeleton className='h-24' />}>
+      {(rows) => (
+        <RailFallbackList
+          title='Jobs'
+          testId='admin-internal-jobs-jobs-fallback'
+          empty='None among the latest failures.'
+          items={jobsForCause(rows, cause).map((j) => ({
+            id: j.task_id,
+            href: jobHref(j.task_id),
+            label: j.workspace_name ?? "No workspace",
+            trailing: <JobTrailing job={j} />
+          }))}
+        />
+      )}
+    </AdminAsync>
+  </div>
+);
+
+const JobTrailing = ({ job }: { job: QueueRow }) => (
+  <>
+    <span className='shrink-0 text-3xs text-muted-foreground tabular-nums'>
+      {relativeTime(job.updated_at)}
+    </span>
+    {job.queue_status === "dead" ? (
+      <AdminToneTag problem={{ label: "dead", tone: "danger" }} />
+    ) : null}
+  </>
+);
 
 const LandedRow = ({ g }: { g: FailureGroup }) => (
   <li className='col-span-full grid grid-cols-subgrid items-baseline border-b py-1.5'>

@@ -1,5 +1,6 @@
 import { CheckCircleIcon, WarningIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
+import type { AdminAsyncQuery } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
 import { AdminToneTag } from "@/pages/admin/components/AdminToneTag";
@@ -27,7 +28,7 @@ export const FailureDetailPane = ({
   days,
   causes,
   cause,
-  jobs,
+  recent,
   job,
   recentLimit,
   selection
@@ -36,7 +37,9 @@ export const FailureDetailPane = ({
   days: number;
   causes: readonly FailureCause[];
   cause: FailureCause | null;
-  jobs: readonly QueueRow[];
+  /** The recent failures a cause's jobs are drawn from: the query, so a failed or pending
+   *  read is not mistaken for a cause with no jobs. */
+  recent: AdminAsyncQuery<QueueRow[]>;
   job: QueueRow | null;
   recentLimit: number;
   selection: FailureSelection;
@@ -46,7 +49,7 @@ export const FailureDetailPane = ({
     return (
       <CauseDetail
         cause={cause}
-        jobs={jobs}
+        recent={recent}
         recentLimit={recentLimit}
         jobHref={(id) => selection.hrefFor({ cause: cause.id, job: id })}
       />

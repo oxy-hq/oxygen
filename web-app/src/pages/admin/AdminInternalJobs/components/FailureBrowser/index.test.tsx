@@ -65,12 +65,22 @@ const jobs = [
 
 vi.mock("@/hooks/api/internalJobs", () => ({
   useFailureGroups: () => ({ data: { days: 7, groups }, isPending: false, isError: false }),
-  useRecentFailures: () => ({ data: jobs, isPending: false, isError: false }),
+  useRecentFailures: () => recentQuery.current,
   useReenqueueDead: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteDead: () => ({ mutate: vi.fn(), isPending: false })
 }));
 
 const ROLLUPS = causeId("custom", "# of # rollups failed");
+
+// The recent failures are a second fetch; a test may swap what it answers.
+type RecentQuery = {
+  data: QueueRow[] | undefined;
+  isPending: boolean;
+  isError: boolean;
+  error?: unknown;
+};
+const answered: RecentQuery = { data: jobs, isPending: false, isError: false };
+const recentQuery: { current: RecentQuery } = { current: answered };
 
 const Harness = () => {
   const { search } = useLocation();
@@ -94,7 +104,10 @@ const renderAt = (url: string) =>
 const column = (id: string) => screen.queryByTestId(`admin-internal-jobs-browser-column-${id}`);
 
 describe("FailureBrowser", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    recentQuery.current = answered;
+  });
 
   it("states a fault that reached two workspaces once", () => {
     renderAt("/admin/internal-jobs");
@@ -147,6 +160,32 @@ describe("FailureBrowser", () => {
       `/admin/internal-jobs?cause=${ROLLUPS}&job=a`,
       `/admin/internal-jobs?cause=${ROLLUPS}&job=b`
     ]);
+  });
+
+  // F3 on #4836: `data ?? []` drew a server that did not answer as a cause with no jobs.
+  it("a failed recent-failures read says it failed, never 'no jobs'", () => {
+    recentQuery.current = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      error: new Error("boom")
+    };
+    renderAt(`/admin/internal-jobs?cause=${ROLLUPS}`);
+    expect(screen.queryByText("None among the latest failures.")).toBeNull();
+    expect(screen.getAllByTestId("admin-async-error").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("admin-internal-jobs-cause-sentence").textContent).not.toContain(
+      "of the latest"
+    );
+  });
+
+  it("a recent-failures read still in flight shows loading, not an empty column", () => {
+    recentQuery.current = { data: undefined, isPending: true, isError: false };
+    renderAt(`/admin/internal-jobs?cause=${ROLLUPS}`);
+    expect(screen.queryByText("None among the latest failures.")).toBeNull();
+    expect(screen.getAllByTestId("admin-async-loading").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("admin-internal-jobs-cause-sentence").textContent).not.toContain(
+      "of the latest"
+    );
   });
 
   it("says a stale cause link is stale", () => {

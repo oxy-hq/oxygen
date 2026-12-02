@@ -1,8 +1,10 @@
 import { FileTextIcon } from "@phosphor-icons/react";
-import type { AdminAsyncQuery } from "@/pages/admin/components/AdminAsync";
+import { Skeleton } from "@/components/ui/shadcn/skeleton";
+import { AdminAsync, type AdminAsyncQuery } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { RailFallbackList } from "@/pages/admin/components/RailFallbackList";
 import type {
+  CompileRow,
   ListCompilesResponse,
   ListWorkspaceCompilesResponse,
   WorkspaceCompileRow
@@ -79,6 +81,8 @@ export const CompilesDetailPane = ({
 /**
  * Below `lg` the Revisions column is hidden, and without this a workspace's history and
  * each revision's Promote would be unreachable there: the overview row no longer expands.
+ * Gated on the history fetch like the column is, so a failed read says so (with Retry)
+ * instead of reading as "Loading…" forever.
  */
 const RevisionsFallback = ({
   selection,
@@ -87,22 +91,30 @@ const RevisionsFallback = ({
   selection: CompilesSelection;
   history: AdminAsyncQuery<ListCompilesResponse>;
 }) => (
-  <RailFallbackList
-    title='Revisions'
-    testId='admin-compiles-revisions-fallback'
-    empty={history.data ? "No revisions for this workspace." : "Loading revisions…"}
-    items={(history.data?.rows ?? []).map((rev) => ({
-      id: rev.revision_id,
-      href: compilesHref({ ...selection, revision: rev.revision_id }),
-      label: <span className='font-mono text-2xs'>{revisionLabel(rev)}</span>,
-      trailing: (
-        <>
-          <span className='shrink-0 text-3xs text-muted-foreground tabular-nums'>
-            {formatRelative(rev.started_at)}
-          </span>
-          <RowSignalTag signal={revisionSignal(rev)} title={`Revision ${rev.status}`} />
-        </>
-      )
-    }))}
-  />
+  <div className='lg:hidden'>
+    <AdminAsync query={history} noun='revisions' skeleton={<Skeleton className='h-24' />}>
+      {(data) => (
+        <RailFallbackList
+          title='Revisions'
+          testId='admin-compiles-revisions-fallback'
+          empty='No revisions for this workspace.'
+          items={data.rows.map((rev) => ({
+            id: rev.revision_id,
+            href: compilesHref({ ...selection, revision: rev.revision_id }),
+            label: <span className='font-mono text-2xs'>{revisionLabel(rev)}</span>,
+            trailing: <RevisionTrailing rev={rev} />
+          }))}
+        />
+      )}
+    </AdminAsync>
+  </div>
+);
+
+const RevisionTrailing = ({ rev }: { rev: CompileRow }) => (
+  <>
+    <span className='shrink-0 text-3xs text-muted-foreground tabular-nums'>
+      {formatRelative(rev.started_at)}
+    </span>
+    <RowSignalTag signal={revisionSignal(rev)} title={`Revision ${rev.status}`} />
+  </>
 );
