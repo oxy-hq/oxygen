@@ -102,6 +102,7 @@
     - "examples/customer_apps/oxy-starter/"
   flows:
     - admin-custom-apps-lifecycle
+    - admin-custom-apps-browser
     - customer-apps-oxy-starter-fleet
 
 - surface: partners-console

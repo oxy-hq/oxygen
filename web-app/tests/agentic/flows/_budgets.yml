@@ -170,12 +170,21 @@
   warm_usd: 0.005
 
 - flow: admin-custom-apps-lifecycle
-  # Two cases. The lifecycle card: navigate to /admin/apps, open the seeded
-  # app's console, Unpublish + confirm, Publish + confirm. Then the column
-  # browser: org -> app -> page across the three tiers, and collapse the rail.
-  # Seven act steps between them, no streaming LLM run.
-  cold_usd: 0.60
-  warm_usd: 0.01
+  # One case. `setup:` opens the seeded app's console, then four single-click
+  # acts (Unpublish, confirm, Publish, confirm), each with a wait gate. No
+  # streaming LLM run. An ESTIMATE from the shape (four one-click acts at
+  # ~$0.05 cold, plus one judge). The flow used to share 0.60 with the column
+  # browser; its open-the-console act alone ran to 20 iterations when it
+  # missed the cache, which is why that act is now a `goto:`.
+  cold_usd: 0.30
+  warm_usd: 0.005
+
+- flow: admin-custom-apps-browser
+  # One case, moved out of `admin-custom-apps-lifecycle` 2026-12-02: the
+  # column browser org -> app -> page across the three tiers, then collapse
+  # the rail. Four single-click acts and one judge. An ESTIMATE.
+  cold_usd: 0.30
+  warm_usd: 0.005
 
 - flow: automations-run-from-list
   # List an automation, open it, run it, read its output. The demo automation is

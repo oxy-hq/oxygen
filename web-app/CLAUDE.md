@@ -298,7 +298,7 @@ Cross-cutting UI flows are tested by `web-app/tests/agentic/`. **The suite is ce
 **The core:**
 
 - Custom apps, served — the bundle, not a web-app page: the app owns its own shell (`examples/customer_apps/oxy-starter/`, repo-relative) → `flows/customer-apps-oxy-starter-fleet.flow.test.yml`
-- Custom apps, operated (`pages/admin/AdminCustomApps/**`, especially `components/AppConsole/**`, `hooks/api/customApps/**`) → `flows/custom-app-*.flow.test.yml`, `flows/admin-custom-apps-lifecycle.flow.test.yml`
+- Custom apps, operated (`pages/admin/AdminCustomApps/**`, especially `components/AppConsole/**`, `hooks/api/customApps/**`) → `flows/custom-app-*.flow.test.yml`, `flows/admin-custom-apps-lifecycle.flow.test.yml`, `flows/admin-custom-apps-browser.flow.test.yml`
 - The data pipeline (`pages/airway/**`, `components/airway/**`, `pages/admin/AdminDataFlow/**`, `pages/admin/AdminAirway/**`, `hooks/api/airway/**`) → `flows/pipeline-*.flow.test.yml`, `flows/airway-*.flow.test.yml`, `flows/admin-airway-config.flow.test.yml`
 - The semantic model the pipeline feeds, and its monitors (`pages/ide/SemanticLayer/**`) → `flows/semantic-*.flow.test.yml`
 

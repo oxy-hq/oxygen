@@ -1,11 +1,37 @@
 # yaml-language-server: $schema=../../../../json-schemas/flow-test.json
 #
-# The custom-apps console's lifecycle card: open an app from the fleet, read
-# what is live and whether it is OK, then move the publish pointer and back —
+# The custom-apps console's lifecycle card: open one app's console, read what
+# is live and whether it is OK, then move the publish pointer and back —
 # Unpublish, confirm, Publish, confirm — through the one confirm every
 # lifecycle verb shares. Replaces `admin-custom-apps-tabs`, which asserted the
 # three-tab shell (`admin-apps-tab-{apps,access,tokens}`) the 2026-10-15
-# rewrite of ACA/index.tsx removed.
+# rewrite of ACA/index.tsx removed. The column browser that used to be this
+# file's second case is `admin-custom-apps-browser`.
+#
+# THE CONSOLE IS OPENED BY `setup:`, NOT BY AN `act:` (2026-12-02). This case
+# used to start on `/admin/apps` and ask the model to click the fleet row.
+# The click worked, and the row then left the page, because the console
+# replaces the fleet table. So the model could not see the selector it was told
+# to click, and it kept looking for it: it clicked again, went to
+# `/admin/apps/local/oxy-starter/fleet`, `…/console`, `/admin/workspace-health`
+# and `/admin/tenants`, and stopped after 20 iterations wherever it was.
+# Each time the act missed the cache (PR #4873 job 143547378998; PR #4877 job
+# 143556738434; RunsOn probe run 46903736912), the case failed on the next
+# wait. It ended on `/admin/apps` (the fleet, no `apps-console`) or on
+# `…/console` (a segment no console page has: `apps-console` renders but the
+# lifecycle card does not). Every /api response in those runs was 200, so the
+# product was fine and the act was the fault. The console URL is
+# `consolePagePath`'s bare route, the same one `custom-app-console-health`
+# opens in its `setup:` in this bucket. Do not put the open back into an act.
+# The fleet row click is now covered by `admin-custom-apps-browser` (Apps
+# column) and the unit tests, not by this case.
+#
+# Each act below is ONE click with a `wait_for` gate after it, and tells the
+# model to end its turn without checking the result. A compound "click
+# Unpublish, then confirm" gives the model the same chance to keep going after
+# it is done. An act that asked "done when the dialog opens" spent 6–7 more
+# read-only calls (~$0.26) after its click, looking for proof it could not see in
+# a snapshot (#4881's first CI run). The `wait_for` is that proof.
 #
 # WHAT THE FIXTURE CAN AND CANNOT EXERCISE. `oxy seed` deploys `oxy-starter`
 # into the `local` org with ONE build pointed at by both channels and
@@ -18,9 +44,6 @@
 # `AppLifecycle/LifecycleCard.test.tsx`; do not loosen this flow to "a
 # promote-ish button exists" to pretend otherwise. If a second build is ever
 # seeded, add a case here that promotes it and rolls back.
-#
-# UNRECORDED — authored on a branch whose worktree had no built `oxy`
-# binary, so no action-cache recording exists yet; the first run is cold.
 #
 # Backend: `--enterprise` (cloud) with OXY_OWNER set, same as
 # admin-tenants-cockpit — the admin surface requires the enterprise code path
@@ -39,39 +62,46 @@ settings:
   trace: on-failure
   cache_actions: true
   backend_mode: cloud
-  # navigate, open the app, unpublish + confirm, publish + confirm, waits + judge
-  max_steps: 20
+  # Each act is a single click, so it needs 1–2 iterations. A low cap makes
+  # an act that cannot succeed fail fast and cheap, not wander for 20.
+  max_steps: 8
 
 setup:
-  - "goto:/admin/apps"
+  # The oxy-starter console's overview, the page the lifecycle card is on.
+  - "goto:/admin/apps/local/oxy-starter"
 
 cases:
   - name: unpublish and publish again from the lifecycle card
     tags: [admin, customer-apps, lifecycle, regression]
     steps:
-      - wait_for: "selector:[data-testid=admin-customer-apps]"
-
-      - act: |
-          Open the oxy-starter app's console: click its fleet row
-          [data-testid=admin-apps-fleet-row-local-oxy-starter].
-
-      - wait_for: "selector:[data-testid=apps-console]"
+      - wait_for: "selector:[data-testid=apps-console];timeout_ms=30000"
       # The card renders once the build history has landed; Unpublish is only
       # offered to a published app, so its presence is the state gate.
-      - wait_for: "selector:[data-testid=app-lifecycle-unpublish]"
+      - wait_for: "selector:[data-testid=app-lifecycle-unpublish];timeout_ms=30000"
 
       - act: |
-          In the lifecycle card [data-testid=app-lifecycle], click Unpublish
-          [data-testid=app-lifecycle-unpublish], then confirm in the dialog by
-          clicking [data-testid=app-lifecycle-confirm-ok].
+          Click Unpublish [data-testid=app-lifecycle-unpublish] once, then end
+          your turn. Do not click anything else or check the result: the
+          next step waits for the confirm dialog.
+      - wait_for: "selector:[data-testid=app-lifecycle-confirm-ok]"
 
+      - act: |
+          Click [data-testid=app-lifecycle-confirm-ok] once to confirm, then
+          end your turn. Do not click anything else or check the result: the
+          next step waits for the card to change.
       # Published → draft: the card swaps Unpublish for Publish.
       - wait_for: "selector:[data-testid=app-lifecycle-publish]"
 
       - act: |
-          Click Publish [data-testid=app-lifecycle-publish] in the lifecycle
-          card, then confirm by clicking [data-testid=app-lifecycle-confirm-ok].
+          Click Publish [data-testid=app-lifecycle-publish] once, then end your
+          turn. Do not click anything else or check the result: the next
+          step waits for the confirm dialog.
+      - wait_for: "selector:[data-testid=app-lifecycle-confirm-ok]"
 
+      - act: |
+          Click [data-testid=app-lifecycle-confirm-ok] once to confirm, then
+          end your turn. Do not click anything else or check the result: the
+          next step waits for the card to change.
       # Draft → published again: Unpublish is back.
       - wait_for: "selector:[data-testid=app-lifecycle-unpublish]"
 
@@ -93,63 +123,3 @@ cases:
           Fail if: the card still reads Draft or shows Publish at the end;
           a confirm dialog is left open; the console shows an error instead
           of the card.
-
-  - name: walk the column browser from org to app to page
-    tags: [admin, customer-apps, navigation, regression]
-    steps:
-      - wait_for: "selector:[data-testid=admin-apps-browser]"
-
-      # The first tier. `local` is the only seeded org with custom apps, so this
-      # fixture cannot prove that picking a *different* org narrows the second
-      # tier — `appBrowserModel.test.ts` is where that is specified. What it does
-      # prove is that the tiers render, that each hands off to the next, and that
-      # the pane follows.
-      - act: |
-          In the Organizations column, click the local org's row
-          [data-testid=admin-apps-browser-row-orgs-local].
-
-      - wait_for: "selector:[data-testid=admin-apps-browser-column-apps]"
-
-      - act: |
-          In the Apps column, click
-          [data-testid=admin-apps-browser-row-apps-local-oxy-starter].
-
-      # The third tier exists only once an app is selected.
-      - wait_for: "selector:[data-testid=admin-apps-browser-column-pages]"
-
-      - act: |
-          In the Pages column, click Activity
-          [data-testid=admin-apps-browser-row-pages-activity].
-
-      - wait_for: "selector:[data-testid=apps-console-main][data-page=activity]"
-
-      # Hiding the first two tiers gives a console page the width back. The path
-      # bar is what keeps that safe, so it has to survive the collapse.
-      - act: |
-          Click [data-testid=admin-apps-browser-collapse] to hide the
-          Organizations and Apps columns.
-
-      - wait_for: "selector:[data-testid=admin-apps-browser-rail][data-collapsed=true]"
-
-    expect:
-      - assert: selector [data-testid=admin-apps-browser-column-orgs] is not visible
-      - assert: selector [data-testid=admin-apps-browser-column-pages] is visible
-      - assert: selector [data-testid=admin-apps-browser-path] is visible
-      - assert: selector [data-testid=apps-console-main] has attribute data-page=activity
-      # Which page is showing is the assert above, not the judge's call. The
-      # Activity page leads with "Availability & visitors" and "Issues", which a
-      # judge asked "is this Activity?" read as an Overview about half the time
-      # (failed #4488 and #4491 with every assert green). The judge only checks
-      # the layout and that the pane rendered.
-      - judge: |
-          The page is /admin/apps with a narrow column of console page names
-          (Overview, Activity, Functions, …) on the left and a console page for
-          oxy-starter beside it, with panels titled "Availability & visitors"
-          and "Issues". A path bar along the bottom names the selection. The
-          Organizations and Apps columns are hidden and a control offers to
-          show them again. Which console page this is has already been checked;
-          do not judge it from the panel titles.
-
-          Fail if: no column of page names is visible; the console pane is
-          blank, an unresolved loading skeleton, or shows an error; the path
-          bar is missing; the Organizations column is still on screen.

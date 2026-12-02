@@ -12,7 +12,7 @@ See [`internal-docs/agentic-browser-testing-spec.md`](../../../internal-docs/age
 
 | `target:` | The surface | Flows |
 | --- | --- | --- |
-| `custom-app` | the served app at `/customer-apps/<org>/<slug>/`, and the console an operator publishes, promotes and diagnoses it from | `custom-app-console-health`, `admin-custom-apps-lifecycle` (in CI); `customer-apps-oxy-starter-fleet`, `custom-app-staging-console` |
+| `custom-app` | the served app at `/customer-apps/<org>/<slug>/`, and the console an operator publishes, promotes and diagnoses it from | `custom-app-console-health`, `admin-custom-apps-lifecycle`, `admin-custom-apps-browser` (in CI); `customer-apps-oxy-starter-fleet`, `custom-app-staging-console` |
 | `pipeline` | ingestion → Airway → stores → the semantic model that reads them, and the monitors over it | `airway-pipeline-run`, `semantic-monitors-inbox`, `pipeline-data-flow` (in CI); `automations-run-from-list`, `semantic-object-detail`, `admin-airway-config`, `admin-airhouse-fleet` |
 | `chat`, `threads`, `ide`, `any` | still shipping, still covered, no longer the centre | the rest |
 

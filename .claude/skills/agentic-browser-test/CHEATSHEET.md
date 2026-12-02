@@ -309,7 +309,7 @@ pipeline. A bucket is **(flows, seed, identity)**:
 
 | Bucket | Flows | Seeds | Signs in as |
 |---|---|---|---|
-| `custom-app-console` | `admin-custom-apps-lifecycle`, `custom-app-console-health` | `examples --fixtures` | `global-admin@oxy.local` |
+| `custom-app-console` | `admin-custom-apps-lifecycle`, `admin-custom-apps-browser`, `custom-app-console-health` | `examples --fixtures` | `global-admin@oxy.local` |
 | `pipeline` | `airway-pipeline-run`, `semantic-monitors-inbox` | `examples` | `flow@oxy.local` |
 | `pipeline-admin` | `pipeline-data-flow` | `examples` | `global-admin@oxy.local` |
 | `chat` | `chat-ask`, `chat-panel-agent-switch`, `threads-list` | `demo_project` | `flow@oxy.local` |

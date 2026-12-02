@@ -349,7 +349,7 @@ if [ "$CLOUD_UP" = 1 ]; then
   # process with its own state dir, this phase drives the box a developer has,
   # and the custom-app half of the product is exactly where those differ.
   if OXY_SESSION_TOKEN="$STOK" OXY_SESSION_USER="$SUSR" \
-     flow_run admin-airway-config admin-custom-apps-lifecycle \
+     flow_run admin-airway-config admin-custom-apps-lifecycle admin-custom-apps-browser \
        admin-tenants-cockpit admin-workspace-health airway-pipeline-run \
        custom-app-console-health pipeline-data-flow \
        > "$LOG_DIR/b-cloud.log" 2>&1; then
