@@ -273,11 +273,8 @@ impl RunStatus {
 }
 
 /// `agentic_runs.task_status` values after which a run does nothing more, as a
-/// SQL list for a raw `IN` / `NOT IN`. A run in any other status (or none) may
-/// still be working. The workspace-preview rows (`oxy-previews`, its
-/// `TERMINAL_RUN_STATUSES`) and the custom-app preview settle
-/// (`oxy-custom-apps`) read this one list.
-pub const TERMINAL_TASK_STATUSES_SQL: &str = "('done','failed','cancelled','timed_out')";
+/// SQL list. Moved to `agentic_core::run_store` (domain R7); kept at this path.
+pub use agentic_core::run_store::TERMINAL_TASK_STATUSES_SQL;
 
 /// Error type for transport-agnostic run operations.
 #[derive(Debug)]

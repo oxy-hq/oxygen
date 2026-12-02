@@ -50,6 +50,9 @@ pub mod orchestrator;
 pub mod preagg_event;
 /// Preview-scoped names: `preview:<run_id>:<name>`.
 pub mod preview_names;
+/// The workspace-preview Airway sample's task kind and sandbox source (domain
+/// R7, from `agentic-runtime`).
+pub mod preview_sample;
 /// [`preview_scope::PreviewScope`], the preview a platform drives, and
 /// [`preview_scope::AirwayStepMode`].
 pub mod preview_scope;
@@ -59,6 +62,8 @@ pub mod requester;
 pub mod result;
 /// [`run_queue::RunQueue`], the port a domain queues its own run through (domain R2).
 pub mod run_queue;
+/// [`run_store::RunStore`], the port a domain reads a run's state through (domain R7).
+pub mod run_store;
 /// [`schedule_fire`], a schedule's fire-now and backfill requests (domain R5,
 /// from `agentic-ports`).
 pub mod schedule_fire;

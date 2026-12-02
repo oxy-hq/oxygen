@@ -25,7 +25,7 @@
 //! It is its own crate because the preview platform (`agentic_wiring::
 //! preview_ctx`, `oxy-workspace-runtime`'s since W5) and these rows named
 //! each other: the platform builds on the registry and the DDL, and the queue
-//! named the platform's sample kind (now `agentic_runtime::preview_sample::
+//! named the platform's sample kind (now `agentic_core::preview_sample::
 //! PREVIEW_SAMPLE_RUN_KIND`, re-exported as [`queue::sample_seed::RUN_KIND`]).
 //! `airhouse_duckdb` went to `oxy-workspace-runtime`
 //! with the preview connector, and `runtime` with the preview platform (as

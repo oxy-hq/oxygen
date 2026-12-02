@@ -16,7 +16,7 @@ use serde_json::Value as JsonValue;
 use tracing::warn;
 use uuid::Uuid;
 
-use agentic_runtime::state::TERMINAL_TASK_STATUSES_SQL as TERMINAL_RUN_STATUSES;
+use agentic_core::run_store::TERMINAL_TASK_STATUSES_SQL as TERMINAL_RUN_STATUSES;
 
 use super::{automation_error_to_code, settle};
 
@@ -77,10 +77,10 @@ fn terminal_for(
         ),
         _ => {
             // The run's own words, with the code the production path would
-            // have classified them under (`Inline` prefixes its text).
+            // have classified them under (`AutomationRunError::Inline`
+            // prefixes its text so).
             let message = message.unwrap_or_else(|| "automation failed".to_string());
-            let error =
-                agentic_runtime::automation_run::AutomationRunError::Inline(message.clone());
+            let error = format!("inline automation: {message}");
             let (code, _) = automation_error_to_code(&error);
             settle::failed_with(code, message)
         }

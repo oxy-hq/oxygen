@@ -13,6 +13,7 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
+use agentic_core::run_store::RunStore;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use tokio_util::sync::CancellationToken;
@@ -104,6 +105,11 @@ pub struct AgenticState {
     /// runtime) never queues a start nothing would pick up. Starts that do not
     /// qualify are driven here either way.
     pub queued_starts: bool,
+    /// How a domain reads a run's state and its root task's queue state (the
+    /// kernel `RunStore` port, domain R7): a custom app's automation-run poll
+    /// closes a run its driver gave up on through it. Required: the pipeline
+    /// passes the runtime's adapter (`crate::run_store::DurableRunStore`).
+    pub run_store: Arc<dyn RunStore<DatabaseConnection>>,
 }
 
 impl AgenticState {
@@ -115,6 +121,7 @@ impl AgenticState {
         db: DatabaseConnection,
         thread_owner: Arc<dyn ThreadOwnerLookup>,
         event_registry: EventRegistry,
+        run_store: Arc<dyn RunStore<DatabaseConnection>>,
     ) -> Self {
         Self {
             runtime: Arc::new(RuntimeState::new()),
@@ -124,6 +131,7 @@ impl AgenticState {
             thread_owner,
             router: Arc::new(NoopTaskRouter),
             queued_starts: false,
+            run_store,
         }
     }
 

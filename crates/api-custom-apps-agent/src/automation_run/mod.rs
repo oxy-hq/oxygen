@@ -403,7 +403,8 @@ pub async fn poll_automation_run(
     // A run its driver gave up on never gets a terminal write from that
     // driver. Close it here rather than leave the bundle polling `running`
     // until the two-hour sweep. One primary-key read, only while `running`.
-    let row = settle::reconcile_abandoned(&agentic_state.db, row).await;
+    let row =
+        settle::reconcile_abandoned(&agentic_state.db, agentic_state.run_store.as_ref(), row).await;
 
     let resp = match row.status.as_str() {
         "running" => AutomationRunPollResponse::Running {

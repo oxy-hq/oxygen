@@ -213,7 +213,6 @@ allowed = [
   "oxy-app-core -> oxy-observability",          # S2
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2
-  "oxy-custom-apps -> agentic-runtime",         # R1-R4
   "oxy-custom-apps -> airhouse",                # CA
   "oxy-custom-apps -> contracts-authz",         # T0
   "oxy-custom-apps -> oxy-auth",                # S5

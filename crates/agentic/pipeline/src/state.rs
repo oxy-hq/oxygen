@@ -31,5 +31,7 @@ pub fn new_agentic_state(
         db,
         thread_owner,
         crate::build_event_registry(),
+        // The runtime's adapter of the kernel `RunStore` port (domain R7).
+        Arc::new(agentic_runtime::run_store::DurableRunStore),
     )
 }

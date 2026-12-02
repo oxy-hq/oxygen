@@ -166,6 +166,17 @@ task and the domain's own rows land together. The adapter is
 Add a method (a task-only re-enqueue, say) when a caller needs it; do not
 expose `TaskScope` or a parent id until a domain-queued run needs one.
 
+## The run read port (`run_store`)
+
+`RunStore<Db>` is how a domain reads where a run stands (its `agentic_runs`
+`task_status` and `error_message`, its root task's `queue_status`) without
+depending on `agentic-runtime` (domain R7). Generic over the caller's
+connection like `RunQueue<Tx>`, and it returns plain row types (`RunState`,
+`QueueState`), never entity models. The adapter is
+`agentic_runtime::run_store::DurableRunStore`; it rides on
+`AgenticState::run_store`, which the pipeline passes to `AgenticState::new`.
+`TERMINAL_TASK_STATUSES_SQL` lives here too.
+
 ## Build and test
 
 ```bash

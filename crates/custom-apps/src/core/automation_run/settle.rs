@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use agentic_runtime::automation_run::AutomationRunError;
+use agentic_core::run_store::RunStore;
 use chrono::Utc;
 use entity::customer_app_procedure_runs as proc_run;
 use entity::customer_app_procedure_runs::ActiveModel as ProcRunActiveModel;
@@ -65,7 +65,7 @@ pub fn done_summary(outputs: &HashMap<String, JsonValue>) -> String {
     }
 }
 
-pub fn failed(e: &AutomationRunError) -> ProcRunActiveModel {
+pub fn failed(e: &(impl std::fmt::Display + ?Sized)) -> ProcRunActiveModel {
     let (code, message) = super::automation_error_to_code(e);
     failed_with(code, message)
 }
@@ -181,11 +181,15 @@ pub async fn close_running<C: ConnectionTrait>(
 /// Returns the row to answer the poll with: re-read when this call (or anyone
 /// else) closed it, the caller's own otherwise. A row with no `agentic_runs`
 /// twin is a run started before the queue existed and is left alone.
-pub async fn reconcile_abandoned(db: &DatabaseConnection, row: proc_run::Model) -> proc_run::Model {
+pub async fn reconcile_abandoned(
+    db: &DatabaseConnection,
+    runs: &dyn RunStore<DatabaseConnection>,
+    row: proc_run::Model,
+) -> proc_run::Model {
     if row.status != "running" {
         return row;
     }
-    let Some(terminal) = abandoned_close(db, row.id).await else {
+    let Some(terminal) = abandoned_close(db, runs, row.id).await else {
         return row;
     };
     match close_running(db, row.id, terminal, Guard::Running).await {
@@ -205,8 +209,12 @@ pub async fn reconcile_abandoned(db: &DatabaseConnection, row: proc_run::Model) 
 /// The terminal state to close an abandoned run with, or `None` when it is
 /// not abandoned — or when that cannot be told. Never closes on a guess: a
 /// failed lookup leaves the row for the next poll.
-async fn abandoned_close(db: &DatabaseConnection, run_id: Uuid) -> Option<ProcRunActiveModel> {
-    let run = match agentic_runtime::crud::get_run(db, &run_id.to_string()).await {
+async fn abandoned_close(
+    db: &DatabaseConnection,
+    runs: &dyn RunStore<DatabaseConnection>,
+    run_id: Uuid,
+) -> Option<ProcRunActiveModel> {
+    let run = match runs.run_state(db, &run_id.to_string()).await {
         Ok(run) => run?,
         Err(e) => {
             tracing::warn!(%run_id, error = %e, "procedure poll: driver-state lookup failed");
@@ -230,7 +238,7 @@ async fn abandoned_close(db: &DatabaseConnection, run_id: Uuid) -> Option<ProcRu
     if super::owns_run(db, run_id).await {
         return None;
     }
-    match task_is_held(db, run_id).await {
+    match task_is_held(db, runs, run_id).await {
         Ok(false) => {}
         Ok(true) => {
             tracing::info!(
@@ -258,9 +266,13 @@ async fn abandoned_close(db: &DatabaseConnection, run_id: Uuid) -> Option<ProcRu
 /// next claimant settles the row itself). An absent entry, or one in any other
 /// state, holds nothing. One primary-key read, and only for a `running` row
 /// whose run reads terminal.
-async fn task_is_held(db: &DatabaseConnection, run_id: Uuid) -> Result<bool, DbErr> {
-    let entry = agentic_runtime::crud::get_queue_entry(db, &run_id.to_string()).await?;
-    Ok(entry.is_some_and(|q| matches!(q.queue_status.as_str(), "queued" | "claimed")))
+async fn task_is_held(
+    db: &DatabaseConnection,
+    runs: &dyn RunStore<DatabaseConnection>,
+    run_id: Uuid,
+) -> Result<bool, agentic_core::run_store::RunStoreError> {
+    let entry = runs.queue_state(db, &run_id.to_string()).await?;
+    Ok(entry.is_some_and(|q| q.is_held()))
 }
 
 #[cfg(test)]

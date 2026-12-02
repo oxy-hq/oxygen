@@ -3,9 +3,11 @@
 //!
 //! Both are named by the preview platform (`oxy-previews`, which registers
 //! sandboxes and seeds sample runs) and by `agentic-airway` (which applies a
-//! sample at claim). They live here, at T1, so the preview platform names them
-//! without depending on airway. `agentic_airway::preview` re-exports both for
-//! one release; the sample's policy and its apply step stay in airway.
+//! sample at claim). They live in the kernel (moved down from `agentic-runtime`
+//! in domain R7, which re-exports them), so the preview platform and airway
+//! name them without depending on the runtime or on each other.
+//! `agentic_airway::preview` re-exports both for one release; the sample's
+//! policy and its apply step stay in airway.
 
 use serde::{Deserialize, Serialize};
 

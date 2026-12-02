@@ -20,7 +20,6 @@
 //! and lists it as data plane, so its lines are classified as they were under
 //! `oxy_app::server::api::projects`: an issue at `error`, shaped in Sentry Logs.
 
-use agentic_runtime::automation_run::AutomationRunError;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tracing::warn;
 use uuid::Uuid;
@@ -28,8 +27,11 @@ use uuid::Uuid;
 pub mod preview_settle;
 pub mod settle;
 
-/// Best-effort categorization of automation-runner failures.
-pub fn automation_error_to_code(e: &AutomationRunError) -> (&'static str, String) {
+/// Best-effort categorization of automation-runner failures, from the error's
+/// text alone (an `agentic_pipeline::automation_run::AutomationRunError`
+/// today). It takes anything displayable so this crate names no runtime type
+/// (domain R7).
+pub fn automation_error_to_code(e: &(impl std::fmt::Display + ?Sized)) -> (&'static str, String) {
     let msg = e.to_string();
     let lower = msg.to_lowercase();
     let code = if lower.contains("agent")
@@ -86,7 +88,8 @@ mod tests {
             ("something else entirely", "automation_run_failed"),
         ];
         for (msg, want) in cases {
-            let e = AutomationRunError::Inline(msg.to_string());
+            // The real error type the executor classifies (a dev-dependency).
+            let e = agentic_runtime::automation_run::AutomationRunError::Inline(msg.to_string());
             let (code, _) = automation_error_to_code(&e);
             assert_eq!(code, want, "for message {msg:?}");
         }

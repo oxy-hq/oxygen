@@ -250,7 +250,12 @@ async fn fail_as_the_boot_sweep_does(db: &DatabaseConnection, run_id: Uuid) {
 }
 
 async fn poll(db: &DatabaseConnection, run_id: Uuid) -> proc_run::Model {
-    reconcile_abandoned(db, row(db, run_id).await).await
+    reconcile_abandoned(
+        db,
+        &agentic_runtime::run_store::DurableRunStore,
+        row(db, run_id).await,
+    )
+    .await
 }
 
 /// The review's sequence: a driver claims the run and is still preparing it

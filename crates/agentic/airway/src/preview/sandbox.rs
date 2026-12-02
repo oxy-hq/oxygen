@@ -1,12 +1,12 @@
 //! Swapping a rotate-on-use source's sandbox company into a spec.
 //!
-//! [`SandboxSource`] itself is `agentic_runtime::preview_sample`'s, so the
+//! [`SandboxSource`] itself is `agentic_core::preview_sample`'s, so the
 //! preview platform (`oxy-previews`) names it without depending on airway.
 
 use serde_json::{Map, Value};
 
 use super::SampleRefusal;
-pub use agentic_runtime::preview_sample::SandboxSource;
+pub use agentic_core::preview_sample::SandboxSource;
 
 /// QuickBooks config keys that carry or name a credential, or pick the company.
 /// A sample removes every one before it writes the sandbox's in.

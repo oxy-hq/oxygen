@@ -15,11 +15,10 @@ test-fixtures = ["dep:duckdb"]
 
 [dependencies]
 # `agentic_core::connector::SqlDialect`, which `write_record` maps to a data
-# plane; and, in the in-source DB tests, a held run queued as a task spec.
+# plane; the `RunStore` port `automation_run::settle`'s orphan reconcile reads
+# the run and queue rows through (domain R7); and, in the in-source DB tests, a
+# held run queued as a task spec.
 agentic-core = { workspace = true }
-# The automation run's error type, which `automation_run` classifies, and the
-# run and queue rows `automation_run::settle`'s orphan reconcile reads.
-agentic-runtime = { workspace = true }
 airhouse = { workspace = true, features = ["tenant"] }
 # The enforcement port: every authorization read this crate makes goes through
 # the caller's enforcer (`caller.authz()`), and the role caps (C3b).
@@ -88,6 +87,10 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # `OXY_DATABASE_URL` (the runtime migrator is `agentic-runtime`'s), and queue
 # a held run as an `agentic-core` task spec (a normal dependency above).
 oxy-test-utils = { workspace = true }
+# Tests only (domain R7): the runtime migrator, the run and queue writes that
+# seed a run, and `DurableRunStore`, the `RunStore` adapter the reconcile reads
+# through. No normal dependency: the crate names only the port.
+agentic-runtime = { workspace = true }
 # `usage_fixtures`' stand-in for Airhouse, for this crate's own tests.
 duckdb = { workspace = true }
 # Tests only: `sandbox_activity` holds its activity filter to the partial

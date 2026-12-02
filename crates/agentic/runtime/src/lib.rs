@@ -67,8 +67,6 @@ pub mod orchestrator;
 /// [`platform::PlatformContext`] and [`platform::RunPlatformResolver`]
 /// (domain R5, from `agentic-ports`).
 pub mod platform;
-/// The workspace-preview Airway sample's task kind and sandbox source.
-pub mod preview_sample;
 /// [`project_host::ProjectHost`], the host piece of the facade's
 /// `ProjectContext` (depth E6).
 pub mod project_host;
@@ -85,6 +83,9 @@ pub mod run_metadata;
 /// [`run_queue::DurableRunQueue`], the kernel `RunQueue` port over the run and
 /// task-queue tables (domain R2).
 pub mod run_queue;
+/// [`run_store::DurableRunStore`], the kernel `RunStore` port over the run and
+/// queue tables (domain R7).
+pub mod run_store;
 pub mod schedules;
 /// [`usage::LlmUsageReport`] (domain R5, from `agentic-ports`).
 pub mod usage;
@@ -97,8 +98,8 @@ pub mod usage;
 // a domain names them without depending on this crate. Re-exported at their
 // old `agentic_runtime::<module>` paths so existing callers keep resolving.
 pub use agentic_core::{
-    airway_request, customer_runs, preagg_event, preview_names, preview_scope, requester,
-    step_review, workspace_host,
+    airway_request, customer_runs, preagg_event, preview_names, preview_sample, preview_scope,
+    requester, step_review, workspace_host,
 };
 
 // The run vocabulary that came out of `agentic-ports` when it dissolved
