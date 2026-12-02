@@ -75,7 +75,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  ROLE_ARN: arn:aws:iam::618867225814:role/oxy-playground-crabbox-cache-refresh
+  # The role (oxy-hq/infrastructure, crabbox-cache-refresh.tf), from a repository variable: until it is
+  # set the refresh job is skipped rather than failing at its first AWS call on every push.
+  ROLE_ARN: ${{ vars.CRABBOX_CACHE_ROLE_ARN }}
   AWS_REGION: us-west-2
 
 # bash -eo pipefail: a step like `ci-cache.sh plan | tee` must fail when the script does, not when tee
@@ -87,7 +89,11 @@ defaults:
 jobs:
   refresh:
     name: Refresh the cache
-    if: github.repository == 'oxy-hq/oxygen-internal' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # vars.CRABBOX_CACHE_ROLE_ARN: set once the role is applied and the environment crabbox-cache allows
+    # main only (Settings → Environments). Before that this job does not run.
+    if: >-
+      github.repository == 'oxy-hq/oxygen-internal' && github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' && vars.CRABBOX_CACHE_ROLE_ARN != ''
     runs-on: warp-ubuntu-latest-arm64-8x
     environment: crabbox-cache
     permissions:

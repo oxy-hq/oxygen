@@ -101,9 +101,25 @@ build() {
   uid=$(id -u)
   mkdir -p "$BASE/work/oxygen-internal" "$BASE/home" "$out"
   out=$(cd "$out" && pwd -P)
-  # The tree as a box gets it: the tracked files. Their mtimes do not matter: cargo.sh gives every file
-  # whose content the cache's manifest knows its recorded mtime back (source-mtimes.py).
+  # The tree as a box gets it: the tracked files. Which mtimes they carry does not matter, since cargo.sh
+  # gives every file whose content the manifest knows its recorded mtime back (source-mtimes.py), but
+  # they must all DIFFER. git archive stamps every file with the commit time, and for a package whose
+  # build script declares no rerun-if-changed (workspace-hack's) cargo fingerprints "the newest file in
+  # the package" by mtime AND name: on a tie the name comes from the directory listing order, which
+  # differs between this runner's filesystem and a box's. Measured on a box restored from a check run:
+  # "1796212197.000000000s (src/lib.rs)" here, "(Cargo.toml)" there, and all 91 workspace crates
+  # rebuilt. So each path gets the commit time plus its index in sorted order, in nanoseconds.
   git archive --format=tar HEAD | tar -x -C "$BASE/work/oxygen-internal"
+  # Only what git archive wrote (files and directories, from git itself): in an incremental build the
+  # restored target/ is already there and keeps its own mtimes.
+  git ls-tree -r -t -z --name-only HEAD |
+    python3 -c '
+import os, sys
+root, base = sys.argv[1], int(sys.argv[2]) * 1_000_000_000
+paths = sorted(p for p in sys.stdin.buffer.read().decode().split("\0") if p)
+for i, p in enumerate(paths):
+    os.utime(os.path.join(root, p), ns=(base + i, base + i), follow_symlinks=False)
+print(f"gave {len(paths)} paths distinct mtimes")' "$BASE/work/oxygen-internal" "$(git log -1 --format=%ct HEAD)"
 
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
   docker run -d --init --name "$CONTAINER" \
