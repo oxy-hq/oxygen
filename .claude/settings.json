@@ -90,22 +90,22 @@
             "timeout": 120
           }
         ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/team-plugins.py\" check",
+            "timeout": 30
+          }
+        ]
       }
     ]
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": true,
-    "skill-creator@claude-plugins-official": true,
-    "code-simplifier@claude-plugins-official": true,
-    "postman@claude-plugins-official": true,
-    "serena@claude-plugins-official": true,
-    "hookify@claude-plugins-official": true,
-    "chrome-devtools-mcp@claude-plugins-official": true,
-    "remember@claude-plugins-official": true,
-    "security-guidance@claude-plugins-official": true,
-    "context-mode@context-mode": true,
-    "ast-grep@ast-grep-marketplace": true
+    "frontend-design@claude-plugins-official": true
   },
   "enabledMcpjsonServers": [
     "code-review-graph",

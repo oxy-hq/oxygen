@@ -18,7 +18,14 @@ install:
     @echo "==> Installing Node dependencies..."
     pnpm install
     @just install-hooks
+    @just claude-setup || echo "(Claude Code plugins not installed: see the output above, then run 'just claude-setup'.)"
     @echo "Done. Run 'just dev' to start the development servers."
+
+# Install the team's Claude Code plugins (.claude/settings.json enabledPlugins) at
+# user scope. Listing a plugin there does not install it, so a teammate who skips
+# this has it missing without a word; a SessionStart hook names any still missing.
+claude-setup:
+    @python3 .claude/hooks/team-plugins.py install
 
 # Point git at the tracked hook dir, so a new worktree seeds its own target/.
 #
