@@ -6,9 +6,12 @@
 //! itself (`oxy-api-custom-apps-build-checks`' `functions`) and reads back how
 //! it ended, **which build it ran** and **how long the function took**.
 //!
-//! Both are the invocation row's (`app_function_invocations`), the one record
-//! of what actually ran. The build matters because a queued run resolves its
-//! environment's build when the worker runs it, not when it was queued
+//! The run itself is read through the kernel `RunStore` port
+//! (`agentic_core::run_store`, domain R7), whose adapter the caller hands in,
+//! so this crate does not depend on the runtime that owns the run tables.
+//! The build and the time are the invocation row's
+//! (`app_function_invocations`), the one record of what actually ran. The
+//! build matters because a queued run resolves its environment's build when the worker runs it, not when it was queued
 //! (`build_id`). The time is the function's own (`duration_ms`), not how long
 //! its run sat in the queue or how long anybody waited for it.
 //!
@@ -21,6 +24,7 @@
 //! every queued run is admitted, which is the function runtime's, so the
 //! checks ask it rather than name it.
 
+use agentic_core::run_store::{RunStore, RunStoreError};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
@@ -62,22 +66,27 @@ async fn invocation_ran(
         .await
 }
 
-/// The run `run_id` as it stands; `None` for a run that does not exist.
+/// The run `run_id` as it stands, read through `runs` (the kernel `RunStore`
+/// port); `None` for a run that does not exist.
 pub async fn read_for_platform(
     db: &DatabaseConnection,
+    runs: &dyn RunStore<DatabaseConnection>,
     run_id: &str,
-) -> Result<Option<PlatformRunReading>, sea_orm::DbErr> {
-    let Some(run) = agentic_runtime::crud::get_run(db, run_id).await? else {
+) -> Result<Option<PlatformRunReading>, RunStoreError> {
+    let Some(run) = runs.run_state(db, run_id).await? else {
         return Ok(None);
     };
-    let queue_status = agentic_runtime::crud::get_queue_entry(db, run_id)
-        .await?
-        .map(|q| q.queue_status);
+    let queue_status = runs.queue_state(db, run_id).await?.map(|q| q.queue_status);
     let status = effective_run_status(run.task_status.as_deref(), queue_status.as_deref());
-    let events = agentic_runtime::crud::get_all_events(db, run_id).await?;
+    let events = runs.events(db, run_id).await?;
     let invocation_id =
         attempt_invocation_id(events.iter().map(|e| (e.event_type.as_str(), &e.payload)));
-    let ran = invocation_ran(db, invocation_id).await?;
+    let ran = invocation_ran(db, invocation_id)
+        .await
+        .map_err(|e| RunStoreError {
+            run_id: run_id.to_string(),
+            source: Box::new(e),
+        })?;
     Ok(Some(PlatformRunReading {
         status,
         answer: run.answer,

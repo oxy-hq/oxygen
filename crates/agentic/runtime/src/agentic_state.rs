@@ -107,7 +107,8 @@ pub struct AgenticState {
     pub queued_starts: bool,
     /// How a domain reads a run's state and its root task's queue state (the
     /// kernel `RunStore` port, domain R7): a custom app's automation-run poll
-    /// closes a run its driver gave up on through it. Required: the pipeline
+    /// closes a run its driver gave up on through it, and the promote checks
+    /// read back their check functions' runs through it. Required: the pipeline
     /// passes the runtime's adapter (`crate::run_store::DurableRunStore`).
     pub run_store: Arc<dyn RunStore<DatabaseConnection>>,
 }

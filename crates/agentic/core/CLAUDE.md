@@ -169,10 +169,10 @@ expose `TaskScope` or a parent id until a domain-queued run needs one.
 ## The run read port (`run_store`)
 
 `RunStore<Db>` is how a domain reads where a run stands (its `agentic_runs`
-`task_status` and `error_message`, its root task's `queue_status`) without
-depending on `agentic-runtime` (domain R7). Generic over the caller's
-connection like `RunQueue<Tx>`, and it returns plain row types (`RunState`,
-`QueueState`), never entity models. The adapter is
+`task_status`, `error_message` and `answer`, its root task's `queue_status`,
+its events in `seq` order) without depending on `agentic-runtime` (domain R7).
+Generic over the caller's connection like `RunQueue<Tx>`, and it returns plain
+row types (`RunState`, `QueueState`, `RunEvent`), never entity models. The adapter is
 `agentic_runtime::run_store::DurableRunStore`; it rides on
 `AgenticState::run_store`, which the pipeline passes to `AgenticState::new`.
 `TERMINAL_TASK_STATUSES_SQL` lives here too.

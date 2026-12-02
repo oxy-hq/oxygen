@@ -3,10 +3,12 @@
 //!
 //! A custom app's automation-run poll closes a row whose driver gave up on the
 //! run. To tell, it reads the run's `agentic_runs.task_status` and its root
-//! task's `agentic_task_queue.queue_status`. Those tables are the runtime's
-//! (`agentic_runtime::crud::{get_run, get_queue_entry}`), so a domain that
-//! called them directly held a domain → infra edge. It now names this trait,
-//! and `agentic_runtime::run_store::DurableRunStore` implements it.
+//! task's `agentic_task_queue.queue_status`. The promote checks read back how a
+//! check function's run ended: its answer, and the invocation its events name.
+//! Those tables are the runtime's (`agentic_runtime::crud::{get_run,
+//! get_queue_entry, get_all_events}`), so a domain that called them directly
+//! held a domain → infra edge. It now names this trait, and
+//! `agentic_runtime::run_store::DurableRunStore` implements it.
 //!
 //! **The connection is the caller's**, as in [`crate::run_queue::RunQueue`]:
 //! the trait is generic over `Db`, so this crate names no database library and
@@ -28,6 +30,17 @@ pub struct RunState {
     pub task_status: Option<String>,
     /// `error_message`: the driver's own reason, when it gave one.
     pub error_message: Option<String>,
+    /// `answer`: what the run answered, once it has.
+    pub answer: Option<String>,
+}
+
+/// One `agentic_run_events` row of a run, as a domain reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunEvent {
+    /// `event_type`, e.g. `app_function_completed`.
+    pub event_type: String,
+    /// `payload`, the event's JSON body.
+    pub payload: serde_json::Value,
 }
 
 /// Where a run's root task stands on `agentic_task_queue`.
@@ -68,6 +81,10 @@ pub trait RunStore<Db: Sync>: Send + Sync {
     /// queue entry.
     async fn queue_state(&self, db: &Db, run_id: &str)
     -> Result<Option<QueueState>, RunStoreError>;
+
+    /// Every event the run wrote, oldest first (by `seq`); empty for a run
+    /// that wrote none or does not exist.
+    async fn events(&self, db: &Db, run_id: &str) -> Result<Vec<RunEvent>, RunStoreError>;
 }
 
 #[cfg(test)]
@@ -81,6 +98,7 @@ mod tests {
     struct FakeDb {
         runs: HashMap<String, RunState>,
         queue: HashMap<String, QueueState>,
+        events: HashMap<String, Vec<RunEvent>>,
     }
 
     struct Reading;
@@ -108,6 +126,10 @@ mod tests {
         ) -> Result<Option<QueueState>, RunStoreError> {
             Ok(db.queue.get(run_id).cloned())
         }
+
+        async fn events(&self, db: &FakeDb, run_id: &str) -> Result<Vec<RunEvent>, RunStoreError> {
+            Ok(db.events.get(run_id).cloned().unwrap_or_default())
+        }
     }
 
     /// The port is object-safe and a domain holds it as `Arc<dyn RunStore<Db>>`;
@@ -121,12 +143,23 @@ mod tests {
             RunState {
                 task_status: Some("failed".into()),
                 error_message: Some("gave up".into()),
+                answer: None,
             },
+        );
+        db.events.insert(
+            "r1".into(),
+            vec![RunEvent {
+                event_type: "app_function_completed".into(),
+                payload: serde_json::json!({ "invocation_id": "x" }),
+            }],
         );
         let run = store.run_state(&db, "r1").await.unwrap().unwrap();
         assert_eq!(run.task_status.as_deref(), Some("failed"));
         assert!(store.run_state(&db, "r2").await.unwrap().is_none());
         assert!(store.queue_state(&db, "r1").await.unwrap().is_none());
+        let events = store.events(&db, "r1").await.unwrap();
+        assert_eq!(events[0].event_type, "app_function_completed");
+        assert!(store.events(&db, "r2").await.unwrap().is_empty());
     }
 
     /// A refusal names the run and keeps the adapter's error as its source.

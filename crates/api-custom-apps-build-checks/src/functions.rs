@@ -34,6 +34,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::kind::{CheckStatus, Finding, MAX_MESSAGE_CHARS, Outcome, Severity, cap};
+use agentic_core::run_store::RunStore;
 use oxy_custom_apps::function_runs::{
     CheckRuns, PlatformRunReading, manifest_marks_check, read_for_platform,
 };
@@ -131,8 +132,9 @@ pub fn pending_of(detail: Option<&Value>) -> Option<Vec<Started>> {
 
 /// Each started run as it stands now, in `started`'s order: `None` for one
 /// that was never queued, does not exist, or could not be read this time.
+/// Read through `runs`, the kernel `RunStore` port.
 pub(crate) async fn readings(
-    db: &DatabaseConnection,
+    (db, runs): (&DatabaseConnection, &dyn RunStore<DatabaseConnection>),
     started: &[Started],
 ) -> Vec<Option<PlatformRunReading>> {
     let mut read = Vec::with_capacity(started.len());
@@ -141,7 +143,7 @@ pub(crate) async fn readings(
             read.push(None);
             continue;
         };
-        match read_for_platform(db, run_id).await {
+        match read_for_platform(db, runs, run_id).await {
             Ok(reading) => read.push(reading),
             Err(e) => {
                 tracing::warn!(%run_id, error = %e, "build checks: a run could not be read");

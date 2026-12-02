@@ -94,7 +94,8 @@ pub async fn settle(
     let took = elapsed(&row);
     let verdict = match functions::pending_of(row.detail.as_ref()) {
         Some(started) => {
-            let readings = functions::readings(db, &started).await;
+            let runs = &agentic_runtime::run_store::DurableRunStore;
+            let readings = functions::readings((db, runs), &started).await;
             match functions::settle(&started, &readings, took, build.id) {
                 Settled::Done(verdict) => verdict,
                 Settled::Running { done, total } => {
