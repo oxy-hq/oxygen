@@ -102,8 +102,17 @@ impl SecretManagerService {
         Ok(general_purpose::STANDARD.encode(&combined))
     }
 
-    // Same framing and same coverage gap as `oxy::utils::decrypt_value` —
-    // see the TODO(secrets) there before changing the layout below.
+    // TODO(secrets): no golden vector pins backward compatibility here. The
+    // aes-gcm 0.10 -> 0.11 bump changed only key/nonce *generation* (the removed
+    // `aead::OsRng` -> crypto-common's `Generate`), leaving the cipher, the
+    // 12-byte nonce, and the `nonce || ciphertext` framing untouched, so secrets
+    // sealed by a pre-0.11 binary still open. The round-trip tests cannot show
+    // that: they seal and open with the same build, which proves
+    // self-consistency and would keep passing even if the format had silently
+    // moved. A real vector has to be captured from a pre-0.11 binary and checked
+    // in as bytes. Until then, treat any change to the framing below as
+    // unverifiable from the test suite. (This note was on
+    // `oxy::utils::decrypt_value`, an unused copy deleted in domain S7.)
     fn decrypt_value(&self, encrypted_value: &str) -> Result<String, OxyError> {
         let combined = general_purpose::STANDARD
             .decode(encrypted_value)

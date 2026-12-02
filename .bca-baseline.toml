@@ -7720,12 +7720,6 @@ metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/core/src/utils.rs"
-qualified = "extract_csv_dimensions"
-metric = "abc"
-value = 41.42463035441596
-
-[[entry]]
 path = "crates/custom-apps/src/bundles/asset_manifest.rs"
 qualified = "<file>"
 metric = "loc.ploc"

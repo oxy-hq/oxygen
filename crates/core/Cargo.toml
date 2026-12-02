@@ -29,7 +29,6 @@ exclude = [
 ]
 
 [dependencies]
-aes-gcm = { workspace = true }
 anyhow = { workspace = true }
 arrow = { workspace = true, features = [
   "json",
@@ -109,11 +108,9 @@ serde_arrow = { workspace = true, features = ["arrow-58"] }
 serde_json = { workspace = true }
 serde_urlencoded = { workspace = true }
 slugify = { workspace = true }
-syntect = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-stream = { workspace = true }
-tokio-util = { workspace = true }
 tower = { workspace = true }
 tower-http = { workspace = true, features = [
   "fs",

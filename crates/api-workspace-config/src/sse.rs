@@ -5,7 +5,7 @@ use serde::Serialize;
 use tokio::sync::mpsc;
 
 /// Each value `receiver` yields as one SSE `message` event of its JSON, or an
-/// `error` event when it does not serialize. Copied from `oxy::utils` in
+/// `error` event when it does not serialize. Copied from `oxy::utils` (since deleted) in
 /// domain S7 (DOMAIN-DESIGN §16.3: about 25 pure lines with no identity, so a
 /// copy per surface rather than a shared home).
 pub(crate) fn create_sse_stream<T: Serialize>(
