@@ -93,8 +93,16 @@ runs:
         done
         rustup toolchain list
 
+    # Pinned to the same commit as setup-rust-ci. MUST understand cargo's V2
+    # build-dir layout (`target/<profile>/build/<pkg>/<hash>/`), which cargo
+    # 1.100 writes. The previous pin (v2.9.1) predated it: on save it stripped the
+    # last `-segment` of every `build/<pkg>` name as if it were a V1 hash, so
+    # `cfg-if`, `aws-sdk-s3`, `arrow-buffer`... matched no package and were
+    # deleted. Every run then rebuilt all ~770 third-party crates, DuckDB
+    # included: x86 went from 22–33 min to 44–71 min the day the toolchain moved
+    # to 1.100 (2026-11-18). A healthy run compiles only the ~87 workspace crates.
     - name: Setup Rust cache
-      uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
       with:
         shared-key: build-cli-${{ inputs.cache_os }}-${{ inputs.target }}
         save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -139,8 +147,22 @@ runs:
       env:
         FEATURES: ${{ inputs.dev_tools == 'true' && 'custom-app-functions,dev-tools' || 'custom-app-functions' }}
       run: |
-        cargo build --release --target ${{ inputs.target }} -p oxy-server --no-default-features --features "$FEATURES"
+        set -euo pipefail
+        log="$RUNNER_TEMP/cargo-build.log"
+        cargo build --release --target ${{ inputs.target }} -p oxy-server --no-default-features --features "$FEATURES" 2>&1 | tee "$log"
         mv target/${{ inputs.target }}/release/oxy artifacts/oxy-${{ inputs.target }}
+
+        # Say how much the Rust cache saved, so a cache that silently stops
+        # working shows up in the summary instead of as a slower build nobody
+        # notices (the rust-cache pin above did exactly that for two weeks).
+        # Warm, only workspace crates and a lockfile change's deps rebuild.
+        total=$(grep -cE 'Compiling.* v[0-9]' "$log" || true)
+        workspace=$(grep -E 'Compiling.* v[0-9]' "$log" | grep -cF "(${GITHUB_WORKSPACE}/" || true)
+        deps=$((total - workspace))
+        echo "Rust crates compiled: ${workspace} workspace, ${deps} third-party" >> "$GITHUB_STEP_SUMMARY"
+        if (( deps > 300 )); then
+          echo "::warning title=Rust dependency cache not used::${deps} third-party crates were compiled. Expected on a cold cache; on a warm one the rust-cache step is not keeping target/ (see the pin comment in build-oxy-cli)."
+        fi
 
     # The committed json-schemas/ are already current: oxy-server's
     # `json_schemas_are_current` test fails CI otherwise (regenerate with
