@@ -26,9 +26,10 @@
 //! spec variant — which it used to, and which violated the
 //! "runtime is domain-agnostic" boundary.
 
-use agentic_core::delegation::TaskSpec;
+use agentic_core::delegation::{ChildCompletion, TaskSpec};
 use agentic_runtime::coordinator::{
-    CompletionAction, CompletionContext, CompletionPolicy, DelegationResolver,
+    CompletionAction, CompletionContext, CompletionPolicy, DelegationResolver, ParentResume,
+    ResumeContext,
 };
 use async_trait::async_trait;
 
@@ -72,6 +73,41 @@ impl CompletionPolicy for AutomationCompletionPolicy {
 
         CompletionAction::Finalize
     }
+
+    /// A parent the decider suspended (`from_state = "workflow_decision"`)
+    /// continues as its next decision task, carrying the child that answered;
+    /// every other checkpoint resumes the runtime's way. Moved here unchanged
+    /// from the coordinator's `resume_parent` (domain AC0b).
+    async fn on_parent_resume<'a>(&self, ctx: &ResumeContext<'a>) -> Option<ParentResume> {
+        if ctx.resume_data.from_state != "workflow_decision" {
+            return None;
+        }
+        let stage = &ctx.resume_data.stage_data;
+        let step_name = stage
+            .get("step_name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown")
+            .to_string();
+        let step_index = stage
+            .get("step_index")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as usize;
+        let pending_child_answer = ctx.child_task_id.map(|ctid| ChildCompletion {
+            child_task_id: ctid.to_string(),
+            step_index,
+            step_name,
+            status: ctx.child_status.to_string(),
+            answer: ctx.answer.to_string(),
+        });
+        Some(ParentResume {
+            spec: crate::task::AutomationDecisionTask {
+                run_id: ctx.run_id.to_string(),
+                pending_child_answer,
+            }
+            .into(),
+            target: "AutomationDecision",
+        })
+    }
 }
 
 fn flag(meta: &serde_json::Value, key: &str) -> bool {
@@ -82,6 +118,76 @@ fn flag(meta: &serde_json::Value, key: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn checkpoint(from_state: &str) -> agentic_core::human_input::SuspendedRunData {
+        agentic_core::human_input::SuspendedRunData {
+            from_state: from_state.into(),
+            original_input: "q".into(),
+            trace_id: "trace".into(),
+            stage_data: json!({ "step_name": "load", "step_index": 2 }),
+            question: "waiting on a child".into(),
+            suggestions: vec![],
+        }
+    }
+
+    async fn resume_of(
+        resume_data: &agentic_core::human_input::SuspendedRunData,
+        child_task_id: Option<&str>,
+    ) -> Option<ParentResume> {
+        AutomationCompletionPolicy
+            .on_parent_resume(&ResumeContext {
+                parent_id: "r1",
+                run_id: "r1",
+                resume_data,
+                child_task_id,
+                child_status: "done",
+                answer: "ok",
+            })
+            .await
+    }
+
+    /// The decision task a resumed decider parent gets, byte for byte what
+    /// the coordinator's `resume_parent` assigned before it moved here.
+    #[tokio::test]
+    async fn a_resumed_decider_parent_continues_as_its_next_decision() {
+        let data = checkpoint("workflow_decision");
+        let next = resume_of(&data, Some("r1.3")).await.expect("a decision");
+        assert_eq!(next.target, "AutomationDecision");
+        assert_eq!(
+            serde_json::to_string(&next.spec).unwrap(),
+            r#"{"type":"workflow_decision","run_id":"r1","pending_child_answer":{"child_task_id":"r1.3","step_index":2,"step_name":"load","status":"done","answer":"ok"}}"#
+        );
+
+        // No child known: the decision carries no answer, as before.
+        let next = resume_of(&data, None).await.expect("a decision");
+        assert_eq!(
+            serde_json::to_string(&next.spec).unwrap(),
+            r#"{"type":"workflow_decision","run_id":"r1"}"#
+        );
+
+        // A checkpoint without step fields falls back to `unknown` / 0.
+        let bare = agentic_core::human_input::SuspendedRunData {
+            stage_data: json!({}),
+            ..checkpoint("workflow_decision")
+        };
+        let next = resume_of(&bare, Some("r1.1")).await.expect("a decision");
+        assert_eq!(
+            serde_json::to_string(&next.spec).unwrap(),
+            r#"{"type":"workflow_decision","run_id":"r1","pending_child_answer":{"child_task_id":"r1.1","step_index":0,"step_name":"unknown","status":"done","answer":"ok"}}"#
+        );
+    }
+
+    /// Every other checkpoint resumes the runtime's way (`TaskSpec::Resume`).
+    #[tokio::test]
+    async fn any_other_checkpoint_is_left_to_the_runtime() {
+        for from_state in ["clarifying", "executing", "workflow"] {
+            assert!(
+                resume_of(&checkpoint(from_state), Some("r1.1"))
+                    .await
+                    .is_none()
+            );
+        }
+    }
 
     fn ctx<'a>(meta: &'a serde_json::Value) -> CompletionContext<'a> {
         CompletionContext {

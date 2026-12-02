@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use agentic_core::delegation::{ChildCompletion, FanoutFailurePolicy, TaskAssignment, TaskSpec};
+use agentic_core::delegation::{FanoutFailurePolicy, TaskAssignment, TaskSpec};
 use serde_json::{Value, json};
 
 use crate::crud;
@@ -531,41 +531,30 @@ impl Coordinator {
             .statuses
             .insert(run_id.clone(), RunStatus::Running);
 
-        // ── Temporal-style automation decision task: enqueue AutomationDecision ─
-        if resume_data.from_state == "workflow_decision" {
-            let step_name = resume_data
-                .stage_data
-                .get("step_name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("unknown")
-                .to_string();
-            let step_index = resume_data
-                .stage_data
-                .get("step_index")
-                .and_then(|v| v.as_u64())
-                .unwrap_or(0) as usize;
-
-            let pending_child_answer = child_task_id_hint.map(|ctid| ChildCompletion {
-                child_task_id: ctid,
-                step_index,
-                step_name,
-                status: child_status.to_string(),
-                answer: answer.clone(),
-            });
-
+        // ── A domain's own continuation (the automation decision task) ─────
+        //
+        // The completion policy answers for the checkpoints its domain writes;
+        // the coordinator names no domain variant (domain AC0b).
+        let resume_ctx = super::ResumeContext {
+            parent_id,
+            run_id: &run_id,
+            resume_data: &resume_data,
+            child_task_id: child_task_id_hint.as_deref(),
+            child_status,
+            answer: &answer,
+        };
+        let domain_next = self.completion_policy.on_parent_resume(&resume_ctx).await;
+        if let Some(next) = domain_next {
             let assignment = TaskAssignment {
                 task_id: parent_id.to_string(),
                 parent_task_id: None,
                 run_id: run_id.clone(),
-                spec: TaskSpec::AutomationDecision {
-                    run_id: run_id.clone(),
-                    pending_child_answer,
-                },
+                spec: next.spec,
                 policy: None,
                 claim_epoch: agentic_core::NO_CLAIM,
             };
             if let Err(e) = self.transport.assign(assignment).await {
-                self.fail_parent_on_assign_error(parent_id, &run_id, "AutomationDecision", e)
+                self.fail_parent_on_assign_error(parent_id, &run_id, next.target, e)
                     .await;
             }
             return;

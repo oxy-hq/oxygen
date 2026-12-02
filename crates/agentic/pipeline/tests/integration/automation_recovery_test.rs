@@ -711,7 +711,10 @@ async fn run_recovery(db: &DatabaseConnection, state: Arc<RuntimeState>, root_id
     tokio::spawn(async move { worker.run().await });
 
     tokio::spawn(async move {
-        let mut coord = coordinator;
+        // As `recover_single_run_owned` does: the automation policy is what
+        // turns a resumed decision parent into its next decision (domain AC0b).
+        let mut coord = coordinator
+            .with_completion_policy(Arc::new(agentic_automation::AutomationCompletionPolicy));
         coord.process_pending_resumes(pending_resumes).await;
         coord.run().await;
     });

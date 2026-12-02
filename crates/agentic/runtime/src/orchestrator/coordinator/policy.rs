@@ -27,6 +27,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 use agentic_core::delegation::{DelegationTarget, TaskSpec};
+use agentic_core::human_input::SuspendedRunData;
 
 /// Context handed to a [`CompletionPolicy`] for each `Done` outcome.
 ///
@@ -63,6 +64,33 @@ pub enum CompletionAction {
     Chain { spec: TaskSpec },
 }
 
+/// Context handed to [`CompletionPolicy::on_parent_resume`] when a parent
+/// suspended on its children has had them all answer (domain AC0b).
+pub struct ResumeContext<'a> {
+    /// The parent's task id.
+    pub parent_id: &'a str,
+    /// The parent's run id.
+    pub run_id: &'a str,
+    /// The checkpoint the parent suspended with.
+    pub resume_data: &'a SuspendedRunData,
+    /// The child that answered last, when the coordinator knows it.
+    pub child_task_id: Option<&'a str>,
+    /// `"done"` | `"failed"` | `"cancelled"` | `"timed_out"`.
+    pub child_status: &'a str,
+    /// The child's answer, or the aggregated answers of a fan-out.
+    pub answer: &'a str,
+}
+
+/// The task a policy continues a resumed parent with, in place of the
+/// runtime's own `TaskSpec::Resume`.
+#[derive(Debug)]
+pub struct ParentResume {
+    pub spec: TaskSpec,
+    /// What a failed assignment of `spec` is reported as ("failed to schedule
+    /// `<target>`").
+    pub target: &'static str,
+}
+
 /// Decides what to do when a task reports `Done`.
 ///
 /// Implementations must be `Send + Sync` because the coordinator
@@ -72,6 +100,16 @@ pub enum CompletionAction {
 #[async_trait]
 pub trait CompletionPolicy: Send + Sync {
     async fn on_task_done<'a>(&self, ctx: &CompletionContext<'a>) -> CompletionAction;
+
+    /// The task that continues a parent whose children have all answered, or
+    /// `None` for the runtime's own: a `TaskSpec::Resume` that rebuilds the
+    /// parent's pipeline from its checkpoint. A domain whose runs resume some
+    /// other way answers for its own checkpoints (the automation domain's
+    /// decision tasks, `agentic_automation::AutomationCompletionPolicy`), so
+    /// the coordinator names no domain variant (domain AC0b).
+    async fn on_parent_resume<'a>(&self, _ctx: &ResumeContext<'a>) -> Option<ParentResume> {
+        None
+    }
 }
 
 /// Always returns [`CompletionAction::Finalize`]. Right behavior for
@@ -177,3 +215,36 @@ pub trait DelegationResolver: Send + Sync {
 pub struct DefaultDelegationResolver;
 
 impl DelegationResolver for DefaultDelegationResolver {}
+
+#[cfg(test)]
+mod resume_tests {
+    use super::*;
+
+    /// The runtime's own policy answers for no checkpoint, so the coordinator
+    /// resumes every parent with `TaskSpec::Resume`, whatever its
+    /// `from_state` says.
+    #[tokio::test]
+    async fn the_default_policy_leaves_every_resume_to_the_runtime() {
+        for from_state in ["workflow_decision", "clarifying"] {
+            let data = SuspendedRunData {
+                from_state: from_state.into(),
+                original_input: "q".into(),
+                trace_id: "t".into(),
+                stage_data: serde_json::json!({}),
+                question: "?".into(),
+                suggestions: vec![],
+            };
+            let next = DefaultCompletionPolicy
+                .on_parent_resume(&ResumeContext {
+                    parent_id: "p",
+                    run_id: "p",
+                    resume_data: &data,
+                    child_task_id: Some("p.1"),
+                    child_status: "done",
+                    answer: "a",
+                })
+                .await;
+            assert!(next.is_none(), "{from_state}");
+        }
+    }
+}

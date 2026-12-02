@@ -41,7 +41,7 @@ mod terminal_write;
 
 pub use policy::{
     CompletionAction, CompletionContext, CompletionPolicy, DefaultCompletionPolicy,
-    DefaultDelegationResolver, DelegationResolver,
+    DefaultDelegationResolver, DelegationResolver, ParentResume, ResumeContext,
 };
 pub use recovery::PendingResume;
 
