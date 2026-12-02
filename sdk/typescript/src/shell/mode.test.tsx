@@ -256,6 +256,67 @@ describe("OxyShell and the person's mode, with the theme", () => {
   });
 });
 
+// Every app served by path from one host shares this origin's copy. Poke House, 2 Dec: with fifteen
+// apps open at once, each tab wrote back the value another tab's write had just carried to it, and a
+// tab that echoed a value already replaced sent two values round the tabs for good, every tab
+// flipping light and dark many times a second. A tab writes the copy only with a mode it was told.
+describe("OxyShell and the person's mode: the other tabs of this origin", () => {
+  /** Count this origin's writes of the copy from now on. */
+  function copyWrites(): () => unknown[] {
+    const spy = vi.spyOn(Storage.prototype, "setItem");
+    return () => spy.mock.calls.filter(([key]) => key === "oxy-person-mode").map(([, v]) => v);
+  }
+
+  /** Another tab writes `value` to the copy; this tab's event carries `carried` (late: stale). */
+  async function anotherTabWrites(value: string, carried: string = value) {
+    localStorage.setItem("oxy-person-mode", value);
+    await React.act(async () => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "oxy-person-mode",
+          newValue: carried,
+          storageArea: localStorage
+        })
+      );
+    });
+    await settle();
+  }
+
+  it("shows a mode another tab wrote, and never writes it back", async () => {
+    await render();
+    const writes = copyWrites();
+    await anotherTabWrites("light");
+    expect(shown()).toEqual({ mode: "light", dark: false });
+    expect(writes()).toEqual(["light"]);
+  });
+
+  it("follows the copy as it is now, not the value a late event carried", async () => {
+    await render();
+    const writes = copyWrites();
+    await anotherTabWrites("light", "dark");
+    expect(shown()).toEqual({ mode: "light", dark: false });
+    expect(writes()).toEqual(["light"]);
+  });
+
+  it("never writes back the copy it read on load", async () => {
+    localStorage.setItem("oxy-person-mode", "light");
+    const writes = copyWrites();
+    await render(context("no-mode"));
+    expect(writes()).toEqual([]);
+    expect(localStorage.getItem("oxy-person-mode")).toBe("light");
+  });
+
+  it("still writes what it is told: the server's answer, then the person's choice", async () => {
+    localStorage.setItem("oxy-person-mode", "light");
+    const writes = copyWrites();
+    await render();
+    expect(writes()).toEqual(["dark"]);
+    await click(switchEl());
+    await click($('[data-testid="shell-mode-system"]'));
+    expect(writes()).toEqual(["dark", "system"]);
+  });
+});
+
 describe("OxyShell and the person's mode: when it does nothing", () => {
   it("without the theme: no mode applied, no switch, no rail bottom", async () => {
     theme(false);

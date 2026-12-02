@@ -67,6 +67,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pass's JavaScript, and `pnpm build` now ends with `scripts/check-dist.mjs`, which fails the
   build unless every `.cjs` compiles as CommonJS and every entry loads by `require` and `import`.
 
+## [2.35.1] - 2026-12-02
+
+Released from `sdk/v2.35.0` with this one fix (branch `sdk-2-35-1`), so an app moves to it with
+no other change. The Unreleased entries above are not in it.
+
+### Fixed
+
+- **Many apps open at once no longer flicker between light and dark.** Every app served by path
+  from one host (`/customer-apps/<org>/<app>/`) shares one copy of the person's mode
+  (`localStorage["oxy-person-mode"]`), and `OxyShell` wrote that copy each time its mode
+  changed: on load, the mode it had just read there, and on another tab's write, the value that
+  write carried. A tab echoing a value another tab had already replaced sent the two values round
+  the open tabs for good, each flipping light and dark many times a second (Poke House, fifteen
+  apps opened together after the mode was changed in Oxygen). The shell now writes the copy only
+  with a mode it was told, the server's answer or the person's own choice; a mode read from the
+  copy is shown and never written back, and on another tab's write it shows the copy as it is
+  now rather than the value the event carried (`mode.test.tsx`, "the other tabs of this
+  origin"). One tab looks as before; a pinned screen still leaves the copy alone.
+
 ## [2.35.0] - 2026-11-24
 
 ### Added

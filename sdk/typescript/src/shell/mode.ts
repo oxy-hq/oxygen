@@ -14,6 +14,14 @@
 //   `useOxyModePin("light")` / `<OxyShell modePin="light">`: the pin wins and the switch hides.
 //   While a pin is in force this origin's copy is left as it is, so a screen that is nobody's (a
 //   store's shared tablet) never keeps the signed-in person's mode for the next load to paint.
+// - Only a mode this tab was TOLD goes into this origin's copy: the server's answer, or the person's
+//   own choice. A mode it READ from the copy (on load, or when another tab wrote it) is shown and
+//   never written back. Every app served by path from one host shares one copy, and a write in
+//   answer to another tab's write is an echo: with many apps open at once, a tab echoing a value
+//   another tab has already replaced sent the two values round the tabs for good, every tab
+//   flipping light and dark many times a second (Poke House, 2 Dec, fifteen apps open at once).
+//   The same reason has a tab follow the copy as it is now, not the value an event carried, which
+//   can be stale by the time it arrives.
 // - None of it acts without theme.css (`isOxyThemeApplied`): an app that never imported the theme
 //   keeps its own look, its own `.dark` styles included, exactly as on 2.28.1.
 
@@ -234,6 +242,13 @@ async function readServerMode(
   }
 }
 
+/** The mode a tab shows, and whether it was told it (so it may write the copy) or read it there. */
+interface Heard {
+  choice: OxyModeChoice | null;
+  /** True for the server's answer or the person's own choice; false for a read of the copy. */
+  told: boolean;
+}
+
 /**
  * The person's mode inside the wired shell: apply it (with theme.css only), keep this origin's
  * copy, follow a change made elsewhere (tab shown again, another tab of this origin, the device's
@@ -244,7 +259,8 @@ export function useShellMode(data: ShellContextData | null): ShellMode {
   const pin = useModePin();
   const [themed, setThemed] = useState(false);
   const prefersDark = usePrefersDark(themed);
-  const [choice, setChoice] = useState<OxyModeChoice | null>(() => readOxyPersonMode());
+  const [heard, setHeard] = useState<Heard>(() => ({ choice: readOxyPersonMode(), told: false }));
+  const choice = heard.choice;
   const live = carriesMode(data);
   const serverMode = live ? choiceOf(data?.mode) : null;
   const preview = isPreviewEnvironment();
@@ -253,15 +269,18 @@ export function useShellMode(data: ShellContextData | null): ShellMode {
 
   useLayoutEffect(() => setThemed(isOxyThemeApplied()), []);
 
-  const adopt = useCallback((next: OxyModeChoice) => setChoice(next), []);
+  /** A mode this tab was told: the server's answer, or the person's own choice. */
+  const adopt = useCallback((next: OxyModeChoice) => setHeard({ choice: next, told: true }), []);
 
-  // This origin's copy, which the pre-paint applies on the next load: kept only while no pin is in
-  // force (read from <html> now, so a pin a screen set this commit counts). A pinned screen, such as
-  // a store's shared tablet, is nobody's, so the person signed in there leaves no mode behind; their
-  // own screen writes it once the pin lifts.
+  // This origin's copy, which the pre-paint applies on the next load: written only with a mode this
+  // tab was told, never one it read from the copy (see the header: a write-back is an echo), and only
+  // while no pin is in force (read from <html> now, so a pin a screen set this commit counts). A
+  // pinned screen, such as a store's shared tablet, is nobody's, so the person signed in there
+  // leaves no mode behind; their own screen writes it once the pin lifts.
   useEffect(() => {
-    if (choice && !pin && !readOxyModePin()) rememberOxyPersonMode(choice);
-  }, [choice, pin]);
+    if (heard.told && heard.choice && !pin && !readOxyModePin())
+      rememberOxyPersonMode(heard.choice);
+  }, [heard, pin]);
 
   // The shell context's answer, each time it arrives; on a preview, until a tester chooses there.
   useEffect(() => {
@@ -304,11 +323,14 @@ export function useShellMode(data: ShellContextData | null): ShellMode {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [live, preview, projectId, fetcher, adopt]);
 
-  // Another tab of this origin wrote its copy.
+  // Another tab of this origin wrote its copy: show the copy as it is now (an event's newValue can
+  // already be stale when it arrives), and never write it back.
   useEffect(() => {
     if (!live) return;
     const onStorage = (e: StorageEvent) => {
-      if (e.key === OXY_PERSON_MODE_KEY && isOxyModeChoice(e.newValue)) setChoice(e.newValue);
+      if (e.key !== OXY_PERSON_MODE_KEY) return;
+      const now = readOxyPersonMode();
+      if (now) setHeard((h) => (h.choice === now ? h : { choice: now, told: false }));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
