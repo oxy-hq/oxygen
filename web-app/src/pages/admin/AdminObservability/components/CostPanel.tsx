@@ -8,6 +8,7 @@ import {
 import type { CostBucket, OrgCost } from "@/services/api/adminObservability";
 import { AdminSectionLabel } from "../../components/AdminSectionLabel";
 import { AdminTrendBars } from "../../components/AdminTrendBars";
+import { formatCount } from "../../utils";
 import { alignWindow } from "../dailySeries";
 import { compact, pct, shortModel, surfaceLabel, usd, versusPrior, versusShort } from "../format";
 import { BreakdownBars, type BreakdownItem } from "./BreakdownBars";
@@ -92,7 +93,7 @@ export const CostPanel = ({ cost }: { cost: OrgCost }) => {
                     day: d.day,
                     value: d.cost_usd,
                     baseline: d.prior_cost_usd ?? undefined,
-                    detail: `${usd(d.cost_usd)} · ${d.run_count.toLocaleString()} run${d.run_count === 1 ? "" : "s"}${d.prior_cost_usd != null ? ` · ${usd(d.prior_cost_usd)} ${cost.window_days}d earlier` : ""}`
+                    detail: `${usd(d.cost_usd)} · ${formatCount(d.run_count)} run${d.run_count === 1 ? "" : "s"}${d.prior_cost_usd != null ? ` · ${usd(d.prior_cost_usd)} ${cost.window_days}d earlier` : ""}`
                   }))
             }
           />
@@ -109,10 +110,10 @@ export const CostPanel = ({ cost }: { cost: OrgCost }) => {
             // excludes these runs, and an operator comparing windows needs to
             // know when part of one could not be priced.
             <p
-              className='text-3xs text-muted-foreground'
+              className='text-xs text-muted-foreground'
               data-testid='admin-observability-cost-unpriced'
             >
-              {total.unpriced_runs.toLocaleString()} run
+              {formatCount(total.unpriced_runs)} run
               {total.unpriced_runs === 1 ? "" : "s"} used a model with no known price — tokens
               counted, dollars excluded.
             </p>

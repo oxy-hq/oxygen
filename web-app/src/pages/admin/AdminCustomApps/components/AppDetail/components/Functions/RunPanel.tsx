@@ -40,7 +40,7 @@ export const RunPanel = ({ appId, runId }: { appId: string; runId: string }) => 
       <div className='flex items-center gap-2 border-border/60 border-b px-3 py-1.5'>
         <StatusIcon status={status} />
         <span className='font-medium text-xs'>{statusLabel(status, isLoading)}</span>
-        <span className='ml-auto truncate font-mono text-3xs text-muted-foreground' title={runId}>
+        <span className='ml-auto truncate font-mono text-xs text-muted-foreground' title={runId}>
           run {runId.slice(0, 8)}
         </span>
       </div>

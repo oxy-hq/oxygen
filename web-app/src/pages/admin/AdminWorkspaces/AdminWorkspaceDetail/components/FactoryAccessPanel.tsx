@@ -13,6 +13,7 @@ import { AdminAsync } from "../../../components/AdminAsync";
 import { AdminEmptyState } from "../../../components/AdminEmptyState";
 import { AdminSectionLabel } from "../../../components/AdminSectionLabel";
 import { AdminStatusPill } from "../../../components/AdminStatusPill";
+import { formatCount } from "../../../utils";
 
 /**
  * Who an operator has let into this workspace's Oxygen Factory (the IDE and back
@@ -68,7 +69,7 @@ export default function FactoryAccessPanel({
             <AdminSectionLabel
               trailing={
                 <span className='tabular-nums'>
-                  {data.members.filter((m) => m.granted).length.toLocaleString()} granted
+                  {formatCount(data.members.filter((m) => m.granted).length)} granted
                 </span>
               }
             >

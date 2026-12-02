@@ -41,7 +41,7 @@ export function PaneHeader({
           {status}
         </div>
         {subtitle && (
-          <div className='mt-0.5 truncate font-mono text-2xs text-muted-foreground'>{subtitle}</div>
+          <div className='mt-0.5 truncate font-mono text-xs text-muted-foreground'>{subtitle}</div>
         )}
       </div>
       {actions && <div className='flex flex-wrap items-center gap-1.5'>{actions}</div>}
@@ -89,7 +89,7 @@ export function RowLine({
     <>
       <div className='truncate font-medium text-sm leading-tight'>{primary}</div>
       {secondary && (
-        <div className='truncate font-mono text-2xs text-muted-foreground leading-tight'>
+        <div className='truncate font-mono text-xs text-muted-foreground leading-tight'>
           {secondary}
         </div>
       )}

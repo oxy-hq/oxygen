@@ -87,7 +87,7 @@ export const CopyFrom = ({
           type='button'
           size='sm'
           variant='ghost'
-          className='h-5 gap-1 px-1.5 text-2xs text-muted-foreground'
+          className='h-5 gap-1 px-1.5 text-xs text-muted-foreground'
           disabled={copy.isPending}
           onClick={() => run(from)}
         >
@@ -96,7 +96,7 @@ export const CopyFrom = ({
         </Button>
       ))}
       {entry.declared && !entry.shared && (
-        <span className='text-2xs text-muted-foreground'>
+        <span className='text-xs text-muted-foreground'>
           or mark it <code>&quot;shared&quot;: true</code> in <code>oxy-app.json</code> to read
           production&rsquo;s value.
         </span>

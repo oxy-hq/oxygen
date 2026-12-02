@@ -53,7 +53,7 @@ export const ConsolePanel = ({
         {scope ? (
           <span
             className={cn(
-              "ml-0.5 shrink-0 px-1 py-px font-medium text-3xs",
+              "ml-0.5 shrink-0 px-1 py-px font-medium text-xs",
               scope.warn
                 ? cn(ADMIN_TONE.warn.bg, ADMIN_TONE.warn.text)
                 : "bg-muted text-muted-foreground"

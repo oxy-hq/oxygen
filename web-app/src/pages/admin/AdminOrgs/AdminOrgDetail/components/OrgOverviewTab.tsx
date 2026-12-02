@@ -222,7 +222,7 @@ const STATUS_DOT: Record<string, string> = {
   running: "bg-primary",
   delegating: "bg-primary",
   awaiting_input: "bg-primary",
-  done: "bg-success",
+  done: "bg-foreground",
   cancelled: "bg-muted-foreground/60"
 };
 

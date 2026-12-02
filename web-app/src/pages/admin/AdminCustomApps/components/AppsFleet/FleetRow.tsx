@@ -65,13 +65,13 @@ export const FleetRow = ({
             <NotFromCiBadge app={app} />
           </span>
         ) : (
-          <span className='text-muted-foreground/60'>Draft</span>
+          <span className='text-subtle-foreground'>Draft</span>
         );
       case "lastActive":
         return app.last_active_at ? (
           <span className='text-muted-foreground'>{relativeTime(app.last_active_at)}</span>
         ) : (
-          <span className='text-muted-foreground/50'>—</span>
+          <span className='text-subtle-foreground'>—</span>
         );
       case "requests":
         // Only rendered when capture is on, so these numbers mean something.
@@ -86,7 +86,7 @@ export const FleetRow = ({
             ) : null}
           </span>
         ) : (
-          <span className='text-muted-foreground/50'>—</span>
+          <span className='text-subtle-foreground'>—</span>
         );
       case "storage":
         return storage ? (
@@ -102,7 +102,7 @@ export const FleetRow = ({
             ) : null}
           </span>
         ) : (
-          <span className='text-muted-foreground/50'>—</span>
+          <span className='text-subtle-foreground'>—</span>
         );
     }
   };

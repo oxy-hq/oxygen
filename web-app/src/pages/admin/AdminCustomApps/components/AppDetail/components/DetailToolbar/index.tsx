@@ -235,7 +235,7 @@ export const DetailToolbar = ({
                       <span className='flex items-center gap-2'>
                         <Icon className='size-3.5 text-muted-foreground' />
                         <span className='font-medium'>{label}</span>
-                        <span className='font-mono text-muted-foreground/70 text-xs'>{size}</span>
+                        <span className='font-mono text-subtle-foreground text-xs'>{size}</span>
                       </span>
                     </SelectItem>
                   );
@@ -361,12 +361,14 @@ export const DetailToolbar = ({
           <TooltipContent className='max-w-md space-y-1.5'>
             {app.url_subdomain && (
               <div>
-                <span className='block text-xs opacity-60'>Subdomain URL (recommended)</span>
+                <span className='block text-xs text-subtle-foreground'>
+                  Subdomain URL (recommended)
+                </span>
                 <span className='block break-all font-mono text-xs'>{app.url_subdomain}</span>
               </div>
             )}
             <div>
-              <span className='block text-xs opacity-60'>Subpath URL</span>
+              <span className='block text-xs text-subtle-foreground'>Subpath URL</span>
               <span className='block break-all font-mono text-xs'>{app.url}</span>
             </div>
           </TooltipContent>

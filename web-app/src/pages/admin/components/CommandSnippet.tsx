@@ -16,7 +16,7 @@ export const CommandSnippet = ({ command, className }: { command: string; classN
         className
       )}
     >
-      <code className='min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground'>
+      <code className='min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground'>
         {command}
       </code>
       <button

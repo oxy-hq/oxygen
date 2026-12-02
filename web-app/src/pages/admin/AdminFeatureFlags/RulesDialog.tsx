@@ -1,7 +1,3 @@
-import { isAxiosError } from "axios";
-import { useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/shadcn/button";
 import {
   Dialog,
   DialogContent,
@@ -10,64 +6,41 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/shadcn/dialog";
-import { useAdminOrgOptions, useUpdateFeatureFlag } from "@/hooks/api/featureFlags";
+import { useAdminOrgOptions } from "@/hooks/api/featureFlags";
 import type { FeatureFlag } from "@/services/api/featureFlags";
-import { FallthroughEditor } from "./FallthroughEditor";
-import { OverrideList } from "./OverrideList";
-import { buildTargeting, draftFromFlag, isSplitValid } from "./rules";
+import { ChangeFooterButtons, RulesEditor, ServeSwitch } from "./components/ChangeDialogParts";
+import { patchSentence } from "./rules";
+import { useFlagChange } from "./useFlagChange";
 
-function serverMessage(err: unknown): string {
-  if (isAxiosError(err)) return err.response?.data?.error ?? err.message;
-  return err instanceof Error ? err.message : "Failed to save rules.";
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className='space-y-2.5'>
-      <h3 className='font-semibold text-md'>{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-/** Edit who gets which variant of one per-org flag. Mount it per edit so the draft starts fresh. */
+/**
+ * Change one flag: whether it is served at all, and (for a per-org flag) who gets which
+ * variant. Mount it per edit so the draft starts fresh.
+ *
+ * This is the only place a flag is written. Nothing is sent until Save, and the line
+ * above Save says what it will do — the list it opens from is read-only by design.
+ */
 export function RulesDialog({ flag, onClose }: { flag: FeatureFlag; onClose: () => void }) {
-  const update = useUpdateFeatureFlag();
+  const change = useFlagChange(flag, onClose);
   const { orgs } = useAdminOrgOptions();
-  const [draft, setDraft] = useState(() => draftFromFlag(flag));
-  const [error, setError] = useState<string | null>(null);
-
-  const save = (targeting: ReturnType<typeof buildTargeting> | null, done: string) => {
-    setError(null);
-    update.mutate(
-      { key: flag.key, targeting },
-      {
-        onSuccess: () => {
-          toast.success(done);
-          onClose();
-        },
-        onError: (err) => setError(serverMessage(err))
-      }
-    );
-  };
-
-  const canSave = !update.isPending && (draft.mode === "variant" || isSplitValid(draft.percents));
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !update.isPending && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !change.pending && onClose()}>
       <DialogContent
         className='max-h-[85vh] gap-5 overflow-y-auto sm:max-w-lg'
         data-testid='feature-flag-rules-dialog'
       >
         <DialogHeader>
           <DialogTitle>
-            Rules for <span className='font-mono'>{flag.key}</span>
+            Change <span className='font-mono'>{flag.key}</span>
           </DialogTitle>
           <DialogDescription className='text-xs'>
-            Orgs and people listed here get their variant; everyone else gets the rule under
-            Everyone else. The flag's On switch still turns it all off.
+            {flag.per_org
+              ? "Orgs and people listed here get their variant; everyone else gets the rule under Everyone else."
+              : "A global flag: one answer for every org."}
           </DialogDescription>
         </DialogHeader>
+
+        <ServeSwitch flag={flag} change={change} />
 
         {flag.targeting_error && (
           <p className='text-destructive text-xs' data-testid='feature-flag-rules-stored-error'>
@@ -75,73 +48,24 @@ export function RulesDialog({ flag, onClose }: { flag: FeatureFlag; onClose: () 
           </p>
         )}
 
-        <Section title='Everyone else'>
-          <FallthroughEditor variants={flag.variants} draft={draft} onChange={setDraft} />
-        </Section>
-        <Section title='Orgs'>
-          <OverrideList
-            kind='org'
-            entries={draft.orgs}
-            variants={flag.variants}
-            orgs={orgs}
-            onChange={(next) => setDraft({ ...draft, orgs: next })}
-          />
-        </Section>
-        <Section title='Users'>
-          <OverrideList
-            kind='user'
-            entries={draft.users}
-            variants={flag.variants}
-            orgs={orgs}
-            onChange={(next) => setDraft({ ...draft, users: next })}
-          />
-        </Section>
+        {flag.per_org && <RulesEditor flag={flag} change={change} orgs={orgs} />}
 
-        {error && (
+        {change.error && (
           <p
             className='text-destructive text-xs'
             role='alert'
             data-testid='feature-flag-rules-error'
           >
-            {error}
+            {change.error}
           </p>
         )}
 
+        <p className='text-xs' data-testid='feature-flag-change-summary'>
+          {patchSentence(flag, change.patch)}
+        </p>
+
         <DialogFooter className='sm:justify-between'>
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            className='text-destructive text-xs hover:text-destructive'
-            disabled={update.isPending || (!flag.targeting && !flag.targeting_error)}
-            onClick={() => save(null, `Cleared rules for ${flag.key}.`)}
-            data-testid='feature-flag-rules-clear'
-          >
-            Clear rules
-          </Button>
-          <div className='flex gap-2'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='text-xs'
-              disabled={update.isPending}
-              onClick={onClose}
-              data-testid='feature-flag-rules-cancel'
-            >
-              Cancel
-            </Button>
-            <Button
-              type='button'
-              size='sm'
-              className='text-xs'
-              disabled={!canSave}
-              onClick={() => save(buildTargeting(flag, draft), `Saved rules for ${flag.key}.`)}
-              data-testid='feature-flag-rules-save'
-            >
-              {update.isPending ? "Saving…" : "Save"}
-            </Button>
-          </div>
+          <ChangeFooterButtons flag={flag} change={change} onClose={onClose} />
         </DialogFooter>
       </DialogContent>
     </Dialog>

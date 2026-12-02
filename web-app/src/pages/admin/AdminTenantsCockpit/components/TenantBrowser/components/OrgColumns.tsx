@@ -91,7 +91,9 @@ export const OrgPagesColumn = ({
 const PageSignal = ({ page, detail }: { page: OrgPageId; detail: AdminOrgDetail | undefined }) => {
   if (!detail) return null;
   if (page === "members")
-    return <span className='shrink-0 tabular-nums opacity-60'>{detail.owners.length}</span>;
+    return (
+      <span className='shrink-0 tabular-nums text-subtle-foreground'>{detail.owners.length}</span>
+    );
   if (page !== "workspaces") return null;
   const failed = detail.workspaces.filter((w) => w.status === "failed").length;
   if (failed > 0)
@@ -101,7 +103,9 @@ const PageSignal = ({ page, detail }: { page: OrgPageId; detail: AdminOrgDetail 
         data-testid={`${TENANTS_TESTID}-pages-workspaces-failed`}
       />
     );
-  return <span className='shrink-0 tabular-nums opacity-60'>{detail.workspaces.length}</span>;
+  return (
+    <span className='shrink-0 tabular-nums text-subtle-foreground'>{detail.workspaces.length}</span>
+  );
 };
 
 /**
@@ -151,7 +155,7 @@ export const OrgItemsColumn = ({
               <span className='min-w-0 flex-1 truncate'>
                 {isMembers ? "All members" : "All workspaces"}
               </span>
-              <span className='shrink-0 tabular-nums opacity-60'>{items.length}</span>
+              <span className='shrink-0 tabular-nums text-subtle-foreground'>{items.length}</span>
             </>
           )
         },
@@ -188,7 +192,7 @@ function memberRows(detail: AdminOrgDetail | undefined): ItemRow[] {
     label: m.name || m.email,
     title: m.email,
     // A role is not a status, so it is not toned: a quiet word, like a schema's eye.
-    trailing: <span className='shrink-0 opacity-60'>{m.role}</span>
+    trailing: <span className='shrink-0 text-subtle-foreground'>{m.role}</span>
   }));
 }
 
@@ -202,7 +206,7 @@ function workspaceRows(detail: AdminOrgDetail | undefined): ItemRow[] {
       trailing: problem ? (
         <AdminToneTag problem={problem} title={`${w.name}: ${problem.label}`} />
       ) : w.status === "not_oxy_project" ? (
-        <span className='shrink-0 opacity-60'>not oxy</span>
+        <span className='shrink-0 text-subtle-foreground'>not oxy</span>
       ) : null
     };
   });

@@ -189,7 +189,7 @@ export const AccessPane = () => {
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                <span className='font-mono text-2xs text-muted-foreground tabular-nums'>
+                <span className='font-mono text-xs text-muted-foreground tabular-nums'>
                   {filtered.length}
                 </span>
               </div>
@@ -214,7 +214,7 @@ export const AccessPane = () => {
                             {o.lockedCount}
                           </span>
                         ) : (
-                          <span className='bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground tabular-nums'>
+                          <span className='bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground tabular-nums'>
                             {o.accessibleCount}
                           </span>
                         )
@@ -314,7 +314,7 @@ const OrgGallery = ({
           </SelectItem>
         </SelectContent>
       </Select>
-      <span className='ml-auto font-mono text-2xs text-muted-foreground tabular-nums'>
+      <span className='ml-auto font-mono text-xs text-muted-foreground tabular-nums'>
         {orgs.length}
       </span>
     </div>
@@ -354,11 +354,11 @@ const OrgGallery = ({
                 </div>
                 <div className='min-w-0 flex-1'>
                   <p className='truncate font-medium text-xs leading-tight'>{o.orgName}</p>
-                  <p className='truncate font-mono text-2xs text-muted-foreground'>{o.orgSlug}</p>
+                  <p className='truncate font-mono text-xs text-muted-foreground'>{o.orgSlug}</p>
                 </div>
               </div>
 
-              <div className='flex items-center gap-1.5 text-2xs'>
+              <div className='flex items-center gap-1.5 text-xs'>
                 <span className='bg-muted px-1.5 py-0.5 font-mono text-muted-foreground tabular-nums'>
                   {o.accessibleCount} open
                 </span>

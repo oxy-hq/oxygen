@@ -58,7 +58,9 @@ export const AirhouseWorkspacesColumn = ({
               {problem ? (
                 <AdminToneTag problem={problem} />
               ) : (
-                <span className='shrink-0 tabular-nums opacity-60'>{org.workspaces.length}</span>
+                <span className='shrink-0 tabular-nums text-subtle-foreground'>
+                  {org.workspaces.length}
+                </span>
               )}
             </>
           )
@@ -79,7 +81,10 @@ export const AirhouseWorkspacesColumn = ({
                   <span className='size-3.5 shrink-0' aria-hidden />
                 )}
                 <span
-                  className={cn("min-w-0 flex-1 truncate", !provisioned && "opacity-70")}
+                  className={cn(
+                    "min-w-0 flex-1 truncate",
+                    !provisioned && "text-subtle-foreground"
+                  )}
                   title={row.workspace_name}
                 >
                   {row.workspace_name}

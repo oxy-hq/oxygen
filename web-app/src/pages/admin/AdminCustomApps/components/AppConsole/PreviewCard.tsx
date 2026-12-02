@@ -78,7 +78,7 @@ export const PreviewCard = ({ app, servedAt }: { app: CustomApp; servedAt: strin
           <MonitorIcon className='size-4' />
         </div>
         <div className='min-w-0'>
-          <p className='truncate font-mono text-2xs' title={servedAt}>
+          <p className='truncate font-mono text-xs' title={servedAt}>
             {servedAt}
           </p>
         </div>

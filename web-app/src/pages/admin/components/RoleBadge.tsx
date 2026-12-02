@@ -106,7 +106,7 @@ export function RoleBadge({ kind, className }: { kind: RoleKind; className?: str
   return (
     <Badge
       variant='outline'
-      className={cn("gap-1 px-1.5 py-0 font-medium text-3xs", cls, className)}
+      className={cn("gap-1 px-1.5 py-0 font-medium text-xs", cls, className)}
     >
       <Icon className='size-3' />
       {label}

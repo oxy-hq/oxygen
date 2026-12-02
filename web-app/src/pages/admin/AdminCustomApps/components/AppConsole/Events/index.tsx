@@ -7,6 +7,7 @@ import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
 import type { CustomApp } from "@/types/apps";
+import { formatCount } from "../../../../utils";
 import { ConsolePanel } from "../../ConsolePanel";
 import { DeadLetters } from "./DeadLetters";
 import { EventTypesTable } from "./EventTypesTable";
@@ -61,21 +62,21 @@ export const EventsPage = ({
           {
             id: "pending",
             label: "Pending",
-            value: totals ? totals.pending.toLocaleString() : null,
+            value: totals ? formatCount(totals.pending) : null,
             caption: wait ? `oldest waiting ${wait}` : "nothing waiting",
             quiet: !totals?.pending
           },
           {
             id: "retrying",
             label: "Retrying",
-            value: totals ? totals.retrying.toLocaleString() : null,
+            value: totals ? formatCount(totals.retrying) : null,
             caption: "pending after a failed try",
             quiet: !totals?.retrying
           },
           {
             id: "dead",
             label: "Dead",
-            value: totals ? totals.dead.toLocaleString() : null,
+            value: totals ? formatCount(totals.dead) : null,
             caption: "out of attempts",
             tone: "danger",
             quiet: !totals?.dead
@@ -83,7 +84,7 @@ export const EventsPage = ({
           {
             id: "held",
             label: "Held",
-            value: totals ? totals.held.toLocaleString() : null,
+            value: totals ? formatCount(totals.held) : null,
             caption: "events switch off",
             tone: "warn",
             quiet: !totals?.held,

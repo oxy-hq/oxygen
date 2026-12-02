@@ -6,6 +6,7 @@ import { useAppLogs } from "@/hooks/api/customApps/useCustomApps";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { FunctionLogLine } from "@/types/apps";
+import { formatCount } from "../../../../../../utils";
 import {
   groupByInvocation,
   type LogWindowHours,
@@ -126,7 +127,7 @@ const FunctionLogList = ({
           <InfoIcon className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
           <span>
             Showing the newest{" "}
-            <span className='font-medium tabular-nums'>{limit.toLocaleString()}</span> lines of{" "}
+            <span className='font-medium tabular-nums'>{formatCount(limit)}</span> lines of{" "}
             {windowPhrase(hours)}. Older output is not shown, so an invocation that began before
             them appears without its first lines.
             {/* Not "narrow the window": the route returns the newest lines, so a

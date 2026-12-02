@@ -71,7 +71,7 @@ const FailedPublish = ({ attempt }: { attempt: PublishAttempt }) => {
         </span>
         <span
           className={cn(
-            " px-1.5 py-px font-medium text-3xs",
+            " px-1.5 py-px font-medium text-xs",
             ADMIN_TONE.danger.bg,
             ADMIN_TONE.danger.text
           )}

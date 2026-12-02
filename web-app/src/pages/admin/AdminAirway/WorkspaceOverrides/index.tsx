@@ -62,7 +62,7 @@ export function WorkspaceOverrides({
           type='button'
           variant='outline'
           size='sm'
-          className='h-6 gap-1 px-2 text-2xs'
+          className='h-6 gap-1 px-2 text-xs'
           onClick={() => setAddOpen(true)}
           data-testid={`admin-airway-add-override-${sourceKind}`}
         >

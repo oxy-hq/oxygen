@@ -137,7 +137,7 @@ export function AdminAsync<T>({
         {detail ? (
           <p
             data-testid='admin-async-error-detail'
-            className='mt-2 whitespace-pre-wrap break-words pl-6 font-mono text-2xs opacity-80'
+            className='mt-2 whitespace-pre-wrap break-words pl-6 font-mono text-xs opacity-80'
           >
             {detail}
           </p>

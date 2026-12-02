@@ -43,13 +43,13 @@ export const OrgAccessDetail = ({
       </div>
       <div className='min-w-0'>
         <h2 className='truncate font-semibold text-xs leading-tight'>{org.orgName}</h2>
-        <p className='flex items-center gap-1 font-mono text-2xs text-muted-foreground'>
+        <p className='flex items-center gap-1 font-mono text-xs text-muted-foreground'>
           <span className='truncate'>{org.orgSlug}</span>
           <span aria-hidden>·</span>
           <CopyableId value={org.orgId} />
         </p>
       </div>
-      <span className='ml-auto shrink-0 font-mono text-2xs text-muted-foreground tabular-nums'>
+      <span className='ml-auto shrink-0 font-mono text-xs text-muted-foreground tabular-nums'>
         {org.lockedCount > 0
           ? `${org.lockedCount} locked · ${org.accessibleCount} open`
           : `${org.accessibleCount} open`}
@@ -60,7 +60,7 @@ export const OrgAccessDetail = ({
 
     <SectionLabel>
       Workspaces
-      <span className='font-mono text-2xs text-muted-foreground tabular-nums'>
+      <span className='font-mono text-xs text-muted-foreground tabular-nums'>
         {org.workspaces.length}
       </span>
     </SectionLabel>
@@ -93,7 +93,7 @@ const AppsSection = ({ apps }: { apps: CustomApp[] }) => {
     <>
       <SectionLabel>
         Apps
-        <span className='font-mono text-2xs text-muted-foreground tabular-nums'>{apps.length}</span>
+        <span className='font-mono text-xs text-muted-foreground tabular-nums'>{apps.length}</span>
       </SectionLabel>
       {apps.length === 0 ? (
         <p className='border-b px-4 py-2.5 text-muted-foreground text-xs'>
@@ -108,14 +108,14 @@ const AppsSection = ({ apps }: { apps: CustomApp[] }) => {
                 onClick={() => navigate(`/admin/apps/${a.org_slug}/${a.slug}`)}
                 className='flex w-full items-center gap-2.5 px-4 py-2 text-left transition-colors hover:bg-muted/40'
               >
-                <AppWindowIcon className='size-3.5 shrink-0 text-muted-foreground/60' />
+                <AppWindowIcon className='size-3.5 shrink-0 text-subtle-foreground' />
                 <span className='min-w-0 flex-1 truncate font-medium text-xs'>{a.name}</span>
-                <span className='shrink-0 truncate font-mono text-2xs text-muted-foreground'>
+                <span className='shrink-0 truncate font-mono text-xs text-muted-foreground'>
                   {a.slug}
                 </span>
                 <Badge
                   variant={a.published_at ? "secondary" : "outline"}
-                  className='shrink-0 px-1.5 py-0 text-3xs'
+                  className='shrink-0 px-1.5 py-0 text-xs'
                 >
                   {a.published_at ? "Published" : "Unpublished"}
                 </Badge>
@@ -148,14 +148,14 @@ const WorkspaceAccessRow = ({ row, dim }: { row: OxyAccessRow; dim?: boolean }) 
       {row.locked ? (
         <LockIcon className='size-3.5 shrink-0 text-destructive' />
       ) : (
-        <CubeIcon className='size-3.5 shrink-0 text-muted-foreground/60' />
+        <CubeIcon className='size-3.5 shrink-0 text-subtle-foreground' />
       )}
       <div className='min-w-0 flex-1'>
         <div className='flex items-center gap-2'>
           <span className='truncate font-medium text-xs'>{row.workspace_name}</span>
           <CopyableId value={row.workspace_id} className='shrink-0' />
           {row.locked && (
-            <Badge variant='destructive' className='shrink-0 px-1.5 py-0 text-3xs'>
+            <Badge variant='destructive' className='shrink-0 px-1.5 py-0 text-xs'>
               Locked out
             </Badge>
           )}
@@ -163,7 +163,7 @@ const WorkspaceAccessRow = ({ row, dim }: { row: OxyAccessRow; dim?: boolean }) 
         {/* Only the locked case says anything — "open" is the default for every
             other workspace, so a per-row "open to Oxy staff" was just noise. */}
         {row.locked && (
-          <p className='truncate font-mono text-2xs text-muted-foreground'>
+          <p className='truncate font-mono text-xs text-muted-foreground'>
             {`locked ${row.locked_at ? formatGrantedAt(row.locked_at) : ""}${
               row.locked_by_email ? ` · ${row.locked_by_email}` : ""
             }`}

@@ -4,9 +4,13 @@ import {
   bpsToPercent,
   buildTargeting,
   draftFromFlag,
+  draftTargeting,
   isSplitValid,
   isUuid,
+  namedOverrides,
   orgMiss,
+  patchFor,
+  patchSentence,
   percentToBps,
   reasonLabel,
   resolveOrgId,
@@ -104,7 +108,7 @@ describe("summarizeRules", () => {
         fallthrough: { type: "split", weights: { off: 9000, on: 1000 } }
       }
     });
-    expect(summarizeRules(f)).toBe("3 orgs · 10% on");
+    expect(summarizeRules(f)).toBe("3 orgs · rest 10% on");
   });
 
   it("shows a multi-variant split with names", () => {
@@ -116,7 +120,7 @@ describe("summarizeRules", () => {
         fallthrough: { type: "split", weights: { control: 5000, treatment: 5000 } }
       }
     });
-    expect(summarizeRules(f)).toBe("1 user · 50% treatment");
+    expect(summarizeRules(f)).toBe("1 user · rest 50% treatment");
     const three = flag({
       variants: ["control", "a", "b"],
       targeting: {
@@ -136,7 +140,7 @@ describe("summarizeRules", () => {
         fallthrough: { type: "variant", variant: "off" }
       }
     });
-    expect(summarizeRules(f)).toBe("1 org · Rest: off");
+    expect(summarizeRules(f)).toBe("1 org · rest off");
   });
 });
 
@@ -227,22 +231,49 @@ describe("servingSummary", () => {
   };
 
   it("says on or off for everyone on a plain switch", () => {
-    expect(servingSummary(flag({ enabled: true }))).toEqual({ lead: "On for everyone" });
+    expect(servingSummary(flag({ enabled: true }))).toEqual({ lead: "Everyone: on" });
     expect(servingSummary(flag({ enabled: false }))).toEqual({
-      lead: "Off for everyone",
+      lead: "Everyone: off",
       detail: undefined
     });
   });
 
   it("leads with the rules while the switch is on", () => {
     expect(servingSummary(flag({ enabled: true, per_org: true, targeting: rollout }))).toEqual({
-      lead: "10% on"
+      lead: "10% on",
+      detail: undefined
     });
+  });
+
+  it("names the orgs an override serves, so the row answers which org without a click", () => {
+    const pinned = {
+      orgs: { [ORG_A]: "on" },
+      users: {},
+      fallthrough: { type: "variant" as const, variant: "off" }
+    };
+    const names: Record<string, string> = { [ORG_A]: "acme" };
+    expect(servingSummary(flag({ per_org: true, targeting: pinned }), (id) => names[id])).toEqual({
+      lead: "1 org · rest off",
+      detail: "acme: on"
+    });
+    // A name the lookup does not have yet still says which org, by id.
+    expect(servingSummary(flag({ per_org: true, targeting: pinned })).detail).toBe("11111111: on");
+  });
+
+  it("names two overrides and counts the rest", () => {
+    const many = {
+      orgs: { [ORG_A]: "on", [ORG_B]: "on", [ORG_C]: "off" },
+      users: {},
+      fallthrough: { type: "variant" as const, variant: "off" }
+    };
+    expect(namedOverrides(flag({ per_org: true, targeting: many }))).toBe(
+      "11111111: on, 22222222: on +1 more"
+    );
   });
 
   it("says off for everyone when switched off, and keeps the rules in view", () => {
     expect(servingSummary(flag({ enabled: false, per_org: true, targeting: rollout }))).toEqual({
-      lead: "Off for everyone",
+      lead: "Everyone: off",
       detail: "Rules kept: 10% on"
     });
   });
@@ -262,5 +293,97 @@ describe("reasonLabel", () => {
     expect(reasonLabel("DEFAULT")).toBe("Everyone else");
     expect(reasonLabel("ERROR")).toBe("Error: served off");
     expect(reasonLabel("NEW_REASON")).toBe("NEW_REASON");
+  });
+});
+
+describe("patchFor / patchSentence", () => {
+  const rules = {
+    orgs: { [ORG_A]: "on" },
+    users: {},
+    fallthrough: { type: "variant" as const, variant: "off" }
+  };
+
+  it("sends nothing when nothing changed, so Save stays disabled", () => {
+    const f = flag({ targeting: rules });
+    expect(patchFor(f, true, undefined)).toBeNull();
+    expect(patchFor(f, true, { ...rules })).toBeNull();
+    expect(patchSentence(f, null)).toBe("Nothing to save.");
+  });
+
+  it("treats one rule set spelled differently as unchanged", () => {
+    const stored = flag({
+      targeting: {
+        users: {},
+        orgs: { [ORG_B]: "on", [ORG_A]: "off" },
+        fallthrough: { type: "split", weights: { on: 1000, off: 9000 } }
+      }
+    });
+    // The dialog's draft: other key order, and a zero weight for every variant.
+    const draft = {
+      orgs: { [ORG_A]: "off", [ORG_B]: "on" },
+      users: {},
+      fallthrough: { type: "split" as const, weights: { off: 9000, on: 1000, extra: 0 } }
+    };
+    expect(patchFor(stored, true, draft)).toBeNull();
+    expect(patchFor(stored, true, buildTargeting(stored, draftFromFlag(stored)))).toBeNull();
+    const moved = { ...draft, orgs: { [ORG_A]: "on", [ORG_B]: "on" } };
+    expect(patchFor(stored, true, moved)).toEqual({ targeting: moved });
+  });
+
+  it("sends only what changed", () => {
+    const f = flag({ targeting: rules });
+    expect(patchFor(f, false, { ...rules })).toEqual({ enabled: false });
+    expect(patchFor(f, true, null)).toEqual({ targeting: null });
+  });
+
+  it("replaces unreadable stored rules even when the draft looks the same", () => {
+    const f = flag({ targeting: null, targeting_error: "bad" });
+    expect(patchFor(f, true, null)).toEqual({ targeting: null });
+  });
+
+  it("says what turning a flag off does", () => {
+    expect(patchSentence(flag(), { enabled: false })).toBe(
+      "Saving applies now: every org gets off, whatever the rules say."
+    );
+  });
+});
+
+describe("draftTargeting", () => {
+  it("sends no rules for a global flag, null once cleared, and nothing for a split that does not add up", () => {
+    const global = flag({ per_org: false });
+    expect(draftTargeting(global, draftFromFlag(global), false)).toBeUndefined();
+    const perOrg = flag({ per_org: true });
+    expect(draftTargeting(perOrg, draftFromFlag(perOrg), true)).toBeNull();
+    const bad = {
+      ...draftFromFlag(perOrg),
+      mode: "split" as const,
+      percents: { off: "60", on: "60" }
+    };
+    expect(draftTargeting(perOrg, bad, false)).toBeUndefined();
+    // Untouched, a no-rules flag's default draft is not a change.
+    expect(draftTargeting(perOrg, draftFromFlag(perOrg), false)).toBeUndefined();
+  });
+});
+
+describe("a per-org flag with no stored rules", () => {
+  const bare = flag({ per_org: true, targeting: null, targeting_error: null });
+
+  it("has nothing to save when the dialog is opened and closed", () => {
+    expect(
+      patchFor(bare, bare.enabled, draftTargeting(bare, draftFromFlag(bare), false))
+    ).toBeNull();
+  });
+
+  it("sends only the switch when only the switch moved", () => {
+    expect(patchFor(bare, false, draftTargeting(bare, draftFromFlag(bare), false))).toEqual({
+      enabled: false
+    });
+  });
+
+  it("sends rules once the operator actually adds one", () => {
+    const draft = { ...draftFromFlag(bare), orgs: { [ORG_A]: "on" } };
+    expect(patchFor(bare, true, draftTargeting(bare, draft, false))).toEqual({
+      targeting: buildTargeting(bare, draft)
+    });
   });
 });

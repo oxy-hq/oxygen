@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/shadcn/switch";
 import { useCatalogActions } from "@/hooks/api/catalog/useCatalog";
 import { useAdminOrgOptions } from "@/hooks/api/featureFlags";
 import type { CatalogEntry } from "@/services/api/catalog";
+import { countOf } from "../../utils";
 import { NOT_INSTALLED_REASON } from "../catalogBrowserModel";
 import { InstallTable } from "./InstallTable";
 
@@ -39,7 +40,8 @@ export function CatalogAppCard({ entry }: { entry: CatalogEntry }) {
           <div>
             <div className='font-medium'>{entry.name}</div>
             <div className='text-muted-foreground text-xs'>
-              {entry.slug} · from {entry.publisher_org_slug} · {entry.installs.length} installs
+              {entry.slug} · from {entry.publisher_org_slug} ·{" "}
+              {countOf(entry.installs.length, "install")}
             </div>
           </div>
           <div className='flex flex-wrap items-center gap-3'>

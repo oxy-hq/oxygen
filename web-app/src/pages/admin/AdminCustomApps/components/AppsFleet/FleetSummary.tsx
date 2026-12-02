@@ -9,6 +9,7 @@ import { useOxyAccessGrants } from "@/hooks/api/customApps/useOxyAccessGrants";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { CustomApp, FleetStorageResponse } from "@/types/apps";
+import { formatCount } from "../../../utils";
 import { formatBytes } from "../StorageTab/utils";
 
 /**
@@ -61,7 +62,7 @@ export const FleetSummary = ({
         {storage ? (
           <>
             <Stat value={formatBytes(storage.totalBytes)} label='total' />
-            <Stat value={storage.totalObjects.toLocaleString()} label='objects' />
+            <Stat value={formatCount(storage.totalObjects)} label='objects' />
             {storage.unmeasuredApps > 0 && (
               <Stat value={String(storage.unmeasuredApps)} label='never measured' />
             )}

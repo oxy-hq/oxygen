@@ -56,7 +56,18 @@ the rule below about mutating before trusting is not optional.
 for `ok | info | warn | danger | muted`, already correct in both themes — which is
 why none of them carry a `dark:` variant. A new resource status maps onto an
 existing tone; it does not get a sixth. On this surface colour means *something is
-wrong*, so `info` stays in the foreground colour rather than borrowing a blue.
+wrong*, so `info` stays in the foreground colour rather than borrowing a blue, and so
+does `ok`: "Operational", "active", "done", "Ready" are ink with a solid ink dot. A
+page of green rows taught the eye that colour is normal, and the one amber row had to
+compete with it.
+
+**A control that writes production never sits at reading height.** A list row states;
+it does not switch. Feature flags were a live switch per row ("<flag> kill switch",
+with `checked` meaning *on*), OLTP schema chips toggled analyst access on a click, and
+"Promote latest 86" sat beside the fleet's filters. Each is now a read-only state plus
+an explicit way in — "Change…" opening a dialog, an "Edit visibility" mode, an
+overflow menu — ending in a confirm that names what will change (the flag served, the
+schemas analytics gains or loses, the apps that go live).
 
 **`RoleBadge` is the one sanctioned exception**, and the only other place a colour
 may be chosen. It encodes *identity* — where authority comes from (staff amber /
@@ -116,7 +127,7 @@ browser by reading back `getComputedStyle(el).gridTemplateColumns` — or the ch
 `getBoundingClientRect().left` — for the header *and* every row, and asserting one
 distinct result. Screenshots will not tell you; this one passed a screenshot review.
 
-## Type scale (HARD — no exceptions)
+## Type scale (HARD — the two exceptions are named below)
 
 Steps are the SDK scale in `web-app/CLAUDE.md` → Design language (`text-sm` is 13px,
 `text-md` 14px). This table picks the console's roles from it.
@@ -127,6 +138,7 @@ Steps are the SDK scale in `web-app/CLAUDE.md` → Design language (`text-sm` is
 | Card / section heading (`h3`) | `text-md font-semibold` (14px) |
 | Section label, column header | the system's eyebrow (`eyebrow` from `components/ui/reference/tokens.ts`) |
 | **Body, table cells, empty states, help text** | `text-xs` (12px) |
+| A count with its noun | `countOf(n, "install")` / `formatCount(n)` from `utils.ts`, never a raw `{n}` or `toLocaleString()` |
 | Metric value | `text-md tabular-nums` (hero metric: `text-xl`) |
 
 **`text-xs` is the default.** Reach for anything larger only from the table above.
@@ -134,9 +146,20 @@ Steps are the SDK scale in `web-app/CLAUDE.md` → Design language (`text-sm` is
 size feels too small, the fix is weight or color (`font-medium`, `text-foreground` vs
 `text-muted-foreground`), not points.
 
-**One exception, and only one:** a monogram glyph sized to its avatar box
-(`OrgLogo`'s `lg: "size-16 text-xl"`). That is artwork filling a fixed square,
-not type — leave it alone, and don't let a scale sweep "fix" it.
+**No `text-2xs` / `text-3xs`.** 11px and 10px text had spread to most pages — column
+counts, tags, eyebrows — below the console's own default. The system eyebrow is 12px
+too (`text-ref-xs`).
+
+**Quiet text is `text-subtle-foreground`, never an opacity.** `text-muted-foreground`
+clears 4.5:1 in both themes; `opacity-60` or `text-muted-foreground/60` on top of it
+measured 2.65:1, and every column browser used that fade for its trailing counts. The
+fix was never the shared token: `--subtle-foreground` is the reference's own quieter
+ink and still passes AA. Opacity stays for disabled controls and for icons beside text.
+
+**Two exceptions, and only two:** a monogram glyph sized to its avatar box
+(`OrgLogo`'s `lg: "size-16 text-xl"`), and a keycap in a `<kbd>` (the ⌘K hint). Both
+are glyphs filling a fixed box, not type — leave them alone, and don't let a scale
+sweep "fix" them.
 
 Icons follow the text: `size-3` beside `text-xs`, `size-3.5` in a heading row.
 

@@ -3,6 +3,7 @@ import type { AdminOrgDetail } from "@/services/api/adminTenants";
 import { AdminEmptyState } from "../../../components/AdminEmptyState";
 import { AdminLinkedList, AdminLinkedRow } from "../../../components/AdminLinkedRow";
 import { AdminSectionLabel } from "../../../components/AdminSectionLabel";
+import { formatCount } from "../../../utils";
 import { RoleBadge, WorkspaceStatusPill } from "./StatusBadges";
 
 /**
@@ -21,7 +22,7 @@ export const OrgMembersPage = ({
 }) => (
   <section className='space-y-3' data-testid='admin-org-page-members'>
     <AdminSectionLabel
-      trailing={<span className='tabular-nums'>{detail.owners.length.toLocaleString()} total</span>}
+      trailing={<span className='tabular-nums'>{formatCount(detail.owners.length)} total</span>}
     >
       Members
     </AdminSectionLabel>
@@ -53,9 +54,7 @@ export const OrgWorkspacesPage = ({
 }) => (
   <section className='space-y-3' data-testid='admin-org-page-workspaces'>
     <AdminSectionLabel
-      trailing={
-        <span className='tabular-nums'>{detail.workspaces.length.toLocaleString()} total</span>
-      }
+      trailing={<span className='tabular-nums'>{formatCount(detail.workspaces.length)} total</span>}
     >
       Workspaces
     </AdminSectionLabel>

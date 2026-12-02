@@ -70,7 +70,7 @@ export default function AppDossierWindow() {
         {selected ? (
           <>
             <span className='truncate font-medium text-xs leading-none'>{selected.name}</span>
-            <span className='min-w-0 truncate font-mono text-muted-foreground/70 text-xs'>
+            <span className='min-w-0 truncate font-mono text-subtle-foreground text-xs'>
               {selected.org_slug}/{selected.slug}
             </span>
           </>

@@ -56,7 +56,7 @@ export function ActAsOrgButton({ app }: { app: CustomApp }) {
             <Button
               variant='outline'
               size='sm'
-              className='h-6 gap-1 px-1.5 text-2xs'
+              className='h-6 gap-1 px-1.5 text-xs'
               disabled={isActing}
               onClick={openDialog}
               data-testid='admin-app-act-as-org'

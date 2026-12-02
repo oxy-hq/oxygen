@@ -97,7 +97,7 @@ export const SecretRow = ({
 
         <div className='ml-auto flex shrink-0 items-center gap-1'>
           {entry.is_set && (
-            <span className='mr-1 text-3xs text-muted-foreground'>
+            <span className='mr-1 text-xs text-muted-foreground'>
               {relativeTime(entry.updated_at)}
               {entry.updated_by_email ? ` · ${entry.updated_by_email}` : ""}
             </span>
@@ -148,7 +148,7 @@ const StateBadge = ({
     title={title}
     data-testid={testId}
     className={cn(
-      "shrink-0 px-1.5 py-px font-medium text-3xs",
+      "shrink-0 px-1.5 py-px font-medium text-xs",
       tone === "destructive" && "bg-destructive/15 text-destructive",
       tone === "muted" && "bg-muted text-muted-foreground",
       tone === "outline" && "border border-border text-muted-foreground"
@@ -209,7 +209,7 @@ const RevealButton = ({
       </Button>
       {value !== null && (
         <code
-          className='max-w-40 truncate bg-muted px-1.5 py-px text-2xs'
+          className='max-w-40 truncate bg-muted px-1.5 py-px text-xs'
           title={value}
           data-testid={`admin-app-secret-value-${secretKey}`}
         >

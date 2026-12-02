@@ -104,7 +104,7 @@ const ScreenTable = ({
       {release.vitals.map((v) => (
         <ScreenRow key={v.path} v={v} was={before(v.path)} />
       ))}
-      <p className='col-span-full pt-1 text-3xs text-muted-foreground'>
+      <p className='col-span-full pt-1 text-xs text-muted-foreground'>
         * INP and CLS cover a page's first 10 s.
         {release.more_screens ? " More screens not shown." : ""}
       </p>
@@ -116,7 +116,7 @@ const ScreenRow = ({ v, was }: { v: ReleaseScreenVitals; was: ReleaseScreenVital
   const cell = (value: string, delta: string | null) => (
     <span className='text-right tabular-nums' title={delta ? `${delta} vs before` : undefined}>
       {value}
-      {delta && <span className='block text-3xs text-muted-foreground'>{delta}</span>}
+      {delta && <span className='block text-xs text-muted-foreground'>{delta}</span>}
     </span>
   );
   return (

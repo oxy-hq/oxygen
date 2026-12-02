@@ -5,6 +5,7 @@ import { useAppClientErrors } from "@/hooks/api/customApps/useCustomApps";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { ClientError } from "@/types/apps";
+import { formatCount } from "../../../../../../utils";
 import { type LogWindowHours, windowPhrase } from "../functionLogs";
 
 /**
@@ -106,10 +107,8 @@ const ErrorGroup = ({ error }: { error: ClientError }) => {
             {error.message}
           </p>
         </div>
-        <span className='text-right text-md tabular-nums'>
-          {error.occurrences.toLocaleString()}
-        </span>
-        <span className='text-right text-md tabular-nums'>{error.sessions.toLocaleString()}</span>
+        <span className='text-right text-md tabular-nums'>{formatCount(error.occurrences)}</span>
+        <span className='text-right text-md tabular-nums'>{formatCount(error.sessions)}</span>
       </div>
       {open && <ErrorDetail id={detailId} error={error} />}
     </div>

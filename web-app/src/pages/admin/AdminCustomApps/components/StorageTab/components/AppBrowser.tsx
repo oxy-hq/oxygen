@@ -8,6 +8,7 @@ import {
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { AppStorageUsageRow } from "@/types/apps";
+import { formatCount } from "../../../../utils";
 import { LifecycleConfirm } from "../../AppLifecycle";
 import { daysUntilExpiry, formatBytes, formatRelative } from "../utils";
 import { PrefixBreakdown } from "./PrefixBreakdown";
@@ -71,7 +72,7 @@ export function AppBrowser({ app }: Props) {
         <div className='flex items-baseline justify-between'>
           <h3 className='font-semibold text-md'>{app.appName || app.appSlug}</h3>
           <span className='text-muted-foreground text-xs tabular-nums'>
-            {formatBytes(app.bytes)} · {app.objectCount.toLocaleString()} objects
+            {formatBytes(app.bytes)} · {formatCount(app.objectCount)} objects
           </span>
         </div>
         <PrefixBreakdown breakdown={app.prefixBreakdown} untaggedBytes={app.untaggedBytes} />

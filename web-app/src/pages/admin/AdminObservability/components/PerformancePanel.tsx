@@ -131,7 +131,7 @@ export const PerformancePanel = ({
                         {/* A real space, not only a margin: the two read as one
                             word to a screen reader otherwise
                             ("Server erroroltp_connect"). */}{" "}
-                        <span className='truncate font-mono text-3xs text-muted-foreground'>
+                        <span className='truncate font-mono text-xs text-muted-foreground'>
                           {f.error_kind}
                         </span>
                       </>
@@ -189,7 +189,7 @@ const AppsTable = ({ apps, orgSlug }: { apps: OrgApps; orgSlug: string }) => (
               <Cell>
                 <span className='block truncate font-medium'>{a.name}</span>
                 {a.slug ? (
-                  <span className='block truncate font-mono text-3xs text-muted-foreground'>
+                  <span className='block truncate font-mono text-xs text-muted-foreground'>
                     {a.slug}
                   </span>
                 ) : null}
@@ -239,7 +239,7 @@ const RoutesTable = ({ apps }: { apps: OrgApps }) => (
               className='col-span-full grid grid-cols-subgrid border-border/50 border-b last:border-b-0'
             >
               <Cell>
-                <span className='block truncate font-mono text-2xs'>{r.route}</span>
+                <span className='block truncate font-mono text-xs'>{r.route}</span>
               </Cell>
               <Cell>
                 <span className='block truncate'>{r.app_name}</span>

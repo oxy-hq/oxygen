@@ -84,7 +84,10 @@ export const OrgsColumn = ({
 const Trailing = ({ rollup }: { rollup: AppsRollup }) => {
   if (rollup.attention === 0) {
     return (
-      <span className='shrink-0 tabular-nums opacity-60' title={`${rollup.appCount} apps`}>
+      <span
+        className='shrink-0 tabular-nums text-subtle-foreground'
+        title={`${rollup.appCount} apps`}
+      >
         {rollup.appCount}
       </span>
     );

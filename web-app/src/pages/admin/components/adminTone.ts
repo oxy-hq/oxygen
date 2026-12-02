@@ -25,11 +25,16 @@ export type AdminToneClasses = {
 };
 
 export const ADMIN_TONE: Record<AdminTone, AdminToneClasses> = {
+  // Healthy is ink, not green. "Operational", "active", "done", "Ready" painted green on
+  // every row taught the eye that colour is normal, so a warning had to compete with a
+  // page of green to be seen. Colour is kept for the states that need a person; a
+  // healthy state says so in words, in the foreground colour, with a solid ink dot
+  // (muted is a grey dot, unknown a hollow one).
   ok: {
-    dot: "bg-dot-success",
-    text: "text-status-success",
-    bg: "bg-status-success/10",
-    ring: "ring-status-success/25"
+    dot: "bg-foreground",
+    text: "text-foreground",
+    bg: "bg-status-neutral-bg",
+    ring: "ring-border-subtle"
   },
   // Emphasis, not an alert: an `admin` role, a `Cloning` workspace, a `Parent` marker.
   // Deliberately NOT the reference's `status-info` blue, though one exists: on this

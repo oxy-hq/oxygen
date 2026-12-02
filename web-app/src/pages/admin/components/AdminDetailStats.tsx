@@ -53,7 +53,7 @@ export const AdminDetailStats = ({
         <div
           className={cn(
             "font-semibold text-xl tabular-nums tracking-tight",
-            (item.quiet ?? isQuietValue(item.value)) && "text-muted-foreground/60"
+            (item.quiet ?? isQuietValue(item.value)) && "text-subtle-foreground"
           )}
         >
           {item.value}

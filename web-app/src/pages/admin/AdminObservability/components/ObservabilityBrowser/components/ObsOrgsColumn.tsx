@@ -57,7 +57,10 @@ export const ObsOrgsColumn = ({
           <>
             <StackIcon className='size-3.5 shrink-0' aria-hidden />
             <span className='min-w-0 flex-1 truncate'>All organizations</span>
-            <span className='shrink-0 tabular-nums opacity-60' title='Cost to serve, every org'>
+            <span
+              className='shrink-0 tabular-nums text-subtle-foreground'
+              title='Cost to serve, every org'
+            >
               {money(summary.total)}
             </span>
           </>
@@ -91,7 +94,7 @@ const OrgRowBody = ({ item }: { item: OrgColumnRow }) => {
           data-testid={`${OBS_BROWSER}-jump-${row.org_id}`}
         />
       ) : trailing.text ? (
-        <span className='shrink-0 tabular-nums opacity-60'>{trailing.text}</span>
+        <span className='shrink-0 tabular-nums text-subtle-foreground'>{trailing.text}</span>
       ) : null}
     </>
   );

@@ -29,14 +29,14 @@ export const RequestRow = ({
       selected ? "bg-primary/10 text-foreground" : "odd:bg-muted/20 hover:bg-muted/50"
     )}
   >
-    {!compact && <span className='text-muted-foreground/50'>{fmtTime(entry.at)}</span>}
+    {!compact && <span className='text-subtle-foreground'>{fmtTime(entry.at)}</span>}
     <span className='font-medium text-muted-foreground'>{entry.method}</span>
     <span className='truncate' title={entry.url}>
       {entry.path}
     </span>
     <span className={cn("tabular-nums", statusTone(entry))}>{statusLabel(entry)}</span>
     {!compact && (
-      <span className='w-12 text-right text-muted-foreground/70 tabular-nums'>
+      <span className='w-12 text-right text-subtle-foreground tabular-nums'>
         {entry.ms == null ? "" : `${entry.ms}ms`}
       </span>
     )}

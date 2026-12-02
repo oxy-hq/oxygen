@@ -33,7 +33,7 @@ export const AdminInfo = ({
         aria-label='More information'
         data-testid={dataTestId}
         className={cn(
-          "inline-flex shrink-0 items-center text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none",
+          "inline-flex shrink-0 items-center text-subtle-foreground transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none",
           className
         )}
       >

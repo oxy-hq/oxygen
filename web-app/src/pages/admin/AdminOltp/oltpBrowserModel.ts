@@ -12,6 +12,8 @@ import type { AdminTone } from "../components/adminTone";
 export interface TenantProblem {
   label: string;
   tone: Extract<AdminTone, "warn" | "danger">;
+  /** What a one-word label means, for a screen reader and the hover. */
+  detail?: string;
 }
 
 /**
@@ -27,8 +29,12 @@ export function tenantProblem(row: OltpTenantRow): TenantProblem | null {
   if (row.status === "none") return null;
   if (row.status === "failed") return { label: "failed", tone: "danger" };
   if (row.status === "pending_delete") return { label: "deleting", tone: "warn" };
-  if (!row.analyst_ready) return { label: "no analyst", tone: "danger" };
-  if (row.platform_drift) return { label: "drift", tone: "warn" };
+  if (!row.analyst_ready) {
+    return { label: "no analyst", tone: "danger", detail: "read-only analyst role not minted" };
+  }
+  if (row.platform_drift) {
+    return { label: "drift", tone: "warn", detail: "platform schema behind the expected version" };
+  }
   if (row.status !== "active") return { label: row.status, tone: "warn" };
   return null;
 }

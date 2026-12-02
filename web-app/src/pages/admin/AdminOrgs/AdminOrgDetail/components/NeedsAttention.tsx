@@ -41,7 +41,7 @@ export const NeedsAttention = ({ alerts }: { alerts: OrgAlert[] }) => {
                 )}
               />
               <span className='text-xs'>{a.text}</span>
-              <ArrowRightIcon className='ml-auto size-3.5 text-muted-foreground/60 transition-colors group-hover:text-foreground' />
+              <ArrowRightIcon className='ml-auto size-3.5 text-subtle-foreground transition-colors group-hover:text-foreground' />
             </button>
           </li>
         ))}

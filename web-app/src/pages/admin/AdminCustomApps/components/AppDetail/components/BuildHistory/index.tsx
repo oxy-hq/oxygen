@@ -157,7 +157,7 @@ const ValidationBadge = ({ build }: { build: AppBuild }) => {
   return (
     <span
       className={cn(
-        " px-1.5 py-px font-medium text-3xs",
+        " px-1.5 py-px font-medium text-xs",
         failed
           ? cn(ADMIN_TONE.danger.bg, ADMIN_TONE.danger.text)
           : cn(ADMIN_TONE.muted.bg, ADMIN_TONE.muted.text)

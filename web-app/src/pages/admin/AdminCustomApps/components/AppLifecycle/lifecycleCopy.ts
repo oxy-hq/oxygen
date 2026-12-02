@@ -8,6 +8,9 @@
  * confirm names what customers will see next and that it can be undone here, in one
  * plain sentence, and nothing else.
  */
+/** How many apps the batch promote's confirm names before it counts the rest. */
+const PROMOTE_NAMED = 5;
+
 export interface ConfirmCopy {
   title: string;
   description: string;
@@ -60,11 +63,19 @@ export const LIFECYCLE_COPY = {
     confirm: "Unpublish"
   }),
 
-  /** The fleet's batch action: every selected app's newest build goes live. */
-  promoteLatest: (count: number): ConfirmCopy => ({
-    title: `Promote the latest build on ${count} app${count === 1 ? "" : "s"}?`,
-    description:
-      "Each app's newest build goes live immediately. Apps already serving their newest build are unchanged. You can roll any of them back from its console.",
-    confirm: "Promote latest"
-  })
+  /**
+   * The fleet's batch action: every selected app's newest build goes live. The confirm
+   * names the apps it touches, so "Promote latest 86" is never the only thing an
+   * operator read before 86 production pointers moved.
+   */
+  promoteLatest: (apps: readonly { org_slug: string; slug: string }[]): ConfirmCopy => {
+    const count = apps.length;
+    const named = apps.slice(0, PROMOTE_NAMED).map((a) => `${a.org_slug}/${a.slug}`);
+    const rest = count - named.length;
+    return {
+      title: `Promote the latest build on ${count} app${count === 1 ? "" : "s"}?`,
+      description: `Each app's newest build goes live in production now: ${named.join(", ")}${rest > 0 ? `, and ${rest} more` : ""}. Apps already serving their newest build are unchanged. You can roll any of them back from its console.`,
+      confirm: `Promote ${count} app${count === 1 ? "" : "s"}`
+    };
+  }
 } as const;

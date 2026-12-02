@@ -30,14 +30,14 @@ export const CheckNote = ({
               href={ref.href}
               target='_blank'
               rel='noreferrer'
-              className='rounded-sm bg-background px-1 font-mono text-3xs hover:underline'
+              className='rounded-sm bg-background px-1 font-mono text-xs hover:underline'
             >
               {ref.label}
             </a>
           ) : (
             <span
               key={`${ref.kind}:${ref.label}`}
-              className='rounded-sm bg-background px-1 font-mono text-3xs'
+              className='rounded-sm bg-background px-1 font-mono text-xs'
             >
               {ref.label}
             </span>

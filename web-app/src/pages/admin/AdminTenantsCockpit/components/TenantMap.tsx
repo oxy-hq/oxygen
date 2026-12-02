@@ -92,7 +92,7 @@ function TreeRow({
         className='flex min-w-0 flex-1 items-baseline gap-1.5 text-left'
       >
         <span className='truncate font-medium text-sm'>{label}</span>
-        {sub && <span className='truncate text-2xs text-muted-foreground'>{sub}</span>}
+        {sub && <span className='truncate text-xs text-muted-foreground'>{sub}</span>}
       </button>
       {trailing}
     </div>
@@ -126,7 +126,7 @@ function PartnerNode({
         sub={`${orgCount} orgs`}
         trailing={
           status !== "active" ? (
-            <Badge variant='destructive' className='text-3xs'>
+            <Badge variant='destructive' className='text-xs'>
               {status}
             </Badge>
           ) : undefined

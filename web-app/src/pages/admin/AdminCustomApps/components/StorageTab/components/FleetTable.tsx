@@ -1,6 +1,7 @@
 import { WarningIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 import type { AppStorageUsageRow } from "@/types/apps";
+import { formatCount } from "../../../../utils";
 import { formatBytes, formatDelta, formatRelative } from "../utils";
 
 type SortKey = "bytes" | "growth" | "untagged";
@@ -82,7 +83,7 @@ export function FleetTable({ rows, sort, onSortChange, selectedAppId, onSelect }
             <td className={NUM}>
               {formatBytes(row.bytes)}
               <div className='text-muted-foreground text-xs'>
-                {row.objectCount.toLocaleString()} objects
+                {formatCount(row.objectCount)} objects
               </div>
             </td>
             <td className={NUM}>{formatDelta(row.growthBytes7d)}</td>

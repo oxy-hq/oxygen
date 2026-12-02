@@ -31,7 +31,7 @@ export const NotFromCiBadge = ({ app }: { app: Pick<CustomApp, "live_published_v
           sits inside the row's `<Link>`. */}
       <TooltipTrigger asChild>
         <span
-          className='inline-flex text-muted-foreground/70'
+          className='inline-flex text-subtle-foreground'
           role='img'
           aria-label='Not from CI'
           data-testid='admin-apps-fleet-not-from-ci'

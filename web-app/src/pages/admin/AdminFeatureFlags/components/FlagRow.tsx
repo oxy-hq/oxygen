@@ -1,6 +1,6 @@
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
-import { Switch } from "@/components/ui/shadcn/switch";
+import { Button } from "@/components/ui/shadcn/button";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
 import { cn } from "@/libs/shadcn/utils";
 import type { FeatureFlag } from "@/services/api/featureFlags";
@@ -48,22 +48,26 @@ function FlagDetails({ flag, id }: { flag: FeatureFlag; id: string }) {
 
 /**
  * One flag: its key and a one-line description that opens to the whole text and the
- * flag's facts, what it serves now, when it last changed, and its kill switch.
+ * flag's facts, what it serves now, when it last changed, and the way in to change it.
+ *
+ * **The row only states; it never writes.** Each row used to end in a live switch whose
+ * label read "<flag> kill switch" while `checked` meant *on* — inverted for a screen
+ * reader, and one stray click from changing production for every org on a page operators
+ * read daily. Changing a flag is now an explicit "Change…", which opens the dialog that
+ * says what will be served before anything is.
  */
 export function FlagRow({
   flag,
-  switchDisabled,
-  onToggle,
-  onEditRules
+  orgName,
+  onChange
 }: {
   flag: FeatureFlag;
-  switchDisabled: boolean;
-  onToggle: (next: boolean) => void;
-  onEditRules: () => void;
+  orgName: (id: string) => string | undefined;
+  onChange: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
-  const serving = servingSummary(flag);
+  const serving = servingSummary(flag, orgName);
 
   return (
     <TableRow
@@ -107,17 +111,13 @@ export function FlagRow({
           {serving.lead}
         </div>
         {serving.detail && (
-          <div className='mt-0.5 truncate text-muted-foreground text-xs'>{serving.detail}</div>
-        )}
-        {flag.per_org && (
-          <button
-            type='button'
-            className='mt-1 text-xs underline decoration-muted-foreground/50 underline-offset-2 outline-none transition-colors hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring'
-            onClick={onEditRules}
-            data-testid={`admin-feature-flags-rules-${flag.key}`}
+          <div
+            className='mt-0.5 truncate text-muted-foreground text-xs'
+            title={serving.detail}
+            data-testid={`admin-feature-flags-detail-${flag.key}`}
           >
-            Edit rules
-          </button>
+            {serving.detail}
+          </div>
         )}
       </TableCell>
 
@@ -129,13 +129,17 @@ export function FlagRow({
       </TableCell>
 
       <TableCell className='py-2 text-right'>
-        <Switch
-          checked={flag.enabled}
-          onCheckedChange={onToggle}
-          disabled={switchDisabled}
-          aria-label={`${flag.key} kill switch`}
-          data-testid={`admin-feature-flags-switch-${flag.key}`}
-        />
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          className='h-7 px-2 text-xs'
+          onClick={onChange}
+          aria-label={`Change ${flag.key}`}
+          data-testid={`admin-feature-flags-change-${flag.key}`}
+        >
+          Change…
+        </Button>
       </TableCell>
     </TableRow>
   );

@@ -41,6 +41,7 @@ import { AdminEmptyState } from "../../components/AdminEmptyState";
 import { AdminLinkedList, AdminLinkedRow } from "../../components/AdminLinkedRow";
 import { AdminSectionLabel } from "../../components/AdminSectionLabel";
 import { AdminStatusPill, type AdminStatusTone } from "../../components/AdminStatusPill";
+import { formatCount } from "../../utils";
 import FactoryAccessPanel from "./components/FactoryAccessPanel";
 import WorkspaceHealthPanel from "./components/WorkspaceHealthPanel";
 
@@ -193,7 +194,7 @@ export default function AdminWorkspaceDetail({
         items={[
           {
             label: "Members",
-            value: detail.member_count.toLocaleString(),
+            value: formatCount(detail.member_count),
             sub: detail.member_count > 0 ? "direct membership" : "via org role only",
             icon: UsersIcon
           },
@@ -207,7 +208,7 @@ export default function AdminWorkspaceDetail({
           },
           {
             label: "Age",
-            value: age.toLocaleString(),
+            value: formatCount(age),
             sub: `days · since ${new Date(detail.created_at).toLocaleDateString(undefined, {
               year: "numeric",
               month: "short"
@@ -332,7 +333,7 @@ export default function AdminWorkspaceDetail({
         <AdminDetailTabPanel>
           <AdminSectionLabel
             trailing={
-              <span className='tabular-nums'>{detail.members.length.toLocaleString()} total</span>
+              <span className='tabular-nums'>{formatCount(detail.members.length)} total</span>
             }
           >
             Members

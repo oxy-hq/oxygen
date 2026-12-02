@@ -109,12 +109,12 @@ const CompilesTable = ({
                       {workspaceNames[r.workspace_id] ?? r.workspace_id.slice(0, 8)}
                     </span>
                     {r.branch ? (
-                      <span className='shrink-0 font-mono text-3xs text-muted-foreground'>
+                      <span className='shrink-0 font-mono text-xs text-muted-foreground'>
                         {r.branch}
                       </span>
                     ) : null}
                     {r.is_current_for_workspace ? (
-                      <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 text-3xs uppercase'>
+                      <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 text-xs uppercase'>
                         current
                       </span>
                     ) : null}

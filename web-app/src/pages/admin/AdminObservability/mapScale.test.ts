@@ -2,12 +2,28 @@ import { describe, expect, it } from "vitest";
 import {
   axisCount,
   axisUsd,
+  costDomain,
   decadeTicks,
   logDomain,
   logPosition,
+  onCostAxis,
   perRunGuides,
   perRunLabel
 } from "./mapScale";
+
+describe("onCostAxis", () => {
+  it("keeps a sub-cent cost off the log axis, so one cached token cannot add six decades", () => {
+    expect(onCostAxis(0)).toBe(false);
+    expect(onCostAxis(0.000001)).toBe(false);
+    expect(onCostAxis(0.0099)).toBe(false);
+    expect(onCostAxis(0.01)).toBe(true);
+    expect(onCostAxis(1800)).toBe(true);
+    expect(onCostAxis(Number.NaN)).toBe(false);
+    expect(logDomain([0.000001, 0.5, 1800].filter(onCostAxis))).toEqual([0.1, 10000]);
+    expect(costDomain([0.000001, 0.5, 1800])).toEqual([0.1, 10000]);
+    expect(costDomain([0, 0.000001])).toEqual([1, 10]);
+  });
+});
 
 describe("logDomain", () => {
   it("covers every positive value with whole decades", () => {

@@ -185,7 +185,7 @@ export function PreviewResults({
                   <div className='font-mono'>{path}</div>
                   <div className='mt-0.5 flex items-center justify-between gap-2 text-muted-foreground'>
                     <span className='truncate'>{u.error}</span>
-                    <span className='shrink-0 font-mono text-3xs'>{workspaceId}</span>
+                    <span className='shrink-0 font-mono text-xs'>{workspaceId}</span>
                   </div>
                 </li>
               );

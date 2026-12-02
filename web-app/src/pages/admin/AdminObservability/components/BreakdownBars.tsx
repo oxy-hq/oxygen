@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AdminSectionLabel } from "../../components/AdminSectionLabel";
+import { formatCount } from "../../utils";
 import { usd } from "../format";
 
 export interface BreakdownItem {
@@ -58,7 +59,7 @@ export const BreakdownBars = ({
               <div className='flex items-baseline justify-between gap-2 text-xs'>
                 <span className='min-w-0 flex-1 truncate'>{item.label}</span>
                 <span className='shrink-0 text-muted-foreground tabular-nums'>
-                  {item.run_count.toLocaleString()} run{item.run_count === 1 ? "" : "s"}
+                  {formatCount(item.run_count)} run{item.run_count === 1 ? "" : "s"}
                 </span>
                 <span className='w-16 shrink-0 text-right font-medium tabular-nums'>
                   {usd(item.cost_usd)}

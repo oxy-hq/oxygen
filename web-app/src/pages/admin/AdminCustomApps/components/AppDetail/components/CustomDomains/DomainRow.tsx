@@ -48,7 +48,7 @@ export const DomainRow = ({
           <Button
             size='sm'
             variant='outline'
-            className='h-6 px-2 text-2xs'
+            className='h-6 px-2 text-xs'
             disabled={verifying}
             onClick={onVerify}
             data-testid={`admin-app-domain-verify-${domain.id}`}
@@ -59,7 +59,7 @@ export const DomainRow = ({
         <Button
           variant='ghost'
           size='sm'
-          className='h-6 gap-1 px-1.5 text-2xs text-muted-foreground'
+          className='h-6 gap-1 px-1.5 text-xs text-muted-foreground'
           onClick={onRemove}
           data-testid={`admin-app-domain-remove-${domain.id}`}
         >

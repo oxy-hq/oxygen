@@ -38,7 +38,7 @@ export function OrgHomeButton({ app }: { app: CustomApp }) {
           asChild
           variant='outline'
           size='sm'
-          className='h-6 gap-1 px-1.5 text-2xs'
+          className='h-6 gap-1 px-1.5 text-xs'
           data-testid='admin-app-org-home'
         >
           <a href={subdomain.url} target='_blank' rel='noreferrer'>

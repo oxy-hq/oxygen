@@ -9,6 +9,27 @@
 
 export type LogDomain = readonly [number, number];
 
+/**
+ * The cheapest cost the map places on its log axis. A run priced at a fraction of a cent
+ * (one cached token) is real but means nothing at this scale, and a single one stretched
+ * the axis down to `$0.000001`: six empty decades under every org that matters. Below a
+ * cent an org shares the bottom lane with the unpriced ones, labelled `<$0.01`.
+ */
+export const COST_FLOOR_USD = 0.01;
+
+/** The bottom lane's label: everything under the floor, unpriced runs included. */
+export const COST_LANE_LABEL = "<$0.01";
+
+/** The cost axis: decades covering every cost at or above the floor, `$1–$10` with none. */
+export function costDomain(costs: number[]): LogDomain {
+  return logDomain(costs.filter(onCostAxis)) ?? [1, 10];
+}
+
+/** Whether a cost is plotted on the log axis, rather than in the `<$0.01` lane. */
+export function onCostAxis(usd: number): boolean {
+  return Number.isFinite(usd) && usd >= COST_FLOOR_USD;
+}
+
 /** Decade bounds that cover every positive value; `null` when there are none. */
 export function logDomain(values: number[]): LogDomain | null {
   const positive = values.filter((v) => v > 0 && Number.isFinite(v));

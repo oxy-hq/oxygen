@@ -65,7 +65,9 @@ export const AirhouseOrgsColumn = ({
                 title={`${summary.attention} of ${summary.provisioned} warehouses need attention`}
               />
             ) : (
-              <span className='shrink-0 tabular-nums opacity-60'>{summary.provisioned}</span>
+              <span className='shrink-0 tabular-nums text-subtle-foreground'>
+                {summary.provisioned}
+              </span>
             )}
           </>
         )
@@ -84,7 +86,7 @@ export const AirhouseOrgsColumn = ({
                   icon is then the one thing here that says "this row is not an org". */}
               <span className='size-3.5 shrink-0' aria-hidden />
               <span
-                className={cn("min-w-0 flex-1 truncate", !provisioned && "opacity-70")}
+                className={cn("min-w-0 flex-1 truncate", !provisioned && "text-subtle-foreground")}
                 title={org.name}
               >
                 {org.name}
@@ -93,7 +95,7 @@ export const AirhouseOrgsColumn = ({
                 <AdminToneTag problem={problem} title={`${org.name}: ${problem.label}`} />
               ) : provisioned ? (
                 <span
-                  className='shrink-0 tabular-nums opacity-60'
+                  className='shrink-0 tabular-nums text-subtle-foreground'
                   title={`${org.provisioned} warehouse${org.provisioned === 1 ? "" : "s"}`}
                 >
                   {org.provisioned}

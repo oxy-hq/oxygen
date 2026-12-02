@@ -1,10 +1,11 @@
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
+import { formatCount } from "../../../../utils";
 import type { PeriodComparison } from "./invocationStats";
 import { formatChange } from "./invocationStats";
 
 const pct = (rate: number | null) => (rate == null ? "" : ` (${(rate * 100).toFixed(1)}%)`);
-const count = (n: number, atLeast: boolean) => `${atLeast ? "at least " : ""}${n.toLocaleString()}`;
+const count = (n: number, atLeast: boolean) => `${atLeast ? "at least " : ""}${formatCount(n)}`;
 
 /**
  * This window's count beside the equal window before it: how many ran, how many
@@ -54,13 +55,13 @@ export const InvocationsSummary = ({
           )}
           data-testid='admin-app-invocations-failed'
         >
-          {current.failed.toLocaleString()}
+          {formatCount(current.failed)}
         </span>
         <span className='text-muted-foreground'>
           {pct(failureRate.current)}
           {previousPending
             ? ""
-            : ` · ${previous.failed.toLocaleString()}${pct(failureRate.previous)} ${before}`}
+            : ` · ${formatCount(previous.failed)}${pct(failureRate.previous)} ${before}`}
         </span>
       </dd>
     </dl>

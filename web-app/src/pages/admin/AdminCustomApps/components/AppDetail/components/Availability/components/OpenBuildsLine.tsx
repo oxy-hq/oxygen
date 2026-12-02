@@ -1,8 +1,9 @@
 import type { OpenBuilds } from "@/types/apps";
+import { formatCount } from "../../../../../../utils";
 import { formatWindow } from "../availabilityTone";
 
 const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  `${formatCount(n)} ${n === 1 ? one : many}`;
 
 /**
  * One line: have open tabs picked up the last publish?
@@ -30,7 +31,7 @@ export const OpenBuildsLine = ({ open }: { open: OpenBuilds | undefined }) => {
           open.older_builds,
           "older build",
           "older builds"
-        )}, ${open.live_sessions.toLocaleString()} on the live build (last ${window}).`;
+        )}, ${formatCount(open.live_sessions)} on the live build (last ${window}).`;
     }
   })();
   return (

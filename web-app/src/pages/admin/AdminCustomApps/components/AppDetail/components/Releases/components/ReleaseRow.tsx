@@ -66,7 +66,7 @@ export const ReleaseRow = ({
             key={`${reason.metric}-${reason.screen ?? ""}`}
             className='text-muted-foreground text-xs'
           >
-            {reasonText(reason)} <span className='text-3xs'>({reason.rule})</span>
+            {reasonText(reason)} <span className='text-xs'>({reason.rule})</span>
           </span>
         ))}
         {r.verdict.why && <span className='text-muted-foreground text-xs'>{r.verdict.why}</span>}

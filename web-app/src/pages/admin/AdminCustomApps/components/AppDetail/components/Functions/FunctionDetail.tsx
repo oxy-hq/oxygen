@@ -99,7 +99,7 @@ export const FunctionDetail = ({
           className='w-full resize-y border border-border bg-muted/20 px-2 py-1.5 font-mono text-xs outline-none focus:border-ring'
         />
         {!inputText && (
-          <span className='text-3xs text-muted-foreground'>
+          <span className='text-xs text-muted-foreground'>
             The box is empty — the function runs with no params. Declare <code>inputExample</code>{" "}
             on the function in <code>oxy-app.json</code> to prefill a real, editable value here.
           </span>

@@ -141,7 +141,7 @@ export const AppsFleet = ({
       />
 
       <LifecycleConfirm
-        copy={promote.open ? LIFECYCLE_COPY.promoteLatest(promote.promotable.length) : null}
+        copy={promote.open ? LIFECYCLE_COPY.promoteLatest(promote.promotable) : null}
         pending={promote.pending}
         onConfirm={promote.run}
         onCancel={() => promote.setOpen(false)}
@@ -205,7 +205,7 @@ export const AppsFleet = ({
             to tell "this deployment cannot measure that" from "someone removed it". */}
         {hidden.length > 0 && (
           <p
-            className='border-t px-4 py-1.5 text-2xs text-muted-foreground'
+            className='border-t px-4 py-1.5 text-xs text-muted-foreground'
             data-testid='admin-apps-fleet-hidden-columns'
           >
             Not shown:{" "}
@@ -223,7 +223,7 @@ export const AppsFleet = ({
             nothing did: "nothing changed" and "nothing re-checked" looked the same. */}
         {fleet && (
           <p
-            className='border-t px-4 py-1.5 text-2xs text-muted-foreground'
+            className='border-t px-4 py-1.5 text-xs text-muted-foreground'
             data-testid='admin-apps-fleet-evaluated'
             title={new Date(fleet.evaluated_at).toLocaleString()}
           >

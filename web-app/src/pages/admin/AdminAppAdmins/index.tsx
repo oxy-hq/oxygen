@@ -1,4 +1,4 @@
-import { PencilSimpleIcon, ShieldCheckIcon, TrashIcon } from "@phosphor-icons/react";
+import { ShieldCheckIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -10,31 +10,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/shadcn/alert-dialog";
-import { Badge } from "@/components/ui/shadcn/badge";
-import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardContent } from "@/components/ui/shadcn/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from "@/components/ui/shadcn/table";
-import { ROLE_LABELS, useAppAdmins, useRemoveAppAdmin } from "@/hooks/api/access/useAppAdmins";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/shadcn/table";
+import { useAppAdmins, useRemoveAppAdmin } from "@/hooks/api/access/useAppAdmins";
 import { useDelegationBound } from "@/hooks/api/access/useDelegationBound";
-import { timeAgo } from "@/libs/utils/date";
 import type { AppAdmin } from "@/types/access";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminPage } from "../components/AdminPage";
+import { AppAdminRow } from "./components/AppAdminRow";
 import { GrantForm } from "./components/GrantForm";
-
-/** "3d ago", with the exact time on hover: a full timestamp in two columns pushed the
- *  row's actions off the right edge. */
-const GrantedAt = ({ value }: { value: string }) => (
-  <span title={new Date(value).toLocaleString()}>{timeAgo(value)}</span>
-);
 
 /**
  * `/admin/app-admins` — management of **platform grants**.
@@ -48,8 +33,8 @@ const GrantedAt = ({ value }: { value: string }) => (
  * then bounded **per row**: a write is admissible only against a grant strictly
  * weaker than the writer's own, so nobody can widen themselves and only the Owner
  * can mint a peer. Rows the caller may not write arrive with `can_manage: false`
- * and render disabled rather than hidden — knowing who holds staff standing is the
- * point of this page. See `internal-docs/roles-and-authorization.md`.
+ * and stay listed, with a "Read-only" note where the controls would be — knowing who
+ * holds staff standing is the point of this page. See `internal-docs/roles-and-authorization.md`.
  *
  * Replaces the env-var allow-list (now `OXY_GLOBAL_ADMINS`, formerly
  * `OXY_APP_ADMINS`), which can only ever seed an unbounded Global Admin. On
@@ -135,98 +120,20 @@ export default function AdminAppAdmins() {
                     <TableHead>Source</TableHead>
                     <TableHead>Added</TableHead>
                     <TableHead>Changed</TableHead>
-                    <TableHead className='w-12'></TableHead>
+                    <TableHead>
+                      <span className='sr-only'>Actions</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {admins.map((admin) => (
-                    <TableRow
+                    <AppAdminRow
                       key={admin.id}
-                      className='hover:bg-muted/40'
-                      data-testid={`admin-app-admins-row-${admin.id}`}
-                    >
-                      <TableCell className='font-mono text-xs'>
-                        {admin.email}
-                        {/* Naming it beats leaving the operator to work out why their own
-                          row is the one they cannot touch. */}
-                        {bound.own?.id === admin.id && (
-                          <span className='ml-1.5 text-3xs text-muted-foreground'>You</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={admin.role === "global_admin" ? "default" : "outline"}
-                          title={admin.capabilities.join(", ")}
-                        >
-                          {ROLE_LABELS[admin.role] ?? admin.role}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className='text-xs'>
-                        {admin.scope_all ? (
-                          <span className='text-muted-foreground'>All organizations</span>
-                        ) : (
-                          <span className='tabular-nums'>
-                            {admin.scope_org_ids.length} organization
-                            {admin.scope_org_ids.length === 1 ? "" : "s"}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {admin.granted_by ? (
-                          <Badge variant='outline'>Manual</Badge>
-                        ) : (
-                          <Badge variant='outline' className='text-muted-foreground'>
-                            Env seed
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className='text-muted-foreground text-xs tabular-nums'>
-                        <GrantedAt value={admin.created_at} />
-                      </TableCell>
-                      <TableCell className='text-muted-foreground text-xs tabular-nums'>
-                        {/* A grant is upserted in place, so "Added" alone leaves the role
-                          beside it unexplained. Em-dash when it has never changed. */}
-                        {admin.updated_at === admin.created_at ? (
-                          "—"
-                        ) : (
-                          <GrantedAt value={admin.updated_at} />
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {/* Disabled, not hidden. An operator who cannot find the Edit
-                          button assumes the console is broken; one that is present and
-                          explains itself teaches the rule in the place it applies. */}
-                        <div
-                          className='flex items-center gap-1'
-                          title={
-                            admin.can_manage
-                              ? undefined
-                              : `${admin.email} holds a grant at or above your own. Only a Global Owner can change it.`
-                          }
-                        >
-                          <Button
-                            variant='ghost'
-                            size='icon'
-                            disabled={!admin.can_manage}
-                            onClick={() => openEditor(admin)}
-                            aria-label={`Edit ${admin.email}`}
-                            data-testid='admin-app-admins-edit'
-                          >
-                            <PencilSimpleIcon className='size-4 text-muted-foreground' />
-                          </Button>
-                          <Button
-                            variant='ghost'
-                            size='icon'
-                            disabled={!admin.can_manage}
-                            onClick={() => setPendingDelete(admin)}
-                            aria-label={`Remove ${admin.email}`}
-                            data-testid='admin-app-admins-remove'
-                          >
-                            <TrashIcon className='size-4 text-muted-foreground' />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                      admin={admin}
+                      isYou={bound.own?.id === admin.id}
+                      onEdit={() => openEditor(admin)}
+                      onRemove={() => setPendingDelete(admin)}
+                    />
                   ))}
                 </TableBody>
               </Table>

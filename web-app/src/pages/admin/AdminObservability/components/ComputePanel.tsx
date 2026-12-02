@@ -101,7 +101,7 @@ export const ComputePanel = ({
               style={{ width: `${((ownCode / Math.max(totalWall, 1)) * 100).toFixed(2)}%` }}
             />
           </div>
-          <div className='flex flex-wrap justify-between gap-2 text-2xs'>
+          <div className='flex flex-wrap justify-between gap-2 text-xs'>
             <span className='flex items-center gap-1.5'>
               <span className='inline-block size-2 rounded-full bg-primary/30' />
               <span className='text-muted-foreground'>Start-up</span>
@@ -161,14 +161,14 @@ export const ComputePanel = ({
               );
             })}
           </div>
-          <div className='flex items-center justify-between font-mono text-3xs text-muted-foreground tabular-nums'>
+          <div className='flex items-center justify-between font-mono text-xs text-muted-foreground tabular-nums'>
             <span>{days[0].day}</span>
             <span className='text-foreground/70'>busiest day {ms(peak)}</span>
             <span>{days[days.length - 1].day}</span>
           </div>
         </div>
 
-        <p className='text-3xs text-muted-foreground'>
+        <p className='text-xs text-muted-foreground'>
           {ceiling === null
             ? "The isolate heap ceiling is disabled, so wall time has no provisioned basis to convert against."
             : `GB·s is wall time at the ${ceiling} MiB isolate ceiling — provisioned, not consumed. An invocation waiting on a host call bills what one computing does; there is no CPU metering yet.`}

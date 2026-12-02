@@ -187,7 +187,7 @@ const Grid = ({
                     data-null={view.isNull || undefined}
                     className={cn(
                       "max-w-[24rem] truncate whitespace-nowrap px-2 py-1 align-top",
-                      view.isNull ? "text-muted-foreground/70 italic" : "font-mono"
+                      view.isNull ? "text-subtle-foreground italic" : "font-mono"
                     )}
                   >
                     {view.text}
@@ -214,7 +214,7 @@ const HeaderCell = ({
   const label = (
     <>
       <span className='font-mono'>{column.name}</span>
-      <span className='font-normal text-3xs text-muted-foreground'>{column.type}</span>
+      <span className='font-normal text-xs text-muted-foreground'>{column.type}</span>
     </>
   );
   return (

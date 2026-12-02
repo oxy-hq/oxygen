@@ -267,7 +267,7 @@ export function GrantForm({
                         onCheckedChange={() => toggleOrg(org.id)}
                       />
                       <span className='text-xs'>{org.name}</span>
-                      <span className='font-mono text-3xs text-muted-foreground'>{org.slug}</span>
+                      <span className='font-mono text-xs text-muted-foreground'>{org.slug}</span>
                     </Label>
                   ))
                 )}

@@ -39,7 +39,7 @@ export const ResourcesPanel = ({ resources }: { resources: OrgResources }) => (
             {usd(resources.infra_cost_usd)}
           </div>
         </div>
-        <p className='max-w-md text-2xs text-muted-foreground'>
+        <p className='max-w-md text-xs text-muted-foreground'>
           {/* Said once, here, rather than implied by an asterisk: the LLM
               figure above is not included, and the total below is a floor. */}
           Excludes LLM, which is the panel above.
@@ -84,7 +84,7 @@ const MeterRow = ({ meter }: { meter: Meter }) => {
         </span>
         <span
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs",
+            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs",
             ADMIN_TONE[a.tone].text,
             a.tone !== "muted" && ADMIN_TONE[a.tone].bg
           )}
@@ -100,7 +100,7 @@ const MeterRow = ({ meter }: { meter: Meter }) => {
           {usd(meter.cost_usd)}
         </span>
       </div>
-      {meter.note ? <p className='max-w-3xl text-2xs text-muted-foreground'>{meter.note}</p> : null}
+      {meter.note ? <p className='max-w-3xl text-xs text-muted-foreground'>{meter.note}</p> : null}
     </div>
   );
 };
@@ -116,7 +116,7 @@ const BasisFooter = ({ resources }: { resources: OrgResources }) => {
   const b = resources.basis;
   return (
     <div
-      className='flex flex-wrap gap-x-5 gap-y-1 border-border/60 border-t bg-muted/20 px-4 py-2.5 text-3xs text-muted-foreground'
+      className='flex flex-wrap gap-x-5 gap-y-1 border-border/60 border-t bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground'
       data-testid='admin-observability-resources-basis'
     >
       <span>Storage ${b.storage_usd_per_gb_month}/GiB-month (S3 list)</span>

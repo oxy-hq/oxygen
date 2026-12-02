@@ -1,4 +1,4 @@
-import { CircleNotchIcon, EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
+import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import { cn } from "@/libs/shadcn/utils";
 
 /** The shape both surfaces agree on: a schema, and whether analytics reads it. */
@@ -22,21 +22,17 @@ export type OltpSchemaChipData = {
  * Monospace because these are schema-qualified identifiers an operator types
  * into `psql`, not prose.
  *
- * Read-only on the fleet list; pass `onToggle` on the org page and each chip
- * becomes the control that changes what it displays.
+ * Always read-only. The chips used to become toggle buttons on the org page —
+ * a static-looking tag that changed what analysts could read on production with
+ * one click and no confirmation. Changing visibility is now an explicit mode
+ * (`OltpVisibilityEditor`) that confirms what it will change before it does.
  */
 export const OltpSchemaStrip = ({
   schemas,
-  onToggle,
-  pendingSchema,
   className,
   testIdPrefix = "admin-oltp-schema"
 }: {
   schemas: OltpSchemaChipData[];
-  /** Omit for a read-only strip. */
-  onToggle?: (s: OltpSchemaChipData) => void;
-  /** Schema name currently being toggled, so only ITS chip shows a spinner. */
-  pendingSchema?: string;
   className?: string;
   testIdPrefix?: string;
 }) => {
@@ -49,13 +45,7 @@ export const OltpSchemaStrip = ({
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
       {schemas.map((s) => (
-        <OltpSchemaChip
-          key={s.schema}
-          schema={s}
-          busy={pendingSchema === s.schema}
-          onToggle={onToggle}
-          testIdPrefix={testIdPrefix}
-        />
+        <OltpSchemaChip key={s.schema} schema={s} testIdPrefix={testIdPrefix} />
       ))}
     </div>
   );
@@ -71,60 +61,26 @@ const chipTone = (visible: boolean) =>
     ? "border-primary/25 bg-primary/10 text-primary"
     : "border-border bg-transparent text-muted-foreground";
 
-/** One schema: a read-only chip, or the button that toggles what it shows. */
+/** One schema, read-only. Its visibility is said in words too, not only by fill and glyph. */
 const OltpSchemaChip = ({
   schema: s,
-  busy,
-  onToggle,
   testIdPrefix
 }: {
   schema: OltpSchemaChipData;
-  busy: boolean;
-  onToggle?: (s: OltpSchemaChipData) => void;
   testIdPrefix: string;
 }) => {
-  const body = (
-    <>
-      <ChipGlyph busy={busy} visible={s.analytics_visible} />
-      <span className='truncate'>{s.schema}</span>
-    </>
-  );
-  if (!onToggle) {
-    return (
-      <span
-        className={cn(CHIP_BASE, chipTone(s.analytics_visible))}
-        title={`${s.schema} · ${s.kind} · analytics ${s.analytics_visible ? "can read it" : "cannot read it"}`}
-        data-testid={`${testIdPrefix}-${s.schema}`}
-      >
-        {body}
-      </span>
-    );
-  }
+  const Glyph = s.analytics_visible ? EyeIcon : EyeSlashIcon;
   return (
-    <button
-      type='button'
-      disabled={busy}
-      onClick={() => onToggle(s)}
-      title={
-        s.analytics_visible ? `Hide ${s.schema} from analytics` : `Let analytics read ${s.schema}`
-      }
-      className={cn(
-        CHIP_BASE,
-        chipTone(s.analytics_visible),
-        "transition-colors hover:border-primary/40 hover:bg-primary/15 disabled:opacity-60"
-      )}
-      data-testid={`${testIdPrefix}-toggle-${s.schema}`}
+    <span
+      className={cn(CHIP_BASE, chipTone(s.analytics_visible))}
+      title={`${s.schema} · ${s.kind} · analytics ${s.analytics_visible ? "can read it" : "cannot read it"}`}
+      data-testid={`${testIdPrefix}-${s.schema}`}
     >
-      {body}
-    </button>
-  );
-};
-
-const ChipGlyph = ({ busy, visible }: { busy: boolean; visible: boolean }) => {
-  if (busy) return <CircleNotchIcon className='size-2.5 shrink-0 animate-spin' />;
-  return visible ? (
-    <EyeIcon className='size-2.5 shrink-0' />
-  ) : (
-    <EyeSlashIcon className='size-2.5 shrink-0' />
+      <Glyph className='size-3 shrink-0' aria-hidden />
+      <span className='truncate'>{s.schema}</span>
+      <span className='sr-only'>
+        {s.analytics_visible ? ", analytics can read it" : ", hidden from analytics"}
+      </span>
+    </span>
   );
 };

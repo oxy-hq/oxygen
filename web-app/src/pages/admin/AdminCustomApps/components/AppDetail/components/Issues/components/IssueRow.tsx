@@ -12,6 +12,7 @@ import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import { CopyableId } from "@/pages/admin/components/CopyableId";
 import type { AppIssue } from "@/services/api/appIssues";
 import type { CustomApp } from "@/types/apps";
+import { formatCount } from "../../../../../../utils";
 import { relativeTime } from "../../Activity/relativeTime";
 import { InvocationCalls } from "../../CallWaterfall/InvocationCalls";
 import { describeLastFailure, issueBrief } from "../issueBrief";
@@ -78,9 +79,7 @@ export const IssueRow = ({
             <Standing live={issue.on_live_build} />
           </div>
         </div>
-        <span className='text-right text-md tabular-nums'>
-          {issue.occurrences.toLocaleString()}
-        </span>
+        <span className='text-right text-md tabular-nums'>{formatCount(issue.occurrences)}</span>
         <span className='text-right text-muted-foreground tabular-nums'>
           {relativeTime(issue.last_seen)}
         </span>

@@ -54,7 +54,7 @@ export function SourceKindLine({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={open ? editorId : undefined}
-        className="flex min-w-0 items-center gap-1.5 text-left font-medium font-mono text-2xs after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+        className="flex min-w-0 items-center gap-1.5 text-left font-medium font-mono text-xs after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
         data-testid={`admin-airway-toggle-${id}`}
       >
         <CaretRightIcon
@@ -145,8 +145,8 @@ function StoredValue({
 }) {
   if (stored == null) {
     return (
-      <span className='truncate text-muted-foreground/70' data-testid={dataTestId}>
-        {fallback} <span className='text-muted-foreground/50'>· default</span>
+      <span className='truncate text-subtle-foreground' data-testid={dataTestId}>
+        {fallback} <span className='text-subtle-foreground'>· default</span>
       </span>
     );
   }

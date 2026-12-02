@@ -19,7 +19,7 @@ export const AdminSectionLabel = ({
 }) => (
   <div
     className={cn(
-      "flex items-baseline justify-between border-border-subtle border-b pb-2 font-semibold text-3xs text-subtle-foreground uppercase tracking-eyebrow",
+      "flex items-baseline justify-between border-border-subtle border-b pb-2 font-semibold text-xs text-subtle-foreground uppercase tracking-eyebrow",
       className
     )}
   >

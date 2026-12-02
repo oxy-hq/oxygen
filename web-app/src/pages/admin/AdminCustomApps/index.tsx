@@ -10,11 +10,7 @@ import { openAdminPalette } from "@/pages/admin/components/AdminEntitySearch";
 import type { AppStorageUsageRow, FleetStorageResponse } from "@/types/apps";
 import { AllowListError, isAllowListError } from "./AllowListError";
 import type { HealthIndex } from "./appStatus";
-import {
-  AgentSkillsButton,
-  AgentSkillsStrip,
-  useAgentSkillsDismissed
-} from "./components/AgentSkills";
+import { AgentSkillsButton } from "./components/AgentSkills";
 import { AppBrowser } from "./components/AppBrowser";
 import { AppSwitcherTrigger } from "./components/AppSwitcher";
 import { CreateCustomAppDialog } from "./components/CreateCustomAppDialog";
@@ -77,10 +73,6 @@ export default function AdminCustomApps() {
   const storage = useMemo(() => storageIndex(storageResponse), [storageResponse]);
 
   const [createOpen, setCreateOpen] = useState(false);
-  // The strip is the fleet-wide reminder until it is dismissed; after that, and on every
-  // app console, it is the header's "Agent skills" button.
-  const [skillsDismissed, dismissSkills] = useAgentSkillsDismissed();
-  const skillsStrip = onFleet && !skillsDismissed;
 
   // Deliberately NOT a second ⌘K binding. The admin console already has one palette on
   // that key (`AdminEntitySearch`), and binding it again here opened both dialogs
@@ -104,7 +96,7 @@ export default function AdminCustomApps() {
         <span className='min-w-0 flex-1 truncate text-muted-foreground text-xs'>
           {selected ? "" : "Every custom app on this deployment, by org."}
         </span>
-        {!skillsStrip && <AgentSkillsButton />}
+        <AgentSkillsButton />
         <Button
           variant='outline'
           size='sm'
@@ -115,8 +107,6 @@ export default function AdminCustomApps() {
           New app
         </Button>
       </header>
-
-      {skillsStrip && <AgentSkillsStrip onDismiss={dismissSkills} />}
 
       {/* A 403 is the one failure here an operator can fix themselves, and `AdminAsync`
           cannot say so — `errorDetail` strips axios's "status code 403". Ahead of the

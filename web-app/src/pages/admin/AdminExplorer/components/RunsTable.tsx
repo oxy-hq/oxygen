@@ -111,7 +111,7 @@ const RunRow = ({
         <TableCell className='max-w-0'>
           <div className='flex min-w-0 items-center gap-2'>
             {run.source_type ? (
-              <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 font-mono text-3xs'>
+              <span className='shrink-0 rounded-full bg-muted/60 px-1.5 py-0.5 font-mono text-xs'>
                 {run.source_type}
               </span>
             ) : null}
@@ -143,14 +143,14 @@ const RunRow = ({
                   <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
                     Error
                   </span>
-                  <pre className='max-h-40 overflow-auto whitespace-pre-wrap break-words border border-destructive/30 bg-destructive/5 p-2 font-mono text-2xs text-destructive'>
+                  <pre className='max-h-40 overflow-auto whitespace-pre-wrap break-words border border-destructive/30 bg-destructive/5 p-2 font-mono text-xs text-destructive'>
                     {run.error_message}
                   </pre>
                 </div>
               ) : null}
               <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs'>
                 <dt className='text-muted-foreground'>Run id</dt>
-                <dd className='break-all font-mono text-2xs'>{run.id}</dd>
+                <dd className='break-all font-mono text-xs'>{run.id}</dd>
                 <dt className='text-muted-foreground'>User</dt>
                 <dd>{run.user_email ?? "—"}</dd>
               </dl>

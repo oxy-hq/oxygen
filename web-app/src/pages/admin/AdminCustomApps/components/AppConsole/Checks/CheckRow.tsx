@@ -107,7 +107,7 @@ const Cell = ({
       </span>
       {iv.build_id && (
         <span
-          className='max-w-[8rem] truncate font-mono text-3xs text-muted-foreground'
+          className='max-w-[8rem] truncate font-mono text-xs text-muted-foreground'
           title={`build ${iv.build_id}`}
         >
           {iv.build_id}

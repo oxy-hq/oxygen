@@ -1,17 +1,13 @@
 import {
   AppWindowIcon,
-  BuildingsIcon,
   ChatCenteredIcon,
   FolderOpenIcon,
-  HandshakeIcon,
   MagnifyingGlassIcon,
   PlayIcon,
-  ShieldWarningIcon,
   UserIcon
 } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AssumeRoleDialog } from "@/components/admin/AssumeRoleDialog";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   CommandDialog,
@@ -31,6 +27,7 @@ import useCurrentUser from "@/hooks/api/users/useCurrentUser";
 import ROUTES from "@/libs/utils/routes";
 import { matchesQuery } from "@/pages/admin/AdminCustomApps/appStatus";
 import { ADMIN_NAV, ADMIN_NAV_GROUPS, itemReachable } from "../AdminLayout/adminNav";
+import { ActAsDialog, PaletteOrgGroups } from "./AdminPaletteOrgs";
 
 /**
  * Cmd+K / Ctrl+K universal search across orgs, users, and workspaces.
@@ -155,14 +152,7 @@ export const AdminEntitySearch = () => {
 
   return (
     <>
-      {actOn && (
-        <AssumeRoleDialog
-          open
-          onOpenChange={(o) => !o && setActOn(null)}
-          org={actOn}
-          onStarted={() => setActOn(null)}
-        />
-      )}
+      <ActAsDialog org={actOn} onDone={() => setActOn(null)} />
       <Button
         variant='outline'
         size='sm'
@@ -238,7 +228,7 @@ export const AdminEntitySearch = () => {
                   >
                     <AppWindowIcon className='size-4 text-muted-foreground' />
                     <span className='flex-1 truncate'>{a.name}</span>
-                    <span className='font-mono text-2xs text-muted-foreground'>
+                    <span className='font-mono text-xs text-muted-foreground'>
                       {a.org_slug}/{a.slug}
                     </span>
                   </CommandItem>
@@ -248,47 +238,15 @@ export const AdminEntitySearch = () => {
             </>
           ) : null}
 
-          {orgs.length > 0 ? (
-            <>
-              <CommandGroup heading='Organizations'>
-                {orgs.map((org) => (
-                  <CommandItem
-                    key={`org-${org.id}`}
-                    value={`org ${org.name} ${org.slug} ${org.owner_email ?? ""}`}
-                    onSelect={() => go(ROUTES.ADMIN.ORG_DETAIL(org.id))}
-                  >
-                    {org.is_partner ? (
-                      <HandshakeIcon className='size-4 text-primary' />
-                    ) : (
-                      <BuildingsIcon className='size-4 text-muted-foreground' />
-                    )}
-                    <span className='flex-1 truncate'>{org.name}</span>
-                    <span className='font-mono text-2xs text-muted-foreground'>/{org.slug}</span>
-                    <span className='hidden text-muted-foreground text-xs tabular-nums sm:inline'>
-                      {org.member_count} mbr · {org.workspace_count} ws
-                    </span>
-                    {/* Enter opens the admin record; this opens the TENANT — two
-                        different destinations, so two explicit affordances rather
-                        than one overloaded row. */}
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      className='h-6 gap-1 px-1.5 text-2xs'
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOpen(false);
-                        setActOn({ id: org.id, name: org.name });
-                      }}
-                    >
-                      <ShieldWarningIcon className='size-3' />
-                      Act as
-                    </Button>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-              <CommandSeparator />
-            </>
-          ) : null}
+          <PaletteOrgGroups
+            orgs={orgs}
+            query={query}
+            go={go}
+            onAct={(org) => {
+              setOpen(false);
+              setActOn(org);
+            }}
+          />
 
           {users.length > 0 ? (
             <>
@@ -302,7 +260,7 @@ export const AdminEntitySearch = () => {
                     <UserIcon className='size-4 text-muted-foreground' />
                     <span className='flex-1 truncate'>{user.name || user.email}</span>
                     {user.name ? (
-                      <span className='truncate font-mono text-2xs text-muted-foreground'>
+                      <span className='truncate font-mono text-xs text-muted-foreground'>
                         {user.email}
                       </span>
                     ) : null}
@@ -327,7 +285,7 @@ export const AdminEntitySearch = () => {
                   <FolderOpenIcon className='size-4 text-muted-foreground' />
                   <span className='flex-1 truncate'>{ws.name}</span>
                   {ws.org_slug ? (
-                    <span className='font-mono text-2xs text-muted-foreground'>/{ws.org_slug}</span>
+                    <span className='font-mono text-xs text-muted-foreground'>/{ws.org_slug}</span>
                   ) : null}
                   <span className='hidden text-muted-foreground text-xs tabular-nums sm:inline'>
                     {ws.member_count} mbr
@@ -361,7 +319,7 @@ export const AdminEntitySearch = () => {
                       <ChatCenteredIcon className='size-4 text-muted-foreground' />
                       <span className='flex-1 truncate'>{t.title || "(untitled)"}</span>
                       {t.workspace_name ? (
-                        <span className='hidden truncate font-mono text-2xs text-muted-foreground sm:inline'>
+                        <span className='hidden truncate font-mono text-xs text-muted-foreground sm:inline'>
                           {t.workspace_name}
                         </span>
                       ) : null}
@@ -398,7 +356,7 @@ export const AdminEntitySearch = () => {
                         {r.question_snippet || "(no question)"}
                       </span>
                       {r.task_status ? (
-                        <span className='hidden font-mono text-2xs text-muted-foreground sm:inline'>
+                        <span className='hidden font-mono text-xs text-muted-foreground sm:inline'>
                           {r.task_status}
                         </span>
                       ) : null}

@@ -215,7 +215,7 @@ const SmokeCheckRow = ({ check }: { check: WorkspaceHealthSmokeCheck }) => {
           <span className='block truncate text-muted-foreground text-xs'>{check.reason}</span>
         ) : null}
         {check.duration_ms > 0 ? (
-          <span className='block text-muted-foreground/70 text-xs tabular-nums'>
+          <span className='block text-subtle-foreground text-xs tabular-nums'>
             {formatDuration(check.duration_ms)}
           </span>
         ) : null}

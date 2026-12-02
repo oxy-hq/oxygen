@@ -64,7 +64,9 @@ export const OltpOrgsColumn = ({
                 title={`${summary.attention} of ${summary.provisioned} databases need attention`}
               />
             ) : (
-              <span className='shrink-0 tabular-nums opacity-60'>{summary.provisioned}</span>
+              <span className='shrink-0 tabular-nums text-subtle-foreground'>
+                {summary.provisioned}
+              </span>
             )}
           </>
         )
@@ -83,16 +85,19 @@ export const OltpOrgsColumn = ({
                   is then the one thing here that means something: this row is not an org. */}
               <span className='size-3.5 shrink-0' aria-hidden />
               <span
-                className={cn("min-w-0 flex-1 truncate", !provisioned && "opacity-70")}
+                className={cn("min-w-0 flex-1 truncate", !provisioned && "text-subtle-foreground")}
                 title={row.org_name}
               >
                 {row.org_name}
               </span>
               {problem ? (
-                <Tag problem={problem} title={`${row.org_name}: ${problem.label}`} />
+                <Tag
+                  problem={problem}
+                  title={`${row.org_name}: ${problem.detail ?? problem.label}`}
+                />
               ) : provisioned ? (
                 <span
-                  className='shrink-0 tabular-nums opacity-60'
+                  className='shrink-0 tabular-nums text-subtle-foreground'
                   title={`${row.schemas.length} schema${row.schemas.length === 1 ? "" : "s"}`}
                 >
                   {row.schemas.length}
@@ -110,10 +115,12 @@ const Tag = ({ problem, title }: { problem: TenantProblem; title: string }) => {
   const tone = ADMIN_TONE[problem.tone];
   return (
     <span
-      className={cn("shrink-0 px-1 py-px font-medium text-3xs tabular-nums", tone.bg, tone.text)}
+      className={cn("shrink-0 px-1 py-px font-medium text-xs tabular-nums", tone.bg, tone.text)}
       title={title}
     >
       {problem.label}
+      {/* The word is a status chip, read on its own by a screen reader; say what it means. */}
+      {problem.detail && <span className='sr-only'>: {problem.detail}</span>}
     </span>
   );
 };

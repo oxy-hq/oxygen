@@ -6,6 +6,7 @@ import type { useProvisionOltp, useSetOltpVisibility } from "@/hooks/api/oltp/us
 import { AdminSectionLabel } from "@/pages/admin/components/AdminSectionLabel";
 import { OltpSchemaStrip } from "@/pages/admin/components/OltpSchemaStrip";
 import type { OltpConnectionInfo } from "@/services/api/oltp";
+import { OltpVisibilityEditor } from "./OltpVisibilityEditor";
 
 /**
  * The writers inside this database, and the box that adds another.
@@ -15,9 +16,9 @@ import type { OltpConnectionInfo } from "@/services/api/oltp";
  * (`app_bookings_rw_b4473a69`) an operator never needs to read here — the
  * Connect panel beside it hands out the credential, and `oxyc oltp audit` is
  * where you go to check role authority. What is left is what the strip already
- * shows: which schemas exist, and whether analytics can read each one. Clicking
- * a chip toggles the thing it displays, so the control and its state are the
- * same object rather than a badge in one column and a button in another.
+ * shows: which schemas exist, and whether analytics can read each one. The
+ * chips are read-only; "Edit visibility" opens a checkbox list that confirms
+ * before it changes any grant (the chips used to toggle on a click).
  */
 export const OltpSchemasTable = ({
   data,
@@ -29,7 +30,7 @@ export const OltpSchemasTable = ({
   provision: ReturnType<typeof useProvisionOltp>;
 }) => {
   const [addWriter, setAddWriter] = useState("");
-  const pendingWriter = visibility.isPending ? visibility.variables?.writer : undefined;
+  const [editing, setEditing] = useState(false);
 
   return (
     <div className='flex flex-col gap-2' data-testid='admin-org-oltp-schemas'>
@@ -40,28 +41,28 @@ export const OltpSchemasTable = ({
           No writers yet. Add one below as <code className='font-mono'>app:&lt;slug&gt;</code> or{" "}
           <code className='font-mono'>pipeline:&lt;source&gt;</code>.
         </p>
+      ) : editing ? (
+        <OltpVisibilityEditor
+          schemas={data.schemas}
+          visibility={visibility}
+          onDone={() => setEditing(false)}
+        />
       ) : (
         <>
-          <OltpSchemaStrip
-            schemas={data.schemas}
-            testIdPrefix='admin-org-oltp-schema'
-            // The strip stores no writer ref, so map back through the row it
-            // came from — `app:bookings`, not the schema name `app_bookings`.
-            pendingSchema={
-              data.schemas.find((s) => `${s.kind}:${s.writer_name}` === pendingWriter)?.schema
-            }
-            onToggle={(s) => {
-              const row = data.schemas.find((x) => x.schema === s.schema);
-              if (!row) return;
-              visibility.mutate({
-                writer: `${row.kind}:${row.writer_name}`,
-                visible: !row.analytics_visible
-              });
-            }}
-          />
-          <p className='text-muted-foreground text-xs'>
-            Filled means the read-only analyst can read it. Click to change — <code>app_*</code> is
-            hidden by default because live app state may be regulated.
+          <OltpSchemaStrip schemas={data.schemas} testIdPrefix='admin-org-oltp-schema' />
+          <p className='flex flex-wrap items-center gap-x-2 text-muted-foreground text-xs'>
+            <span>
+              Filled means the read-only analyst can read it; <code>app_*</code> is hidden by
+              default because live app state may be regulated.
+            </span>
+            <button
+              type='button'
+              className='text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground'
+              onClick={() => setEditing(true)}
+              data-testid='admin-org-oltp-visibility-edit'
+            >
+              Edit visibility
+            </button>
           </p>
         </>
       )}

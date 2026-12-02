@@ -177,7 +177,7 @@ export default function AdminWorkspaces() {
                           <div className='flex flex-col'>
                             <span className='font-medium'>{w.name}</span>
                             <div className='flex items-center gap-1.5'>
-                              <CopyableId value={w.id} className='text-3xs' />
+                              <CopyableId value={w.id} className='text-xs' />
                               <span className='text-muted-foreground text-xs'>
                                 Created {new Date(w.created_at).toLocaleDateString()}
                               </span>

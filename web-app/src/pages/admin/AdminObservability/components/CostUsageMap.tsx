@@ -6,10 +6,13 @@ import { compact, money, versusShort } from "../format";
 import {
   axisCount,
   axisUsd,
+  COST_LANE_LABEL,
+  costDomain,
   decadeTicks,
   type LogDomain,
   logDomain,
   logPosition,
+  onCostAxis,
   perRunGuides,
   perRunLabel
 } from "../mapScale";
@@ -26,7 +29,8 @@ import { reliabilityTone } from "../reliabilityTone";
  *
  * Two gutters hold what a log axis cannot place, rather than dropping it: a
  * column at the left for orgs with cost but no runs (app traffic and storage
- * only), and a row at the bottom for orgs with runs but no priced cost.
+ * only), and a row at the bottom for orgs whose cost is under a cent, unpriced
+ * runs included (`COST_FLOOR_USD`).
  */
 const M = { top: 14, right: 18, bottom: 30, left: 46 };
 const GUTTER = 26;
@@ -61,7 +65,7 @@ export const CostUsageMap = ({
   }, []);
 
   const xd: LogDomain = widen(logDomain(ranked.map((o) => o.row.run_count)) ?? [1, 10]);
-  const yd: LogDomain = logDomain(ranked.map((o) => o.row.cost_to_serve_usd)) ?? [1, 10];
+  const yd: LogDomain = costDomain(ranked.map((o) => o.row.cost_to_serve_usd));
 
   const HEIGHT = heightFor(width);
   const plot = {
@@ -76,7 +80,7 @@ export const CostUsageMap = ({
   const x = (runs: number) =>
     runs > 0 ? plot.x0 + logPosition(runs, xd) * (plot.x1 - plot.x0) : gutterX;
   const y = (cost: number) =>
-    cost > 0 ? plot.y1 - logPosition(cost, yd) * (plot.y1 - plot.y0) : gutterY;
+    onCostAxis(cost) ? plot.y1 - logPosition(cost, yd) * (plot.y1 - plot.y0) : gutterY;
 
   const guides = perRunGuides(
     ranked
@@ -127,7 +131,7 @@ export const CostUsageMap = ({
           width={width}
           height={HEIGHT}
           aria-label='Cost to serve against agent runs, one dot per organization'
-          className='overflow-visible text-3xs'
+          className='overflow-visible text-xs'
         >
           <defs>
             <clipPath id='admin-observability-map-plot'>
@@ -135,7 +139,7 @@ export const CostUsageMap = ({
             </clipPath>
           </defs>
 
-          {/* The two gutters: no runs, and no priced cost. */}
+          {/* The two gutters: no runs, and under a cent (unpriced included). */}
           <rect
             x={M.left}
             y={plot.y0}
@@ -165,7 +169,7 @@ export const CostUsageMap = ({
             </g>
           ))}
           <text x={M.left - 6} y={gutterY + 3} textAnchor='end' className='fill-muted-foreground'>
-            $0
+            {COST_LANE_LABEL}
           </text>
 
           {decadeTicks(xd).map((t) => (
@@ -220,50 +224,18 @@ export const CostUsageMap = ({
             </text>
           ))}
 
-          {points.map(({ o, cx, cy }) => {
-            const id = o.row.org_id;
-            const on = id === activeId;
-            const kept = matches(o);
-            const failing = reliabilityTone(o.row.failure_rate) === "danger";
-            return (
-              <Link
-                key={id}
-                to={hrefFor(id)}
-                aria-label={`${o.row.org_name}: ${money(o.row.cost_to_serve_usd)} to serve, ${compact(o.row.run_count)} runs`}
-                onMouseEnter={() => onActive(id)}
-                onMouseLeave={() => onActive(null)}
-                onFocus={() => onActive(id)}
-                onBlur={() => onActive(null)}
-                className={cn("outline-none", !kept && "opacity-15")}
-                data-testid='admin-observability-map-dot'
-              >
-                {/* A generous hit target: a 4px dot is hard to hover. */}
-                <circle cx={cx} cy={cy} r={9} className='fill-transparent' />
-                {failing ? (
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r={on ? 9 : 7}
-                    className='fill-none stroke-destructive'
-                    strokeWidth={1.5}
-                  />
-                ) : null}
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={on ? 6 : 4}
-                  className={cn(
-                    "transition-[r,opacity] duration-150",
-                    isCostJump(o) ? "fill-warning" : "fill-foreground/75",
-                    on && !isCostJump(o) && "fill-foreground"
-                  )}
-                />
-                {on ? (
-                  <circle cx={cx} cy={cy} r={10} className='fill-none stroke-foreground/40' />
-                ) : null}
-              </Link>
-            );
-          })}
+          {points.map(({ o, cx, cy }) => (
+            <MapDot
+              key={o.row.org_id}
+              o={o}
+              cx={cx}
+              cy={cy}
+              on={o.row.org_id === activeId}
+              kept={matches(o)}
+              href={hrefFor(o.row.org_id)}
+              onActive={onActive}
+            />
+          ))}
 
           {labels.map(({ o, lx, ly, anchor }) => (
             <text
@@ -419,5 +391,63 @@ const MapTooltip = ({ o, x, y, width }: { o: RankedOrg; x: number; y: number; wi
         ) : null}
       </dl>
     </div>
+  );
+};
+
+/** One org on the map: a hit target, a failure ring, the dot, and its focus halo. */
+const MapDot = ({
+  o,
+  cx,
+  cy,
+  on,
+  kept,
+  href,
+  onActive
+}: {
+  o: RankedOrg;
+  cx: number;
+  cy: number;
+  on: boolean;
+  kept: boolean;
+  href: string;
+  onActive: (id: string | null) => void;
+}) => {
+  const id = o.row.org_id;
+  const failing = reliabilityTone(o.row.failure_rate) === "danger";
+  const jump = isCostJump(o);
+  return (
+    <Link
+      to={href}
+      aria-label={`${o.row.org_name}: ${money(o.row.cost_to_serve_usd)} to serve, ${compact(o.row.run_count)} runs`}
+      onMouseEnter={() => onActive(id)}
+      onMouseLeave={() => onActive(null)}
+      onFocus={() => onActive(id)}
+      onBlur={() => onActive(null)}
+      className={cn("outline-none", !kept && "opacity-15")}
+      data-testid='admin-observability-map-dot'
+    >
+      {/* A generous hit target: a 4px dot is hard to hover. */}
+      <circle cx={cx} cy={cy} r={9} className='fill-transparent' />
+      {failing ? (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={on ? 9 : 7}
+          className='fill-none stroke-destructive'
+          strokeWidth={1.5}
+        />
+      ) : null}
+      <circle
+        cx={cx}
+        cy={cy}
+        r={on ? 6 : 4}
+        className={cn(
+          "transition-[r,opacity] duration-150",
+          jump ? "fill-warning" : "fill-foreground/75",
+          on && !jump && "fill-foreground"
+        )}
+      />
+      {on ? <circle cx={cx} cy={cy} r={10} className='fill-none stroke-foreground/40' /> : null}
+    </Link>
   );
 };

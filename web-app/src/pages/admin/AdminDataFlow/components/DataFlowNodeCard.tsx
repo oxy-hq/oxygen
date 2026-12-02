@@ -93,7 +93,7 @@ export const DataFlowNodeCard = ({ data }: NodeProps) => {
       <Icon className='size-3.5 shrink-0 text-muted-foreground' />
       <div className='min-w-0 flex-1'>
         <div className='truncate font-medium text-foreground text-xs'>{d.node.label}</div>
-        <div className='truncate text-3xs text-muted-foreground'>
+        <div className='truncate text-xs text-muted-foreground'>
           {flag ? <span className={ADMIN_TONE[flag.tone].text}>{flag.label}</span> : d.caption}
         </div>
       </div>

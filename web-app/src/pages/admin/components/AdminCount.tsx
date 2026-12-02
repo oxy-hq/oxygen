@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/libs/shadcn/utils";
+import { formatCount } from "../utils";
 
 /**
  * A count that fades when it is zero.
@@ -17,7 +18,7 @@ const isQuiet = (value: number | null | undefined): boolean =>
 
 export const AdminCount = ({
   value,
-  format = (n) => n.toLocaleString(),
+  format = (n) => formatCount(n),
   suffix,
   className,
   "data-testid": dataTestId
@@ -34,7 +35,7 @@ export const AdminCount = ({
     data-quiet={isQuiet(value) || undefined}
     className={cn(
       "tabular-nums",
-      isQuiet(value) ? "text-muted-foreground/60" : "font-medium text-foreground",
+      isQuiet(value) ? "text-subtle-foreground" : "font-medium text-foreground",
       className
     )}
   >

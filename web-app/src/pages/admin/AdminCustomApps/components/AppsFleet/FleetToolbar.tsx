@@ -1,5 +1,11 @@
-import { ArrowCircleUpIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { ArrowCircleUpIcon, DotsThreeIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from "@/components/ui/shadcn/dropdown-menu";
 import { Input } from "@/components/ui/shadcn/input";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
@@ -19,6 +25,10 @@ import { statusTone } from "../AppSwitcher";
  * **The count says "n of m" only when it is narrowing something**, and both numbers are
  * the scope's, not the deployment's: under one org, "3 of 40" about three apps would be a
  * claim about a fleet this view cannot see.
+ *
+ * **The batch promote lives in the overflow menu**, not beside the filters. It moves
+ * production on every app in view; at reading height, "Promote latest 86" sat one click
+ * from a confirm, next to controls that only change what the list shows.
  */
 export const FleetToolbar = ({
   query,
@@ -72,17 +82,29 @@ export const FleetToolbar = ({
         ? `${counts.total} app${counts.total === 1 ? "" : "s"}`
         : `${counts.shown} of ${counts.total}`}
     </span>
-    <Button
-      variant='outline'
-      size='sm'
-      className='h-7 shrink-0 gap-1.5 text-xs'
-      disabled={promote.disabled}
-      onClick={promote.onOpen}
-      data-testid='admin-apps-fleet-promote-latest'
-    >
-      <ArrowCircleUpIcon className='size-3.5' />
-      Promote latest
-      <span className='text-muted-foreground tabular-nums'>{promote.count}</span>
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant='ghost'
+          size='sm'
+          className='size-7 shrink-0 p-0'
+          aria-label='Fleet actions'
+          data-testid='admin-apps-fleet-actions'
+        >
+          <DotsThreeIcon className='size-4' />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='text-xs'>
+        <DropdownMenuItem
+          disabled={promote.disabled}
+          onSelect={promote.onOpen}
+          className='gap-1.5 text-xs'
+          data-testid='admin-apps-fleet-promote-latest'
+        >
+          <ArrowCircleUpIcon className='size-3.5' />
+          Promote latest build on {promote.count} app{promote.count === 1 ? "" : "s"}…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   </div>
 );

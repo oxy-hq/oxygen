@@ -20,7 +20,7 @@ export function AdminTh({
   return (
     <TableHead
       className={cn(
-        "font-semibold text-3xs text-subtle-foreground uppercase tracking-eyebrow",
+        "font-semibold text-xs text-subtle-foreground uppercase tracking-eyebrow",
         align === "right" && "text-right",
         className
       )}

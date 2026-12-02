@@ -67,7 +67,7 @@ export const AppsColumn = ({
           </span>
           {scope.kind === "all" && (
             <span
-              className='max-w-20 shrink-0 truncate font-mono text-3xs opacity-60 2xl:max-w-28'
+              className='max-w-20 shrink-0 truncate font-mono text-xs text-subtle-foreground 2xl:max-w-28'
               title={app.org_slug}
             >
               {app.org_slug}

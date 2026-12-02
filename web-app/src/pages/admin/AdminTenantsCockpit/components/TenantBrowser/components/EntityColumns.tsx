@@ -61,15 +61,15 @@ export const OrgsColumn = ({
             {org.name}
           </span>
           {org.partner && (
-            <span className='shrink-0 opacity-60' title={`Managed by ${org.partner.name}`}>
+            <span
+              className='shrink-0 text-subtle-foreground'
+              title={`Managed by ${org.partner.name}`}
+            >
               <HandshakeIcon className='size-3' aria-label={`managed by ${org.partner.name}`} />
             </span>
           )}
           <span
-            className={cn(
-              "w-5 shrink-0 text-right tabular-nums",
-              org.member_count === 0 ? "opacity-30" : "opacity-60"
-            )}
+            className='w-5 shrink-0 text-right text-subtle-foreground tabular-nums'
             title={`${org.member_count} member${org.member_count === 1 ? "" : "s"}`}
           >
             {org.member_count}
@@ -113,7 +113,7 @@ export const PartnersColumn = ({
             <AdminToneTag problem={{ label: p.status, tone: "danger" }} />
           ) : (
             <span
-              className='shrink-0 tabular-nums opacity-60'
+              className='shrink-0 tabular-nums text-subtle-foreground'
               title={`${p.managed_count} client${p.managed_count === 1 ? "" : "s"}`}
             >
               {p.managed_count}
@@ -169,7 +169,7 @@ const UserRowBody = ({ user }: { user: AdminUserRow }) => {
         <RoleBadge kind={kind} />
       ) : (
         <span
-          className='shrink-0 tabular-nums opacity-60'
+          className='shrink-0 tabular-nums text-subtle-foreground'
           title={`${user.org_count} org${user.org_count === 1 ? "" : "s"}`}
         >
           {user.org_count}

@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useCatalog } from "@/hooks/api/catalog/useCatalog";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminEmptyState } from "../components/AdminEmptyState";
+import { countOf } from "../utils";
 import { catalogSummary } from "./catalogBrowserModel";
 import { CatalogBrowser } from "./components/CatalogBrowser";
 import { useCatalogSelection } from "./useCatalogSelection";
@@ -38,8 +39,7 @@ export default function AdminCatalog() {
         >
           {catalog.data && (
             <>
-              {summary.apps} app{summary.apps === 1 ? "" : "s"} · {summary.installs} install
-              {summary.installs === 1 ? "" : "s"} ·{" "}
+              {countOf(summary.apps, "app")} · {countOf(summary.installs, "install")} ·{" "}
               {summary.attention === 0 ? (
                 "every store ready"
               ) : (

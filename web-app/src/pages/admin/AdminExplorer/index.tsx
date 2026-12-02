@@ -14,6 +14,7 @@ import { useExplorerRuns, useExplorerThreads } from "@/hooks/api/adminExplorer";
 import { cn } from "@/libs/utils/cn";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminPage } from "../components/AdminPage";
+import { countOf } from "../utils";
 import { RunsTable } from "./components/RunsTable";
 import { ThreadsTable } from "./components/ThreadsTable";
 import {
@@ -115,7 +116,7 @@ export default function AdminExplorer() {
         <div className='flex flex-wrap items-center gap-2'>
           {!active.isPending ? (
             <span className='text-muted-foreground text-xs tabular-nums'>
-              {total} {total === 1 ? "result" : "results"}
+              {countOf(total, "result")}
             </span>
           ) : null}
           <Select value={status} onValueChange={setStatus}>
@@ -152,7 +153,7 @@ export default function AdminExplorer() {
                   ? "Search threads by title, content, id…"
                   : "Search runs by question, error, id…"
               }
-              className='h-8 w-72 pl-7 font-mono text-2xs'
+              className='h-8 w-72 pl-7 font-mono text-xs'
               aria-label='Search'
             />
           </div>

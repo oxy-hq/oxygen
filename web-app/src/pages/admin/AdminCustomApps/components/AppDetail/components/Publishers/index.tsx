@@ -61,7 +61,7 @@ export const Publishers = ({ appId }: { appId: string }) => {
               <Button
                 variant='ghost'
                 size='sm'
-                className='h-6 gap-1 px-1.5 text-2xs text-muted-foreground'
+                className='h-6 gap-1 px-1.5 text-xs text-muted-foreground'
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(p.id)}
                 data-testid={`admin-app-publisher-remove-${p.id}`}

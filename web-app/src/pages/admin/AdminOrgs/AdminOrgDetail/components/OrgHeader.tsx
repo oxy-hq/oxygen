@@ -11,6 +11,7 @@ import type { AdminOrgDetail } from "@/services/api/adminTenants";
 import { AdminDetailHeader } from "../../../components/AdminDetailHeader";
 import { AdminStatusPill } from "../../../components/AdminStatusPill";
 import { ADMIN_TONE } from "../../../components/adminTone";
+import { formatCount } from "../../../utils";
 
 const ageDays = (iso: string) =>
   Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
@@ -45,7 +46,7 @@ export const OrgHeader = ({ detail }: { detail: AdminOrgDetail }) => {
             <span aria-hidden>·</span>
             <span>Owner {detail.owner_email ?? "—"}</span>
             <span aria-hidden>·</span>
-            <span>{ageDays(detail.created_at).toLocaleString()}d old</span>
+            <span>{formatCount(ageDays(detail.created_at))}d old</span>
           </>
         }
         status={

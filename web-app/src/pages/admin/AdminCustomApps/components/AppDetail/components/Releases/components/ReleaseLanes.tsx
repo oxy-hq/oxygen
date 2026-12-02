@@ -61,7 +61,7 @@ export const ReleaseLanes = ({ data }: { data: ReleaseTimeline }) => {
           environments.
         </p>
       )}
-      <div className='flex gap-2 text-3xs text-muted-foreground'>
+      <div className='flex gap-2 text-xs text-muted-foreground'>
         <span className='w-18 shrink-0' />
         <span className='flex min-w-0 flex-1 justify-between'>
           <span>{new Date(since).toLocaleDateString()}</span>

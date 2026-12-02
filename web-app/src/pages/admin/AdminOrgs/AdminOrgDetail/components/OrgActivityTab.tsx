@@ -137,7 +137,7 @@ export const OrgActivityTab = ({ orgId }: { orgId: string }) => {
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
               placeholder={resource === "threads" ? "Search threads…" : "Search runs…"}
-              className='h-8 w-64 pl-7 font-mono text-2xs'
+              className='h-8 w-64 pl-7 font-mono text-xs'
               aria-label='Search activity'
             />
           </div>

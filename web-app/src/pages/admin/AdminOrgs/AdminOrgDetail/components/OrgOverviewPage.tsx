@@ -2,6 +2,7 @@ import { CurrencyDollarIcon, FolderOpenIcon, PulseIcon, UsersIcon } from "@phosp
 import { useAdminOrgUsage } from "@/hooks/api/adminMetrics/useAdminOrgUsage";
 import type { AdminOrgDetail } from "@/services/api/adminTenants";
 import { AdminDetailStats } from "../../../components/AdminDetailStats";
+import { formatCount } from "../../../utils";
 import type { OrgPageLinks } from "..";
 import { compactInt, usd } from "../format";
 import { OrgOverviewTab } from "./OrgOverviewTab";
@@ -33,13 +34,13 @@ export const OrgOverviewPage = ({
         items={[
           {
             label: "Members",
-            value: detail.member_count.toLocaleString(),
+            value: formatCount(detail.member_count),
             sub: `${plural(owners, "owner")} · ${plural(admins, "admin")}`,
             icon: UsersIcon
           },
           {
             label: "Workspaces",
-            value: detail.workspace_count.toLocaleString(),
+            value: formatCount(detail.workspace_count),
             sub: detail.workspaces.length > 0 ? `${ready} ready` : "—",
             icon: FolderOpenIcon
           },

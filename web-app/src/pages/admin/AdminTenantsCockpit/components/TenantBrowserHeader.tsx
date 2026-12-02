@@ -142,7 +142,7 @@ const Chips = ({
           >
             {chip.label}
             {chip.count !== null && (
-              <span className='ml-1 tabular-nums opacity-60'>{chip.count}</span>
+              <span className='ml-1 tabular-nums text-subtle-foreground'>{chip.count}</span>
             )}
           </button>
         );

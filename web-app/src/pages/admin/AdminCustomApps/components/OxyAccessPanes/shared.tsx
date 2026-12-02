@@ -41,7 +41,7 @@ export const AccessStrip = ({
     <AccessStat value={orgs} label={orgs === 1 ? "org" : "orgs"} />
     <AccessStat value={withAccess} label='locked out' />
     <AccessStat value={workspaces} label='workspaces' />
-    <span className='ml-auto flex items-center gap-1.5 font-mono text-2xs text-muted-foreground'>
+    <span className='ml-auto flex items-center gap-1.5 font-mono text-xs text-muted-foreground'>
       <ShieldCheckIcon className='size-3.5' /> Oxy access is the default
     </span>
   </div>
@@ -193,7 +193,7 @@ export const ListRow = ({
   >
     <span className={cn("min-w-0 flex-1", muted && "opacity-55")}>
       <span className='block truncate font-medium text-xs'>{title}</span>
-      <span className='block truncate font-mono text-2xs text-muted-foreground'>{subtitle}</span>
+      <span className='block truncate font-mono text-xs text-muted-foreground'>{subtitle}</span>
     </span>
     {trailing}
   </button>

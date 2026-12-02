@@ -6,6 +6,7 @@ import { AdminInfo } from "@/pages/admin/components/AdminInfo";
 import type { Fleet } from "@/services/api/adminObservability";
 import { AdminEmptyState } from "../../components/AdminEmptyState";
 import { ADMIN_TONE } from "../../components/adminTone";
+import { formatCount } from "../../utils";
 import {
   type FleetSummary,
   isCostJump,
@@ -159,7 +160,7 @@ const FleetSentence = ({ summary, days }: { summary: FleetSummary; days: number 
     >
       <Em>{money(total)}</Em> to serve{" "}
       <Em>
-        {n.toLocaleString()} active org{n === 1 ? "" : "s"}
+        {formatCount(n)} active org{n === 1 ? "" : "s"}
       </Em>{" "}
       over the last {days} days
       {versus == null ? (
@@ -295,7 +296,7 @@ const FleetNotes = ({ fleet, unpriced }: { fleet: Fleet; unpriced: number }) => 
   if (unpriced > 0) {
     notes.push({
       key: "unpriced",
-      text: `${unpriced.toLocaleString()} run${unpriced === 1 ? "" : "s"} used a model with no known price — counted as runs, not in dollars.`
+      text: `${formatCount(unpriced)} run${unpriced === 1 ? "" : "s"} used a model with no known price — counted as runs, not in dollars.`
     });
   }
   if (notes.length === 0) return null;

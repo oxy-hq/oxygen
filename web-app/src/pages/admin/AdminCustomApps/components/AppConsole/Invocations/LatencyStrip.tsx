@@ -1,5 +1,6 @@
 import { cn } from "@/libs/shadcn/utils";
 import type { AppInvocation } from "@/types/apps";
+import { formatCount } from "../../../../utils";
 import { formatLatency, latencyDistribution } from "./invocationStats";
 
 /**
@@ -25,8 +26,8 @@ export const LatencyStrip = ({
   if (d.measured === 0) return null;
   const tallest = Math.max(...d.buckets.map((b) => b.count));
   const of = capped
-    ? `of the newest ${rows.length}${total != null ? ` of ${total.toLocaleString()}` : ""}`
-    : `of all ${d.measured.toLocaleString()} in the window`;
+    ? `of the newest ${rows.length}${total != null ? ` of ${formatCount(total)}` : ""}`
+    : `of all ${formatCount(d.measured)} in the window`;
   return (
     <figure className='flex flex-col gap-1' data-testid='admin-app-invocations-latency'>
       <figcaption className='flex flex-wrap items-baseline justify-between gap-x-3 text-muted-foreground text-xs'>
@@ -66,7 +67,7 @@ export const LatencyStrip = ({
             {/* Beside the line, on whichever side has room. */}
             <span
               className={cn(
-                "absolute -top-0.5 whitespace-nowrap font-medium text-3xs leading-none",
+                "absolute -top-0.5 whitespace-nowrap font-medium text-xs leading-none",
                 d.p95At > 0.85 ? "right-1" : "left-1"
               )}
             >
@@ -75,7 +76,7 @@ export const LatencyStrip = ({
           </div>
         )}
       </div>
-      <div className='flex justify-between text-3xs text-muted-foreground tabular-nums'>
+      <div className='flex justify-between text-xs text-muted-foreground tabular-nums'>
         <span>{formatLatency(d.lo)}</span>
         <span>{formatLatency(d.hi)}</span>
       </div>

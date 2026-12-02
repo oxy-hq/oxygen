@@ -117,7 +117,7 @@ describe("invocation history status", () => {
     expect(screen.getByText("failed").getAttribute("title")).toBe(HINT);
   });
 
-  it("leaves a clean success green", () => {
+  it("leaves a clean success in the healthy tone", () => {
     showRow(invocation({ failed: false }));
     const label = screen.getByText("success");
     expect(label.classList.contains(ADMIN_TONE.ok.text)).toBe(true);

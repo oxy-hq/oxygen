@@ -28,7 +28,7 @@ function InstalledCell({
   observed: boolean;
 }) {
   if (!observed) {
-    return <span className='text-muted-foreground/70 text-xs italic'>not observed</span>;
+    return <span className='text-subtle-foreground text-xs italic'>not observed</span>;
   }
   const value = installed?.[field.key] ?? null;
   if (value === null) {
@@ -82,10 +82,10 @@ export function DeploymentFieldRow({
           )}
           {drifted && (
             <span
-              className='inline-flex items-center gap-1 border border-warning/40 bg-warning/10 px-1 py-px font-medium text-3xs text-warning'
+              className='inline-flex items-center gap-1 border border-warning/40 bg-warning/10 px-1 py-px font-medium text-xs text-warning'
               data-testid={`${testId}-drift`}
             >
-              <span className='size-1.5 rounded-full bg-warning' />
+              <span className='size-1.5 rounded-full bg-warning' aria-hidden />
               differs
             </span>
           )}

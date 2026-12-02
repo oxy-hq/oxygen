@@ -61,7 +61,7 @@ export const CatalogInstallsColumn = ({
               {problem ? (
                 <AdminToneTag problem={problem} />
               ) : (
-                <span className='shrink-0 opacity-60'>
+                <span className='shrink-0 text-subtle-foreground'>
                   {entry.is_default ? "default" : "listed"}
                 </span>
               )}
@@ -97,10 +97,15 @@ export const CatalogInstallsColumn = ({
             children: (
               <>
                 <span className='size-3.5 shrink-0' aria-hidden />
-                <span className='min-w-0 flex-1 truncate opacity-70' title={row.org.org_slug}>
+                <span
+                  className='min-w-0 flex-1 truncate text-subtle-foreground'
+                  title={row.org.org_slug}
+                >
                   {row.org.org_slug}
                 </span>
-                <span className='shrink-0 opacity-60'>{NOT_INSTALLED_REASON[row.org.reason]}</span>
+                <span className='shrink-0 text-subtle-foreground'>
+                  {NOT_INSTALLED_REASON[row.org.reason]}
+                </span>
               </>
             )
           };

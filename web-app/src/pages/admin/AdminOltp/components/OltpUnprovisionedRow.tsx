@@ -13,9 +13,9 @@ import type { OltpTenantRow } from "@/services/api/oltp";
  *
  * A plain `<button>`, not `<Button>`: the shared button carries `.t-button`,
  * which sets font-size and weight from CSS variables in an unlayered rule, so a
- * `text-2xs` utility on the element does not win and the label renders at
+ * `text-xs` utility on the element does not win and the label renders at
  * 14px/500 — heavier than the org name it belongs to. Several admin call sites
- * pass `text-2xs` to `<Button>` today and silently get 14px. Micro-actions
+ * pass `text-xs` to `<Button>` today and silently get 14px. Micro-actions
  * in this surface are plain buttons; `<Button>` stays for the real ones.
  */
 export const OltpUnprovisionedRow = ({ row }: { row: OltpTenantRow }) => {

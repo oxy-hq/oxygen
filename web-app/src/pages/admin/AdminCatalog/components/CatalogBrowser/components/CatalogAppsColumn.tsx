@@ -64,7 +64,7 @@ export const CatalogAppsColumn = ({
                 title={`${summary.attention} of ${summary.installs} installs need attention`}
               />
             ) : (
-              <span className='shrink-0 tabular-nums opacity-60'>{summary.apps}</span>
+              <span className='shrink-0 tabular-nums text-subtle-foreground'>{summary.apps}</span>
             )}
           </>
         )
@@ -86,7 +86,7 @@ export const CatalogAppsColumn = ({
                 <AdminToneTag problem={problem} title={`${entry.name}: ${problem.label}`} />
               ) : (
                 <span
-                  className='shrink-0 tabular-nums opacity-60'
+                  className='shrink-0 tabular-nums text-subtle-foreground'
                   title={`Installed in ${entry.installs.length} org${entry.installs.length === 1 ? "" : "s"}`}
                 >
                   {entry.installs.length}

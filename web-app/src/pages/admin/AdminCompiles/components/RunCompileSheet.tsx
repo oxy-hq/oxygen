@@ -18,6 +18,18 @@ import {
 import { useRunCompileNow } from "@/hooks/api/compiles";
 
 /**
+ * Secondary, not the brand fill: it opens a form, and the page's job is to read compile
+ * state. A primary button at reading height drew the eye first. A module-level element
+ * because `SheetTrigger asChild` clones it with its own props.
+ */
+const RUN_COMPILE_TRIGGER = (
+  <Button size='sm' variant='outline' className='h-8 gap-1.5 text-xs'>
+    <PlayCircleIcon className='size-3.5' />
+    Run compile
+  </Button>
+);
+
+/**
  * "Run compile now" moved off the page into a header Sheet to reclaim
  * vertical space. Keeps every field of the original inline form (workspace
  * id, git sha, branch, promote) — enqueues a `Compile` TaskSpec for ad-hoc
@@ -62,12 +74,7 @@ export const RunCompileSheet = ({ defaultWorkspaceId = "" }: { defaultWorkspaceI
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button size='sm' className='h-8 gap-1.5'>
-          <PlayCircleIcon className='size-3.5' />
-          Run compile
-        </Button>
-      </SheetTrigger>
+      <SheetTrigger asChild>{RUN_COMPILE_TRIGGER}</SheetTrigger>
       <SheetContent className='w-full gap-0 sm:max-w-md'>
         <SheetHeader>
           <SheetTitle>Run compile now</SheetTitle>

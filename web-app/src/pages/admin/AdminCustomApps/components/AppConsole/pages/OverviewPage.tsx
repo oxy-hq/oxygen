@@ -6,6 +6,7 @@ import { useListedAvailability } from "@/hooks/api/customApps/useCustomApps";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
 import { PRODUCTION } from "@/types/appEnvironments";
 import type { CustomApp } from "@/types/apps";
+import { formatCount } from "../../../../utils";
 import { Issues, IssuesBadge } from "../../AppDetail/components/Issues";
 import { liveIssueCount } from "../../AppDetail/components/Issues/issueBrief";
 import { ConsolePanel } from "../../ConsolePanel";
@@ -60,7 +61,7 @@ export const OverviewPage = ({
           {
             id: "requests",
             label: "Requests",
-            value: day ? day.total.toLocaleString() : null,
+            value: day ? formatCount(day.total) : null,
             caption: "last 24h, production",
             quiet: day?.total === 0,
             to: link("activity")
@@ -70,7 +71,7 @@ export const OverviewPage = ({
             label: "Failure rate",
             value: day && day.failure_ratio !== null ? percent(day.failure_ratio) : null,
             caption: day
-              ? `${day.failed.toLocaleString()} failed of ${day.total.toLocaleString()}`
+              ? `${formatCount(day.failed)} failed of ${formatCount(day.total)}`
               : "no traffic",
             tone: reading?.verdict === "burning" ? "danger" : undefined,
             quiet: day?.failure_ratio === 0,
@@ -80,7 +81,7 @@ export const OverviewPage = ({
           {
             id: "issues",
             label: "Issues",
-            value: live === null ? null : live.toLocaleString(),
+            value: live === null ? null : formatCount(live),
             caption: "on the live build, 7 days",
             tone: "danger",
             quiet: live === 0,
@@ -89,7 +90,7 @@ export const OverviewPage = ({
           {
             id: "dead-events",
             label: "Dead events",
-            value: dead === null ? null : dead.toLocaleString(),
+            value: dead === null ? null : formatCount(dead),
             caption: "deliveries out of attempts",
             tone: "danger",
             quiet: dead === 0,
@@ -100,7 +101,7 @@ export const OverviewPage = ({
             label: "Storage",
             value: storageRow ? formatBytes(storageRow.bytes) : null,
             caption: storageRow
-              ? `${storageRow.objectCount.toLocaleString()} objects`
+              ? `${formatCount(storageRow.objectCount)} objects`
               : "not measured yet",
             quiet: storageRow?.bytes === 0,
             to: link("data")

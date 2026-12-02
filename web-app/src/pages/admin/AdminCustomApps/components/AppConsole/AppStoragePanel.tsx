@@ -4,7 +4,8 @@ import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
-import type { CustomApp } from "@/types/apps";
+import type { AppStorageUsageRow, CustomApp } from "@/types/apps";
+import { formatCount } from "../../../utils";
 import { ConsolePanel, PanelRow } from "../ConsolePanel";
 import { formatBytes, formatDelta } from "../StorageTab/utils";
 
@@ -45,65 +46,64 @@ export const AppStoragePanel = ({ app }: { app: CustomApp }) => {
               </p>
             );
           }
-          const partial = row.measureStatus !== "ok";
-          return (
-            <div className='flex flex-col gap-0.5'>
-              <PanelRow label='Size' mono data-testid='apps-console-storage-size'>
-                {formatBytes(row.bytes)}
-              </PanelRow>
-              <PanelRow label='Objects' mono>
-                {row.objectCount.toLocaleString()}
-              </PanelRow>
-              <PanelRow label='7-day change' mono>
-                {row.growthBytes7d === null ? (
-                  // Null means no sample old enough to difference against — say so
-                  // rather than printing a 0 that reads as "flat".
-                  <span className='text-muted-foreground'>no baseline yet</span>
-                ) : (
-                  formatDelta(row.growthBytes7d)
-                )}
-              </PanelRow>
-              <PanelRow label='No retention rule' mono>
-                {row.untaggedBytes > 0 ? (
-                  <span className={ADMIN_TONE.warn.text}>{formatBytes(row.untaggedBytes)}</span>
-                ) : (
-                  "—"
-                )}
-              </PanelRow>
-              <PanelRow label='Last measured' mono>
-                <span title={new Date(row.measuredAt).toLocaleString()}>
-                  {timeAgo(row.measuredAt)}
-                </span>
-              </PanelRow>
-
-              {partial ? (
-                <p
-                  data-testid='apps-console-storage-partial'
-                  className={cn(
-                    "mt-2 px-2 py-1.5 text-xs",
-                    ADMIN_TONE.warn.bg,
-                    ADMIN_TONE.warn.text
-                  )}
-                >
-                  The last walk was <span className='font-medium'>{row.measureStatus}</span> — these
-                  numbers are a floor, not a total.
-                  {row.measureDetail ? ` ${row.measureDetail}` : ""}
-                </p>
-              ) : null}
-
-              <p className='mt-2 text-muted-foreground text-xs'>
-                <Link
-                  to='/admin/apps/storage'
-                  className='underline underline-offset-2 hover:text-foreground'
-                  data-testid='apps-console-storage-fleet-link'
-                >
-                  Compare across the fleet
-                </Link>
-              </p>
-            </div>
-          );
+          return <StorageFacts row={row} />;
         }}
       </AdminAsync>
     </ConsolePanel>
+  );
+};
+
+/** One measured app's storage: size, objects, growth, untagged bytes and when. */
+const StorageFacts = ({ row }: { row: AppStorageUsageRow }) => {
+  const partial = row.measureStatus !== "ok";
+  return (
+    <div className='flex flex-col gap-0.5'>
+      <PanelRow label='Size' mono data-testid='apps-console-storage-size'>
+        {formatBytes(row.bytes)}
+      </PanelRow>
+      <PanelRow label='Objects' mono>
+        {formatCount(row.objectCount)}
+      </PanelRow>
+      <PanelRow label='7-day change' mono>
+        {row.growthBytes7d === null ? (
+          // Null means no sample old enough to difference against — say so
+          // rather than printing a 0 that reads as "flat".
+          <span className='text-muted-foreground'>no baseline yet</span>
+        ) : (
+          formatDelta(row.growthBytes7d)
+        )}
+      </PanelRow>
+      <PanelRow label='No retention rule' mono>
+        {row.untaggedBytes > 0 ? (
+          <span className={ADMIN_TONE.warn.text}>{formatBytes(row.untaggedBytes)}</span>
+        ) : (
+          "—"
+        )}
+      </PanelRow>
+      <PanelRow label='Last measured' mono>
+        <span title={new Date(row.measuredAt).toLocaleString()}>{timeAgo(row.measuredAt)}</span>
+      </PanelRow>
+
+      {partial ? (
+        <p
+          data-testid='apps-console-storage-partial'
+          className={cn("mt-2 px-2 py-1.5 text-xs", ADMIN_TONE.warn.bg, ADMIN_TONE.warn.text)}
+        >
+          The last walk was <span className='font-medium'>{row.measureStatus}</span> — these numbers
+          are a floor, not a total.
+          {row.measureDetail ? ` ${row.measureDetail}` : ""}
+        </p>
+      ) : null}
+
+      <p className='mt-2 text-muted-foreground text-xs'>
+        <Link
+          to='/admin/apps/storage'
+          className='underline underline-offset-2 hover:text-foreground'
+          data-testid='apps-console-storage-fleet-link'
+        >
+          Compare across the fleet
+        </Link>
+      </p>
+    </div>
   );
 };

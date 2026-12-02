@@ -58,7 +58,7 @@ export const BuildCheckRow = ({
             {check.label}
             {check.advisory && (
               <span
-                className='rounded-sm bg-muted px-1 py-px font-normal text-3xs text-muted-foreground'
+                className='rounded-sm bg-muted px-1 py-px font-normal text-xs text-muted-foreground'
                 data-testid='build-check-informs'
               >
                 informs

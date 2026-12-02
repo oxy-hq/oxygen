@@ -1,5 +1,6 @@
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { InvocationCall, InvocationCalls, InvocationCallsReason } from "@/types/apps";
+import { formatCount } from "../../../../../utils";
 
 /**
  * The pure half of the call waterfall: what each bar says, where it sits and
@@ -140,7 +141,7 @@ export function incompleteNote(
   const parts: string[] = [];
   if (trace.dropped > 0) {
     parts.push(
-      `Showing the first ${trace.calls.length + trace.unfinished} calls to start of ${trace.total_calls.toLocaleString()}.`
+      `Showing the first ${trace.calls.length + trace.unfinished} calls to start of ${formatCount(trace.total_calls)}.`
     );
   }
   if (trace.unfinished > 0) {

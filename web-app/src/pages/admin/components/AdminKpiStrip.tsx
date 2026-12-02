@@ -104,7 +104,7 @@ const KpiCell = ({ item, testId }: { item: AdminKpi; testId?: string }) => {
         className={cn(
           "mt-1 truncate font-semibold text-xl tabular-nums tracking-tight",
           value === null || quiet
-            ? "text-muted-foreground/60"
+            ? "text-subtle-foreground"
             : tone
               ? ADMIN_TONE[tone].text
               : "text-foreground"

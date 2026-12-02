@@ -5,6 +5,7 @@ import { useAppFunctions } from "@/hooks/api/customApps/useAppFunctions";
 import { useAppInvocations } from "@/hooks/api/customApps/useAppInvocations";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import type { AppInvocationQuery, CustomApp } from "@/types/apps";
+import { formatCount } from "../../../../utils";
 import { InvocationRow } from "../../AppDetail/components/Functions/InvocationRow";
 import { environmentLabel } from "../../AppDetail/components/Secrets/environmentLabel";
 import { ConsolePanel } from "../../ConsolePanel";
@@ -100,7 +101,7 @@ export const InvocationsPanel = ({
             <ToggleGroupItem
               key={key}
               value={key}
-              className='h-5 px-1.5 text-2xs data-[state=on]:bg-muted'
+              className='h-5 px-1.5 text-xs data-[state=on]:bg-muted'
             >
               {key}
             </ToggleGroupItem>
@@ -181,8 +182,7 @@ export const InvocationsPanel = ({
                       {total != null ? (
                         <>
                           {" "}
-                          of{" "}
-                          <span className='font-medium tabular-nums'>{total.toLocaleString()}</span>
+                          of <span className='font-medium tabular-nums'>{formatCount(total)}</span>
                         </>
                       ) : null}{" "}
                       in this window. Narrow it by function, outcome or mode to reach further back.

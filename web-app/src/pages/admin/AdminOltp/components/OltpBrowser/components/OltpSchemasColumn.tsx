@@ -64,15 +64,16 @@ export const OltpSchemasColumn = ({
               {problem ? (
                 <span
                   className={cn(
-                    "shrink-0 px-1 py-px font-medium text-3xs",
+                    "shrink-0 px-1 py-px font-medium text-xs",
                     ADMIN_TONE[problem.tone].bg,
                     ADMIN_TONE[problem.tone].text
                   )}
                 >
                   {problem.label}
+                  {problem.detail && <span className='sr-only'>: {problem.detail}</span>}
                 </span>
               ) : (
-                <span className='shrink-0 opacity-60'>{row.status}</span>
+                <span className='shrink-0 text-subtle-foreground'>{row.status}</span>
               )}
             </>
           )
@@ -92,7 +93,7 @@ export const OltpSchemasColumn = ({
                   {s.schema}
                 </span>
                 <Seen
-                  className='size-3 shrink-0 opacity-60'
+                  className='size-3 shrink-0 text-subtle-foreground'
                   aria-label={s.analytics_visible ? "analytics can read" : "hidden from analytics"}
                 />
               </>

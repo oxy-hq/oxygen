@@ -50,21 +50,19 @@ export const ThreadsTable = ({ rows }: { rows: ExplorerThread[] }) => {
                     <ChatCenteredIcon className='size-3.5 shrink-0 text-muted-foreground' />
                     <span className='truncate font-medium'>{t.title || "(untitled)"}</span>
                     {t.is_processing ? (
-                      <span className='shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 font-medium text-3xs text-primary uppercase'>
+                      <span className='shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 font-medium text-xs text-primary uppercase'>
                         live
                       </span>
                     ) : null}
                   </div>
                   {t.input_snippet ? (
-                    <p className='truncate pl-5 text-2xs text-muted-foreground'>
-                      {t.input_snippet}
-                    </p>
+                    <p className='truncate pl-5 text-xs text-muted-foreground'>{t.input_snippet}</p>
                   ) : null}
                 </TableCell>
                 <TableCell className='max-w-40 truncate text-muted-foreground'>
                   {tenantLabel(t.workspace_name, t.org_name)}
                 </TableCell>
-                <TableCell className='max-w-40 truncate font-mono text-2xs text-muted-foreground'>
+                <TableCell className='max-w-40 truncate font-mono text-xs text-muted-foreground'>
                   {t.user_email ?? "—"}
                 </TableCell>
                 <TableCell className='text-right text-muted-foreground tabular-nums'>

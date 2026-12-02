@@ -260,7 +260,7 @@ export const SecretsBadge = ({
   if (!data?.missing_required) return null;
   return (
     <span
-      className=' bg-destructive/15 px-1.5 py-px font-medium text-3xs text-destructive tabular-nums tracking-normal'
+      className=' bg-destructive/15 px-1.5 py-px font-medium text-xs text-destructive tabular-nums tracking-normal'
       data-testid='admin-app-secrets-missing-badge'
     >
       {data.missing_required} missing

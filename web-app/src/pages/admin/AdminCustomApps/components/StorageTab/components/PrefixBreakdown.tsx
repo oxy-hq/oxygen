@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import EChart from "@/components/Echarts/EChart";
 import useTheme from "@/stores/useTheme";
 import type { StoragePrefixUsage } from "@/types/apps";
+import { formatCount } from "../../../../utils";
 import { type PrefixSlice, prefixCompositionOption } from "../chartSpec";
 import { formatBytes } from "../utils";
 
@@ -52,7 +53,7 @@ export function PrefixBreakdown({ breakdown, untaggedBytes }: Props) {
             <span className='font-mono'>{prefix}</span>
             <span className='flex items-baseline gap-2'>
               <span className='text-muted-foreground tabular-nums'>
-                {formatBytes(usage.bytes)} · {usage.objects.toLocaleString()}
+                {formatBytes(usage.bytes)} · {formatCount(usage.objects)}
               </span>
               {usage.expireAfter ? (
                 <span className='text-muted-foreground'>expires {usage.expireAfter}</span>

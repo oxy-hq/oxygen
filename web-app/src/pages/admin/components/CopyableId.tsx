@@ -91,7 +91,7 @@ export const CopyableId = ({
             <CheckIcon className='size-3 shrink-0 text-primary' aria-hidden />
           ) : (
             <CopyIcon
-              className='size-3 shrink-0 text-muted-foreground/0 transition-colors group-hover:text-muted-foreground'
+              className='size-3 shrink-0 text-subtle-foreground transition-colors group-hover:text-muted-foreground'
               aria-hidden
             />
           )}

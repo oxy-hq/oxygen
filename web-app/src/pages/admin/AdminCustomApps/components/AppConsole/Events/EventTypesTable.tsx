@@ -99,7 +99,7 @@ export const EventTypesTable = ({ orgSlug, rows }: { orgSlug: string; rows: Even
                   />
                 </td>
                 <td className='px-3 py-2 text-right tabular-nums max-md:hidden'>
-                  {wait ?? <span className='text-muted-foreground/60'>—</span>}
+                  {wait ?? <span className='text-subtle-foreground'>—</span>}
                 </td>
                 <td className='py-2 pr-3 pl-3 text-right text-muted-foreground tabular-nums max-md:hidden'>
                   {row.lastPublishedAt ? (
@@ -107,7 +107,7 @@ export const EventTypesTable = ({ orgSlug, rows }: { orgSlug: string; rows: Even
                       {timeAgo(row.lastPublishedAt)}
                     </span>
                   ) : (
-                    <span className='text-muted-foreground/60'>never</span>
+                    <span className='text-subtle-foreground'>never</span>
                   )}
                 </td>
               </tr>

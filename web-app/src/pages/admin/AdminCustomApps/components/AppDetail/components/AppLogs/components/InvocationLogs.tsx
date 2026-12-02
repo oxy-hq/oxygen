@@ -55,7 +55,7 @@ export const InvocationLogs = ({
           <span className={cn("truncate font-medium", hasError && ADMIN_TONE.danger.text)}>
             {head.function_name}
           </span>
-          <span className='shrink-0 rounded-full border border-border px-1.5 text-3xs text-muted-foreground leading-4'>
+          <span className='shrink-0 rounded-full border border-border px-1.5 text-xs text-muted-foreground leading-4'>
             {head.mode}
           </span>
         </span>

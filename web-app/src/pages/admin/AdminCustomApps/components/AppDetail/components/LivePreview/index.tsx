@@ -444,7 +444,7 @@ const DeviceFrame = ({
         {/* Quiet dimensions label. Mono + uppercase, low opacity,
             sits just below the device — reads as a caption, not a
             control. Confirms the frame is a literal device size. */}
-        <span className='font-semibold mt-3 font-mono text-muted-foreground/70 text-xs uppercase tracking-eyebrow'>
+        <span className='font-semibold mt-3 font-mono text-subtle-foreground text-xs uppercase tracking-eyebrow'>
           {spec.label}
         </span>
       </div>

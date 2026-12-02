@@ -38,7 +38,7 @@ export const SourceLink = ({
   );
   if (!base) {
     return (
-      <span className='inline-flex items-center gap-1 text-muted-foreground/70 text-xs'>
+      <span className='inline-flex items-center gap-1 text-subtle-foreground text-xs'>
         {content}
       </span>
     );
@@ -50,7 +50,7 @@ export const SourceLink = ({
       rel='noopener noreferrer'
       title={`${branch ? `${branch} @ ` : ""}${sha}`}
       onClick={(e) => e.stopPropagation()}
-      className='inline-flex items-center gap-1 text-muted-foreground/80 text-xs hover:text-foreground hover:underline'
+      className='inline-flex items-center gap-1 text-subtle-foreground text-xs hover:text-foreground hover:underline'
     >
       {content}
     </a>

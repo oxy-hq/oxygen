@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useFleetStorage, useSweepStorage } from "@/hooks/api/customApps/useAppStorage";
 import { AdminDetailStats } from "../../../components/AdminDetailStats";
+import { formatCount } from "../../../utils";
 import { AppBrowser } from "./components/AppBrowser";
 import { FleetTable } from "./components/FleetTable";
 import { type Range, UsageChart } from "./components/UsageChart";
@@ -62,7 +63,7 @@ export default function StorageTab() {
           </span>
         )
       },
-      { label: "Objects", value: (data?.totalObjects ?? 0).toLocaleString() },
+      { label: "Objects", value: formatCount(data?.totalObjects ?? 0) },
       {
         label: "No retention rule",
         // Zero is the good state and must read as unremarkable, not as an alert.

@@ -37,11 +37,20 @@ describe("tenantProblem", () => {
       label: "failed",
       tone: "danger"
     });
-    expect(tenantProblem(tenant(all))).toEqual({ label: "no analyst", tone: "danger" });
-    expect(tenantProblem(tenant({ platform_drift: true }))).toEqual({
+    expect(tenantProblem(tenant(all))).toMatchObject({ label: "no analyst", tone: "danger" });
+    expect(tenantProblem(tenant({ platform_drift: true }))).toMatchObject({
       label: "drift",
       tone: "warn"
     });
+  });
+
+  it("says what a one-word problem means, for a screen reader", () => {
+    expect(tenantProblem(tenant({ platform_drift: true }))?.detail).toBe(
+      "platform schema behind the expected version"
+    );
+    expect(tenantProblem(tenant({ analyst_ready: false }))?.detail).toBe(
+      "read-only analyst role not minted"
+    );
   });
 
   it("names an unknown status rather than calling it healthy", () => {

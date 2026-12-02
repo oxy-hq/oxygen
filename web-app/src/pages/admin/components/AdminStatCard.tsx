@@ -46,7 +46,7 @@ export const AdminStatCard = ({
       )}
     >
       <div className='flex items-start justify-between'>
-        <div className='flex items-center gap-2 font-semibold text-3xs text-subtle-foreground uppercase tracking-eyebrow'>
+        <div className='flex items-center gap-2 font-semibold text-xs text-subtle-foreground uppercase tracking-eyebrow'>
           {Icon ? <Icon className='size-3.5' /> : null}
           {label}
         </div>

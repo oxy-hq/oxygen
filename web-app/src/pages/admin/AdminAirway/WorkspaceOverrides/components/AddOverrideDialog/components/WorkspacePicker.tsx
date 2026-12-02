@@ -114,7 +114,7 @@ export function WorkspacePicker({ value, onChange, excludeIds }: WorkspacePicker
                     >
                       <span className='flex-1 truncate'>{ws.name}</span>
                       {ws.org_slug && (
-                        <span className='font-mono text-2xs text-muted-foreground'>
+                        <span className='font-mono text-xs text-muted-foreground'>
                           /{ws.org_slug}
                         </span>
                       )}

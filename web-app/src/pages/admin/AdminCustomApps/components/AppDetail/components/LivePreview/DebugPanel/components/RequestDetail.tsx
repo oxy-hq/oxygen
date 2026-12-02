@@ -149,13 +149,13 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 const KeyValueList = ({ data }: { data: [string, string][] }) => {
-  if (data.length === 0) return <p className='font-mono text-muted-foreground/60 text-xs'>None</p>;
+  if (data.length === 0) return <p className='font-mono text-subtle-foreground text-xs'>None</p>;
   return (
     <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1'>
       {data.map(([k, v]) => (
         <div key={k} className='contents'>
-          <dt className='break-words font-medium font-mono text-2xs text-muted-foreground'>{k}</dt>
-          <dd className='break-all font-mono text-2xs text-foreground'>{v}</dd>
+          <dt className='break-words font-medium font-mono text-xs text-muted-foreground'>{k}</dt>
+          <dd className='break-all font-mono text-xs text-foreground'>{v}</dd>
         </div>
       ))}
     </dl>
@@ -163,14 +163,14 @@ const KeyValueList = ({ data }: { data: [string, string][] }) => {
 };
 
 const BodyBlock = ({ text, truncated }: { text: string; truncated?: boolean }) => {
-  if (!text) return <p className='font-mono text-muted-foreground/60 text-xs'>No body</p>;
+  if (!text) return <p className='font-mono text-subtle-foreground text-xs'>No body</p>;
   return (
     <div>
-      <pre className='overflow-auto whitespace-pre-wrap break-words bg-muted/40 p-2 font-mono text-2xs text-foreground'>
+      <pre className='overflow-auto whitespace-pre-wrap break-words bg-muted/40 p-2 font-mono text-xs text-foreground'>
         {text}
       </pre>
       {truncated && (
-        <p className='mt-1 font-mono text-2xs text-muted-foreground/60'>(truncated for display)</p>
+        <p className='mt-1 font-mono text-xs text-subtle-foreground'>(truncated for display)</p>
       )}
     </div>
   );

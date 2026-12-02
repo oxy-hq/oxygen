@@ -91,7 +91,7 @@ export function OrgPicker({
                       }}
                     >
                       <span className='flex-1 truncate'>{org.name}</span>
-                      <span className='font-mono text-2xs text-muted-foreground'>/{org.slug}</span>
+                      <span className='font-mono text-xs text-muted-foreground'>/{org.slug}</span>
                       <CheckIcon
                         className={cn(
                           "ml-2 size-3",

@@ -7,13 +7,12 @@ import { AdminToneTag } from "@/pages/admin/components/AdminToneTag";
 import { platformRoleKind, RoleBadge } from "@/pages/admin/components/RoleBadge";
 import type { AdminOrgMeta, AdminUserRow } from "@/services/api/adminTenants";
 import type { AdminPartnerSummary } from "@/types/adminPartners";
+import { countOf, formatCount } from "../../../../utils";
 import {
   type OrgFleetSummary,
   type TenantSelection,
   tenantHref
 } from "../../../tenantBrowserModel";
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The server's default page of users; a full page means there are probably more. */
 const USERS_PAGE = 50;
@@ -38,18 +37,18 @@ export const OrgsOverview = ({
     <AdminKpiStrip
       data-testid='admin-tenants-overview-kpis'
       items={[
-        { id: "orgs", label: "Organizations", value: summary.total.toLocaleString() },
+        { id: "orgs", label: "Organizations", value: formatCount(summary.total) },
         {
           id: "managed",
           label: "Partner-managed",
-          value: summary.managed.toLocaleString(),
+          value: formatCount(summary.managed),
           quiet: summary.managed === 0,
           to: tenantHref({ type: "orgs", filter: "managed" })
         },
         {
           id: "empty",
           label: "Empty",
-          value: summary.empty.toLocaleString(),
+          value: formatCount(summary.empty),
           caption: "no members",
           quiet: summary.empty === 0,
           to: tenantHref({ type: "orgs", filter: "empty" })
@@ -57,7 +56,7 @@ export const OrgsOverview = ({
         {
           id: "partners",
           label: "Partners",
-          value: summary.partners.toLocaleString(),
+          value: formatCount(summary.partners),
           quiet: summary.partners === 0,
           to: tenantHref({ type: "partners" })
         }
@@ -86,7 +85,7 @@ export const OrgsOverview = ({
               secondary={o.partner ? `/${o.slug} · managed by ${o.partner.name}` : `/${o.slug}`}
               meta={
                 <span className='text-muted-foreground text-xs tabular-nums'>
-                  {plural(o.member_count, "member")} · {plural(o.workspace_count, "workspace")}
+                  {countOf(o.member_count, "member")} · {countOf(o.workspace_count, "workspace")}
                 </span>
               }
             />
@@ -109,7 +108,13 @@ export const PartnersOverview = ({
       Partners
     </AdminSectionLabel>
     {rows.length === 0 ? (
-      <AdminEmptyState size='inline' icon={HandshakeIcon} title='No partner matches.' />
+      // The column beside this pane already says which; saying "No partner matches." with
+      // no filter typed sat under the column's "No partners yet." and contradicted it.
+      <AdminEmptyState
+        size='inline'
+        icon={HandshakeIcon}
+        title={selection.query ? "No partner matches." : "No partners yet."}
+      />
     ) : (
       <AdminLinkedList>
         {rows.map((p) => (
@@ -124,7 +129,7 @@ export const PartnersOverview = ({
                 <AdminToneTag problem={{ label: p.status, tone: "danger" }} />
               ) : (
                 <span className='text-muted-foreground text-xs tabular-nums'>
-                  {p.managed_count} client{p.managed_count === 1 ? "" : "s"}
+                  {countOf(p.managed_count, "client")}
                 </span>
               )
             }

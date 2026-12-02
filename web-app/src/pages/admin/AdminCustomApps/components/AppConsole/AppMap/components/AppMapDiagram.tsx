@@ -139,7 +139,7 @@ const Edges = ({
           strokeDasharray={edge.kind === "touch" && !edge.observed ? "4 3" : undefined}
           className={cn(
             "transition-opacity",
-            failed ? DANGER.text : "text-muted-foreground/50",
+            failed ? DANGER.text : "text-subtle-foreground",
             !lit(edge) && "opacity-15"
           )}
           data-testid={`admin-app-map-edge-${edge.id}`}

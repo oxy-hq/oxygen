@@ -164,7 +164,7 @@ const ManifestBlock = ({ manifest }: { manifest: unknown }) => {
           <CopyButton value={json} label='manifest' />
         </div>
         <CollapsibleContent>
-          <pre className='mt-2 max-h-80 overflow-auto whitespace-pre-wrap border bg-muted/40 p-3 font-mono text-2xs text-foreground/90'>
+          <pre className='mt-2 max-h-80 overflow-auto whitespace-pre-wrap border bg-muted/40 p-3 font-mono text-xs text-foreground/90'>
             {json}
           </pre>
         </CollapsibleContent>

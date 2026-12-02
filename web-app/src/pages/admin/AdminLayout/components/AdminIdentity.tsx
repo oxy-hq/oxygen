@@ -43,11 +43,11 @@ export function AdminIdentity() {
         >
           <Icon className='size-3.5 shrink-0' />
           {/* Narrow topbar: the shield alone, then shield + role; the tooltip says both. */}
-          <span className='@md:block hidden shrink-0 font-semibold text-2xs leading-none'>
+          <span className='@md:block hidden shrink-0 font-semibold text-xs leading-none'>
             {role}
           </span>
           <span className='mx-0.5 @xl:block hidden h-3 w-px shrink-0 bg-current opacity-25' />
-          <span className='@xl:block hidden truncate font-mono text-2xs leading-none opacity-80'>
+          <span className='@xl:block hidden truncate font-mono text-xs leading-none opacity-80'>
             {user.email}
           </span>
         </div>

@@ -50,7 +50,7 @@ function ResourceRow({ resource }: { resource: AirwayResourceVerdict }) {
     <li className=' border border-border/60 px-2.5 py-1.5 text-xs'>
       <div className='flex items-center justify-between gap-2'>
         <span className='font-mono'>{path}</span>
-        <Badge variant='outline' className='shrink-0 text-3xs'>
+        <Badge variant='outline' className='shrink-0 text-xs'>
           {resource.mutability}
         </Badge>
       </div>
@@ -59,7 +59,7 @@ function ResourceRow({ resource }: { resource: AirwayResourceVerdict }) {
           {resource.resource}
           {resource.reason ? ` — ${resource.reason}` : ""}
         </span>
-        <span className='shrink-0 font-mono text-3xs'>{workspaceId}</span>
+        <span className='shrink-0 font-mono text-xs'>{workspaceId}</span>
       </div>
     </li>
   );

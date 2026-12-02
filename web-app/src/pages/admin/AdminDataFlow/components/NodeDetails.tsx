@@ -163,7 +163,7 @@ export const NodeDetails = ({
           ))}
         </ul>
       )}
-      <p className='break-all font-mono text-3xs text-muted-foreground'>{node.id}</p>
+      <p className='break-all font-mono text-xs text-muted-foreground'>{node.id}</p>
     </aside>
   );
 };

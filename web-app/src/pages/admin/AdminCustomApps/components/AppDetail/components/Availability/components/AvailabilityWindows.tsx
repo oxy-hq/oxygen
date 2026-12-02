@@ -1,4 +1,5 @@
 import type { AvailabilityWindow } from "@/types/apps";
+import { formatCount } from "../../../../../../utils";
 import { formatWindow } from "../availabilityTone";
 
 /**
@@ -37,8 +38,8 @@ export const AvailabilityWindows = ({ windows }: { windows: AvailabilityWindow[]
               data-testid={`admin-app-availability-window-${w.window_minutes}`}
             >
               <td className='px-3 py-1.5 font-mono'>{formatWindow(w.window_minutes)}</td>
-              <td className='px-3 py-1.5 text-right tabular-nums'>{w.total.toLocaleString()}</td>
-              <td className='px-3 py-1.5 text-right tabular-nums'>{w.failed.toLocaleString()}</td>
+              <td className='px-3 py-1.5 text-right tabular-nums'>{formatCount(w.total)}</td>
+              <td className='px-3 py-1.5 text-right tabular-nums'>{formatCount(w.failed)}</td>
               <td className='px-3 py-1.5 text-right tabular-nums'>
                 {/* An empty window has NO rate — printing 0% for one would draw
                     a healthy line over silence. */}
