@@ -38,6 +38,15 @@ if [ "$(id -u)" -ne 0 ] && [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
 	esac
 fi
 
+# Edge (nightly) builds are Linux-only: macOS binaries ship with stable
+# releases alone (public-release.yaml, build-cli-macos).
+if [ "$OS" == "darwin" ]; then
+	echo "Error: nightly (edge) builds are published for Linux only."
+	echo "On macOS, install the latest stable release instead:"
+	echo "  bash <(curl --proto '=https' --tlsv1.2 -LsSf https://get.oxy.tech)"
+	exit 1
+fi
+
 # Map architecture to target
 case $ARCH in
 x86_64)

@@ -344,10 +344,14 @@ jobs:
           repo_owner: ${{ github.repository_owner }}
 
   # ============================================================================
-  # Job 4b: Build macOS CLI (Apple Silicon)
+  # Job 4b: Build macOS CLI (Apple Silicon) — STABLE RELEASES ONLY
   #
   # Runs in parallel with build-cli-linux but is not on the Docker critical
-  # path — only the release job waits for it.
+  # path — only the release job waits for it. Edge (nightly) builds skip it:
+  # they exist to feed the Linux binaries and the container images, and a
+  # 45–150m macOS build on every main push bought nothing for that. So the
+  # nightly channel publishes Linux binaries only; macOS users install a
+  # stable release (install_oxy.sh), and install_oxy_nightly.sh says so.
   # ============================================================================
   build-cli-macos:
     name: Build ${{ needs.determine-build-type.outputs.channel }} CLI for
@@ -356,6 +360,7 @@ jobs:
     if: |
       always() &&
       needs.determine-build-type.result == 'success' &&
+      needs.determine-build-type.outputs.is_stable == 'true' &&
       needs.build-web-app.result == 'success'
     runs-on: macos-latest
     # Release-mode build of the macOS CLI: ~45m warm, over 90m cold. Must cover a
@@ -506,7 +511,9 @@ jobs:
       always() &&
       needs.determine-build-type.result == 'success' &&
       needs.build-cli-linux.result == 'success' &&
-      needs.build-cli-macos.result == 'success' &&
+      (needs.build-cli-macos.result == 'success' ||
+        (needs.build-cli-macos.result == 'skipped' &&
+          needs.determine-build-type.outputs.is_stable != 'true')) &&
       needs.build-oxyc.result == 'success'
     steps:
       - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
@@ -604,6 +611,7 @@ jobs:
             Commit: [${{ github.sha }}](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
             Message: ${{ steps.commit-msg.outputs.message }}
             Tag: ${{ needs.determine-build-type.outputs.version }}
+            Platforms: Linux (x86_64, aarch64) only. macOS builds ship with stable releases (`bash <(curl -sSfL https://get.oxy.tech)`).
             To install latest:
             `bash <(curl --proto '=https' --tlsv1.2 -LsSf https://nightly.oxy.tech)`
             To install this exact build:
