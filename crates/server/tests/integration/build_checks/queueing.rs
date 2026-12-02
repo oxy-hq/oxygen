@@ -75,7 +75,7 @@ async fn a_rerun_is_refused_for_a_build_staging_no_longer_serves_and_a_rollback_
         .unwrap();
     let request = serde_json::from_value(json!({ "to": build_a.build_id })).unwrap();
     oxy_api_custom_apps::custom_apps_promote::act::rollback(
-        &t.db,
+        (&t.db, &crate::publisher()),
         &t.guest(),
         app.id,
         "staging",

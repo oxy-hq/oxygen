@@ -3,6 +3,7 @@
 //! pointer where it was (environments design §5.5a, ruling 4). The org's OLTP
 //! store is provisioned for real (`AppStore`), on an org of the test's own.
 
+use crate::publishing::publish;
 use axum::http::StatusCode;
 use entity::workspaces;
 use oxy_api_custom_apps::admin::apps::handlers::publish_one;
@@ -10,7 +11,6 @@ use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, read_ledger};
 use oxy_api_custom_apps::custom_apps_promote::AuditedBy;
 use oxy_api_custom_apps::custom_apps_promote::resolve::PromoteRequest;
 use oxy_api_custom_apps::custom_apps_promote::{PromoteError, act};
-use oxy_api_custom_apps::custom_apps_publish::publish;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 use uuid::Uuid;
@@ -114,7 +114,7 @@ impl Migrating {
             ..Default::default()
         };
         let plan = act::promote(
-            &self.t.db,
+            (&self.t.db, &crate::publisher()),
             &self.t.guest(),
             self.app_id().await,
             "production",
@@ -185,10 +185,15 @@ async fn make_live_applies_the_drafts_pending_files() {
         )
         .await;
     let app_id = app.app_id().await;
-    publish_one(&app.t.db, app_id, &app.t.guest(), AuditedBy::Caller)
-        .await
-        .map_err(|e| e.status)
-        .expect("make live");
+    publish_one(
+        (&app.t.db, &crate::publisher()),
+        app_id,
+        &app.t.guest(),
+        AuditedBy::Caller,
+    )
+    .await
+    .map_err(|e| e.status)
+    .expect("make live");
     assert_eq!(app.production().await, Some(second));
     assert_eq!(
         app.ledger().await,

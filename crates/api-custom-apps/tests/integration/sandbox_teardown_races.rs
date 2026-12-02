@@ -59,7 +59,9 @@ async fn a_late_run_removes_nothing_once_an_earlier_run_has_finished() {
 
     // Row gone, app there: whatever is under the name is nobody's to remove.
     put_object(app.id, &a1, "uploads/late.bin").await;
-    let skipped = teardown::run(&t.db, &late).await.expect("a late run");
+    let skipped = teardown::run((&t.db, &crate::publisher()), &late)
+        .await
+        .expect("a late run");
     assert!(skipped.contains("already torn down"), "{skipped}");
     assert!(skipped.contains("nothing was removed"), "{skipped}");
     assert_eq!(objects(app.id, &a1).await, 1);
@@ -67,7 +69,9 @@ async fn a_late_run_removes_nothing_once_an_earlier_run_has_finished() {
     // Created again, published to and migrated: the late run leaves it all.
     furnished_sandbox(&t, &app, build, "a1").await;
     let home = migrated_sibling(&t, &app, build, "a1").await;
-    let skipped = teardown::run(&t.db, &late).await.expect("a late run");
+    let skipped = teardown::run((&t.db, &crate::publisher()), &late)
+        .await
+        .expect("a late run");
     assert!(skipped.contains("is active"), "{skipped}");
     assert!(skipped.contains("nothing was removed"), "{skipped}");
     assert_eq!(row(&t.db, app.id, "dev-a1").await, Some(false));
@@ -106,7 +110,7 @@ async fn a_run_that_cannot_take_the_sandboxs_lock_removes_nothing() {
         .await
         .expect("the lock")
         .expect("nobody holds it yet");
-    let refused = teardown::run_with(&t.db, &task, &[])
+    let refused = teardown::run_with((&t.db, &crate::publisher()), &task, &[])
         .await
         .expect_err("the sandbox is locked");
     assert!(refused.contains("still running"), "{refused}");
@@ -119,7 +123,7 @@ async fn a_run_that_cannot_take_the_sandboxs_lock_removes_nothing() {
     assert!(other.is_some(), "dev-b2's lock is not dev-a1's");
 
     held.release().await;
-    let done = teardown::run_with(&t.db, &task, &[])
+    let done = teardown::run_with((&t.db, &crate::publisher()), &task, &[])
         .await
         .expect("torn down once the lock is free");
     assert!(done.contains("dev-a1 torn down"), "{done}");
@@ -156,7 +160,9 @@ async fn a_teardown_of_a_deleted_apps_sandbox_still_removes_its_homes() {
         reason: "deleted".into(),
         marked_at_micros: 1,
     };
-    let done = teardown::run(&t.db, &task).await.expect("torn down");
+    let done = teardown::run((&t.db, &crate::publisher()), &task)
+        .await
+        .expect("torn down");
     assert!(done.contains("its row was already gone"), "{done}");
     assert_eq!(objects(app.id, &sandbox("a1")).await, 0);
     assert_eq!(secret(&app, "dev-a1").await, None);

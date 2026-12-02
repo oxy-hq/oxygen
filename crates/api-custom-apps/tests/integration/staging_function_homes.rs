@@ -13,10 +13,9 @@
 //! host (`staging_functions`). Storage is the filesystem store `test_db` points
 //! `OXY_STATE_DIR` at; SES is a local mock.
 
+use crate::publishing::publish;
 use axum::http::StatusCode;
-use oxy_api_custom_apps::custom_apps_publish::{
-    OrgRef, PublishError, PublishInput, PublishResult, publish,
-};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, PublishResult};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use serde_json::{Value, json};
 

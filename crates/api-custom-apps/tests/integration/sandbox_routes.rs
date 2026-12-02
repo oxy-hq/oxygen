@@ -67,6 +67,9 @@ fn routes() -> Router {
         .route("/{id}/environments/{name}/planes", put(planes::set))
         .route("/{id}/environments/{name}/reset", post(reset::reset))
         .route("/{id}/environments/{name}/outbox", get(outbox::list))
+        // The reset's secrets arm drops the `ctx.env` cache through the
+        // publisher it takes from router state (domain CA3).
+        .with_state(crate::publisher())
 }
 
 fn with_console_layers(routes: Router) -> Router {

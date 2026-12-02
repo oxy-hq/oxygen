@@ -27,7 +27,7 @@ use oxy_shared::errors::OxyError;
 use sea_orm::DatabaseConnection;
 
 use super::{Failure, RevealResponse, SetSecretRequest, scope};
-use crate::custom_apps_functions::env_cache;
+use oxy_custom_apps::publisher::EnvCache;
 use oxy_custom_apps::secret_audit::WriteAudit;
 
 /// Whether a submitted value would land as the empty string.
@@ -53,7 +53,7 @@ pub(super) fn bare_key(raw: &str) -> Result<&str, Failure> {
 /// environment the value was read from when the request was a copy
 /// (`super::copy`), which the audit row records as `custom_app.secret.copied`.
 pub(super) async fn set(
-    db: &DatabaseConnection,
+    (db, env_cache): (&DatabaseConnection, &dyn EnvCache),
     app: &apps::Model,
     environment: &AppEnvironment,
     body: SetSecretRequest,
@@ -122,7 +122,7 @@ pub(super) async fn set(
         sink: &sink,
     };
     audit.record(action, copied_from).await;
-    env_cache::invalidate(app.id, environment);
+    env_cache.invalidate(app.id, environment);
     // 201 for a key the app did not have, 204 for a rotation: the write is an
     // upsert, and a client that has to say which one happened ("created" or
     // "updated") cannot tell from a 204 alone.
@@ -133,7 +133,7 @@ pub(super) async fn set(
 }
 
 pub(super) async fn delete(
-    db: &DatabaseConnection,
+    (db, env_cache): (&DatabaseConnection, &dyn EnvCache),
     app: &apps::Model,
     environment: &AppEnvironment,
     key: &str,
@@ -174,7 +174,7 @@ pub(super) async fn delete(
         sink: &sink,
     };
     audit.record("custom_app.secret.deleted", None).await;
-    env_cache::invalidate(app.id, environment);
+    env_cache.invalidate(app.id, environment);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -239,7 +239,7 @@ pub(super) async fn reveal(
 /// app's whole store. Staging is refused too: nothing tears staging down.
 /// The guard is this function's own, whatever its caller checked.
 pub(crate) async fn delete_environment_secrets(
-    db: &DatabaseConnection,
+    (db, env_cache): (&DatabaseConnection, &dyn EnvCache),
     project_id: uuid::Uuid,
     app_id: uuid::Uuid,
     environment: &AppEnvironment,
@@ -257,7 +257,7 @@ pub(crate) async fn delete_environment_secrets(
         .filter(|name| name.starts_with(&prefix))
         .collect();
     let deleted = delete_named_secrets(db, project_id, &names).await?;
-    env_cache::invalidate(app_id, environment);
+    env_cache.invalidate(app_id, environment);
     tracing::info!(%app_id, %environment, deleted, "environment secrets deleted");
     Ok(deleted)
 }

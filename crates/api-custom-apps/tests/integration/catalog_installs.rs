@@ -16,6 +16,7 @@
 //! Nextest gives each test its own process, so `OXY_OWNER` set here reaches no
 //! other test.
 
+use crate::publishing::publish;
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -26,7 +27,7 @@ use entity::{
 use flate2::{Compression, write::GzEncoder};
 use oxy_api_custom_apps::admin::apps::catalog::{get_catalog, list_app, unlist_app};
 use oxy_api_custom_apps::admin::apps::handlers::{create_app, delete_app, get_app, update_app};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_app_core::audit::RequestActor;
 use oxy_app_core::custom_app_environment::AppEnvironment;

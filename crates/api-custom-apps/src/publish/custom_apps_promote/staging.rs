@@ -15,12 +15,12 @@
 
 use entity::{app_builds, apps};
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use uuid::Uuid;
 
 use super::error::PromoteError;
 use super::production::{describe, load_build, lock_app, refuse_agent_built};
-use crate::custom_apps_env_schedules::reconcile::reconcile_environment;
 use crate::custom_apps_environments::{self, EnvAction};
 use crate::custom_apps_nonproduction::staging_task;
 use crate::{custom_apps_cache, custom_apps_migrations as migrations};
@@ -126,11 +126,13 @@ pub async fn queue_staging_migrations(
 /// Reconcile staging's schedule rows to the build it now serves. Best effort,
 /// as a publish's is: a failure is the move's warning, never a failed move.
 pub async fn reconcile_staging_schedules(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
 ) -> Vec<String> {
     let staging = AppEnvironment::Staging;
-    reconcile_environment(db, app, &staging)
+    publisher
+        .schedules
+        .reconcile_environment(db, app, &staging)
         .await
         .unwrap_or_else(|e| {
             tracing::warn!(app_id = %app.id, error = %e,
@@ -145,10 +147,12 @@ pub async fn reconcile_staging_schedules(
 /// Reconcile staging's event subscriptions to the build it now serves. Best
 /// effort, as its schedules are: a failure is the move's warning.
 pub async fn reconcile_staging_subscriptions(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
 ) -> Vec<String> {
-    crate::app_events::subscriptions::reconcile_environment(db, app, &AppEnvironment::Staging)
+    publisher
+        .events
+        .reconcile_environment(db, app, &AppEnvironment::Staging)
         .await
         .unwrap_or_else(|e| {
             tracing::warn!(app_id = %app.id, error = %e,

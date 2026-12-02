@@ -13,9 +13,10 @@
 //! The token here was minted **without** staging: the mark is every sandbox
 //! agent token's.
 
+use crate::publishing::publish_to;
 use axum::http::StatusCode;
 use oxy_api_custom_apps::custom_apps_env_resolve::resolve_function_environment;
-use oxy_api_custom_apps::custom_apps_publish::{PublishTarget, publish_to};
+use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use serde_json::{Value, json};
 use uuid::Uuid;

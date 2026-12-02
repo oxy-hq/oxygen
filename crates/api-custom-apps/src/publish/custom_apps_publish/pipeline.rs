@@ -41,13 +41,12 @@ use super::production_gate;
 use super::{
     PROMOTING_PUBLISH_DEPRECATED, PublishError, PublishInput, PublishOptions, PublishResult,
     PublishTarget, app_row_for, asset_manifest, build_id_taken, cache, drop_resolution_cache,
-    env_schedules, gc_builds, migrations, move_pointers, queue_migrations_for,
-    reconcile_moved_environment, record_build, record_functions, sandbox_agent_publish,
-    staging_task, store,
+    gc_builds, migrations, move_pointers, queue_migrations_for, reconcile_moved_environment,
+    record_build, record_functions, sandbox_agent_publish, staging_task, store,
 };
-use crate::app_events::subscriptions;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_custom_apps::publish_attempts::{Attempt, AttemptFacts, Failed, Stage, StageTimer};
+use oxy_custom_apps::publisher::Publisher as PublishSteps;
 
 /// `make()`'s future, built in this frame and moved to the heap (module
 /// docs): the caller's poll frame keeps a pointer and nothing of the future.
@@ -61,14 +60,16 @@ where
 /// [`super::publish_to`], once the credential has been held to its target:
 /// the stages, timed, and the attempt they make recorded.
 pub(super) fn store_and_point(
+    steps: PublishSteps,
     input: PublishInput,
     target: PublishTarget,
     options: PublishOptions,
 ) -> BoxFuture<'static, Result<PublishResult, Failed<PublishError>>> {
-    boxed(move || stored_and_pointed(input, target, options))
+    boxed(move || stored_and_pointed(steps, input, target, options))
 }
 
 async fn stored_and_pointed(
+    steps: PublishSteps,
     input: PublishInput,
     target: PublishTarget,
     options: PublishOptions,
@@ -77,7 +78,7 @@ async fn stored_and_pointed(
         .await
         .map_err(|e| Failed::unstaged(PublishError::Db(e.to_string())))?;
     let mut attempt = Attempt::begin(attempt_facts(&input, &target));
-    let published = boxed(|| stages(&db, input, &target, options, &mut attempt)).await;
+    let published = boxed(|| stages((&db, &steps), input, &target, options, &mut attempt)).await;
     attempt
         .finish(&db, published.as_ref().err().map(ToString::to_string))
         .await;
@@ -108,7 +109,7 @@ fn attempt_facts(input: &PublishInput, target: &PublishTarget) -> AttemptFacts {
 /// The stages in order, each clocked on `attempt`, which learns the app and
 /// the build as they are settled.
 async fn stages(
-    db: &DatabaseConnection,
+    (db, steps): (&DatabaseConnection, &PublishSteps),
     mut input: PublishInput,
     target: &PublishTarget,
     options: PublishOptions,
@@ -148,6 +149,7 @@ async fn stages(
     let mut guard = OrphanGuard::armed(db, app_id, &input.build_id, rollback);
     let ctx = Publishing {
         db,
+        steps,
         app_id,
         input: &input,
         target,
@@ -194,6 +196,8 @@ async fn authorize_refusing_promote(
 /// What every stage after the app row's upsert reads.
 struct Publishing<'a> {
     db: &'a DatabaseConnection,
+    /// What the steps around the pointer move run through (domain CA3).
+    steps: &'a PublishSteps,
     app_id: Uuid,
     input: &'a PublishInput,
     target: &'a PublishTarget,
@@ -368,17 +372,20 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
     // migrations made them, and off those it no longer declares; refused, still
     // before the pointer moves, with a migration's statuses
     // (`oltp_changes::install`). Nothing without the org's `oltp_changes`.
-    let captured = crate::oltp_changes::install::install_on_promote(
-        ctx.db,
-        ctx.org.id,
-        &input.app_slug,
-        ctx.inflated.declared_oltp_changes.as_ref(),
-    )
-    .await
-    .map_err(|e| {
-        tracing::warn!("publish: change capture failed for app {app_id}: {e}");
-        PublishError::Migration(e.into())
-    })?;
+    let captured = ctx
+        .steps
+        .oltp
+        .install_on_promote(
+            ctx.db,
+            ctx.org.id,
+            &input.app_slug,
+            ctx.inflated.declared_oltp_changes.as_ref(),
+        )
+        .await
+        .map_err(|e| {
+            tracing::warn!("publish: change capture failed for app {app_id}: {e}");
+            PublishError::Migration(e.into())
+        })?;
     if !captured.is_empty() {
         tracing::info!("publish: {} for app {app_id}", captured.summary());
     }
@@ -406,7 +413,10 @@ async fn promote(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<(), PublishErro
         tracing::info!("publish: Airhouse {} for app {app_id}", applied.summary());
     }
     // A listed catalog app's installs, each in its own org (`install`).
-    crate::custom_apps_migrations::migrate_installs(ctx.db, app_id, build_pk).await;
+    ctx.steps
+        .oltp
+        .migrate_installs(ctx.db, app_id, build_pk)
+        .await;
     Ok(())
 }
 
@@ -421,27 +431,24 @@ async fn point(ctx: &Publishing<'_>, build_pk: Uuid) -> Result<Vec<String>, Publ
     let (input, app_id) = (ctx.input, ctx.app_id);
     move_pointers(ctx.db, ctx.target, app_id, build_pk, input).await?;
     let mut warnings = if input.promote {
-        env_schedules::reconcile_production(
-            ctx.db,
-            app_id,
-            input.project_id,
-            &ctx.inflated.fn_specs,
-        )
-        .await
+        ctx.steps
+            .schedules
+            .reconcile_production(ctx.db, app_id, input.project_id, &ctx.inflated.fn_specs)
+            .await
     } else {
         Vec::new()
     };
     if input.promote {
-        warnings.extend(production_subscriptions(ctx.db, app_id, build_pk).await);
+        warnings.extend(production_subscriptions((ctx.db, ctx.steps), app_id, build_pk).await);
     }
-    warnings.extend(reconcile_moved_environment(ctx.db, ctx.target, app_id).await);
+    warnings.extend(reconcile_moved_environment((ctx.db, ctx.steps), ctx.target, app_id).await);
     Ok(warnings)
 }
 
 /// Production's event subscriptions, from the build the promoting publish
 /// made live (`app_events::subscriptions`). A warning, never a failure.
 async fn production_subscriptions(
-    db: &DatabaseConnection,
+    (db, steps): (&DatabaseConnection, &PublishSteps),
     app_id: Uuid,
     build_pk: Uuid,
 ) -> Vec<String> {
@@ -454,7 +461,7 @@ async fn production_subscriptions(
     }
     .await;
     match rows {
-        Ok(Some((app, build))) => subscriptions::reconcile_production(db, &app, &build).await,
+        Ok(Some((app, build))) => steps.events.reconcile_production(db, &app, &build).await,
         Ok(None) => Vec::new(),
         Err(e) => vec![format!(
             "production's event subscriptions could not be reconciled ({e}); they keep their \

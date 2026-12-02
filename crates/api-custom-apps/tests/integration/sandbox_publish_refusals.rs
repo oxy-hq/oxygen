@@ -5,11 +5,10 @@
 //! `authorize_publish`; and a sandbox deleted after the publish was admitted
 //! and before its pointer moved.
 
+use crate::publishing::publish_to;
 use axum::http::StatusCode;
 use entity::{app_builds, apps};
-use oxy_api_custom_apps::custom_apps_publish::{
-    PublishError, PublishResult, PublishTarget, publish_to,
-};
+use oxy_api_custom_apps::custom_apps_publish::{PublishError, PublishResult, PublishTarget};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,

@@ -145,7 +145,8 @@ fn the_teardown_executor_is_registered_for_its_kind() {
     assert!(
         squeezed.contains(
             "TaskSeam{kind:teardown::SANDBOX_TEARDOWN_KIND,\
-             build:|deps|{Arc::new(teardown::SandboxTeardownExecutor{db:deps.db.clone(),})},}"
+             build:|deps|{Arc::new(teardown::SandboxTeardownExecutor{db:deps.db.clone(),\
+             publisher:custom_apps_publisher(),})},}"
         ),
         "`custom_apps_seams::tasks` no longer hands in \
          the executor for SANDBOX_TEARDOWN_KIND"

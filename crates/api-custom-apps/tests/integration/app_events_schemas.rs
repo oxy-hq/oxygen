@@ -5,10 +5,11 @@
 //! every publish in any environment records one per declared event. A schema
 //! that is not valid JSON Schema refuses the publish before anything is stored.
 
+use crate::publishing::publish;
 use chrono::Utc;
 use entity::{apps, organizations, workspaces};
 use oxy_api_custom_apps::app_events::schema::{live_revision, revision_for};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
 use serde_json::{Value, json};
 use uuid::Uuid;

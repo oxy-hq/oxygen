@@ -9,12 +9,13 @@
 //! an OLTP or object-store fault are driven end to end: `admit` (a reused
 //! build id) and `inflate` (a bundle that is not a gzip).
 
+use crate::publishing::publish;
 use axum::extract::{Path, Query};
 use chrono::{Duration, Utc};
 use entity::{app_builds, app_publish_attempts};
 use oxy_api_custom_apps::admin::apps::publishes::{PublishesQuery, list_publishes};
 use oxy_api_custom_apps::custom_apps_publish::{
-    PublishOptions, PublishTarget, Publisher, publish, publish_staged,
+    PublishOptions, PublishTarget, Publisher, publish_staged,
 };
 use oxy_custom_apps::publish_attempts::{KEEP_ATTEMPTS, Stage};
 use sea_orm::{
@@ -120,6 +121,7 @@ async fn a_refused_publish_is_recorded_at_the_stage_that_refused_it() {
 
     // admit: the build id is taken.
     let reused = publish_staged(
+        &crate::publisher(),
         input(&t, "refused", "b-1", false, who()),
         PublishTarget::Channels,
         PublishOptions::default(),
@@ -131,9 +133,14 @@ async fn a_refused_publish_is_recorded_at_the_stage_that_refused_it() {
     // inflate: the bundle is not a gzip.
     let mut garbled = input(&t, "refused", "b-2", false, who());
     garbled.tarball = b"not a tarball".to_vec();
-    let bad = publish_staged(garbled, PublishTarget::Channels, PublishOptions::default())
-        .await
-        .expect_err("a bundle that is not a gzip is refused");
+    let bad = publish_staged(
+        &crate::publisher(),
+        garbled,
+        PublishTarget::Channels,
+        PublishOptions::default(),
+    )
+    .await
+    .expect_err("a bundle that is not a gzip is refused");
     assert_eq!(bad.stage, Some(Stage::Inflate));
 
     let rows = attempts(&db, app_id).await;
@@ -249,6 +256,7 @@ async fn an_unauthorized_publish_writes_no_attempt_into_another_orgs_app() {
     let mut named_victim = input(&victim, "victim-app", "evil-1", false, as_intruder());
     named_victim.build_id = "x".repeat(10_000);
     let refused = publish_staged(
+        &crate::publisher(),
         named_victim,
         PublishTarget::Channels,
         PublishOptions::default(),

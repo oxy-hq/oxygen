@@ -7,9 +7,10 @@
 //! `dev-a`, owning the name must not open what the colleague's left behind:
 //! not by list, not by id, and not through a replayed idempotency key.
 
+use crate::publishing::publish_to;
 use axum::http::StatusCode;
 use entity::app_environments;
-use oxy_api_custom_apps::custom_apps_publish::{PublishTarget, publish_to};
+use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;

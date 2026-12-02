@@ -986,7 +986,11 @@ pub async fn update_app(
 /// The body is optional: `{"override_checks": {"reason": "…"}}` makes the draft
 /// live past the promote checks gate (`custom_apps_promote::checks_override`).
 pub async fn publish_app(
-    _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    // With what the move runs its steps through (domain CA3).
+    (_, axum::extract::State(publisher)): (
+        oxy_app_core::agent_refusal::RefuseSandboxAgent,
+        axum::extract::State<oxy_custom_apps::publisher::Publisher>,
+    ),
     user: oxy_app_core::audit::RequestActor,
     marker: Option<axum::Extension<oxy_auth::types::AppPublishTokenAuth>>,
     Path(id): Path<Uuid>,
@@ -1007,7 +1011,8 @@ pub async fn publish_app(
     };
     // A bare status, as always — but for a draft a sandbox agent token
     // published, which is `409 draft_published_by_agent` with who and what to do.
-    let updated = publish_one_asking(&db, id, &user, AuditedBy::Caller, checks).await?;
+    let updated =
+        publish_one_asking((&db, &publisher), id, &user, AuditedBy::Caller, checks).await?;
     crate::custom_apps_auth::invalidate_access_cache();
     let org = load_org(&db, updated.org_id).await?;
 
@@ -1362,6 +1367,8 @@ pub async fn list_builds(Path(id): Path<Uuid>) -> Result<Json<BuildHistoryRespon
 /// `404 build_not_found`. One `app.rolled_back` audit row.
 pub async fn rollback_app(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    // What the move runs its steps through (domain CA3).
+    axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
     actor: oxy_app_core::audit::RequestActor,
     Path(id): Path<Uuid>,
     Json(req): Json<RollbackRequest>,
@@ -1417,7 +1424,7 @@ pub async fn rollback_app(
         break_listeners: false,
         checks,
     };
-    let moved = crate::custom_apps_promote::move_production(&db, &mv)
+    let moved = crate::custom_apps_promote::move_production(&db, &publisher, &mv)
         .await
         .map_err(|e| {
             tracing::warn!("rollback_app {id} refused: {e}");
@@ -1430,8 +1437,10 @@ pub async fn rollback_app(
         tracing::warn!("rollback_app {id}: {warning}");
     }
     // Best effort, as a promote's: a failure is logged, never a failed rollback.
-    for warning in
-        crate::app_events::subscriptions::reconcile_production(&db, &moved.app, &build).await
+    for warning in publisher
+        .events
+        .reconcile_production(&db, &moved.app, &build)
+        .await
     {
         tracing::warn!("rollback_app {id}: {warning}");
     }
@@ -1512,6 +1521,8 @@ async fn delete_app_unscoped(
 /// `POST /api/customer-apps/batch/publish` — publish many apps at once.
 pub async fn batch_publish_apps(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    // What each move runs its steps through (domain CA3).
+    axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
     actor: oxy_app_core::audit::RequestActor,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
@@ -1526,7 +1537,8 @@ pub async fn batch_publish_apps(
         publish_token: false,
     };
     for id in ids {
-        let published = publish_one_asking(&db, id, &actor, AuditedBy::Move, checks).await;
+        let published =
+            publish_one_asking((&db, &publisher), id, &actor, AuditedBy::Move, checks).await;
         results.push(match published {
             Ok(_) => BatchItemResult::ok(id),
             Err(e) => BatchItemResult::refused(id, e),
@@ -1547,6 +1559,8 @@ pub async fn batch_publish_apps(
 /// per-item failure.
 pub async fn batch_promote_latest_apps(
     _: oxy_app_core::agent_refusal::RefuseSandboxAgent,
+    // What each move runs its steps through (domain CA3).
+    axum::extract::State(publisher): axum::extract::State<oxy_custom_apps::publisher::Publisher>,
     actor: oxy_app_core::audit::RequestActor,
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
@@ -1561,7 +1575,8 @@ pub async fn batch_promote_latest_apps(
         publish_token: false,
     };
     for id in ids {
-        let promoted = promote_latest_one(&db, id, &actor, AuditedBy::Move, checks).await;
+        let promoted =
+            promote_latest_one((&db, &publisher), id, &actor, AuditedBy::Move, checks).await;
         results.push(match promoted {
             Ok(_) => BatchItemResult::ok(id),
             Err(e) => BatchItemResult::refused(id, e),

@@ -91,7 +91,10 @@ pub mod fixture {
 
     /// Drop the demo workspace row and every seeded example app (`oxy dev seed --clear`).
     pub async fn clear_demo() -> Result<(), OxyError> {
-        super::clear_demo(Some(oxy_api_custom_apps::seed::example_apps())).await
+        super::clear_demo(Some(oxy_api_custom_apps::seed::example_apps::<
+            crate::custom_apps_seams::SeamPublisher,
+        >()))
+        .await
     }
 
     /// The demo seed's rows and the example apps, no compile, no LLM keys and
@@ -105,7 +108,9 @@ pub mod fixture {
                 fixtures: false,
                 airhouse: false,
             },
-            Some(oxy_api_custom_apps::seed::example_apps()),
+            Some(oxy_api_custom_apps::seed::example_apps::<
+                crate::custom_apps_seams::SeamPublisher,
+            >()),
         )
         .await
     }

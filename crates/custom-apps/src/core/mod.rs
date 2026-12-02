@@ -43,6 +43,8 @@ pub mod platform_access;
 /// The promote saga's vocabulary the promote checks read, and its two ports.
 pub mod promotion;
 pub mod publish_authz;
+/// The publish saga's carrier and its four ports (domain CA3).
+pub mod publisher;
 pub mod reach;
 /// The data plane's read-only SQL gate and row cap (`/query`, `ctx.query`).
 pub mod read_only_sql;

@@ -29,6 +29,9 @@ use chrono::Utc;
 use entity::{app_builds, app_functions, apps, organizations, workspaces};
 use flate2::read::GzDecoder;
 use oxy_app_core::custom_app_environment::AppEnvironment;
+// The saga's carrier (domain CA3), named apart from this module's own
+// [`Publisher`], the person or token a build is published by.
+use oxy_custom_apps::publisher::Publisher as PublishSteps;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, ModelTrait,
     QueryFilter, TransactionTrait,
@@ -38,7 +41,6 @@ use tar::Archive;
 use uuid::Uuid;
 
 use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
-use crate::custom_apps_env_schedules::reconcile as env_schedules;
 use crate::custom_apps_nonproduction::publish as staging;
 use crate::custom_apps_nonproduction::staging_task;
 use crate::custom_apps_publish_form::PublishForm;
@@ -1635,8 +1637,11 @@ async fn gate_promotion(db: &DatabaseConnection, build_pk: Uuid) -> Result<(), P
 
 /// Today's publish: [`publish_to`] the app's channels — staging, and
 /// production with `promote`.
-pub async fn publish(input: PublishInput) -> Result<PublishResult, PublishError> {
-    publish_to(input, PublishTarget::Channels).await
+pub async fn publish(
+    steps: &PublishSteps,
+    input: PublishInput,
+) -> Result<PublishResult, PublishError> {
+    publish_to(steps, input, PublishTarget::Channels).await
 }
 
 /// What a publish request asks beside its bundle.
@@ -1663,26 +1668,33 @@ pub struct PublishOptions {
 /// the staging the token was granted ([`PublishTarget::AgentDraft`]) —
 /// whoever the caller of this function is
 /// (`custom_apps_sandboxes::agent_publish`).
+///
+/// `steps` is what the publish runs around the pointer move (domain CA3): the
+/// OLTP store's change capture, the catalog installs, the schedules and the
+/// event subscriptions.
 pub async fn publish_to(
+    steps: &PublishSteps,
     input: PublishInput,
     target: PublishTarget,
 ) -> Result<PublishResult, PublishError> {
-    publish_with(input, target, PublishOptions::default()).await
+    publish_with(steps, input, target, PublishOptions::default()).await
 }
 
 /// [`publish_to`], with the request's [`PublishOptions`].
 pub async fn publish_with(
+    steps: &PublishSteps,
     input: PublishInput,
     target: PublishTarget,
     options: PublishOptions,
 ) -> Result<PublishResult, PublishError> {
-    publish_staged(input, target, options)
+    publish_staged(steps, input, target, options)
         .await
         .map_err(|failed| failed.error)
 }
 
 /// [`publish_with`], a refusal carrying the pipeline stage it was refused at.
 pub async fn publish_staged(
+    steps: &PublishSteps,
     input: PublishInput,
     target: PublishTarget,
     options: PublishOptions,
@@ -1690,7 +1702,7 @@ pub async fn publish_staged(
     use oxy_custom_apps::publish_attempts::Failed;
     let agent =
         sandbox_agent_publish::AgentPublish::of(&input, &target).map_err(Failed::unstaged)?;
-    let published = pipeline::store_and_point(input, target, options).await;
+    let published = pipeline::store_and_point(steps.clone(), input, target, options).await;
     match agent {
         Some(agent) => published.map_err(|failed| failed.map(|refused| agent.sees(refused))),
         None => published,
@@ -1748,7 +1760,7 @@ async fn move_pointers(
 /// an agent's draft, the sandbox for a sandbox's. A failure is the publish's
 /// warning, never its failure; the next publish or flip of the switch retries.
 async fn reconcile_moved_environment(
-    db: &DatabaseConnection,
+    (db, steps): (&DatabaseConnection, &PublishSteps),
     target: &PublishTarget,
     app_id: Uuid,
 ) -> Vec<String> {
@@ -1758,11 +1770,15 @@ async fn reconcile_moved_environment(
         Ok(None) => return Vec::new(),
         Err(e) => return vec![environment_schedules_warning(&environment, &e)],
     };
-    let mut warnings = env_schedules::reconcile_environment(db, &app, &environment)
+    let mut warnings = steps
+        .schedules
+        .reconcile_environment(db, &app, &environment)
         .await
         .unwrap_or_else(|e| vec![environment_schedules_warning(&environment, &e)]);
     warnings.extend(
-        crate::app_events::subscriptions::reconcile_environment(db, &app, &environment)
+        steps
+            .events
+            .reconcile_environment(db, &app, &environment)
             .await
             .unwrap_or_else(|e| vec![environment_subscriptions_warning(&environment, &e)]),
     );
@@ -1840,6 +1856,8 @@ pub async fn publish_handler(
     // Present iff authenticated via an app publish token; its `app_id` is set only
     // for OIDC-minted machine tokens.
     marker: Option<axum::Extension<oxy_auth::types::AppPublishTokenAuth>>,
+    // What the publish runs its steps through (domain CA3).
+    axum::extract::State(steps): axum::extract::State<PublishSteps>,
     multipart: Multipart,
 ) -> Result<Json<PublishResult>, PublishRefusal> {
     let user = &actor.user;
@@ -1855,7 +1873,7 @@ pub async fn publish_handler(
     // A sandbox agent token is told a sandbox that is not its own as its
     // other routes tell it; everyone else reads the text they always did.
     let agent = credential.is_agent();
-    let published = publish_staged(input, target, options)
+    let published = publish_staged(&steps, input, target, options)
         .await
         .map_err(|failed| PublishRefusal::told(failed.error, agent).at_stage(failed.stage))?;
     // One audit row for every publish that succeeded, whatever the credential.

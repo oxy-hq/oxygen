@@ -9,6 +9,7 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome};
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use futures::FutureExt;
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -18,6 +19,9 @@ use super::teardown::{SANDBOX_TEARDOWN_KIND, SandboxTeardownTask, run};
 
 pub struct SandboxTeardownExecutor {
     pub db: DatabaseConnection,
+    /// What the teardown's secrets removal drops the `ctx.env` cache through
+    /// (domain CA3).
+    pub publisher: Publisher,
 }
 
 #[async_trait]
@@ -26,9 +30,9 @@ impl TaskExecutor for SandboxTeardownExecutor {
         let task = SandboxTeardownTask::from_spec(&assignment.spec)?;
         let (event_tx, event_rx) = mpsc::channel(1);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
-        let db = self.db.clone();
+        let (db, publisher) = (self.db.clone(), self.publisher.clone());
         tokio::spawn(async move {
-            let outcome = run_guarded(&db, &task).await;
+            let outcome = run_guarded((&db, &publisher), &task).await;
             let _ = outcome_tx.send(outcome).await;
             drop(event_tx);
         });
@@ -43,8 +47,11 @@ impl TaskExecutor for SandboxTeardownExecutor {
 
 /// The task's outcome. A panic still ends in `Failed`, or the run would stay
 /// `running` with no terminal event.
-async fn run_guarded(db: &DatabaseConnection, task: &SandboxTeardownTask) -> TaskOutcome {
-    let run = std::panic::AssertUnwindSafe(run(db, task))
+async fn run_guarded(
+    steps: (&DatabaseConnection, &Publisher),
+    task: &SandboxTeardownTask,
+) -> TaskOutcome {
+    let run = std::panic::AssertUnwindSafe(run(steps, task))
         .catch_unwind()
         .await;
     let metadata = json!({

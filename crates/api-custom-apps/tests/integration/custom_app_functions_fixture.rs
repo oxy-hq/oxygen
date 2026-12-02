@@ -32,6 +32,7 @@
 
 use std::sync::Arc;
 
+use crate::publishing::publish;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
@@ -40,7 +41,7 @@ use chrono::Utc;
 use entity::prelude::{AppFunctionInvocations, Organizations};
 use entity::{app_function_invocations, org_members, org_members::OrgRole, organizations};
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishResult, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishResult};
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
 use oxy_api_custom_apps::serve as custom_apps_serve;
 use oxy_auth::types::Identity;
@@ -260,9 +261,15 @@ pub(crate) async fn promote_staging(t: &Tenant, app_id: Uuid) {
         from: "staging".to_string(),
         ..Default::default()
     };
-    act::promote(&t.db, &t.guest(), app_id, "production", &request)
-        .await
-        .expect("staging's build is promoted to production");
+    act::promote(
+        (&t.db, &crate::publisher()),
+        &t.guest(),
+        app_id,
+        "production",
+        &request,
+    )
+    .await
+    .expect("staging's build is promoted to production");
 }
 
 /// Publishes `functions` as build `build_id` of app `slug`, promoted (to

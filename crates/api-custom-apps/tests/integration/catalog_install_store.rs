@@ -88,7 +88,7 @@ async fn release(
     let mut publishing = input(publisher, slug, build, tarball);
     publishing.project_id = workspace;
     publishing.promote = true;
-    oxy_api_custom_apps::custom_apps_publish::publish(publishing)
+    crate::publishing::publish(publishing)
         .await
         .expect("the catalog app publishes and migrates its own store")
         .app_id

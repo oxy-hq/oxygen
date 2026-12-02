@@ -14,6 +14,7 @@
 
 use std::sync::Arc;
 
+use crate::publishing::{publish, publish_to};
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use axum::routing::post;
@@ -21,9 +22,7 @@ use axum::{Router, middleware};
 use oxy_api_custom_apps::admin::apps::handlers::run_function_job;
 use oxy_api_custom_apps::custom_apps_functions::handle_function_request;
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
-use oxy_api_custom_apps::custom_apps_publish::{
-    PublishError, PublishTarget, publish, publish_handler, publish_to,
-};
+use oxy_api_custom_apps::custom_apps_publish::{PublishError, PublishTarget, publish_handler};
 use oxy_auth::middleware::{AuthState, auth_middleware};
 use oxy_auth::token::SandboxAgent;
 use serde_json::Value;
@@ -34,8 +33,18 @@ use crate::custom_app_functions_fixture::invocations;
 use crate::sandbox_publish::{input, queued, sandbox};
 
 /// A handler behind authentication alone: no route allow-list.
-pub(super) fn unfenced(path: &str, handler: axum::routing::MethodRouter) -> Router {
-    authenticated(Router::new().route(path, handler))
+///
+/// Over the publisher the publish handler takes from router state (domain
+/// CA3), as the seam builds it.
+pub(super) fn unfenced(
+    path: &str,
+    handler: axum::routing::MethodRouter<oxy_custom_apps::publisher::Publisher>,
+) -> Router {
+    authenticated(
+        Router::new()
+            .route(path, handler)
+            .with_state(crate::publisher()),
+    )
 }
 
 /// `router` with authentication alone in front, as [`unfenced`] mounts one

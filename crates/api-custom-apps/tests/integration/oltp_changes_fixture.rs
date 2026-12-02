@@ -17,11 +17,10 @@
 use std::future::Future;
 use std::sync::Arc;
 
+use crate::publishing::publish;
 use chrono::Utc;
 use futures::FutureExt as _;
-use oxy_api_custom_apps::custom_apps_publish::{
-    OrgRef, PublishError, PublishInput, PublishResult, publish,
-};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, PublishResult};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_oltp::entity::tenants as oltp_tenants;
 use oxy_oltp::migrator::{owner_dsn, tenant_for_org};

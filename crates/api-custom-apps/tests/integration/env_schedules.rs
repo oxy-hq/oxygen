@@ -16,6 +16,7 @@
 
 use std::sync::Arc;
 
+use crate::publishing::publish_to;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_pipeline::WorkflowWorkspaceContext;
 use agentic_runtime::worker::TaskExecutor;
@@ -28,7 +29,7 @@ use oxy_api_custom_apps::app_function_executor::{APP_FUNCTION_KIND, AppFunctionT
 use oxy_api_custom_apps::custom_apps_env_schedules::handlers::{
     self as switch, EnvironmentSchedules, SwitchRequest,
 };
-use oxy_api_custom_apps::custom_apps_publish::{PublishTarget, publish_to};
+use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 use oxy_custom_apps::sandbox_activity as activity;
@@ -119,7 +120,8 @@ pub(crate) async fn flip(
 ) -> Result<EnvironmentSchedules, (StatusCode, Value)> {
     let path = Path((app, name.to_string()));
     let body = Json(SwitchRequest { enabled });
-    match switch::set(RefuseSandboxAgent, t.guest(), None, path, body).await {
+    let refusal = (RefuseSandboxAgent, axum::extract::State(crate::publisher()));
+    match switch::set(refusal, t.guest(), None, path, body).await {
         Ok(Json(shown)) => Ok(shown),
         Err(refused) => {
             let response = refused.into_response();

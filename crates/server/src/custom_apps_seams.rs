@@ -127,7 +127,11 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                 Arc::new(
                     oxy_api_custom_apps_build_checks::production::followup::ProductionFailedExecutor {
                         db: deps.db.clone(),
-                        rollback: Arc::new(oxy_api_custom_apps::custom_apps_promote::act::PlatformRollback),
+                        rollback: Arc::new(
+                            oxy_api_custom_apps::custom_apps_promote::act::PlatformRollback {
+                                publisher: custom_apps_publisher(),
+                            },
+                        ),
                     },
                 )
             },
@@ -154,6 +158,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(teardown::SandboxTeardownExecutor {
                     db: deps.db.clone(),
+                    publisher: custom_apps_publisher(),
                 })
             },
         },
@@ -240,11 +245,23 @@ pub fn custom_apps_build_check_routers() -> (axum::Router, axum::Router) {
     )
 }
 
+/// The demo seed's publisher door (`oxy_api_custom_apps::seed::SeedPublisher`):
+/// [`custom_apps_publisher`], named by type because the seed seam's callbacks
+/// are `fn` pointers. `oxy dev seed` and its integration-test fixture
+/// (`dev::seed::fixture`) both pass it.
+pub(crate) struct SeamPublisher;
+
+impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
+    fn publisher() -> oxy_custom_apps::publisher::Publisher {
+        custom_apps_publisher()
+    }
+}
+
 /// `oxy-api-custom-apps`' state (domain S1): the platform database port its
 /// guards read, the tenancy membership port the shell context asks, and the
 /// Layer-1 preagg cache a home widget's function compiles through, copied out
-/// of `AppState`'s own fields. Public so a sibling surface's tests build the
-/// state the mount builds.
+/// of `AppState`'s own fields, and the publish saga's [`custom_apps_publisher`].
+/// Public so a sibling surface's tests build the state the mount builds.
 pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsState {
     oxy_api_custom_apps::CustomAppsState {
         platform: state.platform_db.clone(),
@@ -253,6 +270,22 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
             cache: state.preagg_cache.clone(),
             renewal_threshold_secs: state.preagg_renewal_threshold_secs,
         },
+        publisher: custom_apps_publisher(),
+    }
+}
+
+/// The publish saga's carrier (`oxy_custom_apps::publisher`, domain CA3), over
+/// the surface's adapters: the OLTP store's capture and the catalog installs,
+/// the environment schedules, the event subscriptions, and the function
+/// runtime's one `ctx.env` cache. Built here, never defaulted: the surface's
+/// state, its task executors and its seeds each take it from this door.
+pub fn custom_apps_publisher() -> oxy_custom_apps::publisher::Publisher {
+    use oxy_api_custom_apps::publisher_adapters as adapters;
+    oxy_custom_apps::publisher::Publisher {
+        oltp: Arc::new(adapters::OltpStoreInstalls),
+        schedules: Arc::new(adapters::EnvScheduleRows),
+        events: Arc::new(adapters::EventSubscriptionRows),
+        env_cache: Arc::new(adapters::FunctionsEnvCache),
     }
 }
 
@@ -320,7 +353,9 @@ pub(crate) fn decision_host(
 
 /// The staff console's publish and unpublish, for the partner console to call.
 pub(crate) fn app_lifecycle() -> Arc<dyn oxy_app_core::app_lifecycle::AppLifecycle> {
-    Arc::new(oxy_api_custom_apps::app_lifecycle::Lifecycle)
+    Arc::new(oxy_api_custom_apps::app_lifecycle::Lifecycle {
+        publisher: custom_apps_publisher(),
+    })
 }
 
 /// The pin a planes write calls to point an environment's semantic plane at a

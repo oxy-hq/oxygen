@@ -11,7 +11,7 @@
 //! third-party calls on a timer, which is staff's to decide; a token is not
 //! on this route's allow-list either.
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use chrono::{DateTime, FixedOffset};
 use entity::{app_environments, apps};
@@ -19,13 +19,14 @@ use oxy_app_core::audit::{self, RequestActor};
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::SwitchError;
-use super::reconcile::{Scope, owned, reconcile_environment};
+use super::reconcile::{Scope, owned};
 use crate::custom_apps_sandboxes::SandboxError;
 use crate::custom_apps_sandboxes::handlers::{Admitted, Door, admit, parse};
 use crate::custom_apps_sandboxes::ops::scoped;
@@ -90,7 +91,8 @@ pub async fn show(
 /// failure is a warning on the answer, not an error — the next publish to
 /// the environment, or flipping it again, reconciles the rows.
 pub async fn set(
-    _: RefuseSandboxAgent,
+    // With what the reconcile runs through (domain CA3).
+    (_, State(publisher)): (RefuseSandboxAgent, State<Publisher>),
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, name)): Path<(Uuid, String)>,
@@ -102,7 +104,9 @@ pub async fn set(
     let entry = audit::AuditEntry::for_request(&actor, "app.environment.schedules")
         .metadata(serde_json::json!({ "enabled": body.enabled }));
     audit::record_best_effort(&db, scoped(entry, &app, &environment)).await;
-    let warnings = reconcile_environment(&db, &app, &environment)
+    let warnings = publisher
+        .schedules
+        .reconcile_environment(&db, &app, &environment)
         .await
         .unwrap_or_else(|e| vec![unreconciled(&environment, &e)]);
     let mut shown = read_back(&db, &app, &environment, body.enabled).await?;

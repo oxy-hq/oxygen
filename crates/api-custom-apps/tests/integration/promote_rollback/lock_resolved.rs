@@ -53,9 +53,13 @@ fn move_to(agent: &Agent, build: BuildRef) -> ProductionMove {
 async fn the_draft_is_the_build_staging_serves_when_nothing_races() {
     let agent = agent().await;
     let (_, stg) = fixture_builds(&agent).await;
-    move_production(&agent.t.db, &move_to(&agent, BuildRef::Draft))
-        .await
-        .expect("make the draft live");
+    move_production(
+        &agent.t.db,
+        &crate::publisher(),
+        &move_to(&agent, BuildRef::Draft),
+    )
+    .await
+    .expect("make the draft live");
     assert_eq!(pointers(&agent).await.0, Some(stg));
 }
 

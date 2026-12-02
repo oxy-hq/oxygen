@@ -67,11 +67,12 @@ use crate::app_events::gate::{self, GateScope};
 use crate::custom_apps_agent_built::AgentBuilt;
 use crate::custom_apps_build_state::{BuildState, PromoteRefusal};
 use crate::custom_apps_environments::{self, EnvAction};
-use crate::oltp_changes::install::{InstallSummary, install_on_promote};
+use crate::oltp_changes::install::InstallSummary;
 use crate::{
     custom_apps_build_history as history, custom_apps_cache, custom_apps_migrations as migrations,
 };
 use oxy_custom_apps::build_checks::queue as build_checks;
+use oxy_custom_apps::publisher::Publisher;
 
 /// One move of production's pointer.
 #[derive(Debug, Clone)]
@@ -145,16 +146,19 @@ const MAX_RESOLVES: usize = 3;
 /// the newer build is admitted and migrated like any other and wins.
 pub async fn move_production(
     db: &DatabaseConnection,
+    publisher: &Publisher,
     mv: &ProductionMove,
 ) -> Result<Moved, PromoteError> {
-    move_production_audited(db, mv, None).await
+    move_production_audited(db, publisher, mv, None).await
 }
 
 /// [`move_production`] that also writes `audit`'s row (`audit`) in the move's
 /// transaction: a refused move leaves no row, and a row that cannot be
-/// written leaves no move.
+/// written leaves no move. `publisher` runs the steps around the move: the
+/// OLTP store's change capture and the catalog installs' migrations.
 pub async fn move_production_audited(
     db: &DatabaseConnection,
+    publisher: &Publisher,
     mv: &ProductionMove,
     audit: Option<&MoveAudit<'_>>,
 ) -> Result<Moved, PromoteError> {
@@ -171,7 +175,7 @@ pub async fn move_production_audited(
         // overrides, still before any migration applies.
         let (warnings, broken_listeners) =
             event_gate(db, &app, &build, mv.action, mv.break_listeners).await?;
-        let applied = apply_migrations(db, &app, &build).await?;
+        let applied = apply_migrations((db, publisher), &app, &build).await?;
         let txn = db
             .begin()
             .await
@@ -470,7 +474,7 @@ async fn agent_built_refusal<C: ConnectionTrait>(
 /// production before the pointer moves, and change capture installed on the
 /// tables it declares between the two.
 async fn apply_migrations(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Result<MigrationsApplied, PromoteError> {
@@ -487,7 +491,7 @@ async fn apply_migrations(
         },
     )
     .await?;
-    let captured = install_capture(db, app, build).await?;
+    let captured = install_capture((db, publisher), app, build).await?;
     crate::custom_apps_migrations::promote_nudge::nudge_after_install(
         db,
         app.org_id,
@@ -509,7 +513,7 @@ async fn apply_migrations(
         }
     }
     // A listed catalog app's installs, each in its own org (`install`).
-    crate::custom_apps_migrations::migrate_installs(db, app.id, build.id).await;
+    publisher.oltp.migrate_installs(db, app.id, build.id).await;
     Ok(MigrationsApplied {
         oltp: oltp.applied,
         airhouse: airhouse.applied,
@@ -521,7 +525,7 @@ async fn apply_migrations(
 /// it read it (`oltp_changes::install`). A refusal is answered as a
 /// migration's: the author's `422`, a retryable `409`.
 async fn install_capture(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Result<InstallSummary, PromoteError> {
@@ -532,7 +536,9 @@ async fn install_capture(
         .transpose()
         .map_err(|e| migrations::MigrationError::BadManifest(e.to_string()))?
         .flatten();
-    install_on_promote(db, app.org_id, &app.slug, declared.as_ref())
+    publisher
+        .oltp
+        .install_on_promote(db, app.org_id, &app.slug, declared.as_ref())
         .await
         .map_err(|e| PromoteError::Migration(e.into()))
 }

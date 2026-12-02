@@ -13,6 +13,7 @@
 use entity::{app_builds, organizations};
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -27,7 +28,7 @@ use crate::custom_apps_publish_audit;
 /// Publish every release and promote the first [`LIVE`]; the `app_builds.id`
 /// of each, in release order.
 pub async fn run(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     operator: &AuthenticatedUser,
     org: &organizations::Model,
     workspace_id: Uuid,
@@ -39,7 +40,7 @@ pub async fn run(
     let mut production: Option<Uuid> = None;
     for release in releases {
         let input = input(operator, org, workspace_id, release);
-        let published = publish_to(input, PublishTarget::Channels)
+        let published = publish_to(publisher, input, PublishTarget::Channels)
             .await
             .map_err(|e| FixtureError::step(format!("publish {}", release.label()), e))?;
         custom_apps_publish_audit::published(db, &actor, None, &published).await;
@@ -54,7 +55,7 @@ pub async fn run(
             expect_current: Some(production),
             ..Default::default()
         };
-        act::promote(db, &actor, app_id, "production", &request)
+        act::promote((db, publisher), &actor, app_id, "production", &request)
             .await
             .map_err(|e| FixtureError::step(format!("promote {}", release.label()), e))?;
         production = Some(build);

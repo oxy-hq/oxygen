@@ -67,9 +67,14 @@ pub(super) async fn storage(target: &ResetTarget<'_>) -> Result<PlaneReset, Sand
 pub(super) async fn secrets(target: &ResetTarget<'_>) -> Result<PlaneReset, SandboxError> {
     sandbox_only(target, Plane::Secrets)?;
     let app = target.app;
-    delete_environment_secrets(target.db, app.project_id, app.id, target.environment)
-        .await
-        .map_err(|e| SandboxError::db("delete the sandbox's secrets", e))?;
+    delete_environment_secrets(
+        (target.db, target.env_cache),
+        app.project_id,
+        app.id,
+        target.environment,
+    )
+    .await
+    .map_err(|e| SandboxError::db("delete the sandbox's secrets", e))?;
     Ok(done(Plane::Secrets))
 }
 

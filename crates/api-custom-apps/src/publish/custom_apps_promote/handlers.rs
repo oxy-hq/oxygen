@@ -8,10 +8,11 @@
 //! also needs `Action::AppNonProduction` (`resolve`). FleetOk: Postgres, the
 //! object store and migration connections — no working copy.
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_custom_apps::publisher::Publisher;
 use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
@@ -24,7 +25,8 @@ use oxy_app_core::agent_refusal::RefuseSandboxAgent;
 /// `POST /api/customer-apps/{id}/environments/{to}/promote` — the plan, or
 /// with no `dry_run` the act and its plan (`moved`, `migrations_applied`).
 pub async fn promote(
-    _: RefuseSandboxAgent,
+    // With the publisher the move runs its steps through (domain CA3).
+    (_, State(publisher)): (RefuseSandboxAgent, State<Publisher>),
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, to)): Path<(Uuid, String)>,
@@ -36,12 +38,15 @@ pub async fn promote(
     let db = establish_connection()
         .await
         .map_err(|e| PromoteError::internal("connect", e))?;
-    Ok(Json(act::promote(&db, &actor, id, &to, &req).await?))
+    Ok(Json(
+        act::promote((&db, &publisher), &actor, id, &to, &req).await?,
+    ))
 }
 
 /// `POST /api/customer-apps/{id}/environments/{name}/rollback`.
 pub async fn rollback(
-    _: RefuseSandboxAgent,
+    // With the publisher the move runs its steps through (domain CA3).
+    (_, State(publisher)): (RefuseSandboxAgent, State<Publisher>),
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, name)): Path<(Uuid, String)>,
@@ -53,5 +58,7 @@ pub async fn rollback(
     let db = establish_connection()
         .await
         .map_err(|e| PromoteError::internal("connect", e))?;
-    Ok(Json(act::rollback(&db, &actor, id, &name, &req).await?))
+    Ok(Json(
+        act::rollback((&db, &publisher), &actor, id, &name, &req).await?,
+    ))
 }

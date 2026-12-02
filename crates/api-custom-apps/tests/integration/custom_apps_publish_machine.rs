@@ -15,14 +15,13 @@
 mod personal_grant;
 
 use crate::common::{Schema, test_db, test_db_with};
+use crate::publishing::publish;
 use entity::{
     app_builds, app_environment_events, app_environments, apps, org_members, org_members::OrgRole,
     organizations, partner_publish_consent, users, workspaces,
 };
 use flate2::{Compression, write::GzEncoder};
-use oxy_api_custom_apps::custom_apps_publish::{
-    OrgRef, PublishError, PublishInput, Publisher, publish,
-};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, Publisher};
 use oxy_auth::types::{AppPublishTokenAuth, AuthenticatedUser};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,

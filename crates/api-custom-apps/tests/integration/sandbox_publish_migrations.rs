@@ -4,8 +4,9 @@
 //! window of their own so they never push out the build production would
 //! roll back to.
 
+use crate::publishing::publish_to;
 use entity::app_builds;
-use oxy_api_custom_apps::custom_apps_publish::{PublishTarget, publish_to};
+use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use oxy_api_custom_apps::custom_apps_sandboxes::lock::SandboxLock;
 use oxy_api_custom_apps::custom_apps_sandboxes::migrations_task::{
     self, SANDBOX_MIGRATIONS_KIND, SandboxMigrationsExecutor, SandboxMigrationsTask,

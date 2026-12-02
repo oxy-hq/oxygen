@@ -14,10 +14,10 @@
 use std::collections::BTreeMap;
 
 use entity::{app_builds, apps};
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::DatabaseConnection;
 
 use super::error::PromoteError;
-use crate::custom_apps_env_schedules::reconcile::reconcile_production;
 use crate::custom_apps_publish::function_specs;
 
 // The cadence vocabulary is `oxy-custom-apps`' since domain CA3: the promote
@@ -37,12 +37,15 @@ pub async fn diff(
 /// Re-register production's schedules from `build`'s manifest; the warnings
 /// are the reconcile's (a schedule that could not be written).
 pub async fn reconcile(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app: &apps::Model,
     build: &app_builds::Model,
 ) -> Vec<String> {
     let specs = function_specs(build.manifest_json.as_ref());
-    reconcile_production(db, app.id, app.project_id, &specs).await
+    publisher
+        .schedules
+        .reconcile_production(db, app.id, app.project_id, &specs)
+        .await
 }
 
 /// Production's function schedules for `app`, by function.

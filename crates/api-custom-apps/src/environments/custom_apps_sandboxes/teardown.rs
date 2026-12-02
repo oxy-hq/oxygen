@@ -35,6 +35,7 @@ use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use airhouse::preview_sql::registry::clear_shadow;
 use entity::{app_environments, apps};
 use oxy_app_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QuerySelect, Statement,
@@ -188,15 +189,20 @@ pub(super) async fn enqueue<C: ConnectionTrait>(
 /// not)` — and then the row is still there, still `deleting`.
 ///
 /// Waits [`BUSY_RETRY_DELAYS`] for the sandbox's lock; see [`run_with`].
-pub async fn run(db: &DatabaseConnection, task: &SandboxTeardownTask) -> Result<String, String> {
-    run_with(db, task, &BUSY_RETRY_DELAYS).await
+/// `publisher` drops the function runtime's `ctx.env` entries for the secrets
+/// it removes (domain CA3).
+pub async fn run(
+    (db, publisher): (&DatabaseConnection, &Publisher),
+    task: &SandboxTeardownTask,
+) -> Result<String, String> {
+    run_with((db, publisher), task, &BUSY_RETRY_DELAYS).await
 }
 
 /// [`run`], trying the sandbox's lock again after each of `lock_waits`. A
 /// sandbox another run — a teardown, or an apply of its migrations — still
 /// holds after the last is left alone: `Err`, nothing removed.
 pub async fn run_with(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     task: &SandboxTeardownTask,
     lock_waits: &[Duration],
 ) -> Result<String, String> {
@@ -208,7 +214,7 @@ pub async fn run_with(
         let busy = "another teardown or migration of it is still running";
         return Err(not_torn_down(task, "busy", busy.to_string()));
     };
-    let outcome = tear_down(db, task, &environment).await;
+    let outcome = tear_down((db, publisher), task, &environment).await;
     lock.release().await;
     outcome
 }
@@ -223,7 +229,7 @@ fn not_torn_down(task: &SandboxTeardownTask, step: &str, why: String) -> String 
 
 /// Everything that runs under the sandbox's lock.
 async fn tear_down(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     task: &SandboxTeardownTask,
     environment: &AppEnvironment,
 ) -> Result<String, String> {
@@ -248,7 +254,8 @@ async fn tear_down(
     delete_environment_assets(task.app_id, environment)
         .await
         .map_err(|e| not_torn_down(task, "storage", e.to_string()))?;
-    let secrets = delete_environment_secrets(db, task.workspace_id, task.app_id, environment)
+    let steps = (db, &*publisher.env_cache);
+    let secrets = delete_environment_secrets(steps, task.workspace_id, task.app_id, environment)
         .await
         .map_err(|e| not_torn_down(task, "secrets", e.to_string()))?;
     // Its function schedules, before anything slow: a row left would fire

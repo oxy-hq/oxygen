@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_custom_apps::publisher::Publisher;
 use oxy_server_authz::PlatformDatabase;
 use oxy_shared::domain::tenancy::TenancyMembership;
 
@@ -23,6 +24,9 @@ pub struct CustomAppsState {
     /// The Layer-1 pre-aggregation cache and its renewal threshold, which a
     /// home widget's function compiles `ctx.semantic` through.
     pub preagg: PreaggCacheCtx,
+    /// What a publish, a promote and a rollback run their steps through
+    /// (domain CA3): required, so a tree without it does not compile.
+    pub publisher: Publisher,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -40,5 +44,11 @@ impl FromRef<CustomAppsState> for Arc<dyn TenancyMembership> {
 impl FromRef<CustomAppsState> for PreaggCacheCtx {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.preagg.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Publisher {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.publisher.clone()
     }
 }

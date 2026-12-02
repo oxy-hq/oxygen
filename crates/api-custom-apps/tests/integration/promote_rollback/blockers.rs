@@ -2,8 +2,8 @@
 //! and retiring a registered schedule nobody named — and the schedules a move
 //! leaves registered.
 
+use crate::publishing::publish;
 use axum::http::StatusCode;
-use oxy_api_custom_apps::custom_apps_publish::publish;
 use serde_json::{Value, json};
 
 use super::{draft, fixture_builds, person, pointers, promote, rollback};

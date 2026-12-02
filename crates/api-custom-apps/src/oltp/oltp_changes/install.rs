@@ -67,7 +67,6 @@ use tokio_postgres::Client;
 use uuid::Uuid;
 
 use super::owner::{current_tenant, owner_client};
-use crate::custom_apps_migrations::MigrationError;
 
 mod attach;
 mod plan;
@@ -83,76 +82,10 @@ use plan::{Change, Installed, Plan, Recorded};
 const LATEST_SHAPE_SQL: &str = "SELECT schema_version, columns::text AS columns, primary_key \
        FROM oxy_changes.shapes WHERE relid = $1 ORDER BY schema_version DESC LIMIT 1";
 
-/// What one promote did to the app's capture, by table name.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct InstallSummary {
-    /// Captured from this promote on, and not before.
-    pub installed: Vec<String>,
-    /// Captured before; its captured columns or key changed, so it records a
-    /// new `schema_version`.
-    pub reshaped: Vec<String>,
-    /// No longer declared: its capture was removed and its shapes kept.
-    pub removed: Vec<String>,
-}
-
-impl InstallSummary {
-    pub fn is_empty(&self) -> bool {
-        self.installed.is_empty() && self.reshaped.is_empty() && self.removed.is_empty()
-    }
-
-    /// One line for the promote's log; empty when nothing changed, so a caller
-    /// can test it and log.
-    pub fn summary(&self) -> String {
-        let parts: Vec<String> = [
-            ("installed on", &self.installed),
-            ("reshaped on", &self.reshaped),
-            ("removed from", &self.removed),
-        ]
-        .into_iter()
-        .filter(|(_, tables)| !tables.is_empty())
-        .map(|(verb, tables)| format!("{verb} {}", tables.join(", ")))
-        .collect();
-        if parts.is_empty() {
-            String::new()
-        } else {
-            format!("change capture {}", parts.join("; "))
-        }
-    }
-}
-
-/// Why capture could not be installed. Two answers to "whose problem is
-/// this", as [`MigrationError`] gives them, and surfaced the same way.
-#[derive(Debug, thiserror::Error)]
-pub enum InstallError {
-    /// The build declares what its store cannot capture as it stands: a table
-    /// missing after the migrations or without a primary key, a reserved
-    /// column, a bad `exclude`, a name the capture SQL refuses. The author
-    /// changes the build; the same promote again changes nothing.
-    #[error("{0}")]
-    Author(String),
-    /// The store or the platform failed around the install: unreachable, not
-    /// provisioned, a statement that failed. The same promote again may pass.
-    #[error("{0}")]
-    Infra(String),
-}
-
-/// What [`MigrationError::Infra`] says was being applied.
-const APPLYING: &str = "change capture (oltpChanges)";
-
-/// Onto a migration's own surfaces: an author error is refused like a bad
-/// `migrations` block (`422`, `migration_failed` on a promote), an infra
-/// error like a store that dropped mid-apply (`409`, retryable).
-impl From<InstallError> for MigrationError {
-    fn from(e: InstallError) -> Self {
-        match e {
-            InstallError::Author(message) => MigrationError::BadManifest(message),
-            InstallError::Infra(message) => MigrationError::Infra {
-                filename: APPLYING.to_string(),
-                message,
-            },
-        }
-    }
-}
+// What a promote did to the capture and why one failed are
+// `oxy_custom_apps::oltp_changes::install`'s since domain CA3 (2026-12-02):
+// the publish saga's `OltpInstalls` port names them.
+pub use oxy_custom_apps::oltp_changes::install::{InstallError, InstallSummary};
 
 /// Install capture on the tables `declared` names, in the writer `app_slug`
 /// derives, and remove it from the tables that writer's capture covers and

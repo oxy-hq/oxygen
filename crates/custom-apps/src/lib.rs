@@ -86,10 +86,10 @@ pub use self::core::{
     automation_run, build_checks, build_state, cache, calls, catalog, custom_domains,
     decision_uses, env_resolve, environments, events, function_runs, function_trigger, gate,
     github_oidc_keys, manifest, non_production, oltp_changes, platform_access, promotion,
-    publish_authz, reach, read_only_sql, resolve, sandbox_activity, sandbox_instance, sandbox_own,
-    sandbox_reach, sandbox_retention, secret_audit, secret_declared, secret_grants, secret_scope,
-    shared_env, source, staging_build, staging_held, staging_pin, sync, thread_source,
-    workspace_actions, write_record,
+    publish_authz, publisher, reach, read_only_sql, resolve, sandbox_activity, sandbox_instance,
+    sandbox_own, sandbox_reach, sandbox_retention, secret_audit, secret_declared, secret_grants,
+    secret_scope, shared_env, source, staging_build, staging_held, staging_pin, sync,
+    thread_source, workspace_actions, write_record,
 };
 pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]

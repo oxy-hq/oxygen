@@ -15,16 +15,23 @@
 
 use entity::apps;
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use super::FixtureError;
-use crate::custom_apps_env_schedules::reconcile::{reconcile_production, retire_environment};
+use crate::custom_apps_env_schedules::reconcile::retire_environment;
 use crate::{custom_apps_build_store, custom_apps_cache, custom_apps_storage};
 
 /// Remove `app` (already proven to be the fixture's). Answers whether a row
 /// was deleted.
-pub async fn remove(db: &DatabaseConnection, app: &apps::Model) -> Result<bool, FixtureError> {
-    let warnings = reconcile_production(db, app.id, app.project_id, &[]).await;
+pub async fn remove(
+    (db, publisher): (&DatabaseConnection, &Publisher),
+    app: &apps::Model,
+) -> Result<bool, FixtureError> {
+    let warnings = publisher
+        .schedules
+        .reconcile_production(db, app.id, app.project_id, &[])
+        .await;
     if let Some(first) = warnings.into_iter().next() {
         return Err(FixtureError::step("retire production's schedules", first));
     }

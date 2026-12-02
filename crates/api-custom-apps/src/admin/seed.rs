@@ -8,6 +8,7 @@
 
 use airhouse::LOCAL_ORG_ID;
 use oxy_app_core::seams::{DemoSeedFacts, ExampleAppsSeam};
+use oxy_custom_apps::publisher::Publisher;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 use sea_orm::DatabaseConnection;
@@ -74,30 +75,40 @@ pub async fn deploy_example_apps(
     }
 }
 
-/// The seam `oxy dev seed` and the integration-test fixture pass to the seed.
-pub fn example_apps() -> ExampleAppsSeam {
+/// Where the seed's publisher comes from (domain CA3): the composition root's
+/// door, named by type. The seam's callbacks are plain `fn` pointers, which
+/// capture nothing, so the door is a type parameter of [`example_apps`] rather
+/// than a value it holds.
+pub trait SeedPublisher {
+    /// The publisher the demo fixture's publishes, promotes and clear run
+    /// their steps through.
+    fn publisher() -> Publisher;
+}
+
+/// The seam `oxy dev seed` and the integration-test fixture pass to the seed,
+/// its publisher from `P`.
+pub fn example_apps<P: SeedPublisher>() -> ExampleAppsSeam {
     ExampleAppsSeam {
         deploy: |conn, workspace_id, path, team, facts| {
             Box::pin(deploy_example_apps(conn, workspace_id, path, team, facts))
         },
         fixtures: |conn, workspace_id, compiled, facts| {
-            Box::pin(seed_fixture::seed_demo_fixture(
-                conn,
-                workspace_id,
-                compiled,
-                facts,
-            ))
+            Box::pin(async move {
+                let publisher = P::publisher();
+                seed_fixture::seed_demo_fixture((conn, &publisher), workspace_id, compiled, facts)
+                    .await
+            })
         },
         clear_storage: |conn| Box::pin(clear_storage_usage(conn)),
-        clear_apps: |conn| Box::pin(clear_apps(conn)),
+        clear_apps: |conn| Box::pin(clear_apps((conn, P::publisher()))),
     }
 }
 
 /// The example apps, then the demo fixture (whose clear retires its schedules
 /// before it deletes the app).
-async fn clear_apps(conn: &DatabaseConnection) -> Result<u64, OxyError> {
+async fn clear_apps((conn, publisher): (&DatabaseConnection, Publisher)) -> Result<u64, OxyError> {
     let examples = clear_example_apps(conn).await?;
-    let fixture = seed_fixture::clear_fixture(conn)
+    let fixture = seed_fixture::clear_fixture((conn, &publisher))
         .await
         .map_err(|e| OxyError::RuntimeError(format!("clear the demo fixture: {e}")))?;
     Ok(examples + fixture)

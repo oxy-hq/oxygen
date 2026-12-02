@@ -47,11 +47,19 @@ struct Write {
     handler: Router,
 }
 
-fn write(method: &'static str, path: &'static str, handler: MethodRouter) -> Write {
+/// Over the publisher the publish, promote and rollback handlers take from
+/// router state (domain CA3), as the seam builds it.
+fn write(
+    method: &'static str,
+    path: &'static str,
+    handler: MethodRouter<oxy_custom_apps::publisher::Publisher>,
+) -> Write {
     Write {
         method,
         path,
-        handler: Router::new().route(path, handler),
+        handler: Router::new()
+            .route(path, handler)
+            .with_state(crate::publisher()),
     }
 }
 

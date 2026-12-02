@@ -14,6 +14,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::publishing::publish;
 use agentic_connector::{DatabaseConnector as _, PostgresConnector};
 use agentic_core::result::CellValue;
 use entity::apps;
@@ -21,7 +22,7 @@ use oxy_api_custom_apps::custom_apps_functions::env_policy::OltpHome;
 use oxy_api_custom_apps::custom_apps_functions::host::writer_connection;
 use oxy_api_custom_apps::custom_apps_migrations::{MigrationTarget, read_ledger};
 use oxy_api_custom_apps::custom_apps_publish::{
-    OrgRef, PROMOTING_PUBLISH_DEPRECATED, PublishInput, PublishResult, publish,
+    OrgRef, PROMOTING_PUBLISH_DEPRECATED, PublishInput, PublishResult,
 };
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};

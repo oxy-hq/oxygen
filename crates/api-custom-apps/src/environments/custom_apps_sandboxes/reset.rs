@@ -32,13 +32,14 @@
 
 use std::time::Duration;
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use chrono::{DateTime, Utc};
 use entity::apps;
 use oxy_app_core::audit::{self, RequestActor};
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_custom_apps::publisher::{EnvCache, Publisher};
 use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -108,10 +109,14 @@ pub struct ResetTarget<'a> {
     pub actor: &'a RequestActor,
     /// The request's `at`, parsed: not in the future.
     pub at: Option<DateTime<Utc>>,
+    /// The function runtime's `ctx.env` cache the secrets reset drops
+    /// (domain CA3).
+    pub env_cache: &'a dyn EnvCache,
 }
 
 /// `POST /api/customer-apps/{id}/environments/{name}/reset`
 pub async fn reset(
+    State(publisher): State<Publisher>,
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, name)): Path<(Uuid, String)>,
@@ -135,6 +140,7 @@ pub async fn reset(
         environment: &environment,
         actor: &actor,
         at,
+        env_cache: &*publisher.env_cache,
     };
     let done = walk(&target, planes).await?;
     Ok(Json(ResetAnswer {

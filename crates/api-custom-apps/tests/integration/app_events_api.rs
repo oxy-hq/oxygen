@@ -23,13 +23,14 @@ mod reads;
 mod redeliver;
 mod store;
 
+use crate::publishing::publish;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use chrono::{DateTime, Utc};
 use entity::{app_event_deliveries as deliveries, workspaces};
 use oxy_api_custom_apps::app_events::relay::RelayedEvent;
 use oxy_api_custom_apps::app_events::relay::testing::fan_out;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_api_custom_apps::public_routes;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::{OxyEvent, event_id, qualified_type};

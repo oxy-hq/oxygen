@@ -10,8 +10,9 @@
 //! The workspace is compiled and promoted, as the serve fleet reads it, so the
 //! check reads the same config the host resolves connectors from.
 
+use crate::publishing::publish;
 use oxy_api_custom_apps::custom_apps_nonproduction::MappingRefusal;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use serde_json::json;
 use uuid::Uuid;

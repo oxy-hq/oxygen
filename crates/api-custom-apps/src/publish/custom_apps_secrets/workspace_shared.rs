@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use entity::{apps, secrets};
@@ -27,6 +27,7 @@ use futures::StreamExt;
 use oxy_app_core::audit::{self, RequestActor};
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::secret_grants::{self, GrantChange};
 use oxy_platform::secrets::secret_manager::SecretInfo;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
@@ -36,7 +37,6 @@ use uuid::Uuid;
 
 use super::declared::{AppSecretEntry, DeclaredKey};
 use super::{Failure, agent, connect, declarations, scope, workspace_rows};
-use crate::custom_apps_functions::env_cache;
 
 /// The most apps one request may share a secret with — far above any real
 /// workspace, low enough that a request cannot ask for an unbounded insert.
@@ -218,7 +218,8 @@ async fn app_needs(
 
 /// `PUT /api/{workspace_id}/shared-secrets/{secret_id}`
 pub async fn share(
-    _: WorkspaceAdmin,
+    // With whose `ctx.env` cache a changed grant drops (domain CA3).
+    (_, State(publisher)): (WorkspaceAdmin, State<Publisher>),
     Path((workspace_id, secret_id)): Path<(Uuid, Uuid)>,
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
@@ -242,7 +243,9 @@ pub async fn share(
             .await
             .map_err(internal("sharing a secret"))?;
     for app_id in change.touched() {
-        env_cache::invalidate(app_id, &AppEnvironment::Production);
+        publisher
+            .env_cache
+            .invalidate(app_id, &AppEnvironment::Production);
     }
     audit_change(&db, &actor, &secret, &apps, &change).await;
     Ok(Json(SharedSecret {

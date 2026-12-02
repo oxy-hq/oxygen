@@ -27,6 +27,7 @@
 
 use oxy_app_core::audit::{self, RequestActor};
 use oxy_app_core::custom_app_environment::AppEnvironment;
+use oxy_custom_apps::publisher::Publisher;
 use oxy_server_authz::Caller;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -42,7 +43,7 @@ use super::schedules;
 use super::second_person::{self, Identity};
 use super::staging::{self, StagingMove};
 use super::unattended_audit::{self, Unattended};
-use crate::app_events::{gate, subscriptions};
+use crate::app_events::gate;
 use crate::custom_apps_auth;
 use crate::custom_apps_environments::EnvAction;
 
@@ -88,10 +89,12 @@ struct Options<'a> {
     break_listeners: bool,
     /// What the request asks of the promote checks gate.
     checks: GateAsk,
+    /// What the move runs its steps through (domain CA3).
+    publisher: &'a Publisher,
 }
 
 pub async fn promote(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     actor: &RequestActor,
     app_id: Uuid,
     to: &str,
@@ -114,12 +117,13 @@ pub async fn promote(
         expect_current: req.expect_current,
         break_listeners: req.break_listeners,
         checks,
+        publisher,
     };
     execute(db, &Mover::Request(actor), resolved, opts).await
 }
 
 pub async fn rollback(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     actor: &RequestActor,
     app_id: Uuid,
     name: &str,
@@ -134,6 +138,7 @@ pub async fn rollback(
         break_listeners: false,
         // Nor held by the checks: the emergency path.
         checks: GateAsk::default(),
+        publisher,
     };
     execute(db, &Mover::Request(actor), resolved, opts).await
 }
@@ -152,7 +157,7 @@ pub async fn rollback(
 ///
 /// Every other blocker and refusal of a rollback stands.
 pub async fn rollback_unattended(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     app_id: Uuid,
     serving: Uuid,
     why: &Unattended,
@@ -172,15 +177,18 @@ pub async fn rollback_unattended(
         expect_current: req.expect_current,
         break_listeners: false,
         checks: GateAsk::default(),
+        publisher,
     };
     execute(db, &Mover::Platform(why), resolved, opts).await
 }
 
 /// The promote checks' [`UnattendedRollback`](oxy_custom_apps::promotion::UnattendedRollback)
 /// adapter (domain CA3): [`rollback_unattended`], answered as the build it
-/// moved to or the refusal's own words. `oxy-server` hands it to the failed
-/// production check's follow-up.
-pub struct PlatformRollback;
+/// moved to or the refusal's own words, through `publisher` (domain CA3).
+/// `oxy-server` hands it to the failed production check's follow-up.
+pub struct PlatformRollback {
+    pub publisher: Publisher,
+}
 
 #[async_trait::async_trait]
 impl oxy_custom_apps::promotion::UnattendedRollback for PlatformRollback {
@@ -191,7 +199,7 @@ impl oxy_custom_apps::promotion::UnattendedRollback for PlatformRollback {
         serving: Uuid,
         why: &Unattended,
     ) -> Result<oxy_custom_apps::promotion::BuildRef, String> {
-        match rollback_unattended(db, app_id, serving, why).await {
+        match rollback_unattended((db, &self.publisher), app_id, serving, why).await {
             Ok(plan) => Ok(oxy_custom_apps::promotion::BuildRef {
                 id: plan.build.id,
                 build_id: plan.build.build_id,
@@ -280,8 +288,9 @@ async fn move_pointer(
         };
         staging::move_staging(db, &mv).await?;
         let mut warnings = staging::queue_staging_migrations(db, &r.app, &r.build).await;
-        warnings.extend(staging::reconcile_staging_schedules(db, &r.app).await);
-        warnings.extend(staging::reconcile_staging_subscriptions(db, &r.app).await);
+        let steps = (db, opts.publisher);
+        warnings.extend(staging::reconcile_staging_schedules(steps, &r.app).await);
+        warnings.extend(staging::reconcile_staging_subscriptions(steps, &r.app).await);
         // Staging serves the build now: its checks are queued (once per build).
         warnings.extend(
             oxy_custom_apps::build_checks::queue::after_staging_move_of(
@@ -307,7 +316,7 @@ async fn move_pointer(
         // The request's override, if it carried one that was accepted.
         checks: opts.checks.ask.clone(),
     };
-    let moved = production::move_production(db, &mv).await?;
+    let moved = production::move_production(db, opts.publisher, &mv).await?;
     // `published_at` is part of who may open the app.
     custom_apps_auth::invalidate_access_cache();
     plan.migrations_applied = Some(moved.applied);
@@ -318,8 +327,13 @@ async fn move_pointer(
         Act::Promote => moved.broken_listeners,
         Act::Rollback => moved.warnings,
     };
-    let mut warnings = schedules::reconcile(db, &moved.app, &r.build).await;
-    warnings.extend(subscriptions::reconcile_production(db, &moved.app, &r.build).await);
+    let mut warnings = schedules::reconcile((db, opts.publisher), &moved.app, &r.build).await;
+    warnings.extend(
+        opts.publisher
+            .events
+            .reconcile_production(db, &moved.app, &r.build)
+            .await,
+    );
     // Production's own check of the build it now serves, when it was not queued.
     warnings.extend(moved.after);
     Ok(warnings)

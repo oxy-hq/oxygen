@@ -21,6 +21,7 @@ pub mod custom_apps_publish_oidc;
 pub mod custom_apps_publish_refusal;
 pub mod custom_apps_scaffold;
 pub mod custom_apps_secrets;
+pub mod publisher_adapters;
 
 /// What a move queues a build's checks through (domain CA3): the org's flags
 /// and the durable run queue. Publish and promote have no surface state to

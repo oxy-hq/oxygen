@@ -33,6 +33,7 @@ use crate::custom_apps_promote::{
 use crate::custom_apps_usage_purge as usage_purge;
 use oxy_app_core::workspace_org::{WorkspaceOrgMatch, workspace_in_org};
 use oxy_custom_apps::app_names::RESERVED_APP_SLUGS;
+use oxy_custom_apps::publisher::Publisher;
 
 use super::dto::{ApiErr, AppResponse, ErrorBody};
 
@@ -446,19 +447,26 @@ pub(super) async fn load_org(
 /// re-stamps it. An app with no draft has no pointer to move and is only
 /// stamped published, as before.
 pub async fn publish_one(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     id: Uuid,
     actor: &RequestActor,
     audited_by: AuditedBy,
 ) -> Result<apps::Model, AppOpError> {
-    publish_one_asking(db, id, actor, audited_by, MoveChecks::default()).await
+    publish_one_asking(
+        (db, publisher),
+        id,
+        actor,
+        audited_by,
+        MoveChecks::default(),
+    )
+    .await
 }
 
 /// [`publish_one`] for a request that may carry `override_checks`
 /// (`custom_apps_promote::checks_override`): decided for the app once its
 /// row is read, carried by the move, and audited by it.
 pub async fn publish_one_asking(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     id: Uuid,
     actor: &RequestActor,
     audited_by: AuditedBy,
@@ -498,7 +506,7 @@ pub async fn publish_one_asking(
     // The global access cache is invalidated ONCE by the caller (a batch
     // would otherwise do N full global invalidations).
     let audit = MoveAudit::of(audited_by, actor, MoveRow::Published);
-    let moved = promote::move_production_audited(db, &mv, audit.as_ref())
+    let moved = promote::move_production_audited(db, publisher, &mv, audit.as_ref())
         .await
         .map_err(|e| {
             tracing::warn!("publish_one {id} refused: {e}");
@@ -685,7 +693,7 @@ async fn delete_row_and_queue_purge(
 /// environments design rules this route out, §11 #7; until the console's
 /// Environments panel replaces it, it stays and holds to the same rule.)
 pub(super) async fn promote_latest_one(
-    db: &DatabaseConnection,
+    (db, publisher): (&DatabaseConnection, &Publisher),
     id: Uuid,
     actor: &RequestActor,
     audited_by: AuditedBy,
@@ -724,7 +732,7 @@ pub(super) async fn promote_latest_one(
         checks,
     };
     let audit = MoveAudit::of(audited_by, actor, MoveRow::Promoted);
-    let moved = promote::move_production_audited(db, &mv, audit.as_ref())
+    let moved = promote::move_production_audited(db, publisher, &mv, audit.as_ref())
         .await
         .map_err(|e| {
             tracing::warn!("promote_latest_one {id} refused: {e}");

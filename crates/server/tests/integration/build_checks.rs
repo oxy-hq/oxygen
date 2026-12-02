@@ -20,6 +20,7 @@
 //!   read `skipped` at once, it never stalls, a claim by hand takes it, and a
 //!   rerun is not refused.
 
+use crate::publishing::publish;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_runtime::worker::TaskExecutor;
 use axum::Json;
@@ -29,7 +30,7 @@ use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use entity::app_build_checks;
 use entity::users::UserStatus;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishResult, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishResult};
 use oxy_api_custom_apps_build_checks::BUILD_CHECKS_KIND;
 use oxy_api_custom_apps_build_checks::error::ChecksError;
 use oxy_api_custom_apps_build_checks::executor::{BuildChecksExecutor, run_guarded};

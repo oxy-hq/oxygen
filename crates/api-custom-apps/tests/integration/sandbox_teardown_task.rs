@@ -187,7 +187,10 @@ pub(crate) async fn queued(db: &DatabaseConnection, run_id: &str) -> TaskSpec {
 /// Run a queued teardown through the executor production registers.
 pub(crate) async fn run_queued(db: &DatabaseConnection, run_id: &str) -> TaskOutcome {
     let spec = queued(db, run_id).await;
-    let executor = SandboxTeardownExecutor { db: db.clone() };
+    let executor = SandboxTeardownExecutor {
+        db: db.clone(),
+        publisher: crate::publisher(),
+    };
     let mut running = executor
         .execute(TaskAssignment {
             task_id: run_id.to_string(),
@@ -359,7 +362,9 @@ async fn the_queued_teardown_removes_one_sandboxs_homes_and_row_and_keeps_the_re
         }),
     })
     .expect("a teardown payload");
-    let skipped = teardown::run(&t.db, &stale).await.expect("a stale run");
+    let skipped = teardown::run((&t.db, &crate::publisher()), &stale)
+        .await
+        .expect("a stale run");
     assert!(skipped.contains("nothing was removed"), "{skipped}");
     assert_eq!(row(&t.db, app.id, "dev-a1").await, Some(false));
     assert_eq!(objects(app.id, &sandbox("a1")).await, 1);
@@ -387,7 +392,9 @@ async fn a_teardown_that_names_staging_removes_nothing() {
         reason: "deleted".into(),
         marked_at_micros: 1,
     };
-    let refused = teardown::run(&t.db, &task).await.expect_err("staging");
+    let refused = teardown::run((&t.db, &crate::publisher()), &task)
+        .await
+        .expect_err("staging");
     assert!(refused.contains("is not a sandbox"), "{refused}");
     assert_eq!(secret(&app, "staging").await.as_deref(), Some("stg"));
     assert_eq!(row(&t.db, app.id, "staging").await, Some(false));

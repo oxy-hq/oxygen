@@ -48,9 +48,15 @@ async fn build(db: &DatabaseConnection) -> seed_fixture::Built {
 /// how many quarter-hour `snapshot` runs a stretch holds depends on that
 /// minute, so a case comparing two seeds' rows gives both the same `now`.
 async fn build_at(db: &DatabaseConnection, now: chrono::DateTime<Utc>) -> seed_fixture::Built {
-    match seed_fixture::seed_at(db, demo_workspace_id(), true, seed::facts(), now)
-        .await
-        .expect("the fixture seeds")
+    match seed_fixture::seed_at(
+        (db, &crate::publisher()),
+        demo_workspace_id(),
+        true,
+        seed::facts(),
+        now,
+    )
+    .await
+    .expect("the fixture seeds")
     {
         Outcome::Built(built) => built,
         other => panic!("expected a built fixture, got {other:?}"),
@@ -273,9 +279,14 @@ async fn demo_fixture_a_second_run_finds_it_present_and_writes_nothing() {
     build(&db).await;
     let app = fixture_app_id(LOCAL_ORG_ID);
     let first = footprint(&db, app).await;
-    let again = seed_fixture::seed(&db, demo_workspace_id(), true, seed::facts())
-        .await
-        .expect("second run");
+    let again = seed_fixture::seed(
+        (&db, &crate::publisher()),
+        demo_workspace_id(),
+        true,
+        seed::facts(),
+    )
+    .await
+    .expect("second run");
     assert!(matches!(again, Outcome::Present), "{again:?}");
     assert_eq!(
         footprint(&db, app).await,
@@ -356,7 +367,12 @@ async fn demo_fixture_clear_retires_its_schedules_and_removes_every_row() {
     build(&db).await;
     let app = fixture_app_id(LOCAL_ORG_ID);
     assert_eq!(schedules(&db, app).await.len(), 2);
-    assert_eq!(seed_fixture::clear_fixture(&db).await.expect("clear"), 1);
+    assert_eq!(
+        seed_fixture::clear_fixture((&db, &crate::publisher()))
+            .await
+            .expect("clear"),
+        1
+    );
     let left = footprint(&db, app).await;
     for (what, n) in &left {
         if *what != "queued" {
@@ -371,7 +387,9 @@ async fn demo_fixture_clear_retires_its_schedules_and_removes_every_row() {
             .is_none()
     );
     assert_eq!(
-        seed_fixture::clear_fixture(&db).await.expect("clear again"),
+        seed_fixture::clear_fixture((&db, &crate::publisher()))
+            .await
+            .expect("clear again"),
         0
     );
 }
@@ -399,11 +417,21 @@ async fn demo_fixture_leaves_a_developers_own_pulse_demo_alone() {
     .insert(&db)
     .await
     .expect("a developer's own app");
-    let outcome = seed_fixture::seed(&db, demo_workspace_id(), true, seed::facts())
-        .await
-        .expect("seed");
+    let outcome = seed_fixture::seed(
+        (&db, &crate::publisher()),
+        demo_workspace_id(),
+        true,
+        seed::facts(),
+    )
+    .await
+    .expect("seed");
     assert!(matches!(outcome, Outcome::Foreign), "{outcome:?}");
-    assert_eq!(seed_fixture::clear_fixture(&db).await.expect("clear"), 0);
+    assert_eq!(
+        seed_fixture::clear_fixture((&db, &crate::publisher()))
+            .await
+            .expect("clear"),
+        0
+    );
     let row = apps::Entity::find_by_id(theirs)
         .one(&db)
         .await

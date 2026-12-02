@@ -6,13 +6,17 @@ use axum::response::{IntoResponse, Response};
 use entity::apps;
 use oxy_app_core::app_lifecycle::{AppLifecycle, LifecycleFuture};
 use oxy_app_core::audit::RequestActor;
+use oxy_custom_apps::publisher::Publisher;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use crate::admin::apps::handlers::{AuditedBy, PromoteRefusal, publish_one, unpublish_one};
 
-/// [`publish_one`] / [`unpublish_one`] with the caller recording its own audit row.
-pub struct Lifecycle;
+/// [`publish_one`] / [`unpublish_one`] with the caller recording its own audit
+/// row; a publish runs its steps through `publisher` (domain CA3).
+pub struct Lifecycle {
+    pub publisher: Publisher,
+}
 
 impl AppLifecycle for Lifecycle {
     fn publish<'a>(
@@ -22,7 +26,7 @@ impl AppLifecycle for Lifecycle {
         actor: &'a RequestActor,
     ) -> LifecycleFuture<'a, Result<apps::Model, Response>> {
         Box::pin(async move {
-            publish_one(db, app_id, actor, AuditedBy::Caller)
+            publish_one((db, &self.publisher), app_id, actor, AuditedBy::Caller)
                 .await
                 .map_err(|e| PromoteRefusal::from(e).into_response())
         })

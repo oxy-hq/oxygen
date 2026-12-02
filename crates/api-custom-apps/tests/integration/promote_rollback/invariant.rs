@@ -146,7 +146,11 @@ where
         .expect("lock the app")
         .expect("the app");
     let mover = db.clone();
-    let moving = tokio::spawn(async move { move_production(&mover, &mv).await.map(|_| ()) });
+    let moving = tokio::spawn(async move {
+        move_production(&mover, &crate::publisher(), &mv)
+            .await
+            .map(|_| ())
+    });
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(!moving.is_finished(), "the move waits for the app's row");
     meanwhile(txn).await.commit().await.expect("commit");

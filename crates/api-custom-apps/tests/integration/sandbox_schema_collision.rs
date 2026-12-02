@@ -278,7 +278,7 @@ async fn a_legacy_double_hyphen_slugs_schema_is_never_a_sandboxs_sibling() {
     let teardown_task =
         SandboxTeardownTask::from_spec(&serde_json::from_value(spec).expect("a TaskSpec"))
             .expect("a teardown payload");
-    let done = teardown::run(&t.db, &teardown_task)
+    let done = teardown::run((&t.db, &crate::publisher()), &teardown_task)
         .await
         .expect("torn down without Airhouse");
     assert!(done.contains("no Airhouse sibling"), "{done}");

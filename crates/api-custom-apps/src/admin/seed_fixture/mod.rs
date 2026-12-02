@@ -53,6 +53,7 @@ use chrono::{DateTime, Utc};
 use entity::{app_builds, apps, custom_app_event, org_members, organizations, users, workspaces};
 use oxy_app_core::seams::DemoSeedFacts;
 use oxy_auth::types::AuthenticatedUser;
+use oxy_custom_apps::publisher::Publisher;
 use oxy_shared::theme::StyledText;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait,
@@ -130,13 +131,16 @@ pub struct Built {
 /// `oxy dev seed --fixtures`: build the fixture unless it is present, and say
 /// what happened. Warns instead of failing, like the seed's other extras.
 /// `facts` is what the seed knows (`ExampleAppsSeam::fixtures`).
+///
+/// `steps` carries the publisher its publishes, promotes and clear run through
+/// (domain CA3), handed in by the seam.
 pub async fn seed_demo_fixture(
-    conn: &DatabaseConnection,
+    steps: (&DatabaseConnection, &Publisher),
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
 ) {
-    match seed(conn, workspace_id, compiled, facts).await {
+    match seed(steps, workspace_id, compiled, facts).await {
         Ok(outcome) => runs::print_outcome(&outcome),
         Err(e) => println!(
             "{} pulse-demo fixture not seeded: {e}\n  Re-run `oxy dev seed --fixtures` once the cause is fixed.",
@@ -150,19 +154,19 @@ pub async fn seed_demo_fixture(
 /// what the seed knows: whether the database is local, and who its App
 /// Operator is.
 pub async fn seed(
-    conn: &DatabaseConnection,
+    steps: (&DatabaseConnection, &Publisher),
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
 ) -> Result<Outcome, FixtureError> {
-    seed_at(conn, workspace_id, compiled, facts, Utc::now()).await
+    seed_at(steps, workspace_id, compiled, facts, Utc::now()).await
 }
 
 /// [`seed`] with the seed time given: the history's calendar is cut from
 /// `now` ([`Calendar::at`]), so two seeds given the same `now` write the same
 /// fixture, row for row, whichever minute each actually runs in.
 pub async fn seed_at(
-    conn: &DatabaseConnection,
+    (conn, publisher): (&DatabaseConnection, &Publisher),
     workspace_id: Uuid,
     compiled: bool,
     facts: DemoSeedFacts,
@@ -196,11 +200,12 @@ pub async fn seed_at(
     let rebuilt = match state(conn, org.id, app_id, &releases).await? {
         State::Foreign => return Ok(Outcome::Foreign),
         State::Present => return Ok(Outcome::Present),
-        State::Stale(app) => clear::remove(conn, &app).await?,
+        State::Stale(app) => clear::remove((conn, publisher), &app).await?,
         State::Absent => false,
     };
     let fixture = Fixture {
         conn,
+        publisher,
         org: &org,
         workspace_id,
         operator: &operator,
@@ -213,7 +218,9 @@ pub async fn seed_at(
 
 /// `oxy dev seed --clear`'s half: remove the fixture if this seed built it.
 /// Answers how many apps were removed (0 or 1).
-pub async fn clear_fixture(conn: &DatabaseConnection) -> Result<u64, FixtureError> {
+pub async fn clear_fixture(
+    (conn, publisher): (&DatabaseConnection, &Publisher),
+) -> Result<u64, FixtureError> {
     let app_id = fixture_app_id(LOCAL_ORG_ID);
     let Some(app) = apps::Entity::find_by_id(app_id).one(conn).await? else {
         return Ok(0);
@@ -221,7 +228,7 @@ pub async fn clear_fixture(conn: &DatabaseConnection) -> Result<u64, FixtureErro
     if app.slug != APP_SLUG || app.org_id != LOCAL_ORG_ID {
         return Ok(0);
     }
-    Ok(u64::from(clear::remove(conn, &app).await?))
+    Ok(u64::from(clear::remove((conn, publisher), &app).await?))
 }
 
 enum State {
@@ -275,6 +282,7 @@ async fn state(
 
 struct Fixture<'a> {
     conn: &'a DatabaseConnection,
+    publisher: &'a Publisher,
     org: &'a organizations::Model,
     workspace_id: Uuid,
     operator: &'a AuthenticatedUser,
@@ -291,7 +299,7 @@ impl Fixture<'_> {
         let cal = Calendar::at(now);
         self.insert_app_row().await?;
         let builds = releases::run(
-            self.conn,
+            (self.conn, self.publisher),
             self.operator,
             self.org,
             self.workspace_id,

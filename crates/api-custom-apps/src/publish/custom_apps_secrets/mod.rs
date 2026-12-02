@@ -74,13 +74,14 @@ pub(crate) use oxy_custom_apps::secret_scope as scope;
 pub(crate) mod shared_env;
 pub mod workspace_shared;
 
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use entity::apps;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AppPublishTokenAuth;
+use oxy_custom_apps::publisher::Publisher;
 use oxy_platform::db::establish_connection;
 use oxy_platform::secrets::secret_manager::{SecretInfo, SecretManagerService};
 use oxy_server_authz::role_guards::WorkspaceAdmin;
@@ -347,6 +348,8 @@ pub async fn admin_list(
 }
 
 pub async fn admin_set(
+    // Whose `ctx.env` cache the write drops (domain CA3).
+    State(publisher): State<Publisher>,
     Path(app_id): Path<Uuid>,
     actor: oxy_app_core::audit::RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
@@ -357,10 +360,13 @@ pub async fn admin_set(
     let caller = Caller::of(&actor.user, &marker);
     let environment = environment::resolve(&db, &app, caller, body.environment.as_deref()).await?;
     let copied = copy::fill_from_source(&db, &app, caller, &environment, &mut body).await?;
-    ops::set(&db, &app, &environment, body, copied.as_ref(), &actor).await
+    let steps = (&db, &*publisher.env_cache);
+    ops::set(steps, &app, &environment, body, copied.as_ref(), &actor).await
 }
 
 pub async fn admin_delete(
+    // Whose `ctx.env` cache the delete drops (domain CA3).
+    State(publisher): State<Publisher>,
     Path((app_id, key)): Path<(Uuid, String)>,
     Query(q): Query<EnvironmentQuery>,
     actor: oxy_app_core::audit::RequestActor,
@@ -370,7 +376,14 @@ pub async fn admin_delete(
     let app = load_app(&db, app_id).await?;
     let caller = Caller::of(&actor.user, &marker);
     let environment = environment::resolve(&db, &app, caller, q.environment.as_deref()).await?;
-    ops::delete(&db, &app, &environment, &key, &actor).await
+    ops::delete(
+        (&db, &*publisher.env_cache),
+        &app,
+        &environment,
+        &key,
+        &actor,
+    )
+    .await
 }
 
 pub async fn admin_reveal(
@@ -406,7 +419,8 @@ pub async fn admin_reveal(
 /// the one thing added, rather than a parallel CRUD surface whose other three
 /// verbs would duplicate working routes and have to be kept in step with them.
 pub async fn workspace_set(
-    _: WorkspaceAdmin,
+    // With whose `ctx.env` cache the write drops (domain CA3).
+    (_, State(publisher)): (WorkspaceAdmin, State<Publisher>),
     Path((workspace_id, app_id)): Path<(Uuid, Uuid)>,
     actor: oxy_app_core::audit::RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
@@ -419,7 +433,8 @@ pub async fn workspace_set(
     let caller = Caller::of(&actor.user, &marker);
     let environment = environment::resolve(&db, &app, caller, body.environment.as_deref()).await?;
     let copied = copy::fill_from_source(&db, &app, caller, &environment, &mut body).await?;
-    ops::set(&db, &app, &environment, body, copied.as_ref(), &actor).await
+    let steps = (&db, &*publisher.env_cache);
+    ops::set(steps, &app, &environment, body, copied.as_ref(), &actor).await
 }
 
 #[cfg(test)]

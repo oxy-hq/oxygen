@@ -9,8 +9,9 @@
 //! The sandbox is created and published to for real, and its invocation is
 //! written by a call on its `dev-<handle>--` host.
 
+use crate::publishing::publish_to;
 use axum::http::StatusCode;
-use oxy_api_custom_apps::custom_apps_publish::{PublishTarget, publish_to};
+use oxy_api_custom_apps::custom_apps_publish::PublishTarget;
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::json;

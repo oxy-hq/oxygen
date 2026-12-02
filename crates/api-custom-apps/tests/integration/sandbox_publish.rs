@@ -5,10 +5,9 @@
 //! migrations and its builds' retention, `sandbox_publish_migrations`'; the
 //! multipart route, `sandbox_publish_route`'s.
 
+use crate::publishing::publish_to;
 use entity::{app_builds, app_environments, apps};
-use oxy_api_custom_apps::custom_apps_publish::{
-    PublishError, PublishResult, PublishTarget, publish_to,
-};
+use oxy_api_custom_apps::custom_apps_publish::{PublishError, PublishResult, PublishTarget};
 use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use sea_orm::{

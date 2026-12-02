@@ -132,6 +132,16 @@ mod promote_checks_production;
 mod compile_dispatcher {
     pub(crate) use oxy_server::compile_dispatcher::*;
 }
+/// The publisher `oxy-server`'s seam builds (domain CA3), for the tests that
+/// drive a publish, a promote, a secret write or a teardown directly.
+#[allow(dead_code)]
+pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {
+    oxy_server::custom_apps_publisher()
+}
+/// The publish entry points over the seam's publisher (domain CA3).
+#[path = "../../../api-custom-apps/tests/integration/publishing.rs"]
+#[allow(dead_code)]
+mod publishing;
 /// `oxy-server`'s workspace ports (depth G5b), under the name the fixtures use.
 mod workspace_ports {
     pub(crate) use oxy_server::workspace_ports::*;

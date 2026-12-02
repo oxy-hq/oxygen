@@ -84,7 +84,7 @@ async fn ship(
         confirm_schedule_removals: Vec::new(),
         sdk_version: None,
     };
-    publish_with(input, PublishTarget::Channels, options).await
+    publish_with(&crate::publisher(), input, PublishTarget::Channels, options).await
 }
 
 async fn publish_events(
@@ -241,7 +241,7 @@ async fn removing_a_type_with_a_production_listener_is_refused() {
     // So is the promote: the plan lists it, the act refuses with its code.
     make_guest_staff();
     let dry = act::promote(
-        &t.db,
+        (&t.db, &crate::publisher()),
         &t.guest(),
         app_id,
         "production",
@@ -256,7 +256,7 @@ async fn removing_a_type_with_a_production_listener_is_refused() {
     assert_eq!(codes, vec!["event_listeners_broken"]);
     assert_eq!(dry.blockers[0].message, REMOVED);
     let refused = act::promote(
-        &t.db,
+        (&t.db, &crate::publisher()),
         &t.guest(),
         app_id,
         "production",
@@ -314,7 +314,7 @@ async fn a_flag_off_orgs_promote_over_a_would_be_broken_listener_succeeds() {
 
     make_guest_staff();
     act::promote(
-        &t.db,
+        (&t.db, &crate::publisher()),
         &t.guest(),
         app_id,
         "production",
@@ -334,7 +334,7 @@ async fn break_listeners_overrides_and_is_audited() {
     // The promote.
     publish_events(&t, "p2", false, Some(json!({ "events": {} }))).await;
     let moved = act::promote(
-        &t.db,
+        (&t.db, &crate::publisher()),
         &t.guest(),
         app_id,
         "production",
@@ -471,7 +471,7 @@ async fn rollback_is_never_refused() {
     );
 
     let plan = act::rollback(
-        &t.db,
+        (&t.db, &crate::publisher()),
         &t.guest(),
         app_id,
         "production",
@@ -554,9 +554,14 @@ async fn console_make_live_is_refused_over_a_production_listener() {
     // The draft, as a publish leaves it: staging serves it.
     publish_events(&t, "p2", false, Some(json!({ "events": {} }))).await;
 
-    let refused = admin_apps::publish_one(&t.db, app_id, &t.guest(), AuditedBy::Caller)
-        .await
-        .expect_err("Make Live of a build that removes a listened-to event");
+    let refused = admin_apps::publish_one(
+        (&t.db, &crate::publisher()),
+        app_id,
+        &t.guest(),
+        AuditedBy::Caller,
+    )
+    .await
+    .expect_err("Make Live of a build that removes a listened-to event");
     let response = admin_apps::PromoteRefusal::from(refused).into_response();
     assert_eq!(response.status(), axum::http::StatusCode::CONFLICT);
     let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)

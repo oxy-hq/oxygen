@@ -122,7 +122,9 @@ async fn delete_tears_down_the_branch_under_the_teardown_lock() {
         assert_eq!(ledger(&app, &row, &id).await, ["0001_tier.sql"]);
 
         let task = begin_delete(&app, &row, HANDLE).await;
-        let summary = teardown::run(&app.t.db, &task).await.expect("teardown");
+        let summary = teardown::run((&app.t.db, &crate::publisher()), &task)
+            .await
+            .expect("teardown");
         assert!(summary.contains("OLTP branch deleted"), "{summary}");
 
         assert!(!database_exists(&database).await, "the database is gone");
@@ -167,7 +169,9 @@ async fn a_failed_branch_delete_keeps_the_row_for_retry() {
             .expect("point the row at production");
 
         let task = begin_delete(&app, &row, HANDLE).await;
-        let why = teardown::run(&app.t.db, &task).await.expect_err("refused");
+        let why = teardown::run((&app.t.db, &crate::publisher()), &task)
+            .await
+            .expect_err("refused");
         // The teardown wraps every cause in "OLTP branch"; the cause here must
         // be the production refusal, not some other failure.
         assert!(

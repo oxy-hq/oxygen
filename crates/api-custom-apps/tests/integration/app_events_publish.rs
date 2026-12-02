@@ -19,6 +19,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use crate::publishing::publish;
 use chrono::Utc;
 use futures::FutureExt as _;
 use oxy_api_custom_apps::app_events::relay::{RELAY_KIND, RelayStats, relay_once};
@@ -30,7 +31,7 @@ use oxy_api_custom_apps::custom_apps_functions::host::{
 };
 use oxy_api_custom_apps::custom_apps_functions::runtime::{EventCause, FunctionHost};
 use oxy_api_custom_apps::custom_apps_functions::seam::FunctionQueryExecutor;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::catalog::EventCatalog;
 use oxy_custom_apps::events::marks;

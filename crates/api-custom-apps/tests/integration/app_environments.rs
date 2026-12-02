@@ -765,9 +765,14 @@ async fn publish_one_and_unpublish_one_move_production() {
     .expect("staging serves the draft");
 
     assert!(
-        admin_apps::publish_one(&conn, app, &session_of(actor), AuditedBy::Caller)
-            .await
-            .is_ok(),
+        admin_apps::publish_one(
+            (&conn, &crate::publisher()),
+            app,
+            &session_of(actor),
+            AuditedBy::Caller
+        )
+        .await
+        .is_ok(),
         "publish_one"
     );
     assert_eq!(
@@ -823,9 +828,14 @@ async fn publish_one_refuses_a_draft_staging_never_served() {
     let draft = seed_build(&conn, app, "unstaged").await;
     point(&conn, app, Some(draft), None).await;
 
-    let refused = admin_apps::publish_one(&conn, app, &session_of(actor), AuditedBy::Caller)
-        .await
-        .expect_err("staging never served the draft");
+    let refused = admin_apps::publish_one(
+        (&conn, &crate::publisher()),
+        app,
+        &session_of(actor),
+        AuditedBy::Caller,
+    )
+    .await
+    .expect_err("staging never served the draft");
     let response = admin_apps::PromoteRefusal::from(refused).into_response();
     assert_eq!(response.status(), axum::http::StatusCode::CONFLICT);
     let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
@@ -877,7 +887,7 @@ async fn a_build_from_before_the_events_stays_a_rollback_target() {
         checks: Default::default(),
     };
 
-    let refused = move_production(&conn, &rollback)
+    let refused = move_production(&conn, &crate::publisher(), &rollback)
         .await
         .expect_err("no event yet");
     assert!(
@@ -894,7 +904,7 @@ async fn a_build_from_before_the_events_stays_a_rollback_target() {
         vec![("staging".into(), Some(old), "backfill".into())],
         "one event, for the channel build alone, however often it runs"
     );
-    let moved = move_production(&conn, &rollback)
+    let moved = move_production(&conn, &crate::publisher(), &rollback)
         .await
         .expect("a build staging served goes live");
     assert_eq!(moved.app.id, app);

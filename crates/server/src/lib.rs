@@ -42,7 +42,8 @@ pub mod compile_dispatcher;
 mod core_routes;
 mod custom_apps_seams;
 pub use custom_apps_seams::{
-    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_state,
+    custom_apps_build_check_routers, custom_apps_build_check_routes, custom_apps_publisher,
+    custom_apps_state,
 };
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
@@ -551,7 +552,9 @@ pub fn surface_seams() -> SurfaceSeams {
         post_migrate: Some(custom_apps_seams::post_migrate()),
         #[cfg(not(feature = "custom-app-functions"))]
         post_migrate: None,
-        example_apps: Some(oxy_api_custom_apps::seed::example_apps()),
+        example_apps: Some(oxy_api_custom_apps::seed::example_apps::<
+            custom_apps_seams::SeamPublisher,
+        >()),
         notifications: Some(oxy_api_notifications::seam()),
     }
 }

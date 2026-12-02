@@ -112,7 +112,9 @@ async fn a_teardown_drops_that_sandboxs_oltp_schema_and_ledger_and_no_other() {
         assert_eq!(ledger(&a1).await.len(), 1);
 
         let task = begin_delete(&app, &row, "a1").await;
-        let summary = teardown::run(db, &task).await.expect("the teardown");
+        let summary = teardown::run((db, &crate::publisher()), &task)
+            .await
+            .expect("the teardown");
         assert!(summary.contains("OLTP schema dropped"), "{summary}");
 
         assert_eq!(
@@ -155,7 +157,7 @@ async fn a_teardown_that_cannot_confirm_the_drop_fails_and_keeps_the_row() {
         // Mid-reset the branch hands out no connection: the schema may or may
         // not be there, and nothing can say.
         set_branch_status(&app, BranchStatus::Resetting).await;
-        let failed = teardown::run(db, &task)
+        let failed = teardown::run((db, &crate::publisher()), &task)
             .await
             .expect_err("the drop is not confirmed");
         assert!(
@@ -174,7 +176,9 @@ async fn a_teardown_that_cannot_confirm_the_drop_fails_and_keeps_the_row() {
             exists_on_branch(db, org, Staging, &a1).await.expect("read"),
             Some(true)
         );
-        let summary = teardown::run(db, &task).await.expect("the teardown");
+        let summary = teardown::run((db, &crate::publisher()), &task)
+            .await
+            .expect("the teardown");
         assert!(summary.contains("OLTP schema dropped"), "{summary}");
         assert_eq!(
             exists_on_branch(db, org, Staging, &a1).await.expect("read"),
@@ -206,7 +210,9 @@ async fn a_state_this_build_cannot_read_still_gets_its_schema_dropped() {
         newer.update(db).await.expect("write a newer build's state");
 
         let task = begin_delete(&app, &row, "a1").await;
-        let summary = teardown::run(db, &task).await.expect("the teardown");
+        let summary = teardown::run((db, &crate::publisher()), &task)
+            .await
+            .expect("the teardown");
         assert!(summary.contains("OLTP schema dropped"), "{summary}");
         assert_eq!(
             exists_on_branch(db, org, Staging, &a1).await.expect("read"),
@@ -226,7 +232,9 @@ async fn a_sandbox_with_no_recorded_schema_has_nothing_to_drop() {
         let row = with_two_sandboxes(&app).await;
         publish(&app, "a1", "a-1", &[]).await;
         let task = begin_delete(&app, &row, "a1").await;
-        let summary = teardown::run(&app.t.db, &task).await.expect("the teardown");
+        let summary = teardown::run((&app.t.db, &crate::publisher()), &task)
+            .await
+            .expect("the teardown");
         assert!(summary.contains("no OLTP schema"), "{summary}");
         assert!(summary.ends_with("no OLTP branch"), "{summary}");
         assert!(sandbox_row(&app, row.id, "a1").await.is_none());

@@ -21,10 +21,10 @@
 //! | `notes` | a settled staging attempt's notes task writes, with a stub in the model's place, a note on the check that failed, the note on the changed screens (both pictures of each, its ratio and its two texts), the `design_audit` row and the summary, as `GET …/checks` and the promote plan answer them, and changes no check; twice writes once; no model writes the two rows as `skipped`; a queued or running model row holds no promote and reads as nothing running |
 //! | `notes_pictures` | a model that takes no pictures, and a provider that refuses them, are asked in words and the note says so; a provider that refuses one request without saying it takes none is asked that one again in words and still shown the pictures of the next; a failed call changes no status and its note says so; more pictures than one request carries go in several, every one of them once |
 
+use crate::publishing::publish;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use entity::app_build_checks;
-use oxy_api_custom_apps::custom_apps_publish::publish;
 use oxy_api_custom_apps_build_checks::store::AttemptKey;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};

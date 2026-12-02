@@ -58,7 +58,10 @@ pub(crate) async fn publish(
         json!({}),
         &[],
     );
-    let mut router = Router::new().route("/api/customer-apps/publish", post(publish_handler));
+    // Over the publisher the handler takes from router state (domain CA3).
+    let mut router = Router::new()
+        .route("/api/customer-apps/publish", post(publish_handler))
+        .with_state(crate::publisher());
     if token {
         router = router.layer(Extension(AppPublishTokenAuth {
             token_id: Uuid::new_v4(),

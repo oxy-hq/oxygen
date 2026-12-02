@@ -44,6 +44,9 @@ fn target<'a>(
         environment,
         actor,
         at: None,
+        // The real adapter: the one process-wide cache, which no test here
+        // fills.
+        env_cache: &crate::publisher_adapters::FunctionsEnvCache,
     }
 }
 

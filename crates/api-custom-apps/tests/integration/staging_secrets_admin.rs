@@ -14,13 +14,14 @@
 //! The handlers are called directly with the extractors the router would
 //! build; the mount's own guard (PlatformApps + scope) is `authz`'s.
 
+use crate::publishing::secrets::{admin_delete, admin_set};
 use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use entity::users::UserStatus;
 use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
 use oxy_api_custom_apps::custom_apps_secrets::{
-    ListQuery, SetSecretRequest, admin_delete, admin_list, admin_reveal, admin_set,
+    ListQuery, SetSecretRequest, admin_list, admin_reveal,
 };
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::extractor::AuthenticatedUserExtractor;

@@ -85,7 +85,9 @@ fn concrete_api_surfaces(platform: &oxy_server_authz::PlatformDatabase) -> Route
     oxy_api_tenancy::routes(platform.clone())
         .merge(
             oxy_api_tenancy::partner_console::routes().layer(axum::Extension(std::sync::Arc::new(
-                oxy_api_custom_apps::app_lifecycle::Lifecycle,
+                oxy_api_custom_apps::app_lifecycle::Lifecycle {
+                    publisher: crate::publisher(),
+                },
             )
                 as std::sync::Arc<dyn oxy_app_core::app_lifecycle::AppLifecycle>)),
         )

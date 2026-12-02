@@ -7,9 +7,9 @@
 //! Each of its guards refuses with its own code and moves nothing, and a
 //! token minted without staging is answered exactly as it always was.
 
+use crate::publishing::publish;
 use axum::http::StatusCode;
 use entity::{app_builds, app_environments, apps, audit_events, workspaces};
-use oxy_api_custom_apps::custom_apps_publish::publish;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;

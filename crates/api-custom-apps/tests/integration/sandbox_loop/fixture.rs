@@ -1,9 +1,9 @@
 //! What the loop is run on: the four bundles, the app on two builds, and
 //! the calls and reads each step makes.
 
+use crate::publishing::publish;
 use axum::http::StatusCode;
 use entity::{app_environments, apps};
-use oxy_api_custom_apps::custom_apps_publish::publish;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::{Value, json};

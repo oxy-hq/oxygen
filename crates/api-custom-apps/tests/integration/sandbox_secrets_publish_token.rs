@@ -171,11 +171,12 @@ async fn a_publish_token_cannot_read_non_production_secrets() {
 /// secret, and can still do both in production.
 #[tokio::test]
 async fn a_publish_token_cannot_write_non_production_secrets_either() {
+    use crate::publishing::secrets::{admin_delete, admin_set};
     use axum::extract::{Path, Query};
     use axum::{Extension, Json};
     use entity::users::UserStatus;
+    use oxy_api_custom_apps::custom_apps_secrets::SetSecretRequest;
     use oxy_api_custom_apps::custom_apps_secrets::environment::EnvironmentQuery;
-    use oxy_api_custom_apps::custom_apps_secrets::{SetSecretRequest, admin_delete, admin_set};
     use oxy_auth::types::AuthenticatedUser;
     use oxy_auth::user::LOCAL_GUEST_EMAIL;
 

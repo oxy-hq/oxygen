@@ -8,6 +8,7 @@
 //! store, so retention has no body to delete; `app_events_relay` covers an
 //! event's body living and dying with it in a real store.
 
+use crate::publishing::publish;
 use agentic_core::delegation::TaskOutcome;
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_event_deliveries as deliveries, app_event_schemas, app_events, workspaces};
@@ -17,7 +18,7 @@ use oxy_api_custom_apps::app_events::retention::{
     SweepStats, retire_environment_events, sweep_once, sweep_org,
 };
 use oxy_api_custom_apps::app_events::schema::{live_revision, revision_for};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_api_custom_apps::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use oxy_custom_apps::events::{OxyEvent, event_id, qualified_type};

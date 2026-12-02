@@ -7,10 +7,11 @@
 //! `app_environments_phase_1b`, `promote_checks_gate`, `oltp_changes_fixture`)
 //! re-export them at their old paths.
 
+use crate::publishing::publish;
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::{app_builds, apps, audit_events, feature_flag};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
 use sea_orm::{

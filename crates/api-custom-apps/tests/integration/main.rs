@@ -311,6 +311,9 @@ mod staging_write_probe;
 mod storage_history_query;
 mod warehouse_writes_on_engines;
 
+// The publish entry points over the seam's publisher (domain CA3).
+mod publishing;
+
 #[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[path = "../../../test-utils/harness/no_monitoring.rs"]
@@ -324,6 +327,12 @@ mod workspace_ports;
 /// the door the mount builds it through.
 pub(crate) fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
     oxy_server::custom_apps_state(&oxy_server::router::bare_app_state())
+}
+
+/// The publisher `oxy-server`'s seam builds (domain CA3), for the tests that
+/// drive a publish, a promote, a secret write or a teardown directly.
+pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {
+    oxy_server::custom_apps_publisher()
 }
 
 /// The serve route's required state and the data-plane query executor the

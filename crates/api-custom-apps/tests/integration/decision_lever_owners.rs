@@ -184,7 +184,7 @@ async fn a_production_move_onto_a_clashing_build_is_refused() {
         break_listeners: false,
         checks: Default::default(),
     };
-    let refused = move_production(&conn, &mv)
+    let refused = move_production(&conn, &crate::publisher(), &mv)
         .await
         .expect_err("the lever has an owner in production");
     assert_lever_owned(&refused, &owner.slug);

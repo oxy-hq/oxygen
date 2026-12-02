@@ -102,7 +102,7 @@ pub(crate) use publish::custom_apps_publish_audit;
 pub use publish::{
     custom_app_template, custom_apps_build_history, custom_apps_promote, custom_apps_publish,
     custom_apps_publish_form, custom_apps_publish_oidc, custom_apps_publish_refusal,
-    custom_apps_scaffold, custom_apps_secrets,
+    custom_apps_scaffold, custom_apps_secrets, publisher_adapters,
 };
 pub(crate) use serve::invocation_placement;
 pub use serve::{

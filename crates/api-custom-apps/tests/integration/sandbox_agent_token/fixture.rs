@@ -9,11 +9,11 @@
 //! row, a token ending itself — is tested in `oxy-server`'s
 //! `token_auth::sandbox_agent*`, which mounts both surfaces.
 
+use crate::publishing::publish;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use chrono::{Duration, Utc};
 use entity::{api_tokens, app_admins, apps, users};
-use oxy_api_custom_apps::custom_apps_publish::publish;
 use oxy_app_core::audit::RequestActor;
 use oxy_auth::token::credential::source;
 use oxy_auth::token::personal::{self, NewToken};

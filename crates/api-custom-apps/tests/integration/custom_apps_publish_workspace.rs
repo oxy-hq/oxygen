@@ -14,11 +14,12 @@
 //! lands before a single byte or row is written.
 
 use crate::common::test_db;
+use crate::publishing::publish;
 use entity::{
     app_builds, apps, org_members, org_members::OrgRole, organizations, users, workspaces,
 };
 use flate2::{Compression, write::GzEncoder};
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput, publish};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishError, PublishInput};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };

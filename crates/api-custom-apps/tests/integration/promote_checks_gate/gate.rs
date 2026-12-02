@@ -1,7 +1,8 @@
 //! The flag, the kinds an attempt is queued with, and the three blockers on
 //! the promote route and on Make Live.
 
-use oxy_api_custom_apps::custom_apps_publish::{PublishError, publish};
+use crate::publishing::publish;
+use oxy_api_custom_apps::custom_apps_publish::PublishError;
 use oxy_custom_apps::build_checks::queue;
 
 use super::*;

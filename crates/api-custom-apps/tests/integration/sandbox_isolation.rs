@@ -7,8 +7,9 @@
 //! after a real publish to the sandbox. Airhouse is
 //! `sandbox_isolation_airhouse`'s.
 
+use crate::publishing::publish_to;
 use entity::apps;
-use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishTarget, publish_to};
+use oxy_api_custom_apps::custom_apps_publish::{OrgRef, PublishInput, PublishTarget};
 use oxy_api_custom_apps::custom_apps_sandboxes::ops;
 use oxy_app_core::custom_app_environment::AppEnvironment;
 use oxy_auth::user::LOCAL_GUEST_EMAIL;
