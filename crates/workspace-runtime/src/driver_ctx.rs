@@ -33,13 +33,9 @@ pub struct DriverEnv<'a> {
     pub host: &'a RuntimeHost,
 }
 
-/// The global driver's default tick interval, in seconds: how often
-/// `oxy-server`'s `drivers::recovery` loop runs when
-/// `OXY_INPROC_GLOBAL_WORKER_INTERVAL_SECS` is unset or invalid. Down from
-/// `recovery.rs` (decompose R0, 2026-11-23), which re-exports it, so a surface
-/// that reasons about the driver's cadence (the experiment status's staleness
-/// window) need not depend on `oxy-app`.
-pub const DEFAULT_INPROC_GLOBAL_WORKER_INTERVAL_SECS: u64 = 30;
+/// The global driver's default tick interval, in seconds. The kernel's since
+/// domain S3 B2 (`oxy_shared::fleet_role`); re-exported here at its old path.
+pub use oxy_shared::fleet_role::DEFAULT_INPROC_GLOBAL_WORKER_INTERVAL_SECS;
 
 pub async fn build_local_project_ctx(
     cwd: &std::path::Path,

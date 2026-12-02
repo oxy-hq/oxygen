@@ -26,6 +26,7 @@ pub mod llm;
 pub mod local_workspace;
 pub mod managed_secret;
 pub mod model;
+pub mod monitor_timezone;
 pub mod oxy;
 mod parser;
 pub mod preagg_check;

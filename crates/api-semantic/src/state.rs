@@ -9,9 +9,10 @@
 //! `PreaggCacheCtx`), keyed on the workspace, and the handlers read them from
 //! there as before.
 
+use agentic_connector::LocalDuckDb;
 use axum::extract::FromRef;
 use oxy_app_core::sub_states::AgenticHandle;
-use oxy_workspace_runtime::runtime_host::{CompileHost, LocalDuckDb};
+use oxy_compile::CompileHost;
 
 /// What the semantic explorer, the SQL execute, the revision reads and the
 /// pre-aggregation status and rebuild take from router state.

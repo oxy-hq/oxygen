@@ -20,7 +20,6 @@ oxy-custom-apps = { workspace = true }  # publish_authz (consent_enabled), the c
 oxy-server-authz = { workspace = true } # partner_authz, partner_allows, assume_liveness, enforce_for
 contracts-authz = { workspace = true }  # EffectiveWorkspaceRole, OrgContext, cap_org_role
 oxy-compile = { workspace = true } # CompileHost: the import's first compile (GitHub import)
-oxy-workspace-runtime = { workspace = true } # WorkspacePath, workspace_middleware
 oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access checks)
 oxy = { workspace = true }              # incl. adapters::workspace::extract::WorkspaceManagerReadOnly
 oxy-platform = { workspace = true }     # database client, the secret stores
@@ -57,6 +56,10 @@ utoipa-axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (domain S3 B2): `src/` takes the workspace path from the kernel
+# (`oxy_shared::request_path`); the integration tests mount the workspace
+# middleware itself.
+oxy-workspace-runtime = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
 # takes. Tests only since domain wave S6: `src/` asks through the host's ports

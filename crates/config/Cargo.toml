@@ -20,6 +20,8 @@ oxy-airlayer-compat = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
+# `monitor_timezone`: a declared zone must be a known IANA name (domain S3 B2).
+chrono-tz = { workspace = true }
 http = { workspace = true }
 garde = { workspace = true, features = ["full"] }
 humantime = { workspace = true }

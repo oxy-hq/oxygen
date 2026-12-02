@@ -24,7 +24,7 @@ pub(crate) use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 /// the deployment's `BootConfig`, and the local DuckDB pool the handler took
 /// from router state (`WithLocalDuckDb`, depth G5b).
 pub(crate) fn connect_ports(
-    local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
+    local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
 ) -> oxy_workspace_runtime::connector::ConnectPorts {
     oxy_workspace_runtime::connector::ConnectPorts {
         ceiling: oxy_app_core::config::BootConfig::current()
@@ -42,7 +42,7 @@ pub(crate) async fn run_via_agentic_connector(
     user_id: Uuid,
     role: WorkspaceRole,
     payload: &SQLParams,
-    local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
+    local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
 ) -> Result<SemanticQueryResponse, SqlExecuteError> {
     oxy_workspace_runtime::sql_exec::run_via_agentic_connector(
         workspace_manager,

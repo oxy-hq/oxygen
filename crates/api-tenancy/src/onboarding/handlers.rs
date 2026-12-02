@@ -12,7 +12,7 @@ use tracing::error;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_app_core::sub_states::ServeProfile;
 use oxy_server_authz::role_guards::{OrgWorkspaceProvisioner, WorkspaceAdmin};
-use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
+use oxy_shared::request_path::WorkspacePath;
 
 use super::dto::*;
 use super::github_import::{ImportRequest, connect, place_import, resolve_import_head};

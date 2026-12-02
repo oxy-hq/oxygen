@@ -13,11 +13,11 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_config::monitor_timezone::monitor_timezone_of;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionRun, monitor_settings_lossy,
 };
 use oxy_workspace_runtime::metric_tree_exec::{baseline_scope_core, load_layer_at, resolve_scan};
-use oxy_workspace_runtime::monitor_timezone::monitor_timezone_of;
 use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
 
 // The projection itself (`run_projection`, its error and outcome) lives in

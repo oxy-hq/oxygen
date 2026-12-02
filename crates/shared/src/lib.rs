@@ -35,6 +35,7 @@ pub mod metric_usage;
 pub mod origin;
 pub mod pin_scope;
 pub mod redact;
+pub mod request_path;
 pub mod secret_resolver;
 pub mod semantic_error;
 pub mod semantic_pin_seam;

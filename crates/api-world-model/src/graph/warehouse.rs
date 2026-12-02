@@ -46,7 +46,7 @@ pub struct WorkspaceWarehouse<W: WarehouseWorkspace> {
     pub user_id: Uuid,
     pub role: WorkspaceRole,
     /// The local DuckDB pool its connects draw on (depth G5b).
-    pub local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
+    pub local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
 }
 
 impl<W: WarehouseWorkspace> WorkspaceWarehouse<W> {
@@ -56,7 +56,7 @@ impl<W: WarehouseWorkspace> WorkspaceWarehouse<W> {
         workspace_manager: W,
         user_id: Uuid,
         role: WorkspaceRole,
-        local_duckdb: &'static dyn oxy_workspace_runtime::runtime_host::LocalDuckDb,
+        local_duckdb: &'static dyn agentic_connector::LocalDuckDb,
     ) -> Self {
         Self {
             workspace_manager,

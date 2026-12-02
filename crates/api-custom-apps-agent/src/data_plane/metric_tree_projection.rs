@@ -31,13 +31,13 @@ use uuid::Uuid;
 use crate::CustomAppsAgentState;
 
 use crate::custom_apps_gates::enter_semantic_boundary;
+use oxy_config::monitor_timezone::monitor_timezone_of;
 use oxy_metric_monitoring::metric_tree_projection::ProjectionRequest;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionOutcome, ProjectionRun, monitor_settings_lossy, run_projection,
 };
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 use oxy_workspace_runtime::metric_tree_exec::{ProjectionExec, baseline_scope_core};
-use oxy_workspace_runtime::monitor_timezone::monitor_timezone_of;
 use oxy_workspace_runtime::semantic_boundary::{
     cache_lookup, cache_store, err_with_code, load_layer, wants_refresh,
 };

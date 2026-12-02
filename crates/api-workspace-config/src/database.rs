@@ -14,7 +14,7 @@ use oxy::semantic::inspector::{
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_config::model::SemanticModels;
 use oxy_server_authz::role_guards::WorkspaceAdmin;
-use oxy_workspace_runtime::request::workspace_context::WorkspacePath;
+use oxy_shared::request_path::WorkspacePath;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::mpsc;

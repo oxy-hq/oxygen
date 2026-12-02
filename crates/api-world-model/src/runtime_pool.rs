@@ -8,12 +8,12 @@
 use std::sync::Arc;
 
 use agentic_connector::DatabaseConnector;
+use agentic_connector::LocalDuckDb;
 use entity::workspace_members::WorkspaceRole;
 use oxy_config::workspace_source::WorkspaceSource;
+use oxy_shared::airhouse_pool::PoolCeiling;
 use oxy_shared::errors::OxyError;
-use oxy_workspace_runtime::airhouse_pool::ceiling::PoolCeiling;
 use oxy_workspace_runtime::connector::{ConnectPolicy, ConnectPorts};
-use oxy_workspace_runtime::runtime_host::LocalDuckDb;
 /// The graph handlers' scan inputs with the local DuckDB pool beside them
 /// (depth G5b), re-exported with their parts so a handler names one module.
 pub(crate) type ScanAndPool = WithLocalDuckDb<ScanInputs>;

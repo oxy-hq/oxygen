@@ -382,10 +382,10 @@ where
     }
 }
 
-#[derive(serde::Deserialize)]
-pub struct WorkspacePath {
-    pub workspace_id: Uuid,
-}
+/// The workspace path parameter: the kernel's since domain S3 B2
+/// (`oxy_shared::request_path`), so a surface takes it without naming this
+/// crate; re-exported here at its old path.
+pub use oxy_shared::request_path::WorkspacePath;
 
 #[derive(serde::Deserialize)]
 pub struct BranchQuery {

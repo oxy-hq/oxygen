@@ -76,6 +76,7 @@ pub mod outcome;
 pub mod push;
 /// A compile a person asks for, and the [`CompileCommands`] port (domain wave S6).
 pub mod request;
+pub mod runtime_artifact;
 pub mod semantic_gate;
 pub mod servability;
 /// Which revisions are in use (domain wave S6).

@@ -236,3 +236,12 @@ fn is_param(seg: &str) -> bool {
 fn is_rest_wildcard(seg: &str) -> bool {
     seg.starts_with("{*") && seg.ends_with('}')
 }
+
+/// The global driver's default tick interval, in seconds: how often
+/// `oxy-commands`' `drivers::recovery` loop runs when
+/// `OXY_INPROC_GLOBAL_WORKER_INTERVAL_SECS` is unset or invalid. In the kernel
+/// since domain S3 B2 (out of `oxy_workspace_runtime::driver_ctx`, which
+/// re-exports it), so a surface that reasons about the driver's cadence (the
+/// experiment status's staleness window) and the driver itself name one value
+/// without naming the workspace runtime.
+pub const DEFAULT_INPROC_GLOBAL_WORKER_INTERVAL_SECS: u64 = 30;
