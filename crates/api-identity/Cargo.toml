@@ -19,7 +19,6 @@ oxy-app-core = { workspace = true }  # AppState, the audit writer, the emails
 oxy-notifications = { workspace = true }  # the CLI approval notice (domain S2)
 oxy-identity = { workspace = true }  # the token lifecycle audit
 oxy-custom-apps = { workspace = true }  # GitHub's OIDC signing keys
-oxy = { workspace = true }           # database client
 oxy-auth = { workspace = true }      # the token, key and OIDC primitives
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port AuthPlatform is built on
 oxy-authz = { workspace = true }
@@ -70,6 +69,9 @@ oxy-tenancy = { workspace = true }
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 agentic-connector = { workspace = true, features = ["duckdb"] }
+# `oxy` itself, for that opener and pool: a dev-dependency only since domain
+# S7-2 (src names nothing of it).
+oxy = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

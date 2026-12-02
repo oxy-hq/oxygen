@@ -36,11 +36,11 @@ use entity::{
     org_team_members, org_teams, organizations, partner_capabilities, partner_grants, partner_orgs,
     partner_role_bindings,
 };
-use oxy::database::client::establish_connection;
-use oxy::theme::StyledText;
 use oxy_auth::types::Identity;
 use oxy_auth::user::UserService;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter,
 };

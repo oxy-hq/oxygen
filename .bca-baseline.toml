@@ -7540,13 +7540,13 @@ metric = "abc"
 value = 88.35157044444654
 
 [[entry]]
-path = "crates/core/src/database/docker.rs"
+path = "crates/commands/src/docker.rs"
 qualified = "wait_for_postgres_ready"
 metric = "cognitive"
 value = 29.0
 
 [[entry]]
-path = "crates/core/src/database/docker/ownership.rs"
+path = "crates/commands/src/docker/ownership.rs"
 qualified = "code"
 metric = "cognitive"
 value = 16.0

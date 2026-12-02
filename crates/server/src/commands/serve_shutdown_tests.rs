@@ -9,7 +9,7 @@
 //! unconditional `docker::cleanup_containers()`, so stopping a second local
 //! `oxy serve` removed the running `oxy start` stack's `oxy-postgres` and
 //! `oxy-clickhouse`. The behaviour itself is unit-tested next to the code, in
-//! `oxy::database::docker::ownership`; these scans pin the call sites, which
+//! `oxy_commands::docker::ownership`; these scans pin the call sites, which
 //! that test cannot see.
 //!
 //! Matching is on source with `//` comments — whole-line and trailing — dropped
@@ -21,7 +21,7 @@
 /// state is tracked across lines, since `serve.rs` has messages that open on one
 /// line and carry `postgresql://…` on the next. Assumes what holds for the files
 /// scanned here: no block comments and no raw string ending in a backslash. Twin
-/// of `code` in `crates/core/src/database/docker/ownership.rs`.
+/// of `code` in `crates/commands/src/docker/ownership.rs`.
 fn code(src: &str) -> String {
     let chars: Vec<char> = src.chars().collect();
     let mut out = String::with_capacity(src.len());

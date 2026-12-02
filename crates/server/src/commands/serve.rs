@@ -3,10 +3,9 @@ use crate::outer_service::wrap_outer_service;
 use crate::static_assets::handle_static_files;
 use axum::Router;
 use oxy::{
-    config::resolve_local_workspace_path,
-    database::{client::establish_connection, docker},
-    theme::StyledText,
+    config::resolve_local_workspace_path, database::client::establish_connection, theme::StyledText,
 };
+use oxy_commands::docker;
 use oxy_shared::errors::OxyError;
 use oxy_shared::serve_mode::{LOCAL_WORKSPACE_ID, ServeMode};
 use oxy_shared::state_dir::get_state_dir;

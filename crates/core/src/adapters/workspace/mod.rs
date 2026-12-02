@@ -17,18 +17,9 @@ use uuid::Uuid;
 use crate::config::resolve_local_workspace_path;
 use crate::database::client::establish_connection;
 use oxy_shared::errors::OxyError;
-use oxy_shared::state_dir::get_state_dir;
 
-/// Canonical on-disk root for a workspace: `<state_dir>/workspaces/<workspace_id>`.
-///
-/// Single generation point for a workspace's filesystem location. The value is
-/// stored in `workspaces.path` at registration time; no other code should
-/// synthesize this path.
-pub fn workspace_root_path(workspace_id: Uuid) -> PathBuf {
-    get_state_dir()
-        .join("workspaces")
-        .join(workspace_id.to_string())
-}
+/// `oxy_shared::state_dir`'s since domain S7-2; re-exported at its old path.
+pub use oxy_shared::state_dir::workspace_root_path;
 
 // The working copy `(workspace, branch)` resolves to: `oxy_git::workspace_path`'s
 // since depth G3a (wave G).

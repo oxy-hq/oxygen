@@ -56,6 +56,18 @@ pub fn get_state_dir() -> &'static Path {
     STATE_DIR.as_path()
 }
 
+/// Canonical on-disk root for a workspace: `<state_dir>/workspaces/<workspace_id>`.
+///
+/// Single generation point for a workspace's filesystem location. The value is
+/// stored in `workspaces.path` at registration time; no other code should
+/// synthesize this path. (Out of `oxy::adapters::workspace` in domain S7-2,
+/// re-exported there.)
+pub fn workspace_root_path(workspace_id: uuid::Uuid) -> PathBuf {
+    get_state_dir()
+        .join("workspaces")
+        .join(workspace_id.to_string())
+}
+
 /// The cache key for one workspace's pre-aggregations: its workspace id.
 ///
 /// Deliberately NOT a hash of the workspace path, which is what this was until

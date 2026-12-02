@@ -9,7 +9,7 @@
 #   python 3.14 pinned in .python-version, but scripts only need python3 (CI uses the OS one)
 #   mold 2.42.0         <- .github/actions/setup-mold/action.yaml (optional, best effort)
 #   nextest 0.9.148     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
-#   postgres:18-alpine  <- crates/core/src/database/docker.rs
+#   postgres:18-alpine  <- crates/commands/src/docker.rs
 set -euo pipefail
 
 RUST_VERSION=1.100.0

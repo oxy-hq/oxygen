@@ -9,7 +9,6 @@ pub mod database;
 pub mod exec_runtime;
 pub mod exec_types;
 pub mod github;
-pub mod metrics;
 pub mod observability;
 pub mod render;
 pub mod semantic;

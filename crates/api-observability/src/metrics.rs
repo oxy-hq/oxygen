@@ -10,11 +10,13 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use oxy::metrics::{
+pub mod types;
+
+use serde::Deserialize;
+use types::{
     ContextTypeBreakdown, MetricAnalytics, MetricAnalyticsResponse, MetricDetailResponse,
     MetricsListResponse, RecentUsage, RelatedMetric, SourceTypeBreakdown, UsageTrendPoint,
 };
-use serde::Deserialize;
 use utoipa::IntoParams;
 use uuid::Uuid;
 

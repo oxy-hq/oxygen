@@ -391,7 +391,7 @@ async fn create_app_unscoped(
         // Defensive 409 — the in-process dedup above should have caught any
         // collision, but a race between two concurrent admins could still
         // hit the unique index.
-        if oxy::database::errors::is_unique_violation(&e) {
+        if oxy_platform::db::is_unique_violation(&e) {
             return api_err(
                 StatusCode::CONFLICT,
                 "Another admin just created an app with this slug. Retry.",
@@ -925,7 +925,7 @@ pub async fn update_app(
     active.updated_at = ActiveValue::Set(Utc::now().fixed_offset());
     let txn = db.begin().await.map_err(internal)?;
     let updated = active.update(&txn).await.map_err(|e| {
-        if oxy::database::errors::is_unique_violation(&e) {
+        if oxy_platform::db::is_unique_violation(&e) {
             return api_err(
                 StatusCode::CONFLICT,
                 "A different app in this org already uses that slug.",

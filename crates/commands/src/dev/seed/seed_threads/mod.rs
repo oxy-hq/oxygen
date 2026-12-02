@@ -37,8 +37,8 @@ use airhouse::LOCAL_ORG_ID;
 use chrono::{Duration, Utc};
 use entity::prelude::{OrgMembers, Threads, Users};
 use entity::{org_members, threads, users};
-use oxy::theme::StyledText;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, DatabaseTransaction,
     EntityTrait, QueryFilter, QuerySelect, TransactionTrait,

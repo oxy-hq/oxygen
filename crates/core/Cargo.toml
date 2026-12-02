@@ -53,7 +53,6 @@ async-trait = { workspace = true }
 http = { workspace = true }
 axum = { workspace = true, features = ["macros", "http2"] }
 base64 = { workspace = true }
-bollard = { workspace = true }
 chrono = { workspace = true }
 chrono-english = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
@@ -96,7 +95,6 @@ humantime = { workspace = true }
 indoc = { workspace = true }
 itertools = { workspace = true }
 jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
-lazy_static = { workspace = true }
 libc = { workspace = true }
 log = { workspace = true }
 minijinja = { workspace = true, features = ["loader"] }

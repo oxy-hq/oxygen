@@ -29,12 +29,12 @@
 use chrono::Utc;
 use entity::prelude::{AppAdmins, Organizations};
 use entity::{app_admin_scope_orgs, app_admins, organizations};
-use oxy::database::client::establish_connection;
-use oxy::theme::StyledText;
 use oxy_auth::types::Identity;
 use oxy_auth::user::UserService;
 use oxy_authz::PlatformRole;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     sea_query::OnConflict,

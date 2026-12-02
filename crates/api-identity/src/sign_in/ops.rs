@@ -23,7 +23,7 @@ use serde::Deserialize;
 use std::num::NonZeroU32;
 use uuid::Uuid;
 
-use oxy::database::errors::is_unique_violation;
+use oxy_platform::db::is_unique_violation;
 use oxy_platform::{db::establish_connection, filters::UserQueryFilterExt};
 use oxy_shared::errors::OxyError;
 

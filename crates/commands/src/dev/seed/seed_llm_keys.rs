@@ -21,9 +21,9 @@ use std::path::Path;
 use entity::org_members::{self, OrgRole};
 use entity::prelude::{OrgMembers, Secrets};
 use entity::secrets;
-use oxy::service::secret_manager::{CreateSecretParams, SecretManagerService};
-use oxy::theme::StyledText;
+use oxy_platform::secrets::secret_manager::{CreateSecretParams, SecretManagerService};
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use uuid::Uuid;
 

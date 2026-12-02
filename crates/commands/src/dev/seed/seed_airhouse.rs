@@ -16,7 +16,7 @@ use airhouse::import::{
 };
 use airhouse::provisioner::ProvisionerError;
 use airhouse::{EnsureTenantError, EnsuredTenant, ensure_tenant};
-use oxy::theme::StyledText;
+use oxy_shared::theme::StyledText;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -69,7 +69,7 @@ pub(crate) async fn provision_tenants(
                      was reset; reset that Airhouse with `{}` and seed again",
                     "⚠️".warning(),
                     target.label,
-                    oxy::database::docker::airhouse::RESET_EXTERNAL_HINT
+                    crate::docker::airhouse::RESET_EXTERNAL_HINT
                 )
             }
             Err(e) => println!(

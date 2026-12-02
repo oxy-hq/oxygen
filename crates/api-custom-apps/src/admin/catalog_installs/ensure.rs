@@ -59,7 +59,7 @@ pub async fn ensure_install(
                 super::refresh_store(db, &row).await?;
                 return Ok(Ensured::Created(row));
             }
-            Err(e) if oxy::database::errors::is_unique_violation(&e) => {
+            Err(e) if oxy_platform::db::is_unique_violation(&e) => {
                 if let Some(existing) = install_in_org(db, catalog.id, org_id).await? {
                     return Ok(Ensured::Existing(existing));
                 }

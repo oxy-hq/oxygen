@@ -12,7 +12,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "
 // and reference it from inside `demo_project` — there is intentionally
 // no env override so fixtures cannot point at an external warehouse.
 const PROJECT_DIR = resolve(REPO_ROOT, "demo_project");
-// `oxy start`'s own Postgres container (fixed port, crates/core/src/database/docker.rs).
+// `oxy start`'s own Postgres container (fixed port, crates/commands/src/docker.rs).
 // `oxy start` sets OXY_DATABASE_URL for its own process only, so the seed that
 // follows it has to be told the same address.
 const START_DATABASE_URL = "postgresql://postgres:postgres@localhost:15432/oxy";

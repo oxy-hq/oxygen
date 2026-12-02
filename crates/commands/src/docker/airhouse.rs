@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn the_image_follows_the_compose_file() {
-        let compose = include_str!("../../../../../docker-compose.airhouse.yml");
+        let compose = include_str!("../../../../docker-compose.airhouse.yml");
         assert!(
             compose.contains(&format!("AIRHOUSE_IMAGE_TAG:-{AIRHOUSE_IMAGE_TAG}")),
             "docker-compose.airhouse.yml and AIRHOUSE_IMAGE_TAG name different releases"

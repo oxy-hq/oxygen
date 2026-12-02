@@ -1470,7 +1470,7 @@ add Fixture "coordinator-queue"       GET "/api/${WS}/analytics/coordinator/queu
 # downgrading them isn't supported by evidence, only this one is.
 add Fixture "coordinator-recovery"    GET "/api/${WS}/analytics/coordinator/recovery"    status "/api/{workspace_id}/analytics/coordinator/recovery"
 # Legacy RunsManager cancel — always returns 200 whether or not a task is
-# found (task_manager.rs's no-entry case is Ok(false), never Err), so any
+# found (a missing run's cancel is a no-op, never an error), so any
 # real workflow path + plausible index is a safe, deterministic real request.
 [ -n "$AUTOMATION_PATHB64" ] && add Fixture "runs-cancel-noop" DELETE "/api/${WS}/runs/${AUTOMATION_PATHB64}/0" status "/api/{workspace_id}/runs/{source_id}/{run_index}"
 

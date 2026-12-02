@@ -20,7 +20,7 @@ export type DaysValue = (typeof DAYS_OPTIONS)[number]["value"];
 
 // Keys are lowercase to match what the backend stores in
 // `observability_metric_usage.source_type` (see `SourceType::as_str()`
-// in `oxy::metrics`). Historical PascalCase aliases kept so older rows
+// in `oxy_api_observability::metrics::types`). Historical PascalCase aliases kept so older rows
 // still render without crashing the detail page.
 export const SOURCE_TYPE_CONFIG: Record<
   string,

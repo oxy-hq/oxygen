@@ -8,7 +8,6 @@ use entity::prelude::Threads;
 use entity::threads;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::exec_types::{ReferenceKind, event::SandboxInfo};
-use oxy::service::task_manager::TASK_MANAGER;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use oxy_workspace_runtime::request::workspace_extractor::WorkspaceExtractor;
@@ -640,21 +639,12 @@ pub async fn stop_thread(
         // Continue with cancellation even if update fails
     }
 
-    match TASK_MANAGER.cancel_task(thread_id).await {
-        Ok(true) => {
-            TASK_MANAGER.remove_task(thread_id).await;
-            tracing::info!("Successfully stopped and unlocked thread {}", thread_id);
-            Ok(StatusCode::OK)
-        }
-        Ok(false) => {
-            tracing::warn!("Task not found for thread {}", thread_id);
-            Err(StatusCode::NOT_FOUND)
-        }
-        Err(e) => {
-            tracing::error!("Error cancelling task for thread {}: {}", thread_id, e);
-            Err(StatusCode::INTERNAL_SERVER_ERROR)
-        }
-    }
+    // The in-process task registry this used to cancel through
+    // (`oxy::service::task_manager`, deleted in domain S7-2) had no writer, so
+    // the lookup always came back empty: the thread is unlocked and the answer
+    // is 404, as it always was.
+    tracing::warn!("Task not found for thread {}", thread_id);
+    Err(StatusCode::NOT_FOUND)
 }
 
 #[derive(Deserialize, ToSchema)]

@@ -11,6 +11,7 @@
 
 pub(crate) mod auth_mode;
 mod client;
+pub mod errors;
 pub(crate) mod iam;
 mod listener;
 mod pool_metrics;
@@ -20,4 +21,6 @@ pub use auth_mode::{DatabaseAuthMode, IamConfig, SslMode};
 pub use client::establish_connection;
 /// Now `entity::db_failure`; re-exported here so no caller changed.
 pub use entity::db_failure::DbFailure;
+/// Out of `oxy::database::errors` in domain S7-2.
+pub use errors::is_unique_violation;
 pub use listener::{ListenerConnectFactory, listener_factory_from_env, listener_ssl_mode_from_env};

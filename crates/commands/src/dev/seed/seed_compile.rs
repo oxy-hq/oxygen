@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
 use entity::prelude::Workspaces;
-use oxy::theme::StyledText;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

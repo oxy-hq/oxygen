@@ -19,7 +19,6 @@ edition.workspace = true
 # catalog note above still holds.
 oxy-app-core = { workspace = true }            # sub_states::ObservabilityHandle (the store), seams::AdminSection, admin_db
 oxy-observability = { workspace = true }       # WorkspaceScope, the store's row types, `execution_analytics`' response shapes
-oxy = { workspace = true }                     # oxy::metrics response shapes
 oxy-shared = { workspace = true }              # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }                # AuthenticatedUserExtractor, for the admin section
 oxy-server-authz = { workspace = true }        # staff::scope (the admin section's fence)
@@ -54,6 +53,9 @@ oxy-tenancy = { workspace = true }
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
 # opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
 agentic-connector = { workspace = true, features = ["duckdb"] }
+# `oxy` itself, for that opener and pool: a dev-dependency only since domain
+# S7-2 (src names nothing of it).
+oxy = { workspace = true }
 # `no_monitoring` (test-utils harness): the monitoring-port fake every test
 # AppState and RuntimeHost takes (depth E9d).
 oxy-airlayer-compat = { workspace = true }

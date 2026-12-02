@@ -27,11 +27,11 @@ use entity::org_members::{self, OrgRole};
 use entity::organizations;
 use entity::prelude::{OrgMembers, Organizations, Workspaces};
 use entity::workspaces::{self, WorkspaceStatus};
-use oxy::database::client::establish_connection;
-use oxy::theme::StyledText;
 use oxy_auth::types::Identity;
 use oxy_auth::user::UserService;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_shared::theme::StyledText;
 
 use oxy_app_core::seams::ExampleAppsSeam;
 use sea_orm::{

@@ -9,6 +9,9 @@
 //!   What they need from the composition, `agentic-pipeline`'s entry points,
 //!   the task registry and the run resolver, comes in through
 //!   [`drivers::host::DriverHost`], which `oxy-server` implements.
+//! - [`docker`]: the local Postgres, ClickHouse and Airhouse containers
+//!   `oxy start` runs, and the shutdown that removes only what this process
+//!   created (from `oxy::database::docker`, domain S7-2).
 //! - [`local_seed`]: the local-mode org, workspace and guest `oxy serve` seeds
 //!   on boot.
 //! - `dev::seed` (`dev-tools` only): `oxy dev seed`, the demo workspace,
@@ -22,6 +25,7 @@
 
 #[cfg(feature = "dev-tools")]
 pub mod dev;
+pub mod docker;
 pub mod drivers;
 pub mod local_seed;
 pub mod workspace_creator;

@@ -5,7 +5,7 @@
 //! limit, and because this is a one-way door the seed opens for the migration
 //! rather than part of seeding.
 
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement};

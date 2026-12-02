@@ -35,6 +35,11 @@ oxy-custom-apps = { workspace = true }
 # The tenant sweeper (`workspace_delete`), the local org id, and the demo
 # seed's data-file import (`import`).
 airhouse = { workspace = true, features = ["import"] }
+# `docker` (from oxy, domain S7-2): `oxy start`'s containers (`bollard`), the
+# exec output stream (`futures`) and the readiness probe (`oxy-http`).
+bollard = { workspace = true }
+futures = { workspace = true }
+oxy-http = { workspace = true }
 entity = { workspace = true }
 sea-orm = { workspace = true }
 oxy-shared = { workspace = true }
@@ -43,8 +48,10 @@ uuid = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
-# `local_seed` and the demo seed: the guest user, the database connection.
-oxy = { workspace = true }
+# `local_seed` and the demo seed: the database connection and the secret
+# store (`oxy-platform`; the `oxy` re-exports they went through are gone from
+# here since domain S7-2).
+oxy-platform = { workspace = true }
 oxy-auth = { workspace = true }
 # The demo seed (`dev-tools`): its threads' run metadata, the LLM-key copy's
 # `config.yml` read, the org workspace's minimal config, the staff grants'

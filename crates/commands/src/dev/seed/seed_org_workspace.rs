@@ -9,9 +9,9 @@
 
 use chrono::Utc;
 use entity::{organizations, workspaces};
-use oxy::adapters::workspace::workspace_root_path;
-use oxy::database::client::establish_connection;
+use oxy_platform::db::establish_connection;
 use oxy_shared::errors::OxyError;
+use oxy_shared::state_dir::workspace_root_path;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

@@ -1,7 +1,7 @@
 use super::args::StartArgs;
 use super::serve::start_server_and_web_app;
-use oxy::database::docker;
 use oxy::theme::StyledText;
+use oxy_commands::docker;
 use oxy_shared::errors::OxyError;
 use oxy_shared::state_dir::get_state_dir;
 
@@ -361,7 +361,7 @@ fn print_docker_tips() {
 
 #[cfg(test)]
 mod tests {
-    use oxy::database::docker::airhouse;
+    use oxy_commands::docker::airhouse;
 
     /// `oxy start`'s Airhouse is where other processes look for one.
     #[test]

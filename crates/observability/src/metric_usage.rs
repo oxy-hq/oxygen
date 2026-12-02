@@ -16,7 +16,7 @@ use oxy_shared::metric_usage::{AnalyticsQueryUsage, MetricUsage};
 use crate::{MetricUsageRecord, ObservabilityStore, current_trace_id};
 
 /// Source-type label written to `observability_metric_usage.source_type`.
-/// Kept in sync with `oxy::metrics::SourceType::Analytics`.
+/// Kept in sync with `oxy_api_observability::metrics::types::SourceType::Analytics`.
 const SOURCE_TYPE: &str = "analytics";
 
 /// The port's one production implementation, over the process-wide store
