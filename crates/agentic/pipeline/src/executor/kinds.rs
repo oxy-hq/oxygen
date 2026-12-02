@@ -145,27 +145,23 @@ fn resume(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
     })
 }
 
+/// An automation's payload is `agentic-automation`'s (domain AC0b); a stored
+/// form that does not decode fails the task with the reason.
 fn automation(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started> {
     Box::pin(async move {
-        let TaskSpec::Automation {
-            workflow_ref,
-            variables,
-            retry_from_run_id,
-            cache_enabled,
-            body,
-            initial_render_context,
-        } = &a.spec
-        else {
+        if a.spec.kind() != TaskKind::AUTOMATION {
             return misrouted(TaskKind::AUTOMATION, &a);
-        };
+        }
+        let run: agentic_automation::task::AutomationTask =
+            a.spec.decode().map_err(|e| e.to_string())?;
         e.execute_automation(
             &a.run_id,
-            workflow_ref,
-            variables.clone(),
-            retry_from_run_id.clone(),
-            *cache_enabled,
-            body.clone(),
-            initial_render_context.clone(),
+            &run.workflow_ref,
+            run.variables,
+            run.retry_from_run_id,
+            run.cache_enabled,
+            run.body,
+            run.initial_render_context,
         )
         .await
     })

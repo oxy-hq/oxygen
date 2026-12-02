@@ -1,7 +1,7 @@
-//! The automation domain's task payloads (domain AC0a part 2,
-//! `internal-docs/task-spec-registry.md` step 3): [`AutomationStepTask`] for
-//! the `workflow_step` kind and [`AutomationDecisionTask`] for
-//! `workflow_decision`.
+//! The automation domain's task payloads (domain AC0a part 2 and AC0b,
+//! `internal-docs/task-spec-registry.md` step 3): [`AutomationTask`] for the
+//! `workflow` kind, [`AutomationStepTask`] for `workflow_step` and
+//! [`AutomationDecisionTask`] for `workflow_decision`.
 //!
 //! The fields belong to this domain, not to `agentic-core`. This crate's
 //! writers (the step orchestrator, the completion policy's chain and tunnel
@@ -20,12 +20,79 @@
 //! step delegation (`step_decider`), left on the shim because
 //! `AutomationDecider::decide` sits at its recorded ABC and the conversion
 //! would cost it a call; it moves when `decide` is split.
+//!
+//! For `workflow` the same holds of the decider's sub-automation delegation,
+//! and the shim is still built below or beside this crate by agentic-runtime
+//! (the default `DelegationResolver` in `coordinator/policy.rs`,
+//! `automation_seed.rs`), `oxy-previews` (`queue/run/automation_seed.rs`) and
+//! agentic-pipeline's inline runner and recovery (`automation_run.rs`,
+//! `recovery/root_entry.rs`), none of which this PR moves.
 
 use agentic_core::delegation::{ChildCompletion, TaskSpec};
 use agentic_core::task_kind::TaskKind;
 use agentic_core::task_payload::TaskPayload;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+#[inline]
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// One automation run: the `workflow` kind (the tag stays `workflow`, a
+/// stored contract).
+///
+/// Field for field, and attribute for attribute, the stored `workflow` task;
+/// the wire tests fail first on a change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AutomationTask {
+    /// The automation file to run (or a sentinel such as
+    /// `__inline_workflow__` when [`Self::body`] carries it).
+    pub workflow_ref: String,
+    /// Variables to render into the automation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variables: Option<Value>,
+    /// Prior run whose step results a "resume only unchanged steps" retry may
+    /// reuse; absent for a fresh run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_from_run_id: Option<String>,
+    /// Opt-in for hash-based step skipping; only then is
+    /// [`Self::retry_from_run_id`] consulted.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cache_enabled: bool,
+    /// An inline automation body, used instead of resolving `workflow_ref`
+    /// (a `loop_sequential` iteration fanned out as a sub-automation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<Value>,
+    /// The render context seeded onto that sub-automation's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_render_context: Option<Value>,
+}
+
+impl TaskPayload for AutomationTask {
+    const KIND: TaskKind = TaskKind::AUTOMATION;
+}
+
+impl From<AutomationTask> for TaskSpec {
+    fn from(task: AutomationTask) -> Self {
+        let AutomationTask {
+            workflow_ref,
+            variables,
+            retry_from_run_id,
+            cache_enabled,
+            body,
+            initial_render_context,
+        } = task;
+        TaskSpec::Automation {
+            workflow_ref,
+            variables,
+            retry_from_run_id,
+            cache_enabled,
+            body,
+            initial_render_context,
+        }
+    }
+}
 
 /// One automation step run on a worker (SQL, semantic query, …): the
 /// `workflow_step` kind. The worker deserializes the config, builds a renderer

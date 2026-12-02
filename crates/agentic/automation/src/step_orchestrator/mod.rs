@@ -324,7 +324,7 @@ impl AutomationStepOrchestrator {
                                 &outcome_tx,
                                 &mut answer_rx,
                                 &step_name,
-                                TaskSpec::Automation {
+                                crate::task::AutomationTask {
                                     workflow_ref: src,
                                     variables,
                                     // Child sub-workflows always run fresh —

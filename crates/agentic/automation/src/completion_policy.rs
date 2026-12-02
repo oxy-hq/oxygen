@@ -219,14 +219,15 @@ impl DelegationResolver for AutomationDelegationResolver {
             .unwrap_or(false);
 
         if is_sub_automation_body {
-            return TaskSpec::Automation {
+            return crate::task::AutomationTask {
                 workflow_ref: "__inline_workflow__".to_string(),
                 variables: None,
                 retry_from_run_id: None,
                 cache_enabled: false,
                 body: step_config.cloned(),
                 initial_render_context: context.get("render_context").cloned(),
-            };
+            }
+            .into();
         }
 
         if step_config.is_some() {
@@ -238,7 +239,7 @@ impl DelegationResolver for AutomationDelegationResolver {
             .into();
         }
 
-        TaskSpec::Automation {
+        crate::task::AutomationTask {
             workflow_ref,
             variables: if context.is_null() {
                 None
@@ -250,6 +251,7 @@ impl DelegationResolver for AutomationDelegationResolver {
             body: None,
             initial_render_context: None,
         }
+        .into()
     }
 }
 

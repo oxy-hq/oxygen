@@ -106,3 +106,51 @@ fn a_step_missing_a_required_key_does_not_parse() {
         assert!(serde_json::from_value::<TaskSpec>(without(&step(), &[key])).is_err());
     }
 }
+
+/// The stored `workflow` task with every key: `agentic-core`'s fixture.
+fn automation() -> Value {
+    json!({
+        "type": "workflow",
+        "workflow_ref": "daily.automation.yml",
+        "variables": { "region": "us" },
+        "retry_from_run_id": "run-1",
+        "cache_enabled": true,
+        "body": { "name": "iter", "tasks": [] },
+        "initial_render_context": { "schedules": { "value": 1, "index": 0 } },
+    })
+}
+
+const AUTOMATION_OPTIONAL: [&str; 5] = [
+    "variables",
+    "retry_from_run_id",
+    "cache_enabled",
+    "body",
+    "initial_render_context",
+];
+
+/// Every presence combination of the five optional keys: each decodes and
+/// is written back byte for byte, through `From` and through `from_payload`.
+#[test]
+fn every_stored_automation_round_trips_byte_for_byte() {
+    let mut checked = 0;
+    for mask in 0u32..(1 << AUTOMATION_OPTIONAL.len()) {
+        let dropped: Vec<&str> = AUTOMATION_OPTIONAL
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| mask & (1 << bit) != 0)
+            .map(|(_, key)| *key)
+            .collect();
+        round_trips::<AutomationTask>(&without(&automation(), &dropped), "workflow");
+        checked += 1;
+    }
+    assert_eq!(checked, 32);
+}
+
+#[test]
+fn an_automation_payload_refuses_another_kind() {
+    let step: TaskSpec = serde_json::from_value(step()).unwrap();
+    assert!(matches!(
+        step.decode::<AutomationTask>(),
+        Err(PayloadError::WrongKind { .. })
+    ));
+}
