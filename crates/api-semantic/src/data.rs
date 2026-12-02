@@ -1,7 +1,8 @@
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_shared::request_path::WorkspacePath;
-use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+use oxy_workspace_request::WithState;
+type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
 use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse};
 use oxy_workspace_runtime::sql_http::{SqlErrorResponse, execute_sql_response};
 
@@ -10,7 +11,7 @@ use axum::http::StatusCode;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 pub async fn execute_sql(
-    WithLocalDuckDb(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
+    WithState(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,

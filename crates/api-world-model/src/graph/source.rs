@@ -17,9 +17,7 @@ use oxy_airlayer_compat::engine::promotions::Promotions;
 use uuid::Uuid;
 
 use oxy_app_core::pods::servability;
-use oxy_workspace_runtime::request::workspace_context::{
-    SemanticEngineCacheCtx, SemanticLayerCacheCtx,
-};
+use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 use oxy_workspace_runtime::scan_source::{
     ErrorResponse, QueryScanSource, resolve_query_scan_source, semantic_err,
 };

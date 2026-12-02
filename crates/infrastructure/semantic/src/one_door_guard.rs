@@ -66,9 +66,10 @@ const ALLOWED: &[(&str, &str)] = &[
          and defers the engine build itself to `oxy_airlayer_compat`.",
     ),
     (
-        "crates/workspace-runtime/src/request/workspace_context.rs",
+        "crates/workspace-request/src/semantic_caches.rs",
         "`SemanticEngineCacheCtx::get_or_build` — the request-scoped handle \
-         that supplies the key and the builder.",
+         that supplies the key and the builder (out of workspace-runtime's \
+         `request::workspace_context` in domain S3, decision B).",
     ),
     // ── 2. Layers the cache must not hold ───────────────────────────────────
     (

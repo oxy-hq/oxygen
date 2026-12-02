@@ -25,8 +25,9 @@ use crate::runtime_pool::metric_tree_runner;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_workspace_request::WithState;
 use oxy_workspace_runtime::metric_tree_exec::resolve_scan;
-use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
 
 /// Inside the 60-second request timeout, so a slow warehouse gets this
 /// handler's sentence rather than a bare gateway error.
@@ -35,9 +36,7 @@ const PREVIEW_TIMEOUT: Duration = Duration::from_secs(50);
 /// `POST /workspaces/{workspace_id}/semantic/anomalies/preview` — scan the one
 /// monitor the body names and return what it found.
 pub async fn preview_monitor(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     Extension(state): Extension<Arc<AgenticState>>,

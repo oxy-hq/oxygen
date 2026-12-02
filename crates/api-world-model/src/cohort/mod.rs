@@ -70,10 +70,11 @@ use crate::runtime_pool::connect_now;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_workspace_request::WithState;
 use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
 use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
 use oxy_workspace_runtime::preagg_context::RollupFreshness;
-use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
 use oxy_workspace_runtime::runtime_host::CompileHost;
 use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 
@@ -83,9 +84,7 @@ use oxy_workspace_runtime::scan_source::resolve_query_scan_source;
 /// Population-wide by construction; see the module docs for why this surface
 /// does not reach-scope the way its customer-app twin does.
 pub async fn post_cohort(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,

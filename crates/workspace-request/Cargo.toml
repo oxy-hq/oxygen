@@ -24,7 +24,15 @@ entity = { workspace = true }
 # The global-override fact's key, and the platform database port's error.
 oxy-shared = { workspace = true }
 
+# `semantic_caches`: the layer and engine caches and their request key
+# (`oxy_airlayer_compat::request_caches`), and the scan a layer loads from.
+oxy-airlayer-compat = { workspace = true }
+oxy-config = { workspace = true }
+
 axum = { workspace = true }
+# `semantic_caches`: the layer load and the engine build run on the blocking pool.
+tokio = { workspace = true, features = ["rt"] }
+tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 

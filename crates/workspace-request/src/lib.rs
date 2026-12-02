@@ -2,6 +2,10 @@
 //! the workspace row, the caller's org membership, whether that membership is
 //! the global-operator override, and whether the caller may use the Factory.
 //!
+//! The semantic layer and engine caches the middleware leaves are
+//! [`semantic_caches`]; [`WithState`] pairs any extractor with a value from
+//! router state.
+//!
 //! The one T1 home for the shared request extractors (domain S3, user decision
 //! B, 2026-12-02), so a surface reads them without naming
 //! `oxy-workspace-runtime`. Down from its `request::{workspace_extractor,
@@ -11,6 +15,10 @@
 //! reads a kernel value: the entity rows the middleware attaches, or the fact
 //! `oxy_shared::workspace_request_facts` keys privately, so the writer and the
 //! readers cannot disagree on a key.
+
+pub mod semantic_caches;
+
+pub use semantic_caches::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 
 use std::convert::Infallible;
 use std::future::Future;
@@ -159,6 +167,32 @@ where
                 None => true,
             },
         ))
+    }
+}
+
+/// An extractor `E` plus a value `T` read from router state
+/// (`T: FromRef<S>`). It rejects exactly as `E` does, and forwards `E`'s own
+/// bounds, so a typestate gate on `E` (the working-copy extractor's
+/// `IdeRouterState`) still holds through it; a router whose state carries no
+/// `T` does not build rather than failing a request.
+///
+/// Out of `oxy_workspace_runtime::request::host_state::WithLocalDuckDb` in domain
+/// S3 (decision B), made generic over `T`: the local DuckDB pool's port
+/// (`agentic_connector::LocalDuckDb`) is infrastructure beside this crate, so a
+/// surface names it as `WithState<E, &'static dyn LocalDuckDb>`.
+pub struct WithState<E, T>(pub E, pub T);
+
+impl<S, E, T> FromRequestParts<S> for WithState<E, T>
+where
+    S: Send + Sync,
+    E: FromRequestParts<S>,
+    T: FromRef<S>,
+{
+    type Rejection = E::Rejection;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let inner = E::from_request_parts(parts, state).await?;
+        Ok(Self(inner, T::from_ref(state)))
     }
 }
 

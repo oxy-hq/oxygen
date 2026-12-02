@@ -4,15 +4,13 @@
 //! state is this crate's own ([`WorkspaceRequestState`], depth E11), and the
 //! extractor reads the ports from whatever router state provides them
 //! (`CompileHost: FromRef<S>`), so a router whose state does not carry them
-//! fails to build rather than failing a request. [`WithLocalDuckDb`] does the
-//! same for the local DuckDB pool (depth G5b).
+//! fails to build rather than failing a request. The extractor that paired a
+//! handler's extractor with the local DuckDB pool is `oxy-workspace-request`'s
+//! `WithState` since domain S3 (decision B).
 
 use std::sync::Arc;
 
-use agentic_connector::LocalDuckDb;
-use axum::extract::{FromRef, FromRequestParts};
 use axum::http::Extensions;
-use axum::http::request::Parts;
 
 use crate::project_ctx::OxyProjectContext;
 use crate::runtime_host::RuntimeHost;
@@ -128,27 +126,3 @@ pub(super) type DbAndHost = (
     RuntimeHost,
     Arc<dyn PlatformPublisher>,
 );
-
-/// An extractor `E` plus the process's local-directory DuckDB pool, read from
-/// router state (depth G5b): what a handler that connects without a
-/// `RuntimeHost` takes the [`LocalDuckDb`] port through. It rejects exactly as
-/// `E` does, and forwards `E`'s own bounds, so a typestate gate on `E` (the
-/// working-copy extractor's `IdeRouterState`) still holds through it. The
-/// pool comes from router state (`&'static dyn LocalDuckDb: FromRef<S>`,
-/// `AppState`'s in production), so a router whose state carries none does not
-/// build rather than failing a request.
-pub struct WithLocalDuckDb<E>(pub E, pub &'static dyn LocalDuckDb);
-
-impl<S, E> FromRequestParts<S> for WithLocalDuckDb<E>
-where
-    S: Send + Sync,
-    E: FromRequestParts<S>,
-    &'static dyn LocalDuckDb: FromRef<S>,
-{
-    type Rejection = E::Rejection;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let inner = E::from_request_parts(parts, state).await?;
-        Ok(Self(inner, <&'static dyn LocalDuckDb>::from_ref(state)))
-    }
-}

@@ -33,9 +33,7 @@ use oxy::config::resolve_local_workspace_path;
 use oxy::service::secret_manager::SecretManagerService;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_shared::serve_mode::LOCAL_WORKSPACE_ID;
-use oxy_workspace_runtime::request::workspace_context::{
-    EffectiveWorkspaceRole, SemanticEngineCacheCtx, SemanticLayerCacheCtx,
-};
+use oxy_workspace_runtime::request::workspace_context::EffectiveWorkspaceRole;
 use uuid::Uuid;
 
 pub async fn local_context_middleware(
@@ -114,15 +112,16 @@ pub async fn local_context_middleware(
         cache: app_state.preagg_cache,
         renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
     });
-    request.extensions_mut().insert(SemanticLayerCacheCtx {
-        cache: app_state.semantic_layer_cache,
-        workspace_id: LOCAL_WORKSPACE_ID,
-        engine_cache: app_state.semantic_engine_cache.clone(),
-    });
-    request.extensions_mut().insert(SemanticEngineCacheCtx {
-        cache: app_state.semantic_engine_cache,
-        workspace_id: LOCAL_WORKSPACE_ID,
-    });
+    // The same key the cloud middleware leaves them under, read by
+    // `oxy-workspace-request`'s cache extractors (domain S3).
+    oxy_airlayer_compat::request_caches::insert(
+        request.extensions_mut(),
+        oxy_airlayer_compat::request_caches::RequestCaches {
+            layers: app_state.semantic_layer_cache,
+            engines: app_state.semantic_engine_cache,
+            workspace_id: LOCAL_WORKSPACE_ID,
+        },
+    );
     Ok(next.run(request).await)
 }
 

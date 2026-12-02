@@ -18,9 +18,9 @@ use uuid::Uuid;
 use super::panel::{PanelContext, PanelRefusal, check_revision};
 use oxy::adapters::workspace::background::build_workspace_manager;
 use oxy_app_core::workspace_cache::{SemanticEngineCache, new_semantic_engine_cache};
+use oxy_workspace_request::SemanticEngineCacheCtx;
 use oxy_workspace_runtime::metric_tree_exec::workspace_databases;
 use oxy_workspace_runtime::metric_tree_runner::{RunnerPreagg, build_query_executor};
-use oxy_workspace_runtime::request::workspace_context::SemanticEngineCacheCtx;
 use oxy_workspace_runtime::scan_source::resolve_compiled_scan_source;
 
 /// One cache for the process's price jobs. A worker has no `AppState` to carry

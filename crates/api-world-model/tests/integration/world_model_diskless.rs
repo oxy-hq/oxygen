@@ -38,10 +38,9 @@ use oxy_app_core::app_state::bare_app_state;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_auth::types::AuthenticatedUser;
 use oxy_config::workspace_origin::OnMissing;
+use oxy_shared::request_path::WorkspacePath;
 use oxy_shared::workspace_fs_probe::leaks;
-use oxy_workspace_runtime::request::workspace_context::{
-    SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspacePath,
-};
+use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 use oxy_workspace_runtime::scan_source::ErrorResponse;
 use oxy_world_model::graph::{
     WmFilterCountsRequest, WmInstanceDetailQuery, WmInstancesQuery, WmMeasureBreakdownQuery,
@@ -162,7 +161,7 @@ impl Request {
         let query: WmInstancesQuery =
             serde_json::from_value(json!({ "entity": entity })).expect("instances query");
         get_world_model_instances(
-            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+            oxy_workspace_request::WithState(
                 oxy::adapters::workspace::extract::ScanInputs(
                     self.manager.clone(),
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
@@ -186,7 +185,7 @@ impl Request {
     /// Only the refusal: an accepted request is an SSE stream.
     async fn filter_counts_refusal(&self, entity: &str) -> Option<(StatusCode, String)> {
         post_world_model_filter_counts(
-            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+            oxy_workspace_request::WithState(
                 oxy::adapters::workspace::extract::ScanInputs(
                     self.manager.clone(),
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
@@ -216,7 +215,7 @@ impl Request {
             serde_json::from_value(json!({ "entity": entity, "key": "from-compiled" }))
                 .expect("instance-detail query");
         get_world_model_instance_detail(
-            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+            oxy_workspace_request::WithState(
                 oxy::adapters::workspace::extract::ScanInputs(
                     self.manager.clone(),
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),
@@ -244,7 +243,7 @@ impl Request {
         )
         .expect("measure-breakdown query");
         get_world_model_measure_breakdown(
-            oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+            oxy_workspace_request::WithState(
                 oxy::adapters::workspace::extract::ScanInputs(
                     self.manager.clone(),
                     oxy_compile_runtime::reconcile::enqueue::compile_host(),

@@ -145,7 +145,7 @@ impl axum::extract::FromRef<AppState> for oxy_compile::CompileHost {
 }
 
 /// The local-directory DuckDB pool for an extractor that takes it from router
-/// state (`oxy_workspace_runtime::request::host_state::WithLocalDuckDb`, depth
+/// state (`oxy_workspace_request::WithState`, depth
 /// G5b).
 impl axum::extract::FromRef<AppState> for &'static dyn agentic_connector::LocalDuckDb {
     fn from_ref(state: &AppState) -> Self {

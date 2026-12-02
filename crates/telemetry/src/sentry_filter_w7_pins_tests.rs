@@ -59,6 +59,10 @@ fn the_w7_modules_keep_their_sentry_lines_after_moving_down() {
             "oxy_workspace_runtime::request::workspace_extractor",
             "oxy_workspace_request",
         ),
+        (
+            "oxy_workspace_runtime::request::workspace_context",
+            "oxy_workspace_request::semantic_caches",
+        ),
     ] {
         for module in [old, new] {
             assert_eq!(

@@ -16,6 +16,8 @@ edition.workspace = true
 # needs from there arrives through a port oxy-server wires: the
 # `app.staging.held` writer (`oxy_custom_apps::staging_held::HeldLog`).
 [dependencies]
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 # `data_plane`: the query routes' OpenAPI operations and request/response schemas.
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 utoipa-axum = { workspace = true }

@@ -13,6 +13,8 @@ publish.workspace = true
 airlayer = { workspace = true, features = ["exec-duckdb"] }
 async-trait = { workspace = true }   # `MetricTreeRunner`, `AnomalyStore`
 chrono = { workspace = true }        # `metric_tree_series`: the bucket dates and the timezone pad/trim
+# `request_caches`: the request extension the semantic caches ride in (domain S3).
+http = { workspace = true }
 lru = { workspace = true }
 # `monitoring`: the database the monitoring ports hand an anomaly store and a
 # scan over (depth E9d).

@@ -27,13 +27,14 @@ use crate::runtime_pool::metric_tree_runner;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::ScanInputs;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_workspace_request::WithState;
 use oxy_workspace_runtime::metric_tree_exec::{
     MetricTreeError, baseline_scope_core, build_engine, instance_scope_filters, load_layer_at,
     resolve_scan, workspace_databases,
 };
 use oxy_workspace_runtime::metric_tree_runner::{build_drill_query_executor, build_query_executor};
-use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
-use oxy_workspace_runtime::request::workspace_context::SemanticEngineCacheCtx;
+type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+use oxy_workspace_request::SemanticEngineCacheCtx;
 
 /// Build the metric tree from an already-resolved scan.
 fn load_tree_at(scan: &oxy_config::scan_dir::ScanDir) -> Result<MetricTree, MetricTreeError> {
@@ -126,9 +127,7 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 /// the agentic path apply the same dim-pruning policy (the runner strips
 /// high-cardinality numeric dims before passing the layer to airlayer).
 pub async fn post_explain(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -202,9 +201,7 @@ fn opportunity_scope(
 
 /// `POST .../semantic/metric-tree/opportunity` — segment opportunity sizing.
 pub async fn post_opportunity(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -352,7 +349,7 @@ fn baseline_scope(
 /// the `MetricTreeRunner` trait — so the executor is built directly here.
 #[allow(clippy::too_many_arguments)]
 async fn run_baseline_query(
-    WithLocalDuckDb(workspace_manager, local_duckdb): WithLocalDuckDb<
+    WithState(workspace_manager, local_duckdb): WithLocalDuckDb<
         WorkspaceManager<oxy::config::ReadOnly>,
     >,
     user_id: Uuid,
@@ -418,9 +415,7 @@ async fn run_baseline_query(
 /// `POST .../semantic/metric-tree/baseline` — current values for the levers
 /// and everything downstream of them.
 pub async fn post_baseline(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -443,7 +438,7 @@ pub async fn post_baseline(
     let scope = baseline_scope(&layer, &req)?;
 
     let reads = run_baseline_query(
-        WithLocalDuckDb(workspace_manager, local_duckdb),
+        WithState(workspace_manager, local_duckdb),
         user.id,
         role,
         preagg_ctx,
@@ -500,9 +495,7 @@ fn opportunity_scope_from_drill(
 /// shared layer (so the drill's mid-recursion synthetic measures compile), and
 /// it calls `opportunity_drill` instead of `opportunity`.
 pub async fn post_opportunity_drill(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,
@@ -621,9 +614,7 @@ pub async fn get_time_dimensions(
 /// window immediately before `period`. Callers only specify the period of
 /// interest; ignore the delta fields when rendering a pure distribution.
 pub async fn post_distribution(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,

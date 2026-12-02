@@ -41,6 +41,7 @@ pub mod monitoring;
 mod one_door_guard;
 mod params;
 pub mod predict_dialect;
+pub mod request_caches;
 pub mod rollup_liveness;
 pub mod workspace_semantic;
 

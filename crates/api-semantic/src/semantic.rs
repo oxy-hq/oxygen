@@ -30,7 +30,7 @@ use oxy::adapters::workspace::manager::WorkspaceManager;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use crate::runtime_pool::{
-    ResultFormat, SQLParams, ScanAndPool, SemanticQueryResponse, SqlExecuteError, WithLocalDuckDb,
+    ResultFormat, SQLParams, ScanAndPool, SemanticQueryResponse, SqlExecuteError, WithState,
     run_via_agentic_connector,
 };
 use crate::{ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspaceManagerReadOnly};
@@ -546,7 +546,7 @@ pub struct SemanticQueryExecuteRequest {
 /// the wrong warehouse — `resolve_and_compile` is the source of truth
 /// for both the SQL and the database name.
 pub async fn execute_semantic_query(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     PreaggCacheCtx {

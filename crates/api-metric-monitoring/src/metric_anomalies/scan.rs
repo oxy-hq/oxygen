@@ -18,7 +18,8 @@ use crate::runtime_pool::metric_tree_runner;
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+use oxy_workspace_request::WithState;
+type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
 
 #[derive(Debug, Serialize)]
 pub struct ScanResponse {
@@ -92,7 +93,7 @@ pub struct ScanQuery {
 /// task continues to completion in the background — the anomalies list will
 /// reflect the new results on the next fetch.
 pub async fn run_scan(
-    WithLocalDuckDb(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
+    WithState(WorkspaceManagerReadOnly(workspace_manager), local_duckdb): WithLocalDuckDb<
         WorkspaceManagerReadOnly,
     >,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,

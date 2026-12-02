@@ -61,10 +61,10 @@ pub struct DatabaseSchemaPath {
 }
 
 pub async fn get_database_schema(
-    oxy_workspace_runtime::request::host_state::WithLocalDuckDb(
+    oxy_workspace_request::WithState(
         WorkspaceManagerReadOnly(workspace_manager),
         local_duckdb,
-    ): oxy_workspace_runtime::request::host_state::WithLocalDuckDb<WorkspaceManagerReadOnly>,
+    ): oxy_workspace_request::WithState<WorkspaceManagerReadOnly, &'static dyn agentic_connector::LocalDuckDb>,
     Path(DatabaseSchemaPath {
         workspace_id: _,
         database_name,

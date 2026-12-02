@@ -96,7 +96,7 @@ from one [`RuntimeHostParts`](src/runtime_host.rs), every field required.
 Every connect takes `connector::ConnectPorts` (the ceiling and the pool) as a
 required value; a surface with no host reads the ceiling from
 `BootConfig::current().airhouse_pool.ceiling()` and the pool from router state
-(`request::host_state::WithLocalDuckDb`, `AppState::local_duckdb`).
+(`oxy_workspace_request::WithState<E, &'static dyn LocalDuckDb>`, which surfaces alias as `WithLocalDuckDb`; `AppState::local_duckdb`).
 `oxy-server` builds it, and implements both new ports
 (`crates/server/src/workspace_ports.rs`). An API crate takes the pieces from
 `AppState` (`compile_host`, `compile_dispatcher`, `workspace_opener`,

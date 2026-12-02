@@ -14,7 +14,7 @@ use oxy_auth::extractor::AuthenticatedUserExtractor;
 
 use super::WorkspaceWarehouse;
 use crate::runtime_pool::{
-    ScanAndPool, ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WithLocalDuckDb,
+    ScanAndPool, ScanInputs, SemanticEngineCacheCtx, SemanticLayerCacheCtx, WithState,
     WorkspacePath, build_connector, run_with_connector,
 };
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
@@ -61,7 +61,7 @@ pub async fn get_world_model(
 
 /// `GET /{workspace_id}/semantic/world-model/instances`
 pub async fn get_world_model_instances(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -107,7 +107,7 @@ pub async fn get_world_model_instances(
 /// only previews as a handful of sample chips. Backs the "+N more" sample
 /// browser popover.
 pub async fn get_world_model_filter_instances(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -253,7 +253,7 @@ pub async fn get_world_model_filter_instances(
 
 /// `POST /{workspace_id}/semantic/world-model/filter-counts`
 pub async fn post_world_model_filter_counts(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -1221,7 +1221,7 @@ pub async fn post_world_model_filter_counts(
 /// `init` (attributes) appears first, then `parent`, then individual `child` events,
 /// then `measures`, then `done`.
 pub async fn get_world_model_instance_detail(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,
@@ -2052,7 +2052,7 @@ pub async fn get_world_model_instance_detail(
 /// Streams the metric-tree subtree for `measure` at `entity`, valued at the
 /// instance `key`: `init` (structure) → per-node `value` events → `done`.
 pub async fn get_world_model_measure_breakdown(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
+    WithState(ScanInputs(workspace_manager, compile), pool): ScanAndPool,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     layer_cache: SemanticLayerCacheCtx,

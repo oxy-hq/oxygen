@@ -17,8 +17,9 @@ use oxy_config::monitor_timezone::monitor_timezone_of;
 use oxy_metric_monitoring::metric_tree_projection_run::{
     ProjectionError, ProjectionRun, monitor_settings_lossy,
 };
+use oxy_workspace_request::WithState;
 use oxy_workspace_runtime::metric_tree_exec::{baseline_scope_core, load_layer_at, resolve_scan};
-use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+type WithLocalDuckDb<E> = WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
 
 // The projection itself (`run_projection`, its error and outcome) lives in
 // `oxy-metric-monitoring` beside the pure half — wire shapes, validation,
@@ -47,9 +48,7 @@ fn projection_error(err: ProjectionError) -> MetricTreeError {
 /// `POST .../semantic/metric-tree/projection` — history and forward curve for
 /// the levers and everything downstream of them.
 pub async fn post_projection(
-    WithLocalDuckDb(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<
-        ScanInputs,
-    >,
+    WithState(ScanInputs(workspace_manager, compile), local_duckdb): WithLocalDuckDb<ScanInputs>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     preagg_ctx: PreaggCacheCtx,

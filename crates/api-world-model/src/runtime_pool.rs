@@ -18,12 +18,14 @@ use oxy_workspace_runtime::connector::{ConnectPolicy, ConnectPorts};
 /// (depth G5b), re-exported with their parts so a handler names one module.
 pub(crate) type ScanAndPool = WithLocalDuckDb<ScanInputs>;
 pub(crate) use oxy::adapters::workspace::extract::ScanInputs;
-pub(crate) use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+/// The local DuckDB pool beside a handler's extractor (`oxy_workspace_request::WithState`, domain S3).
+pub(crate) type WithLocalDuckDb<E> =
+    oxy_workspace_request::WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+pub(crate) use oxy_workspace_request::WithState;
 // The graph handlers' other request-context extractors, so their imports
 // stay one group.
-pub(crate) use oxy_workspace_runtime::request::workspace_context::{
-    SemanticEngineCacheCtx, SemanticLayerCacheCtx, WorkspacePath,
-};
+pub(crate) use oxy_shared::request_path::WorkspacePath;
+pub(crate) use oxy_workspace_request::{SemanticEngineCacheCtx, SemanticLayerCacheCtx};
 pub(crate) use oxy_workspace_runtime::sql_exec::run_with_connector;
 use oxy_workspace_runtime::sql_exec::{SQLParams, SemanticQueryResponse, SqlExecuteError};
 use uuid::Uuid;

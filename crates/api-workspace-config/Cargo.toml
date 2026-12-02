@@ -11,6 +11,11 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+# The local DuckDB pool's port a handler takes beside its extractor
+# (`oxy_workspace_request::WithState`, domain S3).
+agentic-connector = { workspace = true }
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 # No oxy-app here: everything comes from the crates below it (R1,
 # 2026-11-23). It stays a dev-dependency for the demo seed below.
 oxy-server-authz = { workspace = true }      # the `WorkspaceAdmin` guard, EffectiveWorkspaceRole

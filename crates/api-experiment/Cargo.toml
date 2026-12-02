@@ -11,6 +11,8 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 # No oxy-app dependency at all (decompose R1, 2026-11-23, and LIFT for the
 # tests, which take oxy-server instead). oxy-app never depends on this crate.
 oxy-workspace-runtime = { workspace = true } # workspace extractors, the metric-tree executor, the project-context and workspace-manager builders, the scan resolver

@@ -71,7 +71,7 @@ oxy-api-custom-apps-agent = { path = "../api-custom-apps-agent" }
 # executors registered beside the other custom-app tasks.
 oxy-api-custom-apps-build-checks = { path = "../api-custom-apps-build-checks" }
 oxy-custom-apps = { workspace = true }
-oxy-airlayer-compat = { workspace = true }  # `MetricTreeRunner`, which the decision port answers with
+oxy-airlayer-compat = { workspace = true }  # `MetricTreeRunner`, which the decision port answers with; `request_caches`, the semantic caches local_context leaves (domain S3)
 oxy-decision-wire = { workspace = true }   # `Listing`, which the decision port answers with
 contracts-authz = { workspace = true }     # the caller the decision port takes
 oxy-app-core = { workspace = true }

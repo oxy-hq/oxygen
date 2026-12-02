@@ -18,7 +18,10 @@ use uuid::Uuid;
 /// handler that runs SQL takes, re-exported with the wrapper so it names one
 /// module.
 pub(crate) type ScanAndPool = WithLocalDuckDb<crate::ScanInputs>;
-pub(crate) use oxy_workspace_runtime::request::host_state::WithLocalDuckDb;
+/// The local DuckDB pool beside a handler's extractor (`oxy_workspace_request::WithState`, domain S3).
+pub(crate) type WithLocalDuckDb<E> =
+    oxy_workspace_request::WithState<E, &'static dyn agentic_connector::LocalDuckDb>;
+pub(crate) use oxy_workspace_request::WithState;
 
 /// What this surface's connects draw on: the process's Airhouse ceiling, from
 /// the deployment's `BootConfig`, and the local DuckDB pool the handler took

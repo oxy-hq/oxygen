@@ -11,6 +11,8 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 # No oxy-app: everything comes from the crates below it (R1, 2026-11-23).
 contracts-authz = { workspace = true }    # EffectiveWorkspaceRole
 # The workspace-context extractors, the scan resolution and its `{ message }`

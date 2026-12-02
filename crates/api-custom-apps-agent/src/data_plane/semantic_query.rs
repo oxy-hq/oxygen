@@ -410,7 +410,7 @@ pub async fn run_semantic_query(
     //     once, and only on a cache miss.
     let mut scoped_layer: Option<std::sync::Arc<oxy_airlayer_compat::SemanticLayer>> = None;
     if let Some(reach) = &viewer_reach {
-        let layers = oxy_workspace_runtime::request::workspace_context::SemanticLayerCacheCtx {
+        let layers = oxy_workspace_request::SemanticLayerCacheCtx {
             cache: state.caches.semantic_layer_cache.clone(),
             workspace_id: project_id,
             engine_cache: state.caches.semantic_engine_cache.clone(),
