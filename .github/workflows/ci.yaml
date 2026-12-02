@@ -84,11 +84,15 @@ defaults:
 #   Rust compiles      CI_RUST_RUNNER_4X / _8X        (+ _SPOT twins)
 #   The seven web jobs CI_WEB_RUNNER_4X               (+ _SPOT twin; tmpfs)
 #   Everything else    runs-on/fleet=arm64-2x/env=ci  named inline
-#   Two exceptions     GitHub-hosted: see below
+#   Two exceptions     WarpBuild: see below
 #
-# Unset one of the four variables and that size falls back to GitHub-hosted
-# `ubuntu-24.04-arm` -- the rollback, with no deploy, and arm64 because every
-# cache key and the nextest archive are architecture-keyed.
+# Unset one of the four variables and that size falls back to WarpBuild
+# `warp-ubuntu-latest-arm64-{4x,8x}` -- the rollback, with no deploy, and arm64
+# because every cache key and the nextest archive are architecture-keyed.
+# Nothing in this repo runs GitHub-hosted except the two OIDC publishers
+# (`sdk-publish`, `catalog-apps`' `publish`: npm's exchange and Oxy's own both
+# refuse a self-hosted runner), each marked `# github-hosted:`; the public
+# mirror's side of each repository gate stays `ubuntu-latest`, free there.
 #
 # SPOT ON EVERY REF. The `_SPOT` twins are preferred everywhere, and the spot
 # branch requires its own on-demand variable to be set, which keeps it in step
@@ -103,7 +107,7 @@ defaults:
 # runner OR a flaky test, and a flake is a bug here -- check `run_attempt` and
 # the runner's log before believing the green.
 #
-# THE TWO JOBS THAT STAY GITHUB-HOSTED, and not for speed: `cargo-test`
+# THE TWO JOBS THAT STAY OFF THE FLEET (on WarpBuild), and not for speed: `cargo-test`
 # ("...(test)") is the required status check branch protection binds -- it only
 # reads the other jobs' results, and on the fleet a capacity problem there
 # would block every merge in the repo rather than fail one job. `changesets`
@@ -134,10 +138,21 @@ jobs:
     uses: ./.github/workflows/changesets.yaml
     name: Changesets
 
-  # A `warp-*` or `ubicloud-*` label finds no runner and does NOT fail: the job
-  # sits queued until its timeout. That is this repo's worst CI-config failure
-  # mode and it has happened -- #4250 re-added `warp-ubuntu-latest-arm64-2x`
-  # from a branch cut before the removal sweep, live for a day.
+  # A `ubicloud-*` label finds no runner and does NOT fail: the job sits queued
+  # until its timeout. That is this repo's worst CI-config failure mode and it
+  # has happened -- #4250 re-added a retired label from a branch cut before the
+  # removal sweep, live for a day. (WarpBuild was retired then too; it is back
+  # as the fallback, so `warp-*` is live again and no longer matched.)
+  #
+  # The second step holds the other half of the runner rule: nothing in this
+  # repo runs GitHub-hosted. It fails a GitHub-hosted label after `runs-on:`,
+  # `os:` or `runner:` (bare, quoted, in a list, or on the next line), and any
+  # quoted one except `'ubuntu-latest'` on a line that names
+  # `github.repository` -- the public mirror's side of a repository gate.
+  # Exceptions: the mirror-only workflows (`public-*`, `edge-image`), and a
+  # line that says why with a trailing `# github-hosted: <reason>` (the OIDC
+  # publishers: npm trusted publishing and Oxy's own exchange both refuse a
+  # self-hosted runner, and WarpBuild is one).
   #
   # NO `needs`, deliberately. This started as a step inside `changesets`, where
   # a failure skipped every job that needs it -- and a skipped job satisfies a
@@ -155,7 +170,7 @@ jobs:
   runner-labels:
     name: No dead runner labels
     if: github.repository == 'oxy-hq/oxygen-internal'
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'ubuntu-slim' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
     # Checkout plus one grep.
     timeout-minutes: 5
     steps:
@@ -163,10 +178,37 @@ jobs:
       - name: No dead runner labels
         run: |
           if dead=$(grep -rn --include='*.yaml' --include='*.yml' \
-              -E '(warp-|ubicloud-)[a-z0-9]' .github/workflows .github/actions \
+              -E 'ubicloud-[a-z0-9]' .github/workflows .github/actions \
               | grep -vE ':[0-9]+:[[:space:]]*#'); then
             echo "::error::A retired runner label is live. The job would queue until timeout."
             echo "$dead"
+            exit 1
+          fi
+      - name: No GitHub-hosted runners
+        run: |
+          label='(ubuntu|macos|windows)-[a-z0-9]'
+          mapfile -t files < <(find .github/workflows .github/actions -type f \
+            \( -name '*.yaml' -o -name '*.yml' \) ! -name 'public-*' ! -name 'edge-image.yaml' | sort)
+          # file:line:text, without comment lines or lines carrying the exception marker.
+          code=$(grep -nH '' "${files[@]}" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' \
+            | grep -v '# github-hosted:' || true)
+          keyed=$(grep -E "[[:space:]-](runs-on|os|runner):[[:space:]]*\[?[[:space:]]*[\"']?${label}" <<<"$code" || true)
+          # `runs-on:` alone on its line, the label on the next one.
+          nextline=$(awk -v re="^[[:space:]]*-?[[:space:]]*[\"']?${label}" '
+            FNR == 1 { prev = "" }
+            prev ~ /runs-on:[[:space:]]*$/ && $0 ~ re && $0 !~ /# github-hosted:/ { print FILENAME ":" FNR ":" $0 }
+            { prev = $0 }' "${files[@]}")
+          # The mirror's side of a repository gate. Built from $q so this script
+          # never holds a quoted label itself and cannot match its own source.
+          q="'"
+          quoted=$(grep -E "['\"]${label}" <<<"$code" \
+            | grep -vE "github\.repository.*${q}ubuntu-latest${q}" || true)
+          quoted_other=$(grep -E "['\"]${label}" <<<"$code" \
+            | grep -E "['\"](ubuntu-(slim|[0-9])|macos-|windows-)" || true)
+          hosted=$(printf '%s\n' "$keyed" "$nextline" "$quoted" "$quoted_other" | grep . | sort -u || true)
+          if [[ -n "$hosted" ]]; then
+            echo "::error::A GitHub-hosted runner label. Use the RunsOn fleet, or WarpBuild (warp-*) off it; a job that must be GitHub-hosted says why with a trailing '# github-hosted: <reason>'."
+            echo "$hosted"
             exit 1
           fi
 
@@ -223,7 +265,7 @@ jobs:
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # `pnpm build` (turbo) runs in well under 10m; 25m absorbs a cold cache /
     # full TS rebuild while still bounding a hung Vite/tsc process.
     timeout-minutes: 25
@@ -306,11 +348,11 @@ jobs:
       (needs.changesets.outputs.web-app == 'true' ||
        needs.changesets.outputs.ci-counter == 'true')
     # The fleet's web shape, like every other job in this repo that runs tests —
-    # the lint and format jobs stay on `ubuntu-slim` because they are not tests.
+    # the lint and format jobs are on the fleet's 2x shape because they are not tests.
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # The Vitest unit suite runs in ~1-2m warm; 15m covers a cold pnpm store.
     timeout-minutes: 15
     steps:
@@ -533,11 +575,11 @@ jobs:
       cancel-in-progress: true
     if: inputs.agentic_only != true && needs.changesets.outputs.sdk == 'true'
     # The fleet's web shape like the other jobs that run tests. `sdk/cli`'s suite
-    # spawns the built binary, so it needs a real runner rather than ubuntu-slim.
+    # spawns the built binary, so it needs a 4x runner rather than the 2x shape.
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # ~2m warm; 15m covers a cold pnpm store.
     timeout-minutes: 15
     env:
@@ -691,7 +733,7 @@ jobs:
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # Four scaffolds x (install + tsc + vite build + vitest) is ~4-6m warm; 25m covers a
     # cold pnpm store.
     timeout-minutes: 25
@@ -829,7 +871,7 @@ jobs:
       # toolchain — and the one failure it cannot report about itself is being
       # broken into always-passing, which is why it runs before the gate.
       #
-      # python3 is installed rather than asserted: `ubuntu-slim` is not a
+      # python3 is installed rather than asserted: the runner image is not a
       # contract, and the symptom of its absence here would be this step failing
       # for a reason that has nothing to do with the code under test.
       - name: Code-health worklist self-test
@@ -913,12 +955,12 @@ jobs:
        needs.changesets.outputs.sdk == 'true' ||
        needs.changesets.outputs.ci-scripts == 'true' ||
        needs.changesets.outputs.lint-bugs == 'true')
-    # The fleet's web shape rather than `ubuntu-slim`: the type-aware half builds
+    # The fleet's web shape rather than the 2x one: the type-aware half builds
     # a full TypeScript program for web-app, which wants more than one core.
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # Both linters finish in seconds; 15m covers a cold pnpm store.
     timeout-minutes: 15
     steps:
@@ -1015,8 +1057,8 @@ jobs:
   # and nothing else, so no compile, cache, sccache or DuckDB. Gated on `oxy`
   # too, so every Rust or manifest change still runs it.
   #
-  # Plain `ubuntu-slim`, not the CI_SLIM_RUNNER gate: that gate is off for
-  # licence-launch reasons (see the header), and this job is seconds long.
+  # The fleet's 2x shape, named inline like every small job (see the header);
+  # this job is seconds long.
   crate-layering:
     name: Crate layering (dependency direction, tiers, depth)
     needs: [changesets]
@@ -1151,7 +1193,7 @@ jobs:
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # The canary's vitest cases and two tsc projects finish in seconds; 15m
     # covers a cold pnpm store.
     timeout-minutes: 15
@@ -1218,7 +1260,7 @@ jobs:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_4X_SPOT) ||
       vars.CI_RUST_RUNNER_4X ||
-      'ubuntu-24.04-arm' }}
+      'warp-ubuntu-latest-arm64-4x' }}
     # Warm cache ~3m, a cold workspace clippy ~15m. 60m kills a true hang
     # within the hour (the 5h runaway that motivated these caps was here).
     timeout-minutes: 60
@@ -1352,7 +1394,7 @@ jobs:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_4X_SPOT) ||
       vars.CI_RUST_RUNNER_4X ||
-      'ubuntu-24.04-arm' }}
+      'warp-ubuntu-latest-arm64-4x' }}
     # A cold build; 45m kills a true hang.
     timeout-minutes: 45
     env:
@@ -1559,7 +1601,7 @@ jobs:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_RUST_RUNNER_8X != '' && vars.CI_RUST_RUNNER_8X_SPOT) ||
       vars.CI_RUST_RUNNER_8X ||
-      'ubuntu-24.04-arm' }}
+      'warp-ubuntu-latest-arm64-8x' }}
     # A cold test compile; 60m kills a true hang within the hour.
     timeout-minutes: 60
     outputs:
@@ -1676,8 +1718,8 @@ jobs:
       #
       # The swapfile takes real blocks on the disk the build uses, so it is
       # skipped when it would leave less than 60 GiB free, and removed if it
-      # cannot be turned on. Not on GitHub-hosted runners: "Free disk space"
-      # removes their swap to make room for the build.
+      # cannot be turned on. Not on GitHub-hosted runners (only the public
+      # mirror's): "Free disk space" removes their swap to make room for the build.
       - name: Add swap
         if: runner.environment != 'github-hosted'
         run: |
@@ -1826,7 +1868,7 @@ jobs:
       # actions/cache is Magic Cache, this stack's own S3 bucket -- measured at
       # 935 MB/s saving and 1.3 GB/s restoring, which took the per-partition
       # transfer from 4m15s to 13s. Unsetting either variable is the documented
-      # rollback to GitHub-hosted, where actions/cache is GitHub's own cache
+      # rollback to WarpBuild, where actions/cache is GitHub's own cache
       # service and a 2.5 GiB per-run entry would evict the cargo caches at
       # lines 188-211 within about four runs. So the rollback has to switch
       # transport with the runner, which makes the artifact path below the
@@ -1858,7 +1900,7 @@ jobs:
           lookup-only: true
           fail-on-cache-miss: true
 
-      # The rollback path: GitHub-hosted, where the 10 GB cache budget makes a
+      # The rollback path: WarpBuild, on GitHub's cache, where the 10 GB budget makes a
       # 2.5 GiB entry a hazard. Slow (~11 MB/s) but bounded,
       # and `retention-days: 1` keeps it out of the cache budget entirely.
       - name: Upload test archive
@@ -1890,7 +1932,7 @@ jobs:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_RUST_RUNNER_4X != '' && vars.CI_RUST_RUNNER_4X_SPOT) ||
       vars.CI_RUST_RUNNER_4X ||
-      'ubuntu-24.04-arm' }}
+      'warp-ubuntu-latest-arm64-4x' }}
     # A tenth of a ~16-minute suite (~90s measured at 10 partitions) plus
     # setup; 30m kills a hang.
     timeout-minutes: 30
@@ -2227,7 +2269,7 @@ jobs:
         needs.crate-layering.result != 'skipped' ||
         needs.runner-labels.result == 'failure'
       )
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'ubuntu-slim' || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Every partition passed
@@ -2354,7 +2396,7 @@ jobs:
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # The script is ~30s locally. On the artifact path the job's own work is
     # checkout, the download, a cold pnpm store and the Playwright cache, then
     # the server boot — about 5–8 minutes, after the ~27-minute check job it

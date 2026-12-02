@@ -43,8 +43,7 @@ defaults:
 
 jobs:
   changesets:
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'ubuntu-slim' ||
-      'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
     # Checkout + a paths-filter diff; completes in ~20s.
     timeout-minutes: 10
     outputs:

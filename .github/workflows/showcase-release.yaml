@@ -83,7 +83,7 @@ jobs:
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}

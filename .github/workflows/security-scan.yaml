@@ -25,13 +25,17 @@ defaults:
     shell: bash
 
 jobs:
-  vulnerability-scan:
-    name: Trivy Dependency Vulnerability Scan
+  # One job, both scans: each was ~30s of checkout and Trivy setup around a
+  # few seconds of scanning, and the RunsOn licence meters one launch per job,
+  # not per minute. The vulnerability scan never fails the job (exit-code 0);
+  # the secret scan does, and runs whatever the first scan found.
+  trivy:
+    name: Trivy scans
     if: |
       (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release/')) &&
       github.repository == 'oxy-hq/oxygen-internal'
     runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
-    # Trivy fs scan of the repo; a stuck DB download shouldn't bill > 20m.
+    # Trivy fs scans of the repo; a stuck DB download shouldn't bill > 20m.
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -58,21 +62,8 @@ jobs:
           python3 scripts/ci/trivy-summary.py trivy-vuln-results.json --kind vuln \
             --title "Dependency vulnerabilities (CRITICAL, HIGH)" >> "$GITHUB_STEP_SUMMARY"
 
-  secret-scan:
-    name: Trivy Secret Scan
-    if: |
-      (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'release/')) &&
-      github.repository == 'oxy-hq/oxygen-internal'
-    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
-    # Secret scan of the tree; bounded well under 15m.
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: ./.github/actions/setup-trivy
-
       - name: Run Trivy secret scanner
+        if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           skip-setup-trivy: true

@@ -76,8 +76,9 @@ jobs:
     if: ${{ github.repository == 'oxy-hq/oxygen-internal' && ((github.event_name == 'pull_request_target' &&
       github.event.pull_request.base.ref == github.event.repository.default_branch) ||
       github.event.workflow_run.pull_requests[0].number) }}
-    # Stays GitHub-hosted: a pull_request_target job holding a statuses:write token stays off third-party runners.
-    runs-on: ubuntu-latest
+    # Off the RunsOn fleet: a pull_request_target job holding a statuses:write token must not share
+    # the fleet's `cache/*` namespace with pull-request code. WarpBuild gives it a fresh VM per job.
+    runs-on: warp-ubuntu-latest-x64-2x
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -45,7 +45,8 @@ concurrency:
 jobs:
   check:
     if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
-    runs-on: ubuntu-24.04-arm
+    # This file is mirrored to the public oxy-hq/oxygen, where GitHub-hosted minutes are free.
+    runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'warp-ubuntu-latest-arm64-2x' || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -71,7 +72,9 @@ jobs:
   publish:
     # oxygen-internal only: the public mirror has no catalog org to publish to.
     if: github.repository == 'oxy-hq/oxygen-internal' && github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04-arm
+    # GitHub-hosted, the exception: oxyc authenticates with this job's GitHub OIDC identity, and
+    # Oxy's exchange accepts only `runner_environment: github-hosted` (crates/auth/src/github_oidc).
+    runs-on: ubuntu-24.04-arm # github-hosted: Oxy's OIDC exchange refuses self-hosted runners
     timeout-minutes: 30
     steps:
       - name: Require configuration

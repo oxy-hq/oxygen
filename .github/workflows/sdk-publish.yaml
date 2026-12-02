@@ -113,7 +113,7 @@ jobs:
   publish:
     name: Publish SDK packages
     # Stays GitHub-hosted: npm trusted publishing (OIDC) refuses self-hosted runners.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # github-hosted: npm trusted publishing refuses self-hosted runners
     # Build + npm/registry publish; a hung publish shouldn't bill past 20m.
     timeout-minutes: 20
     steps:

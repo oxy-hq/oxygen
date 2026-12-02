@@ -78,7 +78,7 @@ jobs:
     if: github.repository == 'oxy-hq/oxygen-internal'
     runs-on: ${{ github.repository == 'oxy-hq/oxygen-internal' && 'runs-on/fleet=arm64-2x/env=ci' || 'ubuntu-latest' }}
     # Just emits the bucket matrix JSON; sub-second work, so the smallest fleet
-    # shape (GitHub-hosted minutes draw on the org's Actions budget).
+    # shape (WarpBuild would bill a whole minute for it).
     timeout-minutes: 10
     outputs:
       flows: ${{ steps.resolve.outputs.flows }}
@@ -223,13 +223,13 @@ jobs:
     # without loosening the dependency.
     if: github.repository == 'oxy-hq/oxygen-internal'
     # Must match the binary's architecture (cargo-check-and-test builds
-    # `oxy-binary-ci` on GitHub-hosted `ubuntu-24.04-arm` in this repo).
+    # `oxy-binary-ci` on arm64: the fleet, or WarpBuild arm64 as the fallback).
     # Running on x86_64 ubuntu-latest produced an ENOEXEC fallback to
     # /bin/sh that surfaced as "Syntax error: Unterminated quoted string".
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
-      vars.CI_WEB_RUNNER_4X || 'ubuntu-24.04-arm' }}
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
     # `continue-on-error: true` while we calibrate cost + reliability on
     # the matrix. Flip to false once the suite has ≥3 consecutive green
     # main-branch runs.

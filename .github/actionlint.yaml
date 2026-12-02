@@ -17,13 +17,19 @@
 # that gate expression is not. #4250's stale `warp-ubuntu-latest-arm64-2x` was
 # inside the expression, so a manual run would have passed it.
 #
-# `labels:` is empty because every label this repo once declared belongs to a
-# vendor it has left, and a declaration for a label no runner answers to can
-# only ever hide a mistake. Add one here only when a runner that answers to it
-# exists. The RunsOn fleet labels are not here and should not be: the 4x/8x
+# `labels:` holds the WarpBuild labels, live again since 2026-12-02 as the
+# fallback and for the jobs that stay off the fleet; they appear bare, outside
+# any expression, so actionlint does see them. A declaration for a label no
+# runner answers to can only ever hide a mistake: add one here only when a
+# runner that answers to it exists. The RunsOn fleet labels are not here and should not be: the 4x/8x
 # shapes come from repository variables, and the small shapes are strings
 # inside the gate expression, so actionlint never sees either as a label.
 #
 # To actually catch a stale label, grep. See internal-docs/ci-runners.md.
 self-hosted-runner:
-  labels: []
+  labels:
+    - warp-ubuntu-latest-arm64-2x
+    - warp-ubuntu-latest-arm64-4x
+    - warp-ubuntu-latest-arm64-8x
+    - warp-ubuntu-latest-x64-2x
+    - warp-macos-15-arm64-6x

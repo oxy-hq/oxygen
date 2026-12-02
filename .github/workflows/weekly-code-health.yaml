@@ -274,7 +274,7 @@ jobs:
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_RUST_RUNNER_8X != '' && vars.CI_RUST_RUNNER_8X_SPOT) ||
-      vars.CI_RUST_RUNNER_8X || 'ubuntu-24.04-arm' }}
+      vars.CI_RUST_RUNNER_8X || 'warp-ubuntu-latest-arm64-8x' }}
     timeout-minutes: 60
     # `contents: read` and nothing else, spelled out rather than inherited.
     #
@@ -614,7 +614,7 @@ jobs:
     runs-on:
       ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
       (vars.CI_RUST_RUNNER_8X != '' && vars.CI_RUST_RUNNER_8X_SPOT) ||
-      vars.CI_RUST_RUNNER_8X || 'ubuntu-24.04-arm' }}
+      vars.CI_RUST_RUNNER_8X || 'warp-ubuntu-latest-arm64-8x' }}
     timeout-minutes: 60
     # This job runs the agent's code — `cargo nextest` and `vitest` are exactly
     # that — so it holds no credential beyond the job's own automatic token. It
