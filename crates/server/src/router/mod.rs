@@ -202,7 +202,7 @@ pub use oxy_app_core::pods::{FleetState, IdeState};
 
 /// The workspace the workspace middleware resolved. Defined beside that
 /// middleware (base), re-exported here at the path the handlers have always used.
-pub use oxy_workspace_runtime::request::workspace_extractor::WorkspaceExtractor;
+pub use oxy_workspace_request::WorkspaceExtractor;
 
 /// CORS policy for the API surface.
 ///

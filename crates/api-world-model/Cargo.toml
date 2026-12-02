@@ -11,6 +11,8 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 # No dependency on oxy-app (dropped in decompose R1): everything this surface
 # took through oxy-app's surface module comes from the crates below that hold it.
 oxy-app-core = { workspace = true }     # the sub-states (`WorldModelState`'s pieces), the background seam, PreaggCacheCtx, servability, the write hold

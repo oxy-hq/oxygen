@@ -112,6 +112,9 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests only (domain S3, decision B): `factory_access` drives the Factory-access
+# extractor, which lives in `oxy-workspace-request`; `src/` does not name it.
+oxy-workspace-request = { workspace = true }
 # Tests only (domain S3 B1): `metric_sink` hands a run's metric usage to the
 # host's kernel `MetricUsage` port; the `#[path]`-included workspace ports wire
 # `oxy_observability::metric_usage::port()`, as oxy-server does.

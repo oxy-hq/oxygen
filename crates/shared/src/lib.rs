@@ -51,6 +51,7 @@ pub mod theme;
 pub mod ttl_lru;
 pub mod utils;
 pub mod workspace_fs_probe;
+pub mod workspace_request_facts;
 
 // Re-export commonly used items
 pub use errors::OxyError;

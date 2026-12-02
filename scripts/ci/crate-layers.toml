@@ -100,6 +100,11 @@ t1 = [
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi",
+  # oxy-workspace-request sits here since domain S3 (user decision B,
+  # 2026-12-02): the shared axum extractors over what the workspace middleware
+  # leaves on a request. It names the kernel only, and the middleware writes
+  # kernel values it reads, so oxy-workspace-runtime never names it.
+  "oxy-workspace-request",
 ]
 # T2 domains: never depend on another domain; a domain calls another through
 # its driver port (contracts-*, T0 since domain T0) or a queued task (no event bus). A domain's

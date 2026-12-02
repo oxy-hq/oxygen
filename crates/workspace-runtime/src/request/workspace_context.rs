@@ -91,35 +91,11 @@ impl IntoResponse for WorkspaceAccessError {
     }
 }
 
-/// `true` when the caller's workspace role came from the **global-operator
-/// override** (a Global Owner / Global Admin who is not a real member of the org
-/// gets a synthesized org-Owner membership) rather than a real membership.
-///
-/// Guards for tenant-sovereign decisions MUST reject this — otherwise an Oxy
-/// operator can act as the customer. The Oxy-access lockdown switch is exactly
-/// such a decision: staff must not be able to unlock themselves.
-#[derive(Debug, Clone, Copy)]
-pub struct WorkspaceGlobalOverride(pub bool);
-
-impl<S> FromRequestParts<S> for WorkspaceGlobalOverride
-where
-    S: Send + Sync,
-{
-    type Rejection = StatusCode;
-
-    fn from_request_parts(
-        parts: &mut Parts,
-        _state: &S,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        // Absent (e.g. local mode) => not an override.
-        let v = parts
-            .extensions
-            .get::<WorkspaceGlobalOverride>()
-            .copied()
-            .unwrap_or(WorkspaceGlobalOverride(false));
-        async move { Ok(v) }
-    }
-}
+// The global-operator override flag and the caller's org membership are read
+// by `oxy-workspace-request`'s extractors (domain S3, decision B). The
+// middleware below records the flag through the kernel's
+// `oxy_shared::workspace_request_facts`, whose key is private, and attaches the
+// membership row; it names neither extractor.
 
 // `EffectiveWorkspaceRole` and its extension-reading extractors live in the
 // authorization port (`contracts_authz::workspace_role`, since C3a). The
@@ -353,31 +329,6 @@ where
             .get::<SemanticEngineCacheCtx>()
             .cloned()
             .ok_or(StatusCode::INTERNAL_SERVER_ERROR);
-        async move { result }
-    }
-}
-
-/// The caller's org membership, inserted by workspace_middleware when the workspace belongs to an org.
-#[derive(Clone)]
-pub struct OrgMembershipExtractor(pub entity::org_members::Model);
-
-impl<S> FromRequestParts<S> for OrgMembershipExtractor
-where
-    S: Send + Sync,
-{
-    type Rejection = StatusCode;
-
-    fn from_request_parts(
-        parts: &mut Parts,
-        _state: &S,
-    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
-        let result = parts
-            .extensions
-            .get::<entity::org_members::Model>()
-            .cloned()
-            .map(OrgMembershipExtractor)
-            .ok_or(StatusCode::FORBIDDEN);
-
         async move { result }
     }
 }
@@ -641,10 +592,12 @@ async fn authorize_workspace(
         .insert(EffectiveWorkspaceRole(effective_role));
     // Whether the Owner role above is REAL or a synthesized operator override.
     // Surfaces that distinction to guards that must never accept an Oxy operator
-    // acting as the tenant (e.g. the Oxy-access lockdown switch).
-    request
-        .extensions_mut()
-        .insert(WorkspaceGlobalOverride(is_global_override));
+    // acting as the tenant (e.g. the Oxy-access lockdown switch). Read by
+    // `oxy_workspace_request::WorkspaceGlobalOverride`, through the kernel's key.
+    oxy_shared::workspace_request_facts::insert_global_override(
+        request.extensions_mut(),
+        is_global_override,
+    );
     request.extensions_mut().insert(org_membership);
 
     if workspace_row.path.is_none() {

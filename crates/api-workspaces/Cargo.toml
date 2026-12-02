@@ -11,12 +11,11 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 agentic-runtime = { workspace = true }  # cleanup_workspace_schedules (`schedules`)
 # No oxy-app: the guards, extractors and middlewares come from the crates
 # below it (R1, 2026-11-23).
-# The workspace-context and workspace extractors and the Factory-access
-# extractor.
-oxy-workspace-runtime = { workspace = true }
 oxy-app-core = { workspace = true }      # AppState, the audit writer and RequestActor
 oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl
 oxy-auth = { workspace = true }          # AuthenticatedUserExtractor

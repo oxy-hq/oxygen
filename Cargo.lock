@@ -10612,6 +10612,7 @@ dependencies = [
  "oxy-shared",
  "oxy-tenancy",
  "oxy-test-utils",
+ "oxy-workspace-request",
  "oxy-workspace-runtime",
  "parquet",
  "sea-orm",
@@ -10767,7 +10768,7 @@ dependencies = [
  "oxy-shared",
  "oxy-tenancy",
  "oxy-test-utils",
- "oxy-workspace-runtime",
+ "oxy-workspace-request",
  "reqwest 0.13.5",
  "sea-orm",
  "serde",
@@ -10826,6 +10827,7 @@ dependencies = [
  "oxy-shared",
  "oxy-tenancy",
  "oxy-test-utils",
+ "oxy-workspace-request",
  "oxy-workspace-runtime",
  "oxy-world-model",
  "reqwest 0.13.5",
@@ -11687,6 +11689,7 @@ dependencies = [
  "oxy-telemetry",
  "oxy-tenancy",
  "oxy-test-utils",
+ "oxy-workspace-request",
  "oxy-workspace-runtime",
  "rand 0.10.4",
  "rustls 0.23.46",
@@ -11948,6 +11951,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-workspace-request"
+version = "0.5.162"
+dependencies = [
+ "axum",
+ "contracts-authz",
+ "entity",
+ "oxy-authz",
+ "oxy-shared",
+ "tokio",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-workspace-runtime"
 version = "0.5.162"
 dependencies = [
@@ -11995,6 +12012,7 @@ dependencies = [
  "oxy-shared",
  "oxy-tenancy",
  "oxy-test-utils",
+ "oxy-workspace-request",
  "parking_lot 0.13.0",
  "parquet",
  "sea-orm",

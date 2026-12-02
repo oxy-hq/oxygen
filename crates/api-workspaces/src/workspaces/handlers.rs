@@ -64,7 +64,7 @@ pub async fn get_workspace_meta(
     EffectiveWorkspaceRole(role): EffectiveWorkspaceRole,
     project: Extension<entity::workspaces::Model>,
     path: Path<Uuid>,
-    oxy_workspace_runtime::request::factory_access::FactoryAccess(factory_access): oxy_workspace_runtime::request::factory_access::FactoryAccess,
+    oxy_workspace_request::FactoryAccess(factory_access): oxy_workspace_request::FactoryAccess,
 ) -> Result<ResponseJson<WorkspaceMetaResponse>, Response> {
     // Local mode keeps the delegation. Both of the fields that can only be
     // answered from disk — `requires_local_setup` and `workspace_error` — are

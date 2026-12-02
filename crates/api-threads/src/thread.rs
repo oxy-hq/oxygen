@@ -10,7 +10,7 @@ use oxy::adapters::workspace::extract::WorkspaceManagerReadOnly;
 use oxy::exec_types::{ReferenceKind, event::SandboxInfo};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use oxy_workspace_runtime::request::workspace_extractor::WorkspaceExtractor;
+use oxy_workspace_request::WorkspaceExtractor;
 use sea_orm::ExprTrait;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, Condition, EntityTrait, PaginatorTrait,

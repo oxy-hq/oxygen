@@ -29,7 +29,7 @@ use uuid::Uuid;
 
 use contracts_authz::workspace_role::EffectiveWorkspaceRole;
 use oxy_custom_apps::auth::invalidate_access_cache;
-use oxy_workspace_runtime::request::workspace_context::WorkspaceGlobalOverride;
+use oxy_workspace_request::WorkspaceGlobalOverride;
 
 /// Status payload. `locked` is always present; the audit fields are only
 /// meaningful when `locked` is true. `can_manage` tells the UI whether THIS

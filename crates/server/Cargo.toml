@@ -46,6 +46,8 @@ dev-tools = [
 ]
 
 [dependencies]
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 # `runtime_host::run_queue`: the kernel `RunQueue` port the one adapter is built behind (domain R2).
 agentic-core = { workspace = true }
 # (`oxy-app`, the library this binary drove, was deleted in decompose DEL,

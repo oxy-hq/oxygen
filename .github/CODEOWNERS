@@ -232,6 +232,9 @@ crates/host-dispatch/                              @luong-komorebi @haitrr
 # adapter (server/previews/read_only.rs). preagg_executor.rs went on up into
 # crates/api-semantic/ in depth E2 (2026-11-29), under that crate's owners.
 crates/workspace-runtime/                          @luong-komorebi @NTtanh
+# The shared request extractors over what the workspace middleware leaves on a
+# request, out of workspace-runtime's `request` in domain S3 (decision B).
+crates/workspace-request/                          @luong-komorebi @NTtanh
 crates/tenancy/                                    @luong-komorebi @NTtanh
 crates/identity/                                   @luong-komorebi @hotay
 internal-docs/multi-instance-fleet.md              @luong-komorebi @NTtanh

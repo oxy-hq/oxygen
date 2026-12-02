@@ -53,6 +53,12 @@ fn the_w7_modules_keep_their_sentry_lines_after_moving_down() {
             "oxy_previews::pin",
             "oxy_workspace_runtime::request::preview_pin_authz",
         ),
+        // Domain S3 (decision B, 2026-12-02): the extractors over what the
+        // middleware leaves on a request left for `oxy-workspace-request`.
+        (
+            "oxy_workspace_runtime::request::workspace_extractor",
+            "oxy_workspace_request",
+        ),
     ] {
         for module in [old, new] {
             assert_eq!(

@@ -154,7 +154,7 @@ impl axum::extract::FromRef<AppState> for &'static dyn agentic_connector::LocalD
 }
 
 /// The authority port for an extractor that takes it from router state
-/// (`oxy_workspace_runtime::request::factory_access::FactoryAccess`, depth E11).
+/// (`oxy_workspace_request::FactoryAccess`, depth E11).
 impl axum::extract::FromRef<AppState> for std::sync::Arc<dyn contracts_authz::AuthzEnforcer> {
     fn from_ref(state: &AppState) -> Self {
         state.authz.clone()

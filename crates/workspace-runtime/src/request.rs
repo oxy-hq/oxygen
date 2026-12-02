@@ -9,8 +9,9 @@
 //!   `OxyProjectContext` the handler is handed. The workspace-manager
 //!   extractors it feeds (`WorkspaceManagerReadOnly`/`WorkingCopy`/`Missing`)
 //!   moved to `oxy::adapters::workspace::extract` in depth G4b.
-//! * [`workspace_extractor`] — the workspace row it leaves behind, as a handler
-//!   takes it.
+//! * The workspace row it leaves behind, as a handler takes it, and the other
+//!   extractors over what it leaves: `oxy-workspace-request`'s since domain S3
+//!   (decision B), which this crate does not name.
 //! * [`factory_access`] — the Factory's route lists and the gate the
 //!   middleware applies to them. Always enforced.
 //! * [`preview_read_only`] — the preview read-only guard the middleware
@@ -28,4 +29,3 @@ pub mod preview_pin;
 mod preview_pin_authz;
 pub mod preview_read_only;
 pub mod workspace_context;
-pub mod workspace_extractor;

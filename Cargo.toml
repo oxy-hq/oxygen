@@ -20,6 +20,7 @@ members = [
   "crates/usage-report",
   "crates/preagg",
   "crates/workspace-runtime",
+  "crates/workspace-request",
   "crates/compile-runtime",
   "crates/previews",
   "crates/feature-flags",
@@ -141,6 +142,7 @@ oxy-identity = { path = "crates/identity" }
 oxy-usage-report = { path = "crates/usage-report" }
 oxy-preagg = { path = "crates/preagg" }
 oxy-workspace-runtime = { path = "crates/workspace-runtime" }
+oxy-workspace-request = { path = "crates/workspace-request" }
 oxy-compile-runtime = { path = "crates/compile-runtime" }
 oxy-previews = { path = "crates/previews" }
 oxy-feature-flags = { path = "crates/feature-flags" }

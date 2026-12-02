@@ -11,6 +11,8 @@ publish.workspace = true
 edition.workspace = true
 
 [dependencies]
+# The shared request extractors (domain S3, decision B).
+oxy-workspace-request = { workspace = true }
 # No oxy-app dependency: everything comes from the crates below it, and
 # oxy-server mounts this crate.
 # The workspace-context extractors and the runtime artifact mirror the chart and

@@ -14,7 +14,7 @@
 //!   `Action::FactoryUse`: staff over the org, an owner or admin of the org, or a
 //!   member holding the workspace's grant.
 //! - [`gate`] — runs inside `workspace_middleware`, so every Factory route asks the
-//!   decision and a customer route never does. [`FactoryAccess`] hands the same answer
+//!   decision and a customer route never does. `oxy_workspace_request::FactoryAccess` hands the same answer
 //!   to the response the rail reads. **One exception, stated by the model:** on the
 //!   two routes that check a compile ([`routes::COMPILE_CHECK`]) the gate also lets
 //!   through a caller `Action::CompileCheck` admits
@@ -29,11 +29,10 @@
 
 pub mod routes;
 
-use std::convert::Infallible;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{FromRef, FromRequestParts, OriginalUri};
+use axum::extract::OriginalUri;
 use axum::http::request::Parts;
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -172,44 +171,6 @@ async fn decide(
             Err(refused(workspace.id))
         }
         None => Err(unavailable()),
-    }
-}
-
-/// Whether the caller may use the Factory in the request's workspace — what the
-/// workspace response tells the rail.
-///
-/// An unreadable standing answers `true`: the rail is not access control, the gate
-/// is, and a database blip must not hide the Factory from the staff who run it.
-///
-/// The facts are read through the host's enforcer (`AppState.authz`), so the
-/// router's state must give one (`Arc<dyn AuthzEnforcer>: FromRef<S>`, which
-/// `oxy-app-core` implements for its router states; depth E11).
-pub struct FactoryAccess(pub bool);
-
-impl<S> FromRequestParts<S> for FactoryAccess
-where
-    S: Send + Sync,
-    Arc<dyn contracts_authz::AuthzEnforcer>: FromRef<S>,
-    super::host_state::PlatformDatabase: FromRef<S>,
-{
-    type Rejection = Infallible;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Infallible> {
-        let Some((workspace, org_id)) = workspace_of(parts) else {
-            return Ok(Self(true));
-        };
-        let authz = Arc::<dyn contracts_authz::AuthzEnforcer>::from_ref(state);
-        let platform = super::host_state::PlatformDatabase::from_ref(state);
-        // An unreadable standing — no connection, or unknown facts — answers `true`.
-        let Ok(db) = platform.connect().await else {
-            return Ok(Self(true));
-        };
-        Ok(Self(
-            match authz.request_facts(&db, &mut parts.extensions).await {
-                Some(facts) => may_use_factory(&facts, workspace.id, org_id),
-                None => true,
-            },
-        ))
     }
 }
 
