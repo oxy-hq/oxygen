@@ -105,7 +105,7 @@ export const AirhouseFleetRow = ({
         <TableCell className='py-1'>
           <CopyableId value={row.tenant_id} head={12} />
         </TableCell>
-        <TableCell className='py-1 text-muted-foreground text-xs'>
+        <TableCell className='py-1 text-muted-foreground text-xs max-2xl:hidden'>
           <span className='block max-w-56 truncate font-mono' title={storage}>
             {storage}
           </span>

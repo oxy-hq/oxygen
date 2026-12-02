@@ -1,10 +1,9 @@
-import { CopyIcon, EyeIcon, ShieldWarningIcon } from "@phosphor-icons/react";
-import { toast } from "sonner";
-import { Badge } from "@/components/ui/shadcn/badge";
+import { EyeIcon, ShieldWarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import type { useOltpCredentials } from "@/hooks/api/oltp/useAdminOltp";
 import { AdminSectionLabel } from "@/pages/admin/components/AdminSectionLabel";
 import type { OltpConnectionInfo } from "@/services/api/oltp";
+import { OltpDsnResult } from "./OltpDsnResult";
 
 /**
  * Something to paste into `psql`.
@@ -26,11 +25,6 @@ export const OltpConnectPanel = ({
   data: OltpConnectionInfo;
   credentials: ReturnType<typeof useOltpCredentials>;
 }) => {
-  const copy = (dsn: string) => {
-    void navigator.clipboard.writeText(dsn);
-    toast.success("Connection string copied");
-  };
-
   return (
     <div className='flex flex-col gap-2' data-testid='admin-org-oltp-connect'>
       <AdminSectionLabel trailing='disclosure is logged'>Connect</AdminSectionLabel>
@@ -77,25 +71,7 @@ export const OltpConnectPanel = ({
         </div>
       )}
 
-      {credentials.data && (
-        <div className='flex items-center gap-1.5' data-testid='admin-org-oltp-dsn'>
-          <code className='min-w-0 flex-1 truncate rounded bg-muted px-1.5 py-1 font-mono text-xs'>
-            {credentials.data.dsn}
-          </code>
-          <Badge variant={credentials.data.writable ? "destructive" : "secondary"}>
-            {credentials.data.writable ? "WRITABLE" : "read-only"}
-          </Badge>
-          <Button
-            size='sm'
-            variant='ghost'
-            className='size-6 shrink-0 p-0'
-            onClick={() => copy(credentials.data.dsn)}
-            aria-label='Copy connection string'
-          >
-            <CopyIcon className='size-3' />
-          </Button>
-        </div>
-      )}
+      {credentials.data && <OltpDsnResult credentials={credentials.data} />}
     </div>
   );
 };

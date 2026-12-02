@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useEffect, useRef } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { type SelectHow, useColumnKeys } from "./useColumnKeys";
 
@@ -9,6 +9,13 @@ export interface ColumnRow {
   /** Where this row leads, so ⌘-click still opens it in a tab. */
   href: string;
   children: ReactNode;
+  /**
+   * The group this row belongs to. A heading is drawn above the first row of each group
+   * that has one, so a column can hold two kinds of row (the OLTP browser's provisioned
+   * orgs, then the ones with no database) without becoming two listboxes the arrow keys
+   * would have to jump between.
+   */
+  group?: string;
 }
 
 /**
@@ -37,7 +44,8 @@ export const ColumnPane = ({
   selectedId,
   empty,
   onSelect,
-  onLeaveColumn
+  onLeaveColumn,
+  testIdPrefix = "admin-apps-browser"
 }: {
   /** Testid suffix and accessible name stem: `orgs`, `apps`, `pages`. */
   id: string;
@@ -62,6 +70,8 @@ export const ColumnPane = ({
   empty: string;
   onSelect: (id: string, how: SelectHow) => void;
   onLeaveColumn: (delta: -1 | 1) => void;
+  /** Whose browser this column is in, so two surfaces' testids cannot collide. */
+  testIdPrefix?: string;
 }) => {
   const index = rows.findIndex((r) => r.id === selectedId);
   const onKeyDown = useColumnKeys({
@@ -101,7 +111,7 @@ export const ColumnPane = ({
   return (
     <div
       data-browser-depth={depth}
-      data-testid={`admin-apps-browser-column-${id}`}
+      data-testid={`${testIdPrefix}-column-${id}`}
       className={cn("flex min-h-0 shrink-0 flex-col border-r", width)}
     >
       <div className='font-semibold shrink-0 border-b px-2 py-1.5 text-xs text-muted-foreground uppercase tracking-eyebrow'>
@@ -120,32 +130,44 @@ export const ColumnPane = ({
           className='group/col min-h-0 flex-1 overflow-y-auto p-1'
         >
           {rows.map((row, i) => (
-            <a
-              key={row.id}
-              href={row.href}
-              role='option'
-              aria-selected={row.id === selectedId}
-              // Exactly one tab stop per column: the selection, or the first row when
-              // there is none, so Tab reaches a column that has not been visited.
-              tabIndex={(index < 0 ? i === 0 : row.id === selectedId) ? 0 : -1}
-              onClick={(event) => pick(event, row.id)}
-              data-row-id={row.id}
-              // The real id stays on `data-row-id`; the testid is its selector-safe
-              // spelling. An app's id is `org/slug`, and an unquoted CSS attribute
-              // selector cannot hold a `/` — so `[data-testid=…-apps-local-oxy-starter]`
-              // works the way `admin-apps-fleet-row-local-oxy-starter` already does,
-              // instead of forcing every caller to quote and escape.
-              data-testid={`admin-apps-browser-row-${id}-${row.id.replaceAll("/", "-")}`}
-              className={cn(
-                "flex h-8 w-full items-center gap-2 px-2 text-muted-foreground text-xs transition-colors",
-                "hover:bg-accent hover:text-foreground",
-                "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                "aria-selected:bg-accent aria-selected:text-foreground",
-                "group-focus-within/col:aria-selected:bg-muted group-focus-within/col:aria-selected:font-medium"
+            <Fragment key={row.id}>
+              {row.group && row.group !== rows[i - 1]?.group && (
+                // Presentational: the listbox owns options only, and a screen reader
+                // already hears each row's own label. The heading is for the eye.
+                <div
+                  role='presentation'
+                  aria-hidden
+                  className='px-2 pt-3 pb-1 font-semibold text-3xs text-muted-foreground uppercase tracking-eyebrow first:pt-1'
+                >
+                  {row.group}
+                </div>
               )}
-            >
-              {row.children}
-            </a>
+              <a
+                href={row.href}
+                role='option'
+                aria-selected={row.id === selectedId}
+                // Exactly one tab stop per column: the selection, or the first row when
+                // there is none, so Tab reaches a column that has not been visited.
+                tabIndex={(index < 0 ? i === 0 : row.id === selectedId) ? 0 : -1}
+                onClick={(event) => pick(event, row.id)}
+                data-row-id={row.id}
+                // The real id stays on `data-row-id`; the testid is its selector-safe
+                // spelling. An app's id is `org/slug`, and an unquoted CSS attribute
+                // selector cannot hold a `/` — so `[data-testid=…-apps-local-oxy-starter]`
+                // works the way `admin-apps-fleet-row-local-oxy-starter` already does,
+                // instead of forcing every caller to quote and escape.
+                data-testid={`${testIdPrefix}-row-${id}-${row.id.replaceAll("/", "-")}`}
+                className={cn(
+                  "flex h-8 w-full items-center gap-2 px-2 text-muted-foreground text-xs transition-colors",
+                  "hover:bg-accent hover:text-foreground",
+                  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                  "aria-selected:bg-accent aria-selected:text-foreground",
+                  "group-focus-within/col:aria-selected:bg-muted group-focus-within/col:aria-selected:font-medium"
+                )}
+              >
+                {row.children}
+              </a>
+            </Fragment>
           ))}
         </div>
       )}

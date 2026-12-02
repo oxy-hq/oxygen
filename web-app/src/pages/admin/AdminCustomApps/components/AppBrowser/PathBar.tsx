@@ -16,10 +16,16 @@ export interface PathSegment {
  * header's "All apps" button and its second copy of the app's name was possible because
  * this says both, once, in the place a file browser says it.
  */
-export const PathBar = ({ segments }: { segments: readonly PathSegment[] }) => (
+export const PathBar = ({
+  segments,
+  testId = "admin-apps-browser-path"
+}: {
+  segments: readonly PathSegment[];
+  testId?: string;
+}) => (
   <nav
     aria-label='Selection path'
-    data-testid='admin-apps-browser-path'
+    data-testid={testId}
     // The footer row owns the top border; a second one here drew a double rule beside
     // the collapse button.
     className='flex h-7 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-3 text-muted-foreground text-xs'

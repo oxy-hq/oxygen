@@ -39,7 +39,7 @@ const fleet = (rows: AirhouseFleetRow[]): AirhouseFleet => ({
   truncated: { unprovisioned: false, provisioned: false }
 });
 
-const mount = (rows: AirhouseFleetRow[]) => {
+const mount = (rows: AirhouseFleetRow[], url = "/admin/airhouse") => {
   useAirhouseFleet.mockReturnValue({
     data: fleet(rows),
     isPending: false,
@@ -51,7 +51,7 @@ const mount = (rows: AirhouseFleetRow[]) => {
   // passed so the heading resolves the way it does in the app rather than
   // falling back to "Admin".
   render(
-    <MemoryRouter initialEntries={["/admin/airhouse"]}>
+    <MemoryRouter initialEntries={[url]}>
       <AdminAirhouse />
     </MemoryRouter>
   );
@@ -154,5 +154,40 @@ describe("AdminAirhouse — when the 'No warehouse' half starts open", () => {
 
     await userEvent.click(screen.getByTestId("admin-airhouse-unprovisioned-toggle"));
     expect(sectionIsOpen()).toBe(false);
+  });
+});
+
+describe("AdminAirhouse — the browser's selection lives in the URL", () => {
+  const tenant: AirhouseFleetRow = {
+    ...unprovisioned(1)[0],
+    workspace_id: "w-live",
+    workspace_name: "analytics",
+    org_id: "org-a",
+    org_name: "Acme",
+    status: "active",
+    tenant_id: "oxy_acme_analytics",
+    bucket: "lake",
+    service_account_ready: false
+  };
+
+  it("opens the warehouse a pasted link names", () => {
+    mount([tenant, ...unprovisioned(2)], "/admin/airhouse?org=org-a&ws=w-live");
+    const detail = screen.getByTestId("admin-airhouse-workspace-detail");
+    expect(detail.textContent).toContain("analytics");
+    expect(detail.textContent).toContain("no service account");
+    expect(screen.queryByTestId("admin-airhouse-overview")).toBeNull();
+  });
+
+  it("offers Provision, not facts, for a workspace with no warehouse", () => {
+    mount(
+      unprovisioned(1).map((r) => ({ ...r, org_id: "org-a" })),
+      "/admin/airhouse?org=org-a&ws=w-0"
+    );
+    expect(screen.getByTestId("admin-airhouse-workspace-detail-provision")).toBeTruthy();
+  });
+
+  it("says a stale org link is stale", () => {
+    mount([tenant], "/admin/airhouse?org=org-gone");
+    expect(screen.getByTestId("admin-airhouse-missing-org")).toBeTruthy();
   });
 });

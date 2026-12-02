@@ -41,67 +41,90 @@ export const OltpSchemaStrip = ({
   testIdPrefix?: string;
 }) => {
   if (schemas.length === 0) {
-    return <span className='text-muted-foreground text-xs'>no writers</span>;
+    // `className` here too: the fleet row passes `flex-1` so the status pill after the
+    // strip lands at the row's right edge. Dropped on the empty branch, a tenant with no
+    // writers drew its pill mid-row while every other row's sat flush right.
+    return <span className={cn("text-muted-foreground text-xs", className)}>no writers</span>;
   }
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
-      {schemas.map((s) => {
-        const busy = pendingSchema === s.schema;
-        const chip = (
-          <>
-            {busy ? (
-              <CircleNotchIcon className='size-2.5 shrink-0 animate-spin' />
-            ) : s.analytics_visible ? (
-              <EyeIcon className='size-2.5 shrink-0' />
-            ) : (
-              <EyeSlashIcon className='size-2.5 shrink-0' />
-            )}
-            <span className='truncate'>{s.schema}</span>
-          </>
-        );
-        // Fill carries visibility. `bg-primary/10 + text-primary` is the same
-        // pair `AppMark` uses for its monogram, so a visible schema reads as a
-        // first-class object rather than as a highlight.
-        const tone = s.analytics_visible
-          ? "border-primary/25 bg-primary/10 text-primary"
-          : "border-border bg-transparent text-muted-foreground";
-        const shared =
-          "inline-flex max-w-[14rem] items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs leading-none";
-
-        if (!onToggle) {
-          return (
-            <span
-              key={s.schema}
-              className={cn(shared, tone)}
-              title={`${s.schema} · ${s.kind} · analytics ${s.analytics_visible ? "can read it" : "cannot read it"}`}
-              data-testid={`${testIdPrefix}-${s.schema}`}
-            >
-              {chip}
-            </span>
-          );
-        }
-        return (
-          <button
-            key={s.schema}
-            type='button'
-            disabled={busy}
-            onClick={() => onToggle(s)}
-            title={
-              s.analytics_visible
-                ? `Hide ${s.schema} from analytics`
-                : `Let analytics read ${s.schema}`
-            }
-            className={cn(
-              shared,
-              tone,
-              "transition-colors hover:border-primary/40 hover:bg-primary/15 disabled:opacity-60"
-            )}
-            data-testid={`${testIdPrefix}-toggle-${s.schema}`}
-          >
-            {chip}
-          </button>
-        );
-      })}
+      {schemas.map((s) => (
+        <OltpSchemaChip
+          key={s.schema}
+          schema={s}
+          busy={pendingSchema === s.schema}
+          onToggle={onToggle}
+          testIdPrefix={testIdPrefix}
+        />
+      ))}
     </div>
+  );
+};
+
+// Fill carries visibility. `bg-primary/10 + text-primary` is the same pair `AppMark` uses
+// for its monogram, so a visible schema reads as a first-class object rather than as a
+// highlight.
+const CHIP_BASE =
+  "inline-flex max-w-[14rem] items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs leading-none";
+const chipTone = (visible: boolean) =>
+  visible
+    ? "border-primary/25 bg-primary/10 text-primary"
+    : "border-border bg-transparent text-muted-foreground";
+
+/** One schema: a read-only chip, or the button that toggles what it shows. */
+const OltpSchemaChip = ({
+  schema: s,
+  busy,
+  onToggle,
+  testIdPrefix
+}: {
+  schema: OltpSchemaChipData;
+  busy: boolean;
+  onToggle?: (s: OltpSchemaChipData) => void;
+  testIdPrefix: string;
+}) => {
+  const body = (
+    <>
+      <ChipGlyph busy={busy} visible={s.analytics_visible} />
+      <span className='truncate'>{s.schema}</span>
+    </>
+  );
+  if (!onToggle) {
+    return (
+      <span
+        className={cn(CHIP_BASE, chipTone(s.analytics_visible))}
+        title={`${s.schema} · ${s.kind} · analytics ${s.analytics_visible ? "can read it" : "cannot read it"}`}
+        data-testid={`${testIdPrefix}-${s.schema}`}
+      >
+        {body}
+      </span>
+    );
+  }
+  return (
+    <button
+      type='button'
+      disabled={busy}
+      onClick={() => onToggle(s)}
+      title={
+        s.analytics_visible ? `Hide ${s.schema} from analytics` : `Let analytics read ${s.schema}`
+      }
+      className={cn(
+        CHIP_BASE,
+        chipTone(s.analytics_visible),
+        "transition-colors hover:border-primary/40 hover:bg-primary/15 disabled:opacity-60"
+      )}
+      data-testid={`${testIdPrefix}-toggle-${s.schema}`}
+    >
+      {body}
+    </button>
+  );
+};
+
+const ChipGlyph = ({ busy, visible }: { busy: boolean; visible: boolean }) => {
+  if (busy) return <CircleNotchIcon className='size-2.5 shrink-0 animate-spin' />;
+  return visible ? (
+    <EyeIcon className='size-2.5 shrink-0' />
+  ) : (
+    <EyeSlashIcon className='size-2.5 shrink-0' />
   );
 };

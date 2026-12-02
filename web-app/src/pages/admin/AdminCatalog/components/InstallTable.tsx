@@ -6,7 +6,7 @@ import type { CatalogEntry, CatalogInstallRow, CatalogStore } from "@/services/a
 import { AdminStatusPill, type AdminStatusTone } from "../../components/AdminStatusPill";
 import { ADMIN_HEADER_ROW_CLASS, AdminTh } from "../../components/AdminTable";
 
-const STORE: Record<CatalogStore, { label: string; tone: AdminStatusTone }> = {
+export const STORE: Record<CatalogStore, { label: string; tone: AdminStatusTone }> = {
   ready: { label: "Ready", tone: "ok" },
   needs_store: { label: "Needs store", tone: "warn" },
   failed: { label: "Migration failed", tone: "danger" },
@@ -16,7 +16,7 @@ const STORE: Record<CatalogStore, { label: string; tone: AdminStatusTone }> = {
 /** Every install of the app, its store's state, and what an operator does next. */
 export function InstallTable({ entry }: { entry: CatalogEntry }) {
   if (entry.installs.length === 0) {
-    return <div className='text-muted-foreground text-sm'>Not installed anywhere yet.</div>;
+    return <div className='text-muted-foreground text-xs'>Not installed anywhere yet.</div>;
   }
   return (
     <Table>
@@ -47,8 +47,14 @@ function InstallRow({ entry, install }: { entry: CatalogEntry; install: CatalogI
       <TableCell>
         <AdminStatusPill tone={store.tone} label={store.label} />
       </TableCell>
-      <TableCell className='max-w-md text-muted-foreground text-xs'>
-        {install.last_error && <div className='break-words'>{install.last_error}</div>}
+      {/* Wraps, and clamps at two lines: the first two are where a failure says what it
+          is, and the install's own page (the browser's Orgs tier) prints all of it. */}
+      <TableCell className='max-w-md whitespace-normal text-muted-foreground text-xs'>
+        {install.last_error && (
+          <div className='line-clamp-2 break-words font-mono' title={install.last_error}>
+            {install.last_error}
+          </div>
+        )}
         {install.pinned_build_id && <div>Serving build {install.pinned_build_id}</div>}
       </TableCell>
       <TableCell className='text-right'>
@@ -58,7 +64,13 @@ function InstallRow({ entry, install }: { entry: CatalogEntry; install: CatalogI
   );
 }
 
-function InstallAction({ entry, install }: { entry: CatalogEntry; install: CatalogInstallRow }) {
+export function InstallAction({
+  entry,
+  install
+}: {
+  entry: CatalogEntry;
+  install: CatalogInstallRow;
+}) {
   const actions = useCatalogActions();
   const done = (row: CatalogInstallRow) =>
     toast.success(`${row.org_slug}: ${(STORE[row.store] ?? STORE.unknown).label}.`);

@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/shadcn/switch";
 import { useCatalogActions } from "@/hooks/api/catalog/useCatalog";
 import { useAdminOrgOptions } from "@/hooks/api/featureFlags";
 import type { CatalogEntry } from "@/services/api/catalog";
+import { NOT_INSTALLED_REASON } from "../catalogBrowserModel";
 import { InstallTable } from "./InstallTable";
 
 const failed = (what: string) => (err: unknown) =>
@@ -42,7 +43,7 @@ export function CatalogAppCard({ entry }: { entry: CatalogEntry }) {
             </div>
           </div>
           <div className='flex flex-wrap items-center gap-3'>
-            <div className='flex items-center gap-2 text-sm'>
+            <div className='flex items-center gap-2 text-xs'>
               <Switch
                 id={`catalog-default-${entry.app_id}`}
                 aria-label='Default'
@@ -68,7 +69,7 @@ export function CatalogAppCard({ entry }: { entry: CatalogEntry }) {
   );
 }
 
-function InstallIntoOrg({ entry }: { entry: CatalogEntry }) {
+export function InstallIntoOrg({ entry }: { entry: CatalogEntry }) {
   const { orgs } = useAdminOrgOptions();
   const actions = useCatalogActions();
   const [orgId, setOrgId] = useState("");
@@ -106,7 +107,7 @@ function InstallIntoOrg({ entry }: { entry: CatalogEntry }) {
   );
 }
 
-function RetireButton({ entry }: { entry: CatalogEntry }) {
+export function RetireButton({ entry }: { entry: CatalogEntry }) {
   const actions = useCatalogActions();
   const [open, setOpen] = useState(false);
   const count = entry.installs.length;
@@ -143,19 +144,15 @@ function RetireButton({ entry }: { entry: CatalogEntry }) {
   );
 }
 
-const REASON: Record<CatalogEntry["not_installed"][number]["reason"], string> = {
-  pending: "next sweep",
-  no_workspace: "no workspace",
-  slug_taken: "slug taken"
-};
-
 /** A default app's orgs without it, and why. */
 function NotInstalled({ entry }: { entry: CatalogEntry }) {
   if (entry.not_installed.length === 0) return null;
   return (
     <div className='text-muted-foreground text-xs' data-testid='catalog-not-installed'>
       Not installed:{" "}
-      {entry.not_installed.map((org) => `${org.org_slug} (${REASON[org.reason]})`).join(", ")}
+      {entry.not_installed
+        .map((org) => `${org.org_slug} (${NOT_INSTALLED_REASON[org.reason]})`)
+        .join(", ")}
     </div>
   );
 }

@@ -75,12 +75,12 @@ const people: CatalogEntry = {
   not_installed: []
 };
 
-const renderPage = () =>
+const renderPage = (url = "/admin/catalog") =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <AdminCatalog />
       </MemoryRouter>
     </QueryClientProvider>
@@ -128,5 +128,23 @@ describe("AdminCatalog", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("switch", { name: "Default" }));
     await waitFor(() => expect(api.setDefault).toHaveBeenCalledWith("app-people", true));
+  });
+
+  it("opens the install a pasted link names, with its whole error", async () => {
+    renderPage("/admin/catalog?app=app-people&install=i-bad");
+    const detail = await screen.findByTestId("admin-catalog-install-detail");
+    expect(within(detail).getByText("broken")).toBeTruthy();
+    expect(
+      within(screen.getByTestId("admin-catalog-install-detail-error")).getByText(
+        "0002_tags.sql: relation tags already exists"
+      )
+    ).toBeTruthy();
+    // The overview's cards are not on screen: the pane shows one thing.
+    expect(screen.queryByTestId("admin-catalog-overview")).toBeNull();
+  });
+
+  it("says a stale install link is stale instead of falling back to the overview", async () => {
+    renderPage("/admin/catalog?app=app-people&install=i-gone");
+    expect(await screen.findByTestId("admin-catalog-missing-install")).toBeTruthy();
   });
 });
