@@ -7,9 +7,14 @@
 
 use axum::extract::{OriginalUri, Query};
 use axum::http::{StatusCode, Uri};
+use axum::response::IntoResponse;
 use entity::org_members::OrgRole;
-use oxy_api_identity::admin::users_admin::{ListUsersQuery, list_users};
+use entity::users::{self, UserStatus};
+use oxy_api_identity::admin::users_admin::{
+    ListUsersQuery, NO_ORG_FILTER, TOTAL_COUNT_HEADER, list_users,
+};
 use oxy_auth::types::AuthenticatedUser;
+use sea_orm::{ActiveModelTrait, ActiveValue};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -22,6 +27,7 @@ async fn list_as(actor: &AuthenticatedUser, page: u64, page_size: u64) -> Reply 
         search: None,
         status: None,
         role: None,
+        filter: None,
         page: Some(page),
         page_size: Some(page_size),
     });
@@ -104,4 +110,121 @@ async fn a_bounded_grants_user_directory_lists_only_members_of_its_orgs() {
             "{who}: {shared}"
         );
     }
+}
+
+/// One page of `?filter=`, and the total the response states beside it.
+async fn filtered_as(
+    actor: &AuthenticatedUser,
+    filter: &str,
+    page: u64,
+    page_size: u64,
+) -> (Reply, Option<u64>) {
+    let uri = OriginalUri(Uri::from_static("/admin/users"));
+    let query = Query(ListUsersQuery {
+        search: None,
+        status: None,
+        role: None,
+        filter: Some(filter.to_string()),
+        page: Some(page),
+        page_size: Some(page_size),
+    });
+    let response = list_users(as_actor(actor), uri, query)
+        .await
+        .into_response();
+    let total = response
+        .headers()
+        .get(TOTAL_COUNT_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok());
+    (reply(response).await, total)
+}
+
+/// Home's "N active users in no org" links here: `?filter=no-org` lists exactly the
+/// active people in no org, with a total, and a grant that reaches no org-less user
+/// (every bounded one) gets none.
+#[tokio::test]
+async fn no_org_lists_the_active_people_in_no_org_with_a_total() {
+    let w = world().await;
+    let in_a = seed_user(&w.db, "in-a@tenant.test").await;
+    member_of(&w.db, in_a.id, w.org_a, OrgRole::Member).await;
+    let landed_nowhere = seed_user(&w.db, "nowhere@tenant.test").await;
+    let gone = seed_user(&w.db, "gone@tenant.test").await;
+    users::ActiveModel {
+        id: ActiveValue::Unchanged(gone.id),
+        status: ActiveValue::Set(UserStatus::Deleted),
+        ..Default::default()
+    }
+    .update(&w.db)
+    .await
+    .expect("mark the user deleted");
+
+    let (page, total) = filtered_as(&w.unbounded, NO_ORG_FILTER, 0, 50).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    let ids = page.column(None, "id");
+    assert!(
+        ids.contains(&landed_nowhere.id.to_string()),
+        "{}",
+        page.body
+    );
+    assert!(
+        !ids.contains(&in_a.id.to_string()),
+        "a member is not in no org"
+    );
+    assert!(
+        !ids.contains(&gone.id.to_string()),
+        "a deleted user is not active"
+    );
+    assert_eq!(page.column(None, "org_count"), vec!["0"; ids.len()]);
+    assert_eq!(page.column(None, "status"), vec!["active"; ids.len()]);
+    assert_eq!(
+        total,
+        Some(ids.len() as u64),
+        "the total counts the filtered set"
+    );
+
+    // Paged one at a time, every no-org user is reached once and the total holds.
+    let mut paged = Vec::new();
+    for n in 0..ids.len() as u64 {
+        let (one, one_total) = filtered_as(&w.unbounded, NO_ORG_FILTER, n, 1).await;
+        assert_eq!(one_total, total);
+        paged.extend(one.column(None, "id"));
+    }
+    assert_eq!(sorted(paged), sorted(ids));
+
+    let (bounded, bounded_total) = filtered_as(&w.bounded, NO_ORG_FILTER, 0, 50).await;
+    assert_eq!(bounded.column(None, "id"), Vec::<String>::new());
+    assert_eq!(bounded_total, Some(0));
+
+    let (typo, _) = filtered_as(&w.unbounded, "no_org", 0, 50).await;
+    assert_eq!(
+        typo.status,
+        StatusCode::BAD_REQUEST,
+        "a filter the server does not know never lists everyone"
+    );
+}
+
+/// Users who last signed in at the same instant are each listed once across pages.
+#[tokio::test]
+async fn a_tie_on_last_login_never_repeats_or_drops_a_user_across_pages() {
+    let w = world().await;
+    let at = chrono::Utc::now().fixed_offset() + chrono::Duration::days(1);
+    let mut tied = Vec::new();
+    for n in 0..4 {
+        let user = seed_user(&w.db, &format!("tied-{n}@tenant.test")).await;
+        users::ActiveModel {
+            id: ActiveValue::Unchanged(user.id),
+            last_login_at: ActiveValue::Set(at),
+            ..Default::default()
+        }
+        .update(&w.db)
+        .await
+        .expect("pin the last login");
+        tied.push(user.id.to_string());
+    }
+    // Newest first, so the four tied users are the first four rows, one per page.
+    let mut seen = Vec::new();
+    for n in 0..4 {
+        seen.extend(list_as(&w.unbounded, n, 1).await.column(None, "id"));
+    }
+    assert_eq!(sorted(seen), sorted(tied));
 }

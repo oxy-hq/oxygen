@@ -5,7 +5,6 @@ import { AuditRow } from "./AuditRow";
 
 interface Props {
   events: AuditEvent[];
-  limit: number;
   /** The token the log is narrowed to, if any: its rows do not offer to narrow to it again. */
   tokenId?: string;
   /** Narrow the log to one token. */
@@ -21,7 +20,7 @@ interface Props {
  * The columns are the six the table always had, behind a narrow one for the chevron that opens
  * a row's credential and client. Those are long, so they get the row's width, not a column.
  */
-export default function AuditTable({ events, limit, tokenId, onFilterToken }: Props) {
+export default function AuditTable({ events, tokenId, onFilterToken }: Props) {
   return (
     <div className='space-y-2'>
       <div className='overflow-x-auto border border-border/60 bg-card'>
@@ -52,11 +51,6 @@ export default function AuditTable({ events, limit, tokenId, onFilterToken }: Pr
           </TableBody>
         </Table>
       </div>
-      {events.length >= limit && (
-        <p className='text-muted-foreground text-xs'>
-          Showing the most recent {limit}. Narrow the filters to reach older events.
-        </p>
-      )}
     </div>
   );
 }

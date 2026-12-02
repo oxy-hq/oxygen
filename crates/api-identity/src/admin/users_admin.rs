@@ -28,12 +28,12 @@ use entity::{
     app_admin_scope_orgs, app_admins, org_invitations, org_members, organizations, users,
     workspace_members,
 };
-use oxy_app_core::pagination::{self, Paged, trim_overfetch};
+use oxy_app_core::pagination::{self, trim_overfetch};
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseBackend, EntityTrait, FromQueryResult,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Statement, TransactionTrait,
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, FromQueryResult, PaginatorTrait,
+    QueryFilter, QueryOrder, QuerySelect, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -73,21 +73,6 @@ pub(crate) fn router() -> Router {
 pub struct UserPartnerRef {
     pub id: Uuid,
     pub name: String,
-}
-
-/// Which of these users are service accounts. One `IN (...)` read per page.
-async fn service_accounts_in(
-    db: &sea_orm::DatabaseConnection,
-    user_ids: &[Uuid],
-) -> Result<std::collections::HashSet<Uuid>, sea_orm::DbErr> {
-    if user_ids.is_empty() {
-        return Ok(Default::default());
-    }
-    let rows = entity::prelude::ServiceAccounts::find()
-        .filter(entity::service_accounts::Column::UserId.is_in(user_ids.to_vec()))
-        .all(db)
-        .await?;
-    Ok(rows.into_iter().map(|a| a.user_id).collect())
 }
 
 #[derive(Serialize)]
@@ -187,9 +172,23 @@ pub struct ListUsersQuery {
     /// Narrow to a role. `global_admin` / `app_operator` select one platform grant;
     /// `staff` selects any. Applied BEFORE pagination — see `emails_with_platform_role`.
     pub role: Option<String>,
+    /// `no-org`: active people in no org — signed up and landed nowhere. Service
+    /// accounts are left out: they belong to no org by design. Any other value is a 400,
+    /// so a typo cannot quietly list everyone.
+    pub filter: Option<String>,
     pub page: Option<u64>,
     pub page_size: Option<u64>,
 }
+
+/// `?filter=no-org`, the only list filter `GET /admin/users` understands. Home's "active
+/// users in no org" finding links the Users list here with exactly this value.
+pub const NO_ORG_FILTER: &str = "no-org";
+
+/// The header carrying how many users match, before paging: what "1–50 of 1,240" needs.
+pub const TOTAL_COUNT_HEADER: &str = "x-total-count";
+
+mod page_lookups;
+use page_lookups::{PageSummaries, lookup_partner_admins_in, service_accounts_in, with_total};
 
 #[derive(Deserialize)]
 pub struct SetStatusBody {
@@ -218,7 +217,7 @@ pub async fn list_users(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     OriginalUri(uri): OriginalUri,
     Query(q): Query<ListUsersQuery>,
-) -> Result<Paged<AdminUserRow>, StatusCode> {
+) -> Result<Response, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
     let reach = user_scope::user_scope(&db, &actor).await?;
     let page = q.page.unwrap_or(0);
@@ -232,7 +231,11 @@ pub async fn list_users(
     // every `Into<Expr>` type.
     let page_size = Ord::clamp(q.page_size.unwrap_or(50), 1, 200);
 
-    let mut query = users::Entity::find().order_by_desc(users::Column::LastLoginAt);
+    // `id` breaks ties, so a page boundary between two users who last signed in at the
+    // same instant (a seed, an import) cannot list one of them twice and the other never.
+    let mut query = users::Entity::find()
+        .order_by_desc(users::Column::LastLoginAt)
+        .order_by_desc(users::Column::Id);
     if let Some(orgs) = reach.as_deref() {
         query = query.filter(users::Column::Id.in_subquery(members_of(orgs)));
     }
@@ -269,11 +272,14 @@ pub async fn list_users(
             // paginated endpoint that answers with NO `Link` is
             // indistinguishable from one that never paged, and a client would
             // rightly warn that it cannot tell whether it saw everything.
-            return Ok(pagination::page(
-                Vec::new(),
-                false,
-                &uri,
-                &[("page", page.saturating_add(1).to_string())],
+            return Ok(with_total(
+                pagination::page(
+                    Vec::<AdminUserRow>::new(),
+                    false,
+                    &uri,
+                    &[("page", page.saturating_add(1).to_string())],
+                ),
+                0,
             ));
         }
         // LOWER() on both sides: grant emails are normalised at write time, `users.email`
@@ -286,6 +292,11 @@ pub async fn list_users(
             .is_in(emails),
         );
     }
+
+    query = page_lookups::narrow_by_filter(query, q.filter.as_deref())?;
+
+    // The same filtered query, counted before the page is cut: the total a pager states.
+    let total = query.clone().count(&db).await.map_err(internal)?;
 
     // `page_size + 1`: the extra row is how the `Link: rel="next"` below knows
     // there is a next page, without a second COUNT(*) that could disagree with
@@ -309,71 +320,45 @@ pub async fn list_users(
         .iter()
         .filter_map(|u| u.email.as_deref().map(str::to_ascii_lowercase))
         .collect();
-    let reach = reach.as_deref();
-    let org_counts = count_user_org_memberships_in(&db, &user_ids, reach)
-        .await
-        .map_err(internal)?;
     let grant_map = lookup_platform_grants_in(&db, &emails_lower)
         .await
         .map_err(internal)?;
-    // Two more IN (...) lookups — still O(1) per page, no N+1.
-    let partner_map = lookup_partner_admins_in(&db, &user_ids, reach)
-        .await
-        .map_err(internal)?;
-    let role_map = lookup_top_org_role_in(&db, &user_ids, reach)
-        .await
-        .map_err(internal)?;
-    let service_accounts = service_accounts_in(&db, &user_ids)
+    // The org-owned summaries, each one IN (...) lookup — still O(1) per page, no N+1.
+    let summaries = PageSummaries::load(&db, &user_ids, reach.as_deref())
         .await
         .map_err(internal)?;
 
-    let mut out = Vec::with_capacity(rows.len());
-    for u in rows {
-        // `Option`, not a blank string. A user with no address holds no
-        // platform standing, and saying that with `None` beats a `""` needle
-        // that happens not to match anything in the map — the same reasoning
-        // that made `is_oxy_owner` refuse a blank. Also collapses three
-        // lookups of the same key into one.
-        let grant = u
-            .email
-            .as_deref()
-            .map(str::to_ascii_lowercase)
-            .and_then(|e| grant_map.get(&e));
-        out.push(AdminUserRow {
-            id: u.id,
-            email: u.label().to_string(),
-            name: u.name,
-            status: u.status.as_str().to_string(),
-            created_at: u.created_at.to_rfc3339(),
-            last_login_at: u.last_login_at.to_rfc3339(),
-            is_app_admin: grant.is_some(),
-            platform_role: grant.map(|g| g.role.clone()),
-            platform_scope_all: grant.is_none_or(|g| g.scope_all),
-            platform_scope_org_count: grant.map(|g| g.scope_org_count).unwrap_or(0),
-            org_count: org_counts.get(&u.id).copied().unwrap_or(0),
-            is_service_account: service_accounts.contains(&u.id),
-            partners: partner_map.get(&u.id).cloned().unwrap_or_default(),
-            top_org_role: role_map.get(&u.id).cloned(),
-        });
-    }
+    let out: Vec<AdminUserRow> = rows
+        .into_iter()
+        .map(|u| {
+            // `Option`, not a blank string. A user with no address holds no
+            // platform standing, and saying that with `None` beats a `""` needle
+            // that happens not to match anything in the map — the same reasoning
+            // that made `is_oxy_owner` refuse a blank. Also collapses three
+            // lookups of the same key into one.
+            let grant = u
+                .email
+                .as_deref()
+                .map(str::to_ascii_lowercase)
+                .and_then(|e| grant_map.get(&e));
+            summaries.row(u, grant)
+        })
+        .collect();
 
     // `page` here is 0-indexed, which is exactly why the caller is handed a URL
     // rather than a number to increment: `admin/explorer.rs` counts from 1
     // under the same parameter name.
-    Ok(pagination::page(
-        out,
-        has_more,
-        &uri,
-        // Saturating so `?page=<u64::MAX>` cannot panic a debug build; the
-        // offset below saturates for the same reason.
-        &[("page", page.saturating_add(1).to_string())],
+    Ok(with_total(
+        pagination::page(
+            out,
+            has_more,
+            &uri,
+            // Saturating so `?page=<u64::MAX>` cannot panic a debug build; the
+            // offset below saturates for the same reason.
+            &[("page", page.saturating_add(1).to_string())],
+        ),
+        total,
     ))
-}
-
-#[derive(FromQueryResult)]
-struct UserIdCountRow {
-    user_id: Uuid,
-    cnt: i64,
 }
 
 #[derive(FromQueryResult)]
@@ -389,32 +374,6 @@ fn members_of(orgs: &[Uuid]) -> sea_orm::sea_query::SelectStatement {
         .from(org_members::Entity)
         .and_where(org_members::Column::OrgId.is_in(orgs.to_vec()))
         .to_owned()
-}
-
-/// Memberships per user, counting only the orgs in `reach` (`None` = all).
-async fn count_user_org_memberships_in(
-    db: &sea_orm::DatabaseConnection,
-    user_ids: &[Uuid],
-    reach: Option<&[Uuid]>,
-) -> Result<HashMap<Uuid, i64>, sea_orm::DbErr> {
-    if user_ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let placeholders = sql_placeholders(user_ids.len());
-    let mut values: Vec<sea_orm::Value> = user_ids.iter().map(|id| (*id).into()).collect();
-    let scoped = scope::org_scope_clause("org_id", reach, &mut values);
-    let sql = format!(
-        "SELECT user_id, COUNT(*)::bigint AS cnt FROM org_members \
-         WHERE user_id IN ({placeholders}){scoped} GROUP BY user_id"
-    );
-    let rows = UserIdCountRow::find_by_statement(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        sql,
-        values,
-    ))
-    .all(db)
-    .await?;
-    Ok(rows.into_iter().map(|r| (r.user_id, r.cnt)).collect())
 }
 
 /// The platform grant behind a row, if any — role and reach, not just "is staff".
@@ -1343,96 +1302,4 @@ mod tests {
             "must allow updating the last owner to Owner (no-op)"
         );
     }
-}
-
-#[derive(FromQueryResult)]
-struct PartnerAdminRow {
-    user_id: Uuid,
-    partner_id: Uuid,
-    partner_name: String,
-}
-
-/// Which partners each user holds a role at, and which role.
-///
-/// Keyed on `user_id`, not email: the old `partner_members` table keyed grants by
-/// email so they could precede first sign-in, and left `user_id` NULL forever.
-/// That duplicate membership system is gone — a partner's people are members of
-/// the partner org, and org invitations already cover the not-yet-signed-up case.
-///
-/// The chain is: the user is an `org_members` row in an org that holds a
-/// `partner_grant`, AND that membership carries a `partner_role_binding`. A member
-/// of Acme with no binding is just an Acme employee, so they correctly get nothing.
-///
-/// A partner is an org, so `reach` narrows it like any org-owned row (`None` = all).
-async fn lookup_partner_admins_in(
-    db: &sea_orm::DatabaseConnection,
-    user_ids: &[Uuid],
-    reach: Option<&[Uuid]>,
-) -> Result<HashMap<Uuid, Vec<UserPartnerRef>>, sea_orm::DbErr> {
-    if user_ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let placeholders = sql_placeholders(user_ids.len());
-    let mut values: Vec<sea_orm::Value> = user_ids.iter().map(|id| (*id).into()).collect();
-    let scoped = scope::org_scope_clause("om.org_id", reach, &mut values);
-    let sql = format!(
-        "SELECT om.user_id, o.id AS partner_id, o.name AS partner_name \
-         FROM org_members om \
-         JOIN partner_role_bindings prb ON prb.org_member_id = om.id \
-         JOIN partner_grants pg ON pg.org_id = om.org_id \
-         JOIN organizations o ON o.id = om.org_id \
-         WHERE om.user_id IN ({placeholders}) AND pg.status = 'active'{scoped}"
-    );
-    let rows = PartnerAdminRow::find_by_statement(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        sql,
-        values,
-    ))
-    .all(db)
-    .await?;
-
-    let mut out: HashMap<Uuid, Vec<UserPartnerRef>> = HashMap::new();
-    for r in rows {
-        out.entry(r.user_id).or_default().push(UserPartnerRef {
-            id: r.partner_id,
-            name: r.partner_name,
-        });
-    }
-    Ok(out)
-}
-
-#[derive(FromQueryResult)]
-struct TopRoleRow {
-    user_id: Uuid,
-    role: String,
-}
-
-/// Each user's HIGHEST org role (owner > admin > member) — the tenant hierarchy
-/// the directory was missing. Ordered in SQL so one query answers it for a page.
-/// Only the orgs in `reach` count (`None` = all).
-async fn lookup_top_org_role_in(
-    db: &sea_orm::DatabaseConnection,
-    user_ids: &[Uuid],
-    reach: Option<&[Uuid]>,
-) -> Result<HashMap<Uuid, String>, sea_orm::DbErr> {
-    if user_ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let placeholders = sql_placeholders(user_ids.len());
-    let mut values: Vec<sea_orm::Value> = user_ids.iter().map(|id| (*id).into()).collect();
-    let scoped = scope::org_scope_clause("org_id", reach, &mut values);
-    let sql = format!(
-        "SELECT DISTINCT ON (user_id) user_id, role FROM org_members \
-         WHERE user_id IN ({placeholders}){scoped} \
-         ORDER BY user_id, CASE role \
-           WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END"
-    );
-    let rows = TopRoleRow::find_by_statement(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        sql,
-        values,
-    ))
-    .all(db)
-    .await?;
-    Ok(rows.into_iter().map(|r| (r.user_id, r.role)).collect())
 }

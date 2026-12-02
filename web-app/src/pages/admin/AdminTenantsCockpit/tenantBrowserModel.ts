@@ -2,6 +2,7 @@ import ROUTES from "@/libs/utils/routes";
 import type { AdminOrgMeta, WorkspaceStatusId } from "@/services/api/adminTenants";
 import { canReachAdminRoute, type Standing } from "../AdminLayout/adminNav";
 import type { AdminProblem } from "../components/AdminToneTag";
+import { formatCount } from "../utils";
 
 /**
  * The tenants browser's derived state, kept pure so its rules are tested rather than
@@ -52,8 +53,12 @@ export function orgPageFrom(value: string | null): OrgPageId {
 /** An organization list filter; each one reads off a field the drained list carries. */
 export type OrgFilter = "managed" | "direct" | "empty";
 
-/** A user list filter, passed to the server as `?role=` so it narrows before paging. */
-export type UserFilter = "staff" | "global_admin" | "app_operator";
+/**
+ * A user list filter, narrowed on the server before paging: a role is sent as `?role=`, and
+ * `no-org` as `?filter=no-org` (active people in no org). Home's "N active users in no org"
+ * finding links to `?type=users&filter=no-org`, so that spelling is a contract.
+ */
+export type UserFilter = "staff" | "global_admin" | "app_operator" | "no-org";
 
 export const ORG_FILTERS: readonly { id: OrgFilter; label: string; hint: string }[] = [
   { id: "managed", label: "Managed", hint: "Operated by a partner" },
@@ -64,8 +69,35 @@ export const ORG_FILTERS: readonly { id: OrgFilter; label: string; hint: string 
 export const USER_FILTERS: readonly { id: UserFilter; label: string; hint: string }[] = [
   { id: "staff", label: "Staff", hint: "Holds any platform grant" },
   { id: "global_admin", label: "Global Admin", hint: "Full console" },
-  { id: "app_operator", label: "App Operator", hint: "Custom apps only" }
+  { id: "app_operator", label: "App Operator", hint: "Custom apps only" },
+  { id: "no-org", label: "No org", hint: "Active, and a member of no organization" }
 ];
+
+/** How many users one page of the Users list holds. */
+export const USERS_PAGE_SIZE = 50;
+
+/** The `GET /admin/users` query for the browser's state: one page, narrowed before paging. */
+export function usersListQuery(
+  { query, filter }: { query: string; filter: string | null },
+  page: number
+): {
+  search?: string;
+  role?: Exclude<UserFilter, "no-org">;
+  filter?: "no-org";
+  page: number;
+  page_size: number;
+} {
+  const known = USER_FILTERS.find((f) => f.id === filter)?.id;
+  const search = query.trim();
+  return {
+    search: search || undefined,
+    role: known && known !== "no-org" ? known : undefined,
+    filter: known === "no-org" ? "no-org" : undefined,
+    // The server counts pages from 0; the pager from 1.
+    page: Math.max(1, Math.floor(page) || 1) - 1,
+    page_size: USERS_PAGE_SIZE
+  };
+}
 
 /** Everything the URL says about the browser. */
 export interface TenantSelection {
@@ -307,4 +339,21 @@ export function reachesTenantsBrowser(standing: Standing): boolean {
 export function standaloneOrgPageHref(orgId: string, page: OrgPageId): string {
   const base = ROUTES.ADMIN.ORG_DETAIL(orgId);
   return page === "overview" ? base : `${base}?section=${page}`;
+}
+
+/**
+ * "1–50 of 1,240": where this page sits in the directory. A server that sends no total says
+ * only what is shown, and "more" when a next page exists.
+ */
+export function usersPageLabel(
+  page: number,
+  shown: number,
+  total: number | null,
+  hasMore: boolean
+) {
+  if (shown === 0) return "none";
+  const first = (page - 1) * USERS_PAGE_SIZE + 1;
+  const range = `${formatCount(first)}–${formatCount(first + shown - 1)}`;
+  if (total !== null) return `${range} of ${formatCount(total)}`;
+  return hasMore ? `${range} · more` : `${range}`;
 }

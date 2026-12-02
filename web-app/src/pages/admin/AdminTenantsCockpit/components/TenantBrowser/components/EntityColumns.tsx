@@ -164,6 +164,12 @@ const UserRowBody = ({ user }: { user: AdminUserRow }) => {
         title={user.email}
       >
         {user.name || user.email}
+        {/* Two people share a name more often than an address: the address tells them apart. */}
+        {user.name && user.name !== user.email ? (
+          <span className='ml-1.5 text-subtle-foreground' data-testid='admin-tenants-user-email'>
+            {user.email}
+          </span>
+        ) : null}
       </span>
       {kind ? (
         <RoleBadge kind={kind} />

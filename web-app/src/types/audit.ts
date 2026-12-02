@@ -35,6 +35,14 @@ export interface AuditEvent {
   ip?: string | null;
   /** As the client sent it: `oxyc/<version> agent/<label>` for an agent driving oxyc. */
   user_agent?: string | null;
+  /** The name of `org_id`'s org; `null` for a platform row or an org since deleted. */
+  org_name?: string | null;
+}
+
+/** One page of the audit search, and whether an older one exists (`Link: rel="next"`). */
+export interface AuditPage {
+  events: AuditEvent[];
+  hasMore: boolean;
 }
 
 /** Query params for the platform audit search. All optional. */
@@ -46,6 +54,12 @@ export interface AuditSearchParams {
   outcome?: string;
   /** One API token: actions performed with it and its lifecycle events. */
   token_id?: string;
+  /** Leave out the rows the platform wrote for itself (`actor_type` `system`). */
+  exclude_system?: boolean;
+  /** RFC 3339: events at or after it. */
+  since?: string;
+  /** RFC 3339: events strictly before it. */
+  until?: string;
   limit?: number;
   offset?: number;
 }

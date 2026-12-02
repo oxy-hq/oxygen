@@ -290,6 +290,7 @@ mod m20261130_000002_catalog_apps;
 mod m20261130_000003_decision_runs_listing_columns;
 mod m20261201_000001_oltp_change_tenant_writers;
 mod m20261201_000002_catalog_defaults;
+mod m20261202_000001_audit_events_people_indexes;
 
 pub use m20260922_000001_app_environments::BACKFILL_SQL as APP_ENVIRONMENTS_BACKFILL_SQL;
 pub use m20261001_000001_api_tokens::BACKFILL_SQL as API_TOKENS_BACKFILL_SQL;
@@ -602,6 +603,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261130_000003_decision_runs_listing_columns::Migration),
             Box::new(m20261201_000001_oltp_change_tenant_writers::Migration),
             Box::new(m20261201_000002_catalog_defaults::Migration),
+            Box::new(m20261202_000001_audit_events_people_indexes::Migration),
         ]
     }
 

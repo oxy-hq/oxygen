@@ -6,6 +6,7 @@ import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { AuditEvent } from "@/types/audit";
 import { auditCredential, hasAuditDetail } from "../auditCredential";
+import { scopeLabel } from "../auditQuery";
 import { AuditDetail } from "./AuditDetail";
 
 /** The toggle, then When, Actor, Action, Target, Scope and Outcome. */
@@ -19,13 +20,6 @@ function ago(iso: string): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   if (s < 2592000) return `${Math.floor(s / 86400)}d`;
   return new Date(iso).toLocaleDateString();
-}
-
-/** Short scope label; full id on hover. */
-function scopeLabel(e: AuditEvent): string {
-  if (e.org_id) return `org·${e.org_id.slice(0, 6)}`;
-  if (e.partner_id) return `ptnr·${e.partner_id.slice(0, 6)}`;
-  return "platform";
 }
 
 /** Tint the action by category so the eye groups them without reading each. */
@@ -130,22 +124,8 @@ export function AuditRow({ event: e, onFilterToken }: Props) {
         >
           {e.target_label || e.target_type || "—"}
         </TableCell>
-        <TableCell
-          className='py-1 font-mono text-muted-foreground'
-          title={e.org_id ?? e.partner_id ?? "platform"}
-        >
-          {scopeLabel(e)}
-        </TableCell>
-        <TableCell className='py-1 text-right'>
-          {failed ? (
-            <span className='font-medium text-destructive'>failed</span>
-          ) : (
-            <span
-              className='inline-block size-1.5 rounded-full bg-muted-foreground/40 align-middle'
-              title='success'
-            />
-          )}
-        </TableCell>
+        <AuditScopeCell event={e} />
+        <AuditOutcomeCell failed={failed} />
       </TableRow>
       {open && (
         <AuditDetail
@@ -159,3 +139,32 @@ export function AuditRow({ event: e, onFilterToken }: Props) {
     </>
   );
 }
+
+/** Which org, partner or the platform: the org's name when the server knows it. */
+const AuditScopeCell = ({ event: e }: { event: AuditEvent }) => (
+  <TableCell
+    className={cn("max-w-40 truncate py-1 text-muted-foreground", !e.org_name && "font-mono")}
+    title={e.org_id ?? e.partner_id ?? "platform"}
+    data-testid='admin-audit-scope'
+  >
+    {scopeLabel(e)}
+  </TableCell>
+);
+
+/** A failure in words; a success as a quiet dot, said in words to a screen reader. */
+const AuditOutcomeCell = ({ failed }: { failed: boolean }) => (
+  <TableCell className='py-1 text-right'>
+    {failed ? (
+      <span className='font-medium text-destructive'>failed</span>
+    ) : (
+      <>
+        <span
+          className='inline-block size-1.5 rounded-full bg-muted-foreground/40 align-middle'
+          title='success'
+          aria-hidden
+        />
+        <span className='sr-only'>success</span>
+      </>
+    )}
+  </TableCell>
+);

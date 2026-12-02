@@ -13,7 +13,7 @@ const show = (
   events: AuditEvent[],
   props: { tokenId?: string; onFilterToken?: (id: string) => void } = {}
 ) => {
-  render(<AuditTable events={events} limit={200} {...props} />);
+  render(<AuditTable events={events} {...props} />);
   return userEvent.setup();
 };
 
@@ -47,7 +47,8 @@ describe("AuditTable", () => {
         "org.member.added",
         "lin@oxy.tech",
         "org·111111",
-        ""
+        // The dot's word, for a screen reader.
+        "success"
       ]);
     });
 
@@ -182,8 +183,17 @@ describe("AuditTable", () => {
     });
   });
 
-  it("says when the stream was cut at the limit", () => {
-    render(<AuditTable events={[plainEvent()]} limit={1} />);
-    expect(screen.getByText(/Showing the most recent 1\./)).toBeInTheDocument();
+  it("names a row's org, and falls back to the start of its id when the name is gone", () => {
+    show([
+      plainEvent({ id: "named", org_name: "Poke House" }),
+      plainEvent({ id: "gone", org_name: null })
+    ]);
+    expect(within(row("named")).getByTestId("admin-audit-scope")).toHaveTextContent("Poke House");
+    expect(within(row("gone")).getByTestId("admin-audit-scope")).toHaveTextContent("org·111111");
+  });
+
+  it("says a success in words to a screen reader, not only with a dot", () => {
+    show([plainEvent()]);
+    expect(within(row("e-plain")).getByText("success")).toHaveClass("sr-only");
   });
 });

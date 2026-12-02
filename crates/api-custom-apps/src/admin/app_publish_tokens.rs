@@ -64,12 +64,14 @@ use oxy_auth::extractor::{
     AuthenticatedUserExtractor, SESSION_REQUIRED, SessionAction, SessionOnly,
 };
 use oxy_platform::db::establish_connection;
+use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
     TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use crate::CustomAppsState;
@@ -110,6 +112,17 @@ pub struct TokenResponse {
     pub last_used_at: Option<String>,
     pub revoked: bool,
     pub revoked_at: Option<String>,
+    /// The one app this token may publish; `None` = a staff-wide token that publishes
+    /// any app its minter can. An OIDC exchange always names one.
+    pub app_id: Option<Uuid>,
+    /// When it stops working; `None` = never. An OIDC exchange token lives minutes.
+    pub expires_at: Option<String>,
+    /// The minter's address, so the list can say whose it is. `None` for a token no
+    /// person minted (an OIDC exchange: its `name` is the workflow) and on a revoke
+    /// response, which does not look it up.
+    pub created_by_email: Option<String>,
+    /// `<org>/<app>` of `app_id`, when the app still exists. List responses only.
+    pub app_ref: Option<String>,
 }
 
 impl From<app_publish_tokens::Model> for TokenResponse {
@@ -123,9 +136,22 @@ impl From<app_publish_tokens::Model> for TokenResponse {
             last_used_at: m.last_used_at.map(|t| t.to_rfc3339()),
             revoked: m.revoked_at.is_some(),
             revoked_at: m.revoked_at.map(|t| t.to_rfc3339()),
+            app_id: m.app_id,
+            expires_at: m.expires_at.map(|t| t.to_rfc3339()),
+            created_by_email: None,
+            app_ref: None,
         }
     }
 }
+
+/// How many tokens the list returns at most: every token that still works first, then
+/// the newest ended ones. An OIDC exchange mints one per CI publish and each lives
+/// minutes, so the ended tail grows with every deploy while the live head stays small.
+/// The web app's `PUBLISH_TOKEN_LIST_LIMIT` reads a list of exactly this many as cut.
+pub const LIST_LIMIT: u64 = 500;
+
+/// `ORDER BY` key: 1 for a token that authenticates right now, 0 for one that ended.
+const LIVE_FIRST: &str = "(revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))::int";
 
 /// The audit actions of this module, named after the partner console's
 /// `partner.publish_token.*` pair for the same two events.
@@ -244,7 +270,11 @@ pub async fn list_tokens(
         tracing::error!("list_tokens DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let mut query = AppPublishTokens::find().order_by_desc(app_publish_tokens::Column::CreatedAt);
+    let mut query = AppPublishTokens::find()
+        .order_by_desc(Expr::cust(LIVE_FIRST))
+        .order_by_desc(app_publish_tokens::Column::CreatedAt)
+        .order_by_desc(app_publish_tokens::Column::Id)
+        .limit(LIST_LIMIT);
     if !sees_all_tokens(&db, &actor).await {
         query = query.filter(app_publish_tokens::Column::CreatedBy.eq(actor.id));
     }
@@ -252,7 +282,89 @@ pub async fn list_tokens(
         tracing::error!("list_tokens query failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    Ok(Json(rows.into_iter().map(Into::into).collect()))
+    let names = ListNames::load(&db, &rows).await.map_err(|e| {
+        tracing::error!("list_tokens name lookup failed: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    Ok(Json(rows.into_iter().map(|m| names.describe(m)).collect()))
+}
+
+/// The minters' addresses and the apps' `<org>/<app>` for one page of tokens: two
+/// `IN (..)` lookups, whatever the page size.
+#[derive(Default)]
+struct ListNames {
+    emails: HashMap<Uuid, String>,
+    apps: HashMap<Uuid, String>,
+}
+
+impl ListNames {
+    async fn load(
+        db: &sea_orm::DatabaseConnection,
+        rows: &[app_publish_tokens::Model],
+    ) -> Result<Self, sea_orm::DbErr> {
+        let minters: HashSet<Uuid> = rows.iter().filter_map(|r| r.created_by).collect();
+        let app_ids: HashSet<Uuid> = rows.iter().filter_map(|r| r.app_id).collect();
+        Ok(Self {
+            emails: minter_emails(db, minters).await?,
+            apps: app_refs(db, app_ids).await?,
+        })
+    }
+
+    fn describe(&self, m: app_publish_tokens::Model) -> TokenResponse {
+        let created_by_email = m.created_by.and_then(|id| self.emails.get(&id).cloned());
+        let app_ref = m.app_id.and_then(|id| self.apps.get(&id).cloned());
+        TokenResponse {
+            created_by_email,
+            app_ref,
+            ..m.into()
+        }
+    }
+}
+
+/// The minters' addresses (`label`, so a user with none still reads as something).
+async fn minter_emails(
+    db: &sea_orm::DatabaseConnection,
+    ids: HashSet<Uuid>,
+) -> Result<HashMap<Uuid, String>, sea_orm::DbErr> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    Ok(entity::prelude::Users::find()
+        .filter(entity::users::Column::Id.is_in(ids))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|u| (u.id, u.label().to_string()))
+        .collect())
+}
+
+/// `<org>/<app>` for each app, `?` for an org since deleted.
+async fn app_refs(
+    db: &sea_orm::DatabaseConnection,
+    ids: HashSet<Uuid>,
+) -> Result<HashMap<Uuid, String>, sea_orm::DbErr> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let apps = entity::prelude::Apps::find()
+        .filter(entity::apps::Column::Id.is_in(ids))
+        .all(db)
+        .await?;
+    let org_ids: HashSet<Uuid> = apps.iter().map(|a| a.org_id).collect();
+    let orgs: HashMap<Uuid, String> = entity::prelude::Organizations::find()
+        .filter(entity::organizations::Column::Id.is_in(org_ids))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|o| (o.id, o.slug))
+        .collect();
+    Ok(apps
+        .into_iter()
+        .map(|a| {
+            let org = orgs.get(&a.org_id).map(String::as_str).unwrap_or("?");
+            (a.id, format!("{org}/{}", a.slug))
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -312,6 +424,47 @@ mod tests {
             assert_eq!(written["minted_by"], json!(model.created_by));
             assert!(!written.to_string().contains(&model.token_hash));
         }
+    }
+
+    #[test]
+    fn a_listed_token_names_its_minter_its_app_and_its_end() {
+        let staff = sample_model(false);
+        let minter = staff.created_by.unwrap();
+        let app = Uuid::new_v4();
+        let mut oidc = sample_model(false);
+        oidc.created_by = None;
+        oidc.app_id = Some(app);
+        oidc.expires_at = Some(Utc::now().fixed_offset());
+        oidc.name =
+            "github-oidc:oxy-hq/orders/.github/workflows/p.yml@refs/heads/main env=prod".into();
+        let names = ListNames {
+            emails: HashMap::from([(minter, "staff@oxy.tech".to_string())]),
+            apps: HashMap::from([(app, "acme/orders".to_string())]),
+        };
+
+        let staff = serde_json::to_value(names.describe(staff)).unwrap();
+        assert_eq!(staff["created_by_email"], "staff@oxy.tech");
+        assert_eq!(
+            staff["app_id"],
+            serde_json::Value::Null,
+            "publishes any app"
+        );
+        assert_eq!(
+            staff["expires_at"],
+            serde_json::Value::Null,
+            "never expires"
+        );
+        assert_eq!(staff["app_ref"], serde_json::Value::Null);
+
+        let oidc = serde_json::to_value(names.describe(oidc)).unwrap();
+        assert_eq!(
+            oidc["created_by_email"],
+            serde_json::Value::Null,
+            "no person minted it"
+        );
+        assert_eq!(oidc["app_id"], json!(app));
+        assert_eq!(oidc["app_ref"], "acme/orders");
+        assert!(oidc["expires_at"].is_string());
     }
 
     #[test]

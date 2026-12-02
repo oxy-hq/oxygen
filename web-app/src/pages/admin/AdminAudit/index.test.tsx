@@ -16,9 +16,9 @@ vi.mock("@/hooks/api/audit", () => ({
 
 import AdminAudit from "./index";
 
-const show = (events: AuditEvent[], search = "") => {
+const show = (events: AuditEvent[], search = "", hasMore = false) => {
   useAuditSearch.mockReturnValue({
-    data: events,
+    data: { events, hasMore },
     isPending: false,
     isError: false,
     error: null,
@@ -101,7 +101,66 @@ describe("Admin → Audit, narrowed to one token", () => {
       action: undefined,
       outcome: undefined,
       token_id: TOKEN_ID,
-      limit: 200
+      exclude_system: true,
+      since: undefined,
+      until: undefined,
+      limit: 100,
+      offset: 0
     });
+  });
+});
+
+describe("Admin → Audit, people first and paged", () => {
+  it("hides system actors until the switch shows them, and keeps that in the URL", async () => {
+    const user = show([plainEvent()]);
+    expect(asked().exclude_system).toBe(true);
+    await user.click(screen.getByTestId("admin-audit-system"));
+    await act(async () => {});
+    expect(asked().exclude_system).toBeUndefined();
+  });
+
+  it("reads ?system=1 as showing them", () => {
+    show([plainEvent()], "?system=1");
+    expect(asked().exclude_system).toBeUndefined();
+    expect(screen.getByTestId("admin-audit-system")).toBeChecked();
+  });
+
+  it("pages older through the URL and back to newer", async () => {
+    const user = show([plainEvent()], "", true);
+    expect(screen.getByTestId("admin-audit-pager-newer")).toBeDisabled();
+    await user.click(screen.getByTestId("admin-audit-pager-older"));
+    await act(async () => {});
+    expect(asked().offset).toBe(100);
+    expect(screen.getByTestId("admin-audit-pager-range")).toHaveTextContent("Events 101–101");
+    await user.click(screen.getByTestId("admin-audit-pager-newer"));
+    await act(async () => {});
+    expect(asked().offset).toBe(0);
+  });
+
+  it("offers no pager when the first page is the whole log", () => {
+    show([plainEvent()]);
+    expect(screen.queryByTestId("admin-audit-pager")).not.toBeInTheDocument();
+  });
+
+  it("starts again at the newest page when a row narrows the log to its token, and back", async () => {
+    const user = show([tokenEvent()], "?page=4", true);
+    expect(asked().offset).toBe(300);
+    await user.click(screen.getByTestId("admin-audit-toggle"));
+    await user.click(await screen.findByTestId("admin-audit-filter-token"));
+    await act(async () => {});
+    expect(asked()).toMatchObject({ token_id: TOKEN_ID, offset: 0 });
+
+    await user.click(screen.getByTestId("admin-audit-pager-older"));
+    await act(async () => {});
+    expect(asked().offset).toBe(100);
+    await user.click(screen.getByTestId("admin-audit-token-filter-clear"));
+    await act(async () => {});
+    expect(asked()).toMatchObject({ token_id: undefined, offset: 0 });
+  });
+
+  it("starts again at the newest page when the date range changes", () => {
+    show([plainEvent()], "?page=3&since=2026-11-01");
+    expect(asked().offset).toBe(200);
+    expect(asked().since).toBe(new Date(2026, 10, 1).toISOString());
   });
 });

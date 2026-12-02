@@ -15,7 +15,9 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use oxy_app_core::pagination::{self, Paged, trim_overfetch};
 use oxy_platform::db::establish_connection;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use oxy_app_core::audit::{self, AuditEventDto, AuditFilter};
@@ -94,6 +96,13 @@ pub struct AuditQuery {
     pub q: Option<String>,
     /// One API token: actions performed with it and its lifecycle events.
     pub token_id: Option<Uuid>,
+    /// `true` leaves out the rows the platform wrote for itself (`actor_type =
+    /// system`). Absent reads everything, as before; the console sends it by default.
+    pub exclude_system: Option<bool>,
+    /// RFC 3339. Events at or after it.
+    pub since: Option<chrono::DateTime<chrono::Utc>>,
+    /// RFC 3339. Events strictly before it.
+    pub until: Option<chrono::DateTime<chrono::Utc>>,
     pub limit: Option<u64>,
     pub offset: Option<u64>,
 }
@@ -126,6 +135,9 @@ pub struct StaffAuditEventDto {
     pub token_kind: Option<String>,
     /// The non-secret display prefix, never the token.
     pub token_prefix: Option<String>,
+    /// The name of `org_id`'s org, so the Scope column reads "Poke House" rather than
+    /// a hash. `None` for a platform row and for an org since deleted.
+    pub org_name: Option<String>,
 }
 
 impl From<entity::audit_events::Model> for StaffAuditEventDto {
@@ -147,6 +159,7 @@ impl From<entity::audit_events::Model> for StaffAuditEventDto {
             token_name,
             token_kind,
             token_prefix,
+            org_name: None,
             event: e.into(),
         }
     }
@@ -177,6 +190,9 @@ pub async fn list_audit(
         q: q.q,
         token_id: q.token_id,
         org_scope: oxy_server_authz::staff::scope::list_scope(&db, &actor).await?,
+        exclude_system: q.exclude_system.unwrap_or(false),
+        since: q.since,
+        until: q.until,
     };
     // CLAMPED AT BOTH ENDS. `?limit=0` past a top-only clamp is an infinite
     // pagination loop, not an empty page: the over-fetch reads one row,
@@ -194,8 +210,15 @@ pub async fn list_audit(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     let has_more = trim_overfetch(&mut events, limit);
+    let org_names = org_names_of(&db, &events).await.map_err(|e| {
+        tracing::error!("admin/audit: org name lookup failed: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     Ok(pagination::page(
-        events.into_iter().map(Into::into).collect(),
+        events
+            .into_iter()
+            .map(|e| with_org_name(e, &org_names))
+            .collect(),
         has_more,
         &uri,
         // Saturating: `?offset=<u64::MAX>` panics a debug build here and wraps
@@ -203,6 +226,36 @@ pub async fn list_audit(
         // the query returns nothing and the walk ends.
         &[("offset", offset.saturating_add(limit).to_string())],
     ))
+}
+
+/// The names of the orgs one page of events names: one `IN (..)` lookup per page.
+async fn org_names_of(
+    db: &sea_orm::DatabaseConnection,
+    events: &[entity::audit_events::Model],
+) -> Result<HashMap<Uuid, String>, sea_orm::DbErr> {
+    let ids: HashSet<Uuid> = events.iter().filter_map(|e| e.org_id).collect();
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    Ok(entity::prelude::Organizations::find()
+        .filter(entity::organizations::Column::Id.is_in(ids))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|o| (o.id, o.name))
+        .collect())
+}
+
+/// One row, its org named when the org still exists.
+fn with_org_name(
+    event: entity::audit_events::Model,
+    names: &HashMap<Uuid, String>,
+) -> StaffAuditEventDto {
+    let org_name = event.org_id.and_then(|id| names.get(&id).cloned());
+    StaffAuditEventDto {
+        org_name,
+        ..event.into()
+    }
 }
 
 #[cfg(test)]
@@ -262,6 +315,25 @@ mod tests {
         assert_eq!(out["target_label"], "orders/dev-a");
         assert_eq!(out["via_global_override"], false);
         assert!(out.get("event").is_none() && out.get("metadata").is_none());
+    }
+
+    #[test]
+    fn a_row_names_its_org_when_the_org_is_known() {
+        let event = row(json!({}));
+        let org = event.org_id.unwrap();
+        let named = with_org_name(event.clone(), &HashMap::from([(org, "Poke House".into())]));
+        let out = serde_json::to_value(named).unwrap();
+        assert_eq!(out["org_name"], "Poke House");
+        assert_eq!(out["org_id"], json!(org));
+
+        // A deleted org (absent from the lookup) and a platform row both say null.
+        let gone = serde_json::to_value(with_org_name(event, &HashMap::new())).unwrap();
+        assert_eq!(gone["org_name"], Value::Null);
+        let mut platform = row(json!({}));
+        platform.org_id = None;
+        let names = HashMap::from([(org, "Poke House".to_string())]);
+        let out = serde_json::to_value(with_org_name(platform, &names)).unwrap();
+        assert_eq!(out["org_name"], Value::Null);
     }
 
     #[test]

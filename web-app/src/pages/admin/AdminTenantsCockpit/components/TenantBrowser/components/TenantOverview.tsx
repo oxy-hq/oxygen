@@ -1,4 +1,5 @@
 import { BuildingsIcon, HandshakeIcon, UserIcon } from "@phosphor-icons/react";
+import TablePagination from "@/components/ui/TablePagination";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
 import { AdminLinkedList, AdminLinkedRow } from "@/pages/admin/components/AdminLinkedRow";
@@ -11,11 +12,10 @@ import { countOf, formatCount } from "../../../../utils";
 import {
   type OrgFleetSummary,
   type TenantSelection,
-  tenantHref
+  tenantHref,
+  USERS_PAGE_SIZE,
+  usersPageLabel
 } from "../../../tenantBrowserModel";
-
-/** The server's default page of users; a full page means there are probably more. */
-const USERS_PAGE = 50;
 
 /**
  * The pane with nothing selected: "what is out there?" before "which one thing?".
@@ -142,22 +142,28 @@ export const PartnersOverview = ({
 
 export const UsersOverview = ({
   rows,
+  total,
+  hasMore,
+  page,
+  onPage,
   selection
 }: {
   rows: readonly AdminUserRow[];
+  total: number | null;
+  hasMore: boolean;
+  page: number;
+  onPage: (page: number) => void;
   selection: TenantSelection;
 }) => (
   <section className='space-y-3' data-testid='admin-tenants-overview-users'>
     <AdminSectionLabel
       trailing={
-        <span className='tabular-nums'>
-          {rows.length >= USERS_PAGE
-            ? `first ${rows.length} · filter to search all`
-            : `${rows.length} shown`}
+        <span className='tabular-nums' data-testid='admin-tenants-users-range'>
+          {usersPageLabel(page, rows.length, total, hasMore)}
         </span>
       }
     >
-      Users
+      {selection.filter === "no-org" ? "Active users in no org" : "Users"}
     </AdminSectionLabel>
     {rows.length === 0 ? (
       <AdminEmptyState size='inline' icon={UserIcon} title='No user matches.' />
@@ -191,5 +197,15 @@ export const UsersOverview = ({
         })}
       </AdminLinkedList>
     )}
+    <TablePagination
+      currentPage={page}
+      totalPages={
+        total !== null ? Math.max(1, Math.ceil(total / USERS_PAGE_SIZE)) : page + (hasMore ? 1 : 0)
+      }
+      totalItems={total ?? page * USERS_PAGE_SIZE + (hasMore ? 1 : 0)}
+      pageSize={USERS_PAGE_SIZE}
+      onPageChange={onPage}
+      itemLabel='users'
+    />
   </section>
 );

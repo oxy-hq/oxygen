@@ -7,7 +7,7 @@
 use axum::extract::{OriginalUri, Query};
 use axum::http::{StatusCode, Uri};
 use oxy_api_admin::audit::{AuditQuery, list_audit};
-use oxy_app_core::audit::{self, AuditEntry};
+use oxy_app_core::audit::{self, ActorType, AuditEntry};
 use oxy_auth::types::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -42,6 +42,9 @@ async fn audit_as(actor: &AuthenticatedUser, org_id: Option<Uuid>, limit: Option
                 outcome: None,
                 q: None,
                 token_id: None,
+                exclude_system: None,
+                since: None,
+                until: None,
                 limit,
                 offset: None,
             }),
@@ -126,4 +129,87 @@ async fn unbounded_staff_read_every_audit_event_including_platform_level() {
         }
         assert_eq!(ids.len(), 3, "{who}");
     }
+}
+
+/// The console's default view: what people did. A system row (an app's per-minute
+/// `app.oltp.write`) is left out on `exclude_system`, `since`/`until` bound the window,
+/// and every row names its org so the Scope column can say which tenant.
+#[tokio::test]
+async fn the_log_hides_system_rows_on_request_bounds_by_date_and_names_the_org() {
+    let w = world().await;
+    let human = audit_event(&w.db, Some(w.org_a), "human").await;
+    let mut entry = AuditEntry::new("system:app:orders", "staff_scope.probe")
+        .org(w.org_a)
+        .target("probe", "system", "system");
+    entry.actor_type = ActorType::System;
+    let system = audit::record(&w.db, entry)
+        .await
+        .expect("record system event")
+        .to_string();
+
+    let list = |exclude_system, since, until| {
+        let unbounded = w.unbounded.clone();
+        async move {
+            reply(
+                list_audit(
+                    as_actor(&unbounded),
+                    uri("/api/admin/audit"),
+                    Query(AuditQuery {
+                        action: Some("staff_scope.probe".into()),
+                        actor: None,
+                        org_id: None,
+                        outcome: None,
+                        q: None,
+                        token_id: None,
+                        exclude_system,
+                        since,
+                        until,
+                        limit: None,
+                        offset: None,
+                    }),
+                )
+                .await,
+            )
+            .await
+        }
+    };
+
+    let everything = list(None, None, None).await;
+    assert_eq!(
+        everything.column(None, "id"),
+        vec![system.clone(), human.clone()]
+    );
+
+    let people = list(Some(true), None, None).await;
+    assert_eq!(people.column(None, "id"), vec![human.clone()]);
+    let org_name = people.column(None, "org_name");
+    assert!(
+        org_name[0].starts_with("Scope "),
+        "the row names its org: {org_name:?}"
+    );
+
+    let hour = chrono::Duration::hours(1);
+    let now = chrono::Utc::now();
+    assert_eq!(
+        list(None, Some(now - hour), Some(now + hour))
+            .await
+            .column(None, "id")
+            .len(),
+        2,
+        "both rows are inside the last hour"
+    );
+    assert!(
+        list(None, Some(now + hour), None)
+            .await
+            .column(None, "id")
+            .is_empty(),
+        "nothing is newer than an hour from now"
+    );
+    assert!(
+        list(None, None, Some(now - hour))
+            .await
+            .column(None, "id")
+            .is_empty(),
+        "nothing is older than an hour ago"
+    );
 }

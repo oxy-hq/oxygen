@@ -2,11 +2,10 @@ import { type ReactNode, type RefObject, useEffect, useMemo, useState } from "re
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useAdminPartners } from "@/hooks/api/adminPartners";
 import { useAdminOrgDetail } from "@/hooks/api/adminTenants/useAdminOrgs";
-import { useAdminUserDetail, useAdminUsersList } from "@/hooks/api/adminTenants/useAdminUsers";
+import { useAdminUserDetail, useAdminUsersPage } from "@/hooks/api/adminTenants/useAdminUsers";
 import { useDrainedAdminOrgs } from "@/hooks/api/adminTenants/useDrainedAdminOrgs";
 import AdminUserDetail from "@/pages/admin/AdminUsers/AdminUserDetail";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
-import type { ListUsersQuery } from "@/services/api/adminTenants";
 import { PathBar } from "../../../AdminCustomApps/components/AppBrowser/PathBar";
 import { useRailFocus } from "../../../AdminCustomApps/components/AppBrowser/useRailFocus";
 import {
@@ -15,7 +14,7 @@ import {
   orgsInOrder,
   type TenantPathNames,
   tenantPath,
-  USER_FILTERS
+  usersListQuery
 } from "../../tenantBrowserModel";
 import type { TenantSelectionActions } from "../../useTenantSelection";
 import PartnerPane from "../panes/PartnerPane";
@@ -220,24 +219,23 @@ const PartnersBrowser = ({ selection }: { selection: TenantSelectionActions }) =
   );
 };
 
-/** A role filter the server understands, or none. */
-function roleFilter(filter: string | null): ListUsersQuery["role"] {
-  return USER_FILTERS.find((f) => f.id === filter)?.id;
-}
-
 const UsersBrowser = ({ selection }: { selection: TenantSelectionActions }) => {
-  // Server-side search: the user list is paged, so narrowing has to happen before the
-  // page is cut. Debounced, or every keystroke in the filter is a request.
+  // Server-side search and paging: narrowing has to happen before the page is cut.
+  // Debounced, or every keystroke in the filter is a request.
   const search = useDebounced(selection.query.trim());
-  const users = useAdminUsersList({
-    search: search || undefined,
-    role: roleFilter(selection.filter)
-  });
+  // A new search or filter starts at page 1, without an effect: the page is kept beside the
+  // filters it was chosen under, and read as 1 once they move.
+  const pagingKey = `${search}\u0000${selection.filter ?? ""}`;
+  const [paging, setPaging] = useState({ key: pagingKey, page: 1 });
+  const currentPage = paging.key === pagingKey ? paging.page : 1;
+  const users = useAdminUsersPage(
+    usersListQuery({ query: search, filter: selection.filter }, currentPage)
+  );
   const { railRef, moveFocus } = useRailFocus(useMemo(() => [0], []));
-  const page = users.data ?? [];
+  const page = users.data?.rows ?? [];
   const listed = page.find((u) => u.id === selection.id);
   // A user opened by link (`/admin/users/:id`, the palette, an org's members) may not be
-  // on the server's first page of 50. The pane already fetches them, so the same query
+  // on the page of 50 on screen. The pane already fetches them, so the same query
   // (same cache) names them in the path bar and puts their row at the top of the column,
   // selected — rather than a UUID in the path bar and a column with nothing selected.
   const opened = useAdminUserDetail(listed ? undefined : (selection.id ?? undefined)).data;
@@ -263,7 +261,14 @@ const UsersBrowser = ({ selection }: { selection: TenantSelectionActions }) => {
               <AdminUserDetail userId={selection.id} embedded />
             ) : (
               <div className='p-6'>
-                <UsersOverview rows={rows} selection={selection} />
+                <UsersOverview
+                  rows={page}
+                  total={users.data?.total ?? null}
+                  hasMore={users.data?.hasMore ?? false}
+                  page={currentPage}
+                  onPage={(next) => setPaging({ key: pagingKey, page: next })}
+                  selection={selection}
+                />
               </div>
             )
           }

@@ -1,6 +1,5 @@
 import { KeyIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/shadcn/button";
 import {
   usePublishTokens,
@@ -15,9 +14,9 @@ import {
   useStandingTokens
 } from "@/hooks/api/standingTokens/useStandingTokens";
 import useCurrentUser from "@/hooks/api/users/useCurrentUser";
-import { apiErrorCode, apiStatus } from "@/libs/apiError";
-import { cn } from "@/libs/shadcn/utils";
+import { apiStatus } from "@/libs/apiError";
 import { itemReachable } from "@/pages/admin/AdminLayout/adminNav";
+import { PUBLISH_TOKEN_LIST_LIMIT } from "@/services/api/publishTokens";
 import { SANDBOX_AGENT_TOKEN_LIST_LIMIT } from "@/services/api/sandboxAgentTokens";
 import { STANDING_TOKEN_LIST_LIMIT } from "@/services/api/standingTokens";
 import type { Token } from "@/types/apiToken";
@@ -25,7 +24,6 @@ import type { CreatedPublishToken, PublishToken } from "@/types/publishTokens";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminPage } from "../components/AdminPage";
-import { ADMIN_TONE } from "../components/adminTone";
 import { RevokeTokenConfirm } from "../components/TokenList/RevokeTokenConfirm";
 import { TokenListSummary } from "../components/TokenList/TokenListSummary";
 import { useRevokeConfirmation } from "../components/TokenList/useRevokeConfirmation";
@@ -35,17 +33,22 @@ import { CreatedTokenDialog } from "./components/CreatedTokenDialog";
 import { NewPublishTokenDialog } from "./components/NewPublishTokenDialog";
 import { RevokeTokenDialog } from "./components/RevokeTokenDialog";
 import { StandingTokenFilters } from "./components/StandingTokenFilters";
-import { AREA, TokensTable } from "./components/TokensTable";
+import { TokenSourceNotes } from "./components/TokenSourceNotes";
+import { TokensResults } from "./components/TokensResults";
+import { TokensToolbar } from "./components/TokensToolbar";
+import { AREA } from "./components/tokensArea";
 import { filterCounts, filterTokens, NO_FILTER, type TokenFilter } from "./tokenFilter";
+import { groupRows, pageEntries, searchRows } from "./tokenGroups";
 import {
-  kindInfo,
-  parseKind,
+  countByKind,
+  rowsOfKind,
   summarizeRows,
   TOKEN_KINDS,
   type TokenKindId,
   type TokenRow,
   toRows
 } from "./tokenRows";
+import { useTokensUrl } from "./useTokensUrl";
 
 /**
  * `/admin/tokens` — every long-lived credential staff can mint or revoke, on one list.
@@ -64,17 +67,6 @@ const DESCRIPTION = "Credentials that act without a person signed in.";
 
 const INFO =
   "CI publish tokens, the tokens AI agents build sandboxed apps with, and personal tokens carrying staff or partner standing. Revoke one here when a laptop is lost or a secret leaks.";
-
-const REFUSALS: Record<"sandbox" | "standing", (error: unknown) => string> = {
-  sandbox: () =>
-    "Sandbox agent tokens are not shown: listing every staff member’s needs the operate_platform capability.",
-  standing: (error) =>
-    apiErrorCode(error) === "unbounded_grant_required"
-      ? "Staff & partner tokens are not shown: they work across every organization, and your staff access is limited to some."
-      : apiErrorCode(error) === "session_required"
-        ? "Staff & partner tokens are not shown: this list needs a browser sign-in, not a session opened from an API token."
-        : "Staff & partner tokens are not shown: listing them needs the manage_platform_grants capability."
-};
 
 const sandboxWarning = (token: Token | null): string => {
   const stops = "The agent holding it stops working at once, and the token can't be brought back.";
@@ -96,14 +88,7 @@ export default function AdminTokens() {
   const reachable = TOKEN_KINDS.filter((k) => itemReachable(k.rule, standing)).map((k) => k.id);
   const can = (k: TokenKindId) => reachable.includes(k);
 
-  const [params, setParams] = useSearchParams();
-  const kind = parseKind(params.get("kind"), reachable);
-  const setKind = (next: TokenKindId | "all") => {
-    const update = new URLSearchParams(params);
-    if (next === "all") update.delete("kind");
-    else update.set("kind", next);
-    setParams(update, { replace: true });
-  };
+  const { kind, query, page, setParam, setKind } = useTokensUrl(reachable);
 
   const publish = usePublishTokens({ enabled: can("publish") });
   const sandbox = useSandboxAgentTokens({ enabled: can("sandbox") });
@@ -138,20 +123,11 @@ export default function AdminTokens() {
     sandbox: can("sandbox") ? sandbox.data : undefined,
     standing: can("standing") ? standingTokens.data : undefined
   });
-  const counts = Object.fromEntries(
-    TOKEN_KINDS.map((k) => [k.id, allRows.filter((r) => r.kind === k.id).length])
-  ) as Record<TokenKindId, number>;
-
-  let rows = kind === "all" ? allRows : allRows.filter((r) => r.kind === kind);
-  if (kind === "standing") {
-    const kept = new Set(
-      filterTokens(
-        rows.map((r) => r.token as Token),
-        standingFilter
-      ).map((t) => t.id)
-    );
-    rows = rows.filter((r) => kept.has(r.id));
-  }
+  const matched = searchRows(
+    rowsOfKind(allRows, kind, (tokens) => filterTokens(tokens, standingFilter)),
+    query
+  );
+  const paged = pageEntries(groupRows(matched), page);
 
   const frame = {
     isPending: !settled,
@@ -163,13 +139,7 @@ export default function AdminTokens() {
     }
   };
 
-  const revokingKey = revokePublish.isPending
-    ? `publish:${revokePublish.variables}`
-    : revokeSandbox.isPending
-      ? `sandbox:${revokeSandbox.variables?.id}`
-      : revokeStanding.isPending
-        ? `standing:${revokeStanding.variables?.id}`
-        : null;
+  const revokingKey = revokingKeyOf(revokePublish, revokeSandbox, revokeStanding);
 
   const onRevoke = (row: TokenRow) => {
     if (row.kind === "publish") setPublishToRevoke(row.token);
@@ -215,33 +185,18 @@ export default function AdminTokens() {
       >
         {() => (
           <div className='space-y-3'>
+            <TokenSourceNotes refused={refused} broken={broken} />
             <TokenListSummary area={AREA} summary={summarizeRows(allRows)} />
 
-            {visibleKinds.length > 1 ? (
-              <fieldset
-                className='m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0'
-                data-testid={`${AREA}-kinds`}
-              >
-                <legend className='sr-only'>Kind</legend>
-                <KindChip
-                  label='All'
-                  count={allRows.length}
-                  on={kind === "all"}
-                  onClick={() => setKind("all")}
-                  testId='all'
-                />
-                {visibleKinds.map((k) => (
-                  <KindChip
-                    key={k.id}
-                    label={k.label}
-                    count={counts[k.id]}
-                    on={kind === k.id}
-                    onClick={() => setKind(k.id)}
-                    testId={k.id}
-                  />
-                ))}
-              </fieldset>
-            ) : null}
+            <TokensToolbar
+              query={query}
+              onQuery={(q) => setParam("q", q)}
+              kind={kind}
+              onKind={setKind}
+              kinds={visibleKinds}
+              total={allRows.length}
+              counts={countByKind(allRows)}
+            />
 
             {kind === "standing" && standingTokens.data ? (
               <StandingTokenFilters
@@ -251,57 +206,28 @@ export default function AdminTokens() {
               />
             ) : null}
 
-            {rows.length === 0 ? (
-              <p
-                className=' border border-border/60 border-dashed px-4 py-6 text-center text-muted-foreground text-xs'
-                data-testid={`${AREA}-none`}
-              >
-                {kind === "all"
-                  ? "No tokens to show."
-                  : `No ${kindInfo(kind).label.toLowerCase()} tokens.`}
-              </p>
-            ) : (
-              <TokensTable
-                rows={rows}
-                fetched={Math.max(sandbox.data?.length ?? 0, standingTokens.data?.length ?? 0)}
-                limit={Math.min(SANDBOX_AGENT_TOKEN_LIST_LIMIT, STANDING_TOKEN_LIST_LIMIT)}
-                revokingKey={revokingKey}
-                onRevoke={onRevoke}
-                trailHref={trailHref}
-              />
-            )}
-
-            {refused.length > 0 || broken.length > 0 ? (
-              <ul className='space-y-0.5 text-xs' data-testid={`${AREA}-notes`}>
-                {refused.map((s) => (
-                  <li
-                    key={s.id}
-                    className='text-muted-foreground'
-                    data-testid={`${AREA}-refused-${s.id}`}
-                  >
-                    {s.id === "publish"
-                      ? "App publish tokens are not shown."
-                      : REFUSALS[s.id](s.query.error)}
-                  </li>
-                ))}
-                {broken.map((s) => (
-                  <li
-                    key={s.id}
-                    className={ADMIN_TONE.warn.text}
-                    data-testid={`${AREA}-broken-${s.id}`}
-                  >
-                    Couldn’t load {kindInfo(s.id).label.toLowerCase()} tokens.{" "}
-                    <button
-                      type='button'
-                      className='font-medium underline-offset-2 hover:underline'
-                      onClick={() => s.query.refetch()}
-                    >
-                      Retry
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            <TokensResults
+              matched={matched.length}
+              paged={paged}
+              query={query}
+              kind={kind}
+              onPage={(p) => setParam("page", p > 1 ? String(p) : null)}
+              table={{
+                fetched: Math.max(
+                  publish.data?.length ?? 0,
+                  sandbox.data?.length ?? 0,
+                  standingTokens.data?.length ?? 0
+                ),
+                limit: Math.min(
+                  PUBLISH_TOKEN_LIST_LIMIT,
+                  SANDBOX_AGENT_TOKEN_LIST_LIMIT,
+                  STANDING_TOKEN_LIST_LIMIT
+                ),
+                revokingKey,
+                onRevoke,
+                trailHref
+              }}
+            />
 
             {kind === "publish" ? <CiInstructions /> : null}
           </div>
@@ -335,31 +261,14 @@ export default function AdminTokens() {
   );
 }
 
-const KindChip = ({
-  label,
-  count,
-  on,
-  onClick,
-  testId
-}: {
-  label: string;
-  count: number;
-  on: boolean;
-  onClick: () => void;
-  testId: string;
-}) => (
-  <button
-    type='button'
-    onClick={onClick}
-    aria-pressed={on}
-    data-testid={`${AREA}-kind-${testId}`}
-    className={cn(
-      " px-2 py-1 font-medium text-2xs transition-colors",
-      on
-        ? "bg-foreground text-background"
-        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-    )}
-  >
-    {label} <span className='tabular-nums opacity-70'>{count}</span>
-  </button>
-);
+/** `kind:id` of the token a revoke is in flight for, the key its row matches. */
+function revokingKeyOf(
+  publish: { isPending: boolean; variables?: string },
+  sandbox: { isPending: boolean; variables?: { id: string } },
+  standing: { isPending: boolean; variables?: { id: string } }
+): string | null {
+  if (publish.isPending) return `publish:${publish.variables}`;
+  if (sandbox.isPending) return `sandbox:${sandbox.variables?.id}`;
+  if (standing.isPending) return `standing:${standing.variables?.id}`;
+  return null;
+}

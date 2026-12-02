@@ -32,6 +32,7 @@ pub mod anchor;
 mod call_sites_guard;
 mod canonical;
 mod event_dto;
+mod search;
 mod token_events;
 
 /// The address an audit row records: the one the load balancer saw, never the
@@ -39,6 +40,7 @@ mod token_events;
 pub use crate::forwarded::client_ip;
 pub use actor::{PoolAuditSink, RequestActor, TOKEN_ID_KEY, TxnAuditSink, user_agent};
 pub use event_dto::AuditEventDto;
+pub use search::{AuditFilter, search_events};
 pub use token_events::{TOKEN_TARGET_TYPE, events_for_token, events_for_token_in_org};
 
 /// Seed for the first event in any chain.
@@ -752,73 +754,6 @@ pub async fn events_for_platform(
     AuditEvents::find()
         .order_by_desc(audit_events::Column::Seq)
         .limit(limit)
-        .all(db)
-        .await
-}
-
-/// Filters for the platform audit search (Oxy staff admin UI). All fields are
-/// optional and AND-combined; `q` is a free-text OR across action / actor /
-/// target label.
-#[derive(Debug, Default)]
-pub struct AuditFilter {
-    pub action: Option<String>,
-    pub actor: Option<String>,
-    pub org_id: Option<Uuid>,
-    pub outcome: Option<String>,
-    pub q: Option<String>,
-    /// Everything about one API token: actions performed with it
-    /// (`metadata.token_id`) and lifecycle events whose target it is.
-    pub token_id: Option<Uuid>,
-    /// The orgs the **caller** may read — `None` for an unbounded reader.
-    ///
-    /// Not a search term: `org_id` above is what the caller asked for, this is what
-    /// they are allowed, and the two are AND-ed, so asking for an org outside the
-    /// scope returns nothing rather than that org's trail. Applied in the query,
-    /// ahead of `limit`/`offset`, so a bounded reader's pages are full and an event
-    /// with no org (a platform-level action) is never among them — `IN (..)` does not
-    /// match `NULL`. An empty set matches nothing.
-    pub org_scope: Option<Vec<Uuid>>,
-}
-
-/// Platform-scoped search over the audit stream, most recent first, bounded by
-/// `limit` + `offset` for paging.
-pub async fn search_events(
-    db: &DatabaseConnection,
-    filter: &AuditFilter,
-    limit: u64,
-    offset: u64,
-) -> Result<Vec<audit_events::Model>, DbErr> {
-    let mut query = AuditEvents::find();
-    if let Some(action) = filter.action.as_deref().filter(|s| !s.is_empty()) {
-        query = query.filter(audit_events::Column::Action.eq(action));
-    }
-    if let Some(actor) = filter.actor.as_deref().filter(|s| !s.is_empty()) {
-        query = query.filter(audit_events::Column::ActorEmail.contains(escape_like(actor)));
-    }
-    if let Some(org_id) = filter.org_id {
-        query = query.filter(audit_events::Column::OrgId.eq(org_id));
-    }
-    if let Some(orgs) = filter.org_scope.as_ref() {
-        query = query.filter(audit_events::Column::OrgId.is_in(orgs.iter().copied()));
-    }
-    if let Some(outcome) = filter.outcome.as_deref().filter(|s| !s.is_empty()) {
-        query = query.filter(audit_events::Column::Outcome.eq(outcome));
-    }
-    if let Some(token_id) = filter.token_id {
-        query = query.filter(token_events::about_token(token_id));
-    }
-    if let Some(q) = filter.q.as_deref().filter(|s| !s.is_empty()) {
-        query = query.filter(
-            Condition::any()
-                .add(audit_events::Column::Action.contains(escape_like(q)))
-                .add(audit_events::Column::ActorEmail.contains(escape_like(q)))
-                .add(audit_events::Column::TargetLabel.contains(escape_like(q))),
-        );
-    }
-    query
-        .order_by_desc(audit_events::Column::Seq)
-        .limit(limit)
-        .offset(offset)
         .all(db)
         .await
 }

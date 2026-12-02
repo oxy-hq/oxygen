@@ -852,6 +852,8 @@ const adminUsersKeys = {
   // previous filter's page from cache and the list silently disagrees with the control.
   list: (search?: string, status?: string, role?: string) =>
     [...adminUsersKeys.all, "list", search ?? "", status ?? "", role ?? ""] as const,
+  /** One page of the directory: every parameter that changes the answer is in the key. */
+  page: (query: Record<string, unknown>) => [...adminUsersKeys.all, "page", query] as const,
   detail: (userId: string) => [...adminUsersKeys.all, "detail", userId] as const
 };
 

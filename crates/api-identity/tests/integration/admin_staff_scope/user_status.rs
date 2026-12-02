@@ -308,6 +308,7 @@ async fn status_events_as(db: &DatabaseConnection, actor: &AuthenticatedUser) ->
         q: None,
         token_id: None,
         org_scope,
+        ..Default::default()
     };
     audit::search_events(db, &filter, 100, 0)
         .await

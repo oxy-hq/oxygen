@@ -65,17 +65,37 @@ export interface TokenSources {
 }
 
 /**
+ * Does this publish token authenticate right now? Revoked ends it, and so does an
+ * `expires_at` in the past: a GitHub OIDC exchange mints one per CI publish that lives
+ * minutes, and reading those as live counted every deploy since launch as a working
+ * credential.
+ */
+export const publishLive = (t: PublishToken, now: number = Date.now()): boolean =>
+  !t.revoked && !(t.expires_at && new Date(t.expires_at).getTime() <= now);
+
+/**
+ * A publish token that never expires and names no app: it publishes every app its minter
+ * can until someone revokes it. Only a live one is worth a warning, and only a server that
+ * says so (`app_id` and `expires_at` both `null`, not absent) is believed.
+ */
+export const publishesAnythingForever = (t: PublishToken, now: number = Date.now()): boolean =>
+  publishLive(t, now) && t.app_id === null && t.expires_at === null;
+
+/**
  * Every row, live ones first, newest first within each. A key is `kind:id`, because the
  * three tables number their tokens independently.
  */
-export function toRows({ publish, sandbox, standing }: TokenSources): TokenRow[] {
+export function toRows(
+  { publish, sandbox, standing }: TokenSources,
+  now: number = Date.now()
+): TokenRow[] {
   const rows: TokenRow[] = [
     ...(publish ?? []).map(
       (t): TokenRow => ({
         kind: "publish",
         id: t.id,
         name: t.name,
-        live: !t.revoked,
+        live: publishLive(t, now),
         createdAt: t.created_at,
         token: t
       })
@@ -132,3 +152,24 @@ export function summarizeRows(rows: TokenRow[]): TokenSummaryLine {
     byKind.length > 1 ? `: ${byKind.map((k) => `${k.n} ${k.label}`).join(", ")}.` : ".";
   return { lead: liveLead(live.length), rest: `${breakdown}${endedSentence(ended, true)}` };
 }
+
+/**
+ * The rows a kind chip shows; on the staff & partner kind, narrowed again by its standing
+ * filter (`keep` says which of those tokens the filter leaves).
+ */
+export function rowsOfKind(
+  rows: TokenRow[],
+  kind: TokenKindId | "all",
+  keep: (tokens: Token[]) => Token[]
+): TokenRow[] {
+  const ofKind = kind === "all" ? rows : rows.filter((r) => r.kind === kind);
+  if (kind !== "standing") return ofKind;
+  const kept = new Set(keep(ofKind.map((r) => r.token as Token)).map((t) => t.id));
+  return ofKind.filter((r) => kept.has(r.id));
+}
+
+/** How many rows of each kind, for the chips. */
+export const countByKind = (rows: TokenRow[]): Record<TokenKindId, number> =>
+  Object.fromEntries(
+    TOKEN_KINDS.map((k) => [k.id, rows.filter((r) => r.kind === k.id).length])
+  ) as Record<TokenKindId, number>;

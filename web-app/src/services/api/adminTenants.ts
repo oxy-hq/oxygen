@@ -263,14 +263,37 @@ export interface ListUsersQuery {
   search?: string;
   status?: UserStatusId;
   role?: UserRoleFilter;
+  /** `no-org`: active people in no org. */
+  filter?: "no-org";
+  /** 0-based. */
   page?: number;
   page_size?: number;
+}
+
+/** One page of the user directory, the total before paging, and whether a next page exists. */
+export interface AdminUsersPage {
+  rows: AdminUserRow[];
+  /** `null` from a server that does not send `x-total-count`. */
+  total: number | null;
+  hasMore: boolean;
 }
 
 export const AdminUsersService = {
   async list(query: ListUsersQuery = {}): Promise<AdminUserRow[]> {
     const res = await apiClient.get<AdminUserRow[]>("/admin/users", { params: query });
     return res.data;
+  },
+
+  /** One page with its total (`x-total-count`) and whether `Link` offers a next one. */
+  async listPage(query: ListUsersQuery): Promise<AdminUsersPage> {
+    const res = await apiClient.get<AdminUserRow[]>("/admin/users", { params: query });
+    const total = Number(res.headers?.["x-total-count"]);
+    const link = res.headers?.link;
+    return {
+      rows: res.data,
+      total: Number.isFinite(total) && res.headers?.["x-total-count"] != null ? total : null,
+      hasMore: typeof link === "string" && /rel="?next"?/.test(link)
+    };
   },
 
   async detail(userId: string): Promise<AdminUserDetail> {

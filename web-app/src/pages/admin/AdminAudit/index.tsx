@@ -1,7 +1,4 @@
-import { KeyIcon, ScrollIcon, XIcon } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Badge } from "@/components/ui/shadcn/badge";
+import { ScrollIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import {
@@ -16,20 +13,13 @@ import { useAuditSearch } from "@/hooks/api/audit";
 import { AdminAsync } from "../components/AdminAsync";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminPage } from "../components/AdminPage";
-import { auditCredential, tokenIdParam } from "./auditCredential";
+import { auditCredential } from "./auditCredential";
+import { auditRequest } from "./auditQuery";
+import { AuditPager } from "./components/AuditPager";
 import AuditTable from "./components/AuditTable";
-
-const LIMIT = 200;
-
-/** Debounce a fast-changing string (e.g. a search box) by `ms`. */
-function useDebounced(value: string, ms = 300): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return debounced;
-}
+import { AuditTokenChip } from "./components/AuditTokenChip";
+import { AuditWindowControls } from "./components/AuditWindowControls";
+import { useAuditTextFilters, useAuditUrl } from "./useAuditUrl";
 
 /**
  * Platform audit log (`/admin/audit`, Oxy staff). Free-text search + action /
@@ -38,56 +28,29 @@ function useDebounced(value: string, ms = 300): string {
  * `?token_id=` narrows it to one API token: what was done with it, and its own
  * lifecycle events. It lives in the URL so a row elsewhere can link straight to
  * a token's trail, and a row here sets it from its detail.
+ *
+ * System actors are hidden unless `?system=1`, `?since=`/`?until=` bound the days, and
+ * `?page=` pages back through the rest (`auditQuery.ts` holds the rules).
  */
 export default function AdminAudit() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tokenId = tokenIdParam(searchParams.get("token_id"));
-  const setTokenId = (id: string | null) => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (id) next.set("token_id", id);
-        else next.delete("token_id");
-        return next;
-      },
-      { replace: true }
-    );
-  };
-
-  const [qInput, setQInput] = useState("");
-  const [actionInput, setActionInput] = useState("");
-  const [outcome, setOutcome] = useState("all");
-
-  const q = useDebounced(qInput);
-  const action = useDebounced(actionInput);
+  const { url, tokenId, setTokenId, setParam, clearFilters } = useAuditUrl();
+  // A typed filter changes what page 2 means: go back to the newest page.
+  const text = useAuditTextFilters(() => url.page > 1 && setParam("page", null));
+  const { inputs } = text;
 
   // The whole query: an audit search that failed and one that legitimately
   // matched nothing must not read the same on a console used for incident
   // triage. `keepPreviousData` on the hook means a filter change keeps the old
   // page on screen rather than flashing the skeleton, exactly as before.
-  const events = useAuditSearch({
-    q: q || undefined,
-    action: action || undefined,
-    outcome: outcome === "all" ? undefined : outcome,
-    token_id: tokenId,
-    limit: LIMIT
-  });
+  const events = useAuditSearch(auditRequest(url, { ...text.applied, tokenId }));
 
-  // The filter is an id. Its name is read off a loaded row that names the same token, and
-  // until one does the chip shows the start of the id.
   const tokenName = tokenId
-    ? events.data
-        ?.map(auditCredential)
+    ? events.data?.events
+        .map(auditCredential)
         .find((credential) => credential?.id === tokenId && credential.name)?.name
     : undefined;
 
-  const hasFilters = !!q || !!action || outcome !== "all" || !!tokenId;
-  const clear = () => {
-    setQInput("");
-    setActionInput("");
-    setOutcome("all");
-    setTokenId(null);
-  };
+  const hasFilters = text.any || !!tokenId || !!url.since || !!url.until;
 
   return (
     <AdminPage
@@ -101,17 +64,17 @@ export default function AdminAudit() {
       <div className='flex flex-wrap items-center gap-2'>
         <Input
           placeholder='Search action, actor, or target…'
-          value={qInput}
-          onChange={(e) => setQInput(e.target.value)}
+          value={inputs.qInput}
+          onChange={(e) => inputs.setQInput(e.target.value)}
           className='max-w-xs'
         />
         <Input
           placeholder='Action (e.g. partner.member.added)'
-          value={actionInput}
-          onChange={(e) => setActionInput(e.target.value)}
+          value={inputs.actionInput}
+          onChange={(e) => inputs.setActionInput(e.target.value)}
           className='max-w-xs'
         />
-        <Select value={outcome} onValueChange={setOutcome}>
+        <Select value={inputs.outcome} onValueChange={inputs.setOutcome}>
           <SelectTrigger className='w-36'>
             <SelectValue />
           </SelectTrigger>
@@ -121,32 +84,23 @@ export default function AdminAudit() {
             <SelectItem value='failure'>Failure</SelectItem>
           </SelectContent>
         </Select>
+        <AuditWindowControls url={url} setParam={setParam} />
         {tokenId && (
-          <Badge
-            variant='secondary'
-            className='h-8 gap-1.5 pr-1 font-normal text-xs'
-            title={tokenId}
-            data-testid='admin-audit-token-filter'
-          >
-            <KeyIcon className='size-3 text-muted-foreground' aria-hidden />
-            <span className='text-muted-foreground'>Token</span>
-            <span className={tokenName ? "font-medium" : "font-mono"}>
-              {tokenName ?? tokenId.slice(0, 8)}
-            </span>
-            <Button
-              variant='ghost'
-              size='icon'
-              className='size-5'
-              onClick={() => setTokenId(null)}
-              aria-label='Show every token again'
-              data-testid='admin-audit-token-filter-clear'
-            >
-              <XIcon className='size-3' />
-            </Button>
-          </Badge>
+          <AuditTokenChip
+            tokenId={tokenId}
+            tokenName={tokenName ?? undefined}
+            onClear={() => setTokenId(null)}
+          />
         )}
         {hasFilters && (
-          <Button variant='ghost' size='sm' onClick={clear}>
+          <Button
+            variant='ghost'
+            size='sm'
+            onClick={() => {
+              text.clear();
+              clearFilters();
+            }}
+          >
             Clear
           </Button>
         )}
@@ -157,11 +111,28 @@ export default function AdminAudit() {
         noun='the audit log'
         // One block, matching the table it replaces.
         skeleton={<Skeleton className='h-64 w-full' />}
-        isEmpty={(rows) => rows.length === 0}
-        empty={<AdminEmptyState icon={ScrollIcon} title='No events match these filters.' />}
+        isEmpty={(page) => page.events.length === 0 && url.page === 1}
+        empty={
+          <AdminEmptyState
+            icon={ScrollIcon}
+            title={
+              url.showSystem
+                ? "No events match these filters."
+                : "No events by a person match these filters. System actors are hidden."
+            }
+          />
+        }
       >
-        {(rows) => (
-          <AuditTable events={rows} limit={LIMIT} tokenId={tokenId} onFilterToken={setTokenId} />
+        {(page) => (
+          <div className='space-y-2'>
+            <AuditTable events={page.events} tokenId={tokenId} onFilterToken={setTokenId} />
+            <AuditPager
+              page={url.page}
+              shown={page.events.length}
+              hasMore={page.hasMore}
+              onPage={(n) => setParam("page", n > 1 ? String(n) : null)}
+            />
+          </div>
         )}
       </AdminAsync>
     </AdminPage>
