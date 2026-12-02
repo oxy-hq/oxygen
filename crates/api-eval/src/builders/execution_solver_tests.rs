@@ -418,3 +418,122 @@ async fn errored_run_on_gold_timeout_is_labelled_timeout() {
         records[0].cot
     );
 }
+
+/// The eval's project context as the grader sees it: a read-only connector
+/// for an `airhouse_managed` database (or none), no connector config for it,
+/// and a count of what it was asked.
+struct FakeConnectors {
+    read_only: Option<Arc<dyn DatabaseConnector>>,
+    read_only_asks: std::sync::atomic::AtomicUsize,
+    config_asks: std::sync::atomic::AtomicUsize,
+}
+
+impl FakeConnectors {
+    fn new(read_only: Option<Arc<dyn DatabaseConnector>>) -> Self {
+        Self {
+            read_only,
+            read_only_asks: Default::default(),
+            config_asks: Default::default(),
+        }
+    }
+
+    fn asks(&self) -> (usize, usize) {
+        let load = |n: &std::sync::atomic::AtomicUsize| n.load(std::sync::atomic::Ordering::SeqCst);
+        (load(&self.read_only_asks), load(&self.config_asks))
+    }
+}
+
+#[async_trait]
+impl ProjectConnectors for FakeConnectors {
+    /// As `OxyProjectContext` answers for any airhouse database: no config.
+    async fn resolve_connector(&self, _db: &str) -> Option<agentic_connector::ConnectorConfig> {
+        self.config_asks
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        None
+    }
+
+    async fn read_only_connector(&self, _db: &str) -> Option<Arc<dyn DatabaseConnector>> {
+        self.read_only_asks
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.read_only.clone()
+    }
+}
+
+fn target(managed: bool, caller: Option<uuid::Uuid>) -> GradingTarget<'static> {
+    GradingTarget {
+        database: "bmg",
+        managed,
+        caller,
+    }
+}
+
+/// The prod failure (run c76350ef): an `airhouse_managed` database has no
+/// connector config, so the grader must take the context's read-only
+/// connection, as the eval's agent does, and grade on it.
+#[tokio::test]
+async fn managed_database_grades_on_the_read_only_connection() {
+    let wire = Arc::new(FakeConn::new(HashMap::from([("SELECT 1", ints(&[1]))])));
+    let ctx = FakeConnectors::new(Some(wire.clone() as Arc<dyn DatabaseConnector>));
+    let conn = resolve_conn(&ctx, target(true, Some(uuid::Uuid::new_v4())))
+        .await
+        .map_err(|e| e.to_string())
+        .expect("a read-only connection");
+    let rows = GradingDb::new(conn.as_ref())
+        .fetch("SELECT 1")
+        .await
+        .expect("gold runs")
+        .rows;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        wire.queries(),
+        1,
+        "the query went to the read-only connection"
+    );
+    assert_eq!(ctx.asks(), (1, 0), "no connector config was asked for");
+}
+
+#[tokio::test]
+async fn managed_database_without_a_caller_is_refused_by_name() {
+    let ctx = FakeConnectors::new(None);
+    let err = resolve_conn(&ctx, target(true, None))
+        .await
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(err.contains("'bmg' is airhouse_managed"), "{err}");
+    assert!(err.contains("oxyc evals run"), "{err}");
+    assert_eq!(ctx.asks(), (0, 0), "nothing was minted");
+}
+
+/// No read-only credential is never answered with the role connection,
+/// which can write.
+#[tokio::test]
+async fn managed_database_without_a_read_only_credential_does_not_fall_back() {
+    let ctx = FakeConnectors::new(None);
+    let err = resolve_conn(&ctx, target(true, Some(uuid::Uuid::new_v4())))
+        .await
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(
+        err.contains("read-only Airhouse connection to 'bmg'"),
+        "{err}"
+    );
+    assert_eq!(ctx.asks(), (1, 0));
+}
+
+/// Any other database keeps the config path `oxy test` always took, with or
+/// without a caller, and never asks for an Airhouse credential.
+#[tokio::test]
+async fn other_databases_keep_the_config_path() {
+    for caller in [None, Some(uuid::Uuid::new_v4())] {
+        let ctx = FakeConnectors::new(None);
+        let err = resolve_conn(&ctx, target(false, caller))
+            .await
+            .err()
+            .expect("no config")
+            .to_string();
+        assert!(err.contains("not found or has no connector"), "{err}");
+        assert_eq!(ctx.asks(), (0, 1));
+    }
+}

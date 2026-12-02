@@ -2,16 +2,16 @@
 //! configured database and compare the result sets (BIRD EX + Soft-F1), then
 //! judge the answer text; the judge verdict decides pass/fail.
 
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use agentic_connector::DatabaseConnector;
-use agentic_runtime::platform::ProjectContext;
+use agentic_connector::{DatabaseConnector, ProjectConnectors};
 use futures::stream::StreamExt;
 
 use oxy::exec_types::{ProgressType, TargetOutput};
 use oxy_config::{
     constants::{EVAL_METRICS_POSTFIX, EVAL_SOURCE},
-    model::ExecutionSolver,
+    model::{DatabaseType, ExecutionSolver},
+    workspace_source::WorkspaceConfig,
 };
 use oxy_shared::errors::OxyError;
 
@@ -221,11 +221,63 @@ async fn grade_ex(
     }
 }
 
-async fn resolve_conn(
+/// The grading connection for `database`, opened the way the eval's agent
+/// opens it: from the eval's project context, as its caller.
+async fn connect(
     project_ctx: &oxy_workspace_runtime::project_ctx::OxyProjectContext,
     database: &str,
-) -> Result<Box<dyn DatabaseConnector>, OxyError> {
-    let cfg = project_ctx
+) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
+    let managed = project_ctx
+        .workspace_manager()
+        .resolve_database(database)
+        .is_ok_and(|db| matches!(db.database_type, DatabaseType::AirhouseManaged(_)));
+    let target = GradingTarget {
+        database,
+        managed,
+        caller: project_ctx.subject(),
+    };
+    resolve_conn(project_ctx, target).await
+}
+
+/// What the grader connects to, and as whom.
+struct GradingTarget<'a> {
+    database: &'a str,
+    /// An `airhouse_managed` database: no connector config, only a credential
+    /// the host mints.
+    managed: bool,
+    /// The eval run's caller, `None` under `oxy test`.
+    caller: Option<uuid::Uuid>,
+}
+
+/// An `airhouse_managed` database is opened read-only through the context
+/// (`read_only_connector`, the connection a react run queries through), and
+/// only for a run that has a caller: the grader runs gold SQL and the agent's
+/// SQL, and must never write, so it never takes the role connection, which an
+/// Owner's run holds as Admin. Any other database keeps its config path.
+async fn resolve_conn(
+    connectors: &dyn ProjectConnectors,
+    target: GradingTarget<'_>,
+) -> Result<Arc<dyn DatabaseConnector>, OxyError> {
+    let database = target.database;
+    if target.managed {
+        if target.caller.is_none() {
+            return Err(OxyError::ConfigurationError(format!(
+                "execution grader: database '{database}' is airhouse_managed, which needs \
+                 the caller's identity to connect, and this run has none; run the eval on \
+                 the deployment with `oxyc evals run`"
+            )));
+        }
+        return connectors
+            .read_only_connector(database)
+            .await
+            .ok_or_else(|| {
+                OxyError::DBError(format!(
+                    "execution grader: could not open a read-only Airhouse connection to \
+                     '{database}' (airhouse_managed); the server log says why"
+                ))
+            });
+    }
+    let cfg = connectors
         .resolve_connector(database)
         .await
         .ok_or_else(|| {
@@ -233,13 +285,14 @@ async fn resolve_conn(
                 "execution grader: database '{database}' not found or has no connector"
             ))
         })?;
-    agentic_connector::build_connector_async(cfg)
+    let conn = agentic_connector::build_connector_async(cfg)
         .await
         .map_err(|e| {
             OxyError::DBError(format!(
                 "execution grader: failed to connect to '{database}': {e}"
             ))
-        })
+        })?;
+    Ok(Arc::from(conn))
 }
 
 fn failed_run_record(error_msg: &str, expected: &TargetOutput) -> Record {
@@ -310,7 +363,7 @@ pub(super) async fn run_execution_solver(
     concurrency: usize,
 ) -> Result<MetricKind, OxyError> {
     let project_ctx = ctx.project_ctx();
-    let conn = resolve_conn(&project_ctx, &solver.database).await?;
+    let conn = connect(&project_ctx, &solver.database).await?;
     // Same judge-model resolution as the correctness solver: `judge_model`,
     // else the project default; resolved once, fails fast before grading.
     let judge = super::answer_judge::prepare_judge(
