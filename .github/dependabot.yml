@@ -1,7 +1,11 @@
 version: 2
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # "/" alone scans .github/workflows only. The composite actions under
+    # .github/actions/ pin actions too, and were never bumped: build-oxy-cli sat
+    # on a rust-cache that predates cargo 1.100's build-dir layout and threw its
+    # dependency cache away on every release build for two weeks (#4864).
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 2

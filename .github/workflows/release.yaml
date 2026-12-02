@@ -70,7 +70,7 @@ jobs:
   #         toolchain: stable
   #         targets: ${{ matrix.job.target }}
   #     - name: Prep cargo cache
-  #       uses: Swatinem/rust-cache@v2
+  #       uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
   #       with:
   #         shared-key: build-cli
   #         save-if: ${{ github.ref == 'refs/heads/main' }}

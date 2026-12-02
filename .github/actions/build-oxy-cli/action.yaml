@@ -93,7 +93,7 @@ runs:
         done
         rustup toolchain list
 
-    # Pinned to the same commit as setup-rust-ci. MUST understand cargo's V2
+    # Same commit as every other rust-cache use (setup-rust-ci, ci.yaml). MUST understand cargo's V2
     # build-dir layout (`target/<profile>/build/<pkg>/<hash>/`), which cargo
     # 1.100 writes. The previous pin (v2.9.1) predated it: on save it stripped the
     # last `-segment` of every `build/<pkg>` name as if it were a V1 hash, so
@@ -102,7 +102,7 @@ runs:
     # included: x86 went from 22–33 min to 44–71 min the day the toolchain moved
     # to 1.100 (2026-11-18). A healthy run compiles only the ~87 workspace crates.
     - name: Setup Rust cache
-      uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
       with:
         shared-key: build-cli-${{ inputs.cache_os }}-${{ inputs.target }}
         save-if: ${{ github.ref == 'refs/heads/main' }}
