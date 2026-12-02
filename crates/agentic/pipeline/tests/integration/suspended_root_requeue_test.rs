@@ -168,7 +168,7 @@ fn platform() -> Arc<dyn PlatformContext> {
 pub(crate) async fn startup_pass(db: &DatabaseConnection, ws: Uuid, probe: &Arc<Probe>) {
     agentic_pipeline::recovery::recover_active_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         platform(),
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
@@ -183,7 +183,7 @@ pub(crate) async fn startup_pass(db: &DatabaseConnection, ws: Uuid, probe: &Arc<
 pub(crate) async fn latency_pass(db: &DatabaseConnection, ws: Uuid, probe: &Arc<Probe>) {
     agentic_pipeline::recovery::recover_pending_global_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         platform(),
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),

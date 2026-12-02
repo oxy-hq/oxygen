@@ -118,7 +118,7 @@ async fn every_recovery_entry_point_retires_a_preview_run() {
         return;
     };
     let base: Arc<dyn PlatformContext> = Arc::new(crate::automation_recovery_test::FakePlatform);
-    let state = || Arc::new(RuntimeState::new());
+    let state = || Arc::new(RuntimeState::telling_nobody());
 
     // The latency worker's path.
     let (s, m) = (seed(&db, "pending").await, Arc::new(Marked::default()));

@@ -32,7 +32,9 @@ pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Re
     let drivers = agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
         agentic_pipeline::drivers::PipelineDeps {
             db: db.clone(),
-            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::new()),
+            // A CLI process never installed the run notices, so its runs
+            // tell nobody, as they did before the observers became a value.
+            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
             router: agentic_runtime::router::noop_router(),
         },
     );

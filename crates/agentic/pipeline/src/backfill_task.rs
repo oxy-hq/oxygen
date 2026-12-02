@@ -21,8 +21,6 @@
 //! fails the task with "no registered executor"; the range stays resumable, and
 //! a Resume once the fleet has rolled drives it.
 
-use std::sync::Arc;
-
 use agentic_core::delegation::TaskOutcome;
 use agentic_runtime::worker::ExecutingTask;
 use sea_orm::DatabaseConnection;
@@ -30,7 +28,6 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::backfill::{BackfillSummary, drive_backfill_range, resume_backfill_range};
-use crate::platform::PlatformContext;
 
 /// The task and its kind: `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1). They
 /// name no airway table. The kind stays re-exported at its old path, which
@@ -40,9 +37,30 @@ use agentic_runtime::airway::backfill::BackfillRangeTask;
 
 /// The worker side: drive the range on `platform` (the run's workspace) and
 /// end the run with the tally, or with the reason the drive could not start.
+/// [`execute_backfill_range`] on `exec`'s platform, its chunk runs reporting to
+/// the observers of `exec`'s runtime state. An executor with no runtime state
+/// (a bare host-operation one) refuses the range rather than drive runs whose
+/// failures nobody would be told of.
+pub(crate) fn execute_for(
+    exec: &crate::executor::PipelineTaskExecutor,
+    payload: &serde_json::Value,
+) -> Result<ExecutingTask, String> {
+    let state = exec.state.as_ref().ok_or_else(|| {
+        format!(
+            "{AIRWAY_BACKFILL_RANGE_KIND}: this executor holds no runtime state, so its \
+             runs' observers are unknown; refusing to drive the range"
+        )
+    })?;
+    let host = crate::backfill_host::BackfillHost {
+        platform: exec.platform.clone(),
+        observers: state.observers.clone(),
+    };
+    execute_backfill_range(exec.db.clone(), host, payload)
+}
+
 pub(crate) fn execute_backfill_range(
     db: DatabaseConnection,
-    platform: Arc<dyn PlatformContext>,
+    host: crate::backfill_host::BackfillHost,
     payload: &serde_json::Value,
 ) -> Result<ExecutingTask, String> {
     let task: BackfillRangeTask = serde_json::from_value(payload.clone())
@@ -56,7 +74,7 @@ pub(crate) fn execute_backfill_range(
                 serde_json::json!({ "range_id": task.range_id, "resume": task.resume }),
             ))
             .await;
-        let _ = outcome_tx.send(drive(&db, platform, task).await).await;
+        let _ = outcome_tx.send(drive(&db, host, task).await).await;
     });
     Ok(ExecutingTask {
         events,
@@ -68,13 +86,13 @@ pub(crate) fn execute_backfill_range(
 
 async fn drive(
     db: &DatabaseConnection,
-    platform: Arc<dyn PlatformContext>,
+    host: crate::backfill_host::BackfillHost,
     task: BackfillRangeTask,
 ) -> TaskOutcome {
     let result = if task.resume {
-        resume_backfill_range(db, platform, task.range_id, None, |_| {}).await
+        resume_backfill_range(db, host, task.range_id, None, |_| {}).await
     } else {
-        drive_backfill_range(db, platform, task.range_id, None, |_| {}).await
+        drive_backfill_range(db, host, task.range_id, None, |_| {}).await
     };
     match result {
         Ok(summary) => TaskOutcome::Done {

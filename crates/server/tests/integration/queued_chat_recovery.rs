@@ -42,7 +42,7 @@ async fn a_latency_pass_drives_a_queued_chat_to_a_terminal_event() {
     let mut registry = CustomTaskRegistry::new();
     registry.register(CHAT_RUN_KIND, Arc::new(executor(db)));
     let registry = Arc::new(registry);
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     // Stands in for the tick's platform; what matters is that the resolver
     // replaces it with the requester's.
     let base: Arc<dyn PlatformContext> = Arc::new(
@@ -154,7 +154,7 @@ async fn a_queued_chat_start_is_driven_by_whichever_driver_claims_it() {
     let run = loop {
         agentic_pipeline::recovery::recover_pending_global_runs(
             db.clone(),
-            Arc::new(RuntimeState::new()),
+            Arc::new(RuntimeState::telling_nobody()),
             platform.clone(),
             Arc::new(CallerRunResolver::new(
                 db.clone(),

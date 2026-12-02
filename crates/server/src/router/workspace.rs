@@ -304,6 +304,7 @@ mod tests {
             CancellationToken::new(),
             DatabaseConnection::default(),
             Arc::new(StubThreadOwner),
+            crate::runtime_host::run_observers(),
         ))
     }
 

@@ -10,6 +10,13 @@ use serde_json::json;
 use super::{ORDERS, count, submit, world};
 use crate::preview_routes::fixture::{BRANCH, exec};
 
+/// The runtime's `RunControl`, telling nobody of the runs it retires.
+fn control() -> agentic_runtime::run_control::DurableRunControl {
+    agentic_runtime::run_control::DurableRunControl::new(
+        agentic_runtime::state::RunObservers::none(),
+    )
+}
+
 async fn overdue_sample(fx: &crate::preview_routes::fixture::Fx, minutes: i64) -> String {
     let (_, body) = submit(fx, ORDERS, json!({ "resources": ["orders"] })).await;
     assert_eq!(body["state"], "running", "{body}");
@@ -48,7 +55,7 @@ async fn an_overdue_sample_holding_its_lease_is_left_to_wind_down() {
     let run_id = overdue_sample(&fx, 61).await;
 
     assert!(
-        retire_overdue(&fx.db, &agentic_runtime::run_control::DurableRunControl, 60)
+        retire_overdue(&fx.db, &control(), 60)
             .await
             .unwrap()
             .is_empty(),
@@ -63,9 +70,7 @@ async fn an_overdue_sample_holding_its_lease_is_left_to_wind_down() {
         .await
         .unwrap();
     assert_eq!(
-        retire_overdue(&fx.db, &agentic_runtime::run_control::DurableRunControl, 60)
-            .await
-            .unwrap(),
+        retire_overdue(&fx.db, &control(), 60).await.unwrap(),
         vec![run_id.clone()]
     );
     assert_eq!(state(&fx, &run_id).await, "finished");
@@ -74,9 +79,7 @@ async fn an_overdue_sample_holding_its_lease_is_left_to_wind_down() {
     // One still holding its lease past the wind-down is retired all the same.
     let stuck = overdue_sample(&fx, 60 + 16).await;
     assert_eq!(
-        retire_overdue(&fx.db, &agentic_runtime::run_control::DurableRunControl, 60)
-            .await
-            .unwrap(),
+        retire_overdue(&fx.db, &control(), 60).await.unwrap(),
         vec![stuck]
     );
 }

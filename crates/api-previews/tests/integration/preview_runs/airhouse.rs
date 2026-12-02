@@ -88,6 +88,7 @@ impl Lake {
                     metric_usage: crate::workspace_ports::metric_usage(),
                 },
             ),
+            agentic_runtime::state::RunObservers::none(),
         ))
     }
 }

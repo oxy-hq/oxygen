@@ -185,7 +185,12 @@ fn start_worker(
     probe: &Arc<Probe>,
     slots: &Arc<Semaphore>,
 ) -> Arc<DurableTransport> {
-    let transport = DurableTransport::with_router(db.clone(), noop_router(), Some(root.into()));
+    let transport = DurableTransport::with_router(
+        db.clone(),
+        noop_router(),
+        Some(root.into()),
+        &agentic_runtime::state::RunObservers::none(),
+    );
     let worker = Worker::with_slots(
         transport.clone() as Arc<dyn WorkerTransport>,
         Arc::new(ProbeExecutor(Arc::clone(probe))),

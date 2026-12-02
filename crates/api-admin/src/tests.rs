@@ -11,7 +11,7 @@ use tower::ServiceExt;
 /// prefix, capability, placement and reason.
 #[test]
 fn the_nest_is_the_one_oxy_app_mounted() {
-    let nests: Vec<_> = admin_nests()
+    let nests: Vec<_> = admin_nests(agentic_runtime::state::RunObservers::none())
         .iter()
         .map(|n| (n.prefix, n.capability, n.role, n.why))
         .collect();
@@ -322,10 +322,11 @@ async fn assume_role_is_never_behind_the_staff_door() {
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
         });
-    let trees = admin_sections()
-        .into_iter()
-        .map(|s| s.routes)
-        .chain(admin_nests().into_iter().map(|n| n.routes));
+    let trees = admin_sections().into_iter().map(|s| s.routes).chain(
+        admin_nests(agentic_runtime::state::RunObservers::none())
+            .into_iter()
+            .map(|n| n.routes),
+    );
     for tree in trees {
         for uri in ["/assume", "/assume/current", "/assume/history"] {
             let got = tree
@@ -351,7 +352,7 @@ async fn assume_role_is_never_behind_the_staff_door() {
 /// an unmounted one, without running a handler or reaching a database.
 #[tokio::test]
 async fn every_internal_jobs_route_is_mounted() {
-    let router = internal_jobs::router();
+    let router = internal_jobs::router().with_state(agentic_runtime::state::RunObservers::none());
     let task = "task-0";
     for (uri, want) in [
         ("/queue-stats".to_string(), StatusCode::METHOD_NOT_ALLOWED),

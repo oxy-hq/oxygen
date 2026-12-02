@@ -181,7 +181,7 @@ async fn start(
     )
     .await
     .unwrap();
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let transport = LocalTransport::with_defaults();
     let worker = Worker::new(
         transport.clone() as Arc<dyn WorkerTransport>,

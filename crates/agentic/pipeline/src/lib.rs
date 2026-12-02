@@ -18,6 +18,7 @@ pub use agentic_runtime::app_function_task;
 pub mod automation_run;
 use agentic_runtime::automation_seed;
 pub mod backfill;
+pub mod backfill_host;
 pub mod backfill_task;
 pub mod bi_queries;
 mod context_documents;
@@ -208,9 +209,16 @@ impl PipelineBuilder {
         if !run.is_some_and(|r| platform::preview_stamp::is_stamped(r.metadata.as_ref())) {
             return Ok(());
         }
-        platform::preview_stamp::retire_interrupted(db, run_id)
-            .await
-            .map_err(PipelineError::Config)?;
+        // A workspace preview's run is told to nobody (api-notifications'
+        // `previewed` refuses every stamped run), and this builder holds no
+        // runtime state, so the retirement names that choice.
+        platform::preview_stamp::retire_interrupted(
+            db,
+            run_id,
+            &agentic_runtime::state::RunObservers::none(),
+        )
+        .await
+        .map_err(PipelineError::Config)?;
         Err(PipelineError::Config(
             platform::preview_stamp::INTERRUPTED.to_string(),
         ))
@@ -951,7 +959,8 @@ pub async fn drive_with_coordinator(
     // which still reaches every child / grandchild this coordinator
     // legitimately owns. `run_id` must therefore be a root run id: a
     // child id scopes to nothing.
-    let transport = DurableTransport::with_router(db.clone(), router, Some(run_id.clone()));
+    let transport =
+        DurableTransport::with_router(db.clone(), router, Some(run_id.clone()), &state.observers);
 
     // Create the task executor for child tasks (delegation), dispatching by
     // kind (domain AC0a).

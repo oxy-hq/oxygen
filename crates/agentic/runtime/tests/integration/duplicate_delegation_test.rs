@@ -161,7 +161,7 @@ async fn re_delegation_while_waiting_on_children_spawns_no_second_child() {
     .await
     .unwrap();
 
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let transport = LocalTransport::with_defaults();
     let worker = Worker::new(
         transport.clone() as Arc<dyn WorkerTransport>,
@@ -228,7 +228,10 @@ async fn spawning_a_heartbeat_retires_the_previous_one_for_that_task() {
     let Some(db) = test_db().await else {
         return;
     };
-    let transport = agentic_runtime::transport::DurableTransport::new(db);
+    let transport = agentic_runtime::transport::DurableTransport::new(
+        db,
+        &agentic_runtime::state::RunObservers::none(),
+    );
     let interval = agentic_runtime::orchestrator::worker::HEARTBEAT_INTERVAL;
 
     let first = WorkerTransport::spawn_heartbeat(transport.as_ref(), "hb-task", 1, interval);

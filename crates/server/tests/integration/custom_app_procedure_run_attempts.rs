@@ -94,7 +94,7 @@ pub(crate) async fn kill_the_driver(
 
     // While the dead claim stands, no other driver may take the run.
     let (platform, platform_dir) = driver_platform().await;
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     assert_eq!(
         drive_once(&f.t.db, &state, &platform, f.workspace_id).await,
         0,
@@ -106,9 +106,12 @@ pub(crate) async fn kill_the_driver(
     );
 
     // The reaper hands the stale claim back.
-    let reaped = agentic_runtime::crud::reap_stale_tasks(&f.t.db)
-        .await
-        .expect("reap");
+    let reaped = agentic_runtime::crud::reap_stale_tasks(
+        &f.t.db,
+        &agentic_runtime::state::RunObservers::none(),
+    )
+    .await
+    .expect("reap");
     assert_eq!(reaped.requeued, 1, "the dead claim is requeued: {reaped:?}");
     assert_eq!(
         queue_status(&f.t.db, run_id).await.as_deref(),

@@ -493,7 +493,7 @@ pub fn surface_seams() -> SurfaceSeams {
         // (`/admin/internal-jobs`, `oxy-api-admin`'s), then the compile
         // console (`/admin/compiles`, `oxy-api-previews`'), which is built
         // over the state and appended after these (`state_seams`).
-        admin_nests: oxy_api_admin::admin_nests(),
+        admin_nests: oxy_api_admin::admin_nests(crate::runtime_host::run_observers()),
         // Operations the surfaces document, merged into the served OpenAPI
         // document (`oxyc schema` reads it).
         openapi: vec![

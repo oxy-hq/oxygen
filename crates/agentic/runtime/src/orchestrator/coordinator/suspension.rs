@@ -137,7 +137,7 @@ impl Coordinator {
                     Ok(()) => {
                         self.unrecorded_suspensions.remove(task_id);
                         if is_root {
-                            crate::lifecycle::suspend_hook::root_run_suspended(&run_id).await
+                            self.state.observers.root_run_suspended(&run_id).await
                         }
                     }
                     Err(e) => {

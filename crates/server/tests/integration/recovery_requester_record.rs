@@ -124,6 +124,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
             tokio_util::sync::CancellationToken::new(),
             db.clone(),
             Arc::new(fakes::NoThreads),
+            agentic_runtime::state::RunObservers::none(),
         )
         .with_queued_starts(true),
     );
@@ -172,7 +173,7 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
     let run = loop {
         agentic_pipeline::recovery::recover_pending_global_runs(
             db.clone(),
-            Arc::new(RuntimeState::new()),
+            Arc::new(RuntimeState::telling_nobody()),
             platform.clone(),
             Arc::new(CallerRunResolver::new(
                 db.clone(),

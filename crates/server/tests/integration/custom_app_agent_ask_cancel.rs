@@ -42,6 +42,7 @@ fn replica(t: &Tenant) -> (Router, Arc<AgenticState>) {
         CancellationToken::new(),
         t.db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(t.db.clone())),
+        agentic_runtime::state::RunObservers::none(),
     ));
     let mut state = bare_app_state(oxy_app_core::app_state::BareAppStateParts {
         authz: oxy_server_authz::enforcer(),

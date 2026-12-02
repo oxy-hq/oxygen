@@ -45,7 +45,8 @@ async fn a_held_lease_keeps_a_peers_startup_pass_off_the_run() {
         "the control: an undriven run is selected"
     );
 
-    let lease = hold_direct_drive_lease(&db, Arc::new(RuntimeState::new()), &run_id).await;
+    let lease =
+        hold_direct_drive_lease(&db, Arc::new(RuntimeState::telling_nobody()), &run_id).await;
     assert!(lease.is_held());
     assert!(
         !resumable(&db, &run_id).await,
@@ -78,7 +79,8 @@ async fn a_lease_held_elsewhere_is_not_taken() {
             .unwrap()
     );
 
-    let lease = hold_direct_drive_lease(&db, Arc::new(RuntimeState::new()), &run_id).await;
+    let lease =
+        hold_direct_drive_lease(&db, Arc::new(RuntimeState::telling_nobody()), &run_id).await;
     assert!(!lease.is_held());
     lease.release().await;
     let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
@@ -108,13 +110,14 @@ async fn a_drive_continues_the_lease_its_start_stamped() {
         "a starting run is not orphaned"
     );
 
-    let fresh = hold_direct_drive_lease(&db, Arc::new(RuntimeState::new()), &run_id).await;
+    let fresh =
+        hold_direct_drive_lease(&db, Arc::new(RuntimeState::telling_nobody()), &run_id).await;
     assert!(!fresh.is_held(), "a fresh id cannot take the start's stamp");
     fresh.release().await;
 
     let lease = hold_direct_drive_lease_as(
         &db,
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         &run_id,
         Some("direct-start".into()),
     )
@@ -134,7 +137,7 @@ async fn a_cancel_requested_elsewhere_reaches_the_driving_process() {
         return;
     };
     let run_id = seed_run(&db, "analytics").await;
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let (answer_tx, _answer_rx) = tokio::sync::mpsc::channel::<String>(1);
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
     state.register(&run_id, answer_tx, cancel_tx);
@@ -173,8 +176,10 @@ async fn a_graceful_shutdown_leaves_a_still_running_drives_lease_alone() {
     };
     let unwinds = seed_run(&db, "analytics").await;
     let stuck = seed_run(&db, "analytics").await;
-    let unwinding = hold_direct_drive_lease(&db, Arc::new(RuntimeState::new()), &unwinds).await;
-    let still_running = hold_direct_drive_lease(&db, Arc::new(RuntimeState::new()), &stuck).await;
+    let unwinding =
+        hold_direct_drive_lease(&db, Arc::new(RuntimeState::telling_nobody()), &unwinds).await;
+    let still_running =
+        hold_direct_drive_lease(&db, Arc::new(RuntimeState::telling_nobody()), &stuck).await;
     for run_id in [&unwinds, &stuck] {
         crud::update_task_status(&db, run_id, "shutdown", None)
             .await

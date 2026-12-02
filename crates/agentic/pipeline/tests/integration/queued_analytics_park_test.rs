@@ -202,7 +202,7 @@ async fn a_root_that_asks_its_user_a_question_holds_nothing_while_it_waits() {
     let ws = Uuid::new_v4();
     let run = seed(ws);
     seed_queued_analytics_run(&db, &run).await.expect("seed");
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
 
     latency_pass(&db, ws, &state).await;
     let (row, entry) = until(&db, &run.run_id, "the run never parked", |run, entry| {
@@ -249,7 +249,7 @@ async fn a_root_that_asks_its_user_a_question_holds_nothing_while_it_waits() {
 async fn parked(db: &DatabaseConnection, ws: Uuid) -> String {
     let run = seed(ws);
     seed_queued_analytics_run(db, &run).await.expect("seed");
-    latency_pass(db, ws, &Arc::new(RuntimeState::new())).await;
+    latency_pass(db, ws, &Arc::new(RuntimeState::telling_nobody())).await;
     until(db, &run.run_id, "the run never parked", |run, entry| {
         run.task_status.as_deref() == Some("awaiting_input")
             && run.driver_id.is_none()
@@ -332,7 +332,7 @@ async fn a_queued_answer_is_driven_without_spending_recovery_budget() {
     let before = crud::get_run(&db, &run_id).await.unwrap().unwrap().attempt;
     queue_answer(&db, &run_id, "store 7").await.unwrap();
 
-    latency_pass(&db, ws, &Arc::new(RuntimeState::new())).await;
+    latency_pass(&db, ws, &Arc::new(RuntimeState::telling_nobody())).await;
     let (run, entry) = until(
         &db,
         &run_id,
@@ -485,7 +485,7 @@ async fn an_interrupted_continuation_is_recovered_not_continued() {
         set_entry(&db, &run_id, released).await;
         let before = crud::get_run(&db, &run_id).await.unwrap().unwrap().attempt;
 
-        latency_pass(&db, ws, &Arc::new(RuntimeState::new())).await;
+        latency_pass(&db, ws, &Arc::new(RuntimeState::telling_nobody())).await;
         let (run, _) = until(
             &db,
             &run_id,

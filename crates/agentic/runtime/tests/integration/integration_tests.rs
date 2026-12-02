@@ -739,7 +739,7 @@ mod coordinator_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(SuspendThenResumeExecutor);
@@ -834,7 +834,7 @@ mod coordinator_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(SuspendThenResumeExecutor);
@@ -910,7 +910,7 @@ mod coordinator_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(SuspendThenResumeExecutor);
@@ -994,7 +994,7 @@ mod coordinator_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         // DelegationSuspendExecutor emits an awaiting_input event (simulating
@@ -1173,7 +1173,7 @@ mod coordinator_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         /// Executor: parent agent suspends with DelegationTarget::Agent,
@@ -1342,7 +1342,7 @@ mod coordinator_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         // Use an executor that emits awaiting_input as a regular event
@@ -1496,7 +1496,7 @@ mod coordinator_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         /// Executor:
@@ -1940,7 +1940,7 @@ mod task_tree_tests {
         use agentic_runtime::transport::LocalTransport;
         use std::sync::Arc;
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (coordinator, pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -2063,7 +2063,7 @@ mod task_tree_tests {
             }
         }
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(DelegationExecutor);
@@ -2316,7 +2316,7 @@ mod fanout_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(ParallelDelegationExecutor { child_count: 3 });
@@ -2407,7 +2407,7 @@ mod fanout_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(FailFastDelegationExecutor);
@@ -2483,7 +2483,7 @@ mod fanout_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(ParallelDelegationExecutor { child_count: 1 });
@@ -2722,7 +2722,7 @@ mod crash_recovery_tests {
             .unwrap();
 
         // Recover via from_db.
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (coordinator, pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -2799,7 +2799,7 @@ mod crash_recovery_tests {
         .unwrap();
         // Child is still "running" in the DB.
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (_coordinator, pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -2892,7 +2892,7 @@ mod crash_recovery_tests {
 
         // child3: no outcome — still running.
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (_coordinator, pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -2990,7 +2990,7 @@ mod crash_recovery_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (_coordinator, pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -3077,7 +3077,7 @@ mod crash_recovery_tests {
             .await
             .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (_coordinator, pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -3184,7 +3184,7 @@ mod crash_recovery_tests {
             }
         }
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(DelegationExecutor);
@@ -3323,7 +3323,7 @@ mod crash_recovery_tests {
             }
         }
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(DelegationExecutor);
@@ -3585,7 +3585,7 @@ mod answer_channel_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(LongLivedOrchestrator);
@@ -3691,7 +3691,7 @@ mod answer_channel_tests {
         .await
         .unwrap();
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
 
         let executor = Arc::new(CancellableExecutor);
@@ -3856,7 +3856,7 @@ mod recovery_attempt_tests {
         assert_eq!(new_attempt, 1);
 
         // 3. Reconstruct coordinator from DB.
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (coordinator, _pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -4120,7 +4120,7 @@ mod recovery_attempt_tests {
         let new_attempt = crud::increment_attempt(&db, &root_id).await.unwrap();
         assert_eq!(new_attempt, 2);
 
-        let state = Arc::new(RuntimeState::new());
+        let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
         let (coordinator, _pending_resumes) = Coordinator::from_db(
             db.clone(),
@@ -4438,7 +4438,9 @@ async fn test_heartbeat_and_reap() {
     task_queue::Entity::update(active).exec(&db).await.unwrap();
 
     // Reap stale tasks → should re-queue.
-    let reaped = crud::reap_stale_tasks(&db).await.expect("reap failed");
+    let reaped = crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        .await
+        .expect("reap failed");
     assert_eq!(reaped.requeued, 1);
     assert_eq!(reaped.dead_lettered, 0);
 
@@ -4480,7 +4482,9 @@ async fn test_dead_letter_after_max_claims() {
         ));
         task_queue::Entity::update(active).exec(&db).await.unwrap();
 
-        crud::reap_stale_tasks(&db).await.unwrap();
+        crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+            .await
+            .unwrap();
     }
 
     // After 3 claims + reaps, should be dead.
@@ -4516,7 +4520,11 @@ async fn setup_durable_transport(
     .unwrap();
     // Scoped to the run, as every production worker's transport is: an
     // unscoped `DurableTransport` claims nothing.
-    let transport = DurableTransport::new_scoped(db.clone(), run_id.clone());
+    let transport = DurableTransport::new_scoped(
+        db.clone(),
+        run_id.clone(),
+        &agentic_runtime::state::RunObservers::none(),
+    );
     (transport, run_id)
 }
 
@@ -5063,7 +5071,9 @@ async fn test_rung4_kill_and_recover() {
     .unwrap();
 
     // Reaper re-queues the dead worker's task.
-    crud::reap_stale_tasks(&db).await.expect("reap");
+    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        .await
+        .expect("reap");
     let entry = crud::get_queue_entry(&db, &run_id)
         .await
         .unwrap()

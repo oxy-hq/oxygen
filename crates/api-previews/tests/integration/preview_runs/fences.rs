@@ -47,6 +47,7 @@ async fn a_base_platform_cannot_send_a_held_http_write() {
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
         &runtime_host(),
+        agentic_runtime::state::RunObservers::none(),
     )
     .platform_for(&run_row(&fx, &run_id).await, base_platform)
     .await
@@ -106,6 +107,7 @@ async fn a_preview_marked_root_without_a_registry_row_is_retired() {
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
         &runtime_host(),
+        agentic_runtime::state::RunObservers::none(),
     );
     let marked = [
         json!({ "trigger": "preview", "workflow_ref": PROCEDURE }),

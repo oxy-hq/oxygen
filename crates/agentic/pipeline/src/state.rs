@@ -20,18 +20,24 @@ use crate::platform::ThreadOwnerLookup;
 
 /// An [`AgenticState`] with the domains' event registry
 /// ([`crate::build_event_registry`]): what `AgenticState::new` built before
-/// the struct moved down to agentic-runtime.
+/// the struct moved down to agentic-runtime. `observers` is who its runs report
+/// to when they end or stop for input (domain AC0b): the host passes its own,
+/// a caller with no host `RunObservers::none()`.
 pub fn new_agentic_state(
     shutdown_token: CancellationToken,
     db: DatabaseConnection,
     thread_owner: Arc<dyn ThreadOwnerLookup>,
+    observers: agentic_runtime::state::RunObservers,
 ) -> AgenticState {
     AgenticState::new(
         shutdown_token,
         db,
-        thread_owner,
         crate::build_event_registry(),
-        // The runtime's adapter of the kernel `RunStore` port (domain R7).
-        Arc::new(agentic_runtime::run_store::DurableRunStore),
+        agentic_runtime::agentic_state::AgenticHostPorts {
+            thread_owner,
+            // The runtime's adapter of the kernel `RunStore` port (domain R7).
+            run_store: Arc::new(agentic_runtime::run_store::DurableRunStore),
+            observers,
+        },
     )
 }

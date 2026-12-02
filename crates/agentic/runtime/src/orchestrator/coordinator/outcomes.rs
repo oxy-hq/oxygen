@@ -239,7 +239,7 @@ impl Coordinator {
             match crud::update_run_done(&self.db, &run_id, &answer, metadata).await {
                 // After the commit: the host's observer reads the row (and
                 // whether anyone asked to hear of it) back.
-                Ok(()) => crate::lifecycle::done_hook::root_run_done(&run_id).await,
+                Ok(()) => self.state.observers.root_run_done(&run_id).await,
                 Err(e) => tracing::error!(
                     target: "coordinator",
                     task_id,
@@ -363,7 +363,7 @@ impl Coordinator {
             // Root task failed. Terminal: a failure reaching the coordinator
             // has already spent its queue retries.
             match crud::update_run_failed(&self.db, &run_id, &msg).await {
-                Ok(()) => crate::lifecycle::failure_hook::root_run_failed(&run_id).await,
+                Ok(()) => self.state.observers.root_run_failed(&run_id).await,
                 Err(e) => tracing::error!(
                     target: "coordinator",
                     task_id,

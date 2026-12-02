@@ -3,9 +3,9 @@
 //! An answer takes long enough that people leave the app meanwhile, so a client
 //! asks for a notice while the run is going (`POST …/runs/{id}/notify`). The
 //! request is `agentic_runs.notify_requested_at`; nothing is sent by default.
-//! The host's run observers ([`super::done_hook`], [`super::failure_hook`])
-//! read it when the run ends and decide whom to tell, and
-//! [`super::suspend_hook`]'s when the run stops to ask the person something.
+//! The host's run observers ([`super::run_observers`]: done and failure) read
+//! it when the run ends and decide whom to tell, and the suspended observer
+//! when the run stops to ask the person something.
 //!
 //! **The race with the end of the run is closed by the row lock.** The request
 //! is an `UPDATE` of the run row that returns the status it left; the run's

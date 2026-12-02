@@ -85,7 +85,7 @@ async fn rebuild(db: &DatabaseConnection, root: &str) -> (Coordinator, Vec<Pendi
     let transport = LocalTransport::with_defaults();
     Coordinator::from_db(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         transport as Arc<dyn CoordinatorTransport>,
         root,
     )
@@ -212,7 +212,7 @@ async fn a_parent_whose_resume_is_already_assigned_is_running() {
     let parent = parent_waiting_on(&db, &["1"]).await;
     finished_child(&db, &parent, "1", "child answer").await;
 
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let transport = LocalTransport::with_defaults();
     let (mut coordinator, mut pending) = Coordinator::from_db(
         db.clone(),

@@ -80,14 +80,19 @@ pub use agentic_runtime::crud::is_preview_stamped as is_stamped;
 
 /// Retire a stamped run as failed with [`INTERRUPTED`]: its queue rows are
 /// cancelled and the run and its tree made terminal, in one transaction.
-pub async fn retire_interrupted(db: &DatabaseConnection, run_id: &str) -> Result<(), String> {
+/// `observers` is told the root failed, as every retirement tells them.
+pub async fn retire_interrupted(
+    db: &DatabaseConnection,
+    run_id: &str,
+    observers: &agentic_runtime::state::RunObservers,
+) -> Result<(), String> {
     tracing::warn!(
         target: "preview",
         run_id,
         "a run started in a workspace preview was interrupted; retiring it rather than \
          driving it outside the preview"
     );
-    agentic_runtime::crud::retire_run(db, run_id, INTERRUPTED)
+    agentic_runtime::crud::retire_run(db, run_id, INTERRUPTED, observers)
         .await
         .map_err(|e| format!("{INTERRUPTED}; retiring it failed: {e}"))
 }

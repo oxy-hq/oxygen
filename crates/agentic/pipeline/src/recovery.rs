@@ -141,7 +141,8 @@ pub async fn recover_active_runs(
 ) -> usize {
     // Pre-pass: clean up stale queue entries from the previous server lifetime.
     // Tasks "claimed" by now-dead workers get re-queued or dead-lettered.
-    let transport = DurableTransport::with_router(db.clone(), router.clone(), None);
+    let transport =
+        DurableTransport::with_router(db.clone(), router.clone(), None, &state.observers);
     let reaped = transport.run_reaper().await.total();
     if reaped > 0 {
         tracing::info!(target: "recovery", count = reaped, "reaper pre-pass: cleaned stale queue entries");
@@ -195,7 +196,7 @@ pub async fn recover_active_runs(
                 // alone leaves its queue rows `queued`, and a claim has no
                 // run-status predicate — so a worker can still claim and execute
                 // a task belonging to a run that is already dead.
-                agentic_runtime::crud::retire_run(&db, &run_id, &e)
+                agentic_runtime::crud::retire_run(&db, &run_id, &e, &state.observers)
                     .await
                     .ok();
             }
@@ -329,7 +330,8 @@ pub async fn recover_stranded_runs(
 ) -> usize {
     // Free entries claimed by workers that died — turns a crashed
     // interactive run into a stranded one this same pass.
-    let transport = DurableTransport::with_router(db.clone(), router.clone(), None);
+    let transport =
+        DurableTransport::with_router(db.clone(), router.clone(), None, &state.observers);
     let reaped = transport.run_reaper().await.total();
     if reaped > 0 {
         tracing::info!(target: "recovery", count = reaped, "global loop: reaped stale queue entries");
@@ -393,7 +395,7 @@ pub async fn recover_stranded_runs(
                 log_recovery_failure(&s.run_id, &e, "global loop: failed to drive stranded run");
                 // See `recover_active_runs` — retire, don't merely fail, or the
                 // run's queue rows stay claimable after the run is dead.
-                agentic_runtime::crud::retire_run(&db, &s.run_id, &e)
+                agentic_runtime::crud::retire_run(&db, &s.run_id, &e, &state.observers)
                     .await
                     .ok();
             }
@@ -512,7 +514,7 @@ pub async fn recover_pending_global_runs(
                 log_recovery_failure(&s.run_id, &e, "latency loop: failed to drive Global run");
                 // See `recover_active_runs` — retire, don't merely fail, or the
                 // run's queue rows stay claimable after the run is dead.
-                agentic_runtime::crud::retire_run(&db, &s.run_id, &e)
+                agentic_runtime::crud::retire_run(&db, &s.run_id, &e, &state.observers)
                     .await
                     .ok();
             }
@@ -575,7 +577,7 @@ async fn recover_single_run(
     // the platform here would be production's. Retired as the lease owner, on
     // every entry point, before any budget or state is touched.
     if crate::platform::preview_stamp::is_stamped(root.metadata.as_ref()) {
-        crate::platform::preview_stamp::retire_interrupted(&db, &root.id).await?;
+        crate::platform::preview_stamp::retire_interrupted(&db, &root.id, &state.observers).await?;
         return Ok(RecoveryOutcome::Retired);
     }
 
@@ -627,7 +629,7 @@ async fn recover_single_run(
     if origin == RecoveryOrigin::Loop && !continuation {
         match agentic_runtime::crud::increment_attempt(&db, &root.id).await {
             Ok(attempt) if recovery_budget_exhausted(attempt) => {
-                retire_exhausted_run(&db, &root.id, attempt).await;
+                retire_exhausted_run(&db, &root.id, attempt, &state.observers).await;
                 // Same release the failure path below performs. `retire_run`
                 // makes the run terminal, so the acquire CAS would reclaim the
                 // lease anyway — but leaving it to that means the two exits from
@@ -727,9 +729,14 @@ async fn recover_single_run(
 /// that then failed would strand the run non-terminal and unselectable, with
 /// nothing left to retry it. Rolling both back leaves the run exactly as it was
 /// and the next tick retries the whole step.
-async fn retire_exhausted_run(db: &DatabaseConnection, run_id: &str, attempt: i32) {
+async fn retire_exhausted_run(
+    db: &DatabaseConnection,
+    run_id: &str,
+    attempt: i32,
+    observers: &agentic_runtime::state::RunObservers,
+) {
     let reason = format!("exceeded {MAX_RECOVERY_ATTEMPTS} recovery attempts");
-    match agentic_runtime::crud::retire_run(db, run_id, &reason).await {
+    match agentic_runtime::crud::retire_run(db, run_id, &reason, observers).await {
         Ok(()) => tracing::error!(
             target: "recovery",
             run_id = %run_id,
@@ -773,7 +780,8 @@ async fn recover_single_run_owned(
     // a sibling run's queued root. See `drive_with_coordinator` in
     // `lib.rs` for the full explanation of why this matters under
     // LISTEN/NOTIFY-driven wake.
-    let transport = DurableTransport::with_router(db.clone(), router, Some(root.id.clone()));
+    let transport =
+        DurableTransport::with_router(db.clone(), router, Some(root.id.clone()), &state.observers);
     // An Oxy Function's `retries` is the user's declared contract, carried as
     // the root's queue-row policy (seeded with the kind as its source type).
     // So is a commit compile's: its policy retries only a failure the task
@@ -1545,36 +1553,7 @@ fn spawn_virtual_worker(
 }
 
 #[cfg(test)]
-mod recovery_budget_tests {
-    use super::*;
-
-    #[test]
-    fn a_run_is_driven_exactly_max_recovery_attempts_times() {
-        // `increment_attempt` returns the NEW value and the column starts at 0,
-        // so the Nth recovery observes N. Four drives, then retirement.
-        for attempt in 1..=MAX_RECOVERY_ATTEMPTS {
-            assert!(
-                !recovery_budget_exhausted(attempt),
-                "attempt {attempt} must still be allowed to drive"
-            );
-        }
-        assert!(
-            recovery_budget_exhausted(MAX_RECOVERY_ATTEMPTS + 1),
-            "the drive after the budget must retire the run"
-        );
-    }
-
-    #[test]
-    fn budget_is_four_and_bounded_at_both_ends() {
-        // Pinned deliberately: this number is the whole guard. Raising it is a
-        // decision, not a refactor.
-        assert_eq!(MAX_RECOVERY_ATTEMPTS, 4);
-        // A fresh run (never recovered) is never retired by this check...
-        assert!(!recovery_budget_exhausted(0));
-        // ...and no value above the budget escapes it.
-        assert!(recovery_budget_exhausted(i32::MAX));
-    }
-}
+mod recovery_budget_tests;
 
 #[cfg(test)]
 mod unresumable_tests {

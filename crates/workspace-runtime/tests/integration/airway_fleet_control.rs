@@ -73,6 +73,7 @@ fn replica(db: &DatabaseConnection, platform: Arc<dyn PlatformContext>) -> Route
         CancellationToken::new(),
         db.clone(),
         Arc::new(NoThreads),
+        agentic_runtime::state::RunObservers::none(),
     ));
     let user = AuthenticatedUser {
         id: Uuid::new_v4(),

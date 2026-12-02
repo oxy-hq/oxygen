@@ -193,9 +193,14 @@ async fn a_dead_letter_is_not_held_by_a_neighbours_tree() {
     for (a, b) in pairs("dead") {
         seed_pair(&db, &a, &b, Uuid::new_v4()).await;
         end_own_rows(&db, &a).await;
-        let outcome = crud::fail_dead_lettered_run(&db, &format!("{a}.1"), "dead")
-            .await
-            .unwrap();
+        let outcome = crud::fail_dead_lettered_run(
+            &db,
+            &format!("{a}.1"),
+            "dead",
+            &agentic_runtime::state::RunObservers::none(),
+        )
+        .await
+        .unwrap();
         assert!(
             matches!(outcome, crud::DeadLetterRun::Failed { ref run_id } if *run_id == a),
             "{b}'s live tree held {a}'s dead letter: {outcome:?}"

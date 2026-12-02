@@ -351,7 +351,7 @@ pub(super) async fn latency_pass(db: &DatabaseConnection, ws: Uuid, host: &Arc<H
     let platform: Arc<dyn PlatformContext> = host.clone();
     agentic_pipeline::recovery::recover_pending_global_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         platform,
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),

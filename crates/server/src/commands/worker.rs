@@ -847,8 +847,12 @@ async fn tick_once(
         // it again here just duplicates writes against agentic_task_queue.
         return;
     }
-    let transport =
-        agentic_runtime::transport::DurableTransport::with_router(db.clone(), router.clone(), None);
+    let transport = agentic_runtime::transport::DurableTransport::with_router(
+        db.clone(),
+        router.clone(),
+        None,
+        &crate::runtime_host::run_observers(),
+    );
     let reaped = transport.run_reaper().await.total();
     if reaped > 0 {
         tracing::info!(

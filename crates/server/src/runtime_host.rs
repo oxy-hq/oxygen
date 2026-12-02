@@ -30,16 +30,27 @@ pub fn run_queue()
     std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue)
 }
 
+/// The run observers (domain AC0b): what every `RuntimeState` this binary
+/// builds reports to when a root run ends or stops for input, raising the
+/// `oxy.run_failed` / `oxy.ask_finished` / `oxy.ask_waiting` notices. Their
+/// deliveries queue through [`run_queue`]. Required by every state, so a
+/// state built here can never silently tell nobody.
+pub fn run_observers() -> agentic_runtime::state::RunObservers {
+    oxy_api_notifications::run_observers(run_queue())
+}
+
 /// The preview queue's two run ports (domain R7), for the driver's preview
 /// tick (`oxy_previews::queue::sweep`): [`run_queue`] for the runs it starts
 /// and compares it queues, and the runtime's `RunControl` adapter for the
-/// overdue runs it stops and retires. The other preview-run writers (the
+/// overdue runs it stops and retires, telling [`run_observers`] of each. The other preview-run writers (the
 /// previews surface, the staging compile's change check, the custom-app
 /// preview mode) take [`run_queue`] alone.
 pub fn preview_runs() -> oxy_previews::queue::PreviewRuns {
     oxy_previews::queue::PreviewRuns {
         queue: run_queue(),
-        control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl),
+        control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl::new(
+            run_observers(),
+        )),
     }
 }
 

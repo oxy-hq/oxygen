@@ -143,11 +143,12 @@ pub struct RunReaperResponse {
 }
 
 pub async fn run_reaper(
+    axum::extract::State(observers): axum::extract::State<agentic_runtime::state::RunObservers>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
 ) -> Result<Json<RunReaperResponse>, Response> {
     let db = connect().await?;
     deny_out_of_scope_fleet(&db, &actor).await?;
-    let transport = agentic_runtime::transport::DurableTransport::new(db);
+    let transport = agentic_runtime::transport::DurableTransport::new(db, &observers);
     let rows_affected = transport.run_reaper().await.total();
     Ok(Json(RunReaperResponse { rows_affected }))
 }
@@ -168,7 +169,11 @@ pub async fn run_retention(
     let db = connect().await?;
     deny_out_of_scope_fleet(&db, &actor).await?;
     let cfg = agentic_runtime::background::RetentionConfig::from_env();
-    let transport = agentic_runtime::transport::DurableTransport::new(db);
+    // Retention deletes terminal queue rows; it ends no run, so nobody is told.
+    let transport = agentic_runtime::transport::DurableTransport::new(
+        db,
+        &agentic_runtime::state::RunObservers::none(),
+    );
     let rows_deleted = transport
         .run_retention(cfg.completed_ttl, cfg.dead_ttl)
         .await;

@@ -52,6 +52,7 @@ fn state(t: &Tenant) -> AppState {
         tokio_util::sync::CancellationToken::new(),
         t.db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(t.db.clone())),
+        agentic_runtime::state::RunObservers::none(),
     );
     AppState {
         enterprise: false,

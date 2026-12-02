@@ -65,6 +65,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
             db,
             crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
             &host,
+            agentic_runtime::state::RunObservers::none(),
         ),
         &host,
     )
@@ -269,7 +270,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
     let production: Arc<dyn PlatformContext> = platform(&t, None, root.path()).await;
     agentic_pipeline::recovery::recover_active_runs(
         t.db.clone(),
-        Arc::new(agentic_runtime::state::RuntimeState::new()),
+        Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
         production,
         // The resolver production recovery uses, not a stand-in.
         CallerRunResolver::shared(
@@ -278,6 +279,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
                 &t.db,
                 crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
                 &HOST,
+                agentic_runtime::state::RunObservers::none(),
             ),
             &HOST,
         ),

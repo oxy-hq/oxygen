@@ -134,7 +134,7 @@ pub(crate) async fn fire_function(
 
 /// The latency worker's pass: takes every pending Global run and drives it.
 async fn latency_pass(db: &DatabaseConnection, ws: Uuid, function: &Arc<Flaky>) {
-    latency_pass_with_state(db, ws, function, Arc::new(RuntimeState::new())).await;
+    latency_pass_with_state(db, ws, function, Arc::new(RuntimeState::telling_nobody())).await;
 }
 
 /// [`latency_pass`] over a caller's `RuntimeState`, so a test can read what the

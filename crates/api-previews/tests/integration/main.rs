@@ -58,6 +58,7 @@ pub(crate) fn harness_run_resolver(
                 metric_usage: crate::workspace_ports::metric_usage(),
             },
         ),
+        agentic_runtime::state::RunObservers::none(),
     )
 }
 
@@ -73,7 +74,9 @@ mod preview_api_state;
 pub(crate) fn preview_runs_ports() -> oxy_previews::queue::PreviewRuns {
     oxy_previews::queue::PreviewRuns {
         queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
-        control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl),
+        control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl::new(
+            agentic_runtime::state::RunObservers::none(),
+        )),
     }
 }
 mod preview_routes;

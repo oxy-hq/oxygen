@@ -45,6 +45,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
+        agentic_runtime::state::RunObservers::none(),
     ));
     // The driver ports over this replica's own `AgenticState`, as `oxy-server`
     // builds them (`agentic_surface::drivers_for`): one database, runtime

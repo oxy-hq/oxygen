@@ -91,7 +91,11 @@ impl WorkerRuntime {
 
         // Reaper (~30s) + matcher health probe (~60s). Tied to its own cancel
         // token so we can stop it cleanly without dropping the router yet.
-        let background_cancel = background::start(db.clone(), router.clone());
+        let background_cancel = background::start(
+            db.clone(),
+            router.clone(),
+            crate::runtime_host::run_observers(),
+        );
 
         // Cascade umbrella cancellation to both subsystems.
         let cascade_router = router_cancel.clone();
@@ -138,9 +142,14 @@ impl WorkerRuntime {
             oxy_workspace_runtime::thread_owner::OxyThreadOwnerLookup::new(self.db.clone()),
         );
         Arc::new(
-            agentic_pipeline::state::new_agentic_state(shutdown, self.db.clone(), thread_owner)
-                .with_router(self.router.clone())
-                .with_queued_starts(true),
+            agentic_pipeline::state::new_agentic_state(
+                shutdown,
+                self.db.clone(),
+                thread_owner,
+                crate::runtime_host::run_observers(),
+            )
+            .with_router(self.router.clone())
+            .with_queued_starts(true),
         )
     }
 }

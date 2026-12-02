@@ -141,7 +141,7 @@ pub(crate) async fn drive_with(
 ) -> String {
     let root = tempfile::tempdir().unwrap();
     let base: Arc<dyn PlatformContext> = base_ctx(fx, root.path()).await;
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let deadline = Instant::now() + Duration::from_secs(90);
     loop {
         agentic_pipeline::recovery::recover_pending_global_runs(
@@ -199,6 +199,7 @@ pub(crate) async fn run_to_the_end(fx: &Fx) -> Value {
                     metric_usage: crate::workspace_ports::metric_usage(),
                 },
             ),
+            agentic_runtime::state::RunObservers::none(),
         ),
     )
     .await

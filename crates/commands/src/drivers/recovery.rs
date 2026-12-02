@@ -1111,7 +1111,8 @@ async fn tick_cloud(
                         // workspace-row-missing case and applies MORE broadly since
                         // #3062, which retires path-less workspaces through this same
                         // arm. Neither branch had both halves.
-                        retire_orphaned_runs(db, ws_id, &all_pending, reason).await;
+                        retire_orphaned_runs(db, ws_id, &all_pending, reason, &runtime.observers)
+                            .await;
                         continue;
                     }
                 }
@@ -1246,13 +1247,14 @@ async fn retire_orphaned_runs(
     ws_id: uuid::Uuid,
     pending: &[agentic_runtime::crud::StuckRun],
     reason: &'static str,
+    observers: &agentic_runtime::state::RunObservers,
 ) {
     for run in pending.iter().filter(|r| r.workspace_id == ws_id) {
         // One transaction for both writes. Cancelling the queue rows is what
         // removes the run from `find_pending_global_runs`, so a terminal write
         // that then failed would strand the run non-terminal AND unselectable —
         // nothing left to retry it. `retire_run` rolls both back instead.
-        match agentic_runtime::crud::retire_run(db, &run.run_id, reason).await {
+        match agentic_runtime::crud::retire_run(db, &run.run_id, reason, observers).await {
             Ok(()) => tracing::warn!(
                 target: "recovery",
                 workspace_id = %ws_id,

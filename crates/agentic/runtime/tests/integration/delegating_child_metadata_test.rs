@@ -149,7 +149,7 @@ async fn a_delegating_child_keeps_its_original_spec() {
     );
     let mut coordinator = Coordinator::new(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         transport.clone() as Arc<dyn CoordinatorTransport>,
     );
     let root_spec = TaskSpec::Agent {

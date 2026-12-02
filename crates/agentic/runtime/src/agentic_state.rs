@@ -113,6 +113,17 @@ pub struct AgenticState {
     pub run_store: Arc<dyn RunStore<DatabaseConnection>>,
 }
 
+/// The host's ports an [`AgenticState`] takes, all required: one value so the
+/// constructor stays under the argument limit.
+pub struct AgenticHostPorts {
+    pub thread_owner: Arc<dyn ThreadOwnerLookup>,
+    /// The kernel `RunStore` port's adapter ([`AgenticState::run_store`]).
+    pub run_store: Arc<dyn RunStore<DatabaseConnection>>,
+    /// Who the state's runs report to when they end or stop for input
+    /// (domain AC0b): the host's, or `RunObservers::none()`.
+    pub observers: crate::lifecycle::run_observers::RunObservers,
+}
+
 impl AgenticState {
     /// `event_registry` is the domains' registry, which the facade builds
     /// (`agentic_pipeline::build_event_registry`); hosts call
@@ -120,12 +131,16 @@ impl AgenticState {
     pub fn new(
         shutdown_token: CancellationToken,
         db: DatabaseConnection,
-        thread_owner: Arc<dyn ThreadOwnerLookup>,
         event_registry: EventRegistry,
-        run_store: Arc<dyn RunStore<DatabaseConnection>>,
+        ports: AgenticHostPorts,
     ) -> Self {
+        let AgenticHostPorts {
+            thread_owner,
+            run_store,
+            observers,
+        } = ports;
         Self {
-            runtime: Arc::new(RuntimeState::new()),
+            runtime: Arc::new(RuntimeState::new(&observers)),
             event_registry: Arc::new(event_registry),
             shutdown_token,
             db,

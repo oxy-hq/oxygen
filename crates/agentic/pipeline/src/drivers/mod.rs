@@ -82,7 +82,9 @@ impl PipelineDrivers {
     pub fn detached() -> AgenticDrivers {
         Self::agentic_drivers(PipelineDeps {
             db: DatabaseConnection::default(),
-            runtime: Arc::new(RuntimeState::new()),
+            // `oxy dev test` and tests: processes that never installed the
+            // notification observers, so nobody was told before either.
+            runtime: Arc::new(RuntimeState::telling_nobody()),
             router: Arc::new(agentic_runtime::router::NoopTaskRouter),
         })
     }

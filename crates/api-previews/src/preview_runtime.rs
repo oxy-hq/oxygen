@@ -48,28 +48,38 @@ pub struct PreviewRunResolver {
     airhouse: Arc<dyn PreviewAirhousePorts>,
     /// The host ports a preview platform's inner context is built with.
     host: RuntimeHost,
+    /// Told of each preview run this resolver retires (domain AC0b).
+    observers: agentic_runtime::state::RunObservers,
 }
 
 impl PreviewRunResolver {
     /// Preview runs' managed-Airhouse writes go to `airhouse`: the workspace's
     /// own (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`, which
     /// `oxy-server` wires), or an in-process stand-in in tests. Required: this crate builds no
-    /// Airhouse port of its own.
+    /// Airhouse port of its own. `observers` is who a retired run is told to:
+    /// oxy-server passes its own.
     pub fn new(
         db: DatabaseConnection,
         airhouse: Arc<dyn PreviewAirhousePorts>,
         host: &RuntimeHost,
+        observers: agentic_runtime::state::RunObservers,
     ) -> Self {
         let host = host.clone();
-        Self { db, airhouse, host }
+        Self {
+            db,
+            airhouse,
+            host,
+            observers,
+        }
     }
 
     pub fn shared(
         db: &DatabaseConnection,
         airhouse: Arc<dyn PreviewAirhousePorts>,
         host: &RuntimeHost,
+        observers: agentic_runtime::state::RunObservers,
     ) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(db.clone(), airhouse, host))
+        Arc::new(Self::new(db.clone(), airhouse, host, observers))
     }
 }
 
@@ -132,7 +142,9 @@ impl PreviewRunResolver {
     /// registry row is finished by the next sweep (`runs::mark_finished`).
     async fn retire(&self, root: &agentic_runtime::entity::run::Model, reason: &str) -> String {
         tracing::warn!(target: "preview", run_id = %root.id, reason, "retiring a preview run");
-        if let Err(e) = agentic_runtime::crud::retire_run(&self.db, &root.id, reason).await {
+        if let Err(e) =
+            agentic_runtime::crud::retire_run(&self.db, &root.id, reason, &self.observers).await
+        {
             tracing::warn!(target: "preview", run_id = %root.id, error = %e,
                 "could not retire the preview run; it stays undriven");
         }

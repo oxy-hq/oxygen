@@ -63,6 +63,7 @@ fn project_routes(t: &Tenant) -> Router {
         CancellationToken::new(),
         t.db.clone(),
         Arc::new(NoThreads),
+        agentic_runtime::state::RunObservers::none(),
     )));
     Router::new()
         .route(STREAM_ROUTE, get(agent_run_stream::stream_agent_run))

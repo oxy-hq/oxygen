@@ -348,6 +348,7 @@ async fn background_task_fires_probes_on_interval() {
             reaper_interval: Duration::from_secs(60),
             health_probe_interval: Duration::from_millis(150),
         },
+        agentic_runtime::state::RunObservers::none(),
     );
 
     // First probe fires after ~150ms (we drain the immediate tick at

@@ -128,6 +128,7 @@ async fn the_tenant_schedules_api_never_sees_an_environments_row() {
         tokio_util::sync::CancellationToken::new(),
         db.clone(),
         Arc::new(NoThreads),
+        agentic_runtime::state::RunObservers::none(),
     )));
     let (platform, _dir) = platform().await;
     let user = || {
@@ -148,7 +149,7 @@ async fn the_tenant_schedules_api_never_sees_an_environments_row() {
         schedules: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
             agentic_pipeline::drivers::PipelineDeps {
                 db: db.clone(),
-                runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
                 router: agentic_runtime::router::noop_router(),
             },
         )

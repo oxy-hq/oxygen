@@ -221,7 +221,7 @@ async fn drive_by_latency_passes(f: &Fixture, run_id: &str) -> agentic_runtime::
     let mut registry = CustomTaskRegistry::new();
     registry.register(CHAT_RUN_KIND, Arc::new(chat_fixture::executor(db)));
     let registry = Arc::new(registry);
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let base: Arc<dyn PlatformContext> = Arc::new(
         oxy_workspace_runtime::queued_analytics::requester::requester_context(
             db,
@@ -453,6 +453,7 @@ async fn workflow_app(
             tokio_util::sync::CancellationToken::new(),
             f.db.clone(),
             Arc::new(fakes::NoThreads),
+            agentic_runtime::state::RunObservers::none(),
         )
         .with_queued_starts(queued_starts),
     );

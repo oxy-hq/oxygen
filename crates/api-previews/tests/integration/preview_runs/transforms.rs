@@ -229,5 +229,10 @@ fn airhouse_resolver(
             metric_usage: crate::workspace_ports::metric_usage(),
         },
     );
-    Arc::new(PreviewRunResolver::new(db.clone(), airhouse, &host))
+    Arc::new(PreviewRunResolver::new(
+        db.clone(),
+        airhouse,
+        &host,
+        agentic_runtime::state::RunObservers::none(),
+    ))
 }

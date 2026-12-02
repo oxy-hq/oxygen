@@ -71,6 +71,7 @@ pub(crate) fn run_resolver(
             db,
             preview_airhouse(),
             &host,
+            crate::runtime_host::run_observers(),
         ),
         &host,
     )

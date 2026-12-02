@@ -267,7 +267,7 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
     let ctx: Arc<dyn PlatformContext> =
         Arc::new(OxyProjectContext::new(manager, &fx.host).with_db(Arc::new(fx.db.clone())));
 
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let resolver = super::compile_from_git::preview_resolver(&fx.db);
     let mut done = false;
     for _ in 0..200 {

@@ -28,7 +28,7 @@ use crate::starting_run_recovery_test::{HeldStart, run_in};
 fn drivers(db: &DatabaseConnection) -> AgenticDrivers {
     PipelineDrivers::agentic_drivers(PipelineDeps {
         db: db.clone(),
-        runtime: Arc::new(RuntimeState::new()),
+        runtime: Arc::new(RuntimeState::telling_nobody()),
         router: Arc::new(agentic_runtime::router::NoopTaskRouter),
     })
 }

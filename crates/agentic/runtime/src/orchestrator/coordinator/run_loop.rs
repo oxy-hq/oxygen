@@ -443,7 +443,7 @@ impl Coordinator {
             })
             .await;
             if landed {
-                crate::lifecycle::failure_hook::root_run_failed(&run_id).await;
+                self.state.observers.root_run_failed(&run_id).await;
             }
             self.state
                 .statuses

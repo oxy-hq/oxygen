@@ -80,7 +80,7 @@ pub(super) async fn host(
             agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
                 agentic_pipeline::drivers::PipelineDeps {
                     db: db.clone(),
-                    runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                    runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
                     router: agentic_runtime::router::noop_router(),
                 },
             )

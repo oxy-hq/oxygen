@@ -235,7 +235,7 @@ async fn a_single_process_executes_the_run_it_queued() {
     let ctx = driver_ctx(workspace_id, &path, &db, &preagg)
         .await
         .expect("the driver builds a context for the workspace");
-    let runtime = Arc::new(RuntimeState::new());
+    let runtime = Arc::new(RuntimeState::telling_nobody());
     let router = agentic_runtime::router::noop_router();
 
     let deadline = Instant::now() + Duration::from_secs(60);

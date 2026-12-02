@@ -575,8 +575,14 @@ pub async fn increment_attempt(db: &DatabaseConnection, run_id: &str) -> Result<
 /// genuinely retries the whole step.
 ///
 /// [`claim_task_under_root`]: super::queue::claim_task_under_root
-pub async fn retire_run(db: &DatabaseConnection, run_id: &str, reason: &str) -> Result<(), DbErr> {
-    retire_run_with_message(db, run_id, &format!("recovery failed: {reason}")).await
+/// `observers` is told the root failed, after the commit.
+pub async fn retire_run(
+    db: &DatabaseConnection,
+    run_id: &str,
+    reason: &str,
+    observers: &crate::lifecycle::run_observers::RunObservers,
+) -> Result<(), DbErr> {
+    retire_run_with_message(db, run_id, &format!("recovery failed: {reason}"), observers).await
 }
 
 /// Finish a root run whose work completed but whose `Done` outcome was lost.
@@ -694,6 +700,7 @@ async fn retire_run_with_message(
     db: &DatabaseConnection,
     run_id: &str,
     error_message: &str,
+    observers: &crate::lifecycle::run_observers::RunObservers,
 ) -> Result<(), DbErr> {
     use sea_orm::TransactionTrait;
 
@@ -756,6 +763,6 @@ async fn retire_run_with_message(
     txn.commit().await?;
     // Retired or dead-lettered is terminal. The observer reads the row, so a
     // root that had already finished (and kept its own outcome) is told apart.
-    crate::lifecycle::failure_hook::root_run_failed(run_id).await;
+    observers.root_run_failed(run_id).await;
     Ok(())
 }

@@ -383,6 +383,7 @@ async fn only_registered_roots_get_the_preview_platform() {
         fx.db.clone(),
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
         &HOST,
+        agentic_runtime::state::RunObservers::none(),
     );
     let get = |id: String| {
         let db = fx.db.clone();

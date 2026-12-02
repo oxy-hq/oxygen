@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use agentic_runtime::entity::{run, run_suspension};
 use agentic_runtime::lifecycle::notice_request::notice_requested_at;
-use agentic_runtime::lifecycle::suspend_hook::{RunSuspendedObserver, set_run_suspended_observer};
+use agentic_runtime::lifecycle::run_observers::RunSuspendedObserver;
 use async_trait::async_trait;
 use chrono::Utc;
 use oxy_notifications::ports::DeliveryQueue;
@@ -42,11 +42,11 @@ use super::subjects::Record;
 /// The title, whatever the question.
 pub const TITLE: &str = "Oxygen has a question for you";
 
-/// Install the observer. Called at `oxy serve` and `oxy worker` boot, beside
-/// `ask_finished::install`: either can drive a run to a suspension. `queue`
-/// is where the notice's delivery is queued, handed down by oxy-server.
-pub fn install(queue: Arc<DeliveryQueue>) {
-    set_run_suspended_observer(Arc::new(AskWaitingNotices { queue }));
+/// The suspend observer every `RuntimeState` the host builds reports to
+/// ([`crate::run_observers`], domain AC0b). `queue` is where the notice's
+/// delivery is queued, handed down by oxy-server.
+pub fn observer(queue: Arc<DeliveryQueue>) -> Arc<AskWaitingNotices> {
+    Arc::new(AskWaitingNotices { queue })
 }
 
 /// The suspend observer. Holds no connection: it takes the process's pool when

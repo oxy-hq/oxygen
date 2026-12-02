@@ -112,6 +112,7 @@ fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: &Authenticate
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
+        agentic_runtime::state::RunObservers::none(),
     ));
     let platform: Arc<dyn PlatformContext> = Arc::new(Platform { workspace_id });
     Router::new()

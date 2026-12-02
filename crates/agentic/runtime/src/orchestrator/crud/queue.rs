@@ -814,8 +814,12 @@ pub static TASKS_DEAD_LETTERED: AtomicU64 = AtomicU64::new(0);
 
 /// Reap stale claimed tasks whose heartbeat has expired past their
 /// visibility timeout. Tasks that have exceeded `max_claims` are
-/// dead-lettered instead of re-queued.
-pub async fn reap_stale_tasks(db: &DatabaseConnection) -> Result<ReapOutcome, DbErr> {
+/// dead-lettered instead of re-queued; `observers` is told of each root run a
+/// dead letter fails.
+pub async fn reap_stale_tasks(
+    db: &DatabaseConnection,
+    observers: &crate::lifecycle::run_observers::RunObservers,
+) -> Result<ReapOutcome, DbErr> {
     use sea_orm::{ConnectionTrait, DatabaseBackend, FromQueryResult, Statement, TransactionTrait};
 
     // Both statements run in one transaction so a failure of either leaves
@@ -902,7 +906,7 @@ pub async fn reap_stale_tasks(db: &DatabaseConnection) -> Result<ReapOutcome, Db
     // The run of each dead row, after the commit for the same reason as the
     // log: a dead-letter that rolled back must not end anyone's run.
     for r in &dead_rows {
-        end_reaped_run(db, &r.task_id, r.claim_count).await;
+        super::dead_letter::end_reaped_run(db, &r.task_id, r.claim_count, observers).await;
     }
 
     let dead_tasks: Vec<DeadTask> = dead_rows
@@ -929,30 +933,6 @@ pub async fn reap_stale_tasks(db: &DatabaseConnection) -> Result<ReapOutcome, Db
         dead_lettered: dead_tasks.len() as u64,
         dead_tasks,
     })
-}
-
-/// End the run of a task the reaper just dead-lettered, unless something still
-/// holds it (see [`super::dead_letter`]). The reaper used to stop at the queue
-/// row, leaving the run `running` with nothing that would ever select it.
-///
-/// Best-effort: the row is `dead` and counted already, so a failure is logged
-/// and the run stays as it was.
-async fn end_reaped_run(db: &DatabaseConnection, task_id: &str, claims: i32) {
-    let error = super::dead_letter::reaper_dead_letter_message(claims);
-    match super::dead_letter::fail_dead_lettered_run(db, task_id, &error).await {
-        Ok(super::dead_letter::DeadLetterRun::Failed { run_id }) => tracing::warn!(
-            target: "background", %task_id, %run_id,
-            "run failed: the reaper dead-lettered its task and nothing is driving it"
-        ),
-        Ok(outcome) => tracing::debug!(
-            target: "background", %task_id, ?outcome,
-            "reaper dead-letter: run left to its driver"
-        ),
-        Err(e) => tracing::error!(
-            target: "background", %task_id, error = %e,
-            "reaper dead-letter: could not end its run"
-        ),
-    }
 }
 
 /// Return every claim held by `worker_id` to the queue, **without charging

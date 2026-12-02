@@ -714,7 +714,7 @@ resources:
     });
     agentic_pipeline::recovery::recover_active_runs(
         db.clone(),
-        Arc::new(agentic_runtime::state::RuntimeState::new()),
+        Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
         platform,
         Arc::new(agentic_pipeline::platform::IdentityResolver),
         Arc::new(agentic_runtime::orchestrator::router::NoopTaskRouter),

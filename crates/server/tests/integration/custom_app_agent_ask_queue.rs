@@ -127,7 +127,7 @@ fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
         analytics: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
             agentic_pipeline::drivers::PipelineDeps {
                 db: db.clone(),
-                runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
                 router: agentic_runtime::router::noop_router(),
             },
         )
@@ -255,7 +255,7 @@ async fn a_latency_pass_drives_a_queued_ask_to_a_terminal_event() {
     let mut registry = CustomTaskRegistry::new();
     registry.register(AGENT_ASK_KIND, Arc::new(executor(db)));
     let registry = Arc::new(registry);
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
 
     let deadline = Instant::now() + Duration::from_secs(60);
     let run = loop {

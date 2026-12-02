@@ -57,6 +57,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
         &db,
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(),
         &crate::runtime_host(),
+        agentic_runtime::state::RunObservers::none(),
     );
     let mut registry = CustomTaskRegistry::new();
     registry.register(
@@ -67,7 +68,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
         )),
     );
     let registry = Arc::new(registry);
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     Worker(tokio::spawn(async move {
         let _root = root;
         loop {

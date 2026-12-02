@@ -59,7 +59,9 @@ use oxy_app_core::admin_db::{connect, db_err, error_body};
 /// the tree to `oxy-app`, whose `router::global` nests it at
 /// `/admin/internal-jobs` behind the staff door, the refusal while acting
 /// and `PlatformOperate`, without bringing the rest of `/admin/*` along.
-pub fn router() -> Router {
+/// `RunObservers` is the router's state: the reaper a staff member runs fails
+/// runs too, and their owners are told as the background reaper's are.
+pub fn router() -> Router<agentic_runtime::state::RunObservers> {
     Router::new()
         .route("/queue-stats", get(queue_stats))
         .route("/recent-failures", get(recent_failures))

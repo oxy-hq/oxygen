@@ -150,7 +150,7 @@ async fn the_startup_pass_leaves_a_run_that_is_still_starting_alone() {
     let base: Arc<dyn PlatformContext> = platform.clone();
     agentic_pipeline::recovery::recover_active_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         base,
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),

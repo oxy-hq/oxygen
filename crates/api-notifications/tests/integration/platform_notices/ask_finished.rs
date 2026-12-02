@@ -8,10 +8,11 @@
 use std::sync::Arc;
 
 use agentic_pipeline::platform::PlatformContext;
-use agentic_runtime::lifecycle::done_hook::{RunDoneObserver, set_run_done_observer};
-use agentic_runtime::lifecycle::failure_hook::{RunFailureObserver, set_run_failure_observer};
 use agentic_runtime::lifecycle::notice_request::{
     NoticeRequestObserver, notice_requested, request_notice, set_notice_request_observer,
+};
+use agentic_runtime::lifecycle::run_observers::{
+    RunDoneObserver, RunFailureObserver, RunObservers, RunSuspendedObserver,
 };
 use async_trait::async_trait;
 use axum::body::Body;
@@ -251,6 +252,12 @@ impl RunFailureObserver for SendWith {
     }
 }
 
+/// No suspend notice is under test here; told to nobody, as before.
+#[async_trait]
+impl RunSuspendedObserver for SendWith {
+    async fn root_run_suspended(&self, _run_id: &str) {}
+}
+
 #[async_trait]
 impl NoticeRequestObserver for SendWith {
     async fn requested_after_end(&self, run_id: &str) {
@@ -265,9 +272,13 @@ impl NoticeRequestObserver for SendWith {
 }
 
 fn install_observers(db: &DatabaseConnection) {
-    set_run_done_observer(Arc::new(SendWith(db.clone())));
-    set_run_failure_observer(Arc::new(SendWith(db.clone())));
     set_notice_request_observer(Arc::new(SendWith(db.clone())));
+}
+
+/// The run observers the routers' state reports to, through the test's pool.
+fn observers(db: &DatabaseConnection) -> RunObservers {
+    let send = Arc::new(SendWith(db.clone()));
+    RunObservers::new(send.clone(), send.clone(), send)
 }
 
 /// The analytics router as `user`, a member of `workspace_id`, reaches it.
@@ -276,6 +287,7 @@ fn analytics_as(db: &DatabaseConnection, workspace_id: Uuid, user: Uuid) -> Rout
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
+        observers(db),
     ));
     let platform: Arc<dyn PlatformContext> = Arc::new(Platform { workspace_id });
     let user = AuthenticatedUser {

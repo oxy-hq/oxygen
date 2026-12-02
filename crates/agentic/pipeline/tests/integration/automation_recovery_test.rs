@@ -405,7 +405,7 @@ async fn test_automation_recovery_after_crash_completes_run() {
 
     // Run recovery using the real recovery path but with a stub executor
     // that correctly handles AutomationDecision tasks (post-fix behavior).
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     {
         let (answer_tx, _) = mpsc::channel::<String>(1);
         let (cancel_tx, _) = tokio::sync::watch::channel(false);
@@ -643,10 +643,41 @@ impl TaskExecutor for AutomationDecisionStubExecutor {
     }
 }
 
+/// The root's scoped transport, as `recover_single_run_owned` builds it: an
+/// unscoped `DurableTransport` claims nothing. It tells nobody of a run's end.
+fn scoped_transport(db: &DatabaseConnection, root_id: &str) -> Arc<DurableTransport> {
+    DurableTransport::new_scoped(
+        db.clone(),
+        root_id.to_string(),
+        &agentic_runtime::state::RunObservers::none(),
+    )
+}
+
+/// Whether recovery resumes `task_run` itself: not terminal, not waiting for
+/// input, not delegating to an active child, and not a parent the coordinator
+/// resumes from `pending_parent_ids`.
+fn needs_resume(
+    task_run: &agentic_runtime::entity::run::Model,
+    tree: &[agentic_runtime::entity::run::Model],
+    pending_parent_ids: &std::collections::HashSet<String>,
+) -> bool {
+    let settled = |status: Option<&str>| matches!(status, Some("done") | Some("failed"));
+    if settled(task_run.task_status.as_deref())
+        || task_run.task_status.as_deref() == Some("awaiting_input")
+    {
+        return false;
+    }
+    // Skip parents that have active (non-terminal) children — they are
+    // delegating and the coordinator handles them.
+    let has_active_children = tree.iter().any(|t| {
+        t.parent_run_id.as_deref() == Some(task_run.id.as_str())
+            && !settled(t.task_status.as_deref())
+    });
+    !has_active_children && !pending_parent_ids.contains(&task_run.id)
+}
+
 async fn run_recovery(db: &DatabaseConnection, state: Arc<RuntimeState>, root_id: &str) {
-    // Scoped to the root, as `recover_single_run_owned` builds it: an
-    // unscoped `DurableTransport` claims nothing.
-    let transport = DurableTransport::new_scoped(db.clone(), root_id.to_string());
+    let transport = scoped_transport(db, root_id);
     transport.run_reaper().await;
 
     let (coordinator, pending_resumes) = Coordinator::from_db(
@@ -668,43 +699,27 @@ async fn run_recovery(db: &DatabaseConnection, state: Arc<RuntimeState>, root_id
         .map(|pr| pr.parent_task_id.clone())
         .collect();
 
-    for task_run in &tree {
-        match task_run.task_status.as_deref() {
-            Some("done") | Some("failed") => continue,
-            Some("awaiting_input") => continue,
-            _ => {
-                // Skip parents that have active (non-terminal) children — they
-                // are delegating and the coordinator handles them.
-                let has_active_children = tree.iter().any(|t| {
-                    t.parent_run_id.as_deref() == Some(task_run.id.as_str())
-                        && !matches!(t.task_status.as_deref(), Some("done") | Some("failed"))
-                });
-                if has_active_children {
-                    continue;
-                }
-                if pending_parent_ids.contains(&task_run.id) {
-                    continue;
-                }
-
-                let suspend_data = crud::get_suspension(db, &task_run.id).await.ok().flatten();
-                let executing = match executor.resume_from_state(task_run, suspend_data).await {
-                    Ok(e) => e,
-                    Err(e) => {
-                        tracing::warn!("resume_from_state failed for {}: {e}", task_run.id);
-                        continue;
-                    }
-                };
-                crud::update_run_running(db, &task_run.id).await.ok();
-                crud::update_task_status(db, &task_run.id, "running", None)
-                    .await
-                    .ok();
-                spawn_virtual_worker(
-                    transport.clone() as Arc<dyn WorkerTransport>,
-                    &task_run.id,
-                    executing,
-                );
+    for task_run in tree
+        .iter()
+        .filter(|t| needs_resume(t, &tree, &pending_parent_ids))
+    {
+        let suspend_data = crud::get_suspension(db, &task_run.id).await.ok().flatten();
+        let executing = match executor.resume_from_state(task_run, suspend_data).await {
+            Ok(e) => e,
+            Err(e) => {
+                tracing::warn!("resume_from_state failed for {}: {e}", task_run.id);
+                continue;
             }
-        }
+        };
+        crud::update_run_running(db, &task_run.id).await.ok();
+        crud::update_task_status(db, &task_run.id, "running", None)
+            .await
+            .ok();
+        spawn_virtual_worker(
+            transport.clone() as Arc<dyn WorkerTransport>,
+            &task_run.id,
+            executing,
+        );
     }
 
     let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
@@ -793,7 +808,7 @@ async fn test_agent_delegates_to_automation_recovery() {
     assert_eq!(wf.task_status.as_deref(), Some("needs_resume"));
 
     // Run recovery.
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     {
         let (answer_tx, _) = mpsc::channel::<String>(1);
         let (cancel_tx, _) = tokio::sync::watch::channel(false);
@@ -998,6 +1013,8 @@ async fn seed_agent_delegates_to_automation(db: &DatabaseConnection) -> (String,
 /// first principles, no crash recovery involved.
 #[tokio::test(flavor = "multi_thread")]
 async fn test_happy_path_analytics_automation_step_done() {
+    // bca: suppress(abc) -- the transport takes required run observers since domain
+    // AC0b: the explicit `RunObservers::none()` it is handed is one more call
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;
@@ -1017,12 +1034,16 @@ async fn test_happy_path_analytics_automation_step_done() {
     .await
     .expect("insert root");
 
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     // Scoped to `root_id`, matching every production `Worker` site: a
     // coordinator's own worker claims its subtree via
     // `claim_task_under_root`. An unscoped transport claims nothing, so it
     // would starve this worker forever.
-    let transport = DurableTransport::new_scoped(db.clone(), root_id.clone());
+    let transport = DurableTransport::new_scoped(
+        db.clone(),
+        root_id.clone(),
+        &agentic_runtime::state::RunObservers::none(),
+    );
     transport.run_reaper().await;
 
     let executor = Arc::new(HappyPathExecutor { db: db.clone() });
@@ -1386,7 +1407,7 @@ async fn test_recovery_processes_stuck_needs_resume_analytics_run() {
     );
 
     // Now invoke the second half — what the app startup is supposed to do.
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let platform: Arc<dyn agentic_pipeline::platform::PlatformContext> =
         Arc::new(FakePlatform::default());
 
@@ -1457,7 +1478,7 @@ async fn test_graceful_shutdown_marks_active_runs_resumable() {
 
     // Register the run in RuntimeState — `shutdown_all` only touches rows
     // whose `cancel_tx` is live, matching what the real lifecycle sees.
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let (answer_tx, _) = mpsc::channel::<String>(1);
     let (cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
     state.register(&run_id, answer_tx, cancel_tx);

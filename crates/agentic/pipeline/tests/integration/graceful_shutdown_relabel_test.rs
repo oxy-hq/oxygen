@@ -34,7 +34,7 @@ async fn a_run_recovery_finished_is_still_done_after_the_next_shutdown() {
     let ws = Uuid::new_v4();
     let function = Flaky::new(0);
     let run_id = fire_function(&db, ws, None).await;
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
 
     latency_pass_with_state(&db, ws, &function, state.clone()).await;
     let run = settle(&db, &run_id).await;
@@ -69,7 +69,7 @@ async fn shutdown_all_marks_only_unfinished_runs() {
         eprintln!("skipping: no DB available");
         return;
     };
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let mut cancels = Vec::new();
     let mut runs = Vec::new();
     for status in ["running", "done", "failed", "cancelled", "timed_out"] {

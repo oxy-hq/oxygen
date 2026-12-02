@@ -171,7 +171,7 @@ pub(crate) fn flat_api() -> Router {
             // service (`oxy-api-admin`'s since 2026-11-20).
             .chain(oxy_api_admin::admin_sections())
             .collect(),
-        oxy_api_admin::admin_nests()
+        oxy_api_admin::admin_nests(agentic_runtime::state::RunObservers::none())
             .into_iter()
             // The compile console, over the compile ports its handlers take
             // (the state seam `oxy-server` builds from `AppState`).

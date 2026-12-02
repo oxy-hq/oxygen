@@ -307,11 +307,7 @@ fn custom(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
         // The chunked airway backfill is this crate's own kind: it needs the
         // run's workspace platform, which only this executor holds.
         if kind == crate::backfill_task::AIRWAY_BACKFILL_RANGE_KIND {
-            return crate::backfill_task::execute_backfill_range(
-                e.db.clone(),
-                e.platform.clone(),
-                payload,
-            );
+            return crate::backfill_task::execute_for(e, payload);
         }
         let handler = e.custom_executors.get(kind);
         if let Some(handler) = handler {

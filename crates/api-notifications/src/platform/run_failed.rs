@@ -31,7 +31,7 @@
 use std::sync::Arc;
 
 use agentic_runtime::entity::run;
-use agentic_runtime::lifecycle::failure_hook::{RunFailureObserver, set_run_failure_observer};
+use agentic_runtime::lifecycle::run_observers::RunFailureObserver;
 use async_trait::async_trait;
 use chrono::Utc;
 use entity::workspaces;
@@ -45,11 +45,11 @@ use super::run_streak::{self, REMINDER_AFTER, Source};
 use super::send::{self, PlatformSent, notify};
 use super::subjects::run_record;
 
-/// Install the observer. Called at `oxy serve` and `oxy worker` boot: either
-/// can drive a run to its end. `queue` is where the notice's delivery is
-/// queued, handed down by oxy-server.
-pub fn install(queue: Arc<DeliveryQueue>) {
-    set_run_failure_observer(Arc::new(RunFailureNotices { queue }));
+/// The failure observer every `RuntimeState` the host builds reports to
+/// ([`crate::run_observers`], domain AC0b). `queue` is where the notice's
+/// delivery is queued, handed down by oxy-server.
+pub fn observer(queue: Arc<DeliveryQueue>) -> Arc<RunFailureNotices> {
+    Arc::new(RunFailureNotices { queue })
 }
 
 /// The observer. Holds no connection: it takes the process's pool when a run

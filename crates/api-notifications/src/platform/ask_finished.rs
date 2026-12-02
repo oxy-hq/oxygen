@@ -29,10 +29,10 @@
 use std::sync::Arc;
 
 use agentic_runtime::entity::run;
-use agentic_runtime::lifecycle::done_hook::{RunDoneObserver, set_run_done_observer};
 use agentic_runtime::lifecycle::notice_request::{
     NoticeRequestObserver, notice_requested, set_notice_request_observer,
 };
+use agentic_runtime::lifecycle::run_observers::RunDoneObserver;
 use async_trait::async_trait;
 use entity::{threads, workspaces};
 use oxy_notifications::ports::DeliveryQueue;
@@ -56,14 +56,17 @@ pub const BODY_MAX: usize = 120;
 /// The runs' `source_type` for Ask (`agentic-pipeline`'s analytics domain).
 const ANALYTICS: &str = "analytics";
 
-/// Install the observers. Called at `oxy serve` and `oxy worker` boot, beside
-/// `run_failed::install`: either can drive a run to its end, and either can
-/// answer the request route. `queue` is where the notice's delivery is
-/// queued, handed down by oxy-server.
+/// Install the request route's observer. Called at `oxy serve` and `oxy
+/// worker` boot: either can answer the request route. `queue` is where the
+/// notice's delivery is queued, handed down by oxy-server.
 pub fn install(queue: Arc<DeliveryQueue>) {
-    let notices = Arc::new(AskFinishedNotices { queue });
-    set_run_done_observer(notices.clone());
-    set_notice_request_observer(notices);
+    set_notice_request_observer(observer(queue));
+}
+
+/// The done observer every `RuntimeState` the host builds reports to
+/// ([`crate::run_observers`], domain AC0b).
+pub fn observer(queue: Arc<DeliveryQueue>) -> Arc<AskFinishedNotices> {
+    Arc::new(AskFinishedNotices { queue })
 }
 
 /// The done observer, and the request route's for a run that already ended.

@@ -41,6 +41,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
+        agentic_runtime::state::RunObservers::none(),
     );
     let state = AppState {
         enterprise: false,
@@ -103,7 +104,7 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
             automation: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
                 agentic_pipeline::drivers::PipelineDeps {
                     db: db.clone(),
-                    runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                    runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
                     router: agentic_runtime::router::noop_router(),
                 },
             )
@@ -143,7 +144,7 @@ pub(crate) fn spawn_driver(
     platform: Arc<OxyProjectContext>,
     workspace_id: Uuid,
 ) -> JoinHandle<()> {
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     tokio::spawn(async move {
         loop {
             drive_once(&db, &state, &platform, workspace_id).await;

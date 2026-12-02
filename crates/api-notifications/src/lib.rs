@@ -320,14 +320,29 @@ pub fn seam() -> NotificationsSeam {
 /// through: oxy-server's one adapter, handed in through the seam.
 fn install_process_hooks(queue: Arc<oxy_notifications::ports::DeliveryQueue>) -> bool {
     oxy_notifications::inline::install(delivery::deliver_inline);
-    // A run this process drives to a terminal failure is announced to whoever
-    // started it (`oxy.run_failed`); an Ask run whose asker wanted to hear when
-    // it ended, done or failed, to them (`oxy.ask_finished`), and each time it
-    // stops to ask them something (`oxy.ask_waiting`).
-    platform::run_failed::install(queue.clone());
-    platform::ask_finished::install(queue.clone());
-    platform::ask_waiting::install(queue);
+    // The run notices themselves are not installed here: they are
+    // `run_observers`, which the host hands every `RuntimeState` it builds.
+    // What stays process-wide is the request route's observer, for a run that
+    // already ended when its asker asked to hear of it.
+    platform::ask_finished::install(queue);
     web_push::register_if_configured()
+}
+
+/// The agentic-runtime run observers that raise run notices (domain AC0b): a
+/// run driven to a terminal failure is announced to whoever started it
+/// (`oxy.run_failed`); an Ask run whose asker wanted to hear when it ended,
+/// done or failed, to them (`oxy.ask_finished`), and each time it stops to
+/// ask them something (`oxy.ask_waiting`). Required by every `RuntimeState`
+/// oxy-server builds; `queue` is the kernel `RunQueue` the notices are
+/// delivered through, oxy-server's one adapter.
+pub fn run_observers(
+    queue: Arc<oxy_notifications::ports::DeliveryQueue>,
+) -> agentic_runtime::state::RunObservers {
+    agentic_runtime::state::RunObservers::new(
+        platform::ask_finished::observer(queue.clone()),
+        platform::run_failed::observer(queue.clone()),
+        platform::ask_waiting::observer(queue),
+    )
 }
 
 /// The live catalogue, as the staff console's app test reads it

@@ -92,7 +92,7 @@ async fn the_tick_takes_a_dead_replicas_chat_and_nothing_a_live_process_holds() 
     let base: Arc<dyn PlatformContext> = Arc::new(FakePlatform);
     agentic_pipeline::recovery::recover_stranded_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         base,
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),

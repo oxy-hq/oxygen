@@ -260,7 +260,7 @@ enum Reuse {
 #[allow(clippy::too_many_arguments)]
 async fn run_airway_window(
     db: &DatabaseConnection,
-    platform: &Arc<dyn PlatformContext>,
+    host: &crate::backfill_host::BackfillHost,
     pipeline_ref: &str,
     variables: Option<Value>,
     resources: Vec<String>,
@@ -296,7 +296,8 @@ async fn run_airway_window(
             // On conflict, fall through to `None` (seed a fresh run below)
             // rather than erroring: the caller already treats a reap the same
             // way, and a chunk that can't reuse its run is not a chunk failure.
-            let lease_ok = match reacquire_chunk_lease(db, platform, pipeline_ref, rid).await {
+            let lease_ok = match reacquire_chunk_lease(db, &host.platform, pipeline_ref, rid).await
+            {
                 Ok(ok) => ok,
                 Err(e) => {
                     tracing::warn!(run_id = %rid, error = %e,
@@ -424,8 +425,8 @@ async fn run_airway_window(
                 backfill_from: Some(backfill_from),
                 backfill_to: Some(backfill_to),
             };
-            let workspace = crate::platform::workspace_of(&platform);
-            let workspace_id = platform.workspace_id();
+            let workspace = crate::platform::workspace_of(&host.platform);
+            let workspace_id = host.platform.workspace_id();
             let rid = start_airway_run(
                 db,
                 workspace.as_ref(),
@@ -445,14 +446,16 @@ async fn run_airway_window(
         }
     };
 
-    let state = Arc::new(RuntimeState::new());
+    // The chunk's own state (its cancel and answer registrations end with it),
+    // reporting to the host's observers like every other run.
+    let state = Arc::new(RuntimeState::new(&host.observers));
     let (cancel_tx, cancel_rx) = watch::channel(false);
     state.register(&run_id, mpsc::channel::<String>(1).0, cancel_tx);
     spawn_airway_run_drive(
         db.clone(),
         Arc::clone(&state),
         run_id.clone(),
-        Arc::clone(platform),
+        Arc::clone(&host.platform),
         cancel_rx,
         Arc::new(NoopTaskRouter),
     );
@@ -754,7 +757,7 @@ pub struct BackfillSummary {
 #[allow(clippy::too_many_arguments)]
 async fn run_one_chunk(
     db: DatabaseConnection,
-    platform: Arc<dyn PlatformContext>,
+    host: crate::backfill_host::BackfillHost,
     backfill_range_id: Uuid,
     pipeline_ref: String,
     variables: Option<Value>,
@@ -763,7 +766,7 @@ async fn run_one_chunk(
 ) -> Result<ChunkProgress, AirwayRunError> {
     let label = format!("{} → {}", chunk.start.date_naive(), chunk.end.date_naive());
     let (ps, pe) = (chunk.start.fixed_offset(), chunk.end.fixed_offset());
-    let workspace_id = platform.workspace_id();
+    let workspace_id = host.platform.workspace_id();
     // The row was pre-created by the driver; find-or-create is idempotent.
     let cp = checkpoint_upsert_pending(&db, backfill_range_id, workspace_id, &pipeline_ref, ps, pe)
         .await?;
@@ -779,7 +782,7 @@ async fn run_one_chunk(
     // otherwise seed a fresh run. Keeps the checkpoint's run_id stable.
     let (disposition, note) = match run_airway_window(
         &db,
-        &platform,
+        &host,
         &pipeline_ref,
         variables,
         resources,
@@ -1066,7 +1069,7 @@ pub async fn create_backfill_range(
 /// and nothing else.
 pub async fn drive_backfill_range(
     db: &DatabaseConnection,
-    platform: Arc<dyn PlatformContext>,
+    host: crate::backfill_host::BackfillHost,
     range_id: Uuid,
     variables: Option<Value>,
     on_progress: impl FnMut(ChunkProgress),
@@ -1075,7 +1078,7 @@ pub async fn drive_backfill_range(
     // drive now runs on a worker from a queued task, and a range id must never
     // drive another tenant's range.
     let range = BackfillRange::find_by_id(range_id)
-        .filter(RangeCol::WorkspaceId.eq(platform.workspace_id()))
+        .filter(RangeCol::WorkspaceId.eq(host.platform.workspace_id()))
         .one(db)
         .await?
         .ok_or_else(|| {
@@ -1121,7 +1124,7 @@ pub async fn drive_backfill_range(
     }
     let summary = run_chunks(
         db,
-        platform,
+        host,
         range_id,
         &range.pipeline_ref,
         variables,
@@ -1142,7 +1145,7 @@ pub async fn drive_backfill_range(
 #[allow(clippy::too_many_arguments)]
 async fn run_chunks(
     db: &DatabaseConnection,
-    platform: Arc<dyn PlatformContext>,
+    host: crate::backfill_host::BackfillHost,
     backfill_range_id: Uuid,
     pipeline_ref: &str,
     variables: Option<Value>,
@@ -1163,7 +1166,7 @@ async fn run_chunks(
     let mut running = futures::stream::iter(chunks.into_iter().map(|chunk| {
         run_one_chunk(
             db.clone(),
-            platform.clone(),
+            host.clone(),
             backfill_range_id,
             pipeline_ref.to_string(),
             variables.clone(),
@@ -1238,7 +1241,7 @@ async fn rollup_range_status(db: &DatabaseConnection, range_id: Uuid) -> Result<
 /// so it's race-safe. Rolls the range status up afterward.
 pub async fn resume_backfill_range(
     db: &DatabaseConnection,
-    platform: Arc<dyn PlatformContext>,
+    host: crate::backfill_host::BackfillHost,
     range_id: Uuid,
     variables: Option<Value>,
     on_progress: impl FnMut(ChunkProgress),
@@ -1246,7 +1249,7 @@ pub async fn resume_backfill_range(
     // Gate on the caller's workspace so a range_id from another tenant can't be
     // driven cross-tenant.
     let range = BackfillRange::find_by_id(range_id)
-        .filter(RangeCol::WorkspaceId.eq(platform.workspace_id()))
+        .filter(RangeCol::WorkspaceId.eq(host.platform.workspace_id()))
         .one(db)
         .await?
         .ok_or_else(|| {
@@ -1286,7 +1289,7 @@ pub async fn resume_backfill_range(
         .collect();
     let summary = run_chunks(
         db,
-        platform,
+        host,
         range_id,
         &range.pipeline_ref,
         variables,

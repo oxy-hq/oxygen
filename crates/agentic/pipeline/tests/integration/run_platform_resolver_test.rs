@@ -200,7 +200,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
     let router = || -> Arc<dyn agentic_runtime::router::TaskRouter> {
         Arc::new(agentic_runtime::router::NoopTaskRouter)
     };
-    let state = || Arc::new(RuntimeState::new());
+    let state = || Arc::new(RuntimeState::telling_nobody());
 
     // The latency worker's path.
     let (ws, served, refused, r) = two_runs(&db, "pending").await;

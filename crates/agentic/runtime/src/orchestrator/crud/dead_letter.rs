@@ -49,10 +49,12 @@ pub enum DeadLetterRun {
 
 /// Fail the root run owning dead-lettered `task_id`, **unless something still
 /// holds it**. See the module docs for the rule.
+/// `observers` is told the root failed, after the commit.
 pub async fn fail_dead_lettered_run(
     db: &DatabaseConnection,
     task_id: &str,
     error: &str,
+    observers: &crate::lifecycle::run_observers::RunObservers,
 ) -> Result<DeadLetterRun, DbErr> {
     let Some(run_id) = super::recovery::owning_run_id(db, task_id).await? else {
         return Ok(DeadLetterRun::NoRun);
@@ -78,8 +80,37 @@ pub async fn fail_dead_lettered_run(
     // Best-effort: the row is committed, and the failure observer below must
     // run whether or not a second acquire succeeds.
     crate::lifecycle::crud::notify_run_events_best_effort(db, &run_id).await;
-    crate::lifecycle::failure_hook::root_run_failed(&run_id).await;
+    observers.root_run_failed(&run_id).await;
     Ok(DeadLetterRun::Failed { run_id })
+}
+
+/// End the run of a task the reaper just dead-lettered, unless something still
+/// holds it (see the module docs). The reaper used to stop at the queue
+/// row, leaving the run `running` with nothing that would ever select it.
+///
+/// Best-effort: the row is `dead` and counted already, so a failure is logged
+/// and the run stays as it was.
+pub(super) async fn end_reaped_run(
+    db: &DatabaseConnection,
+    task_id: &str,
+    claims: i32,
+    observers: &crate::lifecycle::run_observers::RunObservers,
+) {
+    let error = reaper_dead_letter_message(claims);
+    match fail_dead_lettered_run(db, task_id, &error, observers).await {
+        Ok(DeadLetterRun::Failed { run_id }) => tracing::warn!(
+            target: "background", %task_id, %run_id,
+            "run failed: the reaper dead-lettered its task and nothing is driving it"
+        ),
+        Ok(outcome) => tracing::debug!(
+            target: "background", %task_id, ?outcome,
+            "reaper dead-letter: run left to its driver"
+        ),
+        Err(e) => tracing::error!(
+            target: "background", %task_id, error = %e,
+            "reaper dead-letter: could not end its run"
+        ),
+    }
 }
 
 /// `$1` root run id, `$2` error, `$3` lease TTL. The `root` CTE is the whole

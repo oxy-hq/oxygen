@@ -66,6 +66,7 @@ fn replica(db: &DatabaseConnection, workspace_id: Uuid) -> (Router, Arc<AgenticS
         CancellationToken::new(),
         db.clone(),
         Arc::new(NoThreads),
+        agentic_runtime::state::RunObservers::none(),
     ));
     let platform: Arc<dyn PlatformContext> = Arc::new(Platform { workspace_id });
     let user = AuthenticatedUser {

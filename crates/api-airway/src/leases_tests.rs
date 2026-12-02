@@ -186,7 +186,7 @@ async fn a_lease_table_the_port_cannot_read_is_a_db_failure_on_both_routes() {
     let airway = agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
         agentic_pipeline::drivers::PipelineDeps {
             db,
-            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::new()),
+            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
             router: agentic_runtime::router::noop_router(),
         },
     )

@@ -269,7 +269,7 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
         airway: agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
             agentic_pipeline::drivers::PipelineDeps {
                 db: fx.db.clone(),
-                runtime: Arc::new(agentic_runtime::state::RuntimeState::new()),
+                runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
                 router: agentic_runtime::router::noop_router(),
             },
         )

@@ -9,6 +9,7 @@ use tokio::sync::{Notify, mpsc, watch};
 
 use crate::lifecycle::crud;
 use crate::lifecycle::remote_wake::RemoteWakes;
+pub use crate::lifecycle::run_observers::RunObservers;
 
 /// Shared state for all in-flight pipeline runs.
 ///
@@ -30,23 +31,30 @@ pub struct RuntimeState {
     pub cancel_txs: DashMap<String, watch::Sender<bool>>,
     /// In-memory run status cache.
     pub statuses: DashMap<String, RunStatus>,
-}
-
-impl Default for RuntimeState {
-    fn default() -> Self {
-        Self::new()
-    }
+    /// Who is told when a root run ends or stops for input (domain AC0b).
+    /// Required: the host passes its own, a caller with no host
+    /// [`RunObservers::none`] (or [`Self::telling_nobody`]).
+    pub observers: RunObservers,
 }
 
 impl RuntimeState {
-    pub fn new() -> Self {
+    pub fn new(observers: &RunObservers) -> Self {
         Self {
             notifiers: DashMap::new(),
             remote_wakes: Arc::new(RemoteWakes::new()),
             answer_txs: DashMap::new(),
             cancel_txs: DashMap::new(),
             statuses: DashMap::new(),
+            observers: observers.clone(),
         }
+    }
+
+    /// A state whose runs tell nobody when they end: for tests, the CLI and a
+    /// drivers set that runs nothing. Named so the choice is visible where it
+    /// is made; a host builds its states with [`Self::new`] and its own
+    /// observers.
+    pub fn telling_nobody() -> Self {
+        Self::new(&RunObservers::none())
     }
 
     /// Register a new active run; called before spawning the pipeline task.

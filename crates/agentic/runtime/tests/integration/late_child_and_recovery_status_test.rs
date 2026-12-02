@@ -200,7 +200,7 @@ async fn drive(
     let (answer_tx, answer_rx) = mpsc::channel::<String>(1);
     let mut coordinator = Coordinator::new(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         transport.clone() as Arc<dyn CoordinatorTransport>,
     );
     if let Some(timeout) = suspend_timeout {
@@ -378,7 +378,7 @@ async fn rebuild(
     let transport = LocalTransport::with_defaults();
     let (coordinator, pending) = Coordinator::from_db(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         transport.clone() as Arc<dyn CoordinatorTransport>,
         root,
     )

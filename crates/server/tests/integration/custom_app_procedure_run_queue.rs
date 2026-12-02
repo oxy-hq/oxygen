@@ -359,9 +359,14 @@ async fn a_run_its_driver_abandoned_is_closed_by_the_poll() {
     let app = replica(&f.t.db);
     let run_id = start(&app, f.workspace_id).await;
 
-    agentic_runtime::crud::retire_run(&f.t.db, &run_id, "exceeded 4 recovery attempts")
-        .await
-        .expect("retire, as the recovery loop does");
+    agentic_runtime::crud::retire_run(
+        &f.t.db,
+        &run_id,
+        "exceeded 4 recovery attempts",
+        &agentic_runtime::state::RunObservers::none(),
+    )
+    .await
+    .expect("retire, as the recovery loop does");
 
     assert_eq!(
         poll(&app, f.workspace_id, &run_id).await,

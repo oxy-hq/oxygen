@@ -187,7 +187,8 @@ pub fn spawn_automation_run_drive(
     // coordinator receives the outcome (the task isn't in its in-memory
     // `self.tasks` map), `handle_done` early-returns, and the right
     // coordinator hangs forever waiting for a child that's already done.
-    let transport = DurableTransport::with_router(db.clone(), router, Some(run_id.clone()));
+    let transport =
+        DurableTransport::with_router(db.clone(), router, Some(run_id.clone()), &state.observers);
 
     let lease_db = db.clone();
     let mut coordinator = Coordinator::new(

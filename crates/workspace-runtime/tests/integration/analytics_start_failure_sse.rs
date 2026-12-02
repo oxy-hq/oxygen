@@ -147,6 +147,7 @@ fn routers_as(db: &DatabaseConnection, platform: Platform, user: &AuthenticatedU
         CancellationToken::new(),
         db.clone(),
         Arc::new(OxyThreadOwnerLookup::new(db.clone())),
+        agentic_runtime::state::RunObservers::none(),
     ));
     let drivers = PipelineDrivers::over(&state);
     let platform: Arc<dyn PlatformContext> = Arc::new(platform);

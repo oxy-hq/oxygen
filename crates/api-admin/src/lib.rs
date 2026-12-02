@@ -121,11 +121,14 @@ const ROUTE_ROLES: &[RouteRoleDecl] = &[RouteRoleDecl {
 /// machinery, not tenant data — `PlatformOperate` — and the handlers narrow by
 /// grant scope themselves (`internal_jobs_reach`). `oxy-app` applies the
 /// guards; this crate only names the capability.
-pub fn admin_nests() -> Vec<AdminNest> {
+///
+/// `run_observers` is who the staff reaper's failed runs are told to (domain
+/// AC0b): oxy-server passes its own.
+pub fn admin_nests(run_observers: agentic_runtime::state::RunObservers) -> Vec<AdminNest> {
     vec![AdminNest {
         prefix: "/internal-jobs",
         capability: Action::PlatformOperate,
-        routes: internal_jobs::router().with_state(()),
+        routes: internal_jobs::router().with_state(run_observers),
         role: RouteRole::FleetOk,
         why: "job admin reads the task queue tables",
     }]

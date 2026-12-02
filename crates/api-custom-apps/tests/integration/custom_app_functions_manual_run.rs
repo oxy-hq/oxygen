@@ -315,7 +315,7 @@ pub(crate) fn spawn_driver(
         }),
     );
     let registry = Arc::new(registry);
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let router = noop_router();
     tokio::spawn(async move {
         loop {

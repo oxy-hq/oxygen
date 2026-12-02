@@ -175,7 +175,7 @@ where
 {
     let (_root, platform) = bound_platform(db).await;
     reset_leaks();
-    let state = Arc::new(RuntimeState::new());
+    let state = Arc::new(RuntimeState::telling_nobody());
     let resolver = preview_resolver(db);
     // What `drive_policy_for(Role::Worker, _)` returns; pinned by its own
     // unit tests, spelled here because that function is private to the router.

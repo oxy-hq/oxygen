@@ -435,7 +435,8 @@ pub fn spawn_airway_run_drive(
         state.clone(),
     ));
 
-    let transport = DurableTransport::with_router(db.clone(), router, Some(run_id.clone()));
+    let transport =
+        DurableTransport::with_router(db.clone(), router, Some(run_id.clone()), &state.observers);
 
     let lease_db = db.clone();
     let mut coordinator = Coordinator::new(

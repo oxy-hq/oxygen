@@ -228,14 +228,29 @@ async fn a_bounded_grant_cannot_reenqueue_or_delete_another_orgs_dead_task() {
 async fn a_bounded_grant_cannot_run_the_fleet_wide_reaper_or_retention_sweep() {
     let w = world().await;
 
-    let reaper = reply(run_reaper(as_actor(&w.bounded)).await).await;
+    let reaper = reply(
+        run_reaper(
+            axum::extract::State(agentic_runtime::state::RunObservers::none()),
+            as_actor(&w.bounded),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(reaper.status, StatusCode::NOT_FOUND);
     let retention = reply(run_retention(as_actor(&w.bounded)).await).await;
     assert_eq!(retention.status, StatusCode::NOT_FOUND);
 
     for (who, actor) in w.everything_readers() {
         assert_eq!(
-            reply(run_reaper(as_actor(actor)).await).await.status,
+            reply(
+                run_reaper(
+                    axum::extract::State(agentic_runtime::state::RunObservers::none()),
+                    as_actor(actor)
+                )
+                .await
+            )
+            .await
+            .status,
             StatusCode::OK,
             "{who}"
         );

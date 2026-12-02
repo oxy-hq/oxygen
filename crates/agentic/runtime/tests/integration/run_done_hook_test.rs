@@ -17,12 +17,12 @@ use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
-use agentic_runtime::lifecycle::done_hook::{RunDoneObserver, set_run_done_observer};
-use agentic_runtime::lifecycle::failure_hook::{RunFailureObserver, set_run_failure_observer};
 use agentic_runtime::lifecycle::notice_request::{
     NoticeRequestObserver, notice_requested, request_notice, set_notice_request_observer,
 };
-use agentic_runtime::lifecycle::suspend_hook::{RunSuspendedObserver, set_run_suspended_observer};
+use agentic_runtime::lifecycle::run_observers::{
+    RunDoneObserver, RunFailureObserver, RunObservers, RunSuspendedObserver,
+};
 use agentic_runtime::orchestrator::transport::DurableTransport;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
@@ -72,11 +72,13 @@ impl Recorder {
             requested: Seen::default(),
             suspended: Seen::default(),
         });
-        set_run_done_observer(recorder.clone());
-        set_run_failure_observer(recorder.clone());
         set_notice_request_observer(recorder.clone());
-        set_run_suspended_observer(recorder.clone());
         recorder
+    }
+
+    /// The run observers a state hands this recorder.
+    fn observers(self: &Arc<Self>) -> RunObservers {
+        RunObservers::new(self.clone(), self.clone(), self.clone())
     }
 
     fn seen(&self) -> Vec<(String, Option<String>)> {
@@ -153,10 +155,14 @@ async fn a_root_run_done_tells_the_observer_after_its_status_is_written() {
     .await
     .unwrap();
 
-    let transport = DurableTransport::new_scoped(db.clone(), run_id.clone());
+    let transport = DurableTransport::new_scoped(
+        db.clone(),
+        run_id.clone(),
+        &agentic_runtime::state::RunObservers::none(),
+    );
     let mut coordinator = Coordinator::new(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::new(&recorder.observers())),
         transport.clone() as Arc<dyn CoordinatorTransport>,
     );
     coordinator
@@ -287,10 +293,14 @@ async fn a_root_run_that_stops_for_input_tells_the_suspend_observer() {
     .await
     .unwrap();
 
-    let transport = DurableTransport::new_scoped(db.clone(), run_id.clone());
+    let transport = DurableTransport::new_scoped(
+        db.clone(),
+        run_id.clone(),
+        &agentic_runtime::state::RunObservers::none(),
+    );
     let mut coordinator = Coordinator::new(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::new(&recorder.observers())),
         transport.clone() as Arc<dyn CoordinatorTransport>,
     );
     coordinator

@@ -148,7 +148,9 @@ async fn the_periodic_tick_reads_the_same_clock_as_the_latency_worker() {
     );
 
     // The reaper frees it, as the tick's own pre-pass does.
-    let reaped = crud::reap_stale_tasks(&db).await.unwrap();
+    let reaped = crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        .await
+        .unwrap();
     assert!(reaped.requeued >= 1, "the stale claim was not re-queued");
 
     let tick = stranded_unclaimed_secs(&db, &run_id)

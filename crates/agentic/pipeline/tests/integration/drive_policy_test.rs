@@ -111,7 +111,7 @@ async fn drive_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) {
     let base: Arc<dyn PlatformContext> = Arc::new(FakePlatform);
     recover_pending_global_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         base,
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
@@ -313,7 +313,7 @@ async fn stranded_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) {
     let base: Arc<dyn PlatformContext> = Arc::new(FakePlatform);
     recover_stranded_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         base,
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
@@ -469,7 +469,7 @@ async fn startup_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) ->
     let would = Arc::new(WouldDrive::default());
     recover_active_runs(
         db.clone(),
-        Arc::new(RuntimeState::new()),
+        Arc::new(RuntimeState::telling_nobody()),
         base,
         would.clone(),
         Arc::new(agentic_runtime::router::NoopTaskRouter),

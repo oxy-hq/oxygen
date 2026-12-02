@@ -648,7 +648,11 @@ async fn new_agentic_state(
     // router to avoid exactly this kind of duplication, and these loops
     // are not. That looks unintended rather than decided; collapsing
     // them wants its own change (and a test), not a rider on a doc pass.
-    let bg_cancel = agentic_runtime::background::start(db.clone(), router.clone());
+    let bg_cancel = agentic_runtime::background::start(
+        db.clone(),
+        router.clone(),
+        crate::runtime_host::run_observers(),
+    );
     let shutdown_for_bg = shutdown_token.clone();
     tokio::spawn(async move {
         shutdown_for_bg.cancelled().await;
@@ -656,9 +660,14 @@ async fn new_agentic_state(
     });
 
     let state = Arc::new(
-        agentic_pipeline::state::new_agentic_state(shutdown_token, db, thread_owner)
-            .with_router(router)
-            .with_queued_starts(true),
+        agentic_pipeline::state::new_agentic_state(
+            shutdown_token,
+            db,
+            thread_owner,
+            crate::runtime_host::run_observers(),
+        )
+        .with_router(router)
+        .with_queued_starts(true),
     );
     // A run driven on another pod appends to `agentic_run_events` and NOTIFYs
     // `oxy_run_events`; the listener above hands the run id to this state's

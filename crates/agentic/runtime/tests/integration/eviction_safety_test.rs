@@ -235,7 +235,9 @@ async fn reap_reports_requeue_and_dead_letter_separately() {
     .unwrap();
     expire_heartbeat(&db, &doomed).await;
 
-    let outcome = crud::reap_stale_tasks(&db).await.unwrap();
+    let outcome = crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        .await
+        .unwrap();
 
     assert!(outcome.requeued >= 1, "expected a requeue, got {outcome:?}");
     assert!(
@@ -295,7 +297,8 @@ async fn reap_counters_increment_via_a_call_site_other_than_run_reaper_cycle() {
 
     // Reap through DurableTransport::run_reaper, NOT
     // background::run_reaper_cycle.
-    let transport = DurableTransport::new(db.clone());
+    let transport =
+        DurableTransport::new(db.clone(), &agentic_runtime::state::RunObservers::none());
     let outcome = transport.run_reaper().await;
     assert!(outcome.requeued >= 1, "expected a requeue, got {outcome:?}");
     assert!(
@@ -330,7 +333,9 @@ async fn reap_nulls_last_heartbeat_on_requeue() {
     claim_or_fail(&db, "w-1", &task_id).await;
     expire_heartbeat(&db, &task_id).await;
 
-    crud::reap_stale_tasks(&db).await.unwrap();
+    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        .await
+        .unwrap();
 
     let r = row(&db, &task_id).await;
     assert_eq!(r.queue_status, "queued");
@@ -408,7 +413,9 @@ async fn hard_crash_still_charges_the_budget() {
     for _ in 0..3 {
         claim_or_fail(&db, "crasher", &task_id).await;
         expire_heartbeat(&db, &task_id).await;
-        crud::reap_stale_tasks(&db).await.unwrap();
+        crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+            .await
+            .unwrap();
     }
 
     assert_eq!(
@@ -518,7 +525,9 @@ async fn releasing_twice_is_a_no_op_and_does_not_double_refund() {
     // second pass correctly matches nothing, 0 if it refunds again.
     claim_or_fail(&db, "w-twice", &task_id).await;
     expire_heartbeat(&db, &task_id).await;
-    crud::reap_stale_tasks(&db).await.unwrap();
+    crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        .await
+        .unwrap();
     claim_or_fail(&db, "w-twice", &task_id).await;
     assert_eq!(
         row(&db, &task_id).await.claim_count,
@@ -1078,7 +1087,9 @@ async fn reap_reports_which_tasks_were_dead_lettered() {
     .unwrap();
     expire_heartbeat(&db, &doomed).await;
 
-    let outcome = crud::reap_stale_tasks(&db).await.unwrap();
+    let outcome = crud::reap_stale_tasks(&db, &agentic_runtime::state::RunObservers::none())
+        .await
+        .unwrap();
 
     let reaped = outcome
         .dead_tasks
@@ -1422,7 +1433,8 @@ async fn a_dead_lettered_task_fails_its_run() {
     .await
     .unwrap();
 
-    let transport = DurableTransport::new(db.clone());
+    let transport =
+        DurableTransport::new(db.clone(), &agentic_runtime::state::RunObservers::none());
     transport
         .send(WorkerMessage::Defer {
             task_id: task_id.clone(),
@@ -1514,7 +1526,8 @@ async fn a_dead_lettered_child_task_reaches_its_coordinator() {
     .await
     .unwrap();
 
-    let transport = DurableTransport::new(db.clone());
+    let transport =
+        DurableTransport::new(db.clone(), &agentic_runtime::state::RunObservers::none());
     transport
         .send(WorkerMessage::Defer {
             task_id: child_id.clone(),
@@ -1593,9 +1606,14 @@ async fn a_dead_lettered_child_of_an_unheld_tree_fails_its_root_run() {
     .await
     .unwrap();
 
-    let outcome = crud::fail_dead_lettered_run(&db, &child_id, "dead-lettered: test")
-        .await
-        .unwrap();
+    let outcome = crud::fail_dead_lettered_run(
+        &db,
+        &child_id,
+        "dead-lettered: test",
+        &agentic_runtime::state::RunObservers::none(),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         outcome,
         crud::DeadLetterRun::Failed {
@@ -1642,9 +1660,14 @@ async fn retiring_a_root_leaves_an_already_finished_child_alone() {
         .await
         .expect("the child finished before the root was retired");
 
-    crud::retire_run(&db, &root_id, "exhausted")
-        .await
-        .expect("retire the root");
+    crud::retire_run(
+        &db,
+        &root_id,
+        "exhausted",
+        &agentic_runtime::state::RunObservers::none(),
+    )
+    .await
+    .expect("retire the root");
 
     let child = agentic_runtime::entity::run::Entity::find_by_id(done_child.clone())
         .one(&db)
