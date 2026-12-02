@@ -13,6 +13,7 @@ import {
   jobsForCause,
   maskError
 } from "./failureCauses";
+import fixtures from "./failureSignatures.fixtures.json";
 
 const NOW = new Date("2026-12-02T12:00:00Z").getTime();
 
@@ -56,14 +57,30 @@ const job = (over: Partial<QueueRow> = {}): QueueRow => ({
 });
 
 describe("maskError", () => {
-  it("masks a UUID whole before it masks digits", () => {
-    expect(
-      maskError("usage backfill of workspace 872df83f-aca2-5318-ab55-15a4eea22553: 3 retries")
-    ).toBe("usage backfill of workspace …: # retries");
+  // The same list the Rust side runs through Postgres: both must produce each signature.
+  it.each(fixtures.cases)("masks $fault as the server does", ({ input, signature }) => {
+    expect(maskError(input)).toBe(signature);
   });
 
-  it("masks every run of digits, and reads a missing message as empty", () => {
-    expect(maskError("27 of 30 rollups failed")).toBe("# of # rollups failed");
+  it("gives one fault one signature, and two faults two", () => {
+    const byFault = new Map<string, Set<string>>();
+    for (const c of fixtures.cases) {
+      const set = byFault.get(c.fault) ?? new Set<string>();
+      set.add(maskError(c.input));
+      byFault.set(c.fault, set);
+    }
+    for (const [fault, set] of byFault) expect([fault, set.size]).toEqual([fault, 1]);
+    const signatures = [...byFault.values()].map((set) => [...set][0]);
+    expect(new Set(signatures).size).toBe(byFault.size);
+  });
+
+  it("reads two expired credentials on two tenants as one cause", () => {
+    const expired = fixtures.cases.filter((c) => c.fault === "expired-credential");
+    expect(expired.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(expired.map((c) => maskError(c.input))).size).toBe(1);
+  });
+
+  it("reads a missing message as empty", () => {
     expect(maskError(null)).toBe("");
   });
 });

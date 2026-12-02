@@ -5,17 +5,12 @@ import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import type { FailureGroup } from "@/services/api/internalJobs";
 import { PathBar } from "../../../AdminCustomApps/components/AppBrowser/PathBar";
 import { useRailFocus } from "../../../AdminCustomApps/components/AppBrowser/useRailFocus";
-import {
-  causesFrom,
-  causesPath,
-  causesSentence,
-  causesSummary,
-  jobsForCause
-} from "../../failureCauses";
+import { causesFrom, causesPath, causesSummary, jobsForCause } from "../../failureCauses";
 import { useLive } from "../../LiveContext";
 import { useFailureSelection } from "../../useFailureSelection";
 import { CauseJobsColumn } from "./components/CauseJobsColumn";
 import { CausesColumn } from "./components/CausesColumn";
+import { FailingKpis } from "./components/FailingKpis";
 import { FailureDetailPane } from "./components/FailureDetailPane";
 
 /** The window the causes cover. A week: a nightly failure reads as recurring. */
@@ -35,9 +30,10 @@ const RECENT = 200;
  * fleet and schedules are status panels; none of those is a hierarchy to walk. So the
  * browser is a fixed-height region inside the page, not the page.
  *
- * **Below `lg` the columns are hidden**, as in every browser here; because this is one
- * section of a page that otherwise works at any width, the pane then lists the causes and
- * a cause's jobs itself (`RailFallbackList`).
+ * **The tiers show once a cause is picked.** With none, the pane lists every cause at the
+ * browser's width (`CausesList`), two lines each; the Causes column is for moving between
+ * causes once you are reading one. Below `lg` the columns are hidden, as in every browser
+ * here, and the pane lists a cause's jobs itself (`RailFallbackList`).
  */
 export function FailureBrowser() {
   const { paused } = useLive();
@@ -78,37 +74,37 @@ function FailureBrowserBody({ groups, days }: { groups: FailureGroup[]; days: nu
 
   return (
     <>
-      <p
-        className='text-muted-foreground text-xs'
-        data-testid='admin-internal-jobs-failing-sentence'
-      >
-        {causesSentence(summary, days)}
-      </p>
+      {/* The window's numbers above the browser, not inside its pane: they read the
+          same whatever is selected, and the pane is the width the causes need. */}
+      <FailingKpis summary={summary} days={days} />
       <div
         className='flex h-128 flex-col border border-border/60 bg-card'
         data-testid='admin-internal-jobs-browser'
       >
         <div className='flex min-h-0 flex-1'>
-          <div
-            ref={railRef}
-            className='flex min-h-0 min-w-0 shrink-0 overflow-x-auto max-lg:hidden'
-            data-testid='admin-internal-jobs-browser-rail'
-          >
-            <CausesColumn
-              causes={causes}
-              summary={summary}
-              selection={selection}
-              onLeaveColumn={(delta) => moveFocus(0, delta)}
-            />
-            {cause ? (
+          {/* The tiers appear once a cause is picked. Before that the pane lists every
+              cause at the browser's full width: a 320px column of one truncated mono
+              line each could not tell one cause from the next. */}
+          {cause ? (
+            <div
+              ref={railRef}
+              className='flex min-h-0 min-w-0 shrink-0 overflow-x-auto max-lg:hidden'
+              data-testid='admin-internal-jobs-browser-rail'
+            >
+              <CausesColumn
+                causes={causes}
+                summary={summary}
+                selection={selection}
+                onLeaveColumn={(delta) => moveFocus(0, delta)}
+              />
               <CauseJobsColumn
                 recent={recent}
                 cause={cause}
                 selection={selection}
                 onLeaveColumn={(delta) => moveFocus(1, delta)}
               />
-            ) : null}
-          </div>
+            </div>
+          ) : null}
           <div
             className='min-h-0 min-w-0 flex-1 overflow-y-auto p-4'
             data-testid='admin-internal-jobs-pane'

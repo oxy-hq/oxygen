@@ -109,20 +109,35 @@ describe("FailureBrowser", () => {
     recentQuery.current = answered;
   });
 
-  it("states a fault that reached two workspaces once", () => {
+  it("states a fault that reached two workspaces once, in the full-width list", () => {
     renderAt("/admin/internal-jobs");
-    const causes = within(column("causes") as HTMLElement);
-    expect(causes.getAllByText("27 of 30 rollups failed")).toHaveLength(1);
-    expect(causes.getByText("1,590×")).toBeTruthy();
+    const list = within(screen.getByTestId("admin-internal-jobs-causes-list"));
+    expect(list.getAllByText("27 of 30 rollups failed")).toHaveLength(1);
+    expect(list.getByText("1,590×")).toBeTruthy();
+    expect(list.getByText("2 workspaces")).toBeTruthy();
+    // The tiers wait for a cause: with none, the list has the browser's whole width.
+    expect(column("causes")).toBeNull();
     expect(column("jobs")).toBeNull();
-    expect(screen.getByTestId("admin-internal-jobs-failing-sentence").textContent).toBe(
-      "2 causes behind 1,593 failures in 2 workspaces, last 7 days."
+  });
+
+  it("names the window on every number above the browser", () => {
+    renderAt(`/admin/internal-jobs?cause=${ROLLUPS}`);
+    const kpis = screen.getByTestId("admin-internal-jobs-failing-kpis");
+    expect(screen.getByTestId("admin-internal-jobs-failing-kpis-causes-value").textContent).toBe(
+      "2"
     );
+    expect(screen.getByTestId("admin-internal-jobs-failing-kpis-failures-value").textContent).toBe(
+      "1,593"
+    );
+    for (const id of ["causes", "failures", "workspaces", "dead"])
+      expect(
+        within(kpis).getByTestId(`admin-internal-jobs-failing-kpis-${id}`).textContent
+      ).toContain("last 7 days");
   });
 
   it("opening a cause lists its jobs in every workspace, and only its jobs", () => {
     renderAt("/admin/internal-jobs?q=demo");
-    fireEvent.click(screen.getByTestId(`admin-internal-jobs-browser-row-causes-${ROLLUPS}`));
+    fireEvent.click(screen.getByTestId(`admin-internal-jobs-cause-row-${ROLLUPS}`));
     // The console's own search is carried, not dropped.
     expect(screen.getByTestId("search").textContent).toBe(`?q=demo&cause=${ROLLUPS}`);
     const ids = within(column("jobs") as HTMLElement)
@@ -147,10 +162,10 @@ describe("FailureBrowser", () => {
   });
 
   // Below `lg` the columns are hidden (CSS jsdom does not apply), so the pane itself must
-  // reach every tier: the causes from the overview, the jobs from a cause.
+  // reach every tier: the causes from the list, the jobs from a cause.
   it("lists the causes and a cause's jobs in the pane, for widths without the rail", () => {
     renderAt("/admin/internal-jobs");
-    const causeLink = screen.getByTestId(`admin-internal-jobs-causes-fallback-${ROLLUPS}`);
+    const causeLink = screen.getByTestId(`admin-internal-jobs-cause-row-${ROLLUPS}`);
     expect(causeLink.getAttribute("href")).toBe(`/admin/internal-jobs?cause=${ROLLUPS}`);
     fireEvent.click(causeLink);
     const jobs = within(screen.getByTestId("admin-internal-jobs-jobs-fallback"))
@@ -160,6 +175,15 @@ describe("FailureBrowser", () => {
       `/admin/internal-jobs?cause=${ROLLUPS}&job=a`,
       `/admin/internal-jobs?cause=${ROLLUPS}&job=b`
     ]);
+  });
+
+  it("links a cause's workspaces and orgs to their consoles", () => {
+    renderAt(`/admin/internal-jobs?cause=${ROLLUPS}`);
+    const hrefs = within(screen.getByTestId("admin-internal-jobs-cause-workspaces"))
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/admin/workspaces/w-demo");
+    expect(hrefs.some((h) => h?.startsWith("/admin/orgs/"))).toBe(true);
   });
 
   // F3 on #4836: `data ?? []` drew a server that did not answer as a cause with no jobs.

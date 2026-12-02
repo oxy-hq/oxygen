@@ -1,11 +1,17 @@
 import { cn } from "@/libs/utils/cn";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
-import type { QueueStatusCounts } from "@/services/api/internalJobs";
+import type { QueueStatsResponse, QueueStatusCounts } from "@/services/api/internalJobs";
 import type { HistorySample } from "../useInternalJobsHistory";
 import { throughputSeries } from "../useInternalJobsHistory";
 import { Sparkline } from "./Sparkline";
 
 /**
+ * **Every number names its window.** Queued and claimed are states a job is in now, so
+ * they count every row; the four outcomes count the last 24 hours (Home's window) and
+ * carry the retained total beneath. The ribbon used to print the retained total alone,
+ * "1,836 failed", beside "224 failures, last 7 days" and Home's "73 in 24h": three
+ * numbers for one thing, none saying which.
+ *
  * Compact, single-strip health readout that replaces the old full-height KPI
  * grid + throughput chart. Realtime is context here, not the headline — the
  * jobs console below is where the work happens. Six dense status cells +
@@ -13,10 +19,10 @@ import { Sparkline } from "./Sparkline";
  * answer in a fraction of the vertical space.
  */
 export const HealthRibbon = ({
-  total,
+  stats,
   history
 }: {
-  total: QueueStatusCounts;
+  stats: QueueStatsResponse;
   history: HistorySample[];
 }) => {
   const throughput = throughputSeries(history);
@@ -30,8 +36,10 @@ export const HealthRibbon = ({
       {CELLS.map((c) => (
         <Cell
           key={c.key}
+          id={c.key}
           label={c.label}
-          value={total[c.key]}
+          value={c.live ? stats.total[c.key] : stats.last_24h[c.key]}
+          caption={c.live ? "now" : `24h · ${stats.total[c.key].toLocaleString("en-US")} retained`}
           tone={c.tone}
           emphasize={c.emphasize}
         />
@@ -57,17 +65,24 @@ export const HealthRibbon = ({
 };
 
 const Cell = ({
+  id,
   label,
   value,
+  caption,
   tone,
   emphasize
 }: {
+  id: string;
   label: string;
   value: number;
+  caption: string;
   tone: string;
   emphasize?: boolean;
 }) => (
-  <div className='flex min-w-20 flex-col justify-center bg-card px-4 py-2'>
+  <div
+    className='flex min-w-20 flex-col justify-center bg-card px-4 py-2'
+    data-testid={`admin-internal-jobs-ribbon-${id}`}
+  >
     <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
       {label}
     </span>
@@ -77,8 +92,9 @@ const Cell = ({
         emphasize && value > 0 ? tone : "text-foreground"
       )}
     >
-      {value.toLocaleString()}
+      {value.toLocaleString("en-US")}
     </span>
+    <span className='text-3xs text-muted-foreground tabular-nums'>{caption}</span>
   </div>
 );
 
@@ -87,9 +103,11 @@ const CELLS: Array<{
   label: string;
   tone: string;
   emphasize?: boolean;
+  /** A state a job is in now (every row counts), not an outcome counted over 24h. */
+  live?: boolean;
 }> = [
-  { key: "queued", label: "Queued", tone: "text-foreground" },
-  { key: "claimed", label: "Claimed", tone: ADMIN_TONE.info.text, emphasize: true },
+  { key: "queued", label: "Queued", tone: "text-foreground", live: true },
+  { key: "claimed", label: "Claimed", tone: ADMIN_TONE.info.text, emphasize: true, live: true },
   { key: "completed", label: "Completed", tone: ADMIN_TONE.ok.text },
   { key: "failed", label: "Failed", tone: ADMIN_TONE.warn.text, emphasize: true },
   { key: "cancelled", label: "Cancelled", tone: ADMIN_TONE.muted.text },

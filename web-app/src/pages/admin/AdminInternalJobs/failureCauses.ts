@@ -13,15 +13,38 @@ import { groupTone } from "./failureGroups";
  */
 
 /**
- * The server's signature, in TypeScript: UUIDs become `…`, then every run of digits `#`.
- * It must mask exactly as `SIGNATURE_SQL` in `crates/api-admin/src/
- * internal_jobs_failure_groups.rs` does, or no job would match its cause. UUIDs go first
- * because they hold digits.
+ * The server's signature, in TypeScript: what changes between occurrences of one fault is
+ * masked, so they group. It must mask exactly as `SIGNATURE_MASKS` in
+ * `crates/api-admin/src/internal_jobs_failure_groups.rs` does, or no job would match its
+ * cause; both are checked against `failureSignatures.fixtures.json`, the one list of cases.
+ *
+ * In order, each pass seeing the previous one's output:
+ * 1. a UUID becomes `…` (first: it holds digits);
+ * 2. a prefixed random id (`eph_3e9QsHyNSSMX`, `oxy_<32 hex>`) keeps its prefix: `eph_…`.
+ *    The suffix must hold an upper-case letter or a digit, so `app_people_rw` stays;
+ * 3. a quoted token without spaces (`"acme"`, `'sales'`) becomes `"…"` / `'…'`: the same
+ *    refusal on two tenants is one fault. Quoted prose keeps its words;
+ * 4. a run of 8+ letters and digits holding both (a hash, a base62 id) becomes `…`;
+ * 5. every remaining run of digits becomes `#`.
+ *
+ * Prod split one expired-credential fault 60 ways on the credential's random name before
+ * passes 2–4 existed. Only constructs both engines read the same way are used: `\b` here
+ * is `\m`/`\M` there, and lookahead is supported by both.
  */
+export const SIGNATURE_MASKS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, "…"],
+  [/\b([a-z]{2,8})_(?=[A-Za-z0-9]*[A-Z0-9])[A-Za-z0-9]{8,}\b/g, "$1_…"],
+  [/"[^" \t\r\n]{1,128}"/g, '"…"'],
+  [/'[^' \t\r\n]{1,128}'/g, "'…'"],
+  [/\b(?=[A-Za-z0-9]*[0-9])(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{8,}\b/g, "…"],
+  [/[0-9]+/g, "#"]
+];
+
 export function maskError(message: string | null | undefined): string {
-  return (message ?? "")
-    .replace(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, "…")
-    .replace(/[0-9]+/g, "#");
+  return SIGNATURE_MASKS.reduce(
+    (text, [pattern, replacement]) => text.replace(pattern, replacement),
+    message ?? ""
+  );
 }
 
 /**

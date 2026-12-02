@@ -14,3 +14,4 @@
 mod common;
 
 mod admin_staff_scope;
+mod failure_signatures;

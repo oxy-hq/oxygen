@@ -119,8 +119,24 @@ const JobTrailing = ({ job }: { job: QueueRow }) => (
 const LandedRow = ({ g }: { g: FailureGroup }) => (
   <li className='col-span-full grid grid-cols-subgrid items-baseline border-b py-1.5'>
     <span className='min-w-0 truncate'>
-      <span className='font-medium'>{g.workspace_name ?? "No workspace"}</span>
-      <span className='ml-1.5 text-muted-foreground'>{g.org_name ?? ""}</span>
+      {g.workspace_id ? (
+        <Link
+          to={ROUTES.ADMIN.WORKSPACE_DETAIL(g.workspace_id)}
+          className='font-medium underline-offset-2 hover:underline'
+        >
+          {g.workspace_name ?? g.workspace_id}
+        </Link>
+      ) : (
+        <span className='font-medium'>No workspace</span>
+      )}
+      {g.org_id ? (
+        <Link
+          to={ROUTES.ADMIN.ORG_DETAIL(g.org_id)}
+          className='ml-1.5 text-muted-foreground underline-offset-2 hover:underline'
+        >
+          {g.org_name ?? g.org_id}
+        </Link>
+      ) : null}
     </span>
     <span className='text-right tabular-nums'>
       {g.occurrences.toLocaleString("en-US")}×

@@ -1,0 +1,115 @@
+{
+  "$comment": "One list of failure messages, read by both maskError (failureCauses.test.ts) and SIGNATURE_MASKS run on Postgres (crates/api-admin/tests/integration/failure_signatures.rs). Cases with the same fault must share a signature, and distinct faults must not. Add a case here, never to one side.",
+  "cases": [
+    {
+      "fault": "expired-credential",
+      "input": "usage backfill of workspace 872df83f-aca2-5318-ab55-15a4eea22553: airhouse: [XX000] airhouse: refusing to authorize user \"eph_3e9QsHyNSSMX\" on tenant \"oxy-ws-0b2e6a51-7c1d-4f7e-9a3b-2d5c8e1f4a60\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran",
+      "signature": "usage backfill of workspace …: airhouse: [XX#] airhouse: refusing to authorize user \"…\" on tenant \"…\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran"
+    },
+    {
+      "fault": "expired-credential",
+      "input": "usage backfill of workspace 872df83f-aca2-5318-ab55-15a4eea22553: airhouse: [XX000] airhouse: refusing to authorize user \"eph_ePcrS4LP7TVQ\" on tenant \"acme\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran",
+      "signature": "usage backfill of workspace …: airhouse: [XX#] airhouse: refusing to authorize user \"…\" on tenant \"…\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran"
+    },
+    {
+      "fault": "expired-credential",
+      "input": "usage backfill of workspace 872df83f-aca2-5318-ab55-15a4eea22553: airhouse: [XX000] airhouse: refusing to authorize user \"eph_zgYrNkqsoxEj\" on tenant \"globex-staging\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran",
+      "signature": "usage backfill of workspace …: airhouse: [XX#] airhouse: refusing to authorize user \"…\" on tenant \"…\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran"
+    },
+    {
+      "fault": "expired-credential",
+      "input": "usage backfill of workspace 872df83f-aca2-5318-ab55-15a4eea22553: airhouse: [XX000] airhouse: refusing to authorize user \"eph_0b2e6a517c1d4f7e9a3b2d5c8e1f4a60\" on tenant \"initech\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran",
+      "signature": "usage backfill of workspace …: airhouse: [XX#] airhouse: refusing to authorize user \"…\" on tenant \"…\" — no role record for this user — an ephemeral credential that expired or was revoked while the job ran"
+    },
+    {
+      "fault": "legacy-key",
+      "input": "rejected API key oxy_0123456789abcdef0123456789abcdef: legacy keys answer 401",
+      "signature": "rejected API key oxy_…: legacy keys answer #"
+    },
+    {
+      "fault": "legacy-key",
+      "input": "rejected API key oxy_fedcba9876543210fedcba9876543210: legacy keys answer 401",
+      "signature": "rejected API key oxy_…: legacy keys answer #"
+    },
+    {
+      "fault": "missing-database",
+      "input": "execution grader: database 'bmg' not found or has no connector",
+      "signature": "execution grader: database '…' not found or has no connector"
+    },
+    {
+      "fault": "missing-database",
+      "input": "execution grader: database 'sales_2024' not found or has no connector",
+      "signature": "execution grader: database '…' not found or has no connector"
+    },
+    {
+      "fault": "revision-hash",
+      "input": "compile recorded 7 failed file(s); revision 75fa3c1b9e0d of acme/analytics",
+      "signature": "compile recorded # failed file(s); revision … of acme/analytics"
+    },
+    {
+      "fault": "revision-hash",
+      "input": "compile recorded 12 failed file(s); revision 0b1c2d3e4f5a of acme/analytics",
+      "signature": "compile recorded # failed file(s); revision … of acme/analytics"
+    },
+    {
+      "fault": "insert-timeout",
+      "input": "usage backfill of workspace 872df83f-aca2-5318-ab55-15a4eea22553: airhouse: an insert of 500 rows timed out after 30s",
+      "signature": "usage backfill of workspace …: airhouse: an insert of # rows timed out after #s"
+    },
+    {
+      "fault": "insert-timeout",
+      "input": "usage backfill of workspace 0b2e6a51-7c1d-4f7e-9a3b-2d5c8e1f4a60: airhouse: an insert of 1200 rows timed out after 60s",
+      "signature": "usage backfill of workspace …: airhouse: an insert of # rows timed out after #s"
+    },
+    {
+      "fault": "alter-timeout",
+      "input": "Destination error: ALTER TABLE error: timed out after 30s — Airhouse pgwire unresponsive (connection likely dropped)",
+      "signature": "Destination error: ALTER TABLE error: timed out after #s — Airhouse pgwire unresponsive (connection likely dropped)"
+    },
+    {
+      "fault": "schema-timeout",
+      "input": "Destination error: Create schema error: timed out after 30s — Airhouse pgwire unresponsive (connection likely dropped)",
+      "signature": "Destination error: Create schema error: timed out after #s — Airhouse pgwire unresponsive (connection likely dropped)"
+    },
+    {
+      "fault": "change-stream-store-ops",
+      "input": "relaying the change stream failed for store_ops: bring the change tables up to the batch: timed out after 30 s",
+      "signature": "relaying the change stream failed for store_ops: bring the change tables up to the batch: timed out after # s"
+    },
+    {
+      "fault": "change-stream-menu-sync",
+      "input": "relaying the change stream failed for menu_sync: bring the change tables up to the batch: timed out after 30 s",
+      "signature": "relaying the change stream failed for menu_sync: bring the change tables up to the batch: timed out after # s"
+    },
+    {
+      "fault": "no-credential",
+      "input": "the org's OLTP staging branch has no credential for app_people_rw. Run: oxyc oltp provision",
+      "signature": "the org's OLTP staging branch has no credential for app_people_rw. Run: oxyc oltp provision"
+    },
+    {
+      "fault": "no-writer",
+      "input": "the org's OLTP staging branch has no provisioned writer for app:people. Run: oxyc oltp provision",
+      "signature": "the org's OLTP staging branch has no provisioned writer for app:people. Run: oxyc oltp provision"
+    },
+    {
+      "fault": "file-database",
+      "input": "DuckDB database \"local\" is a file database (`dataset:` or `path:`), which a cloud deployment no longer supports",
+      "signature": "DuckDB database \"…\" is a file database (`dataset:` or `path:`), which a cloud deployment no longer supports"
+    },
+    {
+      "fault": "quoted-prose",
+      "input": "function threw: Error: \"connection refused by peer\" while calling the warehouse",
+      "signature": "function threw: Error: \"connection refused by peer\" while calling the warehouse"
+    },
+    {
+      "fault": "quoted-prose-other",
+      "input": "function threw: Error: \"permission denied for schema\" while calling the warehouse",
+      "signature": "function threw: Error: \"permission denied for schema\" while calling the warehouse"
+    },
+    {
+      "fault": "empty",
+      "input": "",
+      "signature": ""
+    }
+  ]
+}

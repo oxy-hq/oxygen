@@ -98,17 +98,65 @@ impl From<GroupRaw> for FailureGroupDto {
     }
 }
 
-/// The masked message, in SQL: UUIDs first (they contain digits), then every run of
-/// digits. Kept beside its test so the two cannot drift.
-const SIGNATURE_SQL: &str = "regexp_replace(\
-     regexp_replace(COALESCE(r.error_message, ''), \
-       '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', '…', 'g'), \
-     '[0-9]+', '#', 'g')";
+/// What changes between occurrences of one fault, masked in order so they group: each
+/// pass sees the previous one's output. The TypeScript twin is `SIGNATURE_MASKS` in
+/// `web-app/src/pages/admin/AdminInternalJobs/failureCauses.ts` (the failure browser
+/// finds a cause's jobs by masking their errors itself). Both run one list of cases,
+/// `failureSignatures.fixtures.json` beside it; this side through Postgres, in
+/// `tests/integration/failure_signatures.rs`.
+///
+/// 1. a UUID becomes `…` (first: it holds digits);
+/// 2. a prefixed random id (`eph_3e9QsHyNSSMX`, a legacy `oxy_<32 hex>` key) keeps its
+///    prefix. The suffix must hold an upper-case letter or a digit, so `app_people_rw`
+///    stays;
+/// 3. a quoted token without spaces (`"acme"`, `'sales'`) becomes `"…"` / `'…'`: one
+///    refusal on two tenants is one fault. Quoted prose keeps its words;
+/// 4. a run of 8+ letters and digits holding both (a hash, a base62 id) becomes `…`;
+/// 5. every remaining run of digits becomes `#`.
+///
+/// Prod split one expired-credential fault 60 ways on the credential's random name
+/// before passes 2–4. The patterns use only what Postgres's AREs and JavaScript read
+/// alike: `\m`/`\M` here are `\b` there, and both support lookahead.
+pub const SIGNATURE_MASKS: [(&str, &str); 6] = [
+    (
+        r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+        "…",
+    ),
+    (
+        r"\m([a-z]{2,8})_(?=[A-Za-z0-9]*[A-Z0-9])[A-Za-z0-9]{8,}\M",
+        r"\1_…",
+    ),
+    (r#""[^" \t\r\n]{1,128}""#, r#""…""#),
+    (r"'[^' \t\r\n]{1,128}'", "'…'"),
+    (
+        r"\m(?=[A-Za-z0-9]*[0-9])(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{8,}\M",
+        "…",
+    ),
+    ("[0-9]+", "#"),
+];
+
+/// `column`'s signature as a SQL expression: [`SIGNATURE_MASKS`] as nested
+/// `regexp_replace`s, the first pass innermost. A `'` in a pattern is doubled for the
+/// literal.
+pub fn signature_sql(column: &str) -> String {
+    let lit = |s: &str| format!("'{}'", s.replace('\'', "''"));
+    SIGNATURE_MASKS.iter().fold(
+        format!("COALESCE({column}, '')"),
+        |inner, (pattern, with)| {
+            format!(
+                "regexp_replace({inner}, {}, {}, 'g')",
+                lit(pattern),
+                lit(with)
+            )
+        },
+    )
+}
 
 /// The statement. `$1` is the window in days, `$2` the group limit; a bounded grant's
 /// org list binds after them.
 fn failure_groups_sql(scope: Option<&[Uuid]>, values: &mut Vec<sea_orm::Value>) -> String {
     let in_scope = org_scope_clause("w.org_id", scope, values);
+    let signature = signature_sql("r.error_message");
     format!(
         "WITH f AS ( \
             SELECT q.task_id, q.queue_status, q.updated_at, \
@@ -116,7 +164,7 @@ fn failure_groups_sql(scope: Option<&[Uuid]>, values: &mut Vec<sea_orm::Value>) 
                    r.workspace_id AS workspace_id, w.name AS workspace_name, \
                    w.org_id AS org_id, o.name AS org_name, \
                    r.error_message AS error_message, \
-                   {SIGNATURE_SQL} AS signature \
+                   {signature} AS signature \
             FROM agentic_task_queue q \
             LEFT JOIN agentic_runs r ON q.run_id = r.id \
             LEFT JOIN workspaces w ON r.workspace_id = w.id \
@@ -201,12 +249,28 @@ mod tests {
         assert!(!sql.contains("w.org_id = ANY"), "{sql}");
     }
 
-    /// The masking that makes retries one group: ids before digits, because a UUID
-    /// contains digits and masking those first would leave its letters behind.
+    /// The passes nest first-innermost: the UUID pass runs first (a UUID holds digits,
+    /// and masking those first would leave its letters behind) and the digit pass last.
+    /// Whether each pass masks the right text is Postgres's to say:
+    /// `tests/integration/failure_signatures.rs`.
     #[test]
-    fn masks_ids_before_counts() {
-        let uuid = SIGNATURE_SQL.find("{8}-").expect("uuid pattern");
-        let digits = SIGNATURE_SQL.find("'[0-9]+'").expect("digit pattern");
-        assert!(uuid < digits, "{SIGNATURE_SQL}");
+    fn nests_the_masks_first_innermost() {
+        let sql = signature_sql("m");
+        assert!(sql.starts_with(&"regexp_replace(".repeat(6)), "{sql}");
+        assert!(
+            sql.contains("regexp_replace(COALESCE(m, ''), '[0-9a-fA-F]{8}-"),
+            "{sql}"
+        );
+        assert!(sql.ends_with("'[0-9]+', '#', 'g')"), "{sql}");
+    }
+
+    /// A `'` inside a pattern is doubled, or the single-quote pass would end the literal.
+    #[test]
+    fn doubles_a_quote_inside_a_pattern() {
+        let sql = signature_sql("m");
+        assert!(
+            sql.contains(r"'''[^'' \t\r\n]{1,128}''', '''…''', 'g'"),
+            "{sql}"
+        );
     }
 }

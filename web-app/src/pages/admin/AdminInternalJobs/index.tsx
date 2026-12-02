@@ -64,7 +64,7 @@ function PageBody() {
         noun='queue stats'
         skeleton={<Skeleton className='h-16 w-full' />}
       >
-        {(stats) => <HealthRibbon total={stats.total} history={history} />}
+        {(stats) => <HealthRibbon stats={stats} history={history} />}
       </AdminAsync>
 
       {/* What is broken, by cause, before the job-by-job list: the question this page

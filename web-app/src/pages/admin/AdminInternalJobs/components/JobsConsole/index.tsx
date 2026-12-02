@@ -1,28 +1,38 @@
-import { CheckCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { segmentOff, segmentOn, segmentRow } from "@/components/ui/reference/tokens";
-import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
-import { useDeleteDead, useRecentFailures, useReenqueueDead } from "@/hooks/api/internalJobs";
+import {
+  useDeleteDead,
+  useQueueStats,
+  useRecentFailures,
+  useReenqueueDead
+} from "@/hooks/api/internalJobs";
 import queryKeys from "@/hooks/api/queryKey";
-import { cn } from "@/libs/utils/cn";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { InternalJobsService } from "@/services/api/internalJobs";
 import { useLive } from "../../LiveContext";
 import { BulkActionBar } from "./BulkActionBar";
+import { ConsoleHeader, ShowMore } from "./ConsoleHeader";
+import {
+  drawnDeadIds,
+  emptyTitle,
+  type Filter,
+  listCaption,
+  viewCounts,
+  visibleRows
+} from "./consoleView";
 import { JobRow } from "./JobRow";
 
 const LIMIT = 200;
-type Filter = "all" | "failed" | "dead";
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "failed", label: "Failed" },
-  { id: "dead", label: "Dead" }
-];
+/**
+ * Rows drawn at once. Each row is three focusable controls, so 200 was ~600 tab stops
+ * before the browser below; the rest are one click away.
+ */
+const PAGE = 50;
 
 /**
  * The console centerpiece: a dense, expandable table of failed + dead jobs,
@@ -39,6 +49,8 @@ export const JobsConsole = () => {
   const qc = useQueryClient();
   const failures = useRecentFailures(LIMIT, { paused });
   const data = failures.data;
+  const stats = useQueueStats({ paused });
+  const retained = stats.data ? stats.data.total.failed + stats.data.total.dead : null;
   const reenqueue = useReenqueueDead();
   const remove = useDeleteDead();
 
@@ -57,35 +69,17 @@ export const JobsConsole = () => {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [isBulking, setIsBulking] = useState<"reenqueue" | "delete" | null>(null);
 
-  const rows = useMemo(() => {
-    let all = data ?? [];
-    if (filter !== "all") all = all.filter((r) => r.queue_status === filter);
-    const q = query.trim().toLowerCase();
-    if (q) {
-      // Free-text across everything an operator would grep for: ids, tenant,
-      // worker, type, and the error text itself.
-      all = all.filter((r) =>
-        [
-          r.task_id,
-          r.run_id,
-          r.task_type,
-          r.worker_id,
-          r.workspace_name,
-          r.org_name,
-          r.originating_user_email,
-          r.run_error_message
-        ]
-          .filter(Boolean)
-          .some((field) => (field as string).toLowerCase().includes(q))
-      );
-    }
-    return all;
-  }, [data, filter, query]);
+  const rows = useMemo(() => visibleRows(data ?? [], filter, query), [data, filter, query]);
+  // How far down the list is drawn, for one view: a new filter or search starts at the
+  // first page again without an effect to reset it.
+  const view = `${filter}\u0000${query}`;
+  const [page, setPage] = useState({ view, shown: PAGE });
+  const shown = page.view === view ? page.shown : PAGE;
 
-  const deadIds = useMemo(
-    () => rows.filter((r) => r.queue_status === "dead").map((r) => r.task_id),
-    [rows]
-  );
+  const drawn = useMemo(() => rows.slice(0, shown), [rows, shown]);
+  // Selection, "Select all dead" and the bulk actions reach only rows on screen: a bulk
+  // delete must never take a dead job the operator was not shown (F1 on #4887).
+  const deadIds = useMemo(() => drawnDeadIds(rows, shown), [rows, shown]);
 
   // Drop selections that have left the visible/filtered set so the bulk bar
   // count stays honest.
@@ -100,14 +94,7 @@ export const JobsConsole = () => {
     });
   }, [deadIds]);
 
-  const counts = useMemo(() => {
-    const all = data ?? [];
-    return {
-      all: all.length,
-      failed: all.filter((r) => r.queue_status === "failed").length,
-      dead: all.filter((r) => r.queue_status === "dead").length
-    };
-  }, [data]);
+  const counts = useMemo(() => viewCounts(data ?? [], query), [data, query]);
 
   const toggleSelect = (taskId: string) =>
     setSelected((prev) => {
@@ -167,51 +154,17 @@ export const JobsConsole = () => {
       id='admin-internal-jobs-console'
       data-testid='admin-internal-jobs-console'
     >
-      <header className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex items-center gap-3'>
-          <h3 className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
-            Jobs
-          </h3>
-          <div className={segmentRow}>
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type='button'
-                onClick={() => setFilter(f.id)}
-                className={cn(
-                  " px-2 py-1 font-semibold text-xs uppercase tracking-eyebrow transition-colors",
-                  filter === f.id ? segmentOn : segmentOff
-                )}
-              >
-                {f.label}
-                <span className='ml-1.5 tabular-nums opacity-60'>{counts[f.id]}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className='flex items-center gap-3'>
-          <div className='relative'>
-            <MagnifyingGlassIcon className='absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground' />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder='Filter by task, workspace, org, worker, error…'
-              className='h-7 w-64 border border-border/60 bg-card pr-2 pl-7 font-mono text-2xs outline-none placeholder:text-muted-foreground/60 focus:border-border focus:ring-1 focus:ring-ring'
-              aria-label='Filter jobs'
-            />
-          </div>
-          {deadIds.length > 0 ? (
-            <button
-              type='button'
-              onClick={toggleAllDead}
-              className='flex shrink-0 items-center gap-2 text-2xs text-muted-foreground hover:text-foreground'
-            >
-              <Checkbox checked={allDeadSelected} aria-label='Select all dead' />
-              Select all dead
-            </button>
-          ) : null}
-        </div>
-      </header>
+      <ConsoleHeader
+        caption={data ? listCaption(data.length, LIMIT, retained) : null}
+        filter={filter}
+        onFilter={setFilter}
+        counts={counts}
+        query={query}
+        onQuery={setQuery}
+        hasDead={deadIds.length > 0}
+        allDeadSelected={allDeadSelected}
+        onToggleAllDead={toggleAllDead}
+      />
 
       {/* `isEmpty` reads `rows`, not the fetched array: the filter and the search
           box narrow client-side, so "nothing to show" is a property of the view,
@@ -224,13 +177,7 @@ export const JobsConsole = () => {
         empty={
           <AdminEmptyState
             icon={CheckCircleIcon}
-            title={
-              query.trim()
-                ? `No jobs match "${query.trim()}".`
-                : filter === "all"
-                  ? "No failed or dead jobs."
-                  : `No ${filter} jobs.`
-            }
+            title={emptyTitle(filter, query)}
             description={query.trim() ? "Try a broader filter." : "The worker fleet is healthy."}
           />
         }
@@ -247,7 +194,7 @@ export const JobsConsole = () => {
               <span className='w-12' aria-hidden />
             </div>
             <div className='divide-y divide-border/50'>
-              {rows.map((row) => (
+              {drawn.map((row) => (
                 <JobRow
                   key={row.task_id}
                   row={row}
@@ -262,6 +209,12 @@ export const JobsConsole = () => {
                 />
               ))}
             </div>
+            <ShowMore
+              shown={shown}
+              total={rows.length}
+              page={PAGE}
+              onMore={() => setPage({ view, shown: shown + PAGE })}
+            />
           </div>
         )}
       </AdminAsync>

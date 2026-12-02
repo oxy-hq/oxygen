@@ -1,6 +1,8 @@
 import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { cn } from "@/libs/utils/cn";
+import ROUTES from "@/libs/utils/routes";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { QueueRow } from "@/services/api/internalJobs";
 import { relativeTime } from "../../../utils";
@@ -37,14 +39,7 @@ export const JobDebugPanel = ({ row }: { row: QueueRow }) => {
       )}
 
       <div className='grid gap-4 lg:grid-cols-2'>
-        <DebugBlock label='Context'>
-          <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs'>
-            <ContextRow label='Workspace' value={row.workspace_name} mono={row.workspace_id} />
-            <ContextRow label='Org' value={row.org_name} mono={row.org_id} />
-            <ContextRow label='User' value={row.originating_user_email} />
-            <ContextRow label='Run' value={row.run_status ?? "—"} mono={row.run_id} />
-          </dl>
-        </DebugBlock>
+        <JobContext row={row} />
 
         <DebugBlock label='Claim history'>
           <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs'>
@@ -73,6 +68,30 @@ export const JobDebugPanel = ({ row }: { row: QueueRow }) => {
   );
 };
 
+/** Who the job belonged to: workspace and org link to their consoles, ids copy. */
+const JobContext = ({ row }: { row: QueueRow }) => (
+  <DebugBlock label='Context'>
+    <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs'>
+      <ContextRow
+        label='Workspace'
+        value={row.workspace_name}
+        mono={row.workspace_id}
+        to={row.workspace_id ? ROUTES.ADMIN.WORKSPACE_DETAIL(row.workspace_id) : undefined}
+        testId='admin-internal-jobs-job-workspace-link'
+      />
+      <ContextRow
+        label='Org'
+        value={row.org_name}
+        mono={row.org_id}
+        to={row.org_id ? ROUTES.ADMIN.ORG_DETAIL(row.org_id) : undefined}
+        testId='admin-internal-jobs-job-org-link'
+      />
+      <ContextRow label='User' value={row.originating_user_email} />
+      <ContextRow label='Run' value={row.run_status ?? "—"} mono={row.run_id} />
+    </dl>
+  </DebugBlock>
+);
+
 const DebugBlock = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className='space-y-1.5'>
     <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
@@ -83,20 +102,36 @@ const DebugBlock = ({ label, children }: { label: string; children: React.ReactN
 );
 
 /** A context row whose primary value can be null (renders "—") plus an
- * optional copyable id underneath. */
+ * optional copyable id underneath. With `to`, the value opens the entity in the tenants
+ * console: an operator reading a failure goes to its workspace or org next, and copying
+ * the id into ⌘K was the only way there. */
 const ContextRow = ({
   label,
   value,
-  mono
+  mono,
+  to,
+  testId
 }: {
   label: string;
   value: string | null;
   mono?: string | null;
+  to?: string;
+  testId?: string;
 }) => (
   <>
     <dt className='text-muted-foreground'>{label}</dt>
     <dd className='min-w-0'>
-      <span className={cn(!value && "text-muted-foreground")}>{value ?? "—"}</span>
+      {to ? (
+        <Link
+          to={to}
+          className='font-medium underline-offset-2 hover:underline'
+          data-testid={testId}
+        >
+          {value ?? mono}
+        </Link>
+      ) : (
+        <span className={cn(!value && "text-muted-foreground")}>{value ?? "—"}</span>
+      )}
       {mono ? (
         <span className='mt-0.5 flex items-center gap-1'>
           <span className='truncate font-mono text-3xs text-muted-foreground'>{mono}</span>

@@ -44,7 +44,9 @@ pub use super::internal_jobs_dead_letter::{
     recent_failures, reenqueue_dead,
 };
 use super::internal_jobs_failure_groups::failure_groups;
-pub use super::internal_jobs_failure_groups::{FailureGroupDto, FailureGroupsResponse};
+pub use super::internal_jobs_failure_groups::{
+    FailureGroupDto, FailureGroupsResponse, SIGNATURE_MASKS, signature_sql,
+};
 use super::internal_jobs_fleet::list_scheduled;
 pub use super::internal_jobs_fleet::{
     RunReaperResponse, RunRetentionResponse, ScheduledJobDto, WorkerDto, WorkersResponse,
