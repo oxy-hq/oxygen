@@ -157,6 +157,11 @@ pub trait TaskExecutor: Send + Sync + 'static {
 mod registry;
 pub use registry::CustomTaskRegistry;
 
+// ── TaskRegistry ────────────────────────────────────────────────────────────
+
+mod task_registry;
+pub use task_registry::{DuplicateTaskKind, TaskRegistry, unregistered_kind};
+
 #[cfg(test)]
 #[path = "worker/pool_tests.rs"]
 mod pool_tests;

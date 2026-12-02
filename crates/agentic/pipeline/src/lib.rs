@@ -949,8 +949,9 @@ pub async fn drive_with_coordinator(
     // child id scopes to nothing.
     let transport = DurableTransport::with_router(db.clone(), router, Some(run_id.clone()));
 
-    // Create the task executor for child tasks (delegation).
-    let executor = Arc::new(executor::PipelineTaskExecutor {
+    // Create the task executor for child tasks (delegation), dispatching by
+    // kind (domain AC0a).
+    let executor = executor::task_registry_for(executor::PipelineTaskExecutor {
         platform,
         db: db.clone(),
         state: Some(state.clone()),

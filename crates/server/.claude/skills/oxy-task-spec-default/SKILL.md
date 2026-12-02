@@ -26,15 +26,16 @@ Per Oxy's scaling design (`internal-docs/multi-instance-fleet.md`, refinement H)
 
 If **any** of these is yes, default to TaskSpec.
 
-## How to add a new TaskSpec variant
+## How to add new queued work
 
-1. **Define the variant** in the `TaskSpec` enum (find it under `crates/agentic/runtime/src/`). Carry only what the executor needs; reference indirect data (e.g., `auth_token_ref` not the raw token).
-2. **Implement the executor branch** — invoke the actual work, emit lifecycle events (`Started`, `Progress(_)`, `Done` / `Failed`).
-3. **Wire the enqueue site** — replace the `tokio::spawn` with `transport.enqueue(TaskSpec::YourVariant{...})`.
-4. **Status tracking** — domain-specific status columns are updated by the executor as the single writer. Never spawn AND update from the same call site.
-5. **Idempotency** — if the same logical work is enqueued twice (e.g., same repo URL + target path), dedupe on a stable key before INSERT.
-6. **Retry policy** — set a `TaskPolicy` with backoff. Don't retry terminal errors (auth expired, permission denied); do retry transient ones (network blip).
-7. **Tests** — unit-test the executor happy path + at least one failure mode + idempotency.
+1. **Prefer a `custom` kind over a new `TaskSpec` variant.** Enqueue `TaskSpec::Custom { kind, payload }` with a `kind` constant of your own, and register a `TaskExecutor` for it in the host's `CustomTaskRegistry` (a `TaskSeam`, or `crates/server/src/drivers/driver_tasks.rs` when it needs the driver ports). See `internal-docs/agentic-runtime-integration.md` ("One-shot queue work"). Carry only what the executor needs; reference indirect data (e.g., `auth_token_ref` not the raw token).
+2. **A new top-level kind is rare and touches four places.** The variant in `TaskSpec` (`crates/agentic/core/src/delegation.rs`), its `TaskKind` in `TaskKind::ALL` and its `source_type` (`crates/agentic/core/src/task_kind.rs`), a stored-form fixture in `task_kind_wire_tests.rs`, and a route in `agentic-pipeline`'s `executor/kinds.rs`. The worker dispatches by kind through a `TaskRegistry`; a kind with no route fails its tasks. Plan for `internal-docs/task-spec-registry.md`: built-in variants are moving onto registered kinds, not growing.
+3. **Implement the executor** — invoke the actual work, emit lifecycle events (`Started`, `Progress(_)`, `Done` / `Failed`).
+4. **Wire the enqueue site** — replace the `tokio::spawn` with an enqueue of the spec (`crud::enqueue_task`, or the domain's `RunQueue` port).
+5. **Status tracking** — domain-specific status columns are updated by the executor as the single writer. Never spawn AND update from the same call site.
+6. **Idempotency** — if the same logical work is enqueued twice (e.g., same repo URL + target path), dedupe on a stable key before INSERT.
+7. **Retry policy** — set a `TaskPolicy` with backoff. Don't retry terminal errors (auth expired, permission denied); do retry transient ones (network blip).
+8. **Tests** — unit-test the executor happy path + at least one failure mode + idempotency.
 
 ## Counter-examples — when `tokio::spawn` is acceptable
 
@@ -46,10 +47,10 @@ In all other cases, prefer TaskSpec.
 
 ## Where to look for existing examples
 
-- **Workflow execution**: `TaskSpec::Workflow` — the most mature executor.
+- **Automation execution**: `TaskSpec::Automation` (stored tag `workflow`) — the most mature executor.
 - **Airway ELT**: `TaskSpec::Airway` — heavy IO + retries + progress events.
-- **Builder analytics**: `TaskSpec::Agent` — LLM-driven multi-step pipeline.
-- **Preagg cycles**: `TaskSpec::Preagg` — periodic refresh.
+- **Analytics agents**: `TaskSpec::Agent` — LLM-driven multi-step pipeline.
+- **Preagg cycles**: `TaskSpec::Custom { kind: "preagg_cycle" }` — periodic refresh, a registered custom kind.
 
 ## Refs
 

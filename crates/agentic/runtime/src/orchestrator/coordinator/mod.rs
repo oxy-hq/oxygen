@@ -387,64 +387,22 @@ pub(super) enum LoopAction {
     SuspendTimeout,
 }
 
-/// The `source_type` a compile run is stamped with.
-///
-/// Named because it is load-bearing outside this crate: the driver gate that
-/// stops a worker claiming compiles it cannot run matches on this exact string
-/// (`agentic_pipeline::recovery::may_drive`), as does the test that pins it.
-///
-/// This does NOT make a rename safe by itself — `&'static str` and a literal
-/// are the same type, so a site left spelled out still compiles and silently
-/// disarms the gate. What it buys is one definition on the production path
-/// instead of four.
-pub const COMPILE_SOURCE_TYPE: &str = "compile";
+// The stored `source_type` strings and the spec-to-source-type mapping are
+// `agentic-core`'s since domain AC0a, beside the `TaskSpec` they read, so the
+// orchestrator spells no variant. Re-exported so every
+// `agentic_runtime::coordinator::*_SOURCE_TYPE` path keeps resolving.
+pub use agentic_core::task_kind::{
+    AIRWAY_SOURCE_TYPE, COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE,
+};
 
-/// The `source_type` of a compile that fetches its commit instead of reading
-/// a working copy (`TaskSpec::Compile { from_git: true }`).
-///
-/// A separate kind, not a flag on [`COMPILE_SOURCE_TYPE`], because selection
-/// matches on `source_type` and nothing else: a worker declines `compile`,
-/// which needs a checkout it does not have, and must not decline this.
-pub const COMPILE_GIT_SOURCE_TYPE: &str = "compile_git";
-
-/// The `source_type` an airway pipeline run is stamped with.
-///
-/// Named for the same reason as [`COMPILE_SOURCE_TYPE`], and used by the
-/// mirror-image gate: `compile` is declined by nodes that *cannot* run it,
-/// `airway` is declined by the `ide` node that *can* — so that a memory-heavy
-/// pipeline lands on a worker instead of the IDE singleton. See
-/// `oxy-server`'s `drivers::drive_policy::drive_policy_for`.
-///
-/// Same caveat: this does not make a rename safe on its own, since a
-/// hand-spelled literal still compiles and silently disarms the gate. It buys
-/// one definition on the production path.
-pub const AIRWAY_SOURCE_TYPE: &str = "airway";
-
-/// Derive the `source_type` for a child run from its `TaskSpec`.
+/// Derive the `source_type` for a child run from its `TaskSpec`
+/// ([`TaskSpec::source_type`]).
 ///
 /// Crate-visible so the worker can stamp `spec_kind` on lifecycle events
 /// (`worker_task_claimed`, `task_failed`) without re-implementing the
 /// mapping.
 pub(crate) fn source_type_for_spec(spec: &TaskSpec) -> String {
-    match spec {
-        TaskSpec::Agent { agent_id, .. } => {
-            if agent_id == "__builder__" {
-                "builder".to_string()
-            } else {
-                "analytics".to_string()
-            }
-        }
-        TaskSpec::Automation { .. } => "workflow".to_string(),
-        TaskSpec::AutomationStep { .. } => "workflow_step".to_string(),
-        TaskSpec::AutomationDecision { .. } => "workflow".to_string(),
-        TaskSpec::Resume { .. } => "analytics".to_string(),
-        // Match agentic_airway::SOURCE_TYPE — inlined here to keep the
-        // runtime free of a dep on the airway domain crate.
-        TaskSpec::Airway { .. } => AIRWAY_SOURCE_TYPE.to_string(),
-        TaskSpec::Compile { from_git: true, .. } => COMPILE_GIT_SOURCE_TYPE.to_string(),
-        TaskSpec::Compile { .. } => COMPILE_SOURCE_TYPE.to_string(),
-        TaskSpec::Custom { kind, .. } => kind.clone(),
-    }
+    spec.source_type()
 }
 
 #[cfg(test)]

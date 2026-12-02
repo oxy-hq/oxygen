@@ -767,7 +767,7 @@ async fn recover_single_run_owned(
     // interrupted, so step 0 has nothing to clean up and nothing to announce.
     continuation: bool,
 ) -> Result<(), String> {
-    use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
+    use agentic_core::transport::CoordinatorTransport;
 
     // Scope to this run's task tree so recovery's worker can't poach
     // a sibling run's queued root. See `drive_with_coordinator` in
@@ -1204,8 +1204,8 @@ async fn recover_single_run_owned(
         });
     }
 
-    let worker = Worker::new(transport.clone() as Arc<dyn WorkerTransport>, executor);
-    spawn_with_hub(async move { worker.run().await });
+    // `re_launch_task` above resumed from state on the executor itself.
+    spawn_root_worker(transport.clone(), executor);
 
     let pending_resumes = children_done.for_coordinator;
     let pending_count = pending_resumes.len();
@@ -1301,6 +1301,17 @@ async fn park(
             "could not release a parked root's driver lease; it lapses in its TTL"
         );
     }
+}
+
+/// Start the worker that drains a root's task tree. It dispatches each
+/// claimed task by its kind (domain AC0a) through `executor`'s routes.
+fn spawn_root_worker(transport: Arc<DurableTransport>, executor: Arc<PipelineTaskExecutor>) {
+    use agentic_core::transport::WorkerTransport;
+    let worker = Worker::new(
+        transport as Arc<dyn WorkerTransport>,
+        Arc::new(crate::executor::task_registry(executor)),
+    );
+    spawn_with_hub(async move { worker.run().await });
 }
 
 /// Re-launch a single task from its saved state.

@@ -68,6 +68,9 @@ pub mod state;
 /// answers about a step's side effect before it runs.
 pub mod step_review;
 pub mod subrun;
+/// [`task_kind::TaskKind`], the key a queued task is dispatched by (domain
+/// AC0a), and the `source_type` each stored task maps to.
+pub mod task_kind;
 /// [`thinking_mode::ThinkingMode`], a run's thinking preset (domain R5, from
 /// `agentic-ports`).
 pub mod thinking_mode;
@@ -109,6 +112,7 @@ pub use subrun::{
     OxyCommentBlock, SubrunError, SubrunOutput, SubrunRef, SubrunRunner, SubrunStep,
     SubrunStepResult, parse_oxy_comment_block,
 };
+pub use task_kind::TaskKind;
 pub use tools::{ToolDef, ToolError};
 pub use transport::{CoordinatorTransport, TransportError, WorkerMessage, WorkerTransport};
 pub use ui_stream::{UiBlock, UiTransformState, serialize_ui_block};

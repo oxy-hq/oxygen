@@ -434,20 +434,10 @@ impl Coordinator {
 }
 
 /// Short human-readable label for a chained spec, used only in
-/// `fail_parent_on_assign_error` logging when reassignment fails.
-/// Kept here so the policy trait doesn't need to surface
-/// observability strings.
+/// `fail_parent_on_assign_error` logging when reassignment fails
+/// ([`TaskSpec::chain_label`], `agentic-core`'s since domain AC0a).
 fn chain_label(spec: &TaskSpec) -> &'static str {
-    match spec {
-        TaskSpec::Agent { .. } => "Agent (chain)",
-        TaskSpec::Automation { .. } => "Automation (chain)",
-        TaskSpec::AutomationDecision { .. } => "AutomationDecision (chain)",
-        TaskSpec::AutomationStep { .. } => "AutomationStep (chain)",
-        TaskSpec::Resume { .. } => "Resume (chain)",
-        TaskSpec::Custom { .. } => "Custom (chain)",
-        TaskSpec::Airway { .. } => "Airway (chain)",
-        TaskSpec::Compile { .. } => "Compile (chain)",
-    }
+    spec.chain_label()
 }
 
 /// Is this failure the solver stopping to ask the user a question?

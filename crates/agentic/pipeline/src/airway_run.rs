@@ -427,7 +427,8 @@ pub fn spawn_airway_run_drive(
     mut cancel_rx: tokio::sync::watch::Receiver<bool>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
 ) {
-    let executor = Arc::new(PipelineTaskExecutor {
+    // Dispatched by kind (domain AC0a).
+    let executor = crate::executor::task_registry_for(PipelineTaskExecutor {
         platform,
         db: db.clone(),
         state: Some(state.clone()),

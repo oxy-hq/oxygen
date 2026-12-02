@@ -73,7 +73,9 @@ It covers three patterns:
   the host. One durable unit, no FSM, no resume.
 - **Queue-driven** (automation and airway; airform still to come) — dedicated
   `TaskSpec` variants drained off the durable task queue; coordinator does the
-  fan-out + resume. **Currently a stub** in that doc — read
+  fan-out + resume. The worker dispatches each claimed task by its
+  `TaskKind` (the stored `type` tag) through a `TaskRegistry`, never by
+  matching the variants; an unregistered kind fails the task. **Currently a stub** in that doc — read
   `crates/agentic/automation/` and `crates/agentic/airway/` for now.
 
 The integration doc has the API surface for both layers, the

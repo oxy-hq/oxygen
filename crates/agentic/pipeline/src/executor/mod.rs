@@ -2,12 +2,12 @@
 //!
 //! This is the composition point where domain knowledge (analytics,
 //! automation) meets the generic coordinator-worker infrastructure. The runtime
-//! only sees [`TaskExecutor`]; this crate knows how to start the right pipeline
-//! for each [`TaskSpec`] variant.
+//! only sees [`TaskExecutor`]; this crate registers the executor for each task
+//! kind it runs (`kinds`, domain AC0a), and the worker dispatches by kind.
 
 use std::sync::Arc;
 
-use agentic_core::delegation::{TaskAssignment, TaskSpec};
+use agentic_core::delegation::TaskAssignment;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
@@ -21,6 +21,7 @@ use crate::{PipelineBuilder, ThinkingMode};
 ///
 /// Injected into the [`Worker`](agentic_runtime::worker::Worker) by the
 /// HTTP/CLI layer.
+#[derive(Clone)]
 pub struct PipelineTaskExecutor {
     pub platform: Arc<dyn PlatformContext>,
     pub db: DatabaseConnection,
@@ -201,205 +202,13 @@ fn deferred_task(delay_secs: u64, max_wait_secs: u64, reason: String) -> Executi
 
 #[async_trait]
 impl TaskExecutor for PipelineTaskExecutor {
+    /// Dispatch by kind through this executor's routes ([`task_registry`]).
+    /// A queue-draining worker is handed that registry directly; this entry
+    /// keeps a caller holding the executor itself on the same path.
     async fn execute(&self, assignment: TaskAssignment) -> Result<ExecutingTask, String> {
-        // When this task has a parent, it's a delegation child — the
-        // coordinator already created the run row, so pass the run_id
-        // through to skip the duplicate insert.
-        let is_child = assignment.parent_task_id.is_some();
-        match &assignment.spec {
-            TaskSpec::Agent {
-                agent_id,
-                question,
-                extra,
-            } => {
-                // Top-level scheduled agent runs pre-seed the run row in
-                // `start_agent_run` (mirrors the automation / airway
-                // pattern). Detect that case by checking the DB and pass
-                // `existing_run_id` so the analytics builder doesn't try
-                // to insert a duplicate row.
-                let pre_seeded = !is_child
-                    && agentic_runtime::crud::get_run(&self.db, &assignment.run_id)
-                        .await
-                        .map_err(|e| format!("failed to load run: {e}"))?
-                        .is_some();
-                let existing_run_id = if is_child || pre_seeded {
-                    Some(assignment.run_id.clone())
-                } else {
-                    None
-                };
-                self.execute_agent(agent_id, question, existing_run_id, extra.as_ref())
-                    .await
-            }
-
-            TaskSpec::Automation {
-                workflow_ref,
-                variables,
-                retry_from_run_id,
-                cache_enabled,
-                body,
-                initial_render_context,
-            } => {
-                self.execute_automation(
-                    &assignment.run_id,
-                    workflow_ref,
-                    variables.clone(),
-                    retry_from_run_id.clone(),
-                    *cache_enabled,
-                    body.clone(),
-                    initial_render_context.clone(),
-                )
-                .await
-            }
-
-            TaskSpec::Resume {
-                run_id,
-                resume_data,
-                answer,
-            } => {
-                self.execute_resume(run_id, resume_data.clone(), answer.clone())
-                    .await
-            }
-
-            TaskSpec::AutomationStep {
-                step_config,
-                render_context,
-                workflow_context,
-            } => {
-                self.execute_automation_step(
-                    step_config.clone(),
-                    render_context.clone(),
-                    workflow_context.clone(),
-                )
-                .await
-            }
-
-            TaskSpec::AutomationDecision {
-                run_id,
-                pending_child_answer,
-            } => {
-                self.execute_automation_decision(
-                    run_id,
-                    pending_child_answer.clone(),
-                    assignment.claim_epoch,
-                )
-                .await
-            }
-
-            // The chunked airway backfill is this crate's own kind: it needs
-            // the run's workspace platform, which only this executor holds.
-            TaskSpec::Custom { kind, payload }
-                if kind == crate::backfill_task::AIRWAY_BACKFILL_RANGE_KIND =>
-            {
-                crate::backfill_task::execute_backfill_range(
-                    self.db.clone(),
-                    self.platform.clone(),
-                    payload,
-                )
-            }
-
-            TaskSpec::Custom { kind, .. } => {
-                if let Some(handler) = self.custom_executors.as_ref().and_then(|r| r.get(kind)) {
-                    return handler.execute(assignment).await;
-                }
-                Err(format!(
-                    "PipelineTaskExecutor: no registered executor for Custom kind {kind:?}"
-                ))
-            }
-
-            TaskSpec::Airway {
-                pipeline_ref,
-                variables,
-                resources,
-                backfill_from,
-                backfill_to,
-                contract_policy,
-                environment,
-            } => {
-                // Parsed here, at the decode site, so an unknown spelling
-                // surfaces with this run's context rather than deep inside
-                // the worker.
-                //
-                // The explicit `match` rather than `?` is load-bearing: this
-                // runs BEFORE `execute_airway`, so an early return would skip
-                // the release below and strand the single-flight lease for its
-                // full TTL — the exact failure that release exists to prevent.
-                let admission = match agentic_airway::AirwayAdmission::from_strings(
-                    contract_policy.as_deref(),
-                    environment.as_deref(),
-                ) {
-                    Ok(admission) => admission,
-                    Err(e) => {
-                        tracing::warn!(
-                            run_id = %assignment.run_id, error = %e,
-                            "airway admission decode failed; releasing any \
-                             single-flight lease held by this run"
-                        );
-                        crate::airway_run::release_airway_lease(&self.db, &assignment.run_id).await;
-                        return Err(e.to_string());
-                    }
-                };
-                // The lease is taken inside `execute_airway`, at claim time,
-                // and released by `agentic_airway`'s worker when execution
-                // ends. Between those two points sit the failures this arm
-                // covers — unresolvable secrets, an unresolvable destination —
-                // where the lease is held but no worker exists yet to release
-                // it. Without this the run goes terminal with its lease held
-                // for the full TTL; observed in dev as a run that reached
-                // `failed` 38ms after creation and blocked its pipeline for 27
-                // minutes.
-                //
-                // A DEFERRED task returns `Ok`, not `Err`, and holds no lease —
-                // so it correctly does not reach this release.
-                //
-                // Release is `run_id`-scoped and idempotent, so this is safe
-                // even when a later path would have released too.
-                let started = self
-                    .execute_airway(
-                        &assignment.run_id,
-                        pipeline_ref,
-                        variables.as_ref(),
-                        resources,
-                        backfill_from.as_deref(),
-                        backfill_to.as_deref(),
-                        admission,
-                    )
-                    .await;
-                if let Err(e) = &started {
-                    tracing::warn!(
-                        run_id = %assignment.run_id, error = %e,
-                        // "any lease HELD BY THIS RUN" — inline automation airway
-                        // steps never acquire at submit, so for those the DELETE is
-                        // a correct no-op and the old wording was a false statement
-                        // in the log.
-                        "airway dispatch failed; releasing any single-flight lease held by this run"
-                    );
-                    crate::airway_run::release_airway_lease(&self.db, &assignment.run_id).await;
-                }
-                started
-            }
-
-            TaskSpec::Compile {
-                workspace_id,
-                git_sha,
-                branch,
-                promote,
-                kind,
-                owner_user_id,
-                from_git,
-            } => {
-                self.execute_compile(
-                    *workspace_id,
-                    git_sha.clone(),
-                    branch.clone(),
-                    *promote,
-                    kind.as_deref(),
-                    *owner_user_id,
-                    *from_git,
-                    &assignment.task_id,
-                )
-                .await
-            }
-        }
+        task_registry(Arc::new(self.clone()))
+            .execute(assignment)
+            .await
     }
 
     async fn resume_from_state(
@@ -1704,6 +1513,8 @@ impl agentic_airway::CredentialProvider for PlatformAirhouseCredentialProvider {
 
 mod airway_load;
 mod automation;
+mod kinds;
+pub use kinds::{task_registry, task_registry_for};
 mod cursor_reset;
 mod preview_hold;
 #[cfg(test)]
