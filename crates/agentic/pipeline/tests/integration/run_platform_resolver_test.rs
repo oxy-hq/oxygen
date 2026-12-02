@@ -211,7 +211,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
         r.clone(),
         router(),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -234,7 +234,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
         r.clone(),
         router(),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -249,7 +249,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
         r.clone(),
         router(),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

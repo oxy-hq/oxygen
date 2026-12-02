@@ -219,6 +219,8 @@ async fn a_caller_that_cannot_be_rebuilt_is_never_replaced_by_the_tick() {
 
 #[tokio::test]
 async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
+    // bca: suppress(abc) -- the recovery entry points take a required custom-task
+    // registry since domain AC0a part 2: the bare `None` this passed is now a call
     let t = seeded_tenant().await;
     let slug = "stg-ask-stamp";
     let app_id = app(&t, slug).await;
@@ -281,7 +283,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
         ),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(run_ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

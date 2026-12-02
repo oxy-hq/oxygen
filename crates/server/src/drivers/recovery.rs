@@ -94,11 +94,7 @@ impl DriverHost for ServerDriverHost {
             super::run_resolver(db),
             args.router,
             args.workspace_id,
-            Some(build_custom_task_registry(
-                db,
-                args.preagg,
-                &self.custom_tasks,
-            )),
+            build_custom_task_registry(db, args.preagg, &self.custom_tasks),
             args.policy,
         )
         .await
@@ -114,11 +110,7 @@ impl DriverHost for ServerDriverHost {
             super::run_resolver(db),
             args.router,
             args.workspace_id,
-            Some(build_custom_task_registry(
-                db,
-                args.preagg,
-                &self.custom_tasks,
-            )),
+            build_custom_task_registry(db, args.preagg, &self.custom_tasks),
             args.policy,
         )
         .await
@@ -297,7 +289,7 @@ async fn drive_pending(
     // The latency worker is where freshly-seeded Global runs (incl. per-workspace
     // `health_eval_workspace` Custom tasks) are drained, so inject the host's
     // Custom-kind executors here. Cheap to build per call (a few Arc clones).
-    let custom_executors = Some(build_custom_task_registry(db, preagg, custom_tasks));
+    let custom_executors = build_custom_task_registry(db, preagg, custom_tasks);
     // The real gate: `policy` is checked inside `recover_pending_global_runs`,
     // immediately before `try_acquire_driver`, so a declined run keeps
     // `driver_id IS NULL` and stays selectable by a node that can take it. It

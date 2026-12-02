@@ -188,7 +188,7 @@ where
             resolver.clone(),
             Arc::new(agentic_runtime::router::NoopTaskRouter),
             Some(ws),
-            None,
+            agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
             policy,
         )
         .await;

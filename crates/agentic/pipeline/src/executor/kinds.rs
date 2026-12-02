@@ -306,7 +306,7 @@ fn custom(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
                 payload,
             );
         }
-        let handler = e.custom_executors.as_ref().and_then(|r| r.get(kind));
+        let handler = e.custom_executors.get(kind);
         if let Some(handler) = handler {
             return handler.execute(a).await;
         }

@@ -173,7 +173,7 @@ pub(crate) async fn startup_pass(db: &DatabaseConnection, ws: Uuid, probe: &Arc<
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
         Some(ws),
-        Some(registry(probe)),
+        registry(probe),
         DrivePolicy::ALL,
     )
     .await;
@@ -188,7 +188,7 @@ pub(crate) async fn latency_pass(db: &DatabaseConnection, ws: Uuid, probe: &Arc<
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
         Some(ws),
-        Some(registry(probe)),
+        registry(probe),
         DrivePolicy::ALL,
     )
     .await;

@@ -269,7 +269,7 @@ async fn a_latency_pass_drives_a_queued_ask_to_a_terminal_event() {
             caller_resolver(db),
             noop_router(),
             Some(f.workspace_id),
-            Some(registry.clone()),
+            registry.clone(),
             agentic_pipeline::recovery::DrivePolicy::ALL,
         )
         .await;

@@ -127,7 +127,7 @@ async fn recover(s: &Stranded) {
         Arc::new(agentic_pipeline::platform::IdentityResolver),
         Arc::new(agentic_runtime::orchestrator::router::NoopTaskRouter),
         Some(s.workspace_id),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

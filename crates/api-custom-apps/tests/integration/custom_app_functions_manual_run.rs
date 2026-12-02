@@ -326,7 +326,7 @@ pub(crate) fn spawn_driver(
                 Arc::new(agentic_pipeline::platform::IdentityResolver),
                 router.clone(),
                 Some(demo_workspace_id()),
-                Some(registry.clone()),
+                registry.clone(),
                 agentic_pipeline::recovery::DrivePolicy::ALL,
             )
             .await;

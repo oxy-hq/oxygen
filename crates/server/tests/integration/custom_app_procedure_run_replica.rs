@@ -129,7 +129,7 @@ pub(crate) async fn drive_once(
         Arc::new(agentic_pipeline::platform::IdentityResolver),
         noop_router(),
         Some(workspace_id),
-        Some(registry(db)),
+        registry(db),
         // A node that leaves nothing for another: a worker's policy as far as
         // this kind goes, and `OXY_ROLE=all`'s outright.
         agentic_pipeline::recovery::DrivePolicy::ALL,

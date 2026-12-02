@@ -154,7 +154,7 @@ pub(crate) async fn latency_pass_with_state(
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
         Some(ws),
-        Some(Arc::new(registry)),
+        Arc::new(registry),
         DrivePolicy::ALL,
     )
     .await;

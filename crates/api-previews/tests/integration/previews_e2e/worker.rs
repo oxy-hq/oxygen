@@ -75,7 +75,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
                 resolver.clone(),
                 Arc::new(agentic_runtime::router::NoopTaskRouter),
                 Some(ws),
-                Some(registry.clone()),
+                registry.clone(),
                 agentic_pipeline::recovery::DrivePolicy::ALL,
             )
             .await;

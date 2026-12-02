@@ -111,6 +111,8 @@ fn router() -> Arc<dyn agentic_runtime::router::TaskRouter> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn every_recovery_entry_point_retires_a_preview_run() {
+    // bca: suppress(abc) -- the recovery entry points take a required custom-task
+    // registry since domain AC0a part 2: the bare `None` this passed is now a call
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;
@@ -127,7 +129,7 @@ async fn every_recovery_entry_point_retires_a_preview_run() {
         resolver(&m),
         router(),
         Some(s.ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -149,7 +151,7 @@ async fn every_recovery_entry_point_retires_a_preview_run() {
         resolver(&m),
         router(),
         Some(s.ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;
@@ -164,7 +166,7 @@ async fn every_recovery_entry_point_retires_a_preview_run() {
         resolver(&m),
         router(),
         Some(s.ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

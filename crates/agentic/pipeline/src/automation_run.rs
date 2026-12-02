@@ -176,12 +176,11 @@ pub fn spawn_automation_run_drive(
 ) {
     // Dispatched by kind (domain AC0a). No host kinds here, as before: a
     // `custom` task under an automation run still fails as unregistered.
-    let executor = crate::executor::task_registry_for(PipelineTaskExecutor {
+    let executor = crate::executor::task_registry_for(PipelineTaskExecutor::request_scoped(
         platform,
-        db: db.clone(),
-        state: Some(state.clone()),
-        custom_executors: None,
-    });
+        db.clone(),
+        state.clone(),
+    ));
     // Scope the transport to this run's task tree. Without scoping, the
     // worker spawned here will happily claim a queued child task that
     // belongs to a sibling run's coordinator — when it does, the wrong

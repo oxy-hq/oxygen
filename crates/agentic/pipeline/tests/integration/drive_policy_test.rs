@@ -116,7 +116,7 @@ async fn drive_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) {
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         policy,
     )
     .await;
@@ -318,7 +318,7 @@ async fn stranded_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) {
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         policy,
     )
     .await;
@@ -474,7 +474,7 @@ async fn startup_pass(db: &DatabaseConnection, ws: Uuid, policy: DrivePolicy) ->
         would.clone(),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         policy,
     )
     .await;

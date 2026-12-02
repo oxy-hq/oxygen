@@ -21,6 +21,15 @@ impl CustomTaskRegistry {
         Self::default()
     }
 
+    /// The registry of an executor no host hands one to: a request-scoped
+    /// run's, or a bare executor's (domain AC0a part 2). It has no kinds, so
+    /// every `custom` task it is asked for fails as unregistered, exactly as
+    /// the `None` the field used to take did. Named so a caller states that
+    /// choice rather than leaving a registry out: the field is required.
+    pub fn without_host_kinds() -> Arc<Self> {
+        Arc::new(Self::default())
+    }
+
     /// Register `exec` for `kind`.
     ///
     /// # Panics

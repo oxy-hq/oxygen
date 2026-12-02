@@ -22,6 +22,8 @@ use crate::automation_recovery_test::{FakePlatform, test_db};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_queued_builder_task_fails_the_run_with_a_terminal_builder_removed_error() {
+    // bca: suppress(abc) -- the recovery entry points take a required custom-task
+    // registry since domain AC0a part 2: the bare `None` this passed is now a call
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;
@@ -51,7 +53,7 @@ async fn a_queued_builder_task_fails_the_run_with_a_terminal_builder_removed_err
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         DrivePolicy::ALL,
     )
     .await;

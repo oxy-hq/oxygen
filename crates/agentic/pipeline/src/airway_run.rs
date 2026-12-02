@@ -428,12 +428,11 @@ pub fn spawn_airway_run_drive(
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
 ) {
     // Dispatched by kind (domain AC0a).
-    let executor = crate::executor::task_registry_for(PipelineTaskExecutor {
+    let executor = crate::executor::task_registry_for(PipelineTaskExecutor::request_scoped(
         platform,
-        db: db.clone(),
-        state: Some(state.clone()),
-        custom_executors: None,
-    });
+        db.clone(),
+        state.clone(),
+    ));
 
     let transport = DurableTransport::with_router(db.clone(), router, Some(run_id.clone()));
 

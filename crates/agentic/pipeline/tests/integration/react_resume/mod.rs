@@ -138,7 +138,7 @@ async fn recover_stranded(db: &DatabaseConnection, ws: Uuid, host: &Arc<Host>) {
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         DrivePolicy::ALL,
     )
     .await;

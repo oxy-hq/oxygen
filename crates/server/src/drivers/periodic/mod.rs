@@ -206,11 +206,7 @@ async fn drive_workspace(deps: &TickDeps, ws: &claim::Claimed) -> usize {
         super::run_resolver(db),
         deps.router.clone(),
         Some(workspace_id),
-        Some(recovery::build_custom_task_registry(
-            db,
-            &deps.preagg,
-            &deps.custom_tasks,
-        )),
+        recovery::build_custom_task_registry(db, &deps.preagg, &deps.custom_tasks),
         deps.policy,
     )
     .await;

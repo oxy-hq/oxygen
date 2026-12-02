@@ -213,6 +213,8 @@ async fn asking_again_straight_after_a_check_does_not_bring_the_next_one_forward
 
 #[tokio::test]
 async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_files() {
+    // bca: suppress(abc) -- the recovery entry points take a required custom-task
+    // registry since domain AC0a part 2: the bare `None` this passed is now a call
     let fx = Fx::new().await;
     fx.github_has_the_branch().await;
 
@@ -276,7 +278,7 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
             resolver.clone(),
             Arc::new(agentic_runtime::router::NoopTaskRouter),
             Some(fx.ws),
-            None,
+            agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
             DrivePolicy::Exactly(&[COMPILE_GIT_SOURCE_TYPE]),
         )
         .await;

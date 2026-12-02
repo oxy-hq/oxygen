@@ -136,7 +136,7 @@ pub async fn recover_active_runs(
     run_platform: Arc<dyn RunPlatformResolver>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
-    custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
+    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
     policy: DrivePolicy,
 ) -> usize {
     // Pre-pass: clean up stale queue entries from the previous server lifetime.
@@ -324,7 +324,7 @@ pub async fn recover_stranded_runs(
     run_platform: Arc<dyn RunPlatformResolver>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
-    custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
+    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
     policy: DrivePolicy,
 ) -> usize {
     // Free entries claimed by workers that died — turns a crashed
@@ -448,7 +448,7 @@ pub async fn recover_pending_global_runs(
     run_platform: Arc<dyn RunPlatformResolver>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
     workspace_id: Option<uuid::Uuid>,
-    custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
+    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
     policy: DrivePolicy,
 ) -> usize {
     let pending = match agentic_runtime::crud::find_pending_global_runs(&db, workspace_id).await {
@@ -528,7 +528,7 @@ async fn recover_single_run(
     state: Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
-    custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
+    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
     origin: RecoveryOrigin,
 ) -> Result<RecoveryOutcome, String> {
     // Acquire the driver lease before touching the run. If a *live* driver
@@ -760,7 +760,7 @@ async fn recover_single_run_owned(
     state: Arc<RuntimeState>,
     platform: Arc<dyn PlatformContext>,
     router: Arc<dyn agentic_runtime::router::TaskRouter>,
-    custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
+    custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
     // The lease this frame owns — the heartbeat ticker downstream renews it.
     driver_id: String,
     // The root's entry continues it from its checkpoint: nothing was

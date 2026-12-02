@@ -69,7 +69,7 @@ async fn a_latency_pass_drives_a_queued_chat_to_a_terminal_event() {
             )),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
-            Some(registry.clone()),
+            registry.clone(),
             agentic_pipeline::recovery::DrivePolicy::ALL,
         )
         .await;
@@ -163,7 +163,7 @@ async fn a_queued_chat_start_is_driven_by_whichever_driver_claims_it() {
             )),
             agentic_runtime::router::noop_router(),
             Some(f.workspace_id),
-            Some(registry.clone()),
+            registry.clone(),
             agentic_pipeline::recovery::DrivePolicy::ALL,
         )
         .await;

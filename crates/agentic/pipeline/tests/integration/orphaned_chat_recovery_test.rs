@@ -97,7 +97,7 @@ async fn the_tick_takes_a_dead_replicas_chat_and_nothing_a_live_process_holds() 
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

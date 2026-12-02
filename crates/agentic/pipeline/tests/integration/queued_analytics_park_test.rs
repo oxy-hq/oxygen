@@ -108,7 +108,7 @@ async fn latency_pass(db: &DatabaseConnection, ws: Uuid, state: &Arc<RuntimeStat
         Arc::new(IdentityResolver),
         agentic_runtime::router::noop_router(),
         Some(ws),
-        Some(Arc::new(registry)),
+        Arc::new(registry),
         DrivePolicy::ALL,
     )
     .await;

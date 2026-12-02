@@ -132,7 +132,7 @@ async fn test_automation_decision_executor_arm_returns_done() {
         platform,
         db: db.clone(),
         state: None,
-        custom_executors: None,
+        custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
     };
 
     let assignment = TaskAssignment {
@@ -197,7 +197,7 @@ async fn custom_kind_delegates_to_registry() {
         platform,
         db: db.clone(),
         state: None,
-        custom_executors: Some(Arc::new(reg)),
+        custom_executors: Arc::new(reg),
     };
 
     let assignment = TaskAssignment {
@@ -1394,7 +1394,7 @@ async fn test_recovery_processes_stuck_needs_resume_analytics_run() {
         Arc::new(agentic_pipeline::platform::IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         None,
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

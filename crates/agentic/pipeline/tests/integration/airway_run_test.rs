@@ -596,6 +596,8 @@ async fn airway_dispatch_failure_releases_the_lease() {
 /// success path it would have RE-DRIVEN it — a strictly stronger act.
 #[tokio::test(flavor = "multi_thread")]
 async fn recovery_failure_releases_the_airway_lease() {
+    // bca: suppress(abc) -- the recovery entry points take a required custom-task
+    // registry since domain AC0a part 2: the bare `None` this passed is now a call
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;
@@ -717,7 +719,7 @@ resources:
         Arc::new(agentic_pipeline::platform::IdentityResolver),
         Arc::new(agentic_runtime::orchestrator::router::NoopTaskRouter),
         Some(workspace_id),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

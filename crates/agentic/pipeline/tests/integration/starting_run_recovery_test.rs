@@ -115,6 +115,8 @@ pub(crate) async fn run_in(db: &DatabaseConnection, ws: Uuid) -> Option<String> 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_startup_pass_leaves_a_run_that_is_still_starting_alone() {
+    // bca: suppress(abc) -- the recovery entry points take a required custom-task
+    // registry since domain AC0a part 2: the bare `None` this passed is now a call
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;
@@ -153,7 +155,7 @@ async fn the_startup_pass_leaves_a_run_that_is_still_starting_alone() {
         Arc::new(IdentityResolver),
         Arc::new(agentic_runtime::router::NoopTaskRouter),
         Some(ws),
-        None,
+        agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,
     )
     .await;

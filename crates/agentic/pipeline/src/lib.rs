@@ -951,12 +951,11 @@ pub async fn drive_with_coordinator(
 
     // Create the task executor for child tasks (delegation), dispatching by
     // kind (domain AC0a).
-    let executor = executor::task_registry_for(executor::PipelineTaskExecutor {
+    let executor = executor::task_registry_for(executor::PipelineTaskExecutor::request_scoped(
         platform,
-        db: db.clone(),
-        state: Some(state.clone()),
-        custom_executors: None,
-    });
+        db.clone(),
+        state.clone(),
+    ));
 
     // Worker: handles task execution (including the initial root task).
     // Request-initiated: its rows cannot leave this process, so it must

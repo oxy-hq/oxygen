@@ -30,9 +30,11 @@ pub struct PipelineTaskExecutor {
     /// instead of TaskSpec::Resume).
     pub state: Option<Arc<agentic_runtime::state::RuntimeState>>,
     /// Host-supplied handlers for `TaskSpec::Custom` kinds (e.g. workspace
-    /// health eval). `None`/empty means Custom tasks are unhandled. Injected by
-    /// the global-run driver so the pipeline crate need not import the host.
-    pub custom_executors: Option<Arc<agentic_runtime::worker::CustomTaskRegistry>>,
+    /// health eval), injected by the global-run driver so the pipeline crate
+    /// need not import the host. Required (domain AC0a part 2): an executor no
+    /// host hands one to takes `CustomTaskRegistry::without_host_kinds()`, and
+    /// a kind missing from it fails its task as unregistered.
+    pub custom_executors: Arc<agentic_runtime::worker::CustomTaskRegistry>,
 }
 
 // `agentic-runtime`'s (by way of `agentic-ports`, depth agentic-4) (B1).
@@ -316,6 +318,28 @@ pub const BUILDER_AGENT_ID: &str = "__builder__";
 /// the HTTP `builder_removed` code; this is the run's terminal error text.
 pub(crate) const BUILDER_RUN_REMOVED: &str = "the builder was removed; this run can't continue";
 
+/// Kept out of the main `impl` below, which is already over the method-count
+/// limit.
+impl PipelineTaskExecutor {
+    /// The executor of a request-scoped run's own worker (a chat, automation
+    /// or airway run started by a request): its platform, the database and
+    /// runtime state. No host hands a request-scoped run its custom kinds, so
+    /// it takes none, and a `custom` task under it fails as unregistered, as
+    /// it always has (`CustomTaskRegistry::without_host_kinds`).
+    pub fn request_scoped(
+        platform: Arc<dyn PlatformContext>,
+        db: DatabaseConnection,
+        state: Arc<agentic_runtime::state::RuntimeState>,
+    ) -> Self {
+        Self {
+            platform,
+            db,
+            state: Some(state),
+            custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+        }
+    }
+}
+
 impl PipelineTaskExecutor {
     /// Minimal executor for host operations that need only workspace/secret
     /// resolution + the db (no automation knobs) — e.g. the
@@ -326,7 +350,7 @@ impl PipelineTaskExecutor {
             platform,
             db,
             state: None,
-            custom_executors: None,
+            custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         }
     }
 
@@ -2046,7 +2070,7 @@ mod tests {
             // future DB read here fails the test rather than passing quietly.
             db: DatabaseConnection::default(),
             state: None,
-            custom_executors: None,
+            custom_executors: agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
         }
     }
 
