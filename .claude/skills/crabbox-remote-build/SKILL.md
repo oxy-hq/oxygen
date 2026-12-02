@@ -15,6 +15,7 @@ A new box restores a build cache from S3: a `target/` built from `main` and the 
 
 - A cold `cargo build -p oxy-server` or a full run of the app would tie up the laptop.
 - Several agents work in parallel and each needs its own build machine.
+- Several worktrees of one developer build and test at once: `scripts/crabbox/rjust` shares one box between them ("One box for all your worktrees" below).
 
 This is the remote exception to `oxy-run-and-verify`'s "`just up`, not hand-started servers" rule. `just up` needs the local machine, so on the box the app is started by `run-app.sh`. On the laptop, `oxy-run-and-verify` still applies. Its local-only parts (`.oxy-dev/state.json`, slot ports, `just up --llm-keys`) do not hold on the box; the `/dev-login?as=<persona>` sign-in is the same.
 
@@ -38,6 +39,8 @@ Settings live in `.crabbox.yaml` (m8gd.2xlarge, on-demand, us-west-2, `crates/se
 export AWS_PROFILE=oxy-playground
 scripts/crabbox/up.sh <slug>
 ```
+
+`up.sh --no-app <slug>` does the same up to the sync and builds and starts nothing: a box for builds and tests only. `setup-box.sh` installs CI's nextest (`NEXTEST_VERSION`) and times `apt-get` out, retrying once against `ports.ubuntu.com`.
 
 It runs warmup, then `prepare-workdir.sh` (pins the build path and starts the cache restore and the toolchain install in the background), then one run that syncs the tree and runs `setup-box.sh`, `build-app.sh` and `run-app.sh`. It prints the seconds each step took, then the tunnel and stop commands. If the lease already exists it skips warmup. On a failure it prints the stop command.
 
@@ -125,7 +128,7 @@ Three things decide whether cargo reuses the restored artifacts and how fast the
 
 - **The build path is fixed.** Crabbox puts the tree at `/work/crabbox/<lease>/oxygen-internal`, which differs on every box, and rustc's incremental caches are tied to the absolute path. A one-line edit in `crates/core` rebuilt its 35 dependent crates in 21 s at the path the artifacts were built at and in 202 s at another path. `prepare-workdir.sh` makes the lease directory a symlink to `/work/oxygen-internal` before the first sync; cargo sees the real path.
 - **Source mtimes follow content.** Cargo compares source mtimes with artifact mtimes, and every sync stamps the files with the laptop's mtimes. Left alone, cargo either rebuilds every workspace crate (files newer than the cache) or skips a crate that changed (a file edited before the cache was built). `cargo.sh` runs `source-mtimes.py apply` first: a file whose content matches what was last built gets that mtime back, a file that differs gets the current time. It takes 1 s.
-- **The build path is on local NVMe.** The root volume is gp3 at 125 MB/s, so restoring 16 GB onto it takes over two minutes. `prepare-workdir.sh` formats the instance's local disk and mounts it at the build path. On an instance type without one it uses the root volume and the restore is slower.
+- **The build path is on local NVMe.** The root volume is gp3 at 125 MB/s, so restoring 16 GB onto it takes over two minutes. `prepare-workdir.sh` formats the instance's local disk and mounts it at `/work`, so the build path and the `rjust` worktree directories beside it (`/work/wt`) share one filesystem. On an instance type without one it uses the root volume and the restore is slower.
 
 ## The build cache
 
@@ -213,6 +216,200 @@ The edit loop as one run, 2026-12-01 (`main` at ecc6b4d9a, cache from ec3a7a729,
 The same day as the whole session above, with a cache built six hours earlier and `main` 14 commits further on (21 of the 74 workspace crates touched, no third-party version changed): `up.sh` 511 s, of which cargo 254 s.
 
 Other cargo numbers, m8g.2xlarge: a one-line edit in `crates/core` at another workspace path, 202 s; all 82 workspace crates with every dependency cached, 311 s. On 2026-11-29, before the cache existed, an 8 vCPU box built cold in 10m41s and a 16 vCPU box (m8g.4xlarge) in about 9 minutes.
+
+## One box for all your worktrees (`rjust`)
+
+A pilot that changes how a box is used, not the box. You lease **one** box, slug `<user>-shared`, and
+every session in every worktree builds and tests on it through `rjust`: 3 to 5 sessions on one box
+instead of one box per task.
+
+```bash
+scripts/crabbox/rjust unit oxy-auth                  # any just recipe, from any worktree or subdirectory
+scripts/crabbox/rjust test-crate oxy-api-threads
+scripts/crabbox/rjust status                         # slots, queue, worktree directories, disk, memory
+scripts/crabbox/rjust down                           # stop the box, from any worktree
+```
+
+`rjust` takes the same arguments as `just` and exits with the recipe's exit code. Its output streams back
+as the recipe runs. Use it where you would run a heavy `just` recipe locally. It does not run the app:
+use `up.sh` for that.
+
+### Set up once
+
+As for `up.sh` ("Prerequisites"). `rjust` sets `AWS_PROFILE=oxy-playground` when it is not set. Private `oxy-hq` git dependencies come from
+the build cache; when your `Cargo.lock` names another revision, `rjust` copies your laptop's bare clone,
+so run `cargo fetch` once on the laptop if it says so.
+
+### What one call does
+
+1. **Find or lease the box.** If `<user>-shared` answers over ssh, use it. If not, and no box with that
+   slug runs, lease one with `scripts/crabbox/up.sh --no-app <user>-shared` from the current worktree:
+   lease, cache restore, toolchain and sync, no app. A local lock makes five sessions that start
+   together lease one box, not five.
+2. **Connect with plain ssh.** `crabbox ssh --id <slug>` prints the ssh command for the box; `rjust`
+   keeps it in `~/.cache/rjust/<slug>/` with a control master, so the calls of one run share a
+   connection. It never uses `crabbox run`: Crabbox allows one `crabbox run` per box at a time, and
+   several sessions build at once. Crabbox binds a lease to one checkout and every worktree is a
+   checkout of its own, so after the lease `rjust` runs every `crabbox` command from the repository's
+   main checkout: the first moves the claim there (`--reclaim`), and no worktree needs one after that.
+   So `crabbox run` from a worktree against the shared box would need `--reclaim`; `rjust` never uses
+   it.
+3. **Sync the worktree into its own directory**, `/work/wt/<worktree>-<hash8>`, beside the build path on
+   the box's local disk (`prepare-workdir.sh` mounts it at `/work`), where the hash is of the
+   worktree's path on the laptop. One worktree feeds one directory, so its incremental cache stays warm.
+   `rsync -a --checksum --delete`, without `target/`, `.git`, `node_modules/`, `web-app/dist/`,
+   `.oxy-dev/`, `.worktrees/`, `.env*` and `.DS_Store`, and without anything git ignores. So, as with
+   Crabbox, tracked files and untracked files git does not ignore reach the box; a gitignored secrets
+   file does not. Check `git status` for an untracked secrets file that is not ignored. Nothing in the
+   build reads `.git` (`crates/server/build.rs` takes the commit from `GITHUB_SHA`).
+4. **Seed a new directory** from `/work/oxygen-internal`, where Crabbox restored its build cache:
+   `scripts/seed-target.py` hardlinks the artifacts, the mtime manifest the cache was built against is
+   copied in, and `web-app/dist` is copied (`crates/server` embeds it; after `--no-app` it holds only
+   the tracked files, so a recipe that builds `oxy-server` rebuilds that crate once).
+5. **Run the recipe** in the matching subdirectory, with `OXY_BUILD_SLOTS` and
+   `CARGO_PROFILE_DEV_DEBUG=0` set. Before it runs, `scripts/crabbox/source-mtimes.py` gives every file
+   whose content the manifest knows its recorded mtime back and stamps changed files now, as Crabbox's
+   own `cargo.sh` does after its sync. `setup-box.sh` installs CI's nextest. If you interrupt `rjust`
+   (Ctrl-C, or a SIGTERM to rjust alone), its ssh session closes and the recipe on the box is killed
+   with it and its build slot is freed.
+
+`CARGO_PROFILE_DEV_DEBUG=0` is not optional: the cache was built with it, it is part of cargo's
+profile hash, and without it nothing restored would be reused.
+
+### The build lease on the box
+
+The recipes already run under `scripts/build-lease.py`, and every worktree directory on the box is
+built by the same Linux user, so the lease is box-wide. `rjust` sets `OXY_BUILD_SLOTS` to
+`RJUST_BUILD_SLOTS`, **2 by default**.
+
+The lease's own formula, `min(cores / 6, RAM GiB / 8)`, gives 1 on an 8 vCPU / 32 GiB box. Why 2:
+
+- One slot serializes every session. With 3 to 5 sessions, a 2-minute test run behind two others is a
+  6-minute wait, and part of each held slot is not compiling: test binaries run, testcontainers start,
+  a link is one long single process.
+- Two slots fit in memory. One oxy debug link peaks near 4.6 GB, and one slot was sized at 8 GiB; two
+  slots stay well under 32 GiB (no app runs on a box leased with `--no-app`).
+- Two do not fit in CPU when both compile at once: each cargo takes all 8 vCPUs, so two compiling
+  together each take about twice as long. That is no worse than queueing for the same work, and
+  better whenever one of them is linking or running tests.
+- More than 2 starts to thrash: 3 compiles at once on 8 vCPUs, and 3 links can pass 14 GB.
+
+Set `RJUST_BUILD_SLOTS=1` to measure the other side. Read the waiting lines and `rjust status` before
+changing the default.
+
+### `rjust status`
+
+Prints, from the box:
+
+- each held slot: seconds held, the worktree directory and the command;
+- the queue: every `build-lease.py` still waiting, oldest first;
+- the worktree directories with the space each takes beyond what it shares with `/work/oxygen-internal`
+  (hardlinked artifacts are counted once);
+- free disk on the build disk, memory, and load.
+
+It does not lease a box when there is none.
+
+### Lifetime: the box goes, and its directories with it
+
+A Crabbox box removes itself 60 minutes after the last `crabbox` command against it, and lives 4 hours,
+5 at the most ("Limits on boxes and cost"). Plain ssh does not move that idle
+expiry, so `rjust` runs `crabbox heartbeat` when it starts, every 10 minutes while a recipe runs, and
+when it ends. It cannot extend the 4-hour life.
+
+The heartbeat is best effort: one of two heartbeats sent at the same moment from two worktrees failed
+in the pilot, and `rjust` only warns.
+
+The worktree directories are on the box's local NVMe disk, so they go when the box goes. The next
+`rjust` after that finds no box, leases a new one with `up.sh --no-app` and seeds each worktree's
+directory again on its first run there. The cost is the lease (once per box) and a seeded first build per
+worktree. Nothing needs cleaning up by hand: the per-lease disk is the garbage collector. A `cargo clean`
+in `/work/oxygen-internal` does not touch `/work/wt`. Each run warns
+when the build disk has less than `RJUST_MIN_FREE_GB` (default 60) free.
+
+When you are done for the day, stop the box from any worktree (it runs `down.sh` from the main
+checkout, where the claim is):
+
+```bash
+scripts/crabbox/rjust down
+```
+
+Do not run `crabbox run`, `rebuild-app.sh` or `cargo.sh` against the shared box while you use `rjust`:
+they sync into `/work/oxygen-internal`, which is the seed every new worktree directory is made from, and
+they build outside the lease.
+
+### Measured
+
+One `tay-shared` box (m8gd.2xlarge), two worktrees, 2026-12-02. Times are end to end on the laptop.
+
+| Step | Time |
+| ---- | ---- |
+| Lease with `up.sh`, before `--no-app` existed (warmup 30 s, prepare 27 s, sync 28 s, app build 307 s, of which cargo 283 s because `Cargo.lock` had moved since the cache) | 29 min. 17 of them were `apt-get` in `setup-box.sh` stalled on one mirror connection, until it was killed; `setup-box.sh` now times apt out and retries another mirror |
+| First sync of a worktree (11,500 files, 278 MiB) | 30 to 36 s |
+| Seeding a new worktree directory (1,430 units: 2,449 files hardlinked, 13,286 copied) | 1 s |
+| First `rjust unit oxy-auth` in a seeded directory: compiles `oxy-auth` only, 444 tests | 43 s, of which sync 5 s and cargo 6 s |
+| First `rjust unit oxy-auth` in the second worktree, seeded the same way | cargo 5.8 s |
+| A one-line edit in `crates/auth`, then `rjust unit oxy-auth` | 13 s, of which sync 5 s and cargo 1.4 s |
+| A sync with nothing changed (`--checksum` reads the whole tree on both sides) | 5 s |
+| Disk per worktree directory after its first build, beyond what it shares | 850 to 900 MB |
+
+A second box, leased by `rjust` with `up.sh --no-app` after the Crabbox changes, 2026-12-02:
+
+| Step | Time |
+| ---- | ---- |
+| Lease (`--no-app`): warmup 30 s, prepare 27 s, setup 924 s, private git dependencies 50 s | 17 min. The mirror was slow again (about 150 KB/s, not silent); this run predates the download time limit in `setup-box.sh` |
+| First `rjust unit oxy-auth` in each of two worktrees, seeded | 2 min 14 s and 2 min 11 s of cargo: the cache was a day older than the tree (2,257 files changed, `Cargo.lock` moved), and with `--no-app` nothing on the box had compiled that drift yet, so each new directory compiles it once |
+| Disk per worktree directory after that first build | 1.8 GB |
+| `rjust down` from the second worktree | stopped the box |
+
+With `RJUST_BUILD_SLOTS=1` and both worktrees running at once, the second printed the lease's
+`build-lease: all 1 build slot(s) busy, waiting` and `got a slot after 2s`. These crates are small; the
+slot count needs a real day's load to judge, not this one.
+
+A stale cache costs every new worktree directory the drift once. When `up.sh` prints its `NOTE` about
+`Cargo.lock`, `scripts/crabbox/refresh-cache.sh` is the fix.
+
+Not exercised in the pilot, so treat as untested: a re-lease and re-seed after the box expired, killing the recipe by interrupting `rjust` while it holds
+a slot, copying private git dependencies (`push_git_deps`), `rjust test-crate` with testcontainers, and
+two slots under real compile load.
+
+### What seeding buys, and what it does not
+
+Seeding hands over every artifact the cache has, so a new worktree directory does not compile the
+dependency graph again. It does not hand over a warm edit loop:
+
+- **Incremental caches are tied to the absolute path.** rustc's incremental data under
+  `target/debug/incremental` was built at `/work/oxygen-internal`; at `/work/wt/<name>` it does not
+  apply. The first build of each workspace crate in a new directory is a full compile of that crate.
+  From the second build on, the directory has its own incremental cache at its own fixed path.
+- **The cache holds what `cargo build -p oxy-server` builds.** Recipes that resolve another feature set
+  can need units the cache does not have, and build them on their first run. In the pilot
+  `just unit oxy-auth` and `just unit oxy-shared` needed none: only the crate under test compiled.
+  `just check` builds check-mode units, which the cache has none of.
+- **The cache is from `main` when it was made.** Crates that differ in your worktree rebuild, with
+  everything downstream of them.
+
+### Exit codes
+
+`rjust` exits with the recipe's code. `just check` and `just build-backend` pipe cargo through `grep`
+and end in `|| true`, so they always exit 0: read their output, or use `just unit` / `just test-crate`
+when the code matters.
+
+### Options
+
+| Variable | Default | What |
+| ---- | ---- | ---- |
+| `RJUST_SLUG` | `<user>-shared` | which box |
+| `RJUST_USER` | `$USER` | the `<user>` in the slug |
+| `RJUST_BUILD_SLOTS` | 2 | `OXY_BUILD_SLOTS` on the box |
+| `RJUST_MIN_FREE_GB` | 60 | warn below this much free disk |
+| `RJUST_DRY_RUN` | unset | `1` prints the sync and run commands and touches nothing |
+
+### Files
+
+- `rjust`, on the laptop. Leases with `up.sh --no-app`, reads `lib.sh`, stops with `down.sh`.
+- `shared-box.sh`, on the box. `rjust` copies it to `~/.rjust/shared-box.sh` on every call, so the box
+  always runs the laptop's version. Calls `scripts/seed-target.py` and `source-mtimes.py` from
+  `/work/oxygen-internal`.
 
 ## Known limits
 

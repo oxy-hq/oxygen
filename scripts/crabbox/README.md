@@ -32,6 +32,7 @@ Pick a slug that is yours alone, for example `<your-name>-<branch>`. One slug is
 export AWS_PROFILE=oxy-playground                     # every command below needs it
 
 scripts/crabbox/up.sh <slug>                          # lease, sync, build, start the app
+                                                      # (--no-app before <slug>: lease and sync only)
 crabbox tunnel --id <slug> --local-port 3000 3000     # keep it running in a second terminal
 ```
 
@@ -82,6 +83,25 @@ Two things to know:
 - Everyone at the company who is on the private network can open that URL and sign in to your box. A box
   holds seeded demo data only. Keep it that way: no real customer data on a box.
 - Do not pass `--tailscale` to `crabbox`. Our Headscale refuses the way Crabbox joins a box to a network.
+
+## One box for all your worktrees (`rjust`)
+
+A pilot: instead of one box per task, lease **one** box, slug `<user>-shared`, and build and test on it
+from every worktree at once.
+
+```bash
+scripts/crabbox/rjust unit oxy-auth          # any just recipe, from any worktree or subdirectory
+scripts/crabbox/rjust status                 # slots held, the queue, worktree directories, disk, memory
+scripts/crabbox/rjust down                   # stop the box, from any worktree
+```
+
+`rjust` leases the box with `up.sh --no-app` the first time, syncs the worktree into its own directory
+on the box (`/work/wt/<worktree>-<hash8>`), seeds that directory from the build cache by hardlink on its
+first run, and runs the recipe there under the build lease (2 slots). Output streams back and `rjust`
+exits with the recipe's exit code. It does not run the app, and it never uses `crabbox run`, so do not
+point `crabbox run` or `rebuild-app.sh` at the shared box. The worktree directories go with the box;
+the next `rjust` leases a new one and seeds again. How it works, what it measured and what it does not
+do yet: "One box for all your worktrees" in the skill.
 
 ## Limits and cost
 

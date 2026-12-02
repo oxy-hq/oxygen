@@ -10,7 +10,10 @@
 #    working directory with getcwd(), which returns the fixed path; Crabbox keeps syncing to the lease
 #    path and writes through the symlink.
 # 2. Puts that path on the instance's local NVMe disk when it has one (m8gd in .crabbox.yaml). The root
-#    volume is gp3 at 125 MB/s, and restoring 16 GB onto it takes over two minutes.
+#    volume is gp3 at 125 MB/s, and restoring 16 GB onto it takes over two minutes. The disk is mounted
+#    at /work, not at the build path, so that directories beside the build path (rjust's worktree
+#    directories, /work/wt) share its filesystem and can be hardlink-seeded from it. The build path,
+#    and so the incremental caches, are unchanged.
 # 3. With three presigned GET URLs (made on the laptop by up.sh), starts restoring the build cache in the
 #    background: target/ into the fixed path, the cargo registry and git databases into ~/.cargo. The box
 #    never holds an AWS credential.
@@ -42,11 +45,18 @@ pin() {
   if [ -n "$disk" ]; then
     # Lazy init and no discard: formatting 474 GB takes about 2 s this way. Nothing here survives the box.
     sudo mkfs.ext4 -q -F -m 0 -E lazy_itable_init=1,lazy_journal_init=1,nodiscard "$disk"
+    # /work already holds Crabbox's workroot, this lease directory included: copy it onto the disk
+    # first, then mount the disk over /work. This script's own cwd is / by now.
+    local staging=/mnt/crabbox-local-disk
+    sudo mkdir -p "$staging"
+    sudo mount -o noatime "$disk" "$staging"
+    sudo rmdir "$staging/lost+found"
+    sudo cp -a /work/. "$staging/"
+    sudo umount "$staging"
+    sudo mount -o noatime "$disk" /work
     sudo mkdir -p "$PINNED"
-    sudo mount -o noatime "$disk" "$PINNED"
-    sudo rmdir "$PINNED/lost+found"
     sudo chown "$(id -u):$(id -g)" "$PINNED"
-    echo "pinned to $PINNED on local disk $disk"
+    echo "pinned to $PINNED on local disk $disk (mounted at /work)"
   else
     # /work is owned by root.
     sudo mkdir -p "$PINNED"
@@ -68,7 +78,10 @@ start_restore() {
     return
   fi
   command -v zstd >/dev/null && command -v curl >/dev/null || {
-    sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends zstd curl
+    # Timeouts as in setup-box.sh: a stalled mirror connection otherwise hangs apt-get for many minutes.
+    sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::Retries=2 update -qq &&
+      sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::http::Timeout=30 -o Acquire::Retries=2 \
+        install -y -qq --no-install-recommends zstd curl
   }
   mkdir -p "$HOME/.cargo"
   cat >"$RESTORE.sh" <<'RESTORE_SCRIPT'

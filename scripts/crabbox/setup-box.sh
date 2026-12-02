@@ -8,6 +8,7 @@
 #   pnpm 11.22.0        <- package.json "packageManager" (via corepack)
 #   python 3.14 pinned in .python-version, but scripts only need python3 (CI uses the OS one)
 #   mold 2.42.0         <- .github/actions/setup-mold/action.yaml (optional, best effort)
+#   nextest 0.9.148     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
 #   postgres:18-alpine  <- crates/core/src/database/docker.rs
 set -euo pipefail
 
@@ -15,6 +16,7 @@ RUST_VERSION=1.100.0
 NODE_MAJOR=26
 PNPM_VERSION=11.22.0
 MOLD_VERSION=2.42.0
+NEXTEST_VERSION=0.9.148
 MOLD_SHA256_AARCH64=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190
 
 # up.sh starts a copy of this script in the background before the tree is synced (prepare-workdir.sh).
@@ -37,14 +39,35 @@ fi
 [ "$(id -u)" != 0 ] || { echo "run as a non-root user" >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 
+# apt with time limits. On 2026-12-02 the region's mirror sent one package at about 150 KB/s and
+# apt-get took 17 minutes; per-connection timeouts do not catch a slow transfer, only a silent one. So
+# the download runs on its own (--download-only) under a wall-clock limit, and on failure once more
+# against the main archive instead of the EC2 regional one. A second failure stops this script. The
+# install itself then runs from the local cache, without a limit, so dpkg is never killed mid-unpack.
+APT_OPTS=(-o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2)
+apt_fetch() {
+  sudo timeout 180 apt-get "${APT_OPTS[@]}" update -qq &&
+    sudo timeout 300 apt-get "${APT_OPTS[@]}" install -y -qq --no-install-recommends --download-only "$@"
+}
+apt_install_or_fail() {
+  if ! apt_fetch "$@"; then
+    echo "WARN: apt download failed or took over 5 minutes; retrying against the main Ubuntu archive"
+    # <region>.ec2.archive.ubuntu.com -> archive.ubuntu.com, and the same for ports.ubuntu.com.
+    for f in /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list; do
+      [ ! -f "$f" ] || sudo sed -i -E 's#://[a-z0-9-]+\.ec2\.(archive|ports)\.ubuntu\.com#://\1.ubuntu.com#g' "$f"
+    done
+    apt_fetch "$@" || { echo "ERROR: downloading $* failed against both mirrors" >&2; exit 1; }
+  fi
+  sudo apt-get "${APT_OPTS[@]}" install -y -qq --no-install-recommends "$@"
+}
+
 echo "==> apt packages"
-sudo apt-get update -qq
 # build-essential/clang/cmake/pkg-config/libssl-dev: C/C++ deps (bundled duckdb, openssl via
 #   connectorx/ece, V8 via deno_core). Not listed in CI (runner images carry them); safe superset.
 # protobuf-compiler: the only apt package CI installs (lance needs protoc).
 # git curl ca-certificates: cargo uses git-fetch-with-cli (.cargo/config.toml).
 # python3: scripts/dev-up.sh, scripts/dev-slots.py. jq/unzip/xz-utils: tooling.
-sudo apt-get install -y -qq --no-install-recommends \
+apt_install_or_fail \
   build-essential clang lld cmake pkg-config libssl-dev protobuf-compiler \
   git curl wget ca-certificates gnupg python3 jq unzip xz-utils rsync
 
@@ -71,10 +94,15 @@ fi
 rustup toolchain install "$RUST_VERSION" --profile minimal -c clippy -c rustfmt
 rustup default "$RUST_VERSION"
 
+echo "==> cargo-nextest $NEXTEST_VERSION"
+if ! cargo nextest --version 2>/dev/null | grep -q "nextest $NEXTEST_VERSION"; then
+  curl -fsSL --retry 2 "https://get.nexte.st/$NEXTEST_VERSION/linux-arm" | tar -xzf - -C "$HOME/.cargo/bin"
+fi
+
 echo "==> node $NODE_MAJOR (NodeSource) + pnpm $PNPM_VERSION (corepack)"
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" != "$NODE_MAJOR" ]; then
   curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | sudo -E bash -
-  sudo apt-get install -y -qq nodejs
+  apt_install_or_fail nodejs
 fi
 # Node 25+ ships no corepack (Dockerfile.fleet comment), so install it from npm.
 command -v corepack >/dev/null || sudo npm install -g corepack@latest

@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+# Runs on the laptop. Runs a `just` recipe for the current worktree on the developer's ONE shared
+# Crabbox box, so that 3 to 5 sessions in different worktrees share one box instead of one box each.
+#
+#   scripts/crabbox/rjust unit oxy-auth          # any just recipe and its arguments
+#   scripts/crabbox/rjust status                 # slots, queue, worktree directories, disk, memory
+#   scripts/crabbox/rjust down                   # stop the box (down.sh, from the claim checkout)
+#
+# Each call: finds the box for slug <user>-shared, or leases one with `up.sh --no-app`; syncs this
+# worktree into its own directory on the box (/work/wt/<worktree>-<hash8>); seeds that directory's
+# target/ from the box's /work/oxygen-internal the first time; runs `just <recipe>` there over plain
+# ssh. Output streams back and rjust exits with the recipe's exit code. The recipes take the build
+# lease (scripts/build-lease.py), so sessions queue for OXY_BUILD_SLOTS slots on the box.
+# See "One box for all your worktrees" in scripts/crabbox/README.md.
+#
+#   RJUST_SLUG=<slug>          the box (default: <user>-shared)
+#   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default 2; the crabbox skill says why)
+#   RJUST_MIN_FREE_GB=<n>      warn when the box's build disk has less free (default 60)
+#   RJUST_DRY_RUN=1            print the sync and run commands, touch nothing
+set -euo pipefail
+
+crabbox_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+export AWS_PROFILE=${AWS_PROFILE:-oxy-playground}
+
+log() { echo "rjust: $*" >&2; }
+die() { log "$*"; exit 1; }
+sanitize() { tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n-' '-'; }
+
+[ "$#" -gt 0 ] || die "usage: rjust <recipe> [args...] | rjust status | rjust down"
+root=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git worktree"
+rel=$(git rev-parse --show-prefix)
+rel=${rel%/}
+user=$(printf '%s' "${RJUST_USER:-${USER:-dev}}" | sanitize)
+slug=${RJUST_SLUG:-$user-shared}
+hash8=$(printf '%s' "$root" | shasum -a 256 | cut -c1-8)
+remote_dir=/work/wt/$(basename "$root" | sanitize)-$hash8
+state=${XDG_CACHE_HOME:-$HOME/.cache}/rjust/$slug
+slots=${RJUST_BUILD_SLOTS:-2}
+min_free_gb=${RJUST_MIN_FREE_GB:-60}
+dry=${RJUST_DRY_RUN:-0}
+
+cd "$root"
+# shellcheck source=scripts/crabbox/lib.sh
+. "$crabbox_dir/lib.sh"
+
+# --- the box -----------------------------------------------------------------------------------------
+
+# $state/ssh is a wrapper around the ssh command `crabbox ssh` prints, plus a control master so that
+# the several ssh and rsync calls of one rjust share one connection. $state/dest is user@host.
+# Crabbox binds a lease to one checkout (its git toplevel), and every worktree is a checkout of its
+# own. So every crabbox command rjust runs after the lease runs from ONE checkout of the repository,
+# the main one: worktrees then share the claim and none of them needs --reclaim.
+claim_root=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)
+[ -e "$claim_root/.git" ] || claim_root=$root
+# The main checkout may be on a branch without .crabbox.yaml, and Crabbox's default region is not this
+# account's, so the region is passed explicitly ("lease/server not found" otherwise).
+in_claim_root() { (cd "$claim_root" && CRABBOX_AWS_REGION=$CRABBOX_REGION "$@"); }
+
+box_ssh() { "$state/ssh" "$(cat "$state/dest")" "$@"; }
+box_answers() { [ -x "$state/ssh" ] && [ -f "$state/dest" ] && box_ssh -o ConnectTimeout=10 true 2>/dev/null; }
+
+resolve_ssh() {
+  local printed
+  # --reclaim moves the claim from the worktree that ran up.sh to the claim checkout, once per box.
+  # crabbox prints every word quoted: 'ssh' '-i' '<key>' ... 'crabbox@<ip>'. Our -o options go
+  # first, so they win over its own.
+  printed=$(in_claim_root crabbox ssh --provider aws --id "$slug" --reclaim 2>/dev/null | grep -E "^ *'?ssh'? " | tail -1) ||
+    die "crabbox ssh --id $slug printed no ssh command"
+  mkdir -p "$state"
+  python3 - "$printed" "$state" <<'PY'
+import shlex, sys
+words, state = shlex.split(sys.argv[1]), sys.argv[2]
+assert words[0] == "ssh", words
+dest, opts = words[-1], words[1:-1]
+mine = ["-o", f"ControlPath={state}/cm-%C", "-o", "ControlMaster=auto", "-o", "ControlPersist=15m",
+        "-o", "ServerAliveInterval=30", "-o", "BatchMode=yes"]
+with open(f"{state}/ssh", "w") as f:
+    f.write("#!/bin/sh\n# written by scripts/crabbox/rjust from `crabbox ssh`\nexec ssh "
+            + " ".join(shlex.quote(w) for w in mine + opts) + ' "$@"\n')
+with open(f"{state}/dest", "w") as f:
+    f.write(dest + "\n")
+PY
+  chmod +x "$state/ssh"
+}
+
+# One find-or-lease at a time per slug, so five sessions starting together lease one box, not five.
+# A directory is the lock because macOS has no flock(1).
+lock() {
+  mkdir -p "$state"
+  local waited=0
+  until mkdir "$state/lock" 2>/dev/null; do
+    local pid
+    pid=$(cat "$state/lock/pid" 2>/dev/null || true)
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then rm -rf "$state/lock"; continue; fi
+    [ $((waited % 30)) != 0 ] || log "another rjust (pid ${pid:-?}) is leasing $slug; waiting (${waited}s)"
+    sleep 1
+    waited=$((waited + 1))
+  done
+  echo $$ >"$state/lock/pid"
+}
+unlock() { rm -rf "$state/lock"; }
+
+box_is_leased() { running_boxes | awk -v s="$slug" '$1 == s { found = 1 } END { exit !found }'; }
+
+ensure_box() {
+  box_answers && return
+  lock
+  trap unlock EXIT
+  if ! box_answers; then
+    if ! box_is_leased; then
+      log "no box for $slug; leasing one with scripts/crabbox/up.sh --no-app (about 2 minutes with the build cache)"
+      "$crabbox_dir/up.sh" --no-app "$slug" >&2
+    fi
+    resolve_ssh
+    box_answers || die "the box for $slug does not answer over ssh: $(cat "$state/dest")"
+  fi
+  unlock
+  trap - EXIT
+}
+
+heartbeat() { in_claim_root crabbox heartbeat --provider aws --id "$slug" >/dev/null 2>&1 || log "warning: crabbox heartbeat for $slug failed"; }
+
+# --- the worktree on the box -------------------------------------------------------------------------
+
+excludes=(--exclude=/target/ --exclude=.git --exclude=node_modules/ --exclude=/web-app/dist/
+  --exclude=/.oxy-dev/ --exclude=/.worktrees/ --exclude='.env*' --exclude=.DS_Store)
+
+q() { printf '%q ' "$@"; }
+
+# Send what Crabbox sends: tracked files and untracked ones git does not ignore. So gitignored files
+# (secrets, .tools/, caches) stay on the laptop, as they do with Crabbox. Ignored paths are excluded
+# anchored, which also keeps --delete away from them on the box.
+ignored_list() {
+  git ls-files -z --others --ignored --exclude-standard --directory | tr '\0' '\n' | sed 's#^#/#' >"$1"
+}
+
+# Private oxy-hq git dependencies: the box holds the ones the build cache was made with, and has no
+# GitHub credential. Copy the laptop's bare clones when this worktree's Cargo.lock names another
+# revision. Same lookup as scripts/crabbox/seed-cargo-git.sh, over plain ssh.
+push_git_deps() {
+  local cargo_home=${CARGO_HOME:-$HOME/.cargo} dirs=() repo rev d found
+  while read -r repo rev; do
+    found=""
+    for d in "$cargo_home"/git/db/"$repo"-*/; do
+      [ -d "$d" ] && git --git-dir="$d" cat-file -e "$rev^{commit}" 2>/dev/null && found=${d%/} && break
+    done
+    [ -n "$found" ] || die "revision $rev of $repo is not in $cargo_home/git/db; run 'cargo fetch' here first"
+    dirs+=("git/db/$(basename "$found")")
+  done < <(private_git_revs)
+  log "copying ${#dirs[@]} private git dependencies to the box"
+  COPYFILE_DISABLE=1 tar -C "$cargo_home" -czf - "${dirs[@]}" | box_ssh 'mkdir -p ~/.cargo && tar -xzf - -C ~/.cargo'
+}
+
+upload_box_script() { box_ssh 'mkdir -p ~/.rjust && cat >~/.rjust/shared-box.sh' <"$crabbox_dir/shared-box.sh"; }
+
+prepare() {
+  local rc=0
+  # shellcheck disable=SC2046  # word splitting is the point: "<repo> <rev>" pairs become arguments
+  box_ssh "bash ~/.rjust/shared-box.sh prepare $(q "$remote_dir") $(private_git_revs | tr '\n' ' ')" || rc=$?
+  case $rc in
+    0) ;;
+    3) push_git_deps ;;
+    *) exit "$rc" ;;
+  esac
+}
+
+sync_cmd() {
+  echo rsync -a --checksum --delete "${excludes[@]}" --exclude-from="<git's ignored paths>" -e "$state/ssh" "$root/" "$(cat "$state/dest" 2>/dev/null || echo '<user@box>'):$remote_dir/"
+}
+run_cmd() {
+  echo "$state/ssh" "$(cat "$state/dest" 2>/dev/null || echo '<user@box>')" \
+    "bash ~/.rjust/shared-box.sh run $(q "$remote_dir" "${rel:-.}" "$slots" "$min_free_gb") -- $(q just "$@")"
+}
+
+# --- commands ----------------------------------------------------------------------------------------
+
+if [ "$dry" = 1 ]; then
+  echo "slug:       $slug"
+  echo "worktree:   $root (dir: ${rel:-.})"
+  echo "remote dir: $remote_dir"
+  echo "sync:       $(sync_cmd)"
+  if [ "$1" = status ]; then echo "status:     $state/ssh <user@box> bash ~/.rjust/shared-box.sh status"; else echo "run:        $(run_cmd "$@")"; fi
+  exit 0
+fi
+
+if [ "$1" = down ]; then
+  in_claim_root "$crabbox_dir/down.sh" "$slug"
+  [ ! -x "$state/ssh" ] || "$state/ssh" -O exit "$(cat "$state/dest")" 2>/dev/null || true
+  rm -rf "$state"
+  exit 0
+fi
+
+if [ "$1" = status ]; then
+  box_is_leased || { echo "no box is leased for $slug"; exit 0; }
+  box_answers || resolve_ssh
+  upload_box_script
+  echo "box $slug ($(cat "$state/dest"))"
+  box_ssh "bash ~/.rjust/shared-box.sh status $(q "$slots")"
+  exit 0
+fi
+
+keep_laptop_awake
+ensure_box
+heartbeat </dev/null >/dev/null 2>&1 &   # about 6 s; nothing waits for it
+upload_box_script
+prepare
+start=$SECONDS
+ignored_list "$state/ignored.$$"
+rsync -a --checksum --delete "${excludes[@]}" --exclude-from="$state/ignored.$$" -e "$state/ssh" \
+  "$root/" "$(cat "$state/dest"):$remote_dir/"
+rm -f "$state/ignored.$$"
+log "synced $root in $((SECONDS - start))s"
+
+# Plain ssh does not move the box's idle expiry, so keep it alive while the recipe runs.
+# Every background job gets its own stdio: one holding the caller's stdout would keep a pipe open
+# (`rjust ... | tail`) after rjust exits.
+(while sleep 600; do heartbeat; done) </dev/null >/dev/null 2>&1 &
+beat=$!
+# The remote side kills the recipe when ssh's stdin closes, that is when rjust or its ssh is
+# interrupted. A fifo held open by a sleep, because the caller's stdin may be /dev/null (agents) and
+# macOS's bash 3.2 gives no pid for a process substitution.
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/rjust.XXXXXX")
+mkfifo "$tmp/stdin"
+sleep 86400 >"$tmp/stdin" 2>/dev/null &
+keep=$!
+sshpid=""
+# shellcheck disable=SC2329  # called by the EXIT trap
+cleanup() { kill "$beat" "$keep" ${sshpid:+"$sshpid"} 2>/dev/null || true; rm -rf "$tmp"; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+# ssh in the background and `wait` for it: bash runs a trap only after a FOREGROUND child exits, so a
+# SIGTERM to rjust alone would otherwise wait for the whole recipe. `wait` is interrupted at once, the
+# trap exits, and cleanup kills ssh and the fifo's writer, which closes the remote stdin.
+# The wrapper, not the box_ssh function, so that $! is ssh itself (the wrapper execs it).
+"$state/ssh" "$(cat "$state/dest")" \
+  "bash ~/.rjust/shared-box.sh run $(q "$remote_dir" "${rel:-.}" "$slots" "$min_free_gb") -- $(q just "$@")" <"$tmp/stdin" &
+sshpid=$!
+rc=0
+wait "$sshpid" || rc=$?
+# The idle expiry counts from here. In the background, so the caller gets the exit code at once.
+(heartbeat </dev/null >/dev/null 2>&1 &)
+exit "$rc"

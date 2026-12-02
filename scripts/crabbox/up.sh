@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Runs on the laptop. Lease a box and bring the app up on it. Usage: up.sh <slug>
+# Runs on the laptop. Lease a box and bring the app up on it. Usage: up.sh [--no-app] <slug>
+#
+# --no-app leases, restores the cache, installs the toolchain and syncs the tree, but builds and starts
+# nothing: the box is ready for builds and tests (scripts/crabbox/rjust leases this way).
 #
 # A new box restores the build cache from S3 (see refresh-cache.sh): a target/ built from main and the
 # cargo registry and git databases. Only what differs on this tree is compiled. The restore runs in the
@@ -9,7 +12,9 @@
 #   CRABBOX_CACHE=none     do not restore the cache (refresh-cache.sh does this)
 #   CRABBOX_MAX_BOXES=<n>  how many boxes may run in the account before a new one is refused (default in lib.sh)
 set -euo pipefail
-slug=${1:?usage: up.sh <slug>}
+no_app=0
+if [ "${1:-}" = --no-app ]; then no_app=1; shift; fi
+slug=${1:?usage: up.sh [--no-app] <slug>}
 [ -n "${AWS_PROFILE:-}" ] || { echo "AWS_PROFILE is not set. Run: export AWS_PROFILE=oxy-playground" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/crabbox/lib.sh
@@ -104,7 +109,16 @@ fi
 
 # setup-box.sh waits for the copy started above, and is safe to run again: on a box that has the
 # toolchain it takes about 4 s.
-if [ "$(json_field "$state" private_git_key)" = "$(private_git_key)" ]; then
+if [ "$no_app" = 1 ]; then
+  # One run that syncs the tree, installs the toolchain and waits for the cache. No app.
+  step setup-box crabbox run --id "$slug" --no-hydrate --shell 'scripts/crabbox/setup-box.sh && scripts/crabbox/wait-restore.sh'
+  if [ "$(json_field "$state" private_git_key)" != "$(private_git_key)" ]; then
+    step seed-cargo-git scripts/crabbox/seed-cargo-git.sh "$slug"
+  fi
+  echo "Total ${SECONDS}s. Nothing was built (--no-app)."
+  echo "Stop it:  $stop_cmd"
+  exit 0
+elif [ "$(json_field "$state" private_git_key)" = "$(private_git_key)" ]; then
   # One run for setup, build and start: every `crabbox run` costs 15 to 20 s on top of its command. This one syncs the tree.
   step setup-build-run crabbox run --id "$slug" --no-hydrate --shell \
     'scripts/crabbox/setup-box.sh && scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
