@@ -144,10 +144,36 @@ impl ConnectionStringParser for PostgresConnectionString {
     }
 }
 
+/// Decode every `%XX` (two hex digits, either case) to its byte. A `%` not
+/// followed by two hex digits is kept as-is, and `+` stays `+`. The decoded
+/// bytes must be UTF-8. Same rules as the `urlencoding` crate it replaced
+/// (`percent_decode_matches_urlencoding` checks it against that crate).
 fn percent_decode(s: &str) -> Result<String, ConnectionStringError> {
-    urlencoding::decode(s)
-        .map(|decoded| decoded.into_owned())
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = match (bytes[i], bytes.get(i + 1), bytes.get(i + 2)) {
+            (b'%', Some(&hi), Some(&lo)) => hex_value(hi).zip(hex_value(lo)),
+            _ => None,
+        };
+        match escaped {
+            Some((hi, lo)) => {
+                out.push((hi << 4) | lo);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out)
         .map_err(|_| ConnectionStringError::InvalidUrl("a percent-escape is not UTF-8".to_string()))
+}
+
+fn hex_value(digit: u8) -> Option<u8> {
+    char::from(digit).to_digit(16).map(|value| value as u8)
 }
 
 /// `value` as a libpq keyword/value value: bare when it can be, otherwise
@@ -391,3 +417,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "connection_string_decode_tests.rs"]
+mod decode_tests;

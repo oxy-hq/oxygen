@@ -34,7 +34,6 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }
-urlencoding = { workspace = true }
 # Same features as `oxy`, so the generated OpenAPI schemas do not change.
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
@@ -45,6 +44,8 @@ indoc = { workspace = true }
 # `validate.rs` tests only. The shipped `scan_dir` guards are opaque; `oxy`
 # passes the `TempDir`.
 tempfile = { workspace = true }
+# Oracle for `connection_string::percent_decode`, which replaced it.
+urlencoding = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
