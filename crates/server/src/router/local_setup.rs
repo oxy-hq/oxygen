@@ -5,7 +5,9 @@
 //! 409 if a `config.yml` already exists at that path.
 
 use axum::{extract::State, http::StatusCode, response::Json};
-use oxy_project::{DemoCopyResult, copy_demo_files_to_with_skip, write_minimal_config_yml};
+use oxy_commands::workspace_creator::{
+    DemoCopyResult, copy_demo_files_to_with_skip, write_minimal_config_yml,
+};
 use serde::Serialize;
 use tracing::{error, info};
 
@@ -217,9 +219,11 @@ mod tests {
     async fn setup_demo_skips_existing_files() {
         let tmp = TempDir::new().expect("tempdir");
         // Seed with a non-config file so we land in 200 (config.yml still written).
-        let demo_entries = oxy_project::copy_demo_files_to_with_skip(&tmp.path().join("inspect"))
-            .await
-            .expect("probe");
+        let demo_entries = oxy_commands::workspace_creator::copy_demo_files_to_with_skip(
+            &tmp.path().join("inspect"),
+        )
+        .await
+        .expect("probe");
         let sample = demo_entries
             .files_written
             .iter()

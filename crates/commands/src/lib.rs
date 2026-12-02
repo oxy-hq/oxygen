@@ -13,6 +13,9 @@
 //!   on boot.
 //! - `dev::seed` (`dev-tools` only): `oxy dev seed`, the demo workspace,
 //!   partners, tenants and platform grants.
+//! - [`workspace_creator`]: the embedded demo workspace (`demo_project`) and the
+//!   minimal `config.yml`, which local mode's `/setup` and the org seed write
+//!   (from the deleted `oxy-project`, domain S7-1).
 //!
 //! Tier 3, and only `oxy-server` depends on it: it names nothing at tier 3
 //! itself, which is what keeps the chain from `oxy-server` at four edges.
@@ -21,3 +24,4 @@
 pub mod dev;
 pub mod drivers;
 pub mod local_seed;
+pub mod workspace_creator;

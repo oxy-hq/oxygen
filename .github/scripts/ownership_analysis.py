@@ -100,7 +100,6 @@ AREAS = [
     # compile_worker followed the same day (as compile-runtime's `worker`).
     ("crates/app/src/server/compile_worker.rs",           "Compile boundary"),
     ("crates/app/src/server/compile_worker_tests.rs",     "Compile boundary"),
-    ("crates/project",                                    "Project domain"),
     ("crates/app-core",                                   "App-layer core seam"),
     # The metric tree's executor-facing core, down into the workspace runtime
     # with the runner (W2, 2026-11-22): CODEOWNERS keeps it with the metric

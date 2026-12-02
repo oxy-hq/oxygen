@@ -93,7 +93,7 @@ wires adapters (`internal-docs/backend-architecture.md`, the onion line).
 - This crate MAY import all agentic crates — it's the composition layer.
 - **`src/` imports no platform crate** besides `entity` and `oxy-http` (the
   outbound HTTP client, a kernel crate below everything, so every crate may
-  depend on it: `internal-docs/backend-architecture.md`); no `oxy` or `oxy-project` today, which
+  depend on it: `internal-docs/backend-architecture.md`); no `oxy` today, which
   the tiers would permit here (T3) but the port design does not need. It **does** depend on `entity` (a real `Cargo.toml`
   dependency) — imported with `use entity::` in exactly two files,
   `airway_config.rs` (`entity::airway_source_config`) and `backfill.rs`

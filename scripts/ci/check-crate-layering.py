@@ -360,8 +360,8 @@ def _self_test_rules() -> int:
          _edge("agentic-runtime", "agentic-analytics"), "runtime-above-core-only")
     case("airlayer outside its owner", _edge("oxy", "airlayer"),
          "airlayer-has-one-owner")
-    # No name rule covers `oxy` / `oxy-project` any more (depth G6): the tiers
-    # refuse them to core, runtime, infrastructure and the domains, which
+    # No name rule covers `oxy` any more (depth G6): the tiers
+    # refuse it to core, runtime, infrastructure and the domains, which
     # _self_test_shipped_tiers checks against the shipped tier map.
 
     # Allowed edges. Each of these is a real edge in the workspace today, so a
@@ -388,20 +388,20 @@ def _self_test_rules() -> int:
 
 
 def _self_test_shipped_tiers() -> int:
-    """The shipped tier map refuses `oxy` and `oxy-project` to the inner tiers.
+    """The shipped tier map refuses `oxy` to the inner tiers.
 
     These were the cases of the retired "one-upward-dependency" name rule. The
     tiers hold the same line now, so the cases run against the real map: moving
-    `oxy` or `oxy-project` down a tier, or an agentic crate up one, fails here.
+    `oxy` down a tier, or an agentic crate up one, fails here.
     """
     with open(RULES_PATH, "rb") as f:
         config = crate_tiers.load_tiers(tomllib.load(f))
     passed = 0
     refused = [
         ("agentic-core", "oxy"),  # core importing oxy
-        ("agentic-runtime", "oxy-project"),  # runtime importing oxy-project
+        ("agentic-runtime", "oxy"),  # runtime importing oxy (was oxy-project, deleted in S7-1)
         ("agentic-analytics", "oxy"),  # a domain importing oxy, sideways
-        ("agentic-automation", "oxy-project"),  # a domain importing oxy-project
+        ("agentic-automation", "oxy"),  # a domain importing oxy, sideways (was oxy-project)
         ("agentic-llm", "oxy"),  # infrastructure importing oxy
         ("oxy-config", "oxy"),  # the port importing its adapter
     ]

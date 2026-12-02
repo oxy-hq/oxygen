@@ -15,8 +15,8 @@
 //! the data-release staging pointer, not workspaces
 //! (`internal-docs/2026-11-10-org-vs-workspace-grain.md`).
 //!
-//! Lives in this surface crate (it came from `oxy-app`) rather than
-//! `oxy-project`: registering a workspace seeds its health schedule through
+//! Lives in this surface crate (it came from `oxy-app`) rather than a
+//! platform crate: registering a workspace seeds its health schedule through
 //! `agentic_runtime::schedules`, and a platform crate may never import an agentic one.
 //!
 //! Everything here writes node-local disk, so every route that reaches it is

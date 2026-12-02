@@ -53,12 +53,18 @@ agentic-analytics = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
-oxy-project = { workspace = true }
 oxy-authz = { workspace = true, optional = true }
 clap = { workspace = true, features = ["derive"], optional = true }
+# `workspace_creator` (from oxy-project, domain S7-1): the demo workspace
+# embedded through the `demo_project` symlink, copied by local mode's `/setup`
+# (`oxy-server`) and the org seed. `axum` for its `StatusCode` error.
+include_dir = { workspace = true }
+axum = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `workspace_creator`'s tests parse the copied `config.yml`.
+oxy-config = { workspace = true }
 # `drivers::run_retention::db_tests`: a fresh database per test, migrated the
 # way `oxy serve` starts.
 oxy-test-utils = { workspace = true }

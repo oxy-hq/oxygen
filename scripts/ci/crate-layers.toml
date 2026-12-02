@@ -105,7 +105,7 @@ t2 = [
   "agentic-airway", "agentic-analytics", "agentic-automation",
   "oxy", "oxy-app-core", "oxy-cameras",
   "oxy-custom-apps", "oxy-feature-flags", "oxy-identity", "oxy-metric-monitoring", "oxy-notifications", "oxy-preagg",
-  "oxy-previews", "oxy-project", "oxy-route-catalog", "oxy-server-authz",
+  "oxy-previews", "oxy-route-catalog", "oxy-server-authz",
   "oxy-slack", "oxy-tenancy", "oxy-usage-report",
   "oxy-workspace-health",
   "oxy-workspace-runtime", "oxy-world-model",
@@ -231,8 +231,6 @@ allowed = [
   "oxy-preagg -> agentic-semantic",             # T0
   "oxy-previews -> agentic-runtime",            # R1-R4
   "oxy-previews -> airhouse",                   # D
-  "oxy-project -> oxy-config",                  # S7
-  "oxy-project -> oxy-platform",                # S7
   "oxy-server-authz -> contracts-authz",        # T0
   "oxy-usage-report -> agentic-llm",            # R1-R4
   "oxy-workspace-health -> oxy-config",         # T0
@@ -331,12 +329,13 @@ oxy-airlayer-compat = ["sea-orm"]
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and
 # everything may depend on it.
-platform = ["oxy", "oxy-config", "oxy-project", "oxy-shared"]
+platform = ["oxy", "oxy-config", "oxy-shared"]
 
-# There is no name rule for `oxy` / `oxy-project` any more (the old
+# There is no name rule for `oxy` any more (the old
 # "one-upward-dependency" rule, retired in depth G6, user decision 2026-12-01).
-# Both sit at T2, so the tiers already refuse them to agentic core (T0),
-# runtime and infrastructure (T1), and the sibling domains (T2, sideways).
+# It sits at T2, so the tiers already refuse it to agentic core (T0), runtime
+# and infrastructure (T1), and the sibling domains (T2, sideways). (`oxy-project`,
+# which sat beside it, was deleted in domain S7-1.)
 
 # The pure FSM framework. Zero agentic dependencies, by design.
 agentic_core = ["agentic-core"]

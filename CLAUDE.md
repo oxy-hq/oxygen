@@ -47,7 +47,6 @@ crates/
   entity/  migration/       # Sea-ORM entities / migrations
   semantic/                 # (oxy-semantic) Semantic query layer (airlayer)
   shared/                   # (oxy-shared) Shared types, errors, infra
-  project/                  # (oxy-project) Project/model config domain
   oxy-compile/              # (oxy-compile) Compile boundary: workspace FS → Postgres rows
   git/                      # (oxy-git) Git client / worktree ops
   platform/                 # (oxy-platform) Platform services

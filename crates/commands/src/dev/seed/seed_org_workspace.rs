@@ -45,7 +45,7 @@ pub async fn seed_org_workspace(org_slug: &str) -> Result<Uuid, OxyError> {
     let dir = workspace_root_path(id);
     std::fs::create_dir_all(&dir)
         .map_err(|e| OxyError::IOError(format!("create {}: {e}", dir.display())))?;
-    oxy_project::write_minimal_config_yml(&dir)
+    crate::workspace_creator::write_minimal_config_yml(&dir)
         .await
         .map_err(|e| OxyError::IOError(format!("write config.yml: {e}")))?;
     insert_row(&conn, id, org.id, &dir.to_string_lossy()).await?;

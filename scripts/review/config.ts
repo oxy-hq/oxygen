@@ -305,7 +305,7 @@ export const LENSES: readonly Lens[] = [
     prompt: "lens-compile-boundary.md",
     paths: ["crates/oxy-compile/**"],
     patch: /ConfigManager::resolve_|\bread_to_string\(|\bworkspace_path\(\)|\.ya?ml"/,
-    patchPaths: [...SERVER, "crates/agentic/**", "crates/project/**"]
+    patchPaths: [...SERVER, "crates/agentic/**", "crates/commands/src/workspace_creator.rs"]
   },
   {
     id: "task-spec",

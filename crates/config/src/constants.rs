@@ -47,7 +47,7 @@ pub const GEMINI_API_KEY_VAR: &str = "GEMINI_API_KEY";
 
 /// Default per-vendor model ids used when a model is scaffolded without an
 /// explicit `model_ref` — `oxy make`, `oxy init`, and the workspace models
-/// settings builder (`oxy-project`). Consolidated here so the default can't
+/// settings builder (once in `oxy-project`, deleted in domain S7-1). Consolidated here so the default can't
 /// silently drift per call-site (which is how `oxy make` was left pinned to a
 /// retiring `claude-3-7-sonnet` id while the platform default moved on).
 ///

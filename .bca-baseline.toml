@@ -9280,24 +9280,6 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/project/src/config_builder.rs"
-qualified = "ConfigBuilder::create_project_config"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/project/src/workspace_creator.rs"
-qualified = "copy_airhouse_demo_dir"
-metric = "cognitive"
-value = 19.0
-
-[[entry]]
-path = "crates/project/src/workspace_creator.rs"
-qualified = "copy_embedded_dir_recursive_skip"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
 path = "crates/route-catalog/build_route_catalog.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -9776,6 +9758,18 @@ path = "crates/commands/src/drivers/recovery.rs"
 qualified = "tick_local"
 metric = "nargs"
 value = 8.0
+
+[[entry]]
+path = "crates/commands/src/workspace_creator.rs"
+qualified = "copy_airhouse_demo_dir"
+metric = "cognitive"
+value = 19.0
+
+[[entry]]
+path = "crates/commands/src/workspace_creator.rs"
+qualified = "copy_embedded_dir_recursive_skip"
+metric = "cognitive"
+value = 17.0
 
 [[entry]]
 path = "crates/server/src/drivers/recovery/procedure_run_tests.rs"

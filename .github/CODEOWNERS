@@ -210,7 +210,6 @@ crates/oxy-compile/                                @luong-komorebi @NTtanh
 # compile_request (as `request`), compile_reconcile (as `reconcile`) and
 # compile_worker (as `worker`) on 2026-11-22.
 crates/compile-runtime/                            @luong-komorebi @NTtanh
-crates/project/                                    @luong-komorebi @NTtanh
 crates/app-core/                                   @luong-komorebi @haitrr
 # The host dispatch (`oxy-host-dispatch`), out of crates/app-core/ in depth D5.
 crates/host-dispatch/                              @luong-komorebi @haitrr

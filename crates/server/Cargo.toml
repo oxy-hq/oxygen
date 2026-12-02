@@ -101,12 +101,11 @@ oxy-feature-flags = { workspace = true }
 # and migrator (`oxy-oltp`; its routes are `oxy-api-data-plane`'s since
 # crate-depth B2), the capability guards and `Caller`
 # (`oxy-server-authz`), local mode's refresh-key cache (`agentic-semantic`) and
-# its `/setup` writes (`oxy-project`), and the route-declaration stubs
+# its `/setup` writes (`oxy-commands`' `workspace_creator`), and the route-declaration stubs
 # (`async-trait`).
 oxy-oltp = { workspace = true }
 oxy-server-authz = { workspace = true }
 agentic-semantic = { workspace = true }
-oxy-project = { workspace = true }
 async-trait = { workspace = true }
 oxy-route-catalog = { path = "../route-catalog" }
 # The bodies of the long-running work that need no `AppState` (domain

@@ -4,7 +4,7 @@ Read first: `internal-docs/backend-architecture.md`, `internal-docs/domain-bound
 and `internal-docs/architecture-review-checklist.md`. Cite its R-* ids in `rule`.
 
 Check:
-- A dependency that flows the wrong way: a platform crate (`oxy`, `oxy-project`,
+- A dependency that flows the wrong way: a platform crate (`oxy`, `oxy-config`,
   `oxy-shared`) importing an `agentic-*` crate; `agentic-core` importing anything agentic;
   sibling domains (`agentic-analytics`, `agentic-automation`) importing
   each other; `agentic-http` importing a domain crate directly; any crate other than

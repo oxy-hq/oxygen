@@ -65,7 +65,6 @@ members = [
   "crates/observability",
   "crates/telemetry",
   "crates/oltp",
-  "crates/project",
   "crates/semantic",
   "crates/shared",
   "crates/simulation",
@@ -161,7 +160,6 @@ oxy-telemetry = { path = "crates/telemetry" }
 oxy-airform = { path = "crates/airform" }
 oxy-oltp = { path = "crates/oltp" }
 oxy-platform = { path = "crates/platform" }
-oxy-project = { path = "crates/project" }
 oxy-semantic = { path = "crates/semantic" }
 oxy-shared = { path = "crates/shared" }
 oxy-workspace-health = { path = "crates/workspace-health" }
