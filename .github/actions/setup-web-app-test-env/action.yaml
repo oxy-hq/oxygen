@@ -22,13 +22,51 @@ runs:
       uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
       with:
         node-version: 26
-        cache: pnpm
+        package-manager-cache: false
+
+    # The pnpm store is cached here rather than by setup-node's `cache: pnpm`,
+    # because that key has no room for the runner's directory layout.
+    # actions/cache stores each path relative to the workspace, so a store
+    # saved where the workspace is /home/runner/work/<repo>/<repo> restored on
+    # a WarpBuild runner (workspace /runner/_work/<repo>/<repo>) into
+    # /runner/..., where pnpm never looks: an exact-key hit that reused
+    # nothing and downloaded every package. The key carries a hash of the
+    # store path and the workspace, so an entry only restores where it was
+    # made, and the path is whatever `pnpm store path` says pnpm will read.
+    - name: Resolve pnpm store
+      id: pnpm-store
+      shell: bash
+      run: |
+        set -euo pipefail
+        store="$(pnpm store path --silent)"
+        layout="$(printf '%s|%s' "$store" "$GITHUB_WORKSPACE" | sha256sum | cut -c1-12)"
+        echo "pnpm store ${store}; workspace=${GITHUB_WORKSPACE} (layout ${layout})"
+        echo "path=${store}" >> "$GITHUB_OUTPUT"
+        echo "prefix=pnpm-store-${RUNNER_OS}-${RUNNER_ARCH}-${layout}-" >> "$GITHUB_OUTPUT"
+
+    - name: Restore pnpm store
+      id: pnpm-cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: ${{ steps.pnpm-store.outputs.prefix }}${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ steps.pnpm-store.outputs.prefix }}
 
     - name: Install dependencies
       shell: bash
       env:
         NODE_OPTIONS: "--max-old-space-size=8192"
       run: pnpm install --frozen-lockfile --prefer-offline
+
+    # Saved right after the install, so a job whose tests fail still leaves a
+    # warm store for the next one.
+    - name: Save pnpm store
+      if: steps.pnpm-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
     # The browser cache is keyed by the runner's directory layout, and the
     # install below runs on a hit too. actions/cache stores each path
