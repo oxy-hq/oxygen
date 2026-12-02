@@ -74,25 +74,35 @@ exclude = ["workspace-hack"]
 # error (OxyError) and the cross-cutting helpers every crate uses.
 # oxy-airlayer-compat came down from T1 in depth F1: the one airlayer shim
 # names no internal crate, so the three T1 crates over it stopped being lines.
+# The four contracts came down from T1 in domain T0 (2026-12-02): oxy-config
+# (the workspace configuration language and its ports), oxy-semantic and
+# agentic-semantic (the semantic model and its query compile), and
+# contracts-authz (the authorization driver port). Every domain names them, so
+# at T1 each use was a domain -> infra line; here they are vocabulary the
+# domains share. They still name a kernel crate each, which T0 forbids: those
+# seven edges are `[tier_edges]`' `# V3` backlog until the V3 folds flatten
+# them (DOMAIN-DESIGN §17).
 t0 = [
-  "agentic-core", "entity", "oxy-airlayer-compat", "oxy-authz", "oxy-cli-shim",
+  "agentic-core", "agentic-semantic", "contracts-authz", "entity", "oxy-airlayer-compat",
+  "oxy-authz", "oxy-cli-shim", "oxy-config", "oxy-semantic",
   "oxy-duckdb-limits", "oxy-experiment", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
   "oxy-simulation", "oxy-web",
 ]
-# T1 infrastructure and contracts: technology clients, contracts-* crates (a
-# domain's driver ports), and oxy-config, whose ports `oxy` implements.
+# T1 infrastructure: technology clients and the adapters' shared plumbing. A
+# domain's driver ports (contracts-*) and oxy-config, whose ports `oxy`
+# implements, moved to T0 in domain T0.
 # oxy-app-core left for T2 in depth D5, and oxy-host-dispatch (the host
 # cluster it held) took its place here, over the kernel only.
 t1 = [
-  "agentic-connector", "agentic-llm", "agentic-runtime", "agentic-semantic",
-  "airhouse", "contracts-authz", "migration", "omni",
+  "agentic-connector", "agentic-llm", "agentic-runtime",
+  "airhouse", "migration", "omni",
   "oxy-auth", "oxy-compile", "oxy-git",
-  "oxy-config", "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
-  "oxy-semantic", "oxy-slack-client", "oxy-telemetry",
+  "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
+  "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi",
 ]
 # T2 domains: never depend on another domain; a domain calls another through
-# its driver port (contracts-*, T1) or a queued task (no event bus). A domain's
+# its driver port (contracts-*, T0 since domain T0) or a queued task (no event bus). A domain's
 # own driven ports live in its `ports` module.
 # oxy sits here since depth G6: it is the config adapter (the loader behind the
 # `oxy-config` ports, plus the workspace extractors), so inner tiers take the
@@ -172,8 +182,25 @@ t4 = ["oxy-server"]
 # - A listed one that no longer exists also fails: the PR that removed it
 #   deletes its line. Two PRs removing different ones delete different lines,
 #   so they never conflict or race.
-# It is empty when the tiers hold, and it has been since depth G6 (2026-12-01).
-allowed = []
+# It was empty from depth G6 (2026-12-01) until domain T0 (2026-12-02).
+#
+# `# V3`, the one exception to "never add" (user decision A, 2026-12-02): the
+# four contracts went to T0 in domain T0, and each still names a kernel crate.
+# Listing those seven edges let the re-tier land before they are cut. Nothing
+# else may be added: a new kernel -> kernel edge still fails. The list reaches
+# 0 when the V3 folds land (DOMAIN-DESIGN §17.4): agentic-semantic and
+# oxy-semantic fold into oxy-airlayer-compat, contracts-authz goes flat, and
+# oxy-config flattens (`SecretResolver` moves in, a boxed config variant on
+# OxyError). Depth stays 4/4 until all four are flat and the tier map flips.
+allowed = [
+  "agentic-semantic -> oxy-airlayer-compat", # V3
+  "contracts-authz -> entity",               # V3
+  "contracts-authz -> oxy-authz",            # V3
+  "oxy-config -> oxy-airlayer-compat",       # V3
+  "oxy-config -> oxy-shared",                # V3
+  "oxy-semantic -> oxy-airlayer-compat",     # V3
+  "oxy-semantic -> oxy-shared",              # V3
+]
 
 [domain_edges]
 # The domain phase's backlog (crate_domain.py; decision F12(a), 2026-12-01).
@@ -191,62 +218,46 @@ allowed = []
 # contracts to the kernel, R1-R4 agentic contracts, R5 agentic-ports dissolves,
 # S5 authn types, S6 compile-runtime split, S2 app-core, S3 workspace-runtime
 # split, S7 oxy split, D domain inversions, CA custom-apps core.
-# 98 lines from 21 crates on 2026-12-01, after H0a (#4736).
+# 98 lines from 21 crates on 2026-12-01, after H0a (#4736). Domain T0
+# (2026-12-02) deleted 18 by re-tiering the contracts to T0 (the `# T0` lines,
+# and three each of S2, S3 and S7's), 52 -> 34.
 from = "t2"
 to = "t1"
 allowed = [
   "agentic-airway -> agentic-runtime",          # R1-R4
   "agentic-analytics -> agentic-llm",           # R1-R4
   "agentic-analytics -> agentic-runtime",       # R1-R4
-  "agentic-analytics -> agentic-semantic",      # T0
   "agentic-automation -> agentic-runtime",      # R1-R4
-  "agentic-automation -> agentic-semantic",     # T0
   "oxy -> oxy-compile",                         # S7
-  "oxy -> oxy-config",                          # S7
   "oxy -> oxy-git",                             # S7
   "oxy -> oxy-platform",                        # S7
-  "oxy -> oxy-semantic",                        # S7
   "oxy-app-core -> agentic-connector",          # S2
   "oxy-app-core -> agentic-runtime",            # S2
-  "oxy-app-core -> agentic-semantic",           # S2
-  "oxy-app-core -> contracts-authz",            # S2
   "oxy-app-core -> oxy-auth",                   # S2
   "oxy-app-core -> oxy-compile",                # S2
-  "oxy-app-core -> oxy-config",                 # S2
   "oxy-app-core -> oxy-git",                    # S2
   "oxy-app-core -> oxy-host-dispatch",          # S2
   "oxy-app-core -> oxy-observability",          # S2
   "oxy-app-core -> oxy-platform",               # S2
   "oxy-app-core -> oxy-telemetry",              # S2
   "oxy-custom-apps -> airhouse",                # CA
-  "oxy-custom-apps -> contracts-authz",         # T0
   "oxy-custom-apps -> oxy-auth",                # S5
   "oxy-custom-apps -> oxy-compile",             # CA
-  "oxy-custom-apps -> oxy-config",              # T0
   "oxy-custom-apps -> oxy-host-dispatch",       # CA
   "oxy-custom-apps -> oxy-observability",       # CA
   "oxy-custom-apps -> oxy-oltp",                # CA
   "oxy-custom-apps -> oxy-platform",            # CA
   "oxy-custom-apps -> oxy-telemetry",           # CA
-  "oxy-preagg -> agentic-semantic",             # T0
   "oxy-previews -> agentic-runtime",            # R1-R4
   "oxy-previews -> airhouse",                   # D
-  "oxy-server-authz -> contracts-authz",        # T0
   "oxy-usage-report -> agentic-llm",            # R1-R4
-  "oxy-workspace-health -> oxy-config",         # T0
   "oxy-workspace-runtime -> agentic-connector", # S3
   "oxy-workspace-runtime -> agentic-runtime",   # S3
-  "oxy-workspace-runtime -> agentic-semantic",  # S3
   "oxy-workspace-runtime -> airhouse",          # S3
-  "oxy-workspace-runtime -> contracts-authz",   # S3
   "oxy-workspace-runtime -> oxy-auth",          # S3
   "oxy-workspace-runtime -> oxy-compile",       # S3
-  "oxy-workspace-runtime -> oxy-config",        # S3
   "oxy-workspace-runtime -> oxy-oltp",          # S3
   "oxy-workspace-runtime -> oxy-platform",      # S3
-  "oxy-world-model -> agentic-semantic",        # T0
-  "oxy-world-model -> oxy-config",              # T0
-  "oxy-world-model -> oxy-semantic",            # T0
 ]
 
 [kernel]
@@ -256,9 +267,12 @@ allowed = [
 # fast-moving library here is compiled into, and rebuilds, the whole workspace.
 # Its third-party normal and build dependencies must be in `base`, in the
 # crate's `exceptions`, or in its `backlog`. Dev-dependencies are exempt.
+# `http` joined in domain T0 (user decision C, 2026-12-02): types only
+# (Extensions, StatusCode, Request), which oxy-shared, oxy-config and
+# contracts-authz name for the request extensions and the error mapping.
 base = [
   "anyhow", "async-trait", "chrono", "chrono-tz", "futures", "futures-core",
-  "humantime", "indexmap", "itertools", "lru", "once_cell", "serde",
+  "http", "humantime", "indexmap", "itertools", "lru", "once_cell", "serde",
   "serde_json", "serde_yaml", "thiserror", "tokio", "tracing", "uuid",
   "workspace-hack",
 ]
@@ -303,8 +317,30 @@ crates = ["statrs"]
 why = "Its pure functions are statistics."
 
 [kernel.exceptions.oxy-shared]
-crates = ["colored", "home", "terminal-light"]
-why = "colored and terminal-light are `theme` (StyledText), the one CLI output styling every CLI crate shares; home is `state_dir`, which resolves ~ for the one state directory every crate agrees on (domain K4, F13)."
+crates = ["colored", "home", "minijinja", "terminal-light"]
+why = "colored and terminal-light are `theme` (StyledText), the one CLI output styling every CLI crate shares; home is `state_dir`, which resolves ~ for the one state directory every crate agrees on (domain K4, F13). minijinja is `jinja`, the template engine the config and semantic languages are written in (domain T0, decision C: it stays in the kernel rather than moving to automation)."
+
+# The four contracts' exceptions (domain T0, user decision C, 2026-12-02).
+# Each is part of the language the contract publishes, not a client.
+#
+# Kernel I/O the check cannot see (decision K: a follow-up, not a T0 blocker).
+# The kernel rule is "no I/O", and these named sites still read the disk or
+# the environment: oxy-config `parser.rs` (files), `config_impl.rs`
+# (`read_dir`), `auth.rs::from_env` and `validate.rs` (env vars); oxy-semantic
+# `parser.rs` (`parse_semantic_layer_from_dir`); agentic-semantic
+# `rollup_manifests.rs` (the state-dir manifest). Each moves to its adapter or
+# behind a port at its next touch. Precedent: oxy-shared's `state_dir`.
+[kernel.exceptions.oxy-config]
+crates = ["garde", "minijinja", "schemars", "secrecy", "url", "utoipa"]
+why = "It is the workspace configuration language: garde's Validate rules and schemars' JSON schema are its published contract, utoipa (without axum_extras) its OpenAPI schemas, url parses its connection strings, secrecy is its secret value type, and minijinja its templated values (`Variables`, the prompt syntax check)."
+
+[kernel.exceptions.oxy-semantic]
+crates = ["minijinja", "regex", "schemars"]
+why = "It is the semantic model language: views and topics are templated (minijinja, strict undefined), their names and variables are validated by pattern (regex, pure, already compiled in through airlayer), and their YAML schema is published (schemars)."
+
+[kernel.exceptions.agentic-semantic]
+crates = ["chrono-english"]
+why = "Relative date filters ('7 days ago') are part of the semantic query language its compile resolves. It moves with the crate into oxy-airlayer-compat on the V3 fold."
 
 [kernel.exceptions.oxy-airlayer-compat]
 crates = ["airlayer"]
@@ -317,14 +353,20 @@ why = "It is the single door to airlayer (backend-architecture.md, `airlayer` ->
 #   add one here to turn a build green: move the code that needs it up a tier.
 # - One listed here that the crate no longer uses prints a notice; delete its
 #   entry in the PR that removed it.
-# What is left is code to move (DOMAIN-DESIGN §5): oxy-shared's minijinja to
-# automation and http's vocabulary out (stage E); oxy-airlayer-compat's sea-orm
+# What is left is code to move (DOMAIN-DESIGN §5). oxy-shared's two entries
+# left in domain T0: http joined base and minijinja became an exception
+# (decision C). oxy-airlayer-compat's sea-orm
 # goes to metric-monitoring with `anomaly_store` / `monitoring`. The HTTP client
 # already left for the kernel leaf oxy-http (domain K2), taking reqwest with it,
 # and the LLM error conversions left in K1, taking async-openai, schemars and
 # secrecy.
-oxy-shared = ["http", "minijinja"]
 oxy-airlayer-compat = ["sea-orm"]
+# contracts-authz's two ports (domain T0; DOMAIN-DESIGN §17.3 rows 15 and 16,
+# PRs T0-c1/c2). Opened once, by user decision A (2026-12-02), like the `# V3`
+# tier edges: the enforcer takes `&DatabaseConnection` (it will hold its own
+# and fail closed on a failed open), and `EffectiveWorkspaceRole`'s axum
+# extractors move to a newtype in the driving adapter.
+contracts-authz = ["axum", "sea-orm"]
 
 [layers]
 # The bottom of the platform. oxy-shared depends on nothing agentic and

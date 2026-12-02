@@ -14,9 +14,9 @@ ports themselves live in `oxy-config`. It is a **library only**: no CLI, no Axum
 (`oxy-api-*`, `oxy-airform`) and `oxy-server` depend on it:
 
 ```
-oxy-server, api-*, airform  ── may import →  oxy (T2)  ── imports →  oxy-config, oxy-compile,
-                                                                     oxy-git, oxy-platform,
-                                                                     oxy-semantic (T1), kernel
+oxy-server, api-*, airform  ── may import →  oxy (T2)  ── imports →  oxy-compile, oxy-git,
+                                                                     oxy-platform (T1); kernel,
+                                                                     oxy-config, oxy-semantic (T0)
 ```
 
 - **Inner tiers take ports from `oxy-config`, never the `oxy` adapter; adapters are wired

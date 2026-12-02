@@ -1,4 +1,6 @@
-//! `contracts-authz`: the **authorization enforcement driver port** (T1).
+//! `contracts-authz`: the **authorization enforcement driver port** (T0, a
+//! kernel contract since domain T0; it names `oxy-authz` and `entity` through
+//! the `# V3` tier edges, and its `sea-orm` and `axum` are kernel backlog).
 //!
 //! Three crates hold authorization, one tier each (`internal-docs/crate-tiers.md`,
 //! "Where authn and authz live"):
