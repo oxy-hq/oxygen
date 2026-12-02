@@ -20,17 +20,23 @@ dirs=()
 for entry in "${entries[@]}"; do
   repo=${entry% *}
   rev=${entry#* }
-  found=""
+  # Cargo keeps one bare clone per source URL, so a repository can have several (with and without
+  # .git, an old URL). Take the one that holds this revision, not the first one listed.
+  found="" clones=0
   for d in "$cargo_home"/git/db/"$repo"-*/; do
-    [ -d "$d" ] && found=${d%/} && break
+    [ -d "$d" ] || continue
+    clones=$((clones + 1))
+    if git --git-dir="${d%/}" cat-file -e "${rev}^{commit}" 2>/dev/null; then
+      found=${d%/}
+      break
+    fi
   done
   if [ -z "$found" ]; then
-    echo "missing bare clone for $repo in $cargo_home/git/db/" >&2
-    missing=1
-    continue
-  fi
-  if ! git --git-dir="$found" cat-file -e "${rev}^{commit}" 2>/dev/null; then
-    echo "revision $rev of $repo is not in $found" >&2
+    if [ "$clones" = 0 ]; then
+      echo "missing bare clone for $repo in $cargo_home/git/db/" >&2
+    else
+      echo "revision $rev of $repo is in none of the $clones bare clones $cargo_home/git/db/$repo-*" >&2
+    fi
     missing=1
     continue
   fi

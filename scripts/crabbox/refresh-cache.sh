@@ -4,7 +4,8 @@
 # Leases a box, builds everything on it without the cache (toolchain, private git dependencies, web
 # build, cargo build, app start), packs target/ and the cargo registry and git databases, uploads them
 # to s3://$CRABBOX_CACHE_BUCKET/oxygen-internal/<id>/ through presigned URLs, points latest.json at
-# them, stops the box, and deletes all but the two newest caches. Takes about 16 minutes. Needs
+# them (unless another refresh already published a newer commit), stops the box, and deletes all but
+# the two newest caches and the one latest.json names. Takes about 16 minutes. Needs
 # AWS_PROFILE=oxy-playground, a clean checkout of origin/main and a `cargo fetch` on the laptop
 # (see seed-cargo-git.sh).
 #
@@ -35,6 +36,13 @@ aws s3api head-bucket --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET
 
 short=${commit:0:9}
 slug=${CACHE_SLUG:-cache-build-$short}
+# Two refreshes of one commit would share this slug, and so one box: up.sh reuses a box its slug
+# already has, and the second refresh's commands would run against the first one's build.
+if [ -z "${CACHE_SLUG:-}" ] && running_boxes | slug_has_box "$slug"; then
+  echo "A box for $slug is already running: another refresh of this commit, or one that failed and left its box." >&2
+  echo "Wait for it, or stop it with scripts/crabbox/down.sh $slug. CACHE_SLUG=$slug reuses it on purpose." >&2
+  exit 1
+fi
 # The id starts with a UTC timestamp, so ids sort by age.
 prefix=$CRABBOX_CACHE_ROOT/$(date -u +%Y%m%dT%H%M%SZ)-$short
 s3=s3://$CRABBOX_CACHE_BUCKET
@@ -54,17 +62,30 @@ for archive in $CRABBOX_CACHE_ARCHIVES; do
   aws s3api head-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$prefix/$archive.tar.zst" >/dev/null ||
     { echo "$prefix/$archive.tar.zst is not in the bucket; latest.json is unchanged and the box $slug is still running" >&2; exit 1; }
 done
-# latest.json last: until it is replaced, new boxes keep restoring the previous cache.
+# latest.json last: until it is replaced, new boxes keep restoring the previous cache. publish_latest
+# (lib.sh) leaves it alone when it already names a newer commit: another refresh finished first.
 latest="{\"prefix\":\"$prefix\",\"commit\":\"$commit\",\"rust_key\":\"$rust\",\"private_git_key\":\"$private_git\",\"cargo_lock_key\":\"$cargo_lock\"}"
-printf '%s\n' "$latest" | aws s3 cp --region "$CRABBOX_REGION" - "$s3/$CRABBOX_CACHE_ROOT/latest.json" --content-type application/json >/dev/null
-echo "latest.json -> $prefix"
+rc=0
+publish_latest "$latest" "$commit" || rc=$?
+case $rc in
+  0) echo "latest.json -> $prefix" ;;
+  2) ;;
+  *) echo "could not update latest.json; it is unchanged and the box $slug is still running" >&2; exit 1 ;;
+esac
 
 scripts/crabbox/down.sh "$slug"
 
-# Keep the two newest caches: the one just made and the one before it, for boxes that are restoring right now.
-old=$(aws s3 ls --region "$CRABBOX_REGION" "$s3/$CRABBOX_CACHE_ROOT/" | sed -n 's#^ *PRE \(.*\)/$#\1#p' | sort | sed -e '$d' | sed -e '$d')
-for id in $old; do
-  echo "deleting old cache $CRABBOX_CACHE_ROOT/$id"
-  aws s3 rm --region "$CRABBOX_REGION" --recursive --quiet "$s3/$CRABBOX_CACHE_ROOT/$id/"
-done
-echo "Done. up.sh now restores $prefix."
+# Keep the two newest caches by name, for boxes that are restoring right now, and always the one
+# latest.json names, which another refresh may have written since: read it again rather than assume.
+current=$(json_field "$(cache_latest)" prefix)
+if [ -z "$current" ]; then
+  echo "could not read latest.json; deleting no old cache" >&2
+else
+  old=$(aws s3 ls --region "$CRABBOX_REGION" "$s3/$CRABBOX_CACHE_ROOT/" | sed -n 's#^ *PRE \(.*\)/$#\1#p' |
+    cache_ids_to_prune "${current#"$CRABBOX_CACHE_ROOT"/}")
+  for id in $old; do
+    echo "deleting old cache $CRABBOX_CACHE_ROOT/$id"
+    aws s3 rm --region "$CRABBOX_REGION" --recursive --quiet "$s3/$CRABBOX_CACHE_ROOT/$id/"
+  done
+fi
+echo "Done. up.sh now restores ${current:-whatever latest.json names}."

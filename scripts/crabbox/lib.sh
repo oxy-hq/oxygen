@@ -139,3 +139,67 @@ cache_latest() { aws s3 cp --region "$CRABBOX_REGION" "s3://$CRABBOX_CACHE_BUCKE
 
 # json_field <json> <field>: the value of a string field in the one-line JSON these scripts write.
 json_field() { sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p" <<<"$1"; }
+
+# Two refreshes can run at once (two people, or an agent and a person), and they finish in any order.
+# Without the two guards below, a refresh of an older commit that finished last pointed latest.json
+# back at its own cache, and the pruning ("keep the two newest by name") could then delete the very
+# cache latest.json named, so every new box failed its restore instead of only building more.
+
+# cache_is_older <commit> <other>: whether <commit> is a strict ancestor of <other>, that is, a cache
+# of <commit> would move latest.json backwards. Fetches <other> when this checkout lacks it. A commit
+# that cannot be found or is unrelated (a CACHE_ANY_REF build) does not count as older.
+cache_is_older() {
+  local commit=$1 other=$2
+  [ -n "$other" ] && [ "$commit" != "$other" ] || return 1
+  git cat-file -e "$other^{commit}" 2>/dev/null || git fetch --quiet origin "$other" 2>/dev/null || true
+  git cat-file -e "$other^{commit}" 2>/dev/null || return 1
+  git merge-base --is-ancestor "$commit" "$other"
+}
+
+# publish_latest <json> <commit>: point latest.json at a new cache, unless it already names a newer
+# commit. Read and write are one compare-and-swap (S3 conditional writes: If-Match on the ETag read,
+# If-None-Match when there is none yet), so a refresh that finishes in between makes this one read
+# again instead of being overwritten. Returns 0 when published, 2 when latest.json was left as it is.
+publish_latest() {
+  local new=$1 commit=$2 key=$CRABBOX_CACHE_ROOT/latest.json dir etag current cond attempt
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/crabbox-latest.XXXXXX")
+  printf '%s\n' "$new" >"$dir/new.json"
+  for attempt in 1 2 3 4 5; do
+    rm -f "$dir/current.json"
+    if etag=$(aws s3api get-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$key" \
+      --query ETag --output text "$dir/current.json" 2>"$dir/err"); then
+      current=$(cat "$dir/current.json")
+      cond=(--if-match "$etag")
+    elif grep -q -E 'NoSuchKey|Not Found|404' "$dir/err"; then
+      current="" cond=(--if-none-match '*')
+    else
+      cat "$dir/err" >&2
+      rm -rf "$dir"
+      return 1
+    fi
+    if cache_is_older "$commit" "$(json_field "$current" commit)"; then
+      echo "latest.json already names $(json_field "$current" prefix), built from a newer commit; leaving it"
+      rm -rf "$dir"
+      return 2
+    fi
+    if aws s3api put-object --region "$CRABBOX_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$key" \
+      --body "$dir/new.json" --content-type application/json "${cond[@]}" >/dev/null 2>"$dir/err"; then
+      rm -rf "$dir"
+      return 0
+    fi
+    # 412: latest.json changed since it was read. 409: another write to it was in flight. Read again.
+    grep -q -E 'PreconditionFailed|ConditionalRequestConflict' "$dir/err" || { cat "$dir/err" >&2; rm -rf "$dir"; return 1; }
+    echo "latest.json changed while this refresh was publishing (attempt $attempt); reading it again"
+  done
+  rm -rf "$dir"
+  echo "latest.json kept changing; gave up publishing" >&2
+  return 1
+}
+
+# cache_ids_to_prune <keep> < cache ids, one per line: the ids to delete. Everything but the two
+# newest by name (the ids start with a UTC timestamp), and never <keep>, the cache latest.json names,
+# however old it is.
+cache_ids_to_prune() {
+  local keep=$1
+  sort | sed -e '$d' | sed -e '$d' | { grep -v -x -F -e "$keep" || true; }
+}
