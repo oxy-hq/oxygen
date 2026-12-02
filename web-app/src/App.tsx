@@ -744,11 +744,15 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
               element={<AdminRedirect to='/admin/observability/weekly' />}
             />
             {/* ROUTES.ADMIN.OBSERVABILITY — what an org costs us and how its apps
-                perform. A fleet list and a per-org console on one route, the shape
-                `/admin/apps` settled on: the list answers "what is out there?"
-                before the console answers "which one thing?". */}
+                perform. A column browser, the shape `/admin/apps` has: organizations,
+                then an org's console pages (`:consolePage`; none is Cost), with the
+                fleet overview as the pane when no org is selected. */}
             <Route path='admin/observability' element={<AdminObservability />} />
             <Route path='admin/observability/orgs/:orgId' element={<AdminObservability />} />
+            <Route
+              path='admin/observability/orgs/:orgId/:consolePage'
+              element={<AdminObservability />}
+            />
             <Route path='admin/observability/weekly' element={<AdminObservability />} />
             {/* ROUTES.ADMIN.SETTINGS — one staff member's own preferences. No rail
                 entry: reached from the rail footer's user menu and from the report. */}
