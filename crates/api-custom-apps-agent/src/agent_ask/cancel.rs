@@ -36,9 +36,9 @@ use tracing::{error, instrument};
 use uuid::Uuid;
 
 use super::{boxed, err, err_with_code};
+use crate::CustomAppsAgentState;
 use crate::agent_ask_staging::{ask_scope, staging_run_matches};
 use crate::custom_apps_gates::check_custom_app_gates;
-use oxy_app_core::AppState;
 use oxy_custom_apps::staging_held::HeldLog;
 
 /// The `error_message` of a run this endpoint closed.
@@ -52,7 +52,7 @@ type CancelAskFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Respon
 /// route mounted without the port does not compile. The body is [`cancel_ask`].
 pub fn cancel_ask_with(
     held: &'static dyn HeldLog,
-) -> impl Fn(State<AppState>, Path<(Uuid, String)>, HeaderMap) -> CancelAskFuture
+) -> impl Fn(State<CustomAppsAgentState>, Path<(Uuid, String)>, HeaderMap) -> CancelAskFuture
 + Clone
 + Send
 + Sync
@@ -63,7 +63,7 @@ pub fn cancel_ask_with(
 #[instrument(skip_all, fields(project_id = %project_id, run_id = %run_id))]
 pub async fn cancel_ask(
     held: &'static dyn HeldLog,
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, run_id)): Path<(Uuid, String)>,
     headers: HeaderMap,
 ) -> Response {
@@ -77,7 +77,7 @@ pub async fn cancel_ask(
         Ok(hold) => hold,
         Err(resp) => return resp,
     };
-    let agentic_state = match app_state.agentic_state.as_ref() {
+    let agentic_state = match state.agentic.0.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(

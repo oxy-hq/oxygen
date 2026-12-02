@@ -50,8 +50,11 @@ pub mod data_plane;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::{get, post};
-use oxy_app_core::AppState;
+use std::sync::Arc;
+
+use oxy_app_core::sub_states::{AgenticHandle, RuntimePorts, SemanticCaches};
 use oxy_custom_apps::staging_held::HeldLog;
+use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 const FLEET: RouteRole = RouteRole::FleetOk;
@@ -64,17 +67,29 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
     }
 }
 
-/// This surface's router state (domain S1): the router state its handlers
-/// read, and the ports its routes are built with.
-///
-/// `app` is still the whole `AppState`: the handlers here take
-/// `State<AppState>` as they did in `oxy-api-custom-apps`, and narrowing them
-/// to the sub-states (`oxy_app_core::sub_states`) is S1's custom-apps PR, after
-/// CA3. The state is applied inside [`routes`] either way, so the handlers'
-/// code is generated in this crate.
+/// This surface's router state (domain S1): exactly the pieces of router
+/// state its handlers read, and the ports its routes are built with. Built by
+/// `oxy-server` at the mount (`driver_seams::custom_apps_agent_state`) and
+/// applied inside [`routes`], so the handlers' code is generated in this crate
+/// and no router here names the composition root's state.
 #[derive(Clone)]
 pub struct CustomAppsAgentState {
-    pub app: AppState,
+    /// The workspace runtime's host ports, which the gate's project context
+    /// and the semantic boundary are built over
+    /// ([`custom_apps_gates::runtime_host`]), and the compile ports a missed
+    /// revision is queued through.
+    pub runtime: RuntimePorts,
+    /// The pre-aggregation refresh-key cache and its renewal threshold, and
+    /// the parsed-layer and compiled-engine caches `/semantic-query` and the
+    /// metric tree's twins hand their executors.
+    pub caches: SemanticCaches,
+    /// The shared agentic state the ask, its cancel and run stream, the
+    /// automation run and the thread history read; each answers 503 on `None`,
+    /// as it always did.
+    pub agentic: AgenticHandle,
+    /// The kernel's org-membership port the viewer's reach is asked through
+    /// (`/semantic-query`'s reach scope).
+    pub tenancy: Arc<dyn TenancyMembership>,
     /// The one `app.staging.held` writer (`oxy_api_custom_apps::staging_held`),
     /// which a held ask's statements and a held or preview automation start
     /// are recorded through. Required: a router built without it does not
@@ -91,18 +106,21 @@ pub struct CustomAppsAgentState {
 /// one-shot ask (`agent_ask::start_ask_with`): `oxy-server` builds this router
 /// once it has them (its `driver_seams`, depth agentic-4 B3).
 pub fn routes(drivers: &AgenticDrivers, state: CustomAppsAgentState) -> Router {
-    surface_routes(drivers, state.held).with_state(state.app)
+    surface_routes(drivers, state.held).with_state(state)
 }
 
 /// [`routes`] before its state is applied.
-fn surface_routes(drivers: &AgenticDrivers, held: &'static dyn HeldLog) -> Router<AppState> {
+fn surface_routes(
+    drivers: &AgenticDrivers,
+    held: &'static dyn HeldLog,
+) -> Router<CustomAppsAgentState> {
     Router::new()
         .merge(data_plane_routes())
         .merge(agent_routes(drivers, held))
 }
 
 /// The data plane's query routes and the metric tree's twins (`data_plane`).
-fn data_plane_routes() -> Router<AppState> {
+fn data_plane_routes() -> Router<CustomAppsAgentState> {
     Router::new()
         // The data plane's query routes (`data_plane`): SQL and semantic
         // queries against the project's databases. Auth is inline (session
@@ -164,7 +182,10 @@ fn data_plane_routes() -> Router<AppState> {
 
 /// The one-shot ask, its cancel and run stream, the automation run and the
 /// bundle's thread history, over the driver ports and the held-row writer.
-fn agent_routes(drivers: &AgenticDrivers, held: &'static dyn HeldLog) -> Router<AppState> {
+fn agent_routes(
+    drivers: &AgenticDrivers,
+    held: &'static dyn HeldLog,
+) -> Router<CustomAppsAgentState> {
     Router::new()
         // The one-shot ask (`agent_ask`): the start queues an analytics run
         // and answers 202 (or 200, settled within `wait_seconds`); the bundle
@@ -221,7 +242,7 @@ fn agent_routes(drivers: &AgenticDrivers, held: &'static dyn HeldLog) -> Router<
 /// document by `build_openapi_doc` through `SurfaceSeams::openapi`. They are
 /// what an agent builds a request for (`oxyc schema /projects/{id}/query`).
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa_axum::router::OpenApiRouter::<AppState>::new()
+    utoipa_axum::router::OpenApiRouter::<CustomAppsAgentState>::new()
         .routes(utoipa_axum::routes!(data_plane::query::run_query))
         .routes(utoipa_axum::routes!(
             data_plane::semantic_query::run_semantic_query

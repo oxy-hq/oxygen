@@ -42,9 +42,9 @@ use serde::{Deserialize, Serialize};
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
+use crate::CustomAppsAgentState;
 use crate::agent_ask_staging::{ask_scope, thread_source};
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
-use oxy_app_core::AppState;
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 use oxy_workspace_runtime::write_hold::scope_if;
@@ -220,7 +220,12 @@ type StartAskFuture = std::pin::Pin<Box<dyn Future<Output = Response> + Send>>;
 pub fn start_ask_with(
     analytics: Arc<dyn AnalyticsRuns>,
     held: &'static dyn HeldLog,
-) -> impl Fn(State<AppState>, Path<(Uuid, String)>, HeaderMap, axum::body::Bytes) -> StartAskFuture
+) -> impl Fn(
+    State<CustomAppsAgentState>,
+    Path<(Uuid, String)>,
+    HeaderMap,
+    axum::body::Bytes,
+) -> StartAskFuture
 + Clone
 + Send
 + Sync
@@ -247,7 +252,7 @@ pub struct AskPorts {
 #[instrument(skip_all, fields(project_id = %project_id, agent_id = %agent_id))]
 pub async fn start_ask(
     ports: AskPorts,
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, agent_id)): Path<(Uuid, String)>,
     headers: HeaderMap,
     body: axum::body::Bytes,
@@ -301,7 +306,7 @@ pub async fn start_ask(
 
     // 3. Agentic state must be available — the custom-app router
     //    populates it; 503 if a deployment shape missed it.
-    let agentic_state = match app_state.agentic_state.as_ref() {
+    let agentic_state = match state.agentic.0.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(
@@ -314,11 +319,17 @@ pub async fn start_ask(
     // 4. Platform context (project-scoped). Pipeline needs an
     //    Arc<dyn PlatformContext>. Built inside a staging ask's hold, so it
     //    captures it and keeps holding on the task the run is driven on.
-    let proj_ctx =
-        match boxed(|| scope_if(hold.clone(), gates_ctx.build_project_context(&app_state))).await {
-            Ok(c) => c,
-            Err(resp) => return resp,
-        };
+    let proj_ctx = match boxed(|| {
+        scope_if(
+            hold.clone(),
+            gates_ctx.build_project_context(&state.runtime),
+        )
+    })
+    .await
+    {
+        Ok(c) => c,
+        Err(resp) => return resp,
+    };
     let platform: Arc<dyn PlatformContext> = Arc::new(proj_ctx);
 
     // 5. Resolve the thread. Reuse the client's thread on a follow-up;

@@ -40,8 +40,8 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::query::{QueryResponse, json_objects_to_table};
+use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
-use oxy_app_core::AppState;
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 use oxy_workspace_runtime::result_cache;
 use oxy_workspace_runtime::typed_stream::typed_stream_to_json_objects;
@@ -160,7 +160,7 @@ pub struct SemanticQueryResponse {
 pub async fn run_semantic_query(
     Path(project_id): Path<Uuid>,
     AxumQuery(debug): AxumQuery<DebugQuery>,
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     uri: Uri,
     headers: HeaderMap,
     body: axum::body::Bytes,
@@ -195,7 +195,7 @@ pub async fn run_semantic_query(
             Some(
                 crate::custom_apps_gates::viewer_reach(
                     &ctx,
-                    app_state.tenancy.as_ref(),
+                    state.tenancy.as_ref(),
                     project_id,
                     app,
                 )
@@ -276,7 +276,7 @@ pub async fn run_semantic_query(
 
     // 4. Build workspace context — needed for the semantic scan path
     //    and the database connector.
-    let proj_ctx = match ctx.build_project_context(&app_state).await {
+    let proj_ctx = match ctx.build_project_context(&state.runtime).await {
         Ok(ctx) => ctx,
         Err(resp) => return resp,
     };
@@ -317,7 +317,7 @@ pub async fn run_semantic_query(
     // diskless and fell straight through to a scan path that is not there.
     if materialised.is_none() && !proj_ctx.workspace_manager().can_read_disk() {
         if let Ok(db) = oxy_platform::db::establish_connection().await {
-            let host = &app_state.compile_host;
+            let host = &state.runtime.compile_host;
             host.request_lazy_compile(&db, project_id).await;
         }
         let mut response = err_with_code(
@@ -380,8 +380,8 @@ pub async fn run_semantic_query(
     // IDE — the read side and the rebuild side must resolve one setting, or a
     // workspace configuring `10m` silently gets 120s on every query.
     let preagg_ctx = oxy_app_core::preagg_cache_ctx::PreaggCacheCtx {
-        cache: app_state.preagg_cache.clone(),
-        renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+        cache: state.caches.preagg_cache.clone(),
+        renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
     };
     //
     // Not under a staging pin. Rollups are built from the PROMOTED model and
@@ -411,9 +411,9 @@ pub async fn run_semantic_query(
     let mut scoped_layer: Option<std::sync::Arc<oxy_airlayer_compat::SemanticLayer>> = None;
     if let Some(reach) = &viewer_reach {
         let layers = oxy_workspace_runtime::request::workspace_context::SemanticLayerCacheCtx {
-            cache: app_state.semantic_layer_cache.clone(),
+            cache: state.caches.semantic_layer_cache.clone(),
             workspace_id: project_id,
-            engine_cache: app_state.semantic_engine_cache.clone(),
+            engine_cache: state.caches.semantic_engine_cache.clone(),
         };
         let layer = match layers.get_or_load(source_revision, scan.clone()).await {
             Ok(layer) => layer,
@@ -447,7 +447,7 @@ pub async fn run_semantic_query(
     // and it was rebuilding the join graph on every request. Keyed on the
     // revision this request resolved, so a bundle reading a promoted revision
     // never shares an entry with an IDE reader on the working copy.
-    let engine_cache = app_state.semantic_engine_cache.clone();
+    let engine_cache = state.caches.semantic_engine_cache.clone();
     // Keyed on the source the scan actually read. `revision_id()` reports the
     // revision the request is PINNED to and is `Some` even on a node reading
     // its own working copy, so keying by it would let this plane share an

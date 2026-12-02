@@ -181,7 +181,7 @@ async fn start_with(
     }
     let resp = Box::pin(start_automation_run(
         oxy_api_custom_apps::staging_held::held_log(),
-        State(state(t)),
+        State(oxy_server::driver_seams::custom_apps_agent_state(&state(t))),
         Path((demo_workspace_id(), AUTOMATION_ID.to_string())),
         headers,
         Bytes::from(json!({ "params": { "k": "v" } }).to_string()),
@@ -192,7 +192,7 @@ async fn start_with(
 
 async fn poll(t: &Tenant, slug: &str, run_id: &str) -> serde_json::Value {
     let resp = Box::pin(poll_automation_run(
-        State(state(t)),
+        State(oxy_server::driver_seams::custom_apps_agent_state(&state(t))),
         Path((demo_workspace_id(), run_id.to_string())),
         on_host(&staging_host(t, slug)),
     ))
@@ -204,7 +204,7 @@ async fn poll(t: &Tenant, slug: &str, run_id: &str) -> serde_json::Value {
 
 async fn cancel(t: &Tenant, slug: &str, run_id: &str) -> StatusCode {
     Box::pin(cancel_automation_run(
-        State(state(t)),
+        State(oxy_server::driver_seams::custom_apps_agent_state(&state(t))),
         Path((demo_workspace_id(), run_id.to_string())),
         on_host(&staging_host(t, slug)),
     ))

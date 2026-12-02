@@ -129,7 +129,7 @@ async fn ask_on(
             analytics: analytics_of(&state),
             held: oxy_api_custom_apps::staging_held::held_log(),
         },
-        State(state),
+        State(oxy_server::driver_seams::custom_apps_agent_state(&state)),
         Path((demo_workspace_id(), agent.to_string())),
         on_host(host),
         Bytes::from(body.to_string()),
@@ -231,7 +231,7 @@ fn a_production_ask_is_queued_for_a_driver_not_driven_here() {
                 analytics: analytics_of(&st),
                 held: oxy_api_custom_apps::staging_held::held_log(),
             },
-            State(st),
+            State(oxy_server::driver_seams::custom_apps_agent_state(&st)),
             Path((demo_workspace_id(), "analytics".to_string())),
             on_host(&production_host(&t, slug)),
             Bytes::from(body.to_string()),
@@ -301,7 +301,7 @@ fn stamped(app: Uuid) -> serde_json::Value {
 async fn cancel(t: &Tenant, host: &str, run_id: &str) -> StatusCode {
     Box::pin(cancel_ask(
         oxy_api_custom_apps::staging_held::held_log(),
-        State(state(t)),
+        State(oxy_server::driver_seams::custom_apps_agent_state(&state(t))),
         Path((demo_workspace_id(), run_id.to_string())),
         on_host(host),
     ))
@@ -410,7 +410,7 @@ async fn listed(host: &str) -> Vec<Uuid> {
 
 async fn transcript(t: &Tenant, host: &str, thread: Uuid) -> StatusCode {
     get_thread_transcript(
-        State(state(t)),
+        State(oxy_server::driver_seams::custom_apps_agent_state(&state(t))),
         Path((demo_workspace_id(), thread)),
         on_host(host),
     )

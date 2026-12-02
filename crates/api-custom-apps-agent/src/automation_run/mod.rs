@@ -72,8 +72,8 @@ use serde_json::Value as JsonValue;
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
+use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_gates};
-use oxy_app_core::AppState;
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 
@@ -189,7 +189,12 @@ type StartRunFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Respons
 /// compile. The body is [`start_automation_run`].
 pub fn start_automation_run_with(
     held: &'static dyn HeldLog,
-) -> impl Fn(State<AppState>, Path<(Uuid, String)>, HeaderMap, axum::body::Bytes) -> StartRunFuture
+) -> impl Fn(
+    State<CustomAppsAgentState>,
+    Path<(Uuid, String)>,
+    HeaderMap,
+    axum::body::Bytes,
+) -> StartRunFuture
 + Clone
 + Send
 + Sync
@@ -202,7 +207,7 @@ pub fn start_automation_run_with(
 #[instrument(skip_all, fields(project_id = %project_id, automation_id = %automation_id))]
 pub async fn start_automation_run(
     held: &'static dyn HeldLog,
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, automation_id)): Path<(Uuid, String)>,
     headers: HeaderMap,
     body: axum::body::Bytes,
@@ -224,7 +229,7 @@ pub async fn start_automation_run(
         return preview_mode::start(&gates_ctx, target, &automation_id, req.params).await;
     }
 
-    let agentic_state = match app_state.agentic_state.as_ref() {
+    let agentic_state = match state.agentic.0.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(
@@ -235,7 +240,7 @@ pub async fn start_automation_run(
     };
     let db = agentic_state.db.clone();
 
-    let proj_ctx = match gates_ctx.build_project_context(&app_state).await {
+    let proj_ctx = match gates_ctx.build_project_context(&state.runtime).await {
         Ok(c) => c,
         Err(resp) => return resp,
     };
@@ -293,7 +298,7 @@ pub async fn start_automation_run(
         // a moment) is the fix.
         Lookup::NothingCompiled | Lookup::Failed => {
             if let Ok(db) = oxy_platform::db::establish_connection().await {
-                let host = &app_state.compile_host;
+                let host = &state.runtime.compile_host;
                 host.request_lazy_compile(&db, project_id).await;
             }
             return err_with_code(
@@ -342,7 +347,7 @@ pub async fn start_automation_run(
 
 #[instrument(skip_all, fields(project_id = %project_id, run_id = %run_id))]
 pub async fn poll_automation_run(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, run_id)): Path<(Uuid, String)>,
     headers: HeaderMap,
 ) -> Response {
@@ -350,7 +355,7 @@ pub async fn poll_automation_run(
         Ok(c) => c,
         Err(resp) => return resp,
     };
-    let agentic_state = match app_state.agentic_state.as_ref() {
+    let agentic_state = match state.agentic.0.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(
@@ -450,7 +455,7 @@ pub async fn poll_automation_run(
 /// execution within a few seconds. Returns 204 on success.
 #[instrument(skip_all, fields(project_id = %project_id, run_id = %run_id))]
 pub async fn cancel_automation_run(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, run_id)): Path<(Uuid, String)>,
     headers: HeaderMap,
 ) -> Response {
@@ -458,7 +463,7 @@ pub async fn cancel_automation_run(
         Ok(c) => c,
         Err(resp) => return resp,
     };
-    let agentic_state = match app_state.agentic_state.as_ref() {
+    let agentic_state = match state.agentic.0.as_ref() {
         Some(s) => s.clone(),
         None => return err(StatusCode::SERVICE_UNAVAILABLE, "runtime not configured"),
     };

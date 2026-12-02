@@ -71,7 +71,7 @@ fn project_routes(t: &Tenant) -> Router {
                 oxy_api_custom_apps::staging_held::held_log(),
             )),
         )
-        .with_state(state)
+        .with_state(oxy_server::driver_seams::custom_apps_agent_state(&state))
 }
 
 /// The status of `method path`. An SSE body never ends, so none is read.

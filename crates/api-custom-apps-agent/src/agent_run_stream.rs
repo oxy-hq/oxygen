@@ -55,7 +55,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{error, instrument};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use crate::CustomAppsAgentState;
 use oxy_telemetry::sentry_surface::bind_hub_stream;
 
 use crate::custom_apps_gates::check_custom_app_gates;
@@ -77,7 +77,7 @@ fn err(status: StatusCode, msg: impl Into<String>) -> Response {
 
 #[instrument(skip_all, fields(project_id = %project_id, run_id = %run_id))]
 pub async fn stream_agent_run(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, run_id)): Path<(Uuid, String)>,
     headers: HeaderMap,
 ) -> Response {
@@ -90,7 +90,7 @@ pub async fn stream_agent_run(
         Err(resp) => return resp,
     };
 
-    let agentic_state = match app_state.agentic_state.as_ref() {
+    let agentic_state = match state.agentic.0.as_ref() {
         Some(s) => s.clone(),
         None => {
             return err(

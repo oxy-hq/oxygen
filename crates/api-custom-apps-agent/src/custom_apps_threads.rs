@@ -35,9 +35,9 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::CustomAppsAgentState;
 use crate::agent_ask_staging::non_production_app;
 use crate::custom_apps_gates::check_custom_app_gates;
-use oxy_app_core::AppState;
 use oxy_app_core::custom_app_env_request::request_environment;
 use oxy_app_core::custom_app_env_request::{environment_refused, planes_unreadable};
 use oxy_app_core::custom_app_environment::AppEnvironment;
@@ -233,7 +233,7 @@ struct TranscriptResponse {
 }
 
 pub async fn get_thread_transcript(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, thread_id)): Path<(Uuid, Uuid)>,
     headers: HeaderMap,
 ) -> Response {
@@ -270,7 +270,7 @@ pub async fn get_thread_transcript(
         return (StatusCode::NOT_FOUND, "thread not found").into_response();
     }
 
-    let agentic_state = match app_state.agentic_state.as_ref() {
+    let agentic_state = match state.agentic.0.as_ref() {
         Some(s) => s,
         None => {
             return (

@@ -35,7 +35,7 @@ use serde_json::Value as JsonValue;
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use crate::CustomAppsAgentState;
 
 use crate::custom_apps_gates::{CustomAppContextExt, check_custom_app_read_gates};
 use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
@@ -139,7 +139,7 @@ pub struct QueryResponse {
 )]
 #[instrument(skip_all, fields(project_id = %project_id))]
 pub async fn run_query(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
@@ -166,7 +166,7 @@ pub async fn run_query(
     }
 
     // ── 3. Build workspace context ────────────────────────────────────────
-    let proj_ctx = match ctx.build_project_context(&app_state).await {
+    let proj_ctx = match ctx.build_project_context(&state.runtime).await {
         Ok(ctx) => ctx,
         Err(resp) => return resp,
     };

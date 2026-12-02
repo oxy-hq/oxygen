@@ -57,16 +57,10 @@ fn documents_routes() -> Router<oxy_app_core::AppState> {
 /// `oxy_server::driver_seams` builds it: its ask starts through them (depth
 /// agentic-4 B3), over its own state, lifted into the tree.
 fn custom_apps_public_routes() -> Router<oxy_app_core::AppState> {
-    oxy_api_custom_apps::public_routes().merge(
-        oxy_api_custom_apps_agent::routes(
-            &oxy_server::agentic_surface::detached_drivers(),
-            oxy_api_custom_apps_agent::CustomAppsAgentState {
-                app: oxy_server::router::bare_app_state(),
-                held: oxy_api_custom_apps::staging_held::held_log(),
-            },
-        )
-        .with_state(()),
-    )
+    oxy_api_custom_apps::public_routes().merge(oxy_server::driver_seams::custom_apps_agent_routes(
+        &oxy_server::agentic_surface::detached_drivers(),
+        &oxy_server::router::bare_app_state(),
+    ))
 }
 
 /// The api seam's surfaces whose routers are concrete over their own state

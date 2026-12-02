@@ -12,8 +12,8 @@
 //! `gate_refusal` (`a_gate_error_becomes_the_response_it_always_was`, here
 //! and in both siblings), `reach_of_viewer` is pinned against both siblings'
 //! (`operating_graph_surfaces::both_surfaces_compose_the_same_reach` in
-//! `oxy-server`), and the runtime host is built from the same `AppState`
-//! fields.
+//! `oxy-server`), and the runtime host is built from the same host ports
+//! (`oxy_app_core::sub_states::RuntimePorts`).
 //!
 //! It is also where a gated request meets the workspace runtime. The runtime
 //! takes the gate's answer as plain fields (`GatedCaller`), so it does not
@@ -29,8 +29,8 @@
 
 use axum::http::HeaderMap;
 use axum::response::Response;
-use oxy_app_core::AppState;
 use oxy_app_core::operating_graph::reach::Reach;
+use oxy_app_core::sub_states::RuntimePorts;
 use oxy_custom_apps::gate::GateError;
 use oxy_workspace_runtime::custom_apps_gates::GatedCallerExt;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
@@ -81,24 +81,28 @@ pub async fn check_custom_app_read_gates(
 pub trait CustomAppContextExt {
     /// Build the per-request `OxyProjectContext` derived from the
     /// resolved workspace (`GatedCallerExt::build_project_context`).
-    /// The context carries the host ports `state` holds ([`runtime_host`]).
+    /// The context carries the host ports `ports` holds ([`runtime_host`]).
     fn build_project_context(
         &self,
-        state: &AppState,
+        ports: &RuntimePorts,
     ) -> impl std::future::Future<Output = Result<OxyProjectContext, Response>> + Send;
 }
 
 impl CustomAppContextExt for CustomAppContext {
-    async fn build_project_context(&self, state: &AppState) -> Result<OxyProjectContext, Response> {
+    async fn build_project_context(
+        &self,
+        ports: &RuntimePorts,
+    ) -> Result<OxyProjectContext, Response> {
         self.gated()
-            .build_project_context(&runtime_host(state))
+            .build_project_context(&runtime_host(ports))
             .await
     }
 }
 
-/// The workspace runtime's host ports, from `AppState::compile_host` (depth
-/// E3): the one place this crate's surfaces build them.
-pub fn runtime_host(state: &AppState) -> RuntimeHost {
+/// The workspace runtime's host, from the surface state's host ports
+/// ([`crate::CustomAppsAgentState::runtime`], depth E3): the one place this
+/// crate's surfaces build it.
+pub fn runtime_host(state: &RuntimePorts) -> RuntimeHost {
     RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
         compile: state.compile_host.clone(),
         dispatcher: state.compile_dispatcher.clone(),
@@ -120,7 +124,7 @@ pub fn runtime_host(state: &AppState) -> RuntimeHost {
 pub async fn enter_semantic_boundary(
     headers: &HeaderMap,
     project_id: Uuid,
-    state: &AppState,
+    state: &RuntimePorts,
 ) -> Result<SemanticBoundary, Response> {
     // 1. Shared gates (auth → origin → workspace → org membership).
     let app = check_custom_app_gates(headers, project_id).await?;
@@ -132,7 +136,8 @@ pub async fn enter_semantic_boundary(
 /// `ctx.user.reach` for the gate's viewer: the caller of `ctx.user`, WITH the
 /// credential the request arrived with, as the domain built it before it took
 /// a caller (`Caller::from_user`). Org membership is asked through `tenancy`,
-/// the kernel's membership port router state carries (`AppState::tenancy`).
+/// the kernel's membership port the surface state carries
+/// ([`crate::CustomAppsAgentState::tenancy`]).
 pub async fn viewer_reach(
     ctx: &CustomAppContext,
     tenancy: &dyn oxy_shared::domain::tenancy::TenancyMembership,

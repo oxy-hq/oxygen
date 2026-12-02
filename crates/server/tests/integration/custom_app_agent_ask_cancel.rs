@@ -63,7 +63,7 @@ fn replica(t: &Tenant) -> (Router, Arc<AgenticState>) {
                 oxy_api_custom_apps::staging_held::held_log(),
             )),
         )
-        .with_state(state);
+        .with_state(oxy_server::driver_seams::custom_apps_agent_state(&state));
     (app, agentic)
 }
 

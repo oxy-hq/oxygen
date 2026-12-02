@@ -70,11 +70,9 @@ fn documents_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router<
     .with_state(())
 }
 
-/// `oxy-api-custom-apps-agent`'s router (domain CA3), over its own state: the
-/// router state its handlers read and the `app.staging.held` writer
-/// (`oxy_api_custom_apps::staging_held`), the port by which a held ask or
-/// automation run is recorded without the piece naming its sibling. Applied
-/// inside the surface, lifted into `AppState`'s tree with the unit state.
+/// `oxy-api-custom-apps-agent`'s router (domain CA3), over its own state
+/// ([`custom_apps_agent_state`]), applied inside the surface and lifted into
+/// `AppState`'s tree with the unit state.
 /// Public so a sibling surface's tests build the tree as served from this one
 /// door (`oxy-api-custom-apps`' flat test router): they may take `oxy-server`
 /// as a dev-dependency, never the agent piece itself.
@@ -82,14 +80,26 @@ pub fn custom_apps_agent_routes(
     drivers: &AgenticDrivers,
     state: &AppState,
 ) -> axum::Router<AppState> {
-    oxy_api_custom_apps_agent::routes(
-        drivers,
-        oxy_api_custom_apps_agent::CustomAppsAgentState {
-            app: state.clone(),
-            held: oxy_api_custom_apps::staging_held::held_log(),
-        },
-    )
-    .with_state(())
+    oxy_api_custom_apps_agent::routes(drivers, custom_apps_agent_state(state)).with_state(())
+}
+
+/// `oxy-api-custom-apps-agent`'s state (domain S1), copied out of `state`: the
+/// host ports, the semantic caches, the agentic state and the tenancy
+/// membership port its handlers read, and the `app.staging.held` writer
+/// (`oxy_api_custom_apps::staging_held`), the port by which a held ask or
+/// automation run is recorded without the piece naming its sibling. The one
+/// place it is built; public so the integration tests that drive the handlers
+/// directly build it the same way.
+pub fn custom_apps_agent_state(
+    state: &AppState,
+) -> oxy_api_custom_apps_agent::CustomAppsAgentState {
+    oxy_api_custom_apps_agent::CustomAppsAgentState {
+        runtime: oxy_app_core::sub_states::RuntimePorts::from_ref(state),
+        caches: oxy_app_core::sub_states::SemanticCaches::from_ref(state),
+        agentic: oxy_app_core::sub_states::AgenticHandle::from_ref(state),
+        tenancy: state.tenancy.clone(),
+        held: oxy_api_custom_apps::staging_held::held_log(),
+    }
 }
 
 /// `oxy-api-slack`'s public router, over its own state (domain S1): the

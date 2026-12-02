@@ -28,7 +28,7 @@ use axum::response::{IntoResponse, Response};
 use entity::workspace_members::WorkspaceRole;
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use crate::CustomAppsAgentState;
 
 use crate::custom_apps_gates::enter_semantic_boundary;
 use oxy_metric_monitoring::metric_tree_projection::ProjectionRequest;
@@ -77,14 +77,14 @@ fn projection_error(err: ProjectionError) -> Response {
 /// arithmetic over this and a `predict` result, and belongs on the client so
 /// a lever edit doesn't cost a warehouse query per keystroke.
 pub async fn post_projection(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };

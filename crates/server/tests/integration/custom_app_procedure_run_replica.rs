@@ -73,7 +73,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         )
         .route(POLL_ROUTE, get(poll_automation_run))
         .route(CANCEL_ROUTE, post(cancel_automation_run))
-        .with_state(state)
+        .with_state(oxy_server::driver_seams::custom_apps_agent_state(&state))
 }
 
 fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {

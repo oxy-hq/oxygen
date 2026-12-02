@@ -31,9 +31,10 @@ use axum::response::{IntoResponse, Response};
 use entity::workspace_members::WorkspaceRole;
 use uuid::Uuid;
 
+use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::enter_semantic_boundary;
-use oxy_app_core::AppState;
 use oxy_app_core::preagg_cache_ctx::PreaggCacheCtx;
+use oxy_app_core::sub_states::{RuntimePorts, SemanticCaches};
 use oxy_workspace_runtime::custom_apps_gates::parse_versioned_body;
 use oxy_workspace_runtime::metric_tree_exec::{TreeQuery, baseline_scope_core};
 use oxy_workspace_runtime::metric_tree_runner::{
@@ -60,9 +61,9 @@ const EXPLAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 async fn boundary_with_layer(
     headers: &HeaderMap,
     project_id: Uuid,
-    state: &AppState,
+    ports: &RuntimePorts,
 ) -> Result<(SemanticBoundary, oxy_airlayer_compat::SemanticLayer), Response> {
-    let boundary = enter_semantic_boundary(headers, project_id, state).await?;
+    let boundary = enter_semantic_boundary(headers, project_id, ports).await?;
     let layer = load_layer(boundary.scan.clone()).await?;
     Ok((boundary, layer))
 }
@@ -84,11 +85,11 @@ async fn boundary_with_layer(
 /// `pre_aggregations.refresh_worker.renewal_threshold` when the process carries
 /// no global value — same rule as `workspace_context` and `semantic_query`, so
 /// the read side and the rebuild side never disagree about one setting.
-fn runner_for(boundary: &SemanticBoundary, app_state: &AppState) -> OxyMetricTreeRunner {
+fn runner_for(boundary: &SemanticBoundary, caches: &SemanticCaches) -> OxyMetricTreeRunner {
     let workspace_manager = boundary.proj_ctx.workspace_manager();
     let preagg_ctx = PreaggCacheCtx {
-        cache: app_state.preagg_cache.clone(),
-        renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+        cache: caches.preagg_cache.clone(),
+        renewal_threshold_secs: caches.preagg_renewal_threshold_secs,
     };
     let renewal_threshold_secs = preagg_ctx.renewal_threshold_secs_or(workspace_manager);
     OxyMetricTreeRunner::new(
@@ -105,7 +106,7 @@ fn runner_for(boundary: &SemanticBoundary, app_state: &AppState) -> OxyMetricTre
 
 /// `GET .../metric-tree` — the full tree or `?root=<id>` subtree.
 pub async fn get_metric_tree(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path(project_id): Path<Uuid>,
     Query(q): Query<TreeQuery>,
     uri: Uri,
@@ -113,7 +114,7 @@ pub async fn get_metric_tree(
 ) -> Response {
     // Gate first, THEN read the cache: a cached hit must never bypass the
     // customer-app authorization gates.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -144,13 +145,13 @@ pub async fn get_metric_tree(
 
 /// `GET .../metric-tree/{measure_id}/sensitivity` — ranked drivers.
 pub async fn get_sensitivity(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path((project_id, measure_id)): Path<(Uuid, String)>,
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
     // Gate before cache read (authorization must gate cached hits too).
-    let boundary = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -175,7 +176,7 @@ pub async fn get_sensitivity(
 
 /// `POST .../metric-tree/predict` — propagate hypothetical deltas.
 pub async fn post_predict(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path(project_id): Path<Uuid>,
     headers: HeaderMap,
     body: axum::body::Bytes,
@@ -183,7 +184,7 @@ pub async fn post_predict(
     // `boundary` (the tempdir guard) is held until the layer is parsed;
     // `predict` then operates on the in-memory tree. It is kept for its
     // project context, which names the databases the dialect is read off.
-    let (boundary, layer) = match boundary_with_layer(&headers, project_id, &app_state).await {
+    let (boundary, layer) = match boundary_with_layer(&headers, project_id, &state.runtime).await {
         Ok(v) => v,
         Err(resp) => return resp,
     };
@@ -231,11 +232,11 @@ pub async fn post_predict(
 
 /// `GET .../metric-tree/time-dimensions` — valid time dims per view.
 pub async fn get_time_dimensions(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path(project_id): Path<Uuid>,
     headers: HeaderMap,
 ) -> Response {
-    let (_boundary, layer) = match boundary_with_layer(&headers, project_id, &app_state).await {
+    let (_boundary, layer) = match boundary_with_layer(&headers, project_id, &state.runtime).await {
         Ok(v) => v,
         Err(resp) => return resp,
     };
@@ -249,12 +250,12 @@ pub async fn post_explain(
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     body: axum::body::Bytes,
 ) -> Response {
     use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -266,7 +267,7 @@ pub async fn post_explain(
         Ok(r) => r,
         Err(resp) => return resp,
     };
-    let runner = runner_for(&boundary, &app_state);
+    let runner = runner_for(&boundary, &state.caches);
     let config = mt::explain_config(req.config);
     let result = tokio::time::timeout(
         EXPLAIN_TIMEOUT,
@@ -300,12 +301,12 @@ pub async fn post_opportunity(
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     body: axum::body::Bytes,
 ) -> Response {
     use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -328,7 +329,7 @@ pub async fn post_opportunity(
             "opportunity_instance_unsupported",
         );
     }
-    let runner = runner_for(&boundary, &app_state);
+    let runner = runner_for(&boundary, &state.caches);
     match runner
         .run_opportunity(
             req.target,
@@ -349,12 +350,12 @@ pub async fn post_distribution(
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     body: axum::body::Bytes,
 ) -> Response {
     use oxy_airlayer_compat::MetricTreeRunner as _;
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
@@ -376,7 +377,7 @@ pub async fn post_distribution(
             );
         }
     };
-    let runner = runner_for(&boundary, &app_state);
+    let runner = runner_for(&boundary, &state.caches);
     let result = tokio::time::timeout(
         EXPLAIN_TIMEOUT,
         runner.run_explain(
@@ -567,14 +568,14 @@ fn validate_and_scope(
 /// `POST .../metric-tree/baseline` — current values for the levers and
 /// everything downstream of them.
 pub async fn post_baseline(
-    State(app_state): State<AppState>,
+    State(state): State<CustomAppsAgentState>,
     Path(project_id): Path<Uuid>,
     uri: Uri,
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
     // Gate before cache read so a cached hit can't bypass authorization.
-    let boundary = match enter_semantic_boundary(&headers, project_id, &app_state).await {
+    let boundary = match enter_semantic_boundary(&headers, project_id, &state.runtime).await {
         Ok(b) => b,
         Err(resp) => return resp,
     };
