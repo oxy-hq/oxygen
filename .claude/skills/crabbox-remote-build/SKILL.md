@@ -90,7 +90,7 @@ Bare cargo is correct but slow: it misses `CARGO_PROFILE_DEV_DEBUG=0`, so it sha
 
 Every command that syncs costs 20-27 s even when nothing changed. Pass `--no-sync` whenever no local file changed since the last sync.
 
-To stop the app, or to start it again on an empty database, run `stop-app.sh` (it removes the Postgres container) and `run-app.sh`, each with `crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/<name>`.
+To stop the app, run `stop-app.sh`; to start it again, `run-app.sh`; each with `crabbox run --id <slug> --no-hydrate --no-sync --script scripts/crabbox/<name>`. `stop-app.sh` removes the Postgres container but not its data: `run-app.sh` mounts the named Docker volume `oxy-postgres-data`, which outlives the container, so the restarted app has the same database. For an empty database, remove the volume between the two: `crabbox run --id <slug> --no-hydrate --no-sync --shell 'sudo docker volume rm oxy-postgres-data'` (read from the scripts on 2026-12-02; this command has not been run on a box).
 
 `crabbox watch` runs the same script once and then again after every local save:
 
