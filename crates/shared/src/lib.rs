@@ -34,6 +34,7 @@ pub mod key_validation;
 pub mod llm_pricing;
 pub mod log_noise;
 pub mod metric_usage;
+pub mod oltp_writer;
 pub mod origin;
 pub mod pin_scope;
 pub mod redact;

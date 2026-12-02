@@ -38,7 +38,6 @@
 //!
 //! Design: `internal-docs/2026-11-17-app-events-design.md` §6.2.
 
-use chrono::{DateTime, Utc};
 use sea_orm::DatabaseConnection;
 use serde_json::Value;
 use uuid::Uuid;
@@ -125,56 +124,8 @@ pub enum OutboxTarget {
     EnvBranch { app_id: Uuid, environment: String },
 }
 
-/// One outbox row's key: a writer's ids are its own, so a row is named by
-/// `(writer_role, id)`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct OutboxKey {
-    pub writer_role: String,
-    pub id: Uuid,
-}
-
-/// One waiting outbox row, as the relay reads it: the event's routing
-/// metadata and its payload's size. The payload stays in the store.
-#[derive(Debug, Clone, PartialEq)]
-pub struct OutboxRow {
-    pub id: Uuid,
-    /// The writer role that called `oxy_events.publish` — recorded by the
-    /// function, never supplied by the caller.
-    pub writer_role: String,
-    pub environment: String,
-    pub name: String,
-    pub key: String,
-    /// The payload's size as Postgres writes it, `octet_length(data::text)`:
-    /// computed in the store, so the relay never reads the body.
-    pub data_bytes: i32,
-    pub schema_revision: Option<Uuid>,
-    pub actor: Option<String>,
-    pub causation_id: Option<Uuid>,
-    pub root_id: Uuid,
-    pub depth: i32,
-    pub invocation_id: Option<Uuid>,
-    pub delay_seconds: i32,
-    pub created_at: DateTime<Utc>,
-    /// The MAC the host signed the row with (platform step 6), which the
-    /// relay verifies: `None` on a row written before the step.
-    pub provenance: Option<Vec<u8>>,
-    /// Who a `ctx.apps.send` ran as, as the definer stored it (platform step
-    /// 7): `session` or `token`, the token's id, and the host's MAC over the
-    /// row and both. Unverified here: the relay checks the MAC, and delivers
-    /// as a person only a row whose MAC verifies. `None` on every other row.
-    pub invoker: Option<String>,
-    pub invoker_token_id: Option<Uuid>,
-    pub invoker_provenance: Option<Vec<u8>>,
-}
-
-impl OutboxRow {
-    pub fn key(&self) -> OutboxKey {
-        OutboxKey {
-            writer_role: self.writer_role.clone(),
-            id: self.id,
-        }
-    }
-}
+// An outbox row and its key are the kernel's since domain CA4.
+pub use oxy_shared::oltp_writer::{OutboxKey, OutboxRow};
 
 /// A batch of waiting outbox rows, locked by an open owner transaction.
 ///

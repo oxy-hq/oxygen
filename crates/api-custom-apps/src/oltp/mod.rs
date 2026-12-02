@@ -4,6 +4,8 @@
 //! out as one crate later (domain phase CA3). Each module is re-exported at the
 //! crate root, so `oxy_api_custom_apps::<module>` paths still resolve.
 
+/// Whether a catalog app's install has its OLTP store (domain CA4).
+pub(crate) mod catalog_store;
 pub mod custom_apps_migrations;
 /// The adapter the notification write path's inbox port takes
 /// (`oxy_notifications::ports::InboxWriter`).

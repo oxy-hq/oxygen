@@ -22,23 +22,8 @@ use crate::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
 /// Past this many days a branch is reported `stale`. Reported, never acted on.
 pub const STALE_AFTER_DAYS: i64 = 30;
 
-/// `custom_app_migrations.store` for a file applied to an app's OLTP schema.
-/// `oxy-app`'s ledger (`custom_apps_migrations`) keys by this same constant.
-pub const LEDGER_STORE_OLTP: &str = "oltp";
-
-/// `custom_app_migrations.target` for a file applied to production's database.
-pub const LEDGER_PRODUCTION: &str = "production";
-
-/// `custom_app_migrations.target` for OLTP files applied to this branch.
-///
-/// Must equal `MigrationTarget::Branch(id).as_key()` in `oxy-app` — the ledger
-/// already keys by target, with `branch:<provider branch id>` reserved for
-/// exactly this (a test there pins the two together). A cut or a reset sets
-/// these rows to a copy of production's, since the branch's data is a copy of
-/// production's (`provisioner::branch_ledger`); a delete clears them.
-pub fn ledger_target(provider_branch_id: &str) -> String {
-    format!("branch:{provider_branch_id}")
-}
+// The migration ledger's keys are the kernel's since domain CA4.
+pub use oxy_shared::oltp_writer::{LEDGER_PRODUCTION, LEDGER_STORE_OLTP, ledger_target};
 
 /// How old a branch's data is, and whether that is past the line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

@@ -50,10 +50,10 @@ use std::sync::{Arc, LazyLock, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use airhouse::entity::tenants::{self, TenantStatus};
-use airhouse::tenant::escape::{sql_opt_str, sql_str, sql_ts};
 use async_trait::async_trait;
 use chrono::{DateTime, DurationRound, TimeDelta, Utc};
 use entity::{custom_app_event, custom_app_view_event};
+use oxy_shared::ducklake_sql::{sql_opt_str, sql_str, sql_ts};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
 use tokio_postgres::SimpleQueryMessage;
 use uuid::Uuid;

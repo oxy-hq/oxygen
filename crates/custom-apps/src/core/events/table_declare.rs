@@ -11,7 +11,7 @@
 //!   function that declares the `airhouse` capability.
 
 use crate::events::table::{TableRef, function_table_watches};
-use airhouse::app_schema::is_environment_schema;
+use oxy_shared::app_schema::is_environment_schema;
 use serde_json::Value;
 
 /// Whether the app's own `ctx.airhouse.query` could read `table`: the same

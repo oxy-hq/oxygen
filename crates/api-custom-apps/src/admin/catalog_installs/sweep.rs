@@ -115,8 +115,7 @@ async fn refresh_waiting(db: &DatabaseConnection) -> Result<u32, DbErr> {
         };
         // Still no store: one control-plane read, not the bundle's files.
         if StoreState::parse(&row.store) == Some(StoreState::NeedsStore)
-            && !oxy_custom_apps::catalog::install_state::has_store(db, &install, row.catalog_app_id)
-                .await
+            && !crate::oltp::catalog_store::has_store(db, &install, row.catalog_app_id).await
         {
             continue;
         }

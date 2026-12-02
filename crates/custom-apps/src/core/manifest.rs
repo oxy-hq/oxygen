@@ -12,8 +12,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use entity::{app_builds, apps};
-use oxy_oltp::schema::MAX_NAME_LEN;
 use oxy_shared::custom_app_environment::AppEnvironment;
+use oxy_shared::oltp_writer::MAX_NAME_LEN;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 
@@ -44,7 +44,7 @@ pub struct OxyAppAskConfig {
 /// additive change, matching [`OxyAppStorageConfig`].
 ///
 /// Notably absent: any way to name the *schema*. The schema is derived
-/// host-side from the app's slug (`oxy_oltp::schema::app_writer_name`), exactly
+/// host-side from the app's slug (`oxy_shared::oltp_writer::app_writer_name`), exactly
 /// as `ctx.oltp` derives it. A manifest that could name its own schema is a
 /// manifest that can migrate another app's.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -149,7 +149,7 @@ pub struct OltpChangesTable {
 ///
 /// - a block that is not `{ "tables": { <table>: { "exclude"?: [..] } } }`;
 /// - an empty `tables`: declaring nothing is leaving the block out;
-/// - a table or column name that `oxy_oltp::schema::validate_name` would
+/// - a table or column name that `oxy_shared::oltp_writer::validate_name` would
 ///   refuse (`is_capturable_name`): it reaches generated capture SQL;
 /// - a column listed twice in one `exclude`;
 /// - the block without `migrations`: a captured table must be the app's own,
@@ -229,7 +229,7 @@ fn check_declared_table(table: &str, spec: &OltpChangesTable) -> Result<(), Mani
     Ok(())
 }
 
-/// `oxy_oltp::schema::validate_name`'s rule, restated because that function is
+/// `oxy_shared::oltp_writer::validate_name`'s rule, restated because that function is
 /// `pub(crate)` to `oxy-oltp`: a lowercase ASCII letter, then lowercase
 /// letters, digits or `_`, at most [`MAX_NAME_LEN`] bytes. The bound is the
 /// oltp crate's own constant, so the length cannot drift; the character rule

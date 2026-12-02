@@ -2,7 +2,7 @@
 
 /// `custom_app_migrations.store` for a file applied to the app's OLTP schema —
 /// `oxy_oltp`'s own constant, since a branch cut copies and clears these rows.
-pub const STORE_OLTP: &str = oxy_oltp::branches::LEDGER_STORE_OLTP;
+pub const STORE_OLTP: &str = oxy_shared::oltp_writer::LEDGER_STORE_OLTP;
 /// `custom_app_migrations.store` for a file applied to the app's Airhouse schema.
 pub const STORE_AIRHOUSE: &str = "airhouse";
 
@@ -32,8 +32,8 @@ impl MigrationTarget {
     /// The `custom_app_migrations.target` value.
     pub fn as_key(&self) -> String {
         match self {
-            Self::Production => oxy_oltp::branches::LEDGER_PRODUCTION.to_string(),
-            Self::Branch(id) => oxy_oltp::branches::ledger_target(id),
+            Self::Production => oxy_shared::oltp_writer::LEDGER_PRODUCTION.to_string(),
+            Self::Branch(id) => oxy_shared::oltp_writer::ledger_target(id),
             Self::Schema(name) => format!("schema:{name}"),
             Self::Install(org_id) => format!("install:{org_id}"),
         }
@@ -211,7 +211,7 @@ mod tests {
     fn a_branch_target_is_the_key_oltp_clears() {
         assert_eq!(
             MigrationTarget::Branch("br-cold-sky".into()).as_key(),
-            oxy_oltp::branches::ledger_target("br-cold-sky"),
+            oxy_shared::oltp_writer::ledger_target("br-cold-sky"),
         );
         assert_eq!(
             MigrationTarget::Branch("br-cold-sky".into()).as_key(),

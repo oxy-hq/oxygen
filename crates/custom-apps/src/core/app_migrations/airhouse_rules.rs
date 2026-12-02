@@ -7,15 +7,15 @@ use super::types::{DeclaredMigration, MigrationError};
 
 /// `app_<writer>` for this slug — the same derivation `ctx.airhouse` uses.
 pub fn airhouse_schema_for(app_slug: &str) -> Result<String, MigrationError> {
-    let writer = oxy_oltp::schema::app_writer_name(app_slug).ok_or_else(|| {
+    let writer = oxy_shared::oltp_writer::app_writer_name(app_slug).ok_or_else(|| {
         MigrationError::BadManifest(format!(
             "oxy-app.json declares airhouseMigrations, but the app's slug '{app_slug}' cannot name \
              a schema: a slug must start with a letter, be at most {max} characters, and use only \
              lowercase letters, digits and hyphens",
-            max = oxy_oltp::schema::MAX_NAME_LEN,
+            max = oxy_shared::oltp_writer::MAX_NAME_LEN,
         ))
     })?;
-    oxy_oltp::schema::WriterRef::app(&writer)
+    oxy_shared::oltp_writer::WriterRef::app(&writer)
         .map(|w| w.schema_name())
         .map_err(|e| MigrationError::BadManifest(e.to_string()))
 }

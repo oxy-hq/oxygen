@@ -117,24 +117,6 @@ pub async fn record<C: ConnectionTrait>(
     Ok(())
 }
 
-/// Whether `install`'s org has the store its catalog app's writer names. A
-/// read that fails counts as having one, so the failure is shown, not hidden
-/// as a store still to provision.
-pub async fn has_store(
-    db: &DatabaseConnection,
-    install: &apps::Model,
-    catalog_app_id: Uuid,
-) -> bool {
-    let Ok(writer) = oxy_oltp::schema::WriterRef::app(
-        oxy_oltp::catalog_writer::catalog_writer_name(catalog_app_id),
-    ) else {
-        return true;
-    };
-    oxy_oltp::resolver::writer_is_provisioned(db, install.org_id, &writer)
-        .await
-        .unwrap_or(true)
-}
-
 #[cfg(test)]
 mod tests {
     use super::StoreState;

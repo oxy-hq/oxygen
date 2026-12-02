@@ -2,36 +2,14 @@
 //! §2.1), beside the one an app derives from its own slug
 //! ([`crate::schema::app_writer_name`]).
 
-use uuid::Uuid;
-
-use crate::schema::validate_name;
-
-/// What [`catalog_writer_name`] puts before a catalog app's id.
-pub const CATALOG_WRITER_PREFIX: &str = "cat__";
-
-/// The OLTP writer every install of the catalog app `catalog_app_id` owns in
-/// its org: `cat__` and the app's id, so schema `app_cat__<32 hex>`, the same
-/// in every org that installs it.
-///
-/// Named after the catalog app's id, not a slug: unique across publishers and
-/// fixed for the app's life, so neither another catalog app nor a rename can
-/// point an install at someone else's tables, and renaming an install keeps its
-/// data. No app's own writer takes the name: [`crate::schema::app_writer_name`]
-/// derives nothing from a slug starting `cat--`, the only slug that could
-/// derive a `cat__` name.
-pub fn catalog_writer_name(catalog_app_id: Uuid) -> String {
-    let name = format!("{CATALOG_WRITER_PREFIX}{}", catalog_app_id.simple());
-    debug_assert!(
-        validate_name(&name).is_ok(),
-        "{name} is a valid writer name"
-    );
-    name
-}
+// The catalog writer's name is the kernel's since domain CA4.
+pub use oxy_shared::oltp_writer::{CATALOG_WRITER_PREFIX, catalog_writer_name};
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::schema::{WriterRef, app_writer_name};
+    use uuid::Uuid;
 
     #[test]
     fn a_catalog_writer_is_named_after_the_catalog_app_and_no_app_can_take_it() {

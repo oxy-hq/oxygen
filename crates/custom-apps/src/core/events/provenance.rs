@@ -48,7 +48,7 @@
 //! invoker MAC makes a delivery run as a person, and a v1-only row never does.
 
 use hmac::{Hmac, KeyInit, Mac};
-use oxy_oltp::events::OutboxRow;
+use oxy_shared::oltp_writer::OutboxRow;
 use sha2::Sha256;
 use uuid::Uuid;
 

@@ -222,9 +222,9 @@ fn row_with(
     invoker: Option<&str>,
     token_id: Option<Uuid>,
     mac: Option<Vec<u8>>,
-) -> oxy_oltp::events::OutboxRow {
+) -> oxy_shared::oltp_writer::OutboxRow {
     let f = fields();
-    oxy_oltp::events::OutboxRow {
+    oxy_shared::oltp_writer::OutboxRow {
         id: f.id,
         writer_role: f.writer_role.to_string(),
         environment: f.environment.to_string(),
