@@ -166,9 +166,7 @@ pub async fn move_production_audited(
             .map_err(|e| PromoteError::internal("load the app", e))?
             .ok_or(PromoteError::AppNotFound)?;
         let build = mv.build.resolve(db, &app).await?;
-        let previous = check_pointer(db, &app, &build, mv).await?;
-        admissible(db, &app, &build, mv, previous).await?;
-        second_person::refuse_same_person(db, &app, &build, mv, previous).await?;
+        unlocked_checks(db, &app, &build, mv).await?;
         // Last of the unlocked checks: the one refusal `break_listeners`
         // overrides, still before any migration applies.
         let (warnings, broken_listeners) =
@@ -202,6 +200,20 @@ pub async fn move_production_audited(
     }
     let (expected, actual) = last.unwrap_or_default();
     Err(mv.build.moved(expected, actual))
+}
+
+/// The checks a move asks before it locks anything: production's pointer, the build's
+/// admissibility, the second person, and the decision levers it would own.
+async fn unlocked_checks(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    build: &app_builds::Model,
+    mv: &ProductionMove,
+) -> Result<(), PromoteError> {
+    let previous = check_pointer(db, app, build, mv).await?;
+    admissible(db, app, build, mv, previous).await?;
+    second_person::refuse_same_person(db, app, build, mv, previous).await?;
+    super::levers::lever_clash(db, app, build, &AppEnvironment::Production).await
 }
 
 /// Queue production's check of `build`, which it now serves
@@ -272,7 +284,9 @@ pub(crate) async fn move_locked<C: ConnectionTrait>(
     mv: &ProductionMove,
 ) -> Result<apps::Model, PromoteError> {
     let build = mv.build.resolve(conn, &row).await?;
-    let (app, _) = move_resolved(conn, row, mv, build, None).await?;
+    // Boxed: a promoting publish polls this inside the whole publish pipeline's future,
+    // and inline it pushes that future past a test thread's stack.
+    let (app, _) = Box::pin(move_resolved(conn, row, mv, build, None)).await?;
     Ok(app)
 }
 
@@ -287,6 +301,7 @@ async fn move_resolved<C: ConnectionTrait>(
 ) -> Result<(apps::Model, Option<Uuid>), PromoteError> {
     let previous = check_pointer(conn, &row, &build, mv).await?;
     let overridden = admissible(conn, &row, &build, mv, previous).await?;
+    super::levers::refuse_lever_clash(conn, &row, &build, &AppEnvironment::Production).await?;
     second_person::refuse_same_person(conn, &row, &build, mv, previous).await?;
     let now = Utc::now().fixed_offset();
     let mut active: apps::ActiveModel = row.into();

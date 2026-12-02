@@ -36,6 +36,7 @@ pub mod app_access_op;
 pub(crate) mod app_call_access;
 pub(crate) mod apps_op;
 mod apps_send;
+mod capability_refusals;
 mod config_source;
 mod connector_cache;
 mod destinations;
@@ -46,6 +47,8 @@ mod events_op;
 mod events_regrant;
 mod fallback_secrets;
 mod held_log;
+mod math_host;
+mod math_op;
 mod notify_op;
 mod oltp_guard;
 mod oltp_ops;
@@ -201,6 +204,9 @@ pub struct ProjectFunctionHost {
     /// The workspace's registered QuickBooks sandbox companies, read at most
     /// once per invocation, and only for a QuickBooks sandbox call.
     sandbox_companies: tokio::sync::OnceCell<std::collections::BTreeSet<String>>,
+    /// Every `ctx.oltp` statement runs held, whatever the environment: a
+    /// decision model's loaders read and never write (`oltp_guard`).
+    reads_only: bool,
     /// The event whose delivery started this invocation, which a publish
     /// from it chains from (`events_op`). `None` for every other trigger.
     event_cause: Option<super::runtime::EventCause>,
@@ -259,6 +265,8 @@ pub struct FunctionCapabilities {
     /// first of two: the app's org must also be one of the deployment's
     /// internal orgs, `OXY_INTERNAL_ORGS` ([`platform_facts::platform_facts_gate`]).
     pub platform_facts: bool,
+    /// Gate for `ctx.math` — start and read the app's own decision runs.
+    pub decisions: bool,
     /// Gate for `ctx.storage` reads (getDownloadUrl / get / head / list, and
     /// the source side of copy).
     pub storage_read: bool,
@@ -330,15 +338,12 @@ impl FunctionCapabilities {
     /// an ungranted field refuses, and a `WriterCapability` grants only when
     /// its schema can be derived.
     pub fn allows(&self, capability: Capability) -> bool {
+        if let Some(granted) = self.flag(capability) {
+            return granted;
+        }
         match capability {
             Capability::None => true,
-            Capability::SecretsWrite => self.secrets_write,
-            Capability::EmailSend => self.email_send,
             Capability::Notify => self.notify_kinds.is_some(),
-            Capability::OrgRead => self.org_read,
-            Capability::PlatformFacts => self.platform_facts,
-            Capability::StorageRead => self.storage_read,
-            Capability::StorageWrite => self.storage_write,
             Capability::StorageReadAndWrite => self.storage_read && self.storage_write,
             Capability::Oltp => matches!(self.oltp, WriterCapability::Enabled { .. }),
             Capability::Airhouse => matches!(self.airhouse, WriterCapability::Enabled { .. }),
@@ -347,8 +352,9 @@ impl FunctionCapabilities {
             // Decided per database the call names (`check_write_destination`),
             // after the op is admitted; the op itself is open to every function.
             Capability::WarehouseWrite => true,
-            Capability::FrontlineDevices => self.frontline_devices,
-            Capability::SourceUploads => self.source_uploads,
+            // The plain flags answered above. Fail-closed: a capability in neither
+            // list is refused.
+            _ => false,
         }
     }
 
@@ -362,49 +368,18 @@ impl FunctionCapabilities {
         if self.allows(capability) {
             return Ok(());
         }
+        if let Some((area, message)) = capability_refusals::missing(capability) {
+            return Err(HostError::capability_missing(area, message));
+        }
         Err(match capability {
-            Capability::None | Capability::WarehouseWrite => return Ok(()),
-            Capability::SecretsWrite => HostError::capability_missing(
-                CapabilityArea::Secrets,
-                "ctx.secrets.set: this function has not declared the `secrets.write` \
-                 capability (add it to oxy-app.json to permit writes)",
-            ),
-            Capability::EmailSend => HostError::capability_missing(
-                CapabilityArea::Email,
-                "EmailCapabilityMissing: this function has not declared the `email.send` \
-                 capability (add \"email\": { \"send\": true } to its oxy-app.json entry)",
-            ),
-            Capability::Notify => HostError::capability_missing(
-                CapabilityArea::Notify,
-                notify_op::NOTIFY_CAPABILITY_MISSING,
-            ),
             Capability::OrgRead => refuse_org(op),
-            Capability::PlatformFacts => HostError::capability_missing(
-                CapabilityArea::Platform,
-                platform_facts::CAPABILITY_MISSING,
-            ),
-            Capability::FrontlineDevices => HostError::capability_missing(
-                CapabilityArea::Oxygen,
-                app_access_op::FRONTLINE_CAPABILITY_MISSING,
-            ),
-            Capability::SourceUploads => HostError::capability_missing(
-                CapabilityArea::Oxygen,
-                app_access_op::SOURCE_UPLOADS_CAPABILITY_MISSING,
-            ),
             Capability::StorageRead
             | Capability::StorageWrite
             | Capability::StorageReadAndWrite => self.refuse_storage(capability),
             Capability::Oltp => refuse_oltp(&self.oltp),
             Capability::Airhouse => refuse_airhouse(&self.airhouse),
-            Capability::Calls => {
-                HostError::capability_missing(CapabilityArea::Apps, apps_op::CAPABILITY_MISSING)
-            }
-            Capability::Events => HostError::capability_missing(
-                CapabilityArea::Events,
-                "EventsCapabilityMissing: this function has not declared the `events` \
-                 capability (add \"events\": { \"publish\": [\"<name>\"] } to its \
-                 oxy-app.json entry)",
-            ),
+            // Open to every function (`allows`), so never refused here.
+            _ => return Ok(()),
         })
     }
 
@@ -434,6 +409,7 @@ impl FunctionCapabilities {
             notify_kinds: Some(BTreeMap::from([("ping".to_string(), false)])),
             org_read: true,
             platform_facts: true,
+            decisions: true,
             storage_read: true,
             storage_write: true,
             oltp: WriterCapability::resolve(true, "test-app"),
@@ -542,6 +518,7 @@ impl ProjectFunctionHost {
             minted_uploads: Default::default(),
             fallback_secrets: Default::default(),
             sandbox_companies: Default::default(),
+            reads_only: false,
             event_cause: None,
             chain_scope: Default::default(),
             person: None,

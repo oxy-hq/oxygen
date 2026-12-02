@@ -43,10 +43,15 @@ const PUBLIC_ONLY_RS: &str = include_str!("../../../../http/src/public_only.rs")
 /// Every file a `source:` in the contract may name, by that name.
 const SOURCES: &[(&str, &str)] = &[
     ("host.rs", include_str!("host.rs")),
+    (
+        "host/capability_refusals.rs",
+        include_str!("host/capability_refusals.rs"),
+    ),
     ("host/destinations.rs", include_str!("host/destinations.rs")),
     ("host/airhouse_ops.rs", include_str!("host/airhouse_ops.rs")),
     ("host/tx_ops.rs", include_str!("host/tx_ops.rs")),
     ("host/notify_op.rs", include_str!("host/notify_op.rs")),
+    ("host/math_op.rs", include_str!("host/math_op.rs")),
     ("host/events_op.rs", include_str!("host/events_op.rs")),
     ("host/apps_op.rs", include_str!("host/apps_op.rs")),
     (

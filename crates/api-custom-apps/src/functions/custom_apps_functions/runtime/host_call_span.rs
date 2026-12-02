@@ -23,6 +23,16 @@ macro_rules! plain_span {
     };
 }
 
+/// How many `to` an email or a notification names: each of an array, one when `to` is a
+/// single value `one` accepts (an email's address, a notification's target), else none.
+fn addressed(input: &serde_json::Value, one: fn(&serde_json::Value) -> bool) -> usize {
+    match input.get("to") {
+        Some(serde_json::Value::Array(a)) => a.len(),
+        Some(v) if one(v) => 1,
+        _ => 0,
+    }
+}
+
 /// The span for `call`, by its family.
 pub(super) fn span_for(call: &HostCall) -> Span {
     match call {
@@ -69,32 +79,18 @@ pub(super) fn span_for(call: &HostCall) -> Span {
             otel.status_code = Empty,
             error.type = Empty,
         ),
-        HostCall::SendEmail { input, .. } => {
-            let recipients = match input.get("to") {
-                Some(serde_json::Value::Array(a)) => a.len(),
-                Some(serde_json::Value::String(_)) => 1,
-                _ => 0,
-            };
-            tracing::info_span!(target: HOST_CALL_TARGET,
-                "oxy.email.send",
-                oxy.email.recipients = recipients,
-                otel.status_code = Empty,
-                error.type = Empty,
-            )
-        }
-        HostCall::Notify { input, .. } => {
-            let targets = match input.get("to") {
-                Some(serde_json::Value::Array(a)) => a.len(),
-                Some(serde_json::Value::Object(_)) => 1,
-                _ => 0,
-            };
-            tracing::info_span!(target: HOST_CALL_TARGET,
-                "oxy.notify",
-                oxy.notify.targets = targets,
-                otel.status_code = Empty,
-                error.type = Empty,
-            )
-        }
+        HostCall::SendEmail { input, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
+            "oxy.email.send",
+            oxy.email.recipients = addressed(input, |v| v.is_string()),
+            otel.status_code = Empty,
+            error.type = Empty,
+        ),
+        HostCall::Notify { input, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
+            "oxy.notify",
+            oxy.notify.targets = addressed(input, |v| v.is_object()),
+            otel.status_code = Empty,
+            error.type = Empty,
+        ),
         HostCall::Storage { op, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
             "oxy.storage",
             oxy.storage.op = %op,
@@ -105,6 +101,13 @@ pub(super) fn span_for(call: &HostCall) -> Span {
         HostCall::OrgPlaces { .. } => plain_span!("oxy.org.places"),
         HostCall::OrgAssignments { .. } => plain_span!("oxy.org.assignments"),
         HostCall::PlatformFacts { .. } => plain_span!("oxy.platform.facts"),
+        // The sub-op only: a decision's name and a run id are the app's values.
+        HostCall::Math { op, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
+            "oxy.math",
+            oxy.math.op = %op,
+            otel.status_code = Empty,
+            error.type = Empty,
+        ),
         HostCall::AppAction { op, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
             "oxy.oxygen",
             oxy.oxygen.op = %op,

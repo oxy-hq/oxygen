@@ -66,6 +66,7 @@ pub mod compile;
 pub mod compile_status;
 pub mod compiled_revisions;
 pub mod context_documents;
+pub mod decision_check;
 pub mod duckdb_mirror;
 pub mod errors;
 pub mod eval_tests;

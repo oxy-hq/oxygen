@@ -92,6 +92,12 @@ const WRITE_STEPS: &[(&str, &str)] = &[
         "airhouse.append",
         r#"ctx.airhouse.append("events", [{ id: 1 }])"#,
     ),
+    // Refused outside production: live decision parameters are what
+    // production's runs read, with no copy per environment.
+    (
+        "math.setLiveParameters",
+        r#"ctx.math.setLiveParameters("probe", { remove: ["probe"] })"#,
+    ),
     // Refused outside production, a read included: the org's kiosks and a
     // pipeline's landing zone have no copy per environment (`APP_ACCESS_FIX`).
     (
@@ -209,6 +215,7 @@ fn probe_manifest() -> serde_json::Value {
         "email": { "send": true },
         "secrets": { "write": true },
         "storage": { "read": true, "write": true },
+        "decisions": { "enabled": true },
         "oxygen": {
             "frontline": { "devices": "manage" },
             "sourceUploads": { "pipelines": ["probe"] },

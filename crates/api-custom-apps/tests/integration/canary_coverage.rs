@@ -30,6 +30,13 @@ const AIRHOUSE: &str = "`ctx.airhouse` writes the app's own schema in the worksp
      provisioning it there, adding `\"airhouse\": { \"enabled\": true }` and a one-table \
      migration to oxy-app.json, then a step that appends one run-tagged row and reads it back.";
 
+const DECISIONS: &str = "`ctx.math` starts a decision run of a `.decision.yml` whose `app:` is \
+     the calling app, and the run executes the module the app's build carries. The canary \
+     workspace has no decision file and the canary build no `*.decision.ts`, so a start is \
+     refused as not found before anything is queued. Unblocked by: committing a one-entity \
+     decision and its module to the canary, declaring `\"decisions\": { \"enabled\": true }`, \
+     then a step that starts an `evaluate` run and reads it back with `ctx.math.run`.";
+
 const KIOSKS: &str = "`ctx.oxygen.frontline.devices.*` refuses until an owner or admin of the \
      org approves the app under Apps, and then acts on the org's real kiosk devices. The \
      canary app is not approved in the `oxy-canary` org, and approving it is a person's \
@@ -96,6 +103,13 @@ const EXEMPT: &[(&str, &str)] = &[
          is not internal and must not be: the gate is the point. Out of scope for the canary \
          by design; the internal accounts app is its live caller.",
     ),
+    ("math.simulate", DECISIONS),
+    ("math.optimize", DECISIONS),
+    ("math.run", DECISIONS),
+    ("math.latestRun", DECISIONS),
+    ("math.detail", DECISIONS),
+    ("math.liveParameters", DECISIONS),
+    ("math.setLiveParameters", DECISIONS),
     ("oxygen.frontline.devices.list", KIOSKS),
     ("oxygen.frontline.devices.create", KIOSKS),
     ("oxygen.frontline.devices.reissueLink", KIOSKS),

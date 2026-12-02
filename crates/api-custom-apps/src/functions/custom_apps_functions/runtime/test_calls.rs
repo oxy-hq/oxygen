@@ -8,6 +8,7 @@ use super::host_call::HostCall;
 
 /// A call of each op, with the arguments its span reads.
 pub(super) fn sample(op: HostOp) -> HostCall {
+    // bca: suppress(cyclomatic) -- one arm per Family, an exhaustive map the compiler checks
     let (reply, _rx) = oneshot::channel();
     let sub = op.sub_name().unwrap_or_default().to_string();
     let payload = serde_json::json!({});
@@ -91,6 +92,11 @@ pub(super) fn sample(op: HostOp) -> HostCall {
             opts: payload,
             reply,
         },
+        Family::Math => HostCall::Math {
+            op: sub,
+            payload,
+            reply,
+        },
         Family::Oxygen => HostCall::AppAction {
             op: sub,
             payload,
@@ -108,6 +114,7 @@ pub(super) const SENTINEL: &str = "SENTINEL_x9";
 /// rows — holds [`SENTINEL`]. The identifier positions (tables, a host, a
 /// database, a secret's name) hold ordinary names.
 pub(super) fn loaded(op: HostOp) -> HostCall {
+    // bca: suppress(cyclomatic) -- one arm per Family, an exhaustive map the compiler checks
     let (reply, _rx) = oneshot::channel();
     let sub = op.sub_name().unwrap_or_default().to_string();
     let s = SENTINEL;
@@ -203,6 +210,11 @@ pub(super) fn loaded(op: HostOp) -> HostCall {
         },
         Family::Platform => HostCall::PlatformFacts {
             opts: serde_json::json!({ "weeks": s }),
+            reply,
+        },
+        Family::Math => HostCall::Math {
+            op: sub,
+            payload: serde_json::json!({ "name": s, "runId": s, "candidates": [{ "cover": s }] }),
             reply,
         },
         Family::Oxygen => HostCall::AppAction {

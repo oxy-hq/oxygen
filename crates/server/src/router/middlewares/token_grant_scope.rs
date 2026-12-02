@@ -132,6 +132,11 @@ pub fn treatment(path: &str) -> Treatment {
         ["admin", ..] | ["customer-apps", ..] | ["assume", ..] => Treatment::Honoured,
         // Partner standing, which a grant-bound token never carries.
         ["partners", ..] => Treatment::Honoured,
+        // Decision builds: `authorize_publish_for` resolves the publisher through the
+        // credential's reach over the workspace's org (`org_reach_ceiling`, the role capped
+        // at the grant's ceiling, staff only with `ManageApps` over that org), as
+        // `/customer-apps/publish` does; outside the grants it is the decision's 404.
+        ["projects", _, "decisions", _, "builds" | "promote"] => Treatment::Honoured,
         // Document visibility is resolved per org through the caller's reach.
         ["documents", ..] | ["document-categories"] | ["document-folders"] => Treatment::Honoured,
         // Token management is session-only, and answers 403 `session_required`

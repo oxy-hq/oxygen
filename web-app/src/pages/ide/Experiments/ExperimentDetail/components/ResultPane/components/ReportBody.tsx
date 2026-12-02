@@ -2,6 +2,7 @@ import { cn } from "@/libs/shadcn/utils";
 import { COLUMN } from "@/pages/ide/Experiments/ExperimentDetail/column";
 import type { ResultResponse } from "@/types/experiment";
 import AssumptionsBlock from "./AssumptionsBlock";
+import DecisionCheckBlock from "./DecisionCheckBlock";
 import PredictionBlock from "./PredictionBlock";
 import ReportDetails from "./ReportDetails";
 import ReportSummary from "./ReportSummary";
@@ -37,6 +38,7 @@ export default function ReportBody({ result }: { result: ResultResponse }) {
         />
       )}
       <AssumptionsBlock assumptions={report.assumptions} />
+      <DecisionCheckBlock report={report} />
       <PredictionBlock report={report} />
       <WriteBackSection result={result} />
       <ReportDetails result={result} />

@@ -398,6 +398,11 @@ const ALLOWED: &[(&str, &str)] = &[
          life of one function invocation and ends with it",
     ),
     (
+        "api-custom-apps/src/functions/custom_apps_functions/runtime/decision_bridge.rs",
+        "the broker for one decision module's host calls: runs while its isolate holds a \
+         sender and ends the invocation when the isolate thread ends",
+    ),
+    (
         "api-custom-apps/src/functions/custom_apps_functions/runtime/host_call_task.rs",
         "one host call dispatched off the isolate thread, for the invocation that made \
          it; ends when the call answers",
@@ -487,6 +492,16 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         "api-experiment/src/simulation/mod.rs",
         "a queue executor's own task: `SimulationTaskExecutor::execute`",
+    ),
+    // ---- api-decision ----
+    (
+        "api-decision/src/decision/executor.rs",
+        "a queue executor's own task: `DecisionRunExecutor::execute`",
+    ),
+    (
+        "api-decision/src/decision/hooks.rs",
+        "the run's deadline watchdog, spawned by the queue executor's own task and \
+         aborted when that run ends",
     ),
 ];
 

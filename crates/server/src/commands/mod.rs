@@ -5,6 +5,7 @@
 //! what they took from `oxy-app`, lists nothing since decompose BID (2026-11-25).
 
 pub mod args;
+mod decision_run;
 // The local-mode org/workspace/guest seed `serve` runs on boot (was
 // `airhouse::local_seed`, then this module's own until domain G-root-a moved
 // it to `oxy-commands`). Not under `dev`: that is `dev-tools`-only.
@@ -45,6 +46,9 @@ pub enum ServerCommand {
     /// frontend. Pair with `oxy serve --no-workers` for fleets where the
     /// HTTP server is HTTP-only. Requires OXY_DATABASE_URL.
     Worker(worker::WorkerArgs),
+    /// Run one decision run in this process (started by a worker, never by hand).
+    #[command(hide = true)]
+    DecisionRun(decision_run::DecisionRunArgs),
 }
 
 /// Run one of [`ServerCommand`] with the seams `main` composed.
@@ -74,10 +78,12 @@ pub async fn run(command: ServerCommand, seams: SurfaceSeams) -> oxy_cli_shim::R
                 global_ticks: seams.global_ticks,
                 fleet_jobs: seams.fleet_jobs,
                 notifications: seams.notifications,
+                decision_runs: seams.decision_runs,
             },
         )
         .await
         .map_err(|e| OxyError::RuntimeError(format!("Worker failed: {e}")))?,
+        ServerCommand::DecisionRun(args) => decision_run::run_decision_run(args, seams).await?,
     }
     Ok(())
 }

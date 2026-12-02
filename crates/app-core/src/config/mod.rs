@@ -26,6 +26,7 @@
 
 pub mod airhouse_pool;
 pub mod app_checks;
+pub mod decision_runs;
 pub mod duckdb;
 pub mod hosts;
 pub mod metering;
@@ -37,6 +38,7 @@ use std::sync::{Arc, OnceLock};
 
 pub use airhouse_pool::AirhousePoolConfig;
 pub use app_checks::AppChecksConfig;
+pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
 pub use hosts::HostsConfig;
 pub use metering::MeteringConfig;
@@ -75,6 +77,8 @@ pub struct BootConfig {
     /// monthly cost and the isolate heap ceiling. Both permissive — an
     /// unconfigured deployment still serves the console, with less on it.
     pub metering: MeteringConfig,
+    /// How a worker runs decision runs: each in its own memory-limited process.
+    pub decision_runs: DecisionRunsConfig,
     /// What the Airhouse connection pool may hold open. Permissive: an
     /// unconfigured deployment gets a conservative ceiling rather than none.
     pub airhouse_pool: AirhousePoolConfig,
@@ -106,6 +110,7 @@ impl BootConfig {
             service_tokens: var("OXY_SERVICE_TOKENS"),
             run_retention: RunRetentionSetting::parse(var("OXY_RUN_RETENTION_DAYS")),
             metering: MeteringConfig::parse(var),
+            decision_runs: DecisionRunsConfig::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),

@@ -60,6 +60,7 @@ impl SourceEntry {
 /// The stable name a kind is recorded under. These are stored, so they are a
 /// contract: rename a variant freely, never its label.
 pub fn kind_label(kind: FileKind) -> Option<&'static str> {
+    // bca: suppress(cyclomatic) -- a flat table, one stored label per kind
     Some(match kind {
         FileKind::Config => "config",
         FileKind::AgenticAgent => "agent",
@@ -74,6 +75,8 @@ pub fn kind_label(kind: FileKind) -> Option<&'static str> {
         FileKind::WorldModelConfig => "world_model_config",
         FileKind::Simulation => "simulation",
         FileKind::ContextDocument => "context_document",
+        FileKind::Decision => "decision",
+        FileKind::ControlSchema => "control_schema",
         FileKind::EvalTest => "eval_test",
         FileKind::RetiredAgent => return None,
     })

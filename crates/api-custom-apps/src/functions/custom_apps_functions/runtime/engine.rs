@@ -41,6 +41,10 @@ use super::ops::OpContext;
 
 pub(super) mod deno;
 
+/// What the decision isolate borrows from the deno engine: its ops extension
+/// and the near-heap-limit termination.
+pub(crate) use deno::{DecisionCtx, oxy_decision_ext, terminate_near_heap_limit};
+
 /// The engine every isolate runs on.
 pub(super) type ActiveEngine = deno::DenoEngine;
 

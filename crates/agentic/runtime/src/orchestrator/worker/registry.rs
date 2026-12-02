@@ -4,6 +4,13 @@ use std::sync::Arc;
 
 use super::TaskExecutor;
 
+/// The failure a `Custom` task gets on a worker whose registry has no executor for its
+/// kind. A host that queues a kind only some nodes run retries on exactly this text
+/// (`RetryPolicy::retry_on`), so it is a contract: change it and those retries stop.
+pub fn no_custom_executor(kind: &str) -> String {
+    format!("PipelineTaskExecutor: no registered executor for Custom kind {kind:?}")
+}
+
 /// Maps `TaskSpec::Custom { kind }` → executor. Built by the host (which owns
 /// the concrete executors, e.g. `oxy-app`'s `HealthEvalTaskExecutor`) and
 /// injected into the global-run driver. The pipeline layer's

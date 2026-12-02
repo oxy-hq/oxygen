@@ -23,6 +23,7 @@ import type {
   OxyFunctionUser,
   OxyKioskDevice,
   OxyKioskEnrolLink,
+  OxyMathApi,
   OxyOltpTransaction,
   OxyOrgAssignment,
   OxyOrgPlace,
@@ -43,27 +44,24 @@ import {
   type TestAppHandler,
   type TestApps
 } from "./apps";
+import { checkNotifyInput, checkSourceReport, newKiosk } from "./arg-checks";
 import { createTestEvents, eventId, recordPublish, type TestEvents } from "./events";
 import { isSafeOutbound } from "./fetch-rules";
-import {
-  type FunctionGates,
-  MAX_SCHEMA_NAME_LEN,
-  type ManifestLike,
-  PIPELINE_NAME,
-  readGates
-} from "./gates";
+import { type FunctionGates, MAX_SCHEMA_NAME_LEN, type ManifestLike, readGates } from "./gates";
 import {
   DIALECTS,
   type Dialect,
   FETCH_MAX_BYTES,
   type HostOp,
-  MAX_NOTIFY_THREAD_CHARS,
   MAX_OPEN_TRANSACTIONS,
   REFUSALS,
-  RESERVED_NOTIFY_KIND_PREFIX,
   SURFACES
 } from "./host-contract";
-import { contextError, hostError, isHostError, refuse, render } from "./host-error";
+import { contextError, hostError, isHostError, refuse } from "./host-error";
+import { type DecisionsState, emptyDecisions, fakeMath } from "./math";
+
+export type { DecisionStart, DecisionsState } from "./math";
+
 import { runWithoutIsolateGlobals } from "./run";
 import { FetchStore, type StoredObject, TableStore, ZooRefusalError } from "./stores";
 import type { RowSource } from "./zoo";
@@ -212,6 +210,15 @@ export interface TestState {
   readonly kiosks: OxyKioskDevice[];
   /** Every `ctx.oxygen.sourceUploads.report`, in order, with the bytes decoded. */
   readonly uploads: (OxySourceReport & { bytes: Uint8Array })[];
+  /**
+   * `ctx.math`: every run a start queued, and the runs `ctx.math.run` answers
+   * with — register one under its id to see the function read it. A run the
+   * map lacks is `DecisionNotFound`, as another app's run is in production.
+   * `live` is the store `ctx.math.liveParameters` reads and `setLiveParameters`
+   * writes (one store for every decision name); seed it to see a function read
+   * another app's rows.
+   */
+  readonly decisions: DecisionsState;
 }
 
 /**
@@ -221,6 +228,7 @@ export interface TestState {
  */
 export type TestFunctionContext = OxyFunctionContext & {
   platform: OxyPlatformApi;
+  math: OxyMathApi;
   oxygen: OxyOxygenApi;
   app: OxyFunctionApp;
 };
@@ -269,22 +277,6 @@ function assertCatalogue(manifest: ManifestLike): void {
   );
 }
 
-/**
- * `thread` as `notifications/input.rs` parses it, after the kind: absent, or a
- * string that is not blank and at most 128 characters. Its refusals carry the
- * parser's label.
- */
-function notifyThreadRefusal(thread: unknown): Error | null {
-  if (thread === undefined || thread === null) return null;
-  const why =
-    typeof thread !== "string"
-      ? render(REFUSALS.notifyFieldType, { name: "thread" })
-      : !thread.trim() || Array.from(thread).length > MAX_NOTIFY_THREAD_CHARS
-        ? render(REFUSALS.notifyThreadLength, {})
-        : null;
-  return why === null ? null : refuse(SURFACES.notify, REFUSALS.notifyInvalidPayload, { why });
-}
-
 export function createTestContext(
   manifest: ManifestLike,
   options: TestContextOptions
@@ -323,6 +315,7 @@ export function createTestContext(
       }
     },
     airway: { runs: [] },
+    decisions: emptyDecisions(),
     events: options.events ?? createTestEvents(),
     apps: createTestApps(),
     kiosks: [],
@@ -821,22 +814,7 @@ export function createTestContext(
     notify: (input) =>
       op("notify", { ...input }, (a) => {
         if (gates.notifyKinds === null) throw refuse(SURFACES.notify, REFUSALS.notifyCapability);
-        const kind = String(a.kind);
-        // Parsing the payload refuses the platform's namespace before the
-        // declared kinds are read, so it wins even over a manifest declaring it.
-        if (kind.startsWith(RESERVED_NOTIFY_KIND_PREFIX)) {
-          throw refuse(SURFACES.notify, REFUSALS.notifyKindReserved, {
-            kind,
-            prefix: RESERVED_NOTIFY_KIND_PREFIX
-          });
-        }
-        const badThread = notifyThreadRefusal(a.thread);
-        if (badThread) throw badThread;
-        // `Object.keys`, not `in` (which also finds "constructor") and not
-        // `Object.hasOwn`, which this package's ES2020 lib does not declare.
-        if (!Object.keys(gates.notifyKinds).includes(kind)) {
-          throw refuse(SURFACES.notify, REFUSALS.notifyKindUndeclared, { kind });
-        }
+        checkNotifyInput(a, gates.notifyKinds);
         const key = typeof a.idempotencyKey === "string" ? a.idempotencyKey : null;
         const prior = key === null ? undefined : notifyKeys.get(key);
         if (prior) return { ...prior, deduplicated: true };
@@ -879,6 +857,7 @@ export function createTestContext(
           );
         }) as Promise<OxyPlatformFacts>
     },
+    math: fakeMath({ op, gates, decisions: state.decisions, app: manifestSlug }),
     oxygen: { frontline: frontlineApi(), sourceUploads: sourceUploadsApi() },
     storage: storageApi(),
     semantic: {
@@ -1010,21 +989,7 @@ export function createTestContext(
                 "AppActionInvalid: ctx.oxygen.frontline.devices.create needs a `name`"
               );
             }
-            const place = state.org.places.find((p) => p.id === a.locationId);
-            const device: OxyKioskDevice = {
-              id: nodeCryptoImport.randomUUID(),
-              name,
-              return_to: typeof a.returnTo === "string" ? a.returnTo : null,
-              created_at: new Date().toISOString(),
-              bound_at: null,
-              last_seen_at: null,
-              revoked_at: null,
-              enrol_expires_at: null,
-              location_id: typeof a.locationId === "string" ? a.locationId : null,
-              location_name: place?.name ?? null,
-              idle_timeout_seconds:
-                typeof a.idleTimeoutSeconds === "number" ? a.idleTimeoutSeconds : 28800
-            };
+            const device = newKiosk(name, a, state.org.places);
             state.kiosks.push(device);
             return enrolLink(device);
           }) as Promise<OxyKioskEnrolLink>,
@@ -1060,20 +1025,7 @@ export function createTestContext(
           // of pipelines, then the approval.
           if (!gates.sourceUploads) throw refuse(SURFACES.oxygen, REFUSALS.sourceUploads);
           const report = a as unknown as OxySourceReport;
-          for (const key of ["file", "fileName", "pipeline", "workflowId"] as const) {
-            if (typeof report[key] !== "string" || report[key].trim() === "") {
-              throw hostError(
-                SURFACES.oxygen,
-                `AppActionInvalid: ctx.oxygen.sourceUploads.report needs \`${key}\``
-              );
-            }
-          }
-          if (!PIPELINE_NAME.test(report.pipeline)) {
-            throw hostError(
-              SURFACES.oxygen,
-              "AppActionInvalid: `pipeline` must be a pipeline's name: 1–128 characters of [A-Za-z0-9_.-]"
-            );
-          }
+          checkSourceReport(report);
           if (!gates.sourceUploadPipelines.includes(report.pipeline)) {
             throw hostError(
               SURFACES.oxygen,

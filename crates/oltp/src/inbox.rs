@@ -71,7 +71,7 @@ impl InboxError {
 }
 
 /// The org's tenant row, refusing one that cannot be written to.
-async fn active_tenant(
+pub(crate) async fn active_tenant(
     control: &DatabaseConnection,
     org_id: Uuid,
 ) -> Result<oltp_tenants::Model, InboxError> {
@@ -85,7 +85,9 @@ async fn active_tenant(
     Ok(tenant)
 }
 
-async fn owner_client(tenant: &oltp_tenants::Model) -> Result<tokio_postgres::Client, InboxError> {
+pub(crate) async fn owner_client(
+    tenant: &oltp_tenants::Model,
+) -> Result<tokio_postgres::Client, InboxError> {
     let dsn = owner_dsn(tenant).map_err(|e| InboxError::Connect(e.to_string()))?;
     crate::connect::connect(&dsn, "oxy_inbox")
         .await

@@ -28,6 +28,8 @@ export interface DesignDialogProps {
   submitLabel: string;
   /** The design being edited; absent for a new experiment. */
   initial?: ExperimentDefinition;
+  /** Starting values for a new experiment (ignored when `initial` is set). */
+  prefill?: Partial<DesignFormValues>;
   /** Rejections (409 stale or taken, 422 invalid) throw; their message is placed in the form. */
   onSubmit: (config: DesignConfig) => Promise<void>;
 }
@@ -37,11 +39,12 @@ function DesignForm({
   description,
   submitLabel,
   initial,
+  prefill,
   onSubmit,
   onCancel
 }: DesignDialogProps & { onCancel: () => void }) {
   const form = useForm<DesignFormValues, { nameLocked: boolean }>({
-    defaultValues: initial ? toFormValues(initial) : emptyDesignValues(),
+    defaultValues: initial ? toFormValues(initial) : { ...emptyDesignValues(), ...prefill },
     resolver: designResolver,
     // An existing experiment keeps the name it has, whatever it is.
     context: { nameLocked: initial !== undefined }

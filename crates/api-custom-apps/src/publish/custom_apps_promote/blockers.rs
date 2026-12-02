@@ -8,6 +8,7 @@
 //! | `validation_not_passed` | production moves to a build whose validation is not `passed` |
 //! | `required_secrets_unset` | a production **promote** to a build declaring a `required` key production has no value for. A rollback, the emergency path, only warns |
 //! | `schedule_removal_unconfirmed` | production's move would retire a registered schedule the request did not name in `confirm_schedule_removals` — a rollback too |
+//! | `decision_lever_owned` | the build's `decisions` block claims a lever another app's production build owns (read from the database, in `plan`) |
 //! | `same_person_promote` | a production **promote** by the identity that published the build, while the app requires a second person (`second_person`). A rollback, the emergency path, is exempt when production served its target before — every `oxyc rollback` target did; the console's rollback to a build production never served is refused by the production move itself |
 //! | `checks_not_passed`, `checks_running`, `changes_not_seen` | a production **promote** while the checks the app requires hold it (`checks_gate`), where the org's `promote_checks_gate` flag is on. A rollback is exempt; an accepted override (`checks_override`) clears these three and no other |
 //!

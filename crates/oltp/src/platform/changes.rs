@@ -181,13 +181,14 @@ mod tests {
     }
 
     #[test]
-    fn step_ten_is_the_last_step() {
+    fn the_changes_steps_are_eight_to_ten() {
         let steps = platform_steps("neon", "neondb").unwrap();
         assert_eq!(steps[7].version, 8);
         assert_eq!(steps[8].version, 9);
         assert_eq!(steps[9].version, 10);
-        assert_eq!(steps.len(), 10);
-        assert_eq!(PLATFORM_SCHEMA_VERSION, 10);
+        // The decision engine's live parameters and overrides follow (11, 12).
+        assert_eq!(steps[10].version, 11);
+        assert_eq!(steps.len(), PLATFORM_SCHEMA_VERSION as usize);
     }
 
     #[test]

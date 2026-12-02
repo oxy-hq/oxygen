@@ -21,6 +21,12 @@ pub struct CompileOutcome {
     pub file_count_failed: u32,
     /// Per-file failure details. Empty when status is Ready.
     pub failures: Vec<FileFailure>,
+    /// Per-file problems that do NOT fail the revision: a `*.decision.yml`, or the
+    /// `*.control.yml` paired with one, that did not compile. The file has no row (so
+    /// starting that decision answers not found) and the rest of the revision is promoted
+    /// as usual. Recorded beside `failures` in `error_summary.problems`. See
+    /// [`crate::walker::FileKind::fails_revision`].
+    pub problems: Vec<FileFailure>,
     /// What happened to `workspaces.current_revision_id`. See [`Promotion`].
     pub promotion: Promotion,
 }

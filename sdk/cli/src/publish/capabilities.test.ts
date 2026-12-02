@@ -18,6 +18,7 @@ describe("the capability map and the generated host contract", () => {
       "notify_kinds",
       "org_read",
       "platform_facts",
+      "decisions",
       "storage_read",
       "storage_write",
       "oltp",

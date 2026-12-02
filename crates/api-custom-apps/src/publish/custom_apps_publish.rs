@@ -1408,6 +1408,48 @@ fn check_widgets(manifest: Option<&serde_json::Value>) -> Result<(), PublishErro
     })
 }
 
+/// The manifest's `decisions` block (`oxy_custom_apps::decision_uses`), checked: its shape,
+/// then that no lever it claims is owned by another app's staging build (and production's,
+/// on a promoting publish). A sandbox publish moves neither, so it is checked for shape
+/// only. Every problem refuses the publish as one 422.
+async fn check_decisions(
+    db: &DatabaseConnection,
+    input: &PublishInput,
+    admitted: &admit::Admitted,
+    manifest: Option<&serde_json::Value>,
+) -> Result<(), PublishError> {
+    use oxy_custom_apps::decision_uses;
+    let refuse = |problems: Vec<String>| {
+        PublishError::Invalid(oxy_custom_apps::bundle_validation::BundleValidation::new(
+            "decisions",
+            problems.join("; "),
+            "fix the `decisions` block of oxy-app.json: `{ \"<decision>\": { \"levers\": [...] } }`, \
+             each lever owned by one app",
+        ))
+    };
+    let uses = decision_uses::parse(manifest).map_err(refuse)?;
+    if uses.is_empty() || admitted.sandbox_app.is_some() {
+        return Ok(());
+    }
+    let app_id = admitted.existing_app.as_ref().map_or(Uuid::nil(), |a| a.id);
+    let environments: &[&str] = match input.promote {
+        true => &["staging", "production"],
+        false => &["staging"],
+    };
+    let mut clashes = vec![];
+    for env in environments {
+        clashes.extend(
+            decision_uses::claim_conflicts(db, input.project_id, app_id, env, &uses)
+                .await
+                .map_err(|e| PublishError::Db(e.to_string()))?,
+        );
+    }
+    match clashes.is_empty() {
+        true => Ok(()),
+        false => Err(refuse(clashes)),
+    }
+}
+
 /// The manifest's `events` block, checked (`app_events::declared_events`): a
 /// malformed declaration or an invalid schema refuses the publish as a 422
 /// naming the event.
@@ -1501,6 +1543,9 @@ async fn set_pointers(
     let row = crate::custom_apps_promote::production::lock_app(&txn, app_id)
         .await
         .map_err(|e| PublishError::Db(format!("app {app_id} could not be locked: {e}")))?;
+    // Boxed: the publish future is deep enough that a few more awaits inline overflow a
+    // test thread's stack.
+    Box::pin(recheck_levers(&txn, &row, build_pk)).await?;
     crate::custom_apps_environments::record_move(
         &txn,
         app_id,
@@ -1538,6 +1583,26 @@ async fn set_pointers(
     }
     txn.commit().await.map_err(db_err)?;
     Ok(())
+}
+
+/// `check_decisions` read the lever owners before the app row lock; read them again under
+/// it (and the workspace's lever lock), so a publish racing another app's cannot give a
+/// lever two owners.
+async fn recheck_levers(
+    txn: &sea_orm::DatabaseTransaction,
+    row: &entity::apps::Model,
+    build_pk: Uuid,
+) -> Result<(), PublishError> {
+    use super::custom_apps_promote::{PromoteError, levers, production};
+    let build = production::load_build(txn, row.id, build_pk)
+        .await
+        .map_err(|e| PublishError::Db(format!("the build could not be read: {e}")))?;
+    levers::refuse_lever_clash(txn, row, &build, &AppEnvironment::Staging)
+        .await
+        .map_err(|e| match e {
+            PromoteError::Blocked(blockers) => PublishError::ProductionBlocked(blockers),
+            e => PublishError::Db(format!("the decision levers could not be checked: {e}")),
+        })
 }
 
 /// Promotion gate (the enforcement half of "the validator can't be bypassed"):

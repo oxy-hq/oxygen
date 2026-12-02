@@ -89,8 +89,8 @@ const IdeFilesPage = React.lazy(() => import("./pages/ide/Files"));
 const DatabaseLayout = React.lazy(() => import("./pages/ide/Database"));
 const QueryWorkspacePage = React.lazy(() => import("./pages/ide/Database/QueryWorkspace"));
 const SemanticLayerPage = React.lazy(() => import("./pages/ide/SemanticLayer"));
-const ExperimentsListPage = React.lazy(() => import("./pages/ide/Experiments"));
-const ExperimentDetailPage = React.lazy(() => import("./pages/ide/Experiments/ExperimentDetail"));
+const ExperimentRoutes = React.lazy(() => import("./pages/ide/Experiments/routes"));
+const DecisionRoutes = React.lazy(() => import("./pages/ide/Decisions/routes"));
 const EdgeLayout = React.lazy(() => import("./pages/ide/edge"));
 const EdgeDashboardPage = React.lazy(() => import("./pages/ide/edge/DashboardPage"));
 const EdgePlaybackPage = React.lazy(() => import("./pages/ide/edge/PlaybackPage"));
@@ -437,9 +437,8 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
             {/* World Model — business-model graph; first icon in the IDE sidebar */}
             <Route path='world-model' element={<WorldModelView />} />
 
-            {/* Experiments — pre-registered, priced, run and reported. */}
-            <Route path='experiments' element={<ExperimentsListPage />} />
-            <Route path='experiments/:name' element={<ExperimentDetailPage />} />
+            <Route path='experiments/*' element={<ExperimentRoutes />} />
+            <Route path='decisions/*' element={<DecisionRoutes />} />
 
             {/* Edge routes — fleet topology, list management, timeline
               playback (subsumes the old Compliance pages), audit log,

@@ -25,12 +25,13 @@ use std::env;
 /// matched anywhere in argv rather than as "the first non-flag", so a flag
 /// placed before the command cannot hide it.
 ///
-/// Only these three get the OpenTelemetry layer. A one-shot command
+/// Only these four (`decision-run` is a worker's child running one decision run)
+/// get the OpenTelemetry layer. A one-shot command
 /// (`oxy run`, `oxy validate`) has no reader for its trace ids, and in a shell
 /// that happens to carry `OTEL_EXPORTER_OTLP_ENDPOINT` — `.env` is
 /// auto-loaded — it would pay the exporter's flush at every exit.
 ///
-/// Only these three get the product `SpanCollectorLayer` either, and for a
+/// Only these four get the product `SpanCollectorLayer` either, and for a
 /// harder reason: they are the commands that call
 /// `observability_boot::finalize()`, the only thing that drains its unbounded
 /// channel. Anything else would hold every span it closes until it exits.
@@ -40,7 +41,7 @@ fn server_command(args: &[String]) -> Option<&str> {
     args.iter()
         .skip(1)
         .map(String::as_str)
-        .find(|a| matches!(*a, "serve" | "start" | "worker"))
+        .find(|a| matches!(*a, "serve" | "start" | "worker" | "decision-run"))
 }
 
 /// Raise the process's open-file-descriptor soft limit at startup.

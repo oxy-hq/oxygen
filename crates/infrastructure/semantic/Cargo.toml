@@ -8,7 +8,9 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-airlayer = { workspace = true }
+# `exec-duckdb`: the decision engine runs a `measure:` metric's measure over a
+# run's simulated rows in an in-memory DuckDB (`executor::duckdb`).
+airlayer = { workspace = true, features = ["exec-duckdb"] }
 async-trait = { workspace = true }   # `MetricTreeRunner`, `AnomalyStore`
 chrono = { workspace = true }        # `metric_tree_series`: the bucket dates and the timezone pad/trim
 lru = { workspace = true }

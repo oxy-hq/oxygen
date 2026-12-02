@@ -14,6 +14,9 @@ use crate::validate::ConfigError;
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 
+mod decision;
+pub use decision::{DecisionPrediction, ParameterChange};
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExperimentConfig {
@@ -318,6 +321,11 @@ pub struct OutcomeConfig {
     /// The slope the World Model held on the `driver` → `target` edge at
     /// pricing. Platform-written; `None` = no slope existed.
     pub prior_coefficient: Option<PriorCoefficient>,
+    /// The decision run whose suggestion this experiment tests, with the effect it
+    /// predicted. Skipped when absent, so a design without one serializes, and hashes,
+    /// as before. An older binary refuses a design that carries it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<DecisionPrediction>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

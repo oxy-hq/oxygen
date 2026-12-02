@@ -60,7 +60,10 @@ pub fn batches(c: &ExperimentConfig, unsent: &[&experiment_flips::Model]) -> Vec
 }
 
 /// The lever's variables. `per: unit` → `{unit, state, experiment, wave}`;
-/// `per: wave` → `{units, state, experiment, wave}`. Under `assign_by`,
+/// `per: wave` → `{units, state, experiment, wave}`. When the design tests a
+/// decision's candidate with frozen `outcome.decision.parameters`, `parameters`
+/// carries the values this state applies: the candidate's on `on`, the live
+/// ones on `off`. Under `assign_by`,
 /// `members` is added from the PINNED membership — the group's members (per
 /// unit) or `{group: [members]}` for the batch's groups (per wave) — never the
 /// dimension's current value. `Ok(None)`: not pinned yet, wait. `Err`: a
@@ -78,6 +81,14 @@ pub fn variables(
     } else {
         json!({ "unit": b.units[0], "state": state, "experiment": experiment, "wave": wave })
     };
+    if let Some(p) = c
+        .outcome
+        .decision
+        .as_ref()
+        .and_then(|d| d.parameters_for(state == "on"))
+    {
+        v["parameters"] = json!(p);
+    }
     let Some(dimension) = c.assign_by.as_deref() else {
         return Ok(Some(v));
     };
@@ -319,6 +330,49 @@ mod tests {
             period_span(sb, Grain::Day, &row("bondi", "off", 1, "2026-03-04")),
             None,
             "a terminal off matches no period"
+        );
+    }
+
+    #[test]
+    fn a_decision_lever_is_handed_the_candidates_values_on_and_the_live_ones_off() {
+        use oxy_experiment::config::{DecisionPrediction, ParameterChange};
+        let mut c = design();
+        c.outcome.decision = Some(DecisionPrediction {
+            name: "ads_replenishment".into(),
+            run_id: "r".into(),
+            candidate: 3,
+            metric: "profit".into(),
+            predicted: 38.0,
+            predicted_low: None,
+            predicted_high: None,
+            parameters: [(
+                "cover_days".to_string(),
+                ParameterChange {
+                    from: json!(21),
+                    to: json!(28),
+                },
+            )]
+            .into(),
+        });
+        let on = [row("bondi", "on", 0, "2026-03-02")];
+        let off = [row("bondi", "off", 0, "2026-03-30")];
+        let vars = |rows: &[experiment_flips::Model]| {
+            let b = &batches(&c, &rows.iter().collect::<Vec<_>>())[0];
+            variables(&c, "p", b, None).unwrap().unwrap()
+        };
+        assert_eq!(vars(&on)["parameters"], json!({ "cover_days": 28 }));
+        assert_eq!(vars(&off)["parameters"], json!({ "cover_days": 21 }));
+        assert!(
+            variables(
+                &design(),
+                "p",
+                &batches(&design(), &on.iter().collect::<Vec<_>>())[0],
+                None
+            )
+            .unwrap()
+            .unwrap()
+            .get("parameters")
+            .is_none()
         );
     }
 }

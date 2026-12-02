@@ -8,8 +8,24 @@ use super::super::host_error::HostError;
 /// Host-side data plane the isolate calls back into. Implemented in
 /// `mod.rs` against the resolved project context (connectors) + an HTTP
 /// client. `Send + Sync` so the broker loop can `Arc`-clone it per call.
+/// `ctx.math`: a host's decision runs, apart from [`FunctionHost`] so the production host
+/// keeps them beside the rest of the decision code (`host/math_host`).
 #[async_trait::async_trait]
-pub trait FunctionHost: Send + Sync {
+pub trait MathHost: Send + Sync {
+    /// `ctx.math.{simulate,optimize,run}` — start one of the app's decision
+    /// runs, or read one back. `op` is a `math.*` registry sub-op. The same
+    /// fail-closed default as `org_people`.
+    async fn math(
+        &self,
+        _op: String,
+        _payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        Err(HostError::backend("ctx.math is not available in this host"))
+    }
+}
+
+#[async_trait::async_trait]
+pub trait FunctionHost: MathHost + Send + Sync {
     /// `ctx.query(sql)` — read-only SQL, function-scoped row cap. Returns
     /// the rows as a JSON array value.
     async fn query(&self, sql: String) -> Result<serde_json::Value, HostError>;

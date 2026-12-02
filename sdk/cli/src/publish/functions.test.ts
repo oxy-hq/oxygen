@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CliError, ExitCode } from "../util/errors.js";
 import {
+  bundleDecisionModule,
   bundleFunctions,
   describeEntries,
   enforceReservedFunctionsDir,
@@ -184,6 +185,33 @@ describe("bundleFunctions", () => {
     bundleFunctions([], "/app", root, () => {
       throw new Error("should not run");
     });
+  });
+});
+
+describe("bundleDecisionModule", () => {
+  it("bundles one decision module with the flags a function gets", () => {
+    const out = join(root, "out", "decision.js");
+    const calls: Array<{ label: string; args: string[]; cwd: string }> = [];
+    bundleDecisionModule("decisions/fbm.decision.ts", out, root, (label, _command, args, cwd) =>
+      calls.push({ label, args, cwd })
+    );
+    expect(calls).toEqual([
+      {
+        label: "decision:decisions/fbm.decision.ts",
+        args: [
+          "exec",
+          "esbuild",
+          "decisions/fbm.decision.ts",
+          "--bundle",
+          "--format=esm",
+          "--platform=neutral",
+          "--sourcemap=inline",
+          "--sources-content=false",
+          `--outfile=${out}`
+        ],
+        cwd: root
+      }
+    ]);
   });
 });
 

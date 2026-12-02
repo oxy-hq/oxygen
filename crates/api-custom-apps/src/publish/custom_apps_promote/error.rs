@@ -26,6 +26,8 @@ pub const STAGING_NEVER_SERVED: &str = "staging_never_served";
 pub const VALIDATION_NOT_PASSED: &str = "validation_not_passed";
 pub const REQUIRED_SECRETS_UNSET: &str = "required_secrets_unset";
 pub const SCHEDULE_REMOVAL_UNCONFIRMED: &str = "schedule_removal_unconfirmed";
+/// The build's `decisions` block claims a lever another app's production build owns.
+pub const DECISION_LEVER_OWNED: &str = "decision_lever_owned";
 pub const SAME_PERSON_PROMOTE: &str = "same_person_promote";
 pub const EVENT_LISTENERS_BROKEN: &str = "event_listeners_broken";
 /// The promote checks gate's three (`checks_gate`): the only blockers an

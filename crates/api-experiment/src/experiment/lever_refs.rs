@@ -106,7 +106,8 @@ pub fn verdict(
 }
 
 /// The refusal for `lever`, or `None` when its automation reads a unit
-/// variable (or when a `sql_file` body could not be read).
+/// variable (and, when the design freezes a decision candidate's values,
+/// `{{ parameters }}`) — or when a `sql_file` body could not be read.
 pub async fn unit_reference_refusal(
     db: &impl ConnectionTrait,
     cfg: &ExperimentConfig,
@@ -120,16 +121,27 @@ pub async fn unit_reference_refusal(
     else {
         return Ok(None);
     };
-    let wanted = unit_variables(cfg.lever_per(), cfg.assign_by.is_some());
-    let mut read = template_variables(&row.definition);
-    if wanted.iter().any(|w| read.contains(*w)) {
+    let Some(read) = everything_read(db, lever, &row.definition).await? else {
         return Ok(None);
-    }
-    let mut files = sql_files(&row.definition);
+    };
+    let wanted = unit_variables(cfg.lever_per(), cfg.assign_by.is_some());
+    Ok(verdict(via, &lever.file_path, &read, &wanted)
+        .or_else(|| parameters_verdict(cfg, via, &lever.file_path, &read)))
+}
+
+/// Every variable the definition reads, its `sql_file` bodies included; `None`
+/// when a body could not be read at the lever's revision.
+async fn everything_read(
+    db: &impl ConnectionTrait,
+    lever: &ResolvedLever,
+    definition: &Value,
+) -> Result<Option<BTreeSet<String>>, DbErr> {
+    let mut read = template_variables(definition);
+    let mut files = sql_files(definition);
     files.sort();
     files.dedup();
     if files.is_empty() {
-        return Ok(verdict(via, &lever.file_path, &read, &wanted));
+        return Ok(Some(read));
     }
     let bodies = verified_queries::Entity::find()
         .filter(verified_queries::Column::RevisionId.eq(lever.revision_id))
@@ -142,7 +154,29 @@ pub async fn unit_reference_refusal(
     for body in bodies {
         read.extend(template_variables(&Value::String(body.content)));
     }
-    Ok(verdict(via, &lever.file_path, &read, &wanted))
+    Ok(Some(read))
+}
+
+/// A design that froze a decision candidate's values hands them to the lever as
+/// `{{ parameters }}`; an automation that never reads them flips the units but
+/// applies whatever it hard-codes, so the experiment would not test the
+/// candidate the report sets the measurement against.
+pub fn parameters_verdict(
+    cfg: &ExperimentConfig,
+    via: &str,
+    file_path: &str,
+    read: &BTreeSet<String>,
+) -> Option<String> {
+    let d = cfg.outcome.decision.as_ref()?;
+    if d.parameters.is_empty() || read.contains("parameters") {
+        return None;
+    }
+    Some(format!(
+        "automation `{via}` ({file_path}) never uses `{{{{ parameters }}}}`, so it would not \
+         apply candidate {} of decision `{}`: the experiment would test something other \
+         than the suggestion its report compares against",
+        d.candidate, d.name
+    ))
 }
 
 #[cfg(test)]
@@ -243,6 +277,44 @@ mod tests {
         assert!(
             message.contains("`{{ units }}`") && message.contains("`{{ members }}`"),
             "{message}"
+        );
+    }
+
+    #[test]
+    fn a_decision_lever_must_read_the_candidates_parameters() {
+        use oxy_experiment::config::{DecisionPrediction, ParameterChange};
+        let mut cfg = crate::experiment::test_design::design();
+        let read = |vars: &[&str]| vars.iter().map(|v| v.to_string()).collect::<BTreeSet<_>>();
+        assert_eq!(
+            parameters_verdict(&cfg, "on", "on.yml", &read(&["unit"])),
+            None
+        );
+        cfg.outcome.decision = Some(DecisionPrediction {
+            name: "ads_replenishment".into(),
+            run_id: "r".into(),
+            candidate: 3,
+            metric: "profit".into(),
+            predicted: 38.0,
+            predicted_low: None,
+            predicted_high: None,
+            parameters: [(
+                "cover_days".to_string(),
+                ParameterChange {
+                    from: json!(21),
+                    to: json!(28),
+                },
+            )]
+            .into(),
+        });
+        let refused = parameters_verdict(&cfg, "on", "on.yml", &read(&["unit"])).unwrap();
+        assert!(
+            refused.contains("never uses `{{ parameters }}`"),
+            "{refused}"
+        );
+        assert!(refused.contains("candidate 3 of decision `ads_replenishment`"));
+        assert_eq!(
+            parameters_verdict(&cfg, "on", "on.yml", &read(&["unit", "parameters"])),
+            None
         );
     }
 }

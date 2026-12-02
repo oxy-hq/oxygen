@@ -1,5 +1,9 @@
 import { type Grain, grainOf } from "@/pages/ide/Experiments/grain";
-import type { ExperimentDefinition } from "@/types/experiment";
+import type {
+  DecisionParameterValue,
+  DecisionPrediction,
+  ExperimentDefinition
+} from "@/types/experiment";
 
 /**
  * The design form's state. Every input is the raw text the person typed (or a
@@ -84,6 +88,11 @@ export interface DesignFormValues {
   mdeAtProposal: string;
   priorValue: string;
   priorSource: "declared" | "fitted";
+  /**
+   * The decision run whose suggestion this tests, carried as written: the form
+   * shows it and can drop it, never edit its numbers (they came from the run).
+   */
+  decision: DecisionPrediction | null;
   // outcome
   target: string;
   targetFilter: FilterRow[];
@@ -165,6 +174,7 @@ export function emptyDesignValues(): DesignFormValues {
     mdeAtProposal: "",
     priorValue: "",
     priorSource: "declared",
+    decision: null,
     target: "",
     denominator: "",
     scale: "units",
@@ -217,6 +227,62 @@ function guardrailRow(g: unknown): GuardrailRow {
   };
 }
 
+/** A stored `outcome.decision`, when it has the shape the server wrote. */
+function decisionOf(v: unknown): DecisionPrediction | null {
+  const d = obj(v);
+  const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+  if (typeof d.name !== "string" || typeof d.run_id !== "string") return null;
+  if (typeof d.metric !== "string" || !isNum(d.candidate) || !isNum(d.predicted)) return null;
+  const out: DecisionPrediction = {
+    name: d.name,
+    run_id: d.run_id,
+    candidate: d.candidate,
+    metric: d.metric,
+    predicted: d.predicted
+  };
+  if (isNum(d.predicted_low) && isNum(d.predicted_high)) {
+    out.predicted_low = d.predicted_low;
+    out.predicted_high = d.predicted_high;
+  }
+  const parameters = parametersOf(d.parameters);
+  if (parameters) out.parameters = parameters;
+  return out;
+}
+
+const isParam = (x: unknown): x is DecisionParameterValue =>
+  (typeof x === "number" && Number.isFinite(x)) || typeof x === "string" || typeof x === "boolean";
+
+/** The frozen parameter moves, keeping only the well-formed ones; none → undefined. */
+function parametersOf(v: unknown): DecisionPrediction["parameters"] {
+  const out: NonNullable<DecisionPrediction["parameters"]> = {};
+  for (const [name, change] of Object.entries(obj(v))) {
+    const c = obj(change);
+    if (isParam(c.from) && isParam(c.to)) out[name] = { from: c.from, to: c.to };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** The `outcome` block's fields of the form. */
+function outcomeValues(outcome: Loose, base: DesignFormValues) {
+  const prior = outcome.prior_coefficient ? obj(outcome.prior_coefficient) : null;
+  return {
+    mdeAtProposal: text(outcome.mde_at_proposal),
+    priorValue: prior ? text(prior.value) : "",
+    priorSource: oneOf(prior?.source, ["declared", "fitted"] as const, base.priorSource),
+    decision: decisionOf(outcome.decision),
+    target: text(outcome.target),
+    denominator: text(outcome.denominator),
+    scale: oneOf(outcome.scale, ["units", "proportional"] as const, base.scale),
+    targetFilter: filterRows(outcome.target_filter),
+    driver: text(outcome.driver),
+    driverFilter: filterRows(outcome.driver_filter),
+    direction: oneOf(outcome.direction, ["increase", "decrease"] as const, base.direction),
+    family: text(outcome.family, base.family),
+    alpha: text(outcome.alpha, base.alpha),
+    power: percent(outcome.power, base.power)
+  };
+}
+
 /**
  * A design (a stored version, or a parsed import that may leave keys out) as
  * form values. Anything absent takes the form's default, which is the server's.
@@ -229,7 +295,6 @@ export function toFormValues(input: Partial<ExperimentDefinition> | Loose): Desi
   const design = obj(c.design);
   const switchback = design.switchback ? obj(design.switchback) : null;
   const outcome = obj(c.outcome);
-  const prior = outcome.prior_coefficient ? obj(outcome.prior_coefficient) : null;
   return {
     ...base,
     experiment: text(c.experiment),
@@ -275,19 +340,7 @@ export function toFormValues(input: Partial<ExperimentDefinition> | Loose): Desi
       state: oneOf(obj(p).state, ["on", "off"] as const, "on")
     })),
     seed: text(design.seed),
-    mdeAtProposal: text(outcome.mde_at_proposal),
-    priorValue: prior ? text(prior.value) : "",
-    priorSource: oneOf(prior?.source, ["declared", "fitted"] as const, base.priorSource),
-    target: text(outcome.target),
-    denominator: text(outcome.denominator),
-    scale: oneOf(outcome.scale, ["units", "proportional"] as const, base.scale),
-    targetFilter: filterRows(outcome.target_filter),
-    driver: text(outcome.driver),
-    driverFilter: filterRows(outcome.driver_filter),
-    direction: oneOf(outcome.direction, ["increase", "decrease"] as const, base.direction),
-    family: text(outcome.family, base.family),
-    alpha: text(outcome.alpha, base.alpha),
-    power: percent(outcome.power, base.power),
+    ...outcomeValues(outcome, base),
     sibling: text(obj(c.substitution_check).sibling),
     siblingFilter: filterRows(obj(c.substitution_check).filter),
     guardrails: list(c.guardrails).map(guardrailRow)

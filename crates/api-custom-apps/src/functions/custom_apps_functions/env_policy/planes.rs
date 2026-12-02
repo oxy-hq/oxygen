@@ -33,11 +33,16 @@ impl HostOp {
         use HostOp::*;
         match self {
             Query | QueryStream | WarehouseQuery | OrgPeople | OrgPlaces | OrgAssignments
-            | PlatformFacts => Plane::Reads,
+            | PlatformFacts | EventsChanges
             // Not a read, but the call writes nothing itself: the callee runs under
             // its own environment's policy (`host/apps_op.rs`).
-            AppsCall => Plane::Reads,
-            PlatformFacts | EventsChanges => Plane::Reads,
+            | AppsCall
+            // A decision run reads production through its loaders and writes
+            // no app state: what it stores is run bookkeeping (the run rows,
+            // and with `detail` the platform's `oxy_decision.run_detail`).
+            | MathSimulate | MathOptimize | MathRun | MathLatestRun | MathDetail
+            // The decision's stored live values: production's, read alike everywhere.
+            | MathLiveParameters => Plane::Reads,
             SemanticQuery => Plane::Semantic,
             WarehouseInsert | WarehouseExec | WarehouseUpsert | TxBegin | TxQuery | TxExec
             | TxCommit | TxRollback => Plane::Warehouse,
@@ -68,7 +73,11 @@ impl HostOp {
             | FrontlineDevicesCreate
             | FrontlineDevicesReissueLink
             | FrontlineDevicesRevoke
-            | SourceUploadsReport => Plane::WorkspaceActions,
+            | SourceUploadsReport
+            // Never decided by a plane either: the store of live decision values has no
+            // copy per environment, so the write is refused outside production
+            // (`LIVE_PARAMETERS_FIX`).
+            | MathSetLiveParameters => Plane::WorkspaceActions,
         }
     }
 }

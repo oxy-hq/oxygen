@@ -1,0 +1,32 @@
+//! The decision ports for tests that read no semantic model: the production adapters
+//! (`oxy-server`'s `decision_ports.rs`) over a runtime host whose compile ports never
+//! compile and whose monitoring ports refuse every use (`no_compiles`, `no_monitoring`). Shared by the unit tests (`#[path]` from
+//! `src/lib.rs`) and the integration group.
+
+use oxy_workspace_runtime::runtime_host::RuntimeHost;
+
+pub(crate) fn ports() -> oxy_app_core::decision_ports::DecisionPorts {
+    crate::decision_ports::decision_ports(
+        RuntimeHost::new(oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            revisions: oxy_app_core::app_state::compiled_revisions(),
+            pool_ceiling: oxy_app_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
+            metric_usage: crate::workspace_ports::metric_usage(),
+        }),
+        crate::workspace_ports::tenancy_membership(),
+    )
+}
+
+/// The custom-app port of [`ports`], for tests that need it by `'static` reference.
+pub(crate) fn apps() -> &'static dyn oxy_app_core::decision_ports::DecisionApps {
+    static PORTS: std::sync::OnceLock<oxy_app_core::decision_ports::DecisionPorts> =
+        std::sync::OnceLock::new();
+    PORTS.get_or_init(ports).apps.as_ref()
+}

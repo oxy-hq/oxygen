@@ -198,6 +198,7 @@ async fn production_checks(
     plan.schedules = Some(changes);
     plan.required_secrets_unset = required_unset;
     plan.blockers = blockers;
+    plan.blockers.extend(lever_clashes(db, r).await?);
     plan.warnings.extend(warnings);
     event_listeners(db, r, asked.break_listeners, plan).await
 }
@@ -245,6 +246,30 @@ async fn event_listeners(
             }));
     }
     Ok(())
+}
+
+/// A lever has one owner per environment: each lever the build's `decisions` block claims
+/// that another app's production build owns blocks the move. A block that does not parse
+/// claims nothing here; publish refused it.
+async fn lever_clashes(
+    db: &DatabaseConnection,
+    r: &Resolved,
+) -> Result<Vec<Blocker>, PromoteError> {
+    use oxy_custom_apps::decision_uses;
+    let Ok(uses) = decision_uses::parse(r.build.manifest_json.as_ref()) else {
+        return Ok(vec![]);
+    };
+    let clashes =
+        decision_uses::claim_conflicts(db, r.app.project_id, r.app.id, "production", &uses)
+            .await
+            .map_err(|e| PromoteError::internal("read the workspace's decision levers", e))?;
+    Ok(clashes
+        .into_iter()
+        .map(|message| Blocker {
+            code: super::error::DECISION_LEVER_OWNED,
+            message,
+        })
+        .collect())
 }
 
 /// Production: the files its ledger has not recorded, applied before the

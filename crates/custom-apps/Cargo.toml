@@ -26,6 +26,7 @@ airhouse = { workspace = true, features = ["tenant", "sql-rules"] }
 # the caller's enforcer (`caller.authz()`), and the role caps (C3b).
 contracts-authz = { workspace = true }
 entity = { workspace = true }
+oxy-decision-wire = { workspace = true }   # `Listing`, the decision-listing vocabulary
 # The compiled-revision pin rule (`servability`) and the config type it checks
 # against, at their homes since depth G2d rather than through `oxy`.
 oxy-compile = { workspace = true }

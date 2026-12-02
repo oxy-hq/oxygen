@@ -529,6 +529,25 @@ globalThis.__buildCtx = (ctxData) => ({
     // data.
     facts: (opts) => __wrapOp("op_ctx_platform_facts")(opts || {}),
   },
+  math: {
+    // A decision run of this app, started as the app (the host's, never a
+    // name the call can give) and queued: simulate/optimize resolve to
+    // { runId } at once, and run(runId) reads it back. Gated by the manifest's
+    // `decisions.enabled`, in every environment. The positional name is
+    // written last, so an `opts.name` cannot start another decision.
+    simulate: (name, opts) =>
+      __wrapOp("op_ctx_math")("simulate", Object.assign({}, opts || {}, { name: String(name) })),
+    optimize: (name, opts) =>
+      __wrapOp("op_ctx_math")("optimize", Object.assign({}, opts || {}, { name: String(name) })),
+    run: (runId) => __wrapOp("op_ctx_math")("run", { runId: String(runId) }),
+    latestRun: (name, opts) =>
+      __wrapOp("op_ctx_math")("latestRun", Object.assign({}, opts || {}, { name: String(name) })),
+    detail: (runId, opts) =>
+      __wrapOp("op_ctx_math")("detail", Object.assign({}, opts || {}, { runId: String(runId) })),
+    liveParameters: (name) => __wrapOp("op_ctx_math")("liveParameters", { name: String(name) }),
+    setLiveParameters: (name, write) =>
+      __wrapOp("op_ctx_math")("setLiveParameters", Object.assign({}, write || {}, { name: String(name) })),
+  },
   // ctx.oxygen — the platform actions an org admin approved for this app: no
   // key, no network. Three gates, all fail closed: the manifest asks
   // (`"oxygen": { "frontline": { "devices": "manage" } }`), an org admin

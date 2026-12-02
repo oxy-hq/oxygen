@@ -2,6 +2,7 @@ import type { PaginationState } from "@tanstack/react-table";
 import type { AppInvocationQuery } from "@/types/apps";
 import type { DataFlowQuery } from "@/types/dataFlow";
 import type { InboxFilter } from "@/types/notifications";
+import { decisionKeys, experimentKeys, simulationKeys } from "./queryKeys/decisions";
 
 const agentKeys = {
   all: ["agent"] as const,
@@ -931,35 +932,6 @@ const semanticKeys = {
     [...semanticKeys.all, "dimensionValues", projectId, dimension, branchName] as const
 };
 
-const simulationKeys = {
-  all: ["simulation"] as const,
-  list: (projectId: string, branch: string) =>
-    [...simulationKeys.all, "list", projectId, branch] as const,
-  runs: (projectId: string) => [...simulationKeys.all, "runs", projectId] as const,
-  run: (projectId: string, runId: string) =>
-    [...simulationKeys.all, "run", projectId, runId] as const
-};
-
-/**
- * No branch slot on purpose: the `/experiments*` routes are never sent one
- * (see `ExperimentService`), so a per-branch cache would only ever hold copies
- * of the same answer.
- */
-const experimentKeys = {
-  all: ["experiment"] as const,
-  list: (projectId: string) => [...experimentKeys.all, "list", projectId] as const,
-  proposals: (projectId: string, name: string) =>
-    [...experimentKeys.all, "proposals", projectId, name] as const,
-  run: (projectId: string, name: string) =>
-    [...experimentKeys.all, "run", projectId, name] as const,
-  result: (projectId: string, name: string) =>
-    [...experimentKeys.all, "result", projectId, name] as const,
-  interim: (projectId: string, name: string) =>
-    [...experimentKeys.all, "interim", projectId, name] as const,
-  design: (projectId: string, name: string) =>
-    [...experimentKeys.all, "design", projectId, name] as const
-};
-
 const metricTreeKeys = {
   all: ["metric-tree"] as const,
   tree: (projectId: string, branch: string, root: string | undefined) =>
@@ -1267,6 +1239,7 @@ const queryKeys = {
   metricTree: metricTreeKeys,
   simulation: simulationKeys,
   experiment: experimentKeys,
+  decision: decisionKeys,
   worldModel: worldModelKeys,
   metricAnomalies: metricAnomaliesKeys,
   org: orgKeys,

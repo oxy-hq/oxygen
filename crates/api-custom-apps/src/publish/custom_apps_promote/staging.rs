@@ -54,6 +54,7 @@ pub async fn move_staging(
         .map_err(|e| PromoteError::internal("read staging's pointer", e))?;
     check_pointer(current, &build, mv)?;
     refuse_agent_built(&txn, &build).await?;
+    super::levers::refuse_lever_clash(&txn, &row, &build, &AppEnvironment::Staging).await?;
     custom_apps_environments::record_move(
         &txn,
         mv.app_id,

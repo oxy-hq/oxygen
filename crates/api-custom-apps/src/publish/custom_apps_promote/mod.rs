@@ -43,6 +43,7 @@ pub mod checks_override;
 pub mod error;
 pub mod functions_diff;
 pub mod handlers;
+pub mod levers;
 pub mod plan;
 pub mod production;
 pub mod production_diff;

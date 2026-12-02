@@ -151,6 +151,29 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    `ctx.warehouse.{insert,exec,upsert}` (to Airhouse, or to a customer
    warehouse the function names in `customerWarehouseWrites`), `ctx.airway.run`,
    `ctx.fetch` (SSRF-allowlisted), `ctx.env`, `ctx.user`, `ctx.log`.
+   `ctx.math` runs the workspace's decision models (`decisions/*.decision.yml`)
+   that the app lists in `oxy-app.json`'s top-level `"decisions": { "<name>":
+   { "levers": [...] } }` block (`levers` = the parameters whose live values
+   only this app may write; a lever has one owner per environment, so a
+   publish or promote claiming one another app owns is refused). A decision
+   belongs to no app: its module ships on its own with `oxyc decision publish
+   <file>.decision.yml` (lands on the decision's staging) and `oxyc decision
+   promote <name>`; a run refuses a build made from a different version of
+   the file than the workspace compiled. `ctx.math.optimize(name, { budgets?, detail? })`
+   and `ctx.math.simulate(name, { mode: "evaluate", candidates })` or
+   `{ mode: "backtest", window: { start, end } }` resolve at once to
+   `{ runId }` (a run outlives the function's time cap), and
+   `ctx.math.run(runId)` reads it back; `ctx.math.latestRun(name, { mode })` reads
+   the newest finished run of a mode (or `null`), for a scheduled job that started
+   it on an earlier tick; `ctx.math.detail(runId, { candidate?, entity?, field?,
+   limit? })` reads what the run kept per entity (an `evaluate` started with
+   `detail: true`), such as each entity's action. `ctx.math.liveParameters(name)` reads the
+   per-entity live values and hand overrides the platform keeps for the
+   decision (a run folds them in), and `ctx.math.setLiveParameters(name, {
+   values?, overrides?, remove? })` writes or clears this app's own levers' rows,
+   from production only. It also needs `"decisions": { "enabled":
+   true }` on the function's own `oxy-app.json` entry, in staging and sandboxes
+   too; without it every call throws `DecisionsCapabilityMissing`.
    What the app STORES picks its surface by shape — facts through
    `ctx.airhouse`, records through `ctx.oltp`, files through
    `ctx.storage` — and customer warehouses are read-only. See

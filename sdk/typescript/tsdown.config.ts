@@ -44,6 +44,11 @@ export default defineConfig({
     // generated JSON Schema, the name rules and the validator. Pure TS, no
     // React; its own entry so `oxyc` and the Vite plugin take it alone.
     manifest: "src/manifest.ts",
+    // `@oxy-hq/sdk/decision` — the types a decision module
+    // (`functions/<name>.decision.ts`) is written against, and
+    // `DecisionRowError`. Pure TS, no React; its own entry so a module bundled
+    // for the decision isolate carries nothing else.
+    decision: "src/decision/index.ts",
     // `@oxy-hq/sdk/theme` — the theme's optional runtime half (the mode
     // attribute and .dark class, the preview gate, the pre-paint script).
     // Pure TS, no React; its own entry so a vite.config can import it alone.

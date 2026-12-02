@@ -46,11 +46,13 @@ use uuid::Uuid;
 ///   ([`crate::context_documents::SINCE_SCHEMA_VERSION`]).
 /// * `3` — plus `eval_test_definitions` (`*.test.yml`)
 ///   ([`crate::eval_tests::SINCE_SCHEMA_VERSION`]).
+/// * `4` — plus `decision_definitions` and `decision_control_schemas`, so revisions
+///   compiled before the decision and control-schema kinds are not reused.
 ///
 /// Reuse is keyed on it too (`lookup_idempotent_revision`,
 /// `find_reusable_revision`), so a bump stops an older revision of the same
 /// SHA being handed back as if it carried the new kind.
-pub const CURRENT_SCHEMA_VERSION: i32 = 3;
+pub const CURRENT_SCHEMA_VERSION: i32 = 4;
 
 /// How recent a successful revision has to be for an idempotent
 /// re-compile to reuse it. Hardcoded to one hour; a same-SHA re-compile
@@ -77,6 +79,8 @@ pub enum CompiledRow {
     ReconcileConfig(CompiledReconcileConfig),
     WorldModelConfig(CompiledWorldModelConfig),
     Simulation(CompiledSimulation),
+    Decision(CompiledDecision),
+    ControlSchema(CompiledControlSchema),
     ContextDocument(CompiledContextDocument),
     EvalTest(CompiledEvalTest),
 }
@@ -110,6 +114,27 @@ pub struct CompiledContextDocument {
 #[derive(Debug, Clone)]
 pub struct CompiledSimulation {
     pub name: String,
+    pub file_path: String,
+    pub definition: Value,
+}
+
+/// One `.decision.yml`. `definition` is the file as authored (opaque, like every
+/// other kind); `file_sha256` is the hex sha256 of its bytes, which a decision build
+/// must have been made from to run against it. A decision belongs to no app: apps
+/// list the decisions they use in `oxy-app.json`. Compile ran the full
+/// `oxy_decision` resolution against the revision's control schemas before
+/// accepting it, so a row here resolves.
+#[derive(Debug, Clone)]
+pub struct CompiledDecision {
+    pub name: String,
+    pub file_path: String,
+    pub file_sha256: String,
+    pub definition: Value,
+}
+
+/// One `.control.yml`, keyed by path: decisions name it by relative path.
+#[derive(Debug, Clone)]
+pub struct CompiledControlSchema {
     pub file_path: String,
     pub definition: Value,
 }
@@ -499,13 +524,27 @@ pub async fn compile_workspace(
 /// What compiling every discovered file produced.
 pub(crate) struct CompileBatch {
     pub(crate) rows: Vec<CompiledRow>,
+    /// Failures that keep the revision from promoting.
     pub(crate) failures: Vec<FileFailure>,
+    /// Failures of a kind that does not ([`FileKind::fails_revision`]): reported, no row.
+    pub(crate) problems: Vec<FileFailure>,
     pub(crate) compiled: u32,
     /// Classic-agent warnings ([`crate::classic_agents`]). Logged, not stored.
     pub(crate) warnings: Vec<ClassicAgentWarning>,
     /// Every compiled file by content, for the revision's manifest
     /// ([`crate::manifest`]). A file that failed has no entry.
     pub(crate) sources: Vec<SourceEntry>,
+}
+
+impl CompileBatch {
+    /// Record `failure` of a `kind` file where it belongs.
+    fn fail(&mut self, kind: FileKind, failure: FileFailure) {
+        if kind.fails_revision() {
+            self.failures.push(failure);
+        } else {
+            self.problems.push(failure);
+        }
+    }
 }
 
 /// Compile each file and flag duplicates within one revision. Two files with
@@ -534,9 +573,11 @@ pub(crate) async fn compile_files(
     files: &[DiscoveredFile],
     refusals: AutomationRefusals,
 ) -> CompileBatch {
+    let controls = read_control_files(files).await;
     let mut batch = CompileBatch {
         rows: Vec::new(),
         failures: Vec::new(),
+        problems: Vec::new(),
         compiled: 0,
         warnings: Vec::new(),
         sources: Vec::new(),
@@ -550,7 +591,9 @@ pub(crate) async fn compile_files(
             continue;
         }
         let compiled = match read_file(file).await {
-            Ok(content) => compile_content(file, &content, refusals).map(|rows| (rows, content)),
+            Ok(content) => {
+                compile_content(file, &content, refusals, &controls).map(|rows| (rows, content))
+            }
             Err(f) => Err(f),
         };
         match compiled {
@@ -564,13 +607,14 @@ pub(crate) async fn compile_files(
                 for row in produced {
                     if let Some(key) = row_dedupe_key(&row, &file.kind) {
                         if let Some(first_path) = first_seen.get(&(file.kind, key.clone())) {
-                            batch.failures.push(FileFailure {
+                            let failure = FileFailure {
                                 path: file.rel_path.clone(),
                                 kind: FailureKind::Duplicate,
                                 message: format!(
                                     "duplicate identifier '{key}' for this entity kind; already declared by {first_path}"
                                 ),
-                            });
+                            };
+                            batch.fail(file.kind, failure);
                             continue;
                         }
                         first_seen.insert((file.kind, key), file.rel_path.clone());
@@ -579,7 +623,7 @@ pub(crate) async fn compile_files(
                 }
                 batch.compiled += 1;
             }
-            Err(f) => batch.failures.push(f),
+            Err(f) => batch.fail(file.kind, f),
         }
     }
     batch.warnings.extend(agent_ref_warnings(&batch.rows));
@@ -615,6 +659,7 @@ async fn drive_compile(
     let CompileBatch {
         mut rows,
         mut failures,
+        problems,
         compiled,
         warnings: _,
         sources,
@@ -627,6 +672,9 @@ async fn drive_compile(
         },
     )
     .await;
+    for p in &problems {
+        warn!(path = %p.path, message = %p.message, "compile: file not compiled; the revision is not failed for it");
+    }
 
     // Mirror local-file DuckDB warehouses to S3 so the stateless fleet can
     // query them (no-op without OXY_COMPILE_BLOB_S3_BUCKET). Only on an
@@ -698,6 +746,7 @@ async fn drive_compile(
             file_count_compiled: compiled,
             file_count_failed: failures.len() as u32,
             failures: &failures,
+            problems: &problems,
             rows: &rows,
             promote,
             kind: kind.to_string(),
@@ -766,6 +815,7 @@ async fn drive_compile(
         file_count_compiled: compiled,
         file_count_failed: failures.len() as u32,
         failures,
+        problems,
         promotion,
     })
 }
@@ -797,6 +847,28 @@ async fn stored_schema_migration_count(
     Ok(n as u32)
 }
 
+/// Every `*.control.yml` body of this revision by workspace-relative path: the
+/// lookup a decision file's `parameters.schema:` resolves against. A control
+/// file that cannot be read is simply absent here; its own compile reports the
+/// I/O failure and the decision reports the missing schema.
+async fn read_control_files(files: &[DiscoveredFile]) -> ControlFiles {
+    let mut out = ControlFiles::new();
+    for f in files
+        .iter()
+        .filter(|f| matches!(f.kind, FileKind::ControlSchema))
+    {
+        if let Ok(bytes) = tokio::fs::read(&f.abs_path).await {
+            out.insert(
+                f.rel_path.clone(),
+                String::from_utf8_lossy(&bytes).into_owned(),
+            );
+        }
+    }
+    out
+}
+
+pub(crate) type ControlFiles = HashMap<String, String>;
+
 /// [`compile_one_with`] for a single-process compile.
 #[cfg(test)]
 async fn compile_one(file: &DiscoveredFile) -> Result<Vec<CompiledRow>, FileFailure> {
@@ -807,6 +879,7 @@ async fn compile_one(file: &DiscoveredFile) -> Result<Vec<CompiledRow>, FileFail
             workspace_writes: false,
             classic_agents: false,
         },
+        &ControlFiles::new(),
     )
     .await
 }
@@ -818,8 +891,9 @@ async fn compile_one(file: &DiscoveredFile) -> Result<Vec<CompiledRow>, FileFail
 async fn compile_one_with(
     file: &DiscoveredFile,
     refusals: AutomationRefusals,
+    controls: &ControlFiles,
 ) -> Result<Vec<CompiledRow>, FileFailure> {
-    compile_content(file, &read_file(file).await?, refusals)
+    compile_content(file, &read_file(file).await?, refusals, controls)
 }
 
 /// A discovered file's text, as every kind compiles it (lossy UTF-8).
@@ -839,31 +913,16 @@ fn compile_content(
     file: &DiscoveredFile,
     content: &str,
     refusals: AutomationRefusals,
+    controls: &ControlFiles,
 ) -> Result<Vec<CompiledRow>, FileFailure> {
     match file.kind {
         FileKind::Config => compile_config(file, &content),
         FileKind::RetiredAgent => Ok(Vec::new()),
-        FileKind::AgenticAgent => compile_named_yaml(file, &content, |name, file_path, def| {
-            CompiledRow::Agent(CompiledAgent {
-                name,
-                file_path,
-                definition: def,
-            })
-        }),
-        FileKind::SemanticView => compile_named_yaml(file, &content, |name, file_path, def| {
-            CompiledRow::View(CompiledView {
-                name,
-                file_path,
-                definition: def,
-            })
-        }),
-        FileKind::SemanticTopic => compile_named_yaml(file, &content, |name, file_path, def| {
-            CompiledRow::Topic(CompiledTopic {
-                name,
-                file_path,
-                definition: def,
-            })
-        }),
+        FileKind::AgenticAgent
+        | FileKind::SemanticView
+        | FileKind::SemanticTopic
+        | FileKind::AirwayPipeline
+        | FileKind::Simulation => compile_named_yaml(file, content, named_row(file.kind)),
         FileKind::Automation(p) => compile_automation(
             file,
             &content,
@@ -871,20 +930,8 @@ fn compile_content(
             refusals.retired_steps,
             refusals.workspace_writes,
         ),
-        FileKind::AirwayPipeline => compile_named_yaml(file, &content, |name, file_path, def| {
-            CompiledRow::Pipeline(CompiledPipeline {
-                name,
-                file_path,
-                definition: def,
-            })
-        }),
-        FileKind::Simulation => compile_named_yaml(file, &content, |name, file_path, def| {
-            CompiledRow::Simulation(CompiledSimulation {
-                name,
-                file_path,
-                definition: def,
-            })
-        }),
+        FileKind::Decision => crate::decision_check::compile_decision(file, content, controls),
+        FileKind::ControlSchema => crate::decision_check::compile_control_schema(file, content),
         FileKind::EvalTest => Ok(compile_eval_test(file, content)),
         FileKind::VerifiedQuery => compile_verified_query(file, &content),
         FileKind::ContextDocument => compile_context_document(file, &content),
@@ -892,6 +939,48 @@ fn compile_content(
         FileKind::MonitorConfig => compile_monitor_config(file, &content),
         FileKind::ReconcileConfig => compile_reconcile_config(file, &content),
         FileKind::WorldModelConfig => compile_world_model_config(file, &content),
+    }
+}
+
+/// How a kind whose file is one named YAML definition becomes its row.
+fn named_row(kind: FileKind) -> fn(String, String, Value) -> CompiledRow {
+    match kind {
+        FileKind::AgenticAgent => |name, file_path, definition| {
+            CompiledRow::Agent(CompiledAgent {
+                name,
+                file_path,
+                definition,
+            })
+        },
+        FileKind::SemanticView => |name, file_path, definition| {
+            CompiledRow::View(CompiledView {
+                name,
+                file_path,
+                definition,
+            })
+        },
+        FileKind::SemanticTopic => |name, file_path, definition| {
+            CompiledRow::Topic(CompiledTopic {
+                name,
+                file_path,
+                definition,
+            })
+        },
+        FileKind::AirwayPipeline => |name, file_path, definition| {
+            CompiledRow::Pipeline(CompiledPipeline {
+                name,
+                file_path,
+                definition,
+            })
+        },
+        FileKind::Simulation => |name, file_path, definition| {
+            CompiledRow::Simulation(CompiledSimulation {
+                name,
+                file_path,
+                definition,
+            })
+        },
+        other => unreachable!("{other:?} is not one named YAML definition"),
     }
 }
 
@@ -1556,7 +1645,7 @@ fn compile_eval_test(file: &DiscoveredFile, content: &str) -> Vec<CompiledRow> {
     }
 }
 
-fn compile_named_yaml<F>(
+pub(crate) fn compile_named_yaml<F>(
     file: &DiscoveredFile,
     content: &str,
     make_row: F,
@@ -1606,6 +1695,9 @@ pub fn derive_name_from_path(rel_path: &str) -> String {
         ".automation.yml",
         ".airway.yml",
         ".simulation.yml",
+        ".decision.yml",
+        ".control.yml",
+        ".control-schema.yml",
         ".yml",
     ];
     for s in STRIPS {
@@ -1621,7 +1713,11 @@ pub fn derive_name_from_path(rel_path: &str) -> String {
 /// no per-row dedup (revision_id is the PK).
 fn row_dedupe_key(row: &CompiledRow, _kind: &FileKind) -> Option<String> {
     match row {
-        CompiledRow::Config(_) => None,
+        CompiledRow::Config(_)
+        | CompiledRow::Reference(_)
+        | CompiledRow::MonitorConfig(_)
+        | CompiledRow::ReconcileConfig(_)
+        | CompiledRow::WorldModelConfig(_) => None,
         CompiledRow::Agent(a) => Some(format!("agent:{}", a.name)),
         CompiledRow::View(v) => Some(format!("view:{}", v.name)),
         CompiledRow::Topic(t) => Some(format!("topic:{}", t.name)),
@@ -1629,11 +1725,9 @@ fn row_dedupe_key(row: &CompiledRow, _kind: &FileKind) -> Option<String> {
         CompiledRow::VerifiedQuery(q) => Some(format!("sql:{}", q.file_path)),
         CompiledRow::SchemaMigration(m) => Some(format!("schema:{}", m.file_path)),
         CompiledRow::Pipeline(p) => Some(format!("pipe:{}", p.name)),
-        CompiledRow::Reference(_) => None,
-        CompiledRow::MonitorConfig(_) => None,
-        CompiledRow::ReconcileConfig(_) => None,
-        CompiledRow::WorldModelConfig(_) => None,
         CompiledRow::Simulation(s) => Some(format!("simulation:{}", s.name)),
+        CompiledRow::Decision(d) => Some(format!("decision:{}", d.name)),
+        CompiledRow::ControlSchema(c) => Some(format!("control:{}", c.file_path)),
         CompiledRow::ContextDocument(d) => Some(format!("doc:{}", d.file_path)),
         CompiledRow::EvalTest(t) => Some(format!("test:{}", t.file_path)),
     }
@@ -1650,9 +1744,29 @@ pub(crate) struct IdempotentRevision {
     pub(crate) file_count_seen: u32,
     pub(crate) file_count_compiled: u32,
     pub(crate) file_count_failed: u32,
+    /// The stored `error_summary.problems`, so a reused revision still lists them.
+    pub(crate) problems: Vec<FileFailure>,
 }
 
 impl IdempotentRevision {
+    /// A `ready` row with a `finished_at`; `None` otherwise.
+    fn from_ready_row(r: entity::revisions::Model) -> Option<Self> {
+        let finished_at = r.finished_at.map(|f| f.with_timezone(&chrono::Utc))?;
+        let problems = (r.error_summary.as_ref())
+            .and_then(|s| s.get("problems").cloned())
+            .and_then(|p| serde_json::from_value(p).ok())
+            .unwrap_or_default();
+        Some(IdempotentRevision {
+            revision_id: r.revision_id,
+            started_at: r.started_at.with_timezone(&chrono::Utc),
+            finished_at,
+            file_count_seen: r.file_count_seen.max(0) as u32,
+            file_count_compiled: r.file_count_compiled.max(0) as u32,
+            file_count_failed: r.file_count_failed.max(0) as u32,
+            problems,
+        })
+    }
+
     pub(crate) fn into_outcome(
         self,
         git_sha: String,
@@ -1670,6 +1784,7 @@ impl IdempotentRevision {
             file_count_compiled: self.file_count_compiled,
             file_count_failed: self.file_count_failed,
             failures: Vec::new(),
+            problems: self.problems,
             promotion,
         }
     }
@@ -1690,20 +1805,9 @@ async fn lookup_revision_by_id(
     let row = entity::revisions::Entity::find_by_id(revision_id)
         .one(db)
         .await?;
-    Ok(row.and_then(|r| {
-        if r.status != "ready" {
-            return None;
-        }
-        let finished_at = r.finished_at.map(|f| f.with_timezone(&chrono::Utc))?;
-        Some(IdempotentRevision {
-            revision_id: r.revision_id,
-            started_at: r.started_at.with_timezone(&chrono::Utc),
-            finished_at,
-            file_count_seen: r.file_count_seen.max(0) as u32,
-            file_count_compiled: r.file_count_compiled.max(0) as u32,
-            file_count_failed: r.file_count_failed.max(0) as u32,
-        })
-    }))
+    Ok(row
+        .filter(|r| r.status == "ready")
+        .and_then(IdempotentRevision::from_ready_row))
 }
 
 /// Look up the most recent ready `main` revision for this
@@ -1744,17 +1848,7 @@ async fn lookup_idempotent_revision(
         .one(db)
         .await?;
 
-    Ok(row.and_then(|r| {
-        let finished_at = r.finished_at.map(|f| f.with_timezone(&chrono::Utc))?;
-        Some(IdempotentRevision {
-            revision_id: r.revision_id,
-            started_at: r.started_at.with_timezone(&chrono::Utc),
-            finished_at,
-            file_count_seen: r.file_count_seen.max(0) as u32,
-            file_count_compiled: r.file_count_compiled.max(0) as u32,
-            file_count_failed: r.file_count_failed.max(0) as u32,
-        })
-    }))
+    Ok(row.and_then(IdempotentRevision::from_ready_row))
 }
 
 /// The newest `ready` revision of `(workspace_id, git_sha)` that a compile of
@@ -1788,387 +1882,9 @@ pub async fn find_reusable_revision(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::walker::{FileKind, discover};
-    use std::fs;
-    use tempfile::TempDir;
+#[path = "decision_compile_tests.rs"]
+mod decision_compile_tests;
 
-    fn write(root: &Path, rel: &str, content: &str) {
-        let path = root.join(rel);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, content).unwrap();
-    }
-
-    #[test]
-    fn staging_kind_round_trips_and_is_never_promotable() {
-        for k in [
-            RevisionKind::Main,
-            RevisionKind::Draft,
-            RevisionKind::Staging,
-        ] {
-            assert_eq!(RevisionKind::parse(k.as_str()), Some(k));
-        }
-        assert_eq!(RevisionKind::Staging.as_str(), "staging");
-        assert!(RevisionKind::Main.is_promotable());
-        assert!(!RevisionKind::Draft.is_promotable());
-        assert!(!RevisionKind::Staging.is_promotable());
-        assert_eq!(RevisionKind::parse("bogus"), None);
-    }
-
-    #[test]
-    fn a_main_compile_never_reuses_a_staging_row() {
-        // The idempotent short-circuit may promote what it reuses; a main
-        // compile reusing a staging row would promote a branch head.
-        assert_eq!(RevisionKind::Main.reusable_kinds(), &["main"]);
-        // A staging compile may reuse either: a pin reads rows by id.
-        assert_eq!(RevisionKind::Staging.reusable_kinds(), &["staging", "main"]);
-        assert!(RevisionKind::Draft.reusable_kinds().is_empty());
-    }
-
-    #[tokio::test]
-    async fn a_duplicate_of_another_kind_keeps_its_message_prefix() {
-        // The extraction must not change what existing kinds already said.
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(root, "agents/a.agentic.yml", "name: foo\n");
-        write(root, "agents/b.agentic.yml", "name: foo\n");
-        let batch = compile_files(
-            &discover(root).unwrap(),
-            AutomationRefusals {
-                retired_steps: false,
-                workspace_writes: false,
-                classic_agents: false,
-            },
-        )
-        .await;
-        assert_eq!(batch.failures.len(), 1, "{:?}", batch.failures);
-        let f = &batch.failures[0];
-        assert!(
-            f.message
-                .starts_with("duplicate identifier 'agent:foo' for this entity kind"),
-            "{}",
-            f.message
-        );
-        assert!(f.message.contains("agents/a.agentic.yml"), "{}", f.message);
-    }
-
-    #[tokio::test]
-    async fn reconcile_yml_compiles_to_reconcile_row() {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(root, "reconcile.yml", "checks: []\n");
-        let files = discover(root).unwrap();
-        let file = files
-            .iter()
-            .find(|f| matches!(f.kind, FileKind::ReconcileConfig))
-            .unwrap();
-        let rows = compile_one(file).await.unwrap();
-        assert_eq!(rows.len(), 1);
-        match &rows[0] {
-            CompiledRow::ReconcileConfig(c) => {
-                assert!(c.definition.get("checks").unwrap().is_array());
-            }
-            other => panic!("expected ReconcileConfig, got {:?}", other),
-        }
-    }
-
-    #[tokio::test]
-    async fn a_test_yml_compiles_to_a_row_keyed_by_path_and_a_stray_one_to_none() {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(
-            root,
-            "tests/sales.agentic.test.yml",
-            "cases:\n  - prompt: p\n    expected: e\n",
-        );
-        write(root, "tests/mirror.agent.test.yml", "name: t\n");
-        write(root, "tests/broken.test.yml", "cases: [\n");
-        let files = discover(root).unwrap();
-        let tests: Vec<_> = files
-            .iter()
-            .filter(|f| matches!(f.kind, FileKind::EvalTest))
-            .collect();
-        assert_eq!(tests.len(), 3, "every .test.yml is discovered");
-        let mut rows = Vec::new();
-        for file in tests {
-            rows.extend(compile_one(file).await.expect("never a compile failure"));
-        }
-        assert_eq!(rows.len(), 1, "only the file with cases compiles");
-        match &rows[0] {
-            CompiledRow::EvalTest(t) => {
-                assert_eq!(t.file_path, "tests/sales.agentic.test.yml");
-                assert!(t.definition.get("cases").unwrap().is_array());
-            }
-            other => panic!("expected EvalTest, got {other:?}"),
-        }
-    }
-
-    #[tokio::test]
-    async fn simulation_yml_compiles_to_a_named_row() {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(
-            root,
-            "simulations/confounded.simulation.yml",
-            "name: confounded_marketing\nseed: 7\nperiods: 40\n",
-        );
-        let files = discover(root).unwrap();
-        let file = files
-            .iter()
-            .find(|f| matches!(f.kind, FileKind::Simulation))
-            .unwrap();
-        let rows = compile_one(file).await.unwrap();
-        assert_eq!(rows.len(), 1);
-        match &rows[0] {
-            CompiledRow::Simulation(s) => {
-                assert_eq!(s.name, "confounded_marketing");
-                assert_eq!(s.file_path, "simulations/confounded.simulation.yml");
-                assert_eq!(s.definition.get("periods").unwrap(), 40);
-            }
-            other => panic!("expected Simulation, got {other:?}"),
-        }
-    }
-
-    #[tokio::test]
-    async fn a_nameless_simulation_derives_its_name_from_the_path() {
-        // Without the `.simulation.yml` strip, the fallback would leave the
-        // literal `.simulation` on the identifier and the run's reference to
-        // its world would not match what a list returned.
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(root, "worlds/flat_budget.simulation.yml", "seed: 1\n");
-        let files = discover(root).unwrap();
-        let file = files
-            .iter()
-            .find(|f| matches!(f.kind, FileKind::Simulation))
-            .unwrap();
-        match &compile_one(file).await.unwrap()[0] {
-            CompiledRow::Simulation(s) => assert_eq!(s.name, "worlds/flat_budget"),
-            other => panic!("expected Simulation, got {other:?}"),
-        }
-    }
-
-    #[tokio::test]
-    async fn compile_one_yaml_failure_returns_structured_error() {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(
-            root,
-            "agents/broken.agentic.yml",
-            "this: is: invalid: yaml:\n",
-        );
-        let files = discover(root).unwrap();
-        let file = files
-            .iter()
-            .find(|f| matches!(f.kind, FileKind::AgenticAgent))
-            .unwrap();
-        let err = compile_one(file).await.unwrap_err();
-        assert!(matches!(err.kind, FailureKind::Yaml));
-        assert_eq!(err.path, "agents/broken.agentic.yml");
-    }
-
-    /// With the refusal on, it reaches the revision: the file becomes a
-    /// `Validation` failure naming the step, so the revision is not promoted.
-    /// Off, the same file compiles (the runtime ignores the keys).
-    #[test]
-    fn an_automation_with_a_retired_step_feature_fails_the_file() {
-        for (rel, body, expect) in [
-            (
-                "procedures/export.automation.yml",
-                "tasks:\n  - name: dump\n    type: formatter\n    template: x\n    export:\n      path: out/x.txt\n      format: txt\n",
-                "`export:`",
-            ),
-            (
-                "procedures/cache.procedure.yml",
-                "tasks:\n  - name: gen\n    type: formatter\n    template: x\n    cache:\n      path: out/x.sql\n",
-                "`cache:`",
-            ),
-            (
-                "procedures/builder.automation.yml",
-                "tasks:\n  - name: edit\n    type: agent\n    agent_ref: __builder__\n    prompt: p\n",
-                "__builder__",
-            ),
-        ] {
-            let dir = TempDir::new().unwrap();
-            write(dir.path(), rel, body);
-            let files = discover(dir.path()).unwrap();
-            let file = files
-                .iter()
-                .find(|f| matches!(f.kind, FileKind::Automation(_)))
-                .unwrap();
-            let FileKind::Automation(kind) = file.kind else {
-                unreachable!()
-            };
-            let err = compile_automation(file, body, kind, true, false).unwrap_err();
-            assert!(matches!(err.kind, FailureKind::Validation), "{rel}");
-            assert_eq!(err.path, rel);
-            assert!(err.message.contains(expect), "{rel}: {}", err.message);
-
-            let rows = compile_automation(file, body, kind, false, false)
-                .unwrap_or_else(|e| panic!("{rel} with the refusal off: {}", e.message));
-            assert!(matches!(rows[..], [CompiledRow::Automation(_)]), "{rel}");
-        }
-    }
-
-    /// Every automation the repository ships (the embedded demo project that
-    /// seeds each new Demo workspace, the examples, the integration fixture)
-    /// must clear the refusal. A shipped file that does not fails the first
-    /// compile of every workspace created from it.
-    #[test]
-    fn every_shipped_automation_clears_the_refusal() {
-        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let mut checked = 0;
-        for dir in ["demo_project", "examples", "tests/fixtures"] {
-            let root = repo.join(dir);
-            for file in discover(&root).unwrap() {
-                if !matches!(file.kind, FileKind::Automation(_)) {
-                    continue;
-                }
-                let text = fs::read_to_string(&file.abs_path).unwrap();
-                let value: Value = serde_yaml::from_str(&text)
-                    .unwrap_or_else(|e| panic!("{dir}/{}: {e}", file.rel_path));
-                assert_eq!(
-                    crate::automation_check::failure_message(&value),
-                    None,
-                    "{dir}/{}",
-                    file.rel_path
-                );
-                checked += 1;
-            }
-        }
-        // A floor, so a moved directory cannot turn this into a test of nothing.
-        assert!(checked >= 10, "only {checked} shipped automations found");
-    }
-
-    #[tokio::test]
-    async fn an_automation_without_them_still_compiles() {
-        let dir = TempDir::new().unwrap();
-        write(
-            dir.path(),
-            "procedures/ok.automation.yml",
-            "name: ok\ntasks:\n  - name: say\n    type: formatter\n    template: hi\n",
-        );
-        let files = discover(dir.path()).unwrap();
-        let file = files
-            .iter()
-            .find(|f| matches!(f.kind, FileKind::Automation(_)))
-            .unwrap();
-        let rows = compile_one(file).await.unwrap();
-        assert!(matches!(rows[0], CompiledRow::Automation(_)));
-    }
-
-    #[tokio::test]
-    async fn compile_one_verified_query_records_sha256() {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(root, "queries/top.sql", "SELECT 1\n");
-        let files = discover(root).unwrap();
-        let file = files
-            .iter()
-            .find(|f| matches!(f.kind, FileKind::VerifiedQuery))
-            .unwrap();
-        let rows = compile_one(file).await.unwrap();
-        match &rows[0] {
-            CompiledRow::VerifiedQuery(q) => {
-                assert_eq!(q.file_path, "queries/top.sql");
-                assert_eq!(q.content, "SELECT 1\n");
-                // sha256("SELECT 1\n") — sanity check, not pinned.
-                assert_eq!(q.content_sha256.len(), 64);
-                assert!(q.content_sha256.chars().all(|c| c.is_ascii_hexdigit()));
-            }
-            other => panic!("expected VerifiedQuery, got {:?}", other),
-        }
-    }
-
-    /// The body is carried verbatim with its hash, and a document nobody
-    /// references is not a row at all.
-    #[tokio::test]
-    async fn compile_one_context_document_carries_the_body_verbatim() {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        let body = "# Glossary\n\n**GMV** is gross merchandise value.\n";
-        write(root, "docs/glossary.md", body);
-        write(root, "README.md", "# nobody's context reaches this\n");
-        write(
-            root,
-            "analyst.agentic.yml",
-            "name: analyst\ncontext:\n  - ./docs/*.md\n",
-        );
-
-        let documents: Vec<_> = discover(root)
-            .unwrap()
-            .into_iter()
-            .filter(|f| matches!(f.kind, FileKind::ContextDocument))
-            .collect();
-        assert_eq!(documents.len(), 1, "the README is not a context document");
-
-        let rows = compile_one(&documents[0]).await.unwrap();
-        match &rows[0] {
-            CompiledRow::ContextDocument(d) => {
-                assert_eq!(d.file_path, "docs/glossary.md");
-                assert_eq!(d.content, body);
-                assert_eq!(
-                    d.content_sha256,
-                    hex::encode(Sha256::digest(body.as_bytes()))
-                );
-                assert_eq!(
-                    row_dedupe_key(&rows[0], &documents[0].kind).as_deref(),
-                    Some("doc:docs/glossary.md")
-                );
-            }
-            other => panic!("expected ContextDocument, got {:?}", other),
-        }
-    }
-
-    /// Postgres `TEXT` cannot hold a NUL, and any file failure fails the whole
-    /// revision. So a NUL is dropped rather than refused: one odd `.md` under
-    /// a broad glob must not stop every promotion of the workspace.
-    #[tokio::test]
-    async fn a_nul_byte_in_a_context_document_is_dropped_not_a_failed_revision() {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path();
-        write(root, "docs/odd.md", "looks like text\0and mostly is");
-        write(
-            root,
-            "analyst.agentic.yml",
-            "name: analyst\ncontext:\n  - ./docs/*.md\n",
-        );
-
-        let file = discover(root)
-            .unwrap()
-            .into_iter()
-            .find(|f| matches!(f.kind, FileKind::ContextDocument))
-            .expect("the document is discovered");
-        let rows = compile_one(&file)
-            .await
-            .expect("a NUL does not fail the file");
-        match &rows[0] {
-            CompiledRow::ContextDocument(d) => {
-                assert_eq!(d.content, "looks like textand mostly is");
-                assert_eq!(
-                    d.content_sha256,
-                    hex::encode(Sha256::digest(d.content.as_bytes())),
-                    "the hash is of what is stored"
-                );
-            }
-            other => panic!("expected ContextDocument, got {:?}", other),
-        }
-    }
-
-    #[test]
-    fn derive_name_from_path_strips_known_suffixes() {
-        assert_eq!(
-            derive_name_from_path("agents/foo.agentic.yml"),
-            "agents/foo"
-        );
-        assert_eq!(derive_name_from_path("views/v.view.yml"), "views/v");
-        assert_eq!(derive_name_from_path("topics/t.topic.yml"), "topics/t");
-        assert_eq!(derive_name_from_path("p/x.procedure.yml"), "p/x");
-        assert_eq!(derive_name_from_path("p/z.automation.yml"), "p/z");
-        assert_eq!(derive_name_from_path("pipe/a.airway.yml"), "pipe/a");
-        assert_eq!(derive_name_from_path("noext"), "noext");
-    }
-}
+#[cfg(test)]
+#[path = "compile_tests.rs"]
+mod tests;

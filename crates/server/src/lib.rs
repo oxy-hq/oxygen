@@ -55,6 +55,9 @@ mod healthcheck_tests;
 pub mod ide_forwarder;
 mod logging;
 // Core's managed-connection port, installed by `cli::prepare` (decompose CLI).
+/// The workspace ports the composition root wires: the opener and the local
+/// DuckDB pool (depth G5b).
+pub mod decision_ports;
 mod managed_connection_resolver;
 mod metrics_server;
 mod observability_boot;
@@ -77,8 +80,6 @@ mod static_assets;
 mod worker_health;
 mod worker_metrics;
 mod worker_runtime;
-/// The workspace ports the composition root wires: the opener and the local
-/// DuckDB pool (depth G5b).
 pub mod workspace_ports;
 /// The workspace runtime's request state, built from `AppState` (depth E11).
 pub mod workspace_request_state;
@@ -128,7 +129,13 @@ type SeamRouter = axum::Router<router::AppState>;
 /// as that state too, and its applied `Router<()>` is lifted into this tree
 /// with `.with_state(())`.
 fn api_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamRouter {
-    concrete_api_surfaces(platform).with_state(())
+    concrete_api_surfaces(platform)
+        .with_state(())
+        // Decision builds (`oxyc decision publish` / `promote`): behind the auth stack,
+        // not the custom-app data plane the rest of the decision routes sit on.
+        .merge(oxy_api_decision::routes(
+            &crate::runtime_host::decision_ports(),
+        ))
     // Tenancy's onboarding and the notifications inbox are built over the
     // state: `state_seams`.
     // `oxy-api-documents` needs the driver ports: `driver_seams`.
@@ -174,6 +181,10 @@ fn public_seam_routes() -> SeamRouter {
         // events) is built over the state: `state_seams`. Its data plane and
         // one-shot ask (`oxy-api-custom-apps-agent`, domain CA3) and Slack's
         // webhooks need the driver ports: `driver_seams`.
+        // Decision runs, on the custom-app data plane's gate.
+        .merge(oxy_api_decision::public_routes(
+            &crate::runtime_host::decision_ports(),
+        ))
         // The GitHub App's webhook takes the `CompileHost` from the state:
         // `state_seams`.
         // The OAuth callbacks (`/quickbooks/oauth/callback`,
@@ -366,6 +377,11 @@ fn external_seam_routes() -> SeamRouter {
 /// a git worktree in the working copy). Its five task kinds join the custom-app
 /// ones in `tasks`, and its tick — the one piece of singleton work the global
 /// driver runs for it each pass — is the first `global_ticks` entry.
+///
+/// `oxy-api-decision` rides the public seam (its routes authenticate the caller
+/// inline and answer "not found" for an app the caller cannot open), adds the
+/// `decision_run` task kind, and hands `ctx.math` its door through
+/// `decision_runs`.
 pub fn surface_seams() -> SurfaceSeams {
     SurfaceSeams {
         api: SurfaceSeam {
@@ -383,6 +399,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_slack::route_roles())
                 .chain(oxy_api_threads::route_roles())
                 .chain(oxy_api_workspaces::route_roles())
+                .chain(oxy_api_decision::route_roles())
                 .chain(oxy_api_admin::route_roles())
                 .copied()
                 .collect(),
@@ -424,6 +441,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_identity::public_route_roles())
                 .chain(oxy_api_custom_apps::public_route_roles())
                 .chain(oxy_api_custom_apps_agent::route_roles())
+                .chain(oxy_api_decision::public_route_roles())
                 .chain(oxy_api_slack::public_route_roles())
                 .chain(oxy_api_world_model::public_route_roles())
                 .chain(oxy_api_github::public_route_roles())
@@ -501,6 +519,7 @@ pub fn surface_seams() -> SurfaceSeams {
             // (in-tree in `oxy-app` until 2026-11-21).
             .chain(oxy_api_metric_monitoring::tasks())
             .chain(oxy_api_previews::tasks())
+            .chain(oxy_api_decision::tasks())
             .collect(),
         // Chat's delivery listener first: `new_agentic_state` started it
         // ahead of every other listener, before it moved (2026-11-16).
@@ -522,6 +541,11 @@ pub fn surface_seams() -> SurfaceSeams {
             .chain(oxy_api_billing::global_ticks())
             .collect(),
         outer_decls: oxy_api_custom_apps::serve::serve_dispatch_roles().to_vec(),
+        // Opens a decision run's module on its own V8 isolate.
+        // What `ctx.math` starts and reads decision runs through.
+        decision_runs: Some(oxy_api_decision::decision_runs(
+            crate::runtime_host::decision_ports(),
+        )),
         // The functions preflight needs the V8 runtime; a V8-off build skips it.
         #[cfg(feature = "custom-app-functions")]
         post_migrate: Some(custom_apps_seams::post_migrate()),

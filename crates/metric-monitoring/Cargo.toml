@@ -16,6 +16,7 @@ augurs-mstl = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 chrono-tz = { workspace = true }
 entity = { workspace = true }
+oxy-forecast = { workspace = true }   # the projection fit and the trust gates
 oxy-airlayer-compat = { workspace = true }   # the `MetricTreeRunner` and `AnomalyStore` ports, and airlayer
 oxy-shared = { workspace = true }   # `duration_opt`, the freshness format
 rayon = { workspace = true }   # the projection fits, one per measure, across cores

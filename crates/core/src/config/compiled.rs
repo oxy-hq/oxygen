@@ -365,6 +365,59 @@ pub(super) async fn resolve_simulation_at(
     )
 }
 
+/// Every decision model (`decision_definitions`) at a revision.
+pub async fn list_decisions_at(
+    revision_id: Uuid,
+) -> Result<Vec<entity::decision_definitions::Model>, ArtifactError> {
+    entity::decision_definitions::Entity::find()
+        .filter(entity::decision_definitions::Column::RevisionId.eq(revision_id))
+        .all(&conn().await?)
+        .await
+        .map_err(|e| ArtifactError::Backend(e.to_string()))
+}
+
+/// One decision model by `name`, with the control schema its
+/// `parameters.schema:` names (resolved against the decision file's directory,
+/// same revision). The schema is `None` for an inline-parameters decision or a
+/// file compile did not keep.
+pub async fn resolve_decision_at(
+    revision_id: Uuid,
+    name: &str,
+) -> Result<
+    Option<(
+        entity::decision_definitions::Model,
+        Option<entity::decision_control_schemas::Model>,
+    )>,
+    ArtifactError,
+> {
+    let db = conn().await?;
+    let backend = |e: sea_orm::DbErr| ArtifactError::Backend(e.to_string());
+    let Some(decision) =
+        entity::decision_definitions::Entity::find_by_id((revision_id, name.to_string()))
+            .one(&db)
+            .await
+            .map_err(backend)?
+    else {
+        return Ok(None);
+    };
+    let schema = decision
+        .definition
+        .pointer("/parameters/schema")
+        .and_then(Value::as_str)
+        .map(|s| {
+            let dir = decision.file_path.rsplit_once('/').map_or("", |(d, _)| d);
+            oxy_compile::decision_check::resolve_relative(dir, s)
+        });
+    let control = match schema {
+        Some(path) => entity::decision_control_schemas::Entity::find_by_id((revision_id, path))
+            .one(&db)
+            .await
+            .map_err(backend)?,
+        None => None,
+    };
+    Ok(Some((decision, control)))
+}
+
 /// Every eval suite (`eval_test_definitions`) at a revision, by path, or
 /// `None` when the revision was compiled before suites were a compiled kind
 /// (`oxy_compile::eval_tests::SINCE_SCHEMA_VERSION`): its empty table means

@@ -23,15 +23,57 @@ fn seam(kind: &'static str) -> TaskSeam {
     }
 }
 
-fn registry(tasks: &[TaskSeam]) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
+fn tasks(seams: &[TaskSeam]) -> crate::agentic_surface::CustomTasks {
+    crate::agentic_surface::CustomTasks::new(
+        Arc::from(seams.to_vec()),
+        &crate::router::test_agentic_state(),
+    )
+}
+
+fn registry(seams: &[TaskSeam]) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
+    registry_with(tasks(seams))
+}
+
+fn registry_with(
+    seams: crate::agentic_surface::CustomTasks,
+) -> Arc<agentic_runtime::worker::CustomTaskRegistry> {
     build_custom_task_registry(
         &sea_orm::DatabaseConnection::default(),
         &PreaggCacheCtx::default(),
-        &crate::agentic_surface::CustomTasks::new(
-            Arc::from(tasks.to_vec()),
-            &crate::router::test_agentic_state(),
-        ),
+        &seams,
     )
+}
+
+struct NoHost;
+
+#[async_trait::async_trait]
+impl oxy_app_core::decision_seam::DecisionModuleHost for NoHost {
+    async fn open(
+        &self,
+        _req: oxy_app_core::decision_seam::OpenDecisionModule,
+    ) -> Result<
+        oxy_app_core::decision_seam::OpenedModule,
+        oxy_app_core::decision_seam::DecisionHostError,
+    > {
+        Err(oxy_app_core::decision_seam::DecisionHostError::Spawn(
+            "none".into(),
+        ))
+    }
+}
+
+/// A decision run executes only where the composition root handed in a host to open its
+/// module with; without one the kind stays unknown, so the queue retries it elsewhere.
+/// The kind itself arrives through the seam (`oxy-api-decision`), never from the driver.
+#[test]
+fn decision_runs_are_registered_with_a_decision_host_only() {
+    use oxy_app_core::seams::DECISION_RUN_TASK_KIND as KIND;
+    assert!(registry(&[]).get(KIND).is_none());
+    assert!(
+        registry(&[seam(KIND)]).get(KIND).is_none(),
+        "no host: the kind must stay unknown so another node claims it"
+    );
+    let with_host = registry_with(tasks(&[seam(KIND)]).with_decision_host(Some(Arc::new(NoHost))));
+    assert!(with_host.get(KIND).is_some());
 }
 
 /// A kind the composition root hands in is registered, and one it does not hand

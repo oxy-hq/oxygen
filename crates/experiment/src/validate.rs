@@ -12,6 +12,7 @@ use crate::moment::Moment;
 use crate::suggest::MAX_EDITS;
 use std::collections::HashMap;
 
+mod decision;
 mod design;
 mod filters;
 mod one_date_test;
@@ -314,6 +315,10 @@ pub enum ConfigError {
     /// and what `parse_comparison` expected instead.
     #[error("{field}: {error}")]
     InvalidExpression { field: String, error: ExprError },
+
+    /// `outcome.decision` names a prediction the report could not compare.
+    #[error("{field} {problem}")]
+    DecisionPrediction { field: String, problem: String },
 }
 
 /// Every refusal decidable from the file alone — run at compile time. A draft
@@ -332,6 +337,7 @@ pub fn validate_static(c: &ExperimentConfig) -> Vec<ConfigError> {
     check_guardrails(c, &mut out);
     check_expressions(c, &mut out);
     filters::check_filters(c, &mut out);
+    decision::check_decision(c, &mut out);
     out
 }
 
@@ -516,6 +522,9 @@ fn suggestion_suffix(suggestions: &[String]) -> String {
         format!("; closest: {}", quoted.join(", "))
     }
 }
+
+#[cfg(test)]
+mod tests_decision;
 
 #[cfg(test)]
 mod tests_static;

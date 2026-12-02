@@ -76,8 +76,29 @@ pub fn heap_limit_bytes() -> Option<usize> {
         }
     })
 }
+/// The smallest heap a decision session may ask for. Below this an isolate
+/// cannot finish its own start-up, so the limit would read as the module's
+/// fault when it is not.
+pub(crate) const MIN_SESSION_HEAP_MB: u32 = 16;
+
+/// A decision session's heap ceiling, in bytes, from its own budget in MiB
+/// (the run's effective `OXY_DECISION_HEAP_MB`).
+///
+/// Separate from [`heap_limit_bytes`] on purpose. A function isolate lives for
+/// one request, so one process-wide ceiling fits every one of them; a decision
+/// isolate lives for a whole run, holds the run's working set, and its budget
+/// is set per run (server cap, narrowed by the spec and the request). It is
+/// still a *containment* ceiling: hitting it terminates that one isolate.
+///
+/// `None` when `heap_mb` is below [`MIN_SESSION_HEAP_MB`]; there is no
+/// "disabled" value, because an unbounded isolate that lives an hour is the
+/// pod-OOM the function ceiling exists to prevent.
+pub(crate) fn session_heap_limit_bytes(heap_mb: u32) -> Option<usize> {
+    (heap_mb >= MIN_SESSION_HEAP_MB).then(|| heap_mb as usize * 1024 * 1024)
+}
+
 /// How long to wait for the isolate thread to actually exit after a wall-clock
 /// timeout (or cancel) has terminated execution, before giving up and returning
 /// `Timeout` regardless. Bounds the worst case where the isolate is parked in a
 /// not-yet-returned host call that `terminate_execution` can't interrupt.
-pub(super) const TIMEOUT_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
+pub(crate) const TIMEOUT_GRACE: std::time::Duration = std::time::Duration::from_secs(5);

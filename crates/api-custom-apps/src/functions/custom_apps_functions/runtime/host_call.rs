@@ -101,6 +101,13 @@ pub(super) enum HostCall {
         payload: serde_json::Value,
         reply: HostReply,
     },
+    /// `ctx.math.{simulate,optimize,run}` — `payload` names a decision or a
+    /// run, never an app: the app is the host's.
+    Math {
+        op: String,
+        payload: serde_json::Value,
+        reply: HostReply,
+    },
     /// `ctx.events.publish(type, data, opts)` — `payload` is
     /// `{ type, data, key?, delaySeconds? }`; the app is the host's, never
     /// the function's. The same publish on an open `ctx.oltp.tx` handle
@@ -123,6 +130,7 @@ pub(super) enum HostCall {
 impl HostCall {
     /// The registry family this call arrives on: one per variant.
     pub(super) fn family(&self) -> Family {
+        // bca: suppress(cyclomatic) -- one arm per HostCall variant, an exhaustive map the compiler checks
         match self {
             HostCall::Query { .. } => Family::Query,
             HostCall::QueryStream { .. } => Family::QueryStream,
@@ -142,6 +150,7 @@ impl HostCall {
             HostCall::Tx { .. } => Family::Tx,
             HostCall::Oltp { .. } => Family::Oltp,
             HostCall::Airhouse { .. } => Family::Airhouse,
+            HostCall::Math { .. } => Family::Math,
             HostCall::Events { .. } => Family::Events,
             HostCall::Apps { .. } => Family::Apps,
         }
@@ -158,6 +167,7 @@ impl HostCall {
             | HostCall::Tx { op, .. }
             | HostCall::Oltp { op, .. }
             | HostCall::Airhouse { op, .. }
+            | HostCall::Math { op, .. }
             | HostCall::Events { op, .. }
             | HostCall::Apps { op, .. }
             | HostCall::AppAction { op, .. } => Some(op),
@@ -222,6 +232,7 @@ impl HostCall {
             | HostCall::Tx { reply, .. }
             | HostCall::Oltp { reply, .. }
             | HostCall::Airhouse { reply, .. }
+            | HostCall::Math { reply, .. }
             | HostCall::Events { reply, .. }
             | HostCall::Apps { reply, .. }
             | HostCall::AppAction { reply, .. } => reply,
@@ -307,18 +318,10 @@ pub(super) async fn dispatch_host_call(
     call: HostCall,
     host: std::sync::Arc<dyn FunctionHost>,
 ) -> (HostReply, Result<serde_json::Value, HostError>) {
-    let Some(op) = call.op() else {
-        let message = call
-            .family()
-            .unknown_op_message(call.sub_op().unwrap_or_default());
-        return (call.into_reply(), Err(HostError::backend(message)));
+    let op = match admit(&call, host.as_ref()).await {
+        Ok(op) => op,
+        Err(refusal) => return (call.into_reply(), Err(refusal)),
     };
-    if let Err(refusal) = refuse_ungranted(host.as_ref(), op) {
-        return (call.into_reply(), Err(refusal));
-    }
-    if let Err(refusal) = admit_by_environment(&call, op, host.as_ref()).await {
-        return (call.into_reply(), Err(refusal));
-    }
     match call {
         HostCall::Query { sql, reply } => (reply, host.query(sql).await),
         HostCall::QueryStream { sql, reply } => (reply, host.query_stream(sql).await),
@@ -329,17 +332,8 @@ pub(super) async fn dispatch_host_call(
             variables,
             reply,
         } => (reply, host.airway_run(pipeline_ref, variables).await),
-        HostCall::WarehouseWrite {
-            op: _,
-            payload,
-            reply,
-        } => {
-            let result = if op == HostOp::WarehouseQuery {
-                host.warehouse_query(payload).await
-            } else {
-                host.warehouse_write(sub_op_name(op), payload).await
-            };
-            (reply, result)
+        HostCall::WarehouseWrite { payload, reply, .. } => {
+            (reply, warehouse(host.as_ref(), op, payload).await)
         }
         HostCall::Tx { payload, reply, .. } => (reply, host.tx(sub_op_name(op), payload).await),
         HostCall::Oltp { payload, reply, .. } => (reply, host.oltp(sub_op_name(op), payload).await),
@@ -360,7 +354,35 @@ pub(super) async fn dispatch_host_call(
         HostCall::OrgPlaces { reply } => (reply, host.org_places().await),
         HostCall::OrgAssignments { reply } => (reply, host.org_assignments().await),
         HostCall::PlatformFacts { opts, reply } => (reply, host.platform_facts(opts).await),
+        HostCall::Math { payload, reply, .. } => (reply, host.math(sub_op_name(op), payload).await),
         HostCall::AppAction { payload, reply, .. } => (reply, host.app_action(op, payload).await),
+    }
+}
+
+/// The registry's gates, in the order production refuses: a call whose sub-op has no row
+/// is unknown; one whose capability the manifest lacks is refused in the host's words; one
+/// the environment holds or refuses is answered so. `Ok` is the op the call may run.
+async fn admit(call: &HostCall, host: &dyn FunctionHost) -> Result<HostOp, HostError> {
+    let Some(op) = call.op() else {
+        let message = call
+            .family()
+            .unknown_op_message(call.sub_op().unwrap_or_default());
+        return Err(HostError::backend(message));
+    };
+    refuse_ungranted(host, op)?;
+    admit_by_environment(call, op, host).await?;
+    Ok(op)
+}
+
+/// A `ctx.warehouse` call: `query` reads, the rest write.
+async fn warehouse(
+    host: &dyn FunctionHost,
+    op: HostOp,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value, HostError> {
+    match op == HostOp::WarehouseQuery {
+        true => host.warehouse_query(payload).await,
+        false => host.warehouse_write(sub_op_name(op), payload).await,
     }
 }
 

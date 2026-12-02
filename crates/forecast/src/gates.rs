@@ -1,4 +1,4 @@
-//! Statistical trust gates layered on top of the [`crate::detect`] model.
+//! Statistical trust gates layered on top of the `oxy_metric_monitoring::detect` model.
 //!
 //! `detect` flags a bucket when its residual clears both the prediction
 //! interval and the z-score cutoff. Both of those tests are read off the
@@ -25,8 +25,7 @@
 //!   bucket through. Suppressing on thin data would silently disable detection
 //!   exactly where [`min_history_buckets`] is already the right answer.
 
-use crate::config::Granularity;
-use crate::detect::Observation;
+use crate::{Granularity, Observation};
 
 /// Scale factor that turns a median-absolute-deviation into a σ-comparable
 /// spread for normally-distributed data. Standard constant: `1 / Φ⁻¹(0.75)`.
@@ -60,7 +59,7 @@ const WINSOR_MADS: f64 = 4.0;
 /// `seasonality: [7]` on daily data, its weekday. Comparing a Saturday against
 /// every other day of the week is what produces the mid-range-Saturday false
 /// positives; every gate here compares like with like.
-pub(crate) struct TrainingWindow<'a> {
+pub struct TrainingWindow<'a> {
     series: &'a [Observation],
     period: usize,
 }
@@ -68,7 +67,7 @@ pub(crate) struct TrainingWindow<'a> {
 impl<'a> TrainingWindow<'a> {
     /// `train` must be the training slice alone — the test window is scored
     /// against it and must not be part of it.
-    pub(crate) fn new(train: &'a [Observation], seasonal_periods: &[usize]) -> Self {
+    pub fn new(train: &'a [Observation], seasonal_periods: &[usize]) -> Self {
         Self {
             series: train,
             // The *nearest* cycle, matching the `seasonal_period` snapshotted
@@ -102,7 +101,7 @@ impl<'a> TrainingWindow<'a> {
 /// a wide interval, it is a wrong one: the fit is extrapolating outside the
 /// data's own support, and the "expected" value it pairs with that bound is
 /// equally untrustworthy. Returns `true` when the fit is usable.
-pub(crate) fn fit_is_sane(train: &TrainingWindow<'_>, lower: f64) -> bool {
+pub fn fit_is_sane(train: &TrainingWindow<'_>, lower: f64) -> bool {
     if !lower.is_finite() || lower >= 0.0 {
         return true;
     }
@@ -169,7 +168,7 @@ fn phase_envelope(values: &[f64]) -> (f64, f64) {
 /// What the empirical band concluded, and by how much.
 ///
 /// `headroom` is what severity is derived from — see
-/// [`crate::detect::severity_from_headroom`]. When present it is a *fraction*,
+/// `oxy_metric_monitoring::detect::severity_from_headroom`. When present it is a *fraction*,
 /// not a percentage: 0.25 means the observation cleared the edge by a quarter
 /// of that edge's magnitude. `None` is the distinct "no opinion" case — a phase
 /// too thin to have an envelope at all — and must **not** be read as either a
@@ -177,7 +176,7 @@ fn phase_envelope(values: &[f64]) -> (f64, f64) {
 /// severity. `Some(f64::INFINITY)`, by contrast, is a *real* unbounded breach
 /// (a breach past an identically-zero phase) and does rank highest.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct BandVerdict {
+pub struct BandVerdict {
     pub breached: bool,
     pub headroom: Option<f64>,
 }
@@ -218,7 +217,7 @@ fn relative_excess(excess: f64, edge: f64, center: f64, spread: f64) -> f64 {
 /// done, not merely what the model predicted.
 ///
 /// `index` is the bucket's absolute position in the full series.
-pub(crate) fn breaches_empirical_band(
+pub fn breaches_empirical_band(
     train: &TrainingWindow<'_>,
     index: usize,
     observed: f64,
@@ -279,10 +278,7 @@ pub(crate) fn breaches_empirical_band(
 /// pulling a contaminated edge back admits flags a raw envelope suppressed.
 /// That is the point of it. The module invariant is unchanged — the gate still
 /// only ever removes buckets the detector already flagged.
-pub(crate) fn robust_training_values(
-    train: &[Observation],
-    seasonal_periods: &[usize],
-) -> Vec<f64> {
+pub fn robust_training_values(train: &[Observation], seasonal_periods: &[usize]) -> Vec<f64> {
     let window = TrainingWindow::new(train, seasonal_periods);
     train
         .iter()
@@ -316,7 +312,7 @@ pub(crate) fn robust_training_values(
 
 /// Minimum **measured** buckets before a series is trustworthy enough to score.
 ///
-/// Distinct from the floor inside [`crate::detect`], which is algebraic — the
+/// Distinct from the floor inside `oxy_metric_monitoring::detect`, which is algebraic — the
 /// fewest points MSTL needs to not error. This one is statistical: the fewest
 /// points it needs to be *right*. A new store clears the algebraic floor at 21
 /// daily buckets and is then forecast off its own opening ramp, pinning the

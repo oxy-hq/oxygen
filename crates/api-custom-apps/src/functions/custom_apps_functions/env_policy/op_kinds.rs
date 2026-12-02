@@ -29,12 +29,37 @@ pub enum Family {
     Notify,
     Org,
     Platform,
+    Math,
     Events,
     Apps,
     /// `ctx.oxygen.*` — the platform actions an org admin approved for the
     /// app (`oxy_authz::Action::APP_ACTIONS`), one sub-op per operation.
     Oxygen,
 }
+
+/// Each family's wire name, in the enum's declaration order (indexed by its discriminant;
+/// `wire_names_follow_the_declaration_order` holds the two together).
+const FAMILY_WIRE: [&str; 19] = [
+    "query",
+    "query_stream",
+    "fetch",
+    "semantic",
+    "airway",
+    "warehouse",
+    "tx",
+    "oltp",
+    "airhouse",
+    "storage",
+    "secrets",
+    "email",
+    "notify",
+    "org",
+    "platform",
+    "math",
+    "events",
+    "apps",
+    "oxygen",
+];
 
 impl Family {
     /// Every family, in registry order.
@@ -54,6 +79,7 @@ impl Family {
         Family::Notify,
         Family::Org,
         Family::Platform,
+        Family::Math,
         Family::Events,
         Family::Apps,
         Family::Oxygen,
@@ -61,26 +87,7 @@ impl Family {
 
     /// The family's wire name: the head of each of its ops' names.
     pub const fn wire(self) -> &'static str {
-        match self {
-            Family::Query => "query",
-            Family::QueryStream => "query_stream",
-            Family::Fetch => "fetch",
-            Family::Semantic => "semantic",
-            Family::Airway => "airway",
-            Family::Warehouse => "warehouse",
-            Family::Tx => "tx",
-            Family::Oltp => "oltp",
-            Family::Airhouse => "airhouse",
-            Family::Storage => "storage",
-            Family::Secrets => "secrets",
-            Family::Email => "email",
-            Family::Notify => "notify",
-            Family::Org => "org",
-            Family::Platform => "platform",
-            Family::Events => "events",
-            Family::Apps => "apps",
-            Family::Oxygen => "oxygen",
-        }
+        FAMILY_WIRE[self as usize]
     }
 
     /// The family named `wire`, or `None` for a name off the list.
@@ -97,6 +104,7 @@ impl Family {
             Family::Oltp => "oltp.other",
             Family::Airhouse => "airhouse.other",
             Family::Storage => "storage.other",
+            Family::Math => "math.other",
             Family::Events => "events.other",
             Family::Apps => "apps.other",
             _ => "other",
@@ -131,6 +139,8 @@ pub enum Capability {
     OrgRead,
     /// `platform.facts`; the op then also requires an internal org.
     PlatformFacts,
+    /// `decisions.enabled` — the three `ctx.math` ops.
+    Decisions,
     /// `storage.read`.
     StorageRead,
     /// `storage.write`.
@@ -159,28 +169,34 @@ pub enum Capability {
     SourceUploads,
 }
 
+/// Each capability's `FunctionCapabilities` field, in the enum's declaration order
+/// (indexed by its discriminant; `host_fields_follow_the_declaration_order` holds the two
+/// together).
+const HOST_FIELD: [Option<&str>; 17] = [
+    None,
+    Some("secrets_write"),
+    Some("email_send"),
+    Some("notify_kinds"),
+    Some("org_read"),
+    Some("platform_facts"),
+    Some("decisions"),
+    Some("storage_read"),
+    Some("storage_write"),
+    None,
+    Some("oltp"),
+    Some("airhouse"),
+    Some("events"),
+    Some("calls"),
+    Some("customer_warehouse_writes"),
+    Some("frontline_devices"),
+    Some("source_uploads"),
+];
+
 impl Capability {
     /// The `FunctionCapabilities` field the gate reads, as `oxyc` and the SDK
     /// name it (`hostField`); `None` for an ungated op.
     pub const fn host_field(self) -> Option<&'static str> {
-        match self {
-            Capability::None => None,
-            Capability::SecretsWrite => Some("secrets_write"),
-            Capability::EmailSend => Some("email_send"),
-            Capability::Notify => Some("notify_kinds"),
-            Capability::OrgRead => Some("org_read"),
-            Capability::PlatformFacts => Some("platform_facts"),
-            Capability::StorageRead => Some("storage_read"),
-            Capability::StorageWrite => Some("storage_write"),
-            Capability::StorageReadAndWrite => None,
-            Capability::Oltp => Some("oltp"),
-            Capability::Airhouse => Some("airhouse"),
-            Capability::Events => Some("events"),
-            Capability::Calls => Some("calls"),
-            Capability::WarehouseWrite => Some("customer_warehouse_writes"),
-            Capability::FrontlineDevices => Some("frontline_devices"),
-            Capability::SourceUploads => Some("source_uploads"),
-        }
+        HOST_FIELD[self as usize]
     }
 
     /// Whether an op behind this gate is refused while `field` is not
@@ -245,4 +261,53 @@ pub struct HostOpSpec {
     pub capability: Capability,
     pub staging: Staged,
     pub holds: HoldBy,
+}
+
+#[cfg(test)]
+mod declaration_order {
+    use super::*;
+
+    /// `FAMILY_WIRE` is indexed by the discriminant: `ALL` lists the families in
+    /// declaration order, and each one's name reads back as itself.
+    #[test]
+    fn wire_names_follow_the_declaration_order() {
+        assert_eq!(Family::ALL.len(), FAMILY_WIRE.len());
+        for (i, f) in Family::ALL.iter().enumerate() {
+            assert_eq!(*f as usize, i, "{f:?}");
+            assert_eq!(Family::from_wire(f.wire()), Some(*f));
+        }
+    }
+
+    /// `HOST_FIELD` is indexed by the discriminant: each capability's field, as the
+    /// match it replaced answered.
+    #[test]
+    fn host_fields_follow_the_declaration_order() {
+        let expected = [
+            (Capability::None, None),
+            (Capability::SecretsWrite, Some("secrets_write")),
+            (Capability::EmailSend, Some("email_send")),
+            (Capability::Notify, Some("notify_kinds")),
+            (Capability::OrgRead, Some("org_read")),
+            (Capability::PlatformFacts, Some("platform_facts")),
+            (Capability::Decisions, Some("decisions")),
+            (Capability::StorageRead, Some("storage_read")),
+            (Capability::StorageWrite, Some("storage_write")),
+            (Capability::StorageReadAndWrite, None),
+            (Capability::Oltp, Some("oltp")),
+            (Capability::Airhouse, Some("airhouse")),
+            (Capability::Events, Some("events")),
+            (Capability::Calls, Some("calls")),
+            (
+                Capability::WarehouseWrite,
+                Some("customer_warehouse_writes"),
+            ),
+            (Capability::FrontlineDevices, Some("frontline_devices")),
+            (Capability::SourceUploads, Some("source_uploads")),
+        ];
+        assert_eq!(expected.len(), HOST_FIELD.len());
+        for (i, (c, field)) in expected.into_iter().enumerate() {
+            assert_eq!(c as usize, i, "{c:?}");
+            assert_eq!(c.host_field(), field, "{c:?}");
+        }
+    }
 }

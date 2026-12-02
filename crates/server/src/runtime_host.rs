@@ -67,3 +67,11 @@ pub fn start_slack_background(
         analytics,
     });
 }
+
+/// The decision surface's ports (`crate::decision_ports`) over [`runtime_host`].
+pub fn decision_ports() -> oxy_app_core::decision_ports::DecisionPorts {
+    crate::decision_ports::decision_ports(
+        runtime_host(),
+        crate::workspace_ports::tenancy_membership(),
+    )
+}

@@ -228,35 +228,7 @@ async fn a_single_process_executes_the_run_it_queued() {
     // with the in-process workers on runs that cleanup at startup: one did,
     // 26 ms into this test (PR #4311's first CI run), and the run was
     // `failed` before the first drive could select it.
-    let task_id = uuid::Uuid::new_v4().to_string();
-    let txn = db.begin().await.expect("begin the submit transaction");
-    agentic_runtime::crud::insert_run(
-        &txn,
-        &task_id,
-        "procedure: greet",
-        None,
-        PROCEDURE_RUN_KIND,
-        None,
-        workspace_id,
-    )
-    .await
-    .expect("the run's agentic_runs row");
-    let spec = TaskSpec::Custom {
-        kind: PROCEDURE_RUN_KIND.to_string(),
-        payload: serde_json::json!({}),
-    };
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &task_id,
-        &task_id,
-        None,
-        &spec,
-        None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
-    )
-    .await
-    .expect("queue the run");
-    txn.commit().await.expect("commit the submit transaction");
+    let task_id = submit_run(&db, workspace_id).await;
     let tasks = procedure_tasks();
 
     let preagg = PreaggCacheCtx::default();
@@ -297,6 +269,41 @@ async fn a_single_process_executes_the_run_it_queued() {
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
+}
+
+/// Queue a procedure run as the submit route does: its `agentic_runs` row and its global
+/// task, in one transaction. Its task id.
+async fn submit_run(db: &sea_orm::DatabaseConnection, workspace_id: uuid::Uuid) -> String {
+    let task_id = uuid::Uuid::new_v4().to_string();
+    let txn = db.begin().await.expect("begin the submit transaction");
+    agentic_runtime::crud::insert_run(
+        &txn,
+        &task_id,
+        "procedure: greet",
+        None,
+        PROCEDURE_RUN_KIND,
+        None,
+        workspace_id,
+    )
+    .await
+    .expect("the run's agentic_runs row");
+    let spec = TaskSpec::Custom {
+        kind: PROCEDURE_RUN_KIND.to_string(),
+        payload: serde_json::json!({}),
+    };
+    agentic_runtime::crud::enqueue_task(
+        &txn,
+        &task_id,
+        &task_id,
+        None,
+        &spec,
+        None,
+        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+    )
+    .await
+    .expect("queue the run");
+    txn.commit().await.expect("commit the submit transaction");
+    task_id
 }
 
 /// The driver's context for `workspace_id`, over the host ports `oxy-server`

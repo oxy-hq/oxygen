@@ -43,8 +43,7 @@
 
 pub mod config;
 pub mod detect;
-pub mod forecast;
-pub mod gates;
+pub use oxy_forecast::{forecast, gates};
 pub mod metric_tree_baseline;
 pub mod metric_tree_groups;
 pub mod metric_tree_inputs;
@@ -76,10 +75,12 @@ pub use config::{
 pub use detect::{
     Continuation, DetectError, DetectInputs, DetectedAnomaly, Observation, Severity, detect,
 };
-pub use forecast::{DEFAULT_INTERVAL_LEVEL, ProjectError, ProjectInputs, ProjectedBucket, project};
-pub use gates::min_history_buckets;
 pub use monitoring::OxyMonitoring;
 pub use notify::NotifyConfig;
+pub use oxy_forecast::{
+    DEFAULT_INTERVAL_LEVEL, ProjectError, ProjectInputs, ProjectedBucket, ProjectionFit,
+    fit_projection, min_history_buckets, project,
+};
 pub use persist::{load_open_events, persist_scan, upsert_anomalies, upsert_coverage};
 pub use service::{
     Coverage, MonitorOutcome, OpenEvents, ScanError, ScanResult, SegmentKey, SegmentScan,

@@ -13,9 +13,13 @@ use super::{IsolateConfig, IsolateEngine, TerminateHandle};
 use crate::custom_apps_functions::runtime::RuntimeError;
 use crate::custom_apps_functions::runtime::ops::{OpContext, RequestBody};
 
+mod decision_ops;
 mod ops;
 mod snapshot;
 mod v8_platform;
+
+/// The decision isolate's ops (`custom_apps_functions::decision`).
+pub(crate) use decision_ops::{DecisionCtx, oxy_decision_ext};
 
 /// How much headroom the near-limit callback grants so V8 can finish unwinding.
 ///
@@ -177,8 +181,12 @@ impl IsolateEngine for DenoEngine {
 }
 
 /// Terminate the isolate when it nears its heap ceiling, recording why in
-/// `oom` first.
-fn terminate_near_heap_limit(runtime: &mut JsRuntime, oom: Arc<std::sync::atomic::AtomicBool>) {
+/// `oom` first. Shared with the decision isolate, which holds one `JsRuntime`
+/// for a whole run under its own ceiling.
+pub(crate) fn terminate_near_heap_limit(
+    runtime: &mut JsRuntime,
+    oom: Arc<std::sync::atomic::AtomicBool>,
+) {
     let terminate_handle = runtime.v8_isolate().thread_safe_handle();
     runtime.add_near_heap_limit_callback(move |current, _initial| {
         // Ordering matters: record the cause before terminating, so the

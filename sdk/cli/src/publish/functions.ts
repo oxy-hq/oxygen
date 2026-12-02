@@ -152,26 +152,40 @@ export function bundleFunctions(
   const outFns = join(bundleDir, "functions");
   mkdirSync(outFns, { recursive: true });
   for (const { name, entry } of entries) {
-    run(
-      `fn:${name}`,
-      "pnpm",
-      [
-        "exec",
-        "esbuild",
-        entry,
-        "--bundle",
-        "--format=esm",
-        // The runtime provides `ctx` / `fetch`, not Node built-ins.
-        "--platform=neutral",
-        // Stack traces remap to the author's `.ts` lines…
-        "--sourcemap=inline",
-        // …without shipping every original source file inside the map.
-        "--sources-content=false",
-        `--outfile=${join(outFns, `${name}.js`)}`
-      ],
-      appDir
-    );
+    run(`fn:${name}`, "pnpm", esbuildArgs(entry, join(outFns, `${name}.js`)), appDir);
   }
+}
+
+/**
+ * esbuild one decision module (`oxyc decision publish`) into `outfile`, with
+ * exactly the flags a function gets — the same non-Node isolate runs it. A
+ * decision belongs to no app, so its module is never part of an app's bundle.
+ */
+export function bundleDecisionModule(
+  source: string,
+  outfile: string,
+  cwd: string,
+  run: Runner = spawnRunner
+): void {
+  mkdirSync(join(outfile, ".."), { recursive: true });
+  run(`decision:${source}`, "pnpm", esbuildArgs(source, outfile), cwd);
+}
+
+function esbuildArgs(entry: string, outfile: string): string[] {
+  return [
+    "exec",
+    "esbuild",
+    entry,
+    "--bundle",
+    "--format=esm",
+    // The runtime provides `ctx` / `fetch`, not Node built-ins.
+    "--platform=neutral",
+    // Stack traces remap to the author's `.ts` lines…
+    "--sourcemap=inline",
+    // …without shipping every original source file inside the map.
+    "--sources-content=false",
+    `--outfile=${outfile}`
+  ];
 }
 
 /**
@@ -180,13 +194,13 @@ export function bundleFunctions(
  * not check, so a missing one would publish fine and 404 at runtime.
  */
 export function requirePrebuiltFunctions(bundleDir: string, declared: string[]): void {
-  const missing = declared.filter(
-    (name) => !existsSync(join(bundleDir, "functions", `${name}.js`))
-  );
+  const missing = declared
+    .map((name) => `${name}.js`)
+    .filter((file) => !existsSync(join(bundleDir, "functions", file)));
   if (missing.length === 0) return;
   throw new CliError(`--prebuilt bundle is missing ${missing.length} declared function(s)`, {
     code: ExitCode.USAGE,
-    detail: missing.map((name) => `  functions/${name}.js`).join("\n"),
+    detail: missing.map((file) => `  functions/${file}`).join("\n"),
     hint: "build it with `oxyc publish --build-only` first, which bundles them into the output directory"
   });
 }

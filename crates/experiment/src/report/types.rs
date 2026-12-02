@@ -52,6 +52,32 @@ pub struct PredictionView {
     pub statement: String,
 }
 
+/// Whether a decision's frozen prediction lies inside the measured interval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisionVerdict {
+    Agrees,
+    Contradicts,
+    /// The measured interval is unbounded on a side.
+    CannotTell,
+}
+
+/// A decision's prediction against the measurement (`outcome.decision`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DecisionCheckView {
+    pub decision: String,
+    pub run_id: String,
+    pub candidate: u32,
+    pub metric: String,
+    pub predicted: f64,
+    pub predicted_interval: Interval,
+    /// `ITT(target)`, in the headline's units.
+    pub measured: f64,
+    pub measured_interval: Interval,
+    pub verdict: DecisionVerdict,
+    pub statement: String,
+}
+
 /// The seed each random step used, so the whole computation reproduces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Seeds {
@@ -286,6 +312,13 @@ pub struct ReportView {
     /// Why a frozen prior could not be compared (no first stage, refused, aborted).
     pub prediction_note: Option<String>,
     pub write_back: Option<WriteBackView>,
+    /// A decision's frozen prediction against the measurement. Absent on a design that
+    /// tests no decision, and on a report sealed before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_check: Option<DecisionCheckView>,
+    /// Why a frozen decision prediction could not be compared (aborted, refused).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_check_note: Option<String>,
     /// Set when the lever's automation resolved to more than one revision across
     /// the run's flips: what "on" meant changed during the experiment.
     pub lever_note: Option<String>,

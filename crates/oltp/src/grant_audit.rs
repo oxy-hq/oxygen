@@ -45,7 +45,8 @@
 //! same way, and `EXECUTE` on them goes to that app's writer alone.
 
 use crate::platform::{
-    CHANGES_SCHEMA, EVENTS_PUBLISH_FUNCTION, EVENTS_SCHEMA, INBOX_SCHEMA, META_SCHEMA,
+    CHANGES_SCHEMA, DECISION_SCHEMA, EVENTS_PUBLISH_FUNCTION, EVENTS_SCHEMA, INBOX_SCHEMA,
+    META_SCHEMA,
 };
 use crate::roles::quote_literal;
 use crate::schema::{SchemaError, validate_name};
@@ -242,10 +243,10 @@ pub fn public_findings_sql() -> String {
 
 /// The part of [`public_findings_sql`] that reaches a writer's data or Oxy's
 /// own: privileges `PUBLIC` holds in an `app_*` or `raw_*` schema, or in
-/// `oxy_meta` / `oxy_inbox` / `oxy_events` / `oxy_changes`. Provisioning
-/// refuses on these. The rest (a provider's own schema left readable, say) is
-/// for `oxyc oltp audit` to report rather than a reason to stop every
-/// provision on that provider.
+/// `oxy_meta` / `oxy_inbox` / `oxy_events` / `oxy_changes` / `oxy_decision`.
+/// Provisioning refuses on these. The rest (a provider's own schema left
+/// readable, say) is for `oxyc oltp audit` to report rather than a reason to
+/// stop every provision on that provider.
 fn public_reach_sql() -> String {
     let filter = format!(
         "(s.nspname LIKE 'app\\_%' OR s.nspname LIKE 'raw\\_%' OR s.nspname IN ({}))",
@@ -256,9 +257,15 @@ fn public_reach_sql() -> String {
 
 /// Oxy's own schemas inside a tenant database, as a list of SQL literals.
 fn oxy_schemas() -> String {
-    [META_SCHEMA, INBOX_SCHEMA, EVENTS_SCHEMA, CHANGES_SCHEMA]
-        .map(quote_literal)
-        .join(", ")
+    [
+        META_SCHEMA,
+        INBOX_SCHEMA,
+        EVENTS_SCHEMA,
+        CHANGES_SCHEMA,
+        DECISION_SCHEMA,
+    ]
+    .map(quote_literal)
+    .join(", ")
 }
 
 /// `PUBLIC`'s findings over schemas matching `filter` (a condition on `s`),

@@ -36,6 +36,8 @@ use oxy_shared::errors::OxyError;
 
 pub use agent_census::compiled_agent_counts;
 pub use builder::{ConfigBuilder, OnMissing};
+/// Decision models at a revision, read from compiled rows only (never a working copy).
+pub use compiled::{list_decisions_at, resolve_decision_at};
 pub use context_graph::{ContextGraphSources, GraphArtifact};
 pub use manager::{ConfigManager, DiskSlot, Origin, ReadOnly, ResolveWorkspaceFile, WorkingCopy};
 pub use naming::artifact_name;

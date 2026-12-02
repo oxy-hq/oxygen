@@ -249,11 +249,17 @@ mod m20261102_000005_app_environment_semantic_pin;
 mod m20261102_000030_app_environment_airhouse_pin;
 mod m20261103_000001_experiment_flips_retry;
 mod m20261105_000001_feature_flag_targeting;
+mod m20261107_000001_create_decision_definitions;
+mod m20261107_000002_create_decision_runs;
 mod m20261108_000001_workspace_periodic_ticks;
 mod m20261108_000040_rate_limit_windows;
 mod m20261108_000300_drop_dead_legacy_tables;
+mod m20261109_000001_decision_runs_input_notes;
+mod m20261109_000002_decision_runs_backtest;
 mod m20261109_000110_workspace_default_branch_attempted_at;
+mod m20261110_000001_decision_runs_entities;
 mod m20261113_000001_app_secret_grants;
+mod m20261113_000001_decision_builds;
 mod m20261116_000001_create_compile_manifest;
 mod m20261116_000001_fleet_job_claims;
 mod m20261116_000001_revoke_legacy_api_keys;
@@ -281,6 +287,7 @@ mod m20261125_000001_oltp_change_relays_wake_at;
 mod m20261126_000010_oltp_change_generations;
 mod m20261130_000001_oltp_change_relays_min_interval;
 mod m20261130_000002_catalog_apps;
+mod m20261130_000003_decision_runs_listing_columns;
 mod m20261201_000001_oltp_change_tenant_writers;
 mod m20261201_000002_catalog_defaults;
 
@@ -557,8 +564,14 @@ impl MigratorTrait for Migrator {
             Box::new(m20261108_000001_workspace_periodic_ticks::Migration),
             Box::new(m20261108_000040_rate_limit_windows::Migration),
             Box::new(m20261108_000300_drop_dead_legacy_tables::Migration),
+            Box::new(m20261107_000001_create_decision_definitions::Migration),
+            Box::new(m20261107_000002_create_decision_runs::Migration),
+            Box::new(m20261109_000001_decision_runs_input_notes::Migration),
+            Box::new(m20261109_000002_decision_runs_backtest::Migration),
             Box::new(m20261109_000110_workspace_default_branch_attempted_at::Migration),
+            Box::new(m20261110_000001_decision_runs_entities::Migration),
             Box::new(m20261113_000001_app_secret_grants::Migration),
+            Box::new(m20261113_000001_decision_builds::Migration),
             Box::new(m20261116_000001_fleet_job_claims::Migration),
             Box::new(m20261116_000001_revoke_legacy_api_keys::Migration),
             Box::new(m20261116_000001_create_compile_manifest::Migration),
@@ -586,6 +599,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261126_000010_oltp_change_generations::Migration),
             Box::new(m20261130_000001_oltp_change_relays_min_interval::Migration),
             Box::new(m20261130_000002_catalog_apps::Migration),
+            Box::new(m20261130_000003_decision_runs_listing_columns::Migration),
             Box::new(m20261201_000001_oltp_change_tenant_writers::Migration),
             Box::new(m20261201_000002_catalog_defaults::Migration),
         ]

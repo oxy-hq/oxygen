@@ -138,6 +138,9 @@ pub async fn api_router_with_state(
         fleet_jobs: _,
         global_ticks: _,
         outer_decls,
+        // Taken by `serve`'s boot (`commands::serve_background`), which installs
+        // `ctx.math`'s door.
+        decision_runs: _,
         // Run by `oxy migrate` and `oxy dev seed`, which never build this router.
         post_migrate: _,
         example_apps: _,
@@ -410,6 +413,7 @@ pub async fn internal_api_router(
         fleet_jobs: _,
         global_ticks: _,
         outer_decls: _,
+        decision_runs: _,
         post_migrate: _,
         example_apps: _,
         // Documentation only — `build_openapi_doc` merges it, not the router.

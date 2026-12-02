@@ -1,0 +1,44 @@
+name: bmg_walkthrough
+module: functions/bmg.decision.ts
+entities: { topic: fba_canada_reorder, key: sku }
+horizon: { step: day, length: 6 }
+scenarios: 1
+seed: 42
+inputs:
+  demand: { source: custom }
+state:
+  warehouse: int
+  fba: int
+  fbm_listed: int
+  in_transit: delay
+policies:
+  - export: shipPolicy
+  - export: fbmPolicy
+parameters:
+  share: { type: number, min: 0, max: 1, default: 0.75 }
+  cover_min: { type: int, min: 1, max: 7, default: 3 }
+  ship_qty: { type: int, min: 0, max: 500, default: 100 }
+  ship_below_cover: { type: int, min: 1, max: 30, default: 7 }
+causal:
+  returning:
+    driver: outputs.unmet
+    affects: demand
+    lag: 1
+    form: add
+    source: assumed
+    coefficient: 0.625
+outputs: [sold_fba, sold_fbm, unmet]
+business_logic:
+  - "fbm_listed = action.fbm_listed"
+  - "warehouse -= ship;  in_transit.schedule(ship, after: 4)"
+  - "sold_fba = min(demand, fba);  fba -= sold_fba"
+  - "fbm_demand = demand - sold_fba"
+  - "sold_fbm = min(fbm_demand, fbm_listed, warehouse);  warehouse -= sold_fbm;  fbm_listed -= sold_fbm"
+  - "unmet = fbm_demand - sold_fbm"
+  - "fba += in_transit.arrive()"
+metrics:
+  sold: { sum: "sold_fba + sold_fbm" }
+  lost: { sum: "unmet * (1 - causal.returning)" }
+  stockout_days: { count_steps: "unmet > 0" }
+goal:
+  maximize: "p50(sold)"

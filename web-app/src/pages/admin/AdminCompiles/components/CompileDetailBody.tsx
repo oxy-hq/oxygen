@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { cn } from "@/libs/shadcn/utils";
+import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { CompileDetail, CompiledEntity } from "@/services/api/compiles";
+import { FileFailureList } from "./FileFailureList";
 
 /** Plural labels for each compiled-entity kind the boundary tracks. */
 const KIND_LABEL: Record<string, string> = {
@@ -17,7 +19,7 @@ const KIND_LABEL: Record<string, string> = {
 
 /**
  * WHICH entities a revision compiled (grouped by kind) and WHICH it didn't
- * (`error_summary` failures, with the reason). Drawn in the timeline's Sheet and in the
+ * (`error_summary` failures, with the reason, and the problems that did not fail it). Drawn in the timeline's Sheet and in the
  * browser's revision pane, from the same `GET /admin/compiles/{revision_id}`.
  */
 export function CompileDetailBody({
@@ -40,6 +42,7 @@ export function CompileDetailBody({
   }, [data?.compiled_entities]);
 
   const failures = data?.error_summary?.failures ?? [];
+  const problems = data?.error_summary?.problems ?? [];
   const fatal = data?.error_summary?.fatal;
   const compiledCount = data?.compiled_entities.length ?? 0;
 
@@ -51,24 +54,18 @@ export function CompileDetailBody({
         </div>
       ) : null}
 
-      {failures.length > 0 ? (
-        <section>
-          <h3 className='font-medium text-destructive text-xs'>Failed ({failures.length})</h3>
-          <ul className='mt-2 space-y-2'>
-            {failures.map((failure) => (
-              <li key={failure.path} className=' border border-border p-2'>
-                <p className='truncate font-mono text-foreground text-xs' title={failure.path}>
-                  {failure.path}
-                </p>
-                <p className='mt-1 text-muted-foreground text-xs'>
-                  <span className='bg-muted px-1 py-0.5 font-medium'>{failure.kind}</span>{" "}
-                  {failure.message}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <FileFailureList
+        title='Failed'
+        items={failures}
+        headingClassName='text-destructive'
+        testId='admin-compiles-detail-failures'
+      />
+      <FileFailureList
+        title='Not compiled, revision not failed'
+        items={problems}
+        headingClassName={ADMIN_TONE.warn.text}
+        testId='admin-compiles-detail-problems'
+      />
 
       <section>
         <h3 className='font-medium text-foreground text-xs'>Compiled ({compiledCount})</h3>

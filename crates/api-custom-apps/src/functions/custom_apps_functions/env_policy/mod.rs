@@ -304,6 +304,14 @@ pub struct EnvPolicy {
 const BRANCH_AIRWAY_FIX: &str = "an Airway run starts production ELT — production's lease, \
      cursor and destination — whatever revision the invocation reads";
 
+/// `Refuse` fix for `ctx.math.simulate` / `optimize` in a production-admitted
+/// run that reads a branch: the run would be labelled production and computed on
+/// the production build at the promoted revision, not on the branch the preview
+/// reads.
+const BRANCH_DECISION_FIX: &str = "a decision run computes on production's build at the \
+     workspace's promoted revision, whatever revision the invocation reads. Start it from \
+     production, or from staging for the staging build";
+
 /// `Refuse` fix for an op the policy isolates that reached a path with no
 /// isolated home for it — a host bug, refused rather than run on production.
 pub const MISROUTED_FIX: &str = "this op has an isolated home outside production, but the call \

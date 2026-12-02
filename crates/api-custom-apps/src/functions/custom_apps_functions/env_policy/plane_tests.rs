@@ -31,9 +31,12 @@ fn by_home_rows_name_their_own_plane() {
     }
 }
 
-/// Outside production, an op that is `Allow` under any home is a read (or the
-/// rollback of a transaction, which writes nothing) — nothing else may run
-/// unchanged in staging or a sandbox.
+/// Outside production, an op that is `Allow` under any home is a read, the
+/// rollback of a transaction (which writes nothing), or a decision run start,
+/// which writes only run bookkeeping labelled with its environment (the run
+/// rows, and with `detail` the platform-owned `oxy_decision.run_detail` in the
+/// workspace's Airhouse) — nothing else may run unchanged in staging or a
+/// sandbox.
 #[test]
 fn non_production_allow_is_reads_only() {
     let environments = [
@@ -68,6 +71,15 @@ fn non_production_allow_is_reads_only() {
         "org.assignments",
         "platform.facts",
         "tx.rollback",
+        // A decision run: its writes are run bookkeeping labelled with the
+        // environment that started it (ruling R-a1), so it runs as production.
+        "math.simulate",
+        "math.optimize",
+        "math.run",
+        "math.latestRun",
+        "math.detail",
+        // Reads what production's runs read; the write is refused outside production.
+        "math.liveParameters",
         // Reads what this run's own table event changed.
         "events.changes",
     ]
@@ -115,7 +127,7 @@ fn every_plane_key_is_unique() {
 
 /// `EnvPolicy` does not read the `semantic` or `workspace-actions` modes: no
 /// host op's decision depends on them. `semantic.query` is `Allow`, and
-/// `airway.run` and the `oxygen.*` ops are `Refuse`, whatever a spec says,
+/// `airway.run`, `math.setLiveParameters` and the `oxygen.*` ops are `Refuse`, whatever a spec says,
 /// and these are the only ops on those planes. So **every** mode of either plane decides, for **every**
 /// host op under every OLTP home, exactly as the defaults do — and
 /// `airway.run` stays `Decided(Refuse)` under each of them: a preview run is
@@ -141,6 +153,7 @@ fn new_modes_decide_as_defaults() {
         on(Plane::WorkspaceActions),
         [
             HostOp::AirwayRun,
+            HostOp::MathSetLiveParameters,
             HostOp::FrontlineDevicesList,
             HostOp::FrontlineDevicesCreate,
             HostOp::FrontlineDevicesReissueLink,

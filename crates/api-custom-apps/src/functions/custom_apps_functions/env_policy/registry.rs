@@ -77,6 +77,10 @@ const fn by_not_running(plane: &'static str, verb: &'static str) -> HoldBy {
     }
 }
 
+/// `Refuse` fix for `ctx.math.setLiveParameters` outside production.
+pub const LIVE_PARAMETERS_FIX: &str = "live decision parameters are production's, with no copy \
+     per environment: write them from the production function";
+
 /// `Refuse` fix for `ctx.airway.run` outside production.
 pub const APP_ACCESS_FIX: &str = "an app's platform access is approved for production only, \
      because what it changes (the org's kiosks, a workspace's landing zone) has no copy per \
@@ -249,6 +253,50 @@ host_ops! {
         family: Platform("facts"), capability: PlatformFacts, staging: ALLOW,
         holds: by_not_running("platform", "READ"),
     },
+    // A decision run (`ctx.math`): it reads production through the module's
+    // loaders and writes the platform's run rows, plus, with `detail: true`,
+    // the platform-owned `oxy_decision.run_detail` table in the workspace's
+    // Airhouse. Each row records the environment that started the run, and no
+    // app's own state is written, so every environment runs it — a staging or
+    // sandbox function's run on the staging build (ruling R-a1). A production
+    // run reading a branch is refused a start (`decide::production_on_branch`).
+    MathSimulate = "math.simulate" {
+        family: Math("simulate"), capability: Decisions, staging: ALLOW,
+        holds: by_not_running("math", "RUN"),
+    },
+    MathOptimize = "math.optimize" {
+        family: Math("optimize"), capability: Decisions, staging: ALLOW,
+        holds: by_not_running("math", "RUN"),
+    },
+    /// Reads one of this app's runs back.
+    MathRun = "math.run" {
+        family: Math("run"), capability: Decisions, staging: ALLOW,
+        holds: by_not_running("math", "READ"),
+    },
+    /// Reads this app's newest done run of a decision and mode, in its own environment.
+    MathLatestRun = "math.latestRun" {
+        family: Math("latestRun"), capability: Decisions, staging: ALLOW,
+        holds: by_not_running("math", "READ"),
+    },
+    /// Reads a run's per-entity per-step detail, of a run this app may read.
+    MathDetail = "math.detail" {
+        family: Math("detail"), capability: Decisions, staging: ALLOW,
+        holds: by_not_running("math", "READ"),
+    },
+    /// Reads the decision's stored live values and hand overrides: what production's runs
+    /// read, the same in every environment.
+    MathLiveParameters = "math.liveParameters" {
+        family: Math("liveParameters"), capability: Decisions, staging: ALLOW,
+        holds: by_not_running("math", "READ"),
+    },
+    /// Writes the app's live values and hand overrides. Production only: a staging or
+    /// sandbox write would change what production's runs read, and the store has no copy
+    /// per environment.
+    MathSetLiveParameters = "math.setLiveParameters" {
+        family: Math("setLiveParameters"), capability: Decisions,
+        staging: Staged::Decided(Decision::Refuse { fix: LIVE_PARAMETERS_FIX }),
+        holds: by_not_running("math", "WRITE"),
+    },
     /// The org's kiosk devices, as the app's service account, once an org
     /// admin approved the app (`oxy_auth::token::app_access`). Production
     /// only: a kiosk has no copy per environment.
@@ -414,6 +462,18 @@ mod tests {
         assert_eq!(
             HostOp::gated_by("oltp"),
             ["tx.begin_oltp", "oltp.query", "oltp.exec"]
+        );
+        assert_eq!(
+            HostOp::gated_by("decisions"),
+            [
+                "math.simulate",
+                "math.optimize",
+                "math.run",
+                "math.latestRun",
+                "math.detail",
+                "math.liveParameters",
+                "math.setLiveParameters"
+            ]
         );
         assert!(HostOp::gated_by("fetch_max_bytes").is_empty());
     }

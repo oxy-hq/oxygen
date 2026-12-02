@@ -23,6 +23,8 @@ const KEYS: &[&str] = &[
     "refusal",
 ];
 const HEADLINE_KEYS: &[&str] = &["estimate", "significant", "verdict"];
+/// A decision's frozen prediction against the measurement, for the decision's track record.
+const DECISION_KEYS: &[&str] = &["verdict", "predicted", "measured", "measured_interval"];
 
 /// The glance of each run in `reported_run_ids` that has a results row, in one query.
 pub async fn glances_of(
@@ -57,6 +59,12 @@ pub fn pick(report: &Value) -> Value {
         _ => Value::Null,
     };
     out.insert("headline".into(), headline);
+    if let Some(d) = report.get("decision_check").filter(|d| d.is_object()) {
+        out.insert(
+            "decision_check".into(),
+            Value::Object(pick_keys(d, DECISION_KEYS)),
+        );
+    }
     Value::Object(out)
 }
 
@@ -85,6 +93,24 @@ mod tests {
                 "status": { "kind": "registered" }, "design": "groups", "directional": true,
                 "alpha": 0.2, "refusal": null,
                 "headline": { "estimate": 3.5, "significant": true, "verdict": "directional" }
+            })
+        );
+    }
+
+    #[test]
+    fn a_decision_check_keeps_its_verdict_and_numbers() {
+        let v = pick(&json!({
+            "headline": null,
+            "decision_check": {
+                "verdict": "agrees", "predicted": 22.0, "measured": 19.0,
+                "measured_interval": { "low": 4.0, "high": 34.0 }, "statement": "…", "run_id": "r"
+            }
+        }));
+        assert_eq!(
+            v["decision_check"],
+            json!({
+                "verdict": "agrees", "predicted": 22.0, "measured": 19.0,
+                "measured_interval": { "low": 4.0, "high": 34.0 }
             })
         );
     }

@@ -67,8 +67,20 @@ fn a_switchback_with_no_finished_pair_says_when_the_first_one_finishes() {
 
 #[test]
 fn an_interim_report_is_labelled_and_drops_what_would_extrapolate_or_write_back() {
-    let report = built_report(&full(), &effect(20.0, 5.0), None);
+    let mut cfg = full();
+    cfg.outcome.decision = Some(crate::config::DecisionPrediction {
+        name: "d".into(),
+        run_id: "r".into(),
+        candidate: 1,
+        metric: "m".into(),
+        predicted: 18.0,
+        predicted_low: None,
+        predicted_high: None,
+        parameters: Default::default(),
+    });
+    let report = built_report(&cfg, &effect(20.0, 5.0), None);
     assert!(report.treated_total.is_some() && report.projection.is_some());
+    assert!(report.decision_check.is_some());
     let v = as_interim(report, date(2026, 3, 19));
     assert_eq!(
         v.status,
@@ -82,6 +94,7 @@ fn an_interim_report_is_labelled_and_drops_what_would_extrapolate_or_write_back(
     assert!(v.projection.is_none());
     assert!(v.write_back.is_none());
     assert!(v.prediction.is_none());
+    assert!(v.decision_check.is_none() && v.decision_check_note.is_none());
     assert!(v.headline.is_some(), "the estimate itself is the point");
     let json = serde_json::to_value(&v.status).unwrap();
     assert_eq!(

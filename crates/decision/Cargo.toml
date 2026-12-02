@@ -1,0 +1,25 @@
+[package]
+name = "oxy-decision"
+description = "Simulate a policy over seeded scenarios and search its parameters"
+version.workspace = true
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+oxy-decision-wire = { path = "../decision-wire" }
+oxy-simulation = { path = "../simulation" }
+serde = { workspace = true, features = ["derive"] }
+serde_yaml = { workspace = true }
+thiserror = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+# One integration target, modules inside — a new top-level `tests/*.rs`
+# would add another multi-hundred-MB link to every full run.
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[lints]
+workspace = true

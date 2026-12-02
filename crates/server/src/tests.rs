@@ -106,6 +106,11 @@ fn the_composition_runs_every_experiment_kind() {
         assert!(kinds.contains(&kind), "no executor for `{kind}`: {kinds:?}");
     }
     assert!(
+        kinds.contains(&"decision_run"),
+        "no executor for `decision_run`: {kinds:?}"
+    );
+    assert!(seams.decision_runs.is_some(), "`ctx.math` has no door");
+    assert!(
         seams
             .global_ticks
             .iter()

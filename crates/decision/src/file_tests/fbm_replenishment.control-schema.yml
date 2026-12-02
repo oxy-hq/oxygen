@@ -1,0 +1,110 @@
+# The control schema for automatic FBM replenishment.
+#
+# What the policy may read, with each value's shape, default and bounds.
+# No condition, no formula: the rules stay in the policy's code. Every
+# default below is the value the job ran with before this file existed
+# (DECIDE_VERSION 2, 16 Oct 2026). Nothing new is proposed.
+#
+# A LEVER has a live value a person changes in the app: this file declares
+# its shape, default and bounds, the database holds the value. A CONSTANT has
+# no live value yet: the policy reads its default. The lever values a run
+# applies are the policy's parameters, its dials. HAND_OVERRIDES says how long
+# a quantity a person set on one listing outranks the policy.
+#
+# The policy cannot read this file at run time yet (the app bundle has no
+# YAML loader), so the code carries a mirror of these declarations and a test
+# fails when the two differ. Change this file first, then the mirror. This
+# file names no code file: the code points at the file.
+#
+# Terms follow Robert's overview of 6 Nov 2026: the policy is the function,
+# the parameters are its dials, this file declares the parameters and their
+# ranges. Tay's design calls this the policy file; the name "control schema"
+# can change when the team settles it.
+#
+# No `kind:` key on purpose. CI runs `oxy compile` over every YAML in the
+# tree, and what it does with a kind it does not know is unverified.
+
+version: 1
+metadata:
+  name: fbm_replenishment
+  objective: "Keep each FBM listing's buyable count at the sheet's figure, and never take a listing to 0 that FBA cannot cover"
+  owner: "BMG, Sineado"
+  translated_by: "Nick"
+  revision_note: "First file. Defaults equal DECIDE_VERSION 2 of 16 Oct 2026."
+
+target:
+  setpoint: fbm_suggested_reorder
+  measurement: fbm_buyable
+  for_each: fbm_listing
+  timezone: America/Vancouver
+
+mode:
+  enabled:
+    type: bool
+    default: false
+  dry_run:
+    type: bool
+    default: true
+  act_hours:
+    type: list<int>
+    min: 0
+    max: 23
+    default: [7]
+
+levers:
+  fbm_share_pct:
+    type: int
+    unit: percent
+    min: 1
+    max: 100
+    default: 75
+    note: "Share of NetSuite's available stock across the FBM pool the FBM column may ask for. The rest is held for Shopify, other marketplaces and wholesale."
+  allow_lower:
+    type: bool
+    default: false
+    note: "May a run set a listing below what shoppers can buy now."
+  allow_zero:
+    type: bool
+    default: false
+    note: "May a run take an FBM offer off sale. Applies even with allow_lower."
+  never_zero:
+    type: list<sku_pattern>
+    max_items: 2000
+    default: ["RFAK-*"]
+    note: "A run may lower these but never take them to 0. A trailing * matches a prefix."
+  include:
+    type: list<sku>
+    max_items: 2000
+    default: []
+    note: "Rows the run may touch. Empty means every eligible row."
+  exclude:
+    type: list<sku>
+    max_items: 2000
+    default: []
+    note: "Rows it never touches, whatever include says."
+  segments:
+    fbm_only:
+      type: bool
+      default: true
+      note: "Rows with no FBA position."
+    fba_backup:
+      type: bool
+      default: true
+      note: "Rows whose FBM listing backs an FBA one."
+
+hand_overrides:
+  raise: until_target_exceeds
+  cut: until_released
+  note: "A quantity a person set on one listing outranks the policy. A raise above the policy's figure is kept until the figure goes above it. A cut below it, 0 included, is kept until a person hands the listing back."
+
+constants:
+  fba_cover_min_days:
+    type: int
+    unit: days
+    min: 2
+    max: 7
+    default: 3
+    note: "FBA's sellable stock must cover this many days of sales at both channels' rates before a listing goes to 0. Runs are daily, the rate is the sheet's, rebuilt daily."
+
+record:
+  table: fbm_auto_run_items

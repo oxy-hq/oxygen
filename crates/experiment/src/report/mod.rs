@@ -2,6 +2,7 @@
 //! See `internal-docs/experiments.md` § "Results and the surface".
 
 mod build;
+mod decision;
 mod design;
 mod prior;
 mod spillover;
@@ -10,6 +11,8 @@ mod types;
 mod validity;
 mod waves;
 
+#[cfg(test)]
+mod decision_tests;
 #[cfg(test)]
 mod design_tests;
 #[cfg(test)]

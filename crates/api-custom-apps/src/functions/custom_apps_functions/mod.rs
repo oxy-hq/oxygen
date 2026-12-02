@@ -124,6 +124,10 @@ pub mod runtime;
 mod sdk_testing_drift;
 /// The always-compiled dependency-inversion seam (see `seam.rs`).
 pub use oxy_app_core::function_seam as seam;
+/// The decision isolate: one warm V8 isolate per decision run, calling the
+/// decision module's batched named exports.
+#[cfg(feature = "custom-app-functions")]
+pub mod decision;
 /// Whether an invocation reads a branch, so may not start production work.
 #[cfg(feature = "custom-app-functions")]
 mod staged_invocation;
@@ -296,6 +300,11 @@ struct FunctionManifestEntry {
     /// staff read accounts in.
     #[serde(default)]
     platform: Option<PlatformSpec>,
+    /// Opt-in capability for `ctx.math` — start and read the app's own
+    /// decision runs (fail-closed: absent → every call rejected, in every
+    /// environment).
+    #[serde(default)]
+    decisions: Option<DecisionsSpec>,
     /// `"oxygen": { … }` — the platform actions this function asks for, which
     /// it calls under `ctx.oxygen` (`"frontline": { "devices": "manage" }`,
     /// `"sourceUploads": { "pipelines": [...] }`). Asks, never grants: an org admin approves it
@@ -378,6 +387,14 @@ struct NotifyKindSpec {
 struct OrgSpec {
     #[serde(default)]
     read: Option<bool>,
+}
+
+/// `"decisions": { "enabled": true }` — opt in to `ctx.math`. A gate: the
+/// decisions a run may name are the app's own, never listed here.
+#[derive(Debug, Deserialize, Default, Clone)]
+struct DecisionsSpec {
+    #[serde(default)]
+    enabled: Option<bool>,
 }
 
 /// `"platform": { "facts": true }` — opt in to `ctx.platform.facts()`. Read
@@ -489,6 +506,31 @@ struct OltpSpec {
     enabled: Option<bool>,
 }
 
+/// The read gates on the org and the platform a manifest opens, each fail-closed.
+impl FunctionManifestEntry {
+    /// Whether `ctx.org.people()` is permitted (fail-closed default: false).
+    fn org_read(&self) -> bool {
+        self.org.as_ref().and_then(|o| o.read).unwrap_or(false)
+    }
+
+    /// Whether `ctx.platform.facts()` is permitted by the manifest (fail-closed
+    /// default: false). The deployment's internal orgs decide the rest.
+    fn platform_facts(&self) -> bool {
+        self.platform
+            .as_ref()
+            .and_then(|p| p.facts)
+            .unwrap_or(false)
+    }
+
+    /// Whether `ctx.math` is permitted (fail-closed default: false).
+    fn decisions(&self) -> bool {
+        self.decisions
+            .as_ref()
+            .and_then(|d| d.enabled)
+            .unwrap_or(false)
+    }
+}
+
 impl FunctionManifestEntry {
     /// The qualified event types this function listens to, as written in `on`.
     // Read by the event admission and reconcile tasks that follow.
@@ -533,20 +575,6 @@ impl FunctionManifestEntry {
     /// Whether `ctx.secrets.set` is permitted (fail-closed default: false).
     fn secrets_write(&self) -> bool {
         self.secrets.as_ref().and_then(|s| s.write).unwrap_or(false)
-    }
-
-    /// Whether `ctx.org.people()` is permitted (fail-closed default: false).
-    fn org_read(&self) -> bool {
-        self.org.as_ref().and_then(|o| o.read).unwrap_or(false)
-    }
-
-    /// Whether `ctx.platform.facts()` is permitted by the manifest (fail-closed
-    /// default: false). The deployment's internal orgs decide the rest.
-    fn platform_facts(&self) -> bool {
-        self.platform
-            .as_ref()
-            .and_then(|p| p.facts)
-            .unwrap_or(false)
     }
 
     /// The platform actions this function asks for (fail-closed: nothing
@@ -3090,498 +3118,29 @@ fn sanitize_request_headers(
 }
 
 #[cfg(test)]
-mod event_keys_tests {
-    use super::FunctionManifestEntry;
-
-    #[test]
-    fn function_manifest_entry_parses_on_and_events() {
-        let one: FunctionManifestEntry = serde_json::from_value(serde_json::json!({
-            "on": "locations/statement.uploaded",
-            "events": { "publish": ["report.ingested"] },
-            "timeoutSeconds": 60
-        }))
-        .unwrap();
-        assert_eq!(one.subscribes(), vec!["locations/statement.uploaded"]);
-        assert_eq!(one.publishes(), ["report.ingested"]);
-
-        let many: FunctionManifestEntry =
-            serde_json::from_value(serde_json::json!({ "on": ["a/x", "b/y"] })).unwrap();
-        assert_eq!(many.subscribes(), vec!["a/x", "b/y"]);
-        assert!(many.publishes().is_empty());
-
-        let none: FunctionManifestEntry = serde_json::from_value(serde_json::json!({})).unwrap();
-        assert!(none.subscribes().is_empty());
-    }
-
-    /// A table `on` must not cost a function the rest of its entry: an older
-    /// binary that fails this parse drops the function's retries, webhook and
-    /// capabilities (the deploy-order rule).
-    #[test]
-    fn a_table_on_parses_and_keeps_the_rest_of_the_entry() {
-        for on in [
-            serde_json::json!({ "table": "db:s.t" }),
-            serde_json::json!(["a/x", { "table": "db:s.t" }]),
-        ] {
-            let entry: FunctionManifestEntry = serde_json::from_value(
-                serde_json::json!({ "on": on, "timeoutSeconds": 60, "airhouse": { "enabled": true } }),
-            )
-            .unwrap();
-            assert!(entry.subscribes().len() <= 1, "tables are not event types");
-            assert!(entry.airhouse.is_some());
-        }
-    }
-}
+#[path = "mod_tests/event_keys_tests.rs"]
+mod event_keys_tests;
 
 #[cfg(test)]
-mod fetch_cap_tests {
-    use super::{FunctionManifestEntry, resolve_fetch_max_bytes};
-
-    fn entry(json: serde_json::Value) -> FunctionManifestEntry {
-        serde_json::from_value(json).unwrap()
-    }
-
-    #[test]
-    fn absent_means_the_host_default_not_zero() {
-        // The critical case: `None` must reach the host so it falls back to
-        // FETCH_MAX_BYTES. A `0` here would deny every fetch instead.
-        assert_eq!(resolve_fetch_max_bytes(&entry(serde_json::json!({}))), None);
-        assert_eq!(
-            resolve_fetch_max_bytes(&entry(serde_json::json!({ "fetch": {} }))),
-            None
-        );
-        // An explicit 0 is nonsense, not a deny-all — treat it as unspecified.
-        assert_eq!(
-            resolve_fetch_max_bytes(&entry(
-                serde_json::json!({ "fetch": { "maxResponseBytes": 0 } })
-            )),
-            None
-        );
-    }
-
-    #[test]
-    fn a_declared_value_is_honoured_and_clamped_to_the_platform_ceiling() {
-        // 32 MiB — comfortably above the 10 MiB default, below the ceiling.
-        assert_eq!(
-            resolve_fetch_max_bytes(&entry(
-                serde_json::json!({ "fetch": { "maxResponseBytes": 33_554_432u64 } })
-            )),
-            Some(33_554_432)
-        );
-        // A manifest cannot talk its way past the platform: 200 MiB clamps to
-        // the 100 MiB default ceiling.
-        assert_eq!(
-            resolve_fetch_max_bytes(&entry(
-                serde_json::json!({ "fetch": { "maxResponseBytes": 209_715_200u64 } })
-            )),
-            Some(100 * 1024 * 1024)
-        );
-    }
-
-    #[test]
-    fn an_unrelated_manifest_is_unaffected() {
-        // Every function shipped before this field existed must keep the
-        // built-in default rather than acquiring a cap.
-        let e = entry(serde_json::json!({
-            "route": true, "timeoutSeconds": 120, "destinations": ["clickhouse"]
-        }));
-        assert_eq!(resolve_fetch_max_bytes(&e), None);
-    }
-}
+#[path = "mod_tests/fetch_cap_tests.rs"]
+mod fetch_cap_tests;
 
 #[cfg(test)]
-mod request_header_tests {
-    use super::sanitize_request_headers;
-    use axum::http::HeaderMap;
-
-    fn hm(pairs: &[(&str, &str)]) -> HeaderMap {
-        let mut h = HeaderMap::new();
-        for (k, v) in pairs {
-            h.insert(
-                axum::http::HeaderName::from_bytes(k.as_bytes()).unwrap(),
-                v.parse().unwrap(),
-            );
-        }
-        h
-    }
-
-    // The one that matters. `oxy_session` and the bearer header carry the same
-    // JWT, so either one reaching app code is an escalation from "app author"
-    // to "any viewer of the app".
-    #[test]
-    fn credentials_never_reach_the_function() {
-        let out = sanitize_request_headers(&hm(&[
-            ("cookie", "oxy_session=eyJhbGciOi.REAL_JWT"),
-            ("authorization", "Bearer eyJhbGciOi.REAL_JWT"),
-            ("proxy-authorization", "Basic abc"),
-            ("x-api-key", "sk-live-123"),
-            ("x-oxy-required-role", "admin"),
-            ("content-type", "application/json"),
-        ]));
-        assert_eq!(out.keys().collect::<Vec<_>>(), vec!["content-type"]);
-        // Belt and braces: no value anywhere in the output carries the token.
-        assert!(
-            !out.values().any(|v| v.contains("REAL_JWT")),
-            "a credential leaked into the isolate: {out:?}"
-        );
-    }
-
-    #[test]
-    fn webhook_signatures_pass_without_needing_a_pr_per_provider() {
-        let out = sanitize_request_headers(&hm(&[
-            ("stripe-signature", "t=1,v1=abc"),
-            ("x-hub-signature-256", "sha256=abc"),
-            ("x-slack-request-timestamp", "1700000000"),
-            ("x-shopify-hmac-sha256", "abc="),
-        ]));
-        assert_eq!(out.len(), 4, "{out:?}");
-    }
-
-    #[test]
-    fn a_repeated_header_keeps_its_first_value() {
-        // `HeaderMap::get` — which the authenticator uses — returns the first
-        // value, so app code must see the same one. Platform and app disagreeing
-        // about which value is real for one request is the smuggling shape.
-        let mut h = HeaderMap::new();
-        h.append("x-forwarded-for", "1.1.1.1".parse().unwrap());
-        h.append("x-forwarded-for", "2.2.2.2".parse().unwrap());
-        let out = sanitize_request_headers(&h);
-        assert_eq!(
-            out.get("x-forwarded-for").map(String::as_str),
-            Some("1.1.1.1")
-        );
-        assert_eq!(
-            h.get("x-forwarded-for").unwrap().to_str().unwrap(),
-            out["x-forwarded-for"],
-            "must agree with what HeaderMap::get sees"
-        );
-    }
-
-    #[test]
-    fn unknown_non_x_headers_are_dropped_and_names_are_lowercased() {
-        let out = sanitize_request_headers(&hm(&[
-            ("Content-Type", "text/csv"),
-            ("referer", "https://example.com"),
-            ("forwarded", "for=1.2.3.4"),
-        ]));
-        // Conservative default: only the allowlisted one survives, lowercased.
-        assert_eq!(
-            out.get("content-type").map(String::as_str),
-            Some("text/csv")
-        );
-        assert!(!out.contains_key("referer"), "{out:?}");
-        assert!(!out.contains_key("forwarded"), "{out:?}");
-    }
-}
+#[path = "mod_tests/request_header_tests.rs"]
+mod request_header_tests;
 
 #[cfg(test)]
-mod job_policy_tests {
-    use super::function_task_policy;
-    use agentic_core::delegation::BackoffStrategy;
-    use serde_json::json;
-
-    #[test]
-    fn no_retries_block_is_none() {
-        assert!(function_task_policy(&json!({ "route": true })).is_none());
-    }
-
-    #[test]
-    fn single_attempt_is_none() {
-        // maxAttempts: 1 means "try once" — no retry policy.
-        assert!(function_task_policy(&json!({ "retries": { "maxAttempts": 1 } })).is_none());
-    }
-
-    #[test]
-    fn maps_attempts_to_retries_and_exponential_backoff() {
-        let policy = function_task_policy(&json!({
-            "retries": { "maxAttempts": 3, "minTimeoutMs": 2000, "maxTimeoutMs": 40000 }
-        }))
-        .expect("expected a policy");
-        let retry = policy.retry.expect("expected retry");
-        // 3 attempts total = 2 retries after the first.
-        assert_eq!(retry.max_retries, 2);
-        match retry.backoff {
-            BackoffStrategy::Exponential {
-                initial_delay_ms,
-                max_delay_ms,
-            } => {
-                assert_eq!(initial_delay_ms, 2000);
-                assert_eq!(max_delay_ms, 40000);
-            }
-            other => panic!("expected exponential backoff, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn defaults_backoff_window_when_omitted() {
-        let policy =
-            function_task_policy(&json!({ "retries": { "maxAttempts": 2 } })).expect("policy");
-        match policy.retry.unwrap().backoff {
-            BackoffStrategy::Exponential {
-                initial_delay_ms,
-                max_delay_ms,
-            } => {
-                assert_eq!(initial_delay_ms, 1000);
-                assert_eq!(max_delay_ms, 30000);
-            }
-            other => panic!("expected exponential backoff, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn caps_runaway_retry_count() {
-        let policy =
-            function_task_policy(&json!({ "retries": { "maxAttempts": 9999 } })).expect("policy");
-        assert_eq!(policy.retry.unwrap().max_retries, super::MAX_JOB_RETRIES);
-    }
-}
+#[path = "mod_tests/job_policy_tests.rs"]
+mod job_policy_tests;
 
 #[cfg(test)]
-mod function_status_tests {
-    use super::success_sse_body;
-
-    /// The terminal frame carries the status the FUNCTION returned.
-    ///
-    /// This was hardcoded `200`, so a handler answering 403 framed as a success
-    /// and the SDK resolved it. Asserted on the pure helper because the failure
-    /// is invisible from here — it surfaces as a client that never sees a
-    /// rejection, three layers away.
-    #[test]
-    fn the_done_frame_carries_the_status_it_was_given() {
-        let body = success_sse_body(r#"{"error":"forbidden"}"#, 403);
-        assert!(
-            body.contains(r#""status":403"#),
-            "the done frame must report the function's status: {body}"
-        );
-        // And the payload still arrives as a parsed value, not a re-encoded
-        // string — the property the SDK's single `JSON.parse` depends on.
-        assert!(
-            body.contains(r#"data: {"error":"forbidden"}"#),
-            "the body must be emitted as a JSON value: {body}"
-        );
-    }
-
-    /// A 2xx that is not 200 is passed through unaltered.
-    ///
-    /// A naive `status == 200` check anywhere in this path would turn every
-    /// 201 or 204 into a rejection on the SDK side.
-    #[test]
-    fn a_created_status_is_not_normalised_to_200() {
-        assert!(success_sse_body("{}", 201).contains(r#""status":201"#));
-    }
-
-    /// A replay of a row written before `result_status` existed reports 200.
-    ///
-    /// Those rows genuinely do not know what they returned, and 200 is what
-    /// they were already being reported as — so the fallback is the status quo
-    /// rather than an assertion. Pinned because a backfill to some other
-    /// default would silently change what every historical replay claims.
-    #[test]
-    fn a_missing_stored_status_replays_as_200() {
-        let stored: Option<i16> = None;
-        let body = success_sse_body("{}", stored.unwrap_or(200) as u16);
-        assert!(body.contains(r#""status":200"#), "{body}");
-    }
-}
+#[path = "mod_tests/function_status_tests.rs"]
+mod function_status_tests;
 
 #[cfg(test)]
-mod org_capability_tests {
-    use super::FunctionManifestEntry;
-
-    /// `ctx.org.people()` is DENIED unless the manifest asks for it.
-    ///
-    /// Every arm here is a way an author could fail to declare the capability,
-    /// and all of them must land on `false`. A capability that fails OPEN is
-    /// not a bug in a feature, it is a directory handed to a bundle the tenant
-    /// did not write — so the absence cases are asserted individually rather
-    /// than as one "default is false".
-    #[test]
-    fn org_read_fails_closed_on_every_way_of_not_asking() {
-        let deny = [
-            ("no manifest block at all", r#"{}"#),
-            ("an empty org block", r#"{"org":{}}"#),
-            ("read explicitly false", r#"{"org":{"read":false}}"#),
-            ("org present but null", r#"{"org":null}"#),
-            // A neighbouring capability must not carry this one in with it.
-            (
-                "some OTHER capability granted",
-                r#"{"storage":{"read":true},"email":{"send":true}}"#,
-            ),
-        ];
-        for (why, json) in deny {
-            let m: FunctionManifestEntry = serde_json::from_str(json)
-                .unwrap_or_else(|e| panic!("{why}: manifest did not parse: {e}"));
-            assert!(!m.org_read(), "org.read must be denied when there is {why}");
-        }
-
-        // And the one shape that grants it actually does, so the test above is
-        // not passing because `org_read()` returns false unconditionally.
-        let granted: FunctionManifestEntry =
-            serde_json::from_str(r#"{"org":{"read":true}}"#).unwrap();
-        assert!(
-            granted.org_read(),
-            "org.read must be granted when asked for"
-        );
-    }
-
-    /// Declaring the directory does not quietly grant anything else.
-    ///
-    /// The capabilities are independent by construction, and this pins that:
-    /// an app that wants to name a colleague has not thereby asked to email
-    /// one, write a secret, or reach the app's storage silo.
-    #[test]
-    fn asking_for_the_directory_grants_only_the_directory() {
-        let m: FunctionManifestEntry = serde_json::from_str(r#"{"org":{"read":true}}"#).unwrap();
-        assert!(m.org_read());
-        assert!(!m.email_send(), "org.read must not imply email.send");
-        assert!(!m.secrets_write(), "org.read must not imply secrets.write");
-        assert!(!m.storage_read(), "org.read must not imply storage.read");
-        assert!(!m.storage_write(), "org.read must not imply storage.write");
-        assert!(
-            !m.platform_facts(),
-            "org.read must not imply platform.facts"
-        );
-    }
-
-    /// `ctx.platform.facts()` is DENIED unless the manifest asks for it, by
-    /// the one shape that grants it, and asking grants nothing else.
-    #[test]
-    fn platform_facts_fails_closed_on_every_way_of_not_asking() {
-        let deny = [
-            ("no manifest block at all", r#"{}"#),
-            ("an empty platform block", r#"{"platform":{}}"#),
-            ("facts explicitly false", r#"{"platform":{"facts":false}}"#),
-            ("platform present but null", r#"{"platform":null}"#),
-            ("the org directory instead", r#"{"org":{"read":true}}"#),
-        ];
-        for (why, json) in deny {
-            let m: FunctionManifestEntry = serde_json::from_str(json)
-                .unwrap_or_else(|e| panic!("{why}: manifest did not parse: {e}"));
-            assert!(
-                !m.platform_facts(),
-                "platform.facts must be denied when there is {why}"
-            );
-        }
-        let granted: FunctionManifestEntry =
-            serde_json::from_str(r#"{"platform":{"facts":true}}"#).unwrap();
-        assert!(
-            granted.platform_facts(),
-            "platform.facts must be granted when asked for"
-        );
-        assert!(
-            !granted.org_read(),
-            "platform.facts must not imply org.read"
-        );
-        assert!(
-            !granted.email_send(),
-            "platform.facts must not imply email.send"
-        );
-        assert!(
-            !granted.storage_read(),
-            "platform.facts must not imply storage.read"
-        );
-    }
-}
+#[path = "mod_tests/org_capability_tests.rs"]
+mod org_capability_tests;
 
 #[cfg(test)]
-mod webhook_contract_tests {
-    use super::{WebhookContract, function_webhook_contract};
-
-    fn manifest(webhook: serde_json::Value) -> serde_json::Value {
-        serde_json::json!({ "route": true, "webhook": webhook })
-    }
-
-    #[test]
-    fn reads_a_complete_declaration() {
-        let m = manifest(serde_json::json!({
-            "secretVar": "UBER_SIGNING_KEYS",
-            "signatureHeader": "x-uber-signature",
-            "encoding": "base64",
-        }));
-        assert_eq!(
-            function_webhook_contract(&m),
-            Some(WebhookContract {
-                secret_var: "UBER_SIGNING_KEYS".to_string(),
-                signature_header: "x-uber-signature".to_string(),
-                encoding: "base64".to_string(),
-                signature_prefix: None,
-            })
-        );
-    }
-
-    /// GitHub's `sha256=<hex>`: the prefix is part of the contract, so the
-    /// route strips exactly that and nothing it was not told about. An empty
-    /// string means none, so a manifest cannot declare a no-op prefix that
-    /// reads as "declared" in a listing.
-    #[test]
-    fn reads_a_signature_prefix() {
-        let m = manifest(serde_json::json!({
-            "secretVar": "GITHUB_WEBHOOK_SECRET",
-            "signatureHeader": "x-hub-signature-256",
-            "signaturePrefix": "sha256=",
-        }));
-        assert_eq!(
-            function_webhook_contract(&m)
-                .unwrap()
-                .signature_prefix
-                .as_deref(),
-            Some("sha256=")
-        );
-        let m = manifest(serde_json::json!({
-            "secretVar": "K",
-            "signatureHeader": "x-sig",
-            "signaturePrefix": "",
-        }));
-        assert_eq!(
-            function_webhook_contract(&m).unwrap().signature_prefix,
-            None
-        );
-    }
-
-    /// Hex is the default because it is what most providers send (Uber included),
-    /// so the common manifest does not have to say so.
-    #[test]
-    fn encoding_defaults_to_hex() {
-        let m = manifest(serde_json::json!({
-            "secretVar": "K",
-            "signatureHeader": "x-sig",
-        }));
-        assert_eq!(function_webhook_contract(&m).unwrap().encoding, "hex");
-    }
-
-    /// No `webhook:` block is the 404 case — the function exists and is
-    /// invocable by its owner, but it is not a webhook endpoint, and an
-    /// anonymous caller learns nothing about it.
-    #[test]
-    fn a_function_without_a_webhook_block_has_no_contract() {
-        let m = serde_json::json!({ "route": true, "timeoutSeconds": 30 });
-        assert_eq!(function_webhook_contract(&m), None);
-    }
-
-    /// A half-written declaration must fail CLOSED. Both of these would
-    /// otherwise leave an anonymous route with nothing to verify against: no
-    /// secret to check, or no header to read the signature from.
-    #[test]
-    fn an_incomplete_declaration_yields_no_contract() {
-        for partial in [
-            serde_json::json!({ "signatureHeader": "x-sig" }),
-            serde_json::json!({ "secretVar": "K" }),
-            serde_json::json!({}),
-        ] {
-            assert_eq!(
-                function_webhook_contract(&manifest(partial.clone())),
-                None,
-                "incomplete webhook block yielded a contract: {partial}"
-            );
-        }
-    }
-
-    /// An unparseable manifest is not a webhook endpoint either — it must not
-    /// panic, and it must not resolve to a contract.
-    #[test]
-    fn a_malformed_manifest_yields_no_contract() {
-        assert_eq!(
-            function_webhook_contract(&serde_json::json!("not an object")),
-            None
-        );
-    }
-}
+#[path = "mod_tests/webhook_contract_tests.rs"]
+mod webhook_contract_tests;

@@ -324,6 +324,23 @@ async fn op_ctx_platform_facts(
         .await?)
 }
 
+/// `ctx.math.*` — bridge to `FunctionHost::math`. `op` is `simulate` /
+/// `optimize` / `run`, `payload` its arguments (JSON-stringified by
+/// `__wrapOp`); the app a run belongs to is the host's.
+#[op2]
+#[string]
+async fn op_ctx_math(
+    state: Rc<RefCell<OpState>>,
+    #[string] op: String,
+    #[string] payload_json: String,
+) -> Result<String, JsErrorBox> {
+    let host = host_sender(&state)?;
+    let payload = neutral::parse_payload(&payload_json);
+    Ok(host
+        .call("ctx.math", |reply| HostCall::Math { op, payload, reply })
+        .await?)
+}
+
 /// `ctx.oxygen.*` — bridge to `FunctionHost::app_action`. `op` is the
 /// sub-op (`frontline.devices.list`, `sourceUploads.report`); an unknown one is
 /// refused by the broker as an unknown op. Nothing here names an org.
@@ -441,6 +458,7 @@ deno_core::extension!(
         op_ctx_org_places,
         op_ctx_org_assignments,
         op_ctx_platform_facts,
+        op_ctx_math,
         op_ctx_oxygen,
         op_ctx_tx,
         op_ctx_oltp,

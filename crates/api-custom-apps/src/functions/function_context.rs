@@ -30,10 +30,14 @@ use agentic_runtime::crud::TaskScope;
 use agentic_runtime::drivers::{AirwayRuns, StartAirway};
 use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::project_host::ProjectHost;
-use oxy_app_core::function_seam::FunctionProjectContext;
+use oxy_app_core::function_seam::{
+    DecisionDetailQuery, DecisionLatestRun, DecisionLiveTarget, DecisionRunError, DecisionRunStart,
+    DecisionRuns, FunctionProjectContext,
+};
 use oxy_shared::errors::OxyError;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;
+use uuid::Uuid;
 
 /// The request's project context, as an Oxy Function sees it, with the airway
 /// driver port its Airway seed starts on.
@@ -113,6 +117,73 @@ impl FunctionProjectContext for OxyFunctionContext {
             .await
             .map_err(|e| format!("failed to start airway run: {e}"))
     }
+
+    /// `ctx.math.simulate` / `optimize`: the public route's start, as the app, through the
+    /// decision surface the composition root installed (`SurfaceSeams::decision_runs`).
+    async fn start_decision_run(
+        &self,
+        db: &DatabaseConnection,
+        start: DecisionRunStart,
+    ) -> Result<Uuid, DecisionRunError> {
+        decision_runs()?.start_for_app(db, start).await
+    }
+
+    /// `ctx.math.run`: the poll route's view of one of the app's own runs.
+    async fn read_decision_run(
+        &self,
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+        app_slug: &str,
+        run_id: Uuid,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError> {
+        decision_runs()?
+            .read_for_app(db, workspace_id, app_slug, run_id)
+            .await
+    }
+
+    /// `ctx.math.latestRun`: the newest done run of a decision and mode the app may read.
+    async fn latest_decision_run(
+        &self,
+        db: &DatabaseConnection,
+        query: DecisionLatestRun,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError> {
+        decision_runs()?.latest_for_app(db, query).await
+    }
+
+    /// `ctx.math.detail`: the per-entity detail of a run the app may read.
+    async fn read_decision_detail(
+        &self,
+        db: &DatabaseConnection,
+        query: DecisionDetailQuery,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError> {
+        decision_runs()?.detail_for_app(db, query).await
+    }
+
+    /// `ctx.math.liveParameters`: the decision's stored live values and overrides.
+    async fn read_decision_live(
+        &self,
+        db: &DatabaseConnection,
+        target: DecisionLiveTarget,
+    ) -> Result<serde_json::Value, DecisionRunError> {
+        decision_runs()?.read_live_for_app(db, target).await
+    }
+
+    /// `ctx.math.setLiveParameters`: the app's write of its own levers' rows.
+    async fn write_decision_live(
+        &self,
+        db: &DatabaseConnection,
+        target: DecisionLiveTarget,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, DecisionRunError> {
+        decision_runs()?.write_live_for_app(db, target, body).await
+    }
+}
+
+/// The installed decision surface, or the refusal a process without one gives.
+fn decision_runs() -> Result<&'static Arc<dyn DecisionRuns>, DecisionRunError> {
+    oxy_app_core::seams::decision_runs().ok_or_else(|| {
+        DecisionRunError::Internal("this process cannot start or read decision runs".into())
+    })
 }
 
 #[cfg(test)]

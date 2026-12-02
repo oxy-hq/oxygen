@@ -255,6 +255,7 @@ function outcome(r: Reader, v: DesignFormValues) {
   if (mde !== undefined) out.mde_at_proposal = mde;
   const prior = r.decimal("priorValue", v.priorValue);
   if (prior !== undefined) out.prior_coefficient = { value: prior, source: v.priorSource };
+  if (v.decision) out.decision = v.decision;
   return out as ExperimentDefinition["outcome"];
 }
 

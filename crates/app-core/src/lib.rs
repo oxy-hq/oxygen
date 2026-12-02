@@ -28,6 +28,9 @@ pub mod custom_app_env_request;
 pub mod custom_app_environment;
 pub mod custom_apps_host_dispatch;
 pub mod custom_domain_host;
+/// The decision engine's seam to the decision-module isolate (errors today).
+pub mod decision_ports;
+pub mod decision_seam;
 pub mod default_branch;
 pub mod emails;
 pub mod fleet_claim;

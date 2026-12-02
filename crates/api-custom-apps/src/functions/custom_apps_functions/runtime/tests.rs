@@ -130,6 +130,19 @@ impl MockHost {
 }
 
 #[async_trait::async_trait]
+impl super::MathHost for MockHost {
+    /// Echo what crossed the boundary, so a test sees the payload the
+    /// binding built.
+    async fn math(
+        &self,
+        op: String,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        Ok(serde_json::json!({ "op": op, "payload": payload }))
+    }
+}
+
+#[async_trait::async_trait]
 impl FunctionHost for MockHost {
     fn capabilities(&self) -> &FunctionCapabilities {
         static EVERYTHING: std::sync::LazyLock<FunctionCapabilities> =

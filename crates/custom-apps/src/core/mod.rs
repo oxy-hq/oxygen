@@ -26,6 +26,7 @@ pub mod cache;
 pub mod calls;
 pub mod catalog;
 pub mod custom_domains;
+pub mod decision_uses;
 pub mod env_resolve;
 pub mod environments;
 pub mod events;

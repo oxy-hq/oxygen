@@ -36,6 +36,8 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
 use crate::common::{Schema, fresh_db};
 
+mod columns;
+
 enum Placement {
     /// Belongs in Oxy's database. The reason is what a reviewer checks.
     Control(&'static str),
@@ -424,6 +426,40 @@ const TABLES: &[(&str, Placement)] = &[
             holds: "run status with params, result summary and outputs",
             belongs: "outputs → org OLTP; status stays",
         },
+    ),
+    (
+        "decision_builds",
+        Control("which decision module builds a workspace published, and their hashes"),
+    ),
+    (
+        "decision_control_schemas",
+        Control("compiled decision model / control schema definitions"),
+    ),
+    (
+        "decision_definitions",
+        Control("compiled decision model / control schema definitions"),
+    ),
+    (
+        "decision_environments",
+        Control("which decision build each environment serves"),
+    ),
+    (
+        "decision_run_candidates",
+        Backlog {
+            holds: "candidate results: org-derived metric quantiles and paired differences",
+            belongs: "the workspace's Airhouse",
+        },
+    ),
+    (
+        "decision_run_scenario_metrics",
+        Backlog {
+            holds: "candidate × scenario metric totals; the run's resume checkpoint",
+            belongs: "the workspace's Airhouse",
+        },
+    ),
+    (
+        "decision_runs",
+        Control("decision run lifecycle, hashes, budgets and progress"),
     ),
     (
         "document_ask_sessions",

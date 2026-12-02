@@ -17,6 +17,8 @@ use crate::{PipelineBuilder, ThinkingMode};
 
 // ── PipelineTaskExecutor ─────────────────────────────────────────────────────
 
+pub use agentic_runtime::worker::no_custom_executor;
+
 /// Knows how to start analytics pipelines and automation executions.
 ///
 /// Injected into the [`Worker`](agentic_runtime::worker::Worker) by the

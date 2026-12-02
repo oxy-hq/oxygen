@@ -215,27 +215,41 @@ pub struct WorkerSeams {
     /// a worker both raises and delivers notifications, so it refuses to start
     /// without them.
     pub notifications: Option<crate::router::NotificationsSeam>,
+    /// `ctx.math`'s starts and reads (`SurfaceSeams::decision_runs`), installed
+    /// process-wide for the functions this worker runs.
+    pub decision_runs: Option<std::sync::Arc<dyn oxy_app_core::function_seam::DecisionRuns>>,
+}
+
+impl WorkerSeams {
+    /// Before anything is built: refuse a worker missing what its fleet relies on, and
+    /// install what the process reads globally.
+    fn require_and_install(&mut self) -> Result<(), OxyError> {
+        // A worker without an executor for a kind `oxy-app` queues would claim those
+        // tasks and fail them as unknown.
+        crate::router::require_task_kinds(&self.tasks).map_err(OxyError::RuntimeError)?;
+        crate::router::install_global_ticks(&self.global_ticks);
+        // `ctx.math`'s starts and reads, for the functions this worker runs.
+        oxy_app_core::seams::install_decision_runs(self.decision_runs.take());
+        crate::router::require_notifications(self.notifications.as_ref())
+            .map_err(OxyError::RuntimeError)?;
+        // Nothing else on a split fleet runs these, so a worker without them is a
+        // composition error, not a smaller worker.
+        crate::router::require_fleet_jobs(&self.fleet_jobs).map_err(OxyError::RuntimeError)
+    }
 }
 
 /// Entry point for `oxy worker`.
 ///
 /// Bootstraps the orchestrator, logs config, then blocks on SIGINT/SIGTERM.
 #[tracing::instrument(skip_all, fields(worker_id = tracing::field::Empty, version = tracing::field::Empty))]
-pub async fn run_worker(args: WorkerArgs, seams: WorkerSeams) -> Result<(), OxyError> {
+pub async fn run_worker(args: WorkerArgs, mut seams: WorkerSeams) -> Result<(), OxyError> {
+    seams.require_and_install()?;
     let WorkerSeams {
         tasks: custom_tasks,
-        global_ticks,
         fleet_jobs,
         notifications,
+        ..
     } = seams;
-    // Before anything is built: a worker without an executor for a kind
-    // `oxy-app` queues would claim those tasks and fail them as unknown.
-    crate::router::require_task_kinds(&custom_tasks).map_err(OxyError::RuntimeError)?;
-    crate::router::install_global_ticks(&global_ticks);
-    crate::router::require_notifications(notifications.as_ref()).map_err(OxyError::RuntimeError)?;
-    // Nothing else on a split fleet runs these, so a worker without them is a
-    // composition error, not a smaller worker.
-    crate::router::require_fleet_jobs(&fleet_jobs).map_err(OxyError::RuntimeError)?;
 
     // The worker is a separate PROCESS, so `start_server_and_web_app`'s
     // registration does not reach it — and background work is where `notify`
@@ -572,7 +586,8 @@ fn spawn_worker_run_drivers(
         crate::agentic_surface::CustomTasks::new(
             std::sync::Arc::from(custom_tasks),
             &agentic_state,
-        ),
+        )
+        .with_production_decision_host(),
         StartupPass::Skip,
     );
 }
@@ -853,7 +868,7 @@ async fn tick_once(
 ///
 /// Using the canonical platform validators keeps this guard in sync with
 /// the actual connection layer automatically.
-fn require_database_url() -> Result<(), OxyError> {
+pub(super) fn require_database_url() -> Result<(), OxyError> {
     match DatabaseAuthMode::from_env()? {
         DatabaseAuthMode::Iam => IamConfig::from_env().map(|_| ()),
         DatabaseAuthMode::Password => {

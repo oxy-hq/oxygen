@@ -6,6 +6,7 @@
 use crate::config::{Assignment, Direction, measure_label};
 use crate::engine_in::EffectIn;
 
+use super::decision::decision_check;
 use super::design::{assumptions, cell, design_kind, estimand, projection, treated_total};
 use super::prior::{
     alpha_per_outcome, is_directional, prediction, ratio_view, verdict, write_back_view,
@@ -39,17 +40,9 @@ pub fn build_report(i: ReportInput<'_>) -> ReportView {
     let kind = design_kind(i.config);
     let alpha = i.config.outcome.alpha;
     let substitution = substitution(&i, kind);
-    let status = if i.aborted {
-        ReportStatus::Aborted {
-            reason: i.abort_reason.map(str::to_string),
-            levers_kept: i.levers_kept,
-        }
-    } else if i.retrospective {
-        ReportStatus::Retrospective
-    } else {
-        ReportStatus::Registered
-    };
+    let status = status_of(&i);
     let (prediction, prediction_note) = prediction(&i);
+    let (decision_check, decision_check_note) = decision_check(&i);
     ReportView {
         label: label(&status, i.measured_until),
         status,
@@ -59,12 +52,7 @@ pub fn build_report(i: ReportInput<'_>) -> ReportView {
         unit: i.config.for_each.clone(),
         design: kind,
         grain: i.config.design.grain,
-        estimand: match &i.config.outcome.denominator {
-            Some(_) => RATIO_ESTIMAND.to_string(),
-            None if proportional => PROPORTIONAL_ESTIMAND.to_string(),
-            None if synthetic::is_synthetic(i.config) => synthetic::estimand(i.config),
-            None => estimand(kind, i.config.design.grain),
-        },
+        estimand: estimand_of(&i, kind, proportional),
         directional: is_directional(alpha),
         alpha,
         alpha_per_outcome: alpha_per_outcome(alpha, i.config.outcome.family),
@@ -100,6 +88,8 @@ pub fn build_report(i: ReportInput<'_>) -> ReportView {
         prediction,
         prediction_note,
         write_back: i.write_back.map(write_back_view),
+        decision_check,
+        decision_check_note,
         lever_note: lever_note(i.distinct_lever_revisions),
         carryover: carryover(&i, est),
         seeds: i.seeds,
@@ -110,6 +100,30 @@ pub fn build_report(i: ReportInput<'_>) -> ReportView {
         synthetic: i.synthetic.map(|s| synthetic::view(i.config, s)),
         refusal,
         substitution,
+    }
+}
+
+/// Where the experiment stands: aborted, a retrospective, or registered.
+fn status_of(i: &ReportInput<'_>) -> ReportStatus {
+    if i.aborted {
+        ReportStatus::Aborted {
+            reason: i.abort_reason.map(str::to_string),
+            levers_kept: i.levers_kept,
+        }
+    } else if i.retrospective {
+        ReportStatus::Retrospective
+    } else {
+        ReportStatus::Registered
+    }
+}
+
+/// What the headline number estimates.
+fn estimand_of(i: &ReportInput<'_>, kind: DesignKind, proportional: bool) -> String {
+    match &i.config.outcome.denominator {
+        Some(_) => RATIO_ESTIMAND.to_string(),
+        None if proportional => PROPORTIONAL_ESTIMAND.to_string(),
+        None if synthetic::is_synthetic(i.config) => synthetic::estimand(i.config),
+        None => estimand(kind, i.config.design.grain),
     }
 }
 

@@ -23,7 +23,7 @@ export interface CompileRow {
   is_current_for_workspace: boolean;
 }
 
-interface CompileFailure {
+export interface CompileFailure {
   path: string;
   kind: "yaml" | "io" | "shape" | "duplicate" | string;
   message: string;
@@ -37,7 +37,15 @@ export interface CompiledEntity {
 }
 
 export interface CompileDetail extends CompileRow {
-  error_summary: { failures?: CompileFailure[]; fatal?: string } | null;
+  /**
+   * `failures` kept the revision from promoting; `problems` did not (a decision or its
+   * paired control file that did not compile is reported per file, never fatal).
+   */
+  error_summary: {
+    failures?: CompileFailure[];
+    problems?: CompileFailure[];
+    fatal?: string;
+  } | null;
   /** Every entity successfully compiled into this revision ("which compiled"). */
   compiled_entities: CompiledEntity[];
 }

@@ -68,6 +68,14 @@ pub enum FileKind {
     /// what makes the grid versioned and reviewable rather than a set of CLI
     /// flags nobody can diff.
     Simulation,
+    /// `*.decision.yml` — a decision model: a policy over seeded scenarios,
+    /// bound to one custom app. Many per workspace.
+    Decision,
+    /// A control schema a decision file's `parameters.schema:` may name: a lever
+    /// file (`*.control-schema.yml`), compiled on its own whether or not a decision
+    /// reads it, or the provisional `*.control.yml`, discovered only beside a
+    /// `.decision.yml` of the same stem ([`retain_paired_controls`]).
+    ControlSchema,
     /// A `.md` file some agent's `context:` reaches. The one kind not found by
     /// extension alone: a README nobody references is not one. See
     /// [`crate::context_documents`].
@@ -83,6 +91,18 @@ pub enum FileKind {
     /// not parse as a mapping compiles to no row rather than failing the
     /// revision, as the working-copy lister skips it.
     EvalTest,
+}
+
+impl FileKind {
+    /// Whether a file of this kind that does not compile fails the whole revision.
+    ///
+    /// A decision model and its paired control schema do not (ruling R32): one bad
+    /// `*.decision.yml` must not stop a workspace's semantic model, agents and everything
+    /// else from promoting. The file gets no row (starting it answers not found) and the
+    /// compile lists it in [`crate::outcome::CompileOutcome::problems`].
+    pub fn fails_revision(&self) -> bool {
+        !matches!(self, FileKind::Decision | FileKind::ControlSchema)
+    }
 }
 
 /// The kind of automation file. `.procedure.yml` is kept for back-compat;
@@ -167,10 +187,35 @@ pub fn discover(workspace_root: &Path) -> Result<Vec<DiscoveredFile>, CompileErr
 
     // Every kind claimed by its file name, in one pass over the tree.
     walk_named_kinds(workspace_root, &mut out)?;
+    retain_paired_controls(&mut out);
     push_context_documents(workspace_root, &mut out)?;
 
     out.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
     Ok(out)
+}
+
+/// Drop every `*.control.yml` that has no `.decision.yml` of the same stem in the same
+/// directory (ruling R32). `.control.yml` is a generic suffix — the world-model controls
+/// format uses it too — so only a file paired with a decision is a decision control schema;
+/// any other is not compiled and not an error. Must follow the decision glob.
+fn retain_paired_controls(out: &mut Vec<DiscoveredFile>) {
+    let decisions: std::collections::HashSet<String> = out
+        .iter()
+        .filter(|f| f.kind == FileKind::Decision)
+        .filter_map(|f| f.rel_path.strip_suffix(".decision.yml").map(str::to_string))
+        .collect();
+    out.retain(|f| {
+        // Only the provisional `*.control.yml` pairs; a `*.control-schema.yml` stands alone.
+        if f.kind != FileKind::ControlSchema || !f.rel_path.ends_with(".control.yml") {
+            return true;
+        }
+        let paired =
+            (f.rel_path.strip_suffix(".control.yml")).is_some_and(|stem| decisions.contains(stem));
+        if !paired {
+            dropped(&f.rel_path, "no .decision.yml of the same stem beside it");
+        }
+        paired
+    });
 }
 
 /// The kinds a file below the root is claimed by from its name alone. No
@@ -193,6 +238,11 @@ const NAMED_KINDS: &[(&str, FileKind)] = &[
     ),
     (".airway.yml", FileKind::AirwayPipeline),
     (".simulation.yml", FileKind::Simulation),
+    (".decision.yml", FileKind::Decision),
+    // Kept only beside a `.decision.yml` of the same stem (`retain_paired_controls`).
+    (".control.yml", FileKind::ControlSchema),
+    // A lever file: stands alone, never dropped by `retain_paired_controls`.
+    (".control-schema.yml", FileKind::ControlSchema),
     (".test.yml", FileKind::EvalTest),
 ];
 

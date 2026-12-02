@@ -93,3 +93,82 @@ async fn an_op_missing_from_the_registry_is_refused_by_the_broker() {
     let (_reply, result) = dispatch_host_call(call, host).await;
     assert_eq!(result, Err("ctx.storage: unknown op 'rename'".into()));
 }
+
+/// `ctx.math` is fail-closed: a manifest without `"decisions": { "enabled":
+/// true }` has every op refused by the broker, in production and outside it,
+/// before the host is asked. The mock's `math` would answer `unused`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn math_ops_refused_without_capability() {
+    use oxy_app_core::custom_app_environment::AppEnvironment;
+    let calls = [
+        r#"ctx.math.simulate("restock", { mode: "evaluate", candidates: [{ cover: 7 }] })"#,
+        r#"ctx.math.optimize("restock")"#,
+        r#"ctx.math.run("00000000-0000-0000-0000-000000000001")"#,
+    ];
+    let environments = [
+        None,
+        Some(EnvPolicy::for_environment(AppEnvironment::Staging)),
+        Some(EnvPolicy::for_environment(
+            AppEnvironment::parse("dev-a1").expect("a sandbox"),
+        )),
+    ];
+    for policy in environments {
+        let host = Arc::new(MockHost {
+            caps: Some(FunctionCapabilities::default()),
+            policy: policy.clone(),
+            ..Default::default()
+        });
+        for call in calls {
+            let resp = run_on(&attempt(call), test_ctx(), host.clone())
+                .await
+                .unwrap();
+            let body: serde_json::Value = serde_json::from_str(&resp.body).unwrap();
+            let error = body["error"].as_str().unwrap_or_default();
+            assert!(
+                error.starts_with(
+                    "ctx.math: DecisionsCapabilityMissing: this function has not declared the \
+                     `decisions` capability"
+                ),
+                "{call} in {policy:?}: {error}"
+            );
+        }
+        assert!(host.held.lock().unwrap().is_empty(), "refused, not held");
+    }
+    // The gate is the registry's: every `math.*` op names it.
+    for op in [
+        HostOp::MathSimulate,
+        HostOp::MathOptimize,
+        HostOp::MathRun,
+        HostOp::MathLatestRun,
+        HostOp::MathDetail,
+        HostOp::MathLiveParameters,
+        HostOp::MathSetLiveParameters,
+    ] {
+        assert!(
+            FunctionCapabilities::default().refuse(op).is_err(),
+            "{op:?}"
+        );
+        let granted = FunctionCapabilities {
+            decisions: true,
+            ..Default::default()
+        };
+        assert!(granted.refuse(op).is_ok(), "{op:?}");
+    }
+}
+
+/// The positional `name` is the decision started, whatever `opts.name` says:
+/// the binding writes it last.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn math_positional_name_wins_over_opts_name() {
+    let host = Arc::new(MockHost::default());
+    for call in [
+        r#"ctx.math.simulate("restock", { name: "other", mode: "evaluate", candidates: [] })"#,
+        r#"ctx.math.optimize("restock", { name: "other" })"#,
+    ] {
+        let resp = run_on(&attempt(call), test_ctx(), host.clone())
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_str(&resp.body).unwrap();
+        assert_eq!(body["ok"]["payload"]["name"], "restock", "{call}: {body}");
+    }
+}

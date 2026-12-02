@@ -85,7 +85,7 @@ exclude = ["workspace-hack"]
 t0 = [
   "agentic-core", "agentic-semantic", "contracts-authz", "entity", "oxy-airlayer-compat",
   "oxy-authz", "oxy-cli-shim", "oxy-config", "oxy-semantic",
-  "oxy-duckdb-limits", "oxy-experiment", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
+  "oxy-decision-wire", "oxy-duckdb-limits", "oxy-experiment", "oxy-forecast", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
   "oxy-simulation", "oxy-web",
 ]
 # T1 infrastructure: technology clients and the adapters' shared plumbing. A
@@ -96,7 +96,7 @@ t0 = [
 t1 = [
   "agentic-connector", "agentic-llm", "agentic-runtime",
   "airhouse", "migration", "omni",
-  "oxy-auth", "oxy-compile", "oxy-git",
+  "oxy-auth", "oxy-compile", "oxy-decision", "oxy-git",
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi",
@@ -156,7 +156,7 @@ t3 = [
   # saga reaches it through the producer that sank into oxy-custom-apps.
   "oxy-api-billing", "oxy-api-cameras", "oxy-api-custom-apps", "oxy-api-custom-apps-agent",
   "oxy-api-custom-apps-build-checks",
-  "oxy-api-data-plane",
+  "oxy-api-data-plane", "oxy-api-decision",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
   "oxy-api-identity", "oxy-api-metric-monitoring", "oxy-api-notifications",
@@ -293,6 +293,10 @@ why = "It is the schema: the Sea-ORM entities every crate reads rows through."
 [kernel.exceptions.oxy-migration-tolerance]
 crates = ["sea-orm", "sea-orm-migration"]
 why = "It is the migration ledger's tolerance rule, written against sea-orm-migration."
+
+[kernel.exceptions.oxy-forecast]
+crates = ["augurs-core", "augurs-ets", "augurs-mstl"]
+why = "It is the forecast fit: the ETS and MSTL models it fits are its job. Pure math, no I/O."
 
 [kernel.exceptions.oxy-duckdb-limits]
 crates = ["duckdb"]

@@ -244,6 +244,7 @@ pub(super) fn build_custom_task_registry(
     let compiled_revisions = oxy_app_core::app_state::compiled_revisions();
     let workspace_opener: std::sync::Arc<dyn oxy_workspace_runtime::runtime_host::WorkspaceOpener> =
         crate::workspace_ports::workspace_opener();
+    let decision_ports = crate::runtime_host::decision_ports();
     let run_queue = crate::runtime_host::run_queue();
     let deps = oxy_app_core::seams::TaskDeps {
         db,
@@ -252,13 +253,21 @@ pub(super) fn build_custom_task_registry(
         compile_dispatcher: &compile_dispatcher,
         monitoring: &monitoring,
         compiled_revisions: &compiled_revisions,
+        decision_host: tasks.decision_host.as_ref(),
+        decision_ports: &decision_ports,
         workspace_opener: &workspace_opener,
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
         metric_usage: crate::workspace_ports::metric_usage(),
         run_queue: &run_queue,
     };
-    for seam in tasks.seams.iter() {
+    // A decision run's module runs on the isolate the composition root's host opens.
+    // No host, no kind: a queued run fails as unknown here and is retried where there
+    // is one.
+    let seams = tasks.seams.iter().filter(|seam| {
+        seam.kind != oxy_app_core::seams::DECISION_RUN_TASK_KIND || deps.decision_host.is_some()
+    });
+    for seam in seams {
         reg.register(seam.kind, (seam.build)(&deps));
     }
     // The kinds whose executors need the driver ports (the health eval, the

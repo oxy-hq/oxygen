@@ -9,9 +9,9 @@ use sea_orm::DatabaseConnection;
 
 use super::admit::Admitted;
 use super::{
-    PublishError, PublishInput, asset_manifest, check_declared_functions, check_events,
-    check_notification_catalogue, check_table_watches, check_widgets, function_specs, migrations,
-    parse_embedded_manifest, precompress, staging, unpack_tar_gz,
+    PublishError, PublishInput, asset_manifest, check_decisions, check_declared_functions,
+    check_events, check_notification_catalogue, check_table_watches, check_widgets, function_specs,
+    migrations, parse_embedded_manifest, precompress, staging, unpack_tar_gz,
 };
 
 /// The bundle, inflated and checked.
@@ -60,20 +60,11 @@ pub(super) async fn inflate(
     // Every declared function must be validly named and ship its bundled JS,
     // checked before the row or a single byte is written.
     let fn_specs = function_specs(manifest_json.as_ref());
-    check_declared_functions(&files, &fn_specs)?;
-    let catalogue_warnings = check_notification_catalogue(manifest_json.as_ref())?;
-    check_widgets(manifest_json.as_ref())?;
-    check_events(manifest_json.as_ref())?;
-    super::calls::check(manifest_json.as_ref(), &fn_specs)?;
-    check_table_watches(manifest_json.as_ref())?;
-    // A `shared` env key falls back to production's value outside production,
-    // so it may not be one an environment must hold its own of.
-    crate::custom_apps_secrets::shared_env::check_publish(
+    let catalogue_warnings = check_manifest(
         db,
-        admitted.existing_app.as_ref(),
+        (input, admitted),
         manifest_json.as_ref(),
-        &fn_specs,
-        &files,
+        (&files, &fn_specs),
     )
     .await?;
     // Advisory, never a gate: an oversized card image only slows the home page.
@@ -105,6 +96,34 @@ pub(super) async fn inflate(
         seed_entries,
         warnings,
     })
+}
+
+/// Every check of the manifest against the bundle and the org, before the row or a single
+/// byte is written; the notification catalogue's warnings when it passes.
+async fn check_manifest(
+    db: &DatabaseConnection,
+    (input, admitted): (&PublishInput, &Admitted),
+    manifest: Option<&serde_json::Value>,
+    (files, fn_specs): (&Files, &[(String, serde_json::Value)]),
+) -> Result<Vec<String>, PublishError> {
+    check_declared_functions(files, fn_specs)?;
+    let catalogue_warnings = check_notification_catalogue(manifest)?;
+    check_widgets(manifest)?;
+    check_decisions(db, input, admitted, manifest).await?;
+    check_events(manifest)?;
+    super::calls::check(manifest, fn_specs)?;
+    check_table_watches(manifest)?;
+    // A `shared` env key falls back to production's value outside production,
+    // so it may not be one an environment must hold its own of.
+    crate::custom_apps_secrets::shared_env::check_publish(
+        db,
+        admitted.existing_app.as_ref(),
+        manifest,
+        fn_specs,
+        files,
+    )
+    .await?;
+    Ok(catalogue_warnings)
 }
 
 /// What a promote applies or installs, as the manifest declares it.

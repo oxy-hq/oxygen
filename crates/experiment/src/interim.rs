@@ -146,7 +146,7 @@ fn trim_periods(c: &mut ExperimentConfig, cut: Moment) -> Result<usize, String> 
 
 /// Relabel a report built over an [`InterimWindow`] as an interim reading. What would
 /// extrapolate a partial run (the treated total, the projection), propose a coefficient
-/// or set the estimate against a prior is dropped: an interim informs, it decides nothing.
+/// or set the estimate against a prior or a decision's prediction is dropped: an interim informs, it decides nothing.
 pub fn as_interim(mut view: ReportView, through: NaiveDate) -> ReportView {
     view.status = ReportStatus::Interim { through };
     view.label = label(through);
@@ -155,6 +155,8 @@ pub fn as_interim(mut view: ReportView, through: NaiveDate) -> ReportView {
     view.write_back = None;
     view.prediction = None;
     view.prediction_note = None;
+    view.decision_check = None;
+    view.decision_check_note = None;
     view
 }
 

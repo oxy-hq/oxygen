@@ -29,7 +29,7 @@ crates/
                             #   only oxy-server depends on it (T3)
   api-<context>/            # (oxy-api-*) HTTP surface crates oxy-server mounts — one bounded context
                             #   each (github, tenancy, documents, frontline, custom-apps, airway,
-                            #   experiment); no surface depends on another. Placement rules S1–S7 and the
+                            #   experiment, decision); no surface depends on another. Placement rules S1–S7 and the
                             #   per-crate review: internal-docs/domain-boundaries.md
   route-catalog/             # (oxy-route-catalog) generated GET /api/_catalog table; its build script
                             #   reads the surfaces without depending on them. oxy-server hands it in

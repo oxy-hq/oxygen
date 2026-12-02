@@ -98,6 +98,10 @@ pub struct FinaliseInput<'a> {
     pub file_count_compiled: u32,
     pub file_count_failed: u32,
     pub failures: &'a [FileFailure],
+    /// Per-file problems that did not fail the revision ([`CompileOutcome::problems`]).
+    ///
+    /// [`CompileOutcome::problems`]: crate::outcome::CompileOutcome::problems
+    pub problems: &'a [FileFailure],
     pub rows: &'a [CompiledRow],
     /// When true AND the compile succeeded AND `kind == "main"`,
     /// also atomically update `workspaces.current_revision_id` to
@@ -193,11 +197,7 @@ pub async fn finalise_revision(
     write_compiled_rows(&txn, ctx, input.rows, &blob_keys).await?;
     manifest::write_manifest(&txn, ctx, input.sources, input.fingerprints).await?;
 
-    let error_summary_json = if input.failures.is_empty() {
-        None
-    } else {
-        Some(serde_json::json!({ "failures": input.failures }))
-    };
+    let error_summary_json = error_summary(input.failures, input.problems);
 
     let header_update = entity::revisions::ActiveModel {
         revision_id: Set(ctx.revision_id),
@@ -315,6 +315,19 @@ pub async fn finalise_revision(
     })
 }
 
+/// `revisions.error_summary`: the failures that kept the revision from promoting and the
+/// problems that did not, each key present only when it has entries; `None` when neither.
+fn error_summary(failures: &[FileFailure], problems: &[FileFailure]) -> Option<serde_json::Value> {
+    let mut summary = serde_json::Map::new();
+    if !failures.is_empty() {
+        summary.insert("failures".into(), serde_json::json!(failures));
+    }
+    if !problems.is_empty() {
+        summary.insert("problems".into(), serde_json::json!(problems));
+    }
+    (!summary.is_empty()).then_some(serde_json::Value::Object(summary))
+}
+
 /// The `error_summary.reason` of a revision stepped aside by a newer compiler's
 /// recompile of the same commit. Not a race loser (also `superseded`, but with
 /// no rows): its rows are all there, which is what lets the read path fall back
@@ -414,48 +427,8 @@ fn parse_compiler_version(stamp: &str) -> Option<(u64, u64, u64)> {
 }
 
 #[cfg(test)]
-mod compiler_order_tests {
-    use super::compiler_is_older;
-
-    const OURS: &str = "oxy-compile/0.5.158";
-
-    #[test]
-    fn a_lower_schema_version_is_older_whatever_the_compiler() {
-        assert!(compiler_is_older(1, "oxy-compile/9.9.9", 2, OURS));
-        assert!(!compiler_is_older(3, "oxy-compile/0.0.1", 2, OURS));
-    }
-
-    #[test]
-    fn at_the_same_schema_version_the_lower_release_is_older() {
-        assert!(compiler_is_older(2, "oxy-compile/0.5.157", 2, OURS));
-        // Numeric, not textual: 0.5.99 is older than 0.5.158.
-        assert!(compiler_is_older(2, "oxy-compile/0.5.99", 2, OURS));
-        assert!(compiler_is_older(2, "oxy-compile/0.4.999", 2, OURS));
-        assert!(!compiler_is_older(2, "oxy-compile/0.5.159", 2, OURS));
-        assert!(!compiler_is_older(2, "oxy-compile/0.6.0", 2, OURS));
-    }
-
-    #[test]
-    fn the_same_stamp_is_not_older_and_a_pre_release_is_compared_by_its_core() {
-        assert!(!compiler_is_older(2, OURS, 2, OURS));
-        assert!(!compiler_is_older(2, "oxy-compile/0.5.158-rc.1", 2, OURS));
-        assert!(compiler_is_older(2, "oxy-compile/0.5.157-rc.1", 2, OURS));
-    }
-
-    #[test]
-    fn a_stamp_that_is_not_a_version_is_older_than_one_that_is() {
-        for odd in [
-            "test",
-            "",
-            "oxy-compile/",
-            "oxy-compile/0.5",
-            "oxy-compile/a.b.c",
-        ] {
-            assert!(compiler_is_older(2, odd, 2, OURS), "{odd:?}");
-        }
-        assert!(!compiler_is_older(2, OURS, 2, "test"));
-    }
-}
+#[path = "writer_compiler_order_tests.rs"]
+mod compiler_order_tests;
 
 /// The promote/defer/decline decision, split out because it is the one
 /// piece of this file that is pure — and therefore the one piece worth
@@ -497,33 +470,8 @@ fn is_unique_violation_for_idempotency(err: &sea_orm::DbErr) -> bool {
 }
 
 #[cfg(test)]
-mod idempotency_match_tests {
-    use super::is_unique_violation_for_idempotency;
-    use sea_orm::DbErr;
-
-    /// Smoke check: a synthetic error message carrying the index name
-    /// matches. Documents the shape we expect from the driver so a
-    /// future upgrade that changes the Display format trips this
-    /// test instead of silently turning the SupersededBy
-    /// short-circuit into a hard 500.
-    #[test]
-    fn matches_when_index_name_in_display() {
-        let synthetic = DbErr::Custom(
-            "duplicate key value violates unique constraint \
-             \"idx_revisions_idempotent_ready_main\""
-                .into(),
-        );
-        assert!(is_unique_violation_for_idempotency(&synthetic));
-    }
-
-    #[test]
-    fn does_not_match_unrelated_constraints() {
-        let unrelated = DbErr::Custom(
-            "duplicate key value violates unique constraint \"some_other_index\"".into(),
-        );
-        assert!(!is_unique_violation_for_idempotency(&unrelated));
-    }
-}
+#[path = "writer_idempotency_match_tests.rs"]
+mod idempotency_match_tests;
 
 /// Look up the winning revision (the one that committed first).
 /// Used by `finalise_revision`'s superseded path. Returns the
@@ -704,6 +652,18 @@ pub async fn mark_failed(db: &DatabaseConnection, revision_id: Uuid, error: &str
 
 /// Inserts every compiled-entity row inside the supplied transaction.
 /// Done one entity table at a time so per-table failures localise.
+/// Insert `rows` of one table, when there are any.
+async fn insert_all<E, A>(txn: &impl ConnectionTrait, rows: Vec<A>) -> Result<(), sea_orm::DbErr>
+where
+    E: sea_orm::EntityTrait,
+    A: sea_orm::ActiveModelTrait<Entity = E> + Send,
+{
+    if !rows.is_empty() {
+        E::insert_many(rows).exec(txn).await?;
+    }
+    Ok(())
+}
+
 async fn write_compiled_rows(
     txn: &impl ConnectionTrait,
     ctx: &RevisionContext,
@@ -724,6 +684,8 @@ async fn write_compiled_rows(
     let mut reconcile_cfgs = Vec::new();
     let mut world_model_cfgs = Vec::new();
     let mut simulations = Vec::new();
+    let mut decisions = Vec::new();
+    let mut control_schemas = Vec::new();
     let mut context_documents = Vec::new();
     let mut eval_tests = Vec::new();
 
@@ -816,6 +778,22 @@ async fn write_compiled_rows(
                     definition: Set(s.definition.clone()),
                 })
             }
+            CompiledRow::Decision(d) => decisions.push(entity::decision_definitions::ActiveModel {
+                revision_id: Set(revision_id),
+                name: Set(d.name.clone()),
+                file_path: Set(d.file_path.clone()),
+                // Kept, empty, for a previous binary that still reads it.
+                app_slug: Set(String::new()),
+                file_sha256: Set(Some(d.file_sha256.clone())),
+                definition: Set(d.definition.clone()),
+            }),
+            CompiledRow::ControlSchema(c) => {
+                control_schemas.push(entity::decision_control_schemas::ActiveModel {
+                    revision_id: Set(revision_id),
+                    file_path: Set(c.file_path.clone()),
+                    definition: Set(c.definition.clone()),
+                })
+            }
             CompiledRow::EvalTest(t) => {
                 eval_tests.push(entity::eval_test_definitions::ActiveModel {
                     revision_id: Set(revision_id),
@@ -861,81 +839,23 @@ async fn write_compiled_rows(
         }
     }
 
-    if !configs.is_empty() {
-        entity::workspace_compiled_configs::Entity::insert_many(configs)
-            .exec(txn)
-            .await?;
-    }
-    if !agents.is_empty() {
-        entity::agent_definitions::Entity::insert_many(agents)
-            .exec(txn)
-            .await?;
-    }
-    if !views.is_empty() {
-        entity::semantic_views::Entity::insert_many(views)
-            .exec(txn)
-            .await?;
-    }
-    if !topics.is_empty() {
-        entity::semantic_topics::Entity::insert_many(topics)
-            .exec(txn)
-            .await?;
-    }
-    if !automations.is_empty() {
-        entity::automation_definitions::Entity::insert_many(automations)
-            .exec(txn)
-            .await?;
-    }
-    if !verified.is_empty() {
-        entity::verified_queries::Entity::insert_many(verified)
-            .exec(txn)
-            .await?;
-    }
-    if !schema_migrations.is_empty() {
-        entity::schema_migration_definitions::Entity::insert_many(schema_migrations)
-            .exec(txn)
-            .await?;
-    }
-    if !pipelines.is_empty() {
-        entity::airway_pipelines::Entity::insert_many(pipelines)
-            .exec(txn)
-            .await?;
-    }
-    if !simulations.is_empty() {
-        entity::simulation_definitions::Entity::insert_many(simulations)
-            .exec(txn)
-            .await?;
-    }
-    if !eval_tests.is_empty() {
-        entity::eval_test_definitions::Entity::insert_many(eval_tests)
-            .exec(txn)
-            .await?;
-    }
-    if !context_documents.is_empty() {
-        entity::context_document_definitions::Entity::insert_many(context_documents)
-            .exec(txn)
-            .await?;
-    }
-    if !references.is_empty() {
-        entity::compiled_references::Entity::insert_many(references)
-            .exec(txn)
-            .await?;
-    }
-    if !monitor_cfgs.is_empty() {
-        entity::monitor_configs::Entity::insert_many(monitor_cfgs)
-            .exec(txn)
-            .await?;
-    }
-    if !reconcile_cfgs.is_empty() {
-        entity::reconcile_configs::Entity::insert_many(reconcile_cfgs)
-            .exec(txn)
-            .await?;
-    }
-    if !world_model_cfgs.is_empty() {
-        entity::world_model_configs::Entity::insert_many(world_model_cfgs)
-            .exec(txn)
-            .await?;
-    }
+    insert_all::<entity::workspace_compiled_configs::Entity, _>(txn, configs).await?;
+    insert_all::<entity::agent_definitions::Entity, _>(txn, agents).await?;
+    insert_all::<entity::semantic_views::Entity, _>(txn, views).await?;
+    insert_all::<entity::semantic_topics::Entity, _>(txn, topics).await?;
+    insert_all::<entity::automation_definitions::Entity, _>(txn, automations).await?;
+    insert_all::<entity::verified_queries::Entity, _>(txn, verified).await?;
+    insert_all::<entity::schema_migration_definitions::Entity, _>(txn, schema_migrations).await?;
+    insert_all::<entity::airway_pipelines::Entity, _>(txn, pipelines).await?;
+    insert_all::<entity::simulation_definitions::Entity, _>(txn, simulations).await?;
+    insert_all::<entity::decision_definitions::Entity, _>(txn, decisions).await?;
+    insert_all::<entity::decision_control_schemas::Entity, _>(txn, control_schemas).await?;
+    insert_all::<entity::eval_test_definitions::Entity, _>(txn, eval_tests).await?;
+    insert_all::<entity::context_document_definitions::Entity, _>(txn, context_documents).await?;
+    insert_all::<entity::compiled_references::Entity, _>(txn, references).await?;
+    insert_all::<entity::monitor_configs::Entity, _>(txn, monitor_cfgs).await?;
+    insert_all::<entity::reconcile_configs::Entity, _>(txn, reconcile_cfgs).await?;
+    insert_all::<entity::world_model_configs::Entity, _>(txn, world_model_cfgs).await?;
 
     Ok(())
 }
@@ -1050,90 +970,5 @@ async fn upload_one(
 }
 
 #[cfg(test)]
-mod promotion_tests {
-    use super::*;
-
-    fn input(promote: bool, status: RevisionStatus, kind: &str, schemas: u32) -> FinaliseInput<'_> {
-        FinaliseInput {
-            status,
-            file_count_seen: 0,
-            file_count_compiled: 0,
-            file_count_failed: 0,
-            failures: &[],
-            rows: &[],
-            promote,
-            kind: kind.to_string(),
-            schema_migration_count: schemas,
-            sources: &[],
-            fingerprints: &[],
-        }
-    }
-
-    #[test]
-    fn plain_promote_is_immediate() {
-        // The overwhelmingly common case: no `schemas/` directory, so
-        // nothing to apply and no reason to defer.
-        assert_eq!(
-            decide_promotion(&input(true, RevisionStatus::Ready, "main", 0)),
-            Promotion::Promoted
-        );
-    }
-
-    #[test]
-    fn ddl_defers_and_carries_the_count() {
-        assert_eq!(
-            decide_promotion(&input(true, RevisionStatus::Ready, "main", 3)),
-            Promotion::Deferred {
-                schema_migration_count: 3
-            }
-        );
-    }
-
-    #[test]
-    fn a_draft_never_defers() {
-        // The sharp one. A draft is scoped to one user and is never
-        // promoted — but the org's OLTP database is shared by everyone.
-        // Reporting `Deferred` here would invite the caller to apply one
-        // person's in-progress DDL to the whole org.
-        assert_eq!(
-            decide_promotion(&input(true, RevisionStatus::Ready, "draft", 2)),
-            Promotion::NotRequested
-        );
-    }
-
-    #[test]
-    fn a_staging_revision_never_promotes_even_when_asked() {
-        // A staging revision is a branch head a custom-app draft build pins.
-        // `promote: true` must not move `current_revision_id` onto it, and its
-        // DDL must not be applied to the org's database either.
-        assert_eq!(
-            decide_promotion(&input(true, RevisionStatus::Ready, "staging", 0)),
-            Promotion::NotRequested
-        );
-        assert_eq!(
-            decide_promotion(&input(true, RevisionStatus::Ready, "staging", 2)),
-            Promotion::NotRequested
-        );
-    }
-
-    #[test]
-    fn a_failed_compile_never_defers() {
-        // Same hazard as the draft: the revision will never go live, so
-        // applying its DDL would mutate the tenant database on behalf of a
-        // revision nobody will ever serve.
-        assert_eq!(
-            decide_promotion(&input(true, RevisionStatus::Failed, "main", 2)),
-            Promotion::NotRequested
-        );
-    }
-
-    #[test]
-    fn observation_mode_never_defers() {
-        // `oxy compile` without --promote is observation-only. It must not
-        // touch the tenant database either.
-        assert_eq!(
-            decide_promotion(&input(false, RevisionStatus::Ready, "main", 2)),
-            Promotion::NotRequested
-        );
-    }
-}
+#[path = "writer_promotion_tests.rs"]
+mod promotion_tests;

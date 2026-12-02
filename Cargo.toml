@@ -26,6 +26,7 @@ members = [
   "crates/custom-apps",
   "crates/api-airway",
   "crates/api-experiment",
+  "crates/api-decision",
   "crates/api-notifications",
   "crates/api-slack",
   "crates/api-world-model",
@@ -51,12 +52,15 @@ members = [
   "crates/commands",
   "crates/cameras",
   "crates/core",
+  "crates/decision",
+  "crates/decision-wire",
   "crates/entity",
   "crates/experiment",
   "crates/git",
   "crates/integration/looker",
   "crates/integration/slack-client",
   "crates/metric-monitoring",
+  "crates/forecast",
   "crates/integration/unifi",
   "crates/migration",
   "crates/migration-tolerance",
@@ -129,6 +133,7 @@ oxy = { path = "crates/core" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-auth = { path = "crates/auth" }
 oxy-app-core = { path = "crates/app-core" }
+oxy-decision-wire = { path = "crates/decision-wire" }
 oxy-notifications = { path = "crates/notifications" }
 oxy-host-dispatch = { path = "crates/host-dispatch" }
 oxy-tenancy = { path = "crates/tenancy" }
@@ -154,6 +159,7 @@ oxy-looker = { path = "crates/integration/looker" }
 oxy-slack-client = { path = "crates/integration/slack-client" }
 oxy-slack = { path = "crates/slack" }
 oxy-metric-monitoring = { path = "crates/metric-monitoring" }
+oxy-forecast = { path = "crates/forecast" }
 oxy-migration-tolerance = { path = "crates/migration-tolerance" }
 oxy-observability = { path = "crates/observability" }
 oxy-telemetry = { path = "crates/telemetry" }
@@ -810,7 +816,16 @@ aho-corasick = "1.1"
 # prelude every cycle (the DuckDB upsert is DELETE + INSERT and never needed
 # the key). Only the manifest DDL changes, not the build SQL, so **no rollup
 # hash moves** and `PREAGG_BUILDER_GENERATION` stays put.
-airlayer ={ git = "https://github.com/oxy-hq/airlayer", rev = "b066f5461d1b29541cc5fd2d89dea4c304534ed0" }
+#
+# NOW AT 43d773a — airlayer's integration branch `feat/decision-engine`: its
+# relation-override work (#141: `SemanticEngine::with_relations`,
+# `columns_read`, a public DuckDB `execute_on_connection`, which the decision
+# engine uses to run a `measure:` metric over a run's simulated rows) merged
+# with airlayer main at b066f54 (#142, the fan-out measure-filter fix).
+# Additive on the warehouse SQL path, so **no rollup hash moves** and
+# `PREAGG_BUILDER_GENERATION` stays put. Repin to airlayer main once the
+# integration branch lands there.
+airlayer ={ git = "https://github.com/oxy-hq/airlayer", rev = "43d773ae715bd2a19c47f785bd129c7cbd1b2d73" }
 # Anomaly detection: ETS forecasting + MSTL decomposition. augurs-ets gives
 # Holt-Winters family (with auto model selection); augurs-mstl handles
 # multi-seasonality (daily + weekly + yearly). Pulled in by oxy-metric-monitoring.

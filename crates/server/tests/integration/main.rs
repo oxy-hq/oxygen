@@ -9,6 +9,10 @@
 //! surfaces' route-role tests (`route_roles`), which install the real router's
 //! declarations beside each surface's own.
 //!
+//! `decision_radish_isolate` runs a decision's JS module on `oxy-api-custom-apps`'
+//! isolate through `oxy-api-decision`'s executor — two surfaces, which only this
+//! crate may hold together.
+//!
 //! `token_auth` owns a database cloned from the per-run template, using
 //! `oxy-app`'s harness included by path rather than copied (it owns the
 //! template database and the stray-database sweep), so `.config/nextest.toml`
@@ -23,6 +27,9 @@ mod oltp_fx;
 #[path = "../../../api-operating-graph/tests/integration/operating_graph_fixture.rs"]
 mod operating_graph_fixture;
 
+// The decision engine in V8: the isolate is one surface's, the executor another's.
+#[cfg(feature = "custom-app-functions")]
+mod decision_radish_isolate;
 // Notifications driven through a custom app: the console's "Test notifications"
 // (`oxy-api-custom-apps`, reading the catalogue through the port the
 // notifications surface implements) and a notification's function action (the

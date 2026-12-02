@@ -1,0 +1,82 @@
+[package]
+name = "oxy-api-decision"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) but does NOT rebuild
+# oxy-app — the catalog sits above it for exactly that reason.
+description = "Decision Engine HTTP surface — starting, reading and cancelling decision runs, the decision_run task executor, and the `ctx.math` door an app's function reaches through — a sibling crate mounted by oxy-server"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# No oxy-app (the crate is gone): the workspace-context builder is
+# oxy-workspace-runtime's, the task seam oxy-app-core's. Nothing below
+# oxy-server depends back on this crate: `ctx.math` reaches it through the
+# `DecisionRuns` seam oxy-server installs.
+oxy-app-core = { workspace = true }         # AppState, the decision ports and seams
+oxy = { workspace = true }                  # database client, the compiled decision rows
+oxy-decision = { path = "../decision" }     # the spec, the search, the scorer
+oxy-decision-wire = { workspace = true }    # the columnar batch codec, the backtest window
+oxy-simulation = { path = "../simulation" } # the scenario loop a candidate is scored over
+oxy-airlayer-compat = { workspace = true }  # the semantic engine the inputs are read through
+oxy-forecast = { workspace = true }         # the forecast fit
+oxy-auth = { workspace = true }
+oxy-server-authz = { workspace = true }     # Caller
+oxy-oltp = { workspace = true }             # the org store's live decision parameters
+oxy-shared = { workspace = true }           # OxyError + fleet_role::RouteRoleDecl
+entity = { workspace = true }
+agentic-core = { workspace = true }         # TaskSpec::Custom
+agentic-runtime = { workspace = true }      # TaskExecutor, the queue
+airhouse = { workspace = true, features = ["admin", "tenant", "sql-rules", "preview-sql", "preview-registry"] }
+
+async-trait = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+duckdb = { workspace = true } # a run's simulated rows, for its `measure:` metrics
+hex = { workspace = true }
+libc = { workspace = true }       # the run child's resident size and its SIGTERM
+http = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-postgres = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["v5"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+# The production decision ports (`oxy-server`'s `decision_ports.rs`, included by `#[path]`)
+# and the workspace ports they open the semantic model with.
+agentic-pipeline = { workspace = true }
+oxy-workspace-runtime = { workspace = true }
+contracts-authz = { workspace = true }
+oxy-tenancy = { workspace = true }       # the tenancy port the test hosts carry (`workspace_ports`)
+oxy-observability = { workspace = true }  # the metric-usage port the test hosts carry (`workspace_ports`)
+oxy-feature-flags = { workspace = true }  # the flags port the test hosts carry (`workspace_ports`)
+agentic-connector = { workspace = true }    # the real workspace ports the test hosts carry
+# The integration group (`tests/integration/`) reuses the shared per-test
+# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# so it needs that harness's dependencies too. Dev-only: nothing here ships.
+agentic-runtime = { workspace = true }
+migration = { workspace = true }
+airhouse = { workspace = true }
+url = { workspace = true }
+tempfile = { workspace = true }
+oxy-test-utils = { workspace = true }
+oxy-compile-runtime = { workspace = true }  # `no_runtime`: the compile ports a test host takes
+oxy-platform = { workspace = true }         # the harness installs the platform port
+oxy-cameras = { workspace = true }          # the shared harness names it
+serial_test = { workspace = true }
+oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
+tower = { workspace = true, features = ["util"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

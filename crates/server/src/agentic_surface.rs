@@ -30,6 +30,7 @@ use std::sync::Arc;
 use agentic_http::AgenticState;
 use agentic_pipeline::drivers::PipelineDrivers;
 use agentic_runtime::drivers::AgenticDrivers;
+use oxy_app_core::decision_seam::DecisionModuleHost;
 use oxy_app_core::seams::TaskSeam;
 
 /// The driver ports over `agentic-pipeline`, on `state`'s database, runtime
@@ -61,11 +62,14 @@ impl AgenticSurface {
 }
 
 /// What a worker's custom-task registry is built from: the surfaces' task
-/// seams and the driver ports.
+/// seams, the driver ports, and the decision host the decision kind needs.
 #[derive(Clone)]
 pub struct CustomTasks {
     pub seams: Arc<[TaskSeam]>,
     pub drivers: AgenticDrivers,
+    /// `None` registers no `DECISION_RUN_TASK_KIND` executor: a queued decision run fails
+    /// as an unknown kind on this node and the retry policy lands it on one that has a host.
+    pub decision_host: Option<Arc<dyn DecisionModuleHost>>,
     /// Test only: executors swapped in for production kinds once the registry
     /// is built ([`Self::replacing`]).
     #[cfg(test)]
@@ -73,11 +77,12 @@ pub struct CustomTasks {
 }
 
 impl CustomTasks {
-    /// `seams`, with the drivers over `state`: the process's own.
+    /// `seams`, with the drivers over `state`: the process's own. No decision host.
     pub fn new(seams: Arc<[TaskSeam]>, state: &AgenticState) -> Self {
         Self {
             seams,
             drivers: drivers_for(state),
+            decision_host: None,
             #[cfg(test)]
             replacements: Vec::new(),
         }
@@ -111,5 +116,18 @@ impl CustomTasks {
                 "no production executor for `{kind}` to replace"
             );
         }
+    }
+
+    /// The same, with the production decision host opened over these drivers: its
+    /// loaders read through the data-plane query executor a function uses.
+    pub fn with_production_decision_host(self) -> Self {
+        let host = crate::custom_apps_seams::decision_host(&self.drivers);
+        self.with_decision_host(host)
+    }
+
+    /// The same, with `host` as the decision host (`None`: no decision executor).
+    pub fn with_decision_host(mut self, host: Option<Arc<dyn DecisionModuleHost>>) -> Self {
+        self.decision_host = host;
+        self
     }
 }

@@ -1,0 +1,44 @@
+//! `oxy decision-run`: one decision run in a process of its own, started by the worker
+//! that claimed it (`oxy_api_decision::decision::isolation`). Hidden: nobody runs it by hand.
+//!
+//! It boots what a run reads through, as `oxy worker` does (config, role, database, master
+//! key, feature flags, the observability sinks), but claims nothing off the queue and runs
+//! no migrations: the worker that spawned it already did.
+
+use crate::router::SurfaceSeams;
+use oxy_shared::errors::OxyError;
+
+/// Arguments for the hidden `oxy decision-run` command: none, the payload comes on stdin.
+#[derive(clap::Parser, Debug, Clone)]
+pub struct DecisionRunArgs {}
+
+pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Result<(), OxyError> {
+    let fail = |what: &str, e: String| OxyError::RuntimeError(format!("decision-run: {what}: {e}"));
+    oxy_app_core::config::BootConfig::init().map_err(|e| fail("config", e.to_string()))?;
+    crate::role_manifest::init_process_role_from_env_with_default(
+        crate::role_manifest::Role::Worker,
+    );
+    super::worker::require_database_url()?;
+    crate::shared_state_check::load_master_key()
+        .await
+        .map_err(|e| fail("master key", e))?;
+    super::serve::init_feature_flags().await?;
+    crate::observability_boot::finalize().await;
+    oxy_app_core::seams::install_decision_runs(seams.decision_runs);
+    let db = oxy::database::client::establish_connection().await?;
+    // The run's module reads through the data-plane query executor, whose driver ports
+    // need a runtime and a router; a child claims nothing, so it gets its own runtime
+    // state and a router that routes nowhere.
+    let drivers = agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+        agentic_pipeline::drivers::PipelineDeps {
+            db: db.clone(),
+            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::new()),
+            router: agentic_runtime::router::noop_router(),
+        },
+    );
+    let host = crate::custom_apps_seams::decision_host(&drivers)
+        .ok_or_else(|| fail("host", "this build has no decision host".into()))?;
+    oxy_api_decision::run_isolated_child(db, host, crate::runtime_host::decision_ports())
+        .await
+        .map_err(|e| fail("run", e))
+}

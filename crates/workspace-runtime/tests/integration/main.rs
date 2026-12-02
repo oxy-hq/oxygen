@@ -19,7 +19,8 @@
 //!   `compile_push`, `compile_reconcile`, `compile_request`,
 //!   `compile_self_heal`), the env pins (`env_pins`), what a compile admits
 //!   (`airway_compile_boundary`, `file_credentials_at_compile`,
-//!   `eval_tests_boundary`, `context_documents_boundary`) and reads only from
+//!   `eval_tests_boundary`, `context_documents_boundary`, `decision_compile`)
+//!   and reads only from
 //!   the compiled revision (`revision_miss_not_from_disk`,
 //!   `worker_ctx_follows_promote`, `compiled_reader_semantic`,
 //!   `semantic_scan_from_memory`, `connector_vars_from_workspace_secrets`),
@@ -96,6 +97,8 @@ mod connector_vars_from_workspace_secrets;
 mod context_documents_boundary;
 mod coordinator_any_replica;
 mod data_placement;
+mod decision_compile;
+mod decision_live_store;
 mod encryption_key_check;
 mod env_pins;
 mod eval_tests_boundary;

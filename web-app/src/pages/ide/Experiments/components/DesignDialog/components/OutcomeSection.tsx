@@ -1,4 +1,5 @@
 import { withCurrent } from "../lists";
+import DecisionNote from "./DecisionNote";
 import {
   ChoiceField,
   FormSection,
@@ -13,15 +14,53 @@ import { MeasureField } from "./pickers";
 const ALPHAS = ["0.01", "0.05", "0.1", "0.2"].map((value) => ({ value, label: value }));
 const POWERS = ["70", "80", "90", "95"].map((value) => ({ value, label: `${value}%` }));
 
-/** The measure read, which way it should move, and how strict the test is. */
-export default function OutcomeSection(p: SectionProps) {
+/** The driver, and how strict the test is. */
+function TestSettings(p: SectionProps) {
   const alpha = p.form.watch("alpha") ?? "";
   const power = p.form.watch("power") ?? "";
+  return (
+    <Grid>
+      <MeasureField
+        {...p}
+        name='driver'
+        label='Driver (optional)'
+        hint='A driver of the outcome in the World Model; its slope is set against what the experiment measures.'
+      />
+      <SelectField
+        {...p}
+        name='alpha'
+        label='Significance level (α)'
+        choices={withCurrent(ALPHAS, alpha)}
+        hint='0.05 is a plain test. Above 0.05 the result is reported as directional.'
+      />
+      <SelectField
+        {...p}
+        name='power'
+        label='Power'
+        choices={withCurrent(POWERS, power)}
+        hint='The chance of detecting the promised effect if it is real.'
+      />
+      <TextField
+        {...p}
+        name='family'
+        label='Outcomes registered together'
+        type='number'
+        min={1}
+        step={1}
+        hint='More than 1 corrects the test for reading several outcomes at once.'
+      />
+    </Grid>
+  );
+}
+
+/** The measure read, which way it should move, and how strict the test is. */
+export default function OutcomeSection(p: SectionProps) {
   const target = p.form.watch("target") ?? "";
   const driver = p.form.watch("driver") ?? "";
   const sibling = p.form.watch("sibling") ?? "";
   return (
     <FormSection id='outcome' title='Outcome'>
+      <DecisionNote form={p.form} />
       <MeasureField
         {...p}
         name='target'
@@ -55,37 +94,7 @@ export default function OutcomeSection(p: SectionProps) {
           { value: "decrease", label: "Expects a decrease" }
         ]}
       />
-      <Grid>
-        <MeasureField
-          {...p}
-          name='driver'
-          label='Driver (optional)'
-          hint='A driver of the outcome in the World Model; its slope is set against what the experiment measures.'
-        />
-        <SelectField
-          {...p}
-          name='alpha'
-          label='Significance level (α)'
-          choices={withCurrent(ALPHAS, alpha)}
-          hint='0.05 is a plain test. Above 0.05 the result is reported as directional.'
-        />
-        <SelectField
-          {...p}
-          name='power'
-          label='Power'
-          choices={withCurrent(POWERS, power)}
-          hint='The chance of detecting the promised effect if it is real.'
-        />
-        <TextField
-          {...p}
-          name='family'
-          label='Outcomes registered together'
-          type='number'
-          min={1}
-          step={1}
-          hint='More than 1 corrects the test for reading several outcomes at once.'
-        />
-      </Grid>
+      <TestSettings {...p} />
       {driver && (
         <MeasureFilterList
           {...p}

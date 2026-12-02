@@ -157,4 +157,253 @@ pub trait FunctionProjectContext: Send + Sync {
         db: &sea_orm::DatabaseConnection,
         request: agentic_runtime::airway_request::StartAirwayRequest,
     ) -> Result<String, String>;
+
+    /// Queue a decision run as the app `start` names (`ctx.math.simulate` /
+    /// `optimize`), returning its id. The production impl is the public
+    /// route's own start (`oxy_api_decision`'s `start_run`, through [`DecisionRuns`]), so a
+    /// decision of another app is not found. A context that cannot start one
+    /// refuses.
+    async fn start_decision_run(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        start: DecisionRunStart,
+    ) -> Result<uuid::Uuid, DecisionRunError> {
+        let _ = (db, start);
+        Err(DecisionRunError::Internal(
+            "this context cannot start a decision run".into(),
+        ))
+    }
+
+    /// A decision run of `workspace_id` that belongs to the app `app_slug`, as
+    /// the poll route renders it (`ctx.math.run`); `None` for a run that is not
+    /// there or is another app's. A context that cannot read one refuses.
+    async fn read_decision_run(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        workspace_id: uuid::Uuid,
+        app_slug: &str,
+        run_id: uuid::Uuid,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError> {
+        let _ = (db, workspace_id, app_slug, run_id);
+        Err(DecisionRunError::Internal(
+            "this context cannot read a decision run".into(),
+        ))
+    }
+
+    /// The newest `done` run of `query`'s decision and mode in its environment that its
+    /// app may read, as the poll route renders it (`ctx.math.latestRun`); `None` when
+    /// there is none. A context that cannot read one refuses.
+    async fn latest_decision_run(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        query: DecisionLatestRun,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError> {
+        let _ = (db, query);
+        Err(DecisionRunError::Internal(
+            "this context cannot read a decision run".into(),
+        ))
+    }
+
+    /// The per-entity per-step detail of a run the app may read (`ctx.math.detail`), as
+    /// the detail route renders it, unscoped as `ctx.math.run` is; `None` when there is
+    /// no such run or it is another app's. A context that cannot read one refuses.
+    async fn read_decision_detail(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        query: DecisionDetailQuery,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError> {
+        let _ = (db, query);
+        Err(DecisionRunError::Internal(
+            "this context cannot read a decision run's detail".into(),
+        ))
+    }
+
+    /// The decision's stored live values and hand overrides
+    /// (`ctx.math.liveParameters`), for an app that lists it. A context that cannot
+    /// read them refuses.
+    async fn read_decision_live(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        target: DecisionLiveTarget,
+    ) -> Result<serde_json::Value, DecisionRunError> {
+        let _ = (db, target);
+        Err(DecisionRunError::Internal(
+            "this context cannot read live decision parameters".into(),
+        ))
+    }
+
+    /// Store and remove the app's live values and hand overrides
+    /// (`ctx.math.setLiveParameters`, `body` without the name). A context that cannot
+    /// write them refuses.
+    async fn write_decision_live(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        target: DecisionLiveTarget,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, DecisionRunError> {
+        let _ = (db, target, body);
+        Err(DecisionRunError::Internal(
+            "this context cannot write live decision parameters".into(),
+        ))
+    }
+}
+
+/// Starts and reads decision runs for `ctx.math`: the decision surface
+/// (`oxy-api-decision`) implements it, and the composition root hands it to
+/// `oxy-app` (`SurfaceSeams::decision_runs`), whose project context answers
+/// [`FunctionProjectContext::start_decision_run`] / `read_decision_run` with it.
+#[async_trait::async_trait]
+pub trait DecisionRuns: Send + Sync {
+    /// The public route's start, as the app `start` names.
+    async fn start_for_app(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        start: DecisionRunStart,
+    ) -> Result<uuid::Uuid, DecisionRunError>;
+
+    /// The poll route's view of one of the app's own runs; `None` for a run that
+    /// is not there or is another app's.
+    async fn read_for_app(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        workspace_id: uuid::Uuid,
+        app_slug: &str,
+        run_id: uuid::Uuid,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError>;
+
+    /// The newest `done` run of a decision and mode the app may read.
+    async fn latest_for_app(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        query: DecisionLatestRun,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError>;
+
+    /// The detail of a run the app may read; `None` when there is none or it is another app's.
+    async fn detail_for_app(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        query: DecisionDetailQuery,
+    ) -> Result<Option<serde_json::Value>, DecisionRunError>;
+
+    /// The decision's stored live values and overrides, for an app that lists it.
+    async fn read_live_for_app(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        target: DecisionLiveTarget,
+    ) -> Result<serde_json::Value, DecisionRunError>;
+
+    /// Check and apply an app's write of its own levers' live values and overrides.
+    async fn write_live_for_app(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        target: DecisionLiveTarget,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, DecisionRunError>;
+}
+
+/// `ctx.math.latestRun(name, { mode })`: the app and workspace are the host's, the
+/// environment the function's own (a staging function reads staging's runs).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecisionLatestRun {
+    pub workspace_id: uuid::Uuid,
+    pub app_slug: String,
+    pub decision_name: String,
+    pub mode: DecisionRunMode,
+    pub environment: DecisionRunEnvironment,
+}
+
+/// `ctx.math.detail(runId, { candidate?, entity?, field?, limit? })`: the app and workspace
+/// are the host's; the filters are the detail route's (`limit` clamped to 1..=10 000).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecisionDetailQuery {
+    pub workspace_id: uuid::Uuid,
+    pub app_slug: String,
+    pub run_id: uuid::Uuid,
+    pub candidate: Option<u32>,
+    pub entity: Option<String>,
+    pub field: Option<String>,
+    pub limit: Option<u32>,
+}
+
+/// Whose live parameters `ctx.math.liveParameters` / `setLiveParameters` reads or writes:
+/// the calling function's app, workspace and org (the host's, never the payload's) and the
+/// decision it names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecisionLiveTarget {
+    pub workspace_id: uuid::Uuid,
+    pub org_id: uuid::Uuid,
+    pub app_slug: String,
+    pub decision_name: String,
+}
+
+/// What `ctx.math.simulate` / `optimize` asks to start. The app is the host's
+/// (the function's own), never the function's to name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DecisionRunStart {
+    pub workspace_id: uuid::Uuid,
+    pub org_id: uuid::Uuid,
+    /// The calling function's app: the run is started as it.
+    pub app_slug: String,
+    pub decision_name: String,
+    pub mode: DecisionRunMode,
+    /// `evaluate`'s candidates, each `{ <param>: value }`; empty for `optimize`.
+    pub candidates: Vec<serde_json::Map<String, serde_json::Value>>,
+    pub budgets: DecisionRunBudgets,
+    pub environment: DecisionRunEnvironment,
+    pub keep_detail: bool,
+    /// `backtest`'s past window.
+    pub window: Option<oxy_decision_wire::window::DecisionWindow>,
+    /// `backtest`'s then-live parameters; `None` reads `currentParameters` as of the
+    /// window's start.
+    pub parameters: Option<serde_json::Map<String, serde_json::Value>>,
+    /// `optimize`'s parameters held at their live values: the search never moves them.
+    pub hold: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DecisionRunMode {
+    Evaluate,
+    Optimize,
+    /// Replay a past window on actual inputs; with candidates, a counterfactual replay.
+    Backtest,
+}
+
+/// Whose build the run's module comes from (ruling R-a1): production's, or
+/// staging's for a run a non-production function started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DecisionRunEnvironment {
+    Production,
+    Staging,
+}
+
+/// The budgets a function asks for, as `ctx.math` takes them. Each only lowers
+/// the server's and the spec's caps. A key off this list is refused rather
+/// than ignored, so a misspelt budget never silently runs uncapped.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionRunBudgets {
+    #[serde(default)]
+    pub max_cells: Option<u64>,
+    #[serde(default)]
+    pub wall_seconds: Option<u64>,
+}
+
+/// Why a decision run was not started or read: the start route's classes.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DecisionRunError {
+    /// An option, a candidate or the decision itself is not one that runs.
+    #[error("{0}")]
+    BadRequest(String),
+    /// No such decision, or one of another app: the same answer.
+    #[error("{0}")]
+    NotFound(String),
+    /// The workspace is at its in-flight cap.
+    #[error("{0}")]
+    TooMany(String),
+    /// The workspace has nothing compiled yet; a retry may succeed.
+    #[error("{0}")]
+    Retryable(String),
+    /// The platform failed. The text is for the logs, not the app.
+    #[error("{0}")]
+    Internal(String),
 }

@@ -7,6 +7,7 @@
 //! `.config/nextest.toml` carves `route_catalog::` out of this binary's
 //! `db-per-test` group.
 
+mod decision_routes;
 mod describe;
 mod factory_routes;
 mod token_grant_scope;

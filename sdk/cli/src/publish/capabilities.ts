@@ -122,6 +122,13 @@ const ENTRIES = {
     gate: "manifest",
     declares: (spec) => flag(spec, "platform", "facts")
   },
+  decisions: {
+    manifest: "decisions.enabled",
+    declare: '"decisions": { "enabled": true }',
+    ops: GATE_OPS.decisions,
+    gate: "manifest",
+    declares: (spec) => flag(spec, "decisions", "enabled")
+  },
   storage_read: {
     manifest: "storage.read",
     declare: '"storage": { "read": true }',

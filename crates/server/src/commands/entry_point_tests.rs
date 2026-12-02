@@ -42,6 +42,12 @@ const DRAINS: &[(&str, &str, &str, &str)] = &[
         "fn run_worker(",
         "observability_boot::finalize().await",
     ),
+    (
+        "decision-run",
+        include_str!("decision_run.rs"),
+        "fn run_decision_run(",
+        "observability_boot::finalize().await",
+    ),
 ];
 
 const MAIN_RS: &str = include_str!("../main.rs");
@@ -108,8 +114,15 @@ fn the_worker_requires_and_starts_the_fleet_jobs() {
         body.find(needle)
             .unwrap_or_else(|| panic!("`{needle}` not in run_worker"))
     };
+    // The checks run in `WorkerSeams::require_and_install`, first thing in `run_worker`.
+    let checks = fn_body(include_str!("worker.rs"), "fn require_and_install(")
+        .expect("worker.rs has no `fn require_and_install(`");
     assert!(
-        at("require_fleet_jobs(&fleet_jobs)") < at("WorkerRuntime::start("),
+        checks.contains("require_fleet_jobs(&self.fleet_jobs)"),
+        "`require_and_install` must refuse a composition without the fleet jobs"
+    );
+    assert!(
+        at("seams.require_and_install()") < at("WorkerRuntime::start("),
         "`run_worker` must refuse a composition without the fleet jobs before it starts"
     );
     assert!(

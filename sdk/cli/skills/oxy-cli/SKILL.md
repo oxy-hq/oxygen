@@ -73,6 +73,7 @@ never sent to the server as a literal.
     oxyc validate                  # check the workspace YAML — no network, no token
     oxyc proxy --env dev           # local app dev against cloud data
     oxyc experiments list          # experiments: draft, price, register, status, interim, abort, result
+    oxyc decision publish x.decision.yml  # ship a decision's module to its staging; promote, builds
     oxyc flags list                # feature flags: kill switch, per-org overrides, A/B splits (staff)
     oxyc login-link --next /ide    # one-time URL that signs a browser in as your token
     oxyc workspace clone <id>      # clone the workspace's repository to edit locally; push to deploy

@@ -558,6 +558,118 @@ platform.facts	dev-a1	sandbox-unready-seeding	Allow
 platform.facts	dev-a1	sandbox-unready-failed	Allow
 platform.facts	dev-a1	sandbox-unready-branch-reset	Allow
 platform.facts	dev-a1	sandbox-unready-no-schema-name	Allow
+math.simulate	staging	production	Allow
+math.simulate	staging	staging-branch	Allow
+math.simulate	staging	sandbox-schema	Allow
+math.simulate	staging	sandbox-unready-not-created	Allow
+math.simulate	staging	sandbox-unready-seeding	Allow
+math.simulate	staging	sandbox-unready-failed	Allow
+math.simulate	staging	sandbox-unready-branch-reset	Allow
+math.simulate	staging	sandbox-unready-no-schema-name	Allow
+math.simulate	dev-a1	production	Allow
+math.simulate	dev-a1	staging-branch	Allow
+math.simulate	dev-a1	sandbox-schema	Allow
+math.simulate	dev-a1	sandbox-unready-not-created	Allow
+math.simulate	dev-a1	sandbox-unready-seeding	Allow
+math.simulate	dev-a1	sandbox-unready-failed	Allow
+math.simulate	dev-a1	sandbox-unready-branch-reset	Allow
+math.simulate	dev-a1	sandbox-unready-no-schema-name	Allow
+math.optimize	staging	production	Allow
+math.optimize	staging	staging-branch	Allow
+math.optimize	staging	sandbox-schema	Allow
+math.optimize	staging	sandbox-unready-not-created	Allow
+math.optimize	staging	sandbox-unready-seeding	Allow
+math.optimize	staging	sandbox-unready-failed	Allow
+math.optimize	staging	sandbox-unready-branch-reset	Allow
+math.optimize	staging	sandbox-unready-no-schema-name	Allow
+math.optimize	dev-a1	production	Allow
+math.optimize	dev-a1	staging-branch	Allow
+math.optimize	dev-a1	sandbox-schema	Allow
+math.optimize	dev-a1	sandbox-unready-not-created	Allow
+math.optimize	dev-a1	sandbox-unready-seeding	Allow
+math.optimize	dev-a1	sandbox-unready-failed	Allow
+math.optimize	dev-a1	sandbox-unready-branch-reset	Allow
+math.optimize	dev-a1	sandbox-unready-no-schema-name	Allow
+math.run	staging	production	Allow
+math.run	staging	staging-branch	Allow
+math.run	staging	sandbox-schema	Allow
+math.run	staging	sandbox-unready-not-created	Allow
+math.run	staging	sandbox-unready-seeding	Allow
+math.run	staging	sandbox-unready-failed	Allow
+math.run	staging	sandbox-unready-branch-reset	Allow
+math.run	staging	sandbox-unready-no-schema-name	Allow
+math.run	dev-a1	production	Allow
+math.run	dev-a1	staging-branch	Allow
+math.run	dev-a1	sandbox-schema	Allow
+math.run	dev-a1	sandbox-unready-not-created	Allow
+math.run	dev-a1	sandbox-unready-seeding	Allow
+math.run	dev-a1	sandbox-unready-failed	Allow
+math.run	dev-a1	sandbox-unready-branch-reset	Allow
+math.run	dev-a1	sandbox-unready-no-schema-name	Allow
+math.latestRun	staging	production	Allow
+math.latestRun	staging	staging-branch	Allow
+math.latestRun	staging	sandbox-schema	Allow
+math.latestRun	staging	sandbox-unready-not-created	Allow
+math.latestRun	staging	sandbox-unready-seeding	Allow
+math.latestRun	staging	sandbox-unready-failed	Allow
+math.latestRun	staging	sandbox-unready-branch-reset	Allow
+math.latestRun	staging	sandbox-unready-no-schema-name	Allow
+math.latestRun	dev-a1	production	Allow
+math.latestRun	dev-a1	staging-branch	Allow
+math.latestRun	dev-a1	sandbox-schema	Allow
+math.latestRun	dev-a1	sandbox-unready-not-created	Allow
+math.latestRun	dev-a1	sandbox-unready-seeding	Allow
+math.latestRun	dev-a1	sandbox-unready-failed	Allow
+math.latestRun	dev-a1	sandbox-unready-branch-reset	Allow
+math.latestRun	dev-a1	sandbox-unready-no-schema-name	Allow
+math.detail	staging	production	Allow
+math.detail	staging	staging-branch	Allow
+math.detail	staging	sandbox-schema	Allow
+math.detail	staging	sandbox-unready-not-created	Allow
+math.detail	staging	sandbox-unready-seeding	Allow
+math.detail	staging	sandbox-unready-failed	Allow
+math.detail	staging	sandbox-unready-branch-reset	Allow
+math.detail	staging	sandbox-unready-no-schema-name	Allow
+math.detail	dev-a1	production	Allow
+math.detail	dev-a1	staging-branch	Allow
+math.detail	dev-a1	sandbox-schema	Allow
+math.detail	dev-a1	sandbox-unready-not-created	Allow
+math.detail	dev-a1	sandbox-unready-seeding	Allow
+math.detail	dev-a1	sandbox-unready-failed	Allow
+math.detail	dev-a1	sandbox-unready-branch-reset	Allow
+math.detail	dev-a1	sandbox-unready-no-schema-name	Allow
+math.liveParameters	staging	production	Allow
+math.liveParameters	staging	staging-branch	Allow
+math.liveParameters	staging	sandbox-schema	Allow
+math.liveParameters	staging	sandbox-unready-not-created	Allow
+math.liveParameters	staging	sandbox-unready-seeding	Allow
+math.liveParameters	staging	sandbox-unready-failed	Allow
+math.liveParameters	staging	sandbox-unready-branch-reset	Allow
+math.liveParameters	staging	sandbox-unready-no-schema-name	Allow
+math.liveParameters	dev-a1	production	Allow
+math.liveParameters	dev-a1	staging-branch	Allow
+math.liveParameters	dev-a1	sandbox-schema	Allow
+math.liveParameters	dev-a1	sandbox-unready-not-created	Allow
+math.liveParameters	dev-a1	sandbox-unready-seeding	Allow
+math.liveParameters	dev-a1	sandbox-unready-failed	Allow
+math.liveParameters	dev-a1	sandbox-unready-branch-reset	Allow
+math.liveParameters	dev-a1	sandbox-unready-no-schema-name	Allow
+math.setLiveParameters	staging	production	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	staging	staging-branch	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	staging	sandbox-schema	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	staging	sandbox-unready-not-created	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	staging	sandbox-unready-seeding	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	staging	sandbox-unready-failed	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	staging	sandbox-unready-branch-reset	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	staging	sandbox-unready-no-schema-name	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	production	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	staging-branch	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	sandbox-schema	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	sandbox-unready-not-created	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	sandbox-unready-seeding	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	sandbox-unready-failed	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	sandbox-unready-branch-reset	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
+math.setLiveParameters	dev-a1	sandbox-unready-no-schema-name	Refuse { fix: "live decision parameters are production's, with no copy per environment: write them from the production function" }
 oxygen.frontline.devices.list	staging	production	Refuse { fix: "an app's platform access is approved for production only, because what it changes (the org's kiosks, a workspace's landing zone) has no copy per environment. Exercise it from production" }
 oxygen.frontline.devices.list	staging	staging-branch	Refuse { fix: "an app's platform access is approved for production only, because what it changes (the org's kiosks, a workspace's landing zone) has no copy per environment. Exercise it from production" }
 oxygen.frontline.devices.list	staging	sandbox-schema	Refuse { fix: "an app's platform access is approved for production only, because what it changes (the org's kiosks, a workspace's landing zone) has no copy per environment. Exercise it from production" }

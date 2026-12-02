@@ -152,12 +152,7 @@ const SEEDS: &[Seed] = &[
     // zero so that edit cannot go unnoticed).
     // The health probes, `oxy-server`'s since 2026-11-16 (`core_routes`),
     // ride `SurfaceSeams::public`, beside the public tree.
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_server::core_routes",
-        function: "public_routes",
-    },
+    seed("public", "/api", "oxy_server::core_routes", "public_routes"),
     // Route discovery itself, `oxy-server`'s since 2026-11-16, on
     // `SurfaceSeams::catalog` at the protected root. Its own seed: the
     // protected tree's builder (`build_protected_routes`, where the seam is
@@ -165,125 +160,90 @@ const SEEDS: &[Seed] = &[
     // workspace trees, which are seeded separately. Without this entry the
     // one endpoint missing from the endpoint list would be the endpoint that
     // serves the list.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_server::core_routes",
-        function: "catalog_routes",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "global",
-        function: "build_global_routes",
-    },
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "workspace",
-        function: "build_workspace_routes",
-    },
+    seed("org", "/api", "oxy_server::core_routes", "catalog_routes"),
+    seed("org", "/api", "global", "build_global_routes"),
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "workspace",
+        "build_workspace_routes",
+    ),
     // The staff console's sibling nests (`SurfaceSeams::admin_nests`), folded
     // onto the global tree with a computed prefix the walk above cannot read:
     // the task fleet's console, `oxy-api-admin`'s since the admin split's
     // PR 7 (in-tree on the seam in PR 6), then the compile console after it.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin/internal-jobs",
-        module: "oxy_api_admin::internal_jobs",
-        function: "router",
-    },
+    seed(
+        "org",
+        "/api/admin/internal-jobs",
+        "oxy_api_admin::internal_jobs",
+        "router",
+    ),
     // The compile console, `oxy-api-previews`' (`SurfaceSeams::admin_nests`)
     // since the same PR.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin/compiles",
-        module: "oxy_api_previews::admin::compiles",
-        function: "router",
-    },
+    seed(
+        "org",
+        "/api/admin/compiles",
+        "oxy_api_previews::admin::compiles",
+        "router",
+    ),
     // The platform audit log, `oxy-api-admin`'s since 2026-11-20 (out of
     // `oxy-app`'s `admin::audit`, where the walk of `admin::router` read
     // it): a section on `SurfaceSeams::admin`, so it lands INSIDE
     // `/api/admin`, and the walk above no longer reaches it.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_admin::audit",
-        function: "router",
-    },
+    seed("org", "/api/admin", "oxy_api_admin::audit", "router"),
     // The weekly custom-app usage report and who gets it, `oxy-api-billing`'s
     // since admin split PR 8b (out of `oxy-app`'s `admin::usage_report`,
     // where the walk of `admin::router` read both): two sections on
     // `SurfaceSeams::admin`, so they land INSIDE `/api/admin`, and the walk
     // above no longer reaches them.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_billing::usage_report",
-        function: "router",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_billing::usage_report::recipients",
-        function: "router",
-    },
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_billing::usage_report",
+        "router",
+    ),
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_billing::usage_report::recipients",
+        "router",
+    ),
     // The grant table, `oxy-api-admin`'s since 2026-11-20 (out of `oxy-app`'s
     // `admin::app_admins`): a section on the same seam, inside `/api/admin`.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_admin::app_admins",
-        function: "router",
-    },
+    seed("org", "/api/admin", "oxy_api_admin::app_admins", "router"),
     // Assume-role, `oxy-api-admin`'s since 2026-11-20 (out of `oxy-app`'s
     // `admin::assume`, where the walk of `build_global_routes` read it): on
     // `SurfaceSeams::api`, at the `/api` root, outside `/api/admin`.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_admin::assume",
-        function: "router",
-    },
+    seed("org", "/api", "oxy_api_admin::assume", "router"),
     // The feature-flag routes, `oxy-api-admin`'s since 2026-11-21 (out of
     // `oxy-app`'s `server::feature_flags::routes`): the staff console's half,
     // a section on `SurfaceSeams::admin` inside `/api/admin`, where the walk of
     // `admin::router` read it as the head of `staff_surface`'s chain; and the
     // org member's read, on `SurfaceSeams::api` at the `/api` root (nested at
     // `/orgs/{org_id}` itself), where the walk of `build_org_routes` read it.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_admin::feature_flags",
-        function: "router",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_admin::feature_flags",
-        function: "org_routes",
-    },
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_admin::feature_flags",
+        "router",
+    ),
+    seed("org", "/api", "oxy_api_admin::feature_flags", "org_routes"),
     // The route-role table, `oxy-api-admin`'s since 2026-11-21 (out of
     // `oxy-app`'s `admin::routing`, where the walk of `admin::router` read it
     // as the head of `staff_surface`'s chain after the feature-flag console
     // left): a section on `SurfaceSeams::admin`, inside `/api/admin`. It was
     // the last route `crates/app/src/server/api` mounted, so that tree left
     // `SOURCE_DIRS` with it.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_admin::routing",
-        function: "router",
-    },
+    seed("org", "/api/admin", "oxy_api_admin::routing", "router"),
     // Workspace previews (`oxy-api-previews`, `SurfaceSeams::previews`), mounted
     // beside the workspace tree, not in it (its own access middleware), so it is
     // not reached by the walk above.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}/previews",
-        module: "oxy_api_previews",
-        function: "routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}/previews",
+        "oxy_api_previews",
+        "routes",
+    ),
     // ...and, since 2026-11-16, the staging branch compile
     // (`oxy_api_previews::workspace_routes`), which rides
     // `SurfaceSeams::workspace` INSIDE the tree, out of `build_workspace_routes`.
@@ -308,113 +268,63 @@ const SEEDS: &[Seed] = &[
     // ...and its GitHub App webhook receiver (`/webhooks/github`, out of
     // `build_public_routes` on 2026-11-15) rides `SurfaceSeams::public`,
     // beside the public tree outside the auth stack.
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_github",
-        function: "public_routes",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_tenancy::partner_console",
-        function: "routes",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_tenancy::onboarding",
-        function: "routes",
-    },
+    seed("public", "/api", "oxy_api_github", "public_routes"),
+    seed("org", "/api", "oxy_api_tenancy::partner_console", "routes"),
+    seed("org", "/api", "oxy_api_tenancy::onboarding", "routes"),
     // The rest of tenancy (`organizations`, the org-team handlers, the org
     // logo), moved out of `build_global_routes`: the caller's orgs and
     // invitations at the root, one org's tree under `/orgs/{org_id}`.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_tenancy",
-        function: "routes",
-    },
+    seed("org", "/api", "oxy_api_tenancy", "routes"),
     // The staff console's org and workspace sections, which arrive through
     // `SurfaceSeams::admin` and so land INSIDE `/api/admin` — the admin seam,
     // a fourth mount point beside the three above.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_tenancy",
-        function: "admin_routes",
-    },
+    seed("org", "/api/admin", "oxy_api_tenancy", "admin_routes"),
     // The same crate's partner registry (`/partners*`), out of `oxy-app`'s
     // `admin::partners` in the admin split (PR 2): its own section behind
     // `PlatformPartners`, so its own seed, on the same admin seam.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_tenancy",
-        function: "admin_partner_routes",
-    },
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_tenancy",
+        "admin_partner_routes",
+    ),
     // The per-org data-plane provisioning fences, out of `oxy-app`'s
     // `admin::{oltp, airhouse}` in the admin split (PR 4), tenancy's until
     // crate-depth B2 moved them to `oxy-api-data-plane`: a section each
     // (`PlatformOltp`, `PlatformAirhouse`), so a seed each, on the same seam.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_data_plane",
-        function: "admin_oltp_routes",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_data_plane",
-        function: "admin_airhouse_routes",
-    },
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_data_plane",
+        "admin_oltp_routes",
+    ),
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_data_plane",
+        "admin_airhouse_routes",
+    ),
     // `oxy-api-workspace-health`: the console's health rollup, eval trigger and
     // history, through the same admin seam.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_workspace_health",
-        function: "admin_routes",
-    },
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_workspace_health",
+        "admin_routes",
+    ),
     // `oxy-api-airway`: the console's airway admission policy and deployment
     // tier, through the same admin seam.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_airway",
-        function: "admin_routes",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_documents::router",
-        function: "routes",
-    },
+    seed("org", "/api/admin", "oxy_api_airway", "admin_routes"),
+    seed("org", "/api", "oxy_api_documents::router", "routes"),
     // `oxy-api-operating-graph`: one seam, two subtrees — `/work` at the root,
     // the locations, positions and assignments under `/orgs/{org_id}`.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_operating_graph::router",
-        function: "routes",
-    },
+    seed("org", "/api", "oxy_api_operating_graph::router", "routes"),
     // `oxy-api-frontline` fills two seams: its org-admin routes ride
     // `SurfaceSeams::api` like the crates above, and its PIN sign-in + kiosk
     // binding ride `SurfaceSeams::public`, merged beside `build_public_routes`
     // outside the auth stack.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_frontline",
-        function: "routes",
-    },
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_frontline",
-        function: "public_routes",
-    },
+    seed("org", "/api", "oxy_api_frontline", "routes"),
+    seed("public", "/api", "oxy_api_frontline", "public_routes"),
     // `oxy-api-identity` fills four route seams: the caller's tokens, the
     // session's halves of `oxyc login`, an org's API access, `/logout` and the
     // mobile sign-in approval ride `SurfaceSeams::api`; signing in, `/user`,
@@ -422,63 +332,33 @@ const SEEDS: &[Seed] = &[
     // ride `SurfaceSeams::public`; the legacy
     // `/api-tokens` rides `SurfaceSeams::workspace`; the two
     // token sections and the user directory ride `SurfaceSeams::admin`.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_identity",
-        function: "routes",
-    },
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_identity",
-        function: "public_routes",
-    },
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_identity",
-        function: "workspace_routes",
-    },
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_identity",
-        function: "admin_routes",
-    },
+    seed("org", "/api", "oxy_api_identity", "routes"),
+    seed("public", "/api", "oxy_api_identity", "public_routes"),
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_identity",
+        "workspace_routes",
+    ),
+    seed("org", "/api/admin", "oxy_api_identity", "admin_routes"),
     // Its user directory, out of `oxy-app`'s `admin::users_admin` in the
     // admin split (PR 5): its own section (`PlatformUsers`), so its own seed.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_identity",
-        function: "admin_users_routes",
-    },
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_identity",
+        "admin_users_routes",
+    ),
     // `oxy-api-slack` fills the same two seams as frontline: the org's install
     // and installation at `/orgs/{org_id}/slack/*` ride `SurfaceSeams::api`,
     // Slack's webhooks, the OAuth callback and the link page ride
     // `SurfaceSeams::public`.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_slack",
-        function: "routes",
-    },
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_slack",
-        function: "public_routes",
-    },
+    seed("org", "/api", "oxy_api_slack", "routes"),
+    seed("public", "/api", "oxy_api_slack", "public_routes"),
     // `oxy-api-notifications`: the inbox, settings, devices and catalogue,
     // moved out of `build_global_routes` and merged at the same `/api` root
     // through `SurfaceSeams::api`.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_notifications",
-        function: "routes",
-    },
+    seed("org", "/api", "oxy_api_notifications", "routes"),
     // `oxy-api-custom-apps` fills three seams. `SurfaceSeams::public`: the health,
     // logs and client-error reads, the OIDC exchange, the app webhooks and the
     // bundle SDK's reads authenticate inline (or by an HMAC), so they sit beside
@@ -519,192 +399,173 @@ const SEEDS: &[Seed] = &[
     // `oxy-api-tenancy` (its onboarding module) also fills the `SurfaceSeams::workspace` seam, which lands
     // inside the `/{workspace_id}` tree rather than beside it — two mount
     // points, so two seeds.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_tenancy::onboarding",
-        function: "workspace_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_tenancy::onboarding",
+        "workspace_routes",
+    ),
     // ...and, since 2026-11-16, the org subdomain's status and the logo
     // (`oxy_api_tenancy::workspace_routes`), out of `build_workspace_routes`.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_tenancy",
-        function: "workspace_routes",
-    },
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_airway",
-        function: "routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_tenancy",
+        "workspace_routes",
+    ),
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_airway",
+        "routes",
+    ),
     // `oxy-api-experiment`: experiments and declared worlds, inside the
     // `/{workspace_id}` tree like the two seeds above.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_experiment",
-        function: "workspace_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_experiment",
+        "workspace_routes",
+    ),
+    // `oxy-api-decision`: decision runs, on the public seam beside the
+    // custom-app reads (each handler authenticates inline).
+    seed("public", "/api", "oxy_api_decision", "public_routes"),
+    // The decision builds (`oxyc decision publish` / `promote`) ride the protected
+    // tree's root, merged in `api_seam_routes` (review F11), not the public seam.
+    seed("org", "/api", "oxy_api_decision", "routes"),
     // `oxy-api-world-model` fills two seams: the live feed, foot traffic and
     // competitors ride `SurfaceSeams::workspace` inside the `/{workspace_id}`
     // tree, and the same four plus the LLM proxy ride `SurfaceSeams::external`,
     // merged into the curated tree the seed below walks.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_world_model",
-        function: "workspace_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_world_model",
+        "workspace_routes",
+    ),
     // ...and its customer-app twins (the World Model graph and peer cohorts a
     // bundle reads at `/projects/{project_id}/semantic/*`) and the Toast order
     // webhook (`/webhooks/toast/orders`, since 2026-11-15) ride
     // `SurfaceSeams::public`, beside the public tree.
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_world_model",
-        function: "public_routes",
-    },
+    seed("public", "/api", "oxy_api_world_model", "public_routes"),
     // `oxy-api-metric-monitoring` fills two seams as well: the metric tree,
     // `/semantic/monitors` and the anomaly inbox ride `SurfaceSeams::workspace`
     // inside the `/{workspace_id}` tree, and the inbox again rides
     // `SurfaceSeams::external`, walked by the second seed below.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_metric_monitoring",
-        function: "workspace_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_metric_monitoring",
+        "workspace_routes",
+    ),
     // `oxy-api-observability`: the observability console's three nests ride
     // `SurfaceSeams::workspace` inside the `/{workspace_id}` tree.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_observability",
-        function: "workspace_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_observability",
+        "workspace_routes",
+    ),
     // The same crate's staff-console half — Admin → Observability's fleet list
     // and the two per-org readouts — rides `SurfaceSeams::admin`, so it lands
     // inside `/api/admin` rather than a workspace tree.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_observability",
-        function: "admin_routes",
-    },
+    seed("org", "/api/admin", "oxy_api_observability", "admin_routes"),
     // `oxy-api-automations`: the automation listing and `/agentic-schedules`
     // ride `SurfaceSeams::workspace` inside the `/{workspace_id}` tree.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_automations",
-        function: "workspace_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_automations",
+        "workspace_routes",
+    ),
     // `oxy-api-eval`: the eval runs `oxyc evals run` queues and reads ride
     // `SurfaceSeams::workspace` inside the `/{workspace_id}` tree.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_eval",
-        function: "workspace_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_eval",
+        "workspace_routes",
+    ),
     // `oxy-api-workspace-config`: `/databases`, `/secrets` and
     // `/integrations/*` (the Looker listing, and since 2026-11-21 the OAuth
     // connects, out of `build_integration_routes`) ride
     // `SurfaceSeams::workspace` inside the `/{workspace_id}` tree; the OAuth
     // callbacks (out of `build_public_routes`, 2026-11-21) ride
     // `SurfaceSeams::public` beside the public tree.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_workspace_config",
-        function: "workspace_routes",
-    },
-    Seed {
-        surface: "public",
-        prefix: "/api",
-        module: "oxy_api_workspace_config",
-        function: "public_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_workspace_config",
+        "workspace_routes",
+    ),
+    seed(
+        "public",
+        "/api",
+        "oxy_api_workspace_config",
+        "public_routes",
+    ),
     // `oxy-api-threads` (2026-11-16): org chat rides `SurfaceSeams::api`,
     // merged beside the global tree at `/api` where `build_global_routes` had
     // it; the threads, the agent listing and a run's artifacts ride
     // `SurfaceSeams::workspace` inside the `/{workspace_id}` tree.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_threads",
-        function: "routes",
-    },
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_threads",
-        function: "workspace_routes",
-    },
+    seed("org", "/api", "oxy_api_threads", "routes"),
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_threads",
+        "workspace_routes",
+    ),
     // The same crate's staff-console half — the Explorer's cross-tenant thread
     // and run search, out of `oxy-app`'s `admin::explorer` in the admin split —
     // rides `SurfaceSeams::admin`, so it lands inside `/api/admin`.
-    Seed {
-        surface: "org",
-        prefix: "/api/admin",
-        module: "oxy_api_threads",
-        function: "admin_routes",
-    },
+    seed("org", "/api/admin", "oxy_api_threads", "admin_routes"),
     // `oxy-api-workspaces` (2026-11-16): an org's workspace list, delete and
     // rename ride `SurfaceSeams::api` under `/orgs/{org_id}`, where
     // `build_org_routes` had them; `/meta`, the members, the Oxy-staff
     // lockdown and the app integrations ride `SurfaceSeams::workspace` inside
     // the `/{workspace_id}` tree.
-    Seed {
-        surface: "org",
-        prefix: "/api",
-        module: "oxy_api_workspaces",
-        function: "routes",
-    },
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_workspaces",
-        function: "workspace_routes",
-    },
+    seed("org", "/api", "oxy_api_workspaces", "routes"),
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_workspaces",
+        "workspace_routes",
+    ),
     // `oxy-api-semantic` (2026-11-16): the SQL execute, the semantic
     // explorer, the revision reads and the pre-aggregation status and rebuild
     // ride `SurfaceSeams::workspace` inside the `/{workspace_id}` tree, and the
     // SQL execute and the semantic compile and execute ride
     // `SurfaceSeams::external`, walked by the last seed below.
-    Seed {
-        surface: "workspace",
-        prefix: "/api/{workspace_id}",
-        module: "oxy_api_semantic",
-        function: "workspace_routes",
-    },
-    Seed {
-        surface: "external",
-        prefix: "/external/api/{workspace_id}",
-        module: "workspace",
-        function: "build_external_workspace_routes",
-    },
-    Seed {
-        surface: "external",
-        prefix: "/external/api/{workspace_id}",
-        module: "oxy_api_metric_monitoring",
-        function: "external_routes",
-    },
-    Seed {
-        surface: "external",
-        prefix: "/external/api/{workspace_id}",
-        module: "oxy_api_world_model",
-        function: "external_routes",
-    },
-    Seed {
-        surface: "external",
-        prefix: "/external/api/{workspace_id}",
-        module: "oxy_api_semantic",
-        function: "external_routes",
-    },
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_semantic",
+        "workspace_routes",
+    ),
+    seed(
+        "external",
+        "/external/api/{workspace_id}",
+        "workspace",
+        "build_external_workspace_routes",
+    ),
+    seed(
+        "external",
+        "/external/api/{workspace_id}",
+        "oxy_api_metric_monitoring",
+        "external_routes",
+    ),
+    seed(
+        "external",
+        "/external/api/{workspace_id}",
+        "oxy_api_world_model",
+        "external_routes",
+    ),
+    seed(
+        "external",
+        "/external/api/{workspace_id}",
+        "oxy_api_semantic",
+        "external_routes",
+    ),
 ];
 
 /// Trees scanned for handler doc comments. Wider than [`SOURCE_DIRS`] because a
@@ -715,7 +576,7 @@ const SEEDS: &[Seed] = &[
 /// `crates/api-documents/src`, `crates/api-frontline/src`, `crates/api-identity/src`,
 /// `crates/api-operating-graph/src`,
 /// `crates/api-custom-apps{,-agent,-build-checks}/src`, `crates/api-airway/src`,
-/// `crates/api-experiment/src`, `crates/api-notifications/src`,
+/// `crates/api-experiment/src`, `crates/api-decision/src`, `crates/api-notifications/src`,
 /// `crates/api-workspace-health/src`, `crates/api-slack/src`,
 /// `crates/api-world-model/src`, `crates/api-previews/src`,
 /// `crates/api-metric-monitoring/src`, `crates/api-observability/src`,
@@ -761,6 +622,7 @@ pub const DOC_DIRS: &[&str] = &[
     "crates/api-custom-apps-build-checks/src",
     "crates/api-airway/src",
     "crates/api-experiment/src",
+    "crates/api-decision/src",
     "crates/api-notifications/src",
     "crates/api-workspace-health/src",
     "crates/api-slack/src",
@@ -808,6 +670,7 @@ pub const SOURCE_DIRS: &[&str] = &[
     "crates/api-custom-apps-build-checks/src",
     "crates/api-airway/src",
     "crates/api-experiment/src",
+    "crates/api-decision/src",
     "crates/api-notifications/src",
     "crates/api-workspace-health/src",
     "crates/api-slack/src",

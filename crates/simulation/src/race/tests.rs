@@ -355,3 +355,16 @@ fn a_wider_interval_needs_a_higher_confidence_level() {
     let ninety_nine = tested(&compare_at_confidence(&machine, &legacy, 0.99)).interval;
     assert!(ninety_nine.0 < ninety.0 && ninety.1 < ninety_nine.1);
 }
+
+#[test]
+fn paired_test_is_public_and_matches_compare() {
+    let d = [1.0, 2.0, 1.5, 2.5];
+    assert!(matches!(
+        paired_test(&d, DEFAULT_CONFIDENCE),
+        Inference::Tested(_)
+    ));
+    assert_eq!(
+        paired_test(&[3.0], DEFAULT_CONFIDENCE),
+        Inference::Withheld(NoInference::SinglePair)
+    );
+}

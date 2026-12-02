@@ -21,10 +21,9 @@ use augurs_ets::{AutoETS, trend::AutoETSTrendModel};
 use augurs_mstl::MSTLModel;
 use chrono::NaiveDate;
 
-use crate::config::Granularity;
-use crate::detect::Observation;
 use crate::gates;
-use crate::service::{advance_period, fill_gaps};
+use crate::period::{advance_period, fill_gaps};
+use crate::{Granularity, Observation};
 
 /// Default prediction-interval level. Matches the detector's default, so the
 /// band a projection draws is the band an anomaly would have had to breach.
@@ -102,6 +101,59 @@ pub fn project(inputs: ProjectInputs<'_>) -> Result<Vec<ProjectedBucket>, Projec
     ))
 }
 
+/// A fitted projection that also exposes what the fit could not explain.
+///
+/// Sample paths are the point forecast plus block-bootstrapped `residuals`
+/// (plan ruling R-b1), so the in-sample remainder is the product here.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProjectionFit {
+    /// Point forecast, `horizon` long. Equals [`project`]'s points.
+    pub point: Vec<f64>,
+    /// MSTL remainder per step of the gap-filled series. `None` for every
+    /// imputed step, masked out of the fit or simply missing (R-b4): its
+    /// remainder is measured against an invented value, so only observed steps
+    /// feed the bootstrap pool.
+    pub residuals: Vec<Option<f64>>,
+    /// Resolved seasonal periods.
+    pub periods: Vec<usize>,
+    /// Last historical bucket; the forecast starts one period after it.
+    pub last_bucket: NaiveDate,
+}
+
+/// Like [`project`], but returns the point forecast with per-step residuals.
+///
+/// `mask` indexes the gap-filled series (the same index `residuals` uses);
+/// `false` excludes that step from the fit: it is treated as a gap, imputed by
+/// [`prepare`]'s seasonal-median fill, and reported with no residual, as is
+/// any bucket the history never had.
+pub fn fit_projection(
+    inputs: ProjectInputs<'_>,
+    mask: Option<&[bool]>,
+) -> Result<ProjectionFit, ProjectError> {
+    let prepared = prepare_masked(&inputs, mask)?;
+    let ets = AutoETS::new(1, "ZZN").map_err(|e| ProjectError::Fit(e.to_string()))?;
+    let mstl = MSTLModel::new(prepared.periods.clone(), AutoETSTrendModel::from(ets));
+    let fitted = mstl
+        .fit(&prepared.values)
+        .map_err(|e| ProjectError::Fit(e.to_string()))?;
+    let forecast = fitted
+        .predict(inputs.horizon, Some(inputs.interval_level))
+        .map_err(|e| ProjectError::Predict(e.to_string()))?;
+    let residuals = fitted
+        .fit()
+        .remainder()
+        .iter()
+        .zip(&prepared.imputed)
+        .map(|(r, imputed)| (!imputed).then_some(f64::from(*r)))
+        .collect();
+    Ok(ProjectionFit {
+        point: forecast.point,
+        residuals,
+        periods: prepared.periods,
+        last_bucket: prepared.last_bucket,
+    })
+}
+
 /// A series that has cleared both floors and been made robust, ready for
 /// [`project`]'s estimator.
 #[derive(Debug, Clone, PartialEq)]
@@ -113,11 +165,24 @@ pub struct PreparedSeries {
     pub periods: Vec<usize>,
     /// Last historical bucket. The forecast's first bucket is one period past it.
     pub last_bucket: NaiveDate,
+    /// Per step: the value is invented (a missing bucket, or one masked out of
+    /// the fit) rather than observed.
+    pub imputed: Vec<bool>,
 }
 
 /// Resolve periods, fill gaps, check both floors, and build the robust training
 /// values — everything before the estimator.
 pub fn prepare(inputs: &ProjectInputs<'_>) -> Result<PreparedSeries, ProjectError> {
+    prepare_masked(inputs, None)
+}
+
+/// [`prepare`] with steps of the gap-filled series dropped from the fit: a
+/// `false` in `mask` makes that step an imputed gap, so it neither counts
+/// toward the history floor nor trains the estimator.
+fn prepare_masked(
+    inputs: &ProjectInputs<'_>,
+    mask: Option<&[bool]>,
+) -> Result<PreparedSeries, ProjectError> {
     if inputs.horizon == 0 {
         return Err(ProjectError::ZeroHorizon);
     }
@@ -127,7 +192,15 @@ pub fn prepare(inputs: &ProjectInputs<'_>) -> Result<PreparedSeries, ProjectErro
         inputs.seasonal_periods.clone()
     };
 
-    let filled = fill_gaps(inputs.history.to_vec(), inputs.granularity);
+    let mut filled = fill_gaps(inputs.history.to_vec(), inputs.granularity);
+    if let Some(mask) = mask {
+        for (step, keep) in filled.iter_mut().zip(mask) {
+            if !keep {
+                step.1 = 0.0;
+                step.2 = true;
+            }
+        }
+    }
     let observations = to_observations(&filled);
     check_history(&observations, inputs.granularity, &periods)?;
 
@@ -141,10 +214,12 @@ pub fn prepare(inputs: &ProjectInputs<'_>) -> Result<PreparedSeries, ProjectErro
         .map(|(date, _, _)| *date)
         .ok_or(ProjectError::NotEnoughHistory { needed: 1, got: 0 })?;
 
+    let imputed = observations.iter().map(|o| o.imputed).collect();
     Ok(PreparedSeries {
         values,
         periods,
         last_bucket,
+        imputed,
     })
 }
 
@@ -254,118 +329,4 @@ fn collect_buckets(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// `days` daily buckets from 2026-01-01, with a weekly cycle on a rising
-    /// trend — the shape MSTL is meant to decompose.
-    fn seasonal_series(days: usize) -> Vec<(NaiveDate, f64)> {
-        let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
-        (0..days)
-            .map(|i| {
-                let weekday = (i % 7) as f64;
-                (
-                    start + chrono::Duration::days(i as i64),
-                    100.0 + i as f64 * 0.5 + weekday * 10.0,
-                )
-            })
-            .collect()
-    }
-
-    fn inputs(history: &[(NaiveDate, f64)], horizon: usize) -> ProjectInputs<'_> {
-        ProjectInputs {
-            history,
-            granularity: Granularity::Day,
-            seasonal_periods: Vec::new(),
-            horizon,
-            interval_level: DEFAULT_INTERVAL_LEVEL,
-        }
-    }
-
-    #[test]
-    fn projects_the_requested_number_of_buckets_in_calendar_order() {
-        let history = seasonal_series(120);
-        let out = project(inputs(&history, 14)).expect("120 daily buckets is well past the floor");
-        assert_eq!(out.len(), 14);
-        // Continues the history's calendar rather than restarting it.
-        assert_eq!(out[0].date, NaiveDate::from_ymd_opt(2026, 5, 1).unwrap());
-        for pair in out.windows(2) {
-            assert_eq!(pair[1].date, pair[0].date + chrono::Duration::days(1));
-        }
-    }
-
-    #[test]
-    fn every_point_sits_inside_its_own_interval() {
-        let out = project(inputs(&seasonal_series(120), 7)).expect("fits");
-        for bucket in &out {
-            assert!(
-                bucket.lower <= bucket.point && bucket.point <= bucket.upper,
-                "point {} outside [{}, {}]",
-                bucket.point,
-                bucket.lower,
-                bucket.upper
-            );
-        }
-    }
-
-    /// The whole reason this module has a gate: 21 daily buckets clears MSTL's
-    /// algebraic floor and would happily project a ramp forward.
-    #[test]
-    fn refuses_a_series_under_the_statistical_floor() {
-        let err = project(inputs(&seasonal_series(21), 7)).unwrap_err();
-        assert_eq!(
-            err,
-            ProjectError::NotEnoughHistory {
-                needed: gates::min_history_buckets(Granularity::Day, &[7]),
-                got: 21,
-            }
-        );
-    }
-
-    /// Gaps are not history. A window long enough only because most of it was
-    /// invented must refuse exactly as a short one does.
-    #[test]
-    fn imputed_buckets_do_not_count_toward_the_floor() {
-        let dense = seasonal_series(120);
-        // Keep the first 20 and the last, so `fill_gaps` invents the middle.
-        let mut sparse: Vec<_> = dense[..20].to_vec();
-        sparse.push(*dense.last().unwrap());
-        let err = project(inputs(&sparse, 7)).unwrap_err();
-        assert!(
-            matches!(err, ProjectError::NotEnoughHistory { got: 21, .. }),
-            "measured buckets should be counted, got {err:?}"
-        );
-    }
-
-    #[test]
-    fn refuses_a_zero_horizon_before_touching_the_series() {
-        assert_eq!(
-            project(inputs(&[], 0)).unwrap_err(),
-            ProjectError::ZeroHorizon
-        );
-    }
-
-    /// Monthly asks for two cycles, not eight — eight years would disable it.
-    #[test]
-    fn monthly_uses_the_monthly_floor() {
-        let start = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
-        let history: Vec<(NaiveDate, f64)> = (0..30)
-            .scan(start, |date, i| {
-                let current = *date;
-                *date = advance_period(*date, Granularity::Month);
-                Some((current, 1000.0 + (i % 12) as f64 * 50.0))
-            })
-            .collect();
-        let out = project(ProjectInputs {
-            history: &history,
-            granularity: Granularity::Month,
-            seasonal_periods: Vec::new(),
-            horizon: 3,
-            interval_level: DEFAULT_INTERVAL_LEVEL,
-        })
-        .expect("30 monthly buckets clears the 24-bucket monthly floor");
-        assert_eq!(out.len(), 3);
-        // Month starts, not 31-day jumps.
-        assert_eq!(out[0].date, NaiveDate::from_ymd_opt(2022, 7, 1).unwrap());
-    }
-}
+mod tests;

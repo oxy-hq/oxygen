@@ -83,6 +83,11 @@ fn every_host_call_span_carries_the_platform_only_target() {
             payload: json.clone(),
             reply: reply(),
         },
+        HostCall::Math {
+            op: "optimize".into(),
+            payload: json.clone(),
+            reply: reply(),
+        },
         HostCall::Events {
             op: "publish".into(),
             payload: json.clone(),
@@ -119,6 +124,7 @@ fn every_host_call_span_carries_the_platform_only_target() {
             | HostCall::Tx { .. }
             | HostCall::Oltp { .. }
             | HostCall::Airhouse { .. }
+            | HostCall::Math { .. }
             | HostCall::Events { .. }
             | HostCall::Apps { .. }
             | HostCall::AppAction { .. } => {}

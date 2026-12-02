@@ -4,13 +4,16 @@
 
 use super::airhouse_overlay;
 use super::op_kinds::Staged;
-use super::{BRANCH_AIRWAY_FIX, Decision, HostOp, MISROUTED_FIX, OltpHome, PlaneHomes};
+use super::{
+    BRANCH_AIRWAY_FIX, BRANCH_DECISION_FIX, Decision, HostOp, MISROUTED_FIX, OltpHome, PlaneHomes,
+};
 use oxy_app_core::custom_app_environment::AppEnvironmentKind;
 use oxy_custom_apps::planes::{AirhouseMode, Plane};
 
 /// A production-admitted run reading a branch (previews S9, I9) is a preview:
 /// it decides as staging does — its writes held, not live — and
-/// `ctx.airway.run` is refused with the reason that applies to it. No caller
+/// `ctx.airway.run` and the `ctx.math` starts are refused with the reason that
+/// applies to each. No caller
 /// runs a function on a branch today; one that does later is held, not live.
 ///
 /// It has no environment of its own, so none of staging's isolated homes: a
@@ -23,6 +26,11 @@ pub(super) fn production_on_branch(op: HostOp) -> Decision {
     match op {
         AirwayRun => Decision::Refuse {
             fix: BRANCH_AIRWAY_FIX,
+        },
+        // A start would be a production run of the promoted revision, not of
+        // the branch; reading a run back is a read.
+        MathSimulate | MathOptimize => Decision::Refuse {
+            fix: BRANCH_DECISION_FIX,
         },
         StorageGetDownloadUrl | StorageGet | StorageHead | StorageList => Decision::Allow,
         _ => match non_production(

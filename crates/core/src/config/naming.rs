@@ -6,6 +6,9 @@ const STRIPS: &[&str] = &[
     ".automation.yml",
     ".airway.yml",
     ".simulation.yml",
+    ".decision.yml",
+    ".control.yml",
+    ".control-schema.yml",
     ".yml",
 ];
 

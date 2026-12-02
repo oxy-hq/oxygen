@@ -321,9 +321,7 @@ fn custom(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
         if let Some(handler) = handler {
             return handler.execute(a).await;
         }
-        Err(format!(
-            "PipelineTaskExecutor: no registered executor for Custom kind {kind:?}"
-        ))
+        Err(agentic_runtime::worker::no_custom_executor(kind))
     })
 }
 

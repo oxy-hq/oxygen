@@ -240,6 +240,16 @@ export interface OxyAppFunctionManifest {
    */
   platform?: OxyAppPlatformCapability;
   /**
+   * Capability for `ctx.math` — start this app's decision runs and read them
+   * back (fail-closed: omit → every `ctx.math` call rejected, in staging and
+   * sandboxes too). A run is started as the app: only decisions whose `app:`
+   * names this app, and only this app's runs. Its results are the run's own
+   * rows, and with `detail: true` per-step detail in the platform-owned
+   * `oxy_decision.run_detail` table of the workspace's Airhouse; it writes none
+   * of the app's own data.
+   */
+  decisions?: OxyAppDecisionsCapability;
+  /**
    * The platform actions this function asks for, which it calls under
    * `ctx.oxygen`. **Asks, never grants**: an org owner or admin approves the
    * app under App access in the organization's settings, and the host refuses
@@ -503,6 +513,16 @@ export interface OxyAppOrgCapability {
 export interface OxyAppPlatformCapability {
   /** Allow `ctx.platform.facts()` (internal orgs only). */
   facts?: boolean;
+}
+
+/** `functions.<name>.decisions`. */
+export interface OxyAppDecisionsCapability {
+  /**
+   * Allow `ctx.math.simulate`, `ctx.math.optimize`, `ctx.math.run`,
+   * `ctx.math.latestRun`, `ctx.math.detail`, `ctx.math.liveParameters` and
+   * `ctx.math.setLiveParameters`.
+   */
+  enabled?: boolean;
 }
 
 /** `functions.<name>.oxygen`: the platform actions the function asks for. */
@@ -841,6 +861,32 @@ export interface OxyAppManifest {
    * manifest fetch.
    */
   checks?: OxyAppChecksManifest;
+  /**
+   * The decisions this app uses, keyed by decision name, and the levers it
+   * owns. A decision belongs to no app: it is published on its own
+   * (`oxyc decision publish`), and every app that lists it may start and read
+   * its runs (`ctx.math`); whoever can open the app may run it.
+   *
+   * ```json
+   * "decisions": {
+   *   "ads_replenishment": { "levers": ["spend_scale", "pause_below_cover"] }
+   * }
+   * ```
+   *
+   * `levers` are the parameters whose live values and hand overrides only this
+   * app may write (`PUT …/decisions/{name}/live-parameters`,
+   * `ctx.math.setLiveParameters`). A lever has one owner per
+   * environment: publish and promote refuse a lever another app's build in
+   * that environment already owns. Read by the platform from the build each
+   * environment serves.
+   */
+  decisions?: Record<string, OxyAppDecisionUse>;
+}
+
+/** One entry of `decisions` in `oxy-app.json`. */
+export interface OxyAppDecisionUse {
+  /** The decision parameters this app owns: only it writes their live values. */
+  levers?: string[];
 }
 
 /** The `checks` block of `oxy-app.json`: what the promote checks are told about the app. */

@@ -16,7 +16,7 @@ The rule is S9 in `internal-docs/domain-boundaries.md`, enforced by
 | `Request` | Request state and context every surface reads | `app_state`, `sub_states` (the typed pieces of `AppState` a surface takes instead of it, domain S1: the surface's router is concrete over its own state and applies it inside the surface, decided 2026-12-01, so handler codegen stays in the surface crate; `oxy-server` builds the value with `FromRef<AppState>` at the mount), `process_role`, `config`, `workspace_org`, `session`, `pods` (pod placement); `forwarded`, `origin` and `shutdown` are now re-exports of `oxy_shared::*` (`serve_mode` left for `oxy_shared::serve_mode` in depth E10), and `org_host_dispatch` (with the rest of the host cluster) of `oxy_host_dispatch::*` |
 | `Authz` | Authorization and refusal plumbing (the decisions stay in `oxy-authz`) | `member_authz`, `agent_refusal`, `agent_body`; `gate_response` re-exports `oxy_host_dispatch`, and `assume`, `org_context` and `app_scope_guard` are `oxy-server-authz`'s since D5 |
 | `Service` | Cross-cutting services with no owning context | `audit`, `pagination`, `http_cache`, `rate_limit`, `compiled_reader`, `listener` (`sql_kind` and `write_hold` went to `oxy-workspace-runtime` in depth E10) |
-| `Seam` | Traits that let a lower crate call up without depending up | `function_seam`; `semantic_pin_seam` is now a re-export of `oxy_shared::semantic_pin_seam` |
+| `Seam` | Traits that let a lower crate call up without depending up | `function_seam`, `decision_seam`; `semantic_pin_seam` is now a re-export of `oxy_shared::semantic_pin_seam` |
 
 `custom_app_environment` and `ttl_lru` (BACKLOG rows) are likewise one-release
 re-exports of `oxy_shared::custom_app_environment` / `oxy_shared::ttl_lru`: new code

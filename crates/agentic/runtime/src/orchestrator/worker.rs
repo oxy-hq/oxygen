@@ -155,7 +155,7 @@ pub trait TaskExecutor: Send + Sync + 'static {
 // ── CustomTaskRegistry ──────────────────────────────────────────────────────
 
 mod registry;
-pub use registry::CustomTaskRegistry;
+pub use registry::{CustomTaskRegistry, no_custom_executor};
 
 // ── TaskRegistry ────────────────────────────────────────────────────────────
 

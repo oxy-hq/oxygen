@@ -57,7 +57,14 @@ import {
 import { runBootstrapPlan, runBootstrapRun, runBootstrapVerify } from "./commands/bootstrap.js";
 import { registerChecks } from "./commands/checks-cli.js";
 import { runCompile } from "./commands/compile.js";
+import {
+  checkAssumeFlags,
+  checkLoginTargets,
+  checkMintFlags,
+  createServiceAccountToken
+} from "./commands/credential-flags.js";
 import { runList, runPath } from "./commands/customers.js";
+import { registerDecision } from "./commands/decision-cli.js";
 import { runOpenApi, runRoutes, runSchema } from "./commands/discover.js";
 import { runEnvCreate, runEnvDelete, runEnvList, runEnvShow } from "./commands/env.js";
 import { runEnvDiff } from "./commands/env-diff.js";
@@ -108,7 +115,6 @@ import { runSkillsInstall, runSkillsList } from "./commands/skills.js";
 import { runTokensCreate, runTokensList, runTokensRevoke } from "./commands/tokens.js";
 import { runTokensCreateAgent } from "./commands/tokens-agent.js";
 import { runTokensCreateSandboxAgent, runTokensRevokeCurrent } from "./commands/tokens-sandbox.js";
-import { runTokensCreateServiceAccount } from "./commands/tokens-service-account.js";
 import { runValidate } from "./commands/validate.js";
 import { runAdopt, runDoctor, runUpdate } from "./commands/workspace.js";
 import { registerWorkspace } from "./commands/workspace-cli.js";
@@ -354,41 +360,10 @@ function buildProgram(): Command {
     // `--login-env staging --assume acme -r why` opened two browsers, waited
     // for two callbacks, and then exited USAGE. Checked here because this is
     // the only place that sees the flags before the work.
-    if (assumeFlag !== undefined && !opts.reason) {
-      throw usageError("--assume requires --reason", "it is recorded in the impersonation log");
-    }
-    if (opts.reason && assumeFlag === undefined) {
-      throw usageError(
-        "--reason is only valid with --assume",
-        "a reason with nothing to act as would have started a session for no org"
-      );
-    }
-    if (envs.length > 1 && assumeFlag !== undefined) {
-      throw usageError(
-        "--assume is only valid when logging into a single env",
-        "one session names one org on one deployment"
-      );
-    }
+    checkAssumeFlags(opts, envs);
     // Commander's `--no-wait` is `wait: false`.
     const noWait = opts.wait === false;
-    if (noWait && opts.browser === true) {
-      throw usageError(
-        "--no-wait is only valid with the device code, not --browser",
-        "the browser login finishes in this process; there is nothing to come back for"
-      );
-    }
-    if (noWait && (envs.length > 1 || assumeFlag !== undefined)) {
-      throw usageError(
-        "--no-wait starts one login on one env, and is not valid with --login-env or --assume",
-        "pass --assume to the `oxyc login` that finishes it"
-      );
-    }
-    if (envs.length > 1 && opts.target) {
-      throw usageError(
-        "--target is only valid when logging into a single env",
-        "a single override would silently apply to all of them"
-      );
-    }
+    checkLoginTargets(opts, envs, noWait);
 
     const assume =
       assumeFlag === undefined
@@ -898,63 +873,11 @@ function buildProgram(): Command {
           const plain = browserFlag === false;
           return { noBrowser: plain, approver: approverFrom(opts, plain, approverSource) };
         })();
-    // The service account's own flags mean nothing without it.
-    const accountFlags = ["role", "tokenName", "expiresInDays", "setAppSecret", "key", "appEnv"];
-    if (serviceAccount === undefined && accountFlags.some((flag) => opts[flag] !== undefined)) {
-      throw usageError(
-        "--role, --token-name, --expires-in-days, --set-app-secret, --key and --app-env are only valid with --org-service-account",
-        "--org-service-account <org>/<account> mints an organization's service account token"
-      );
-    }
     if (serviceAccount !== undefined) {
-      if (opts.agent || opts.sandboxAgent) {
-        throw usageError(
-          "--org-service-account is a different token from --agent and --sandbox-agent: pass one",
-          "--org-service-account mints a token that belongs to an organization, not to a person"
-        );
-      }
-      if (apps.length > 0 || hours !== undefined || name !== undefined || opts.standing) {
-        throw usageError(
-          "--app, --hours, --name and --standing are not valid with --org-service-account",
-          "name the token with --token-name, and its lifetime with --expires-in-days"
-        );
-      }
-      await runTokensCreateServiceAccount(
-        ctx,
-        {
-          serviceAccount,
-          role: opts.role as string | undefined,
-          tokenName: opts.tokenName as string | undefined,
-          expiresInDays: opts.expiresInDays as string | undefined,
-          setAppSecret: opts.setAppSecret as string | undefined,
-          key: opts.key as string | undefined,
-          appEnv: opts.appEnv as string | undefined
-        },
-        { noBrowser, approver }
-      );
+      await createServiceAccountToken(ctx, opts, serviceAccount, { noBrowser, approver });
       return;
     }
-    // Two different tokens. Asked for both, neither is minted.
-    if (opts.agent && opts.sandboxAgent) {
-      throw usageError(
-        "--agent and --sandbox-agent are two different tokens: pass one",
-        "--sandbox-agent to build a custom app in a sandbox; --agent for everything else"
-      );
-    }
-    if (opts.standing && !opts.agent) {
-      throw usageError(
-        "--standing is only valid with --agent",
-        "a sandbox agent token never carries staff or partner access, and plain `oxyc tokens create` opens the web page"
-      );
-    }
-    if (opts.standing && noBrowser) {
-      throw usageError(
-        browserFlag === false
-          ? "--standing is not available with --no-browser"
-          : "--standing needs a browser on this machine, and oxyc detected none (pass --browser if one can reach it)",
-        "a token approved by device code never carries staff or partner access — mint it where a browser can open, or drop --standing"
-      );
-    }
+    checkMintFlags(opts, noBrowser);
     if (opts.agent) {
       if (apps.length > 0) {
         throw usageError(
@@ -1611,6 +1534,7 @@ function buildProgram(): Command {
   registerFlags(program, { withGlobals, globals, collect });
   registerHome(program, { withGlobals, globals, collect });
   registerWorkspace(program, { withGlobals, globals, collect });
+  registerDecision(program, { withGlobals, globals, collect });
   registerPorted(program, { withGlobals, globals, collect });
 
   const preview = program

@@ -1,0 +1,59 @@
+# Radish kitchen staffing (design §3 table, §5): stores are the entities, orders and
+# no-shows the uncertain inputs, the staffing rule the policy, and orders lost to long
+# waits a causal edge. The phase-2 gate: this compiles and runs in the engine and the
+# isolate. Its shaped driver edge needed one engine change (ruling R28): a multiply driver
+# edge takes `shape` / `at`, and a multiply factor floors at 0.
+name: radish_staffing
+module: radish.decision.ts
+entities: { topic: radish_stores, key: store_id }
+horizon: { step: hour, length: 168 }
+scenarios: 20
+seed: 11
+
+inputs:
+  orders: { source: custom }
+  no_shows: { source: custom }
+
+state:
+  staff_rostered: int
+  backlog: number
+
+history:
+  length: 24
+  series: [served, orders_observed]
+
+policies:
+  - export: staffingPolicy
+
+parameters:
+  schema: radish.control.yml
+  search:
+    staff_per_100_orders: { min: 2, max: 8 }
+    min_staff: {}
+
+causal:
+  long_wait_lost:                     # a long wait loses part of the next hour's orders
+    driver: outputs.wait_minutes
+    affects: orders
+    lag: 1
+    form: multiply                    # orders ×= max(0, 1 + c · ln(1 + wait/10) / ln 2)
+    shape: diminishing
+    at: 10
+    source: assumed
+    coefficient: { low: -0.3, likely: -0.15, high: -0.05 }
+
+# Coded business logic (`businessLogic` export): serve up to capacity, the rest carries.
+outputs: [served, orders_observed, wait_minutes, labor_hours, unserved]
+
+metrics:
+  lost_revenue: { sum: "unserved * order_value" }
+  labor_cost: { sum: "labor_hours * hourly_wage" }
+  profit: { sum: "served * order_value - labor_hours * hourly_wage" }
+  long_wait_hours: { count_steps: "wait_minutes > 10" }
+
+goal:
+  maximize: "p50(profit)"
+constraints:
+  - "p95(long_wait_hours) <= 5"
+
+search: { budget: 40 }

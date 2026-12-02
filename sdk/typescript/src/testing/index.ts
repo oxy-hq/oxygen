@@ -33,6 +33,7 @@ export {
 } from "./apps";
 export {
   createTestContext,
+  type DecisionStart,
   type HostCall,
   type HostOpImpl,
   type TestContext,

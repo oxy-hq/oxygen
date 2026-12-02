@@ -148,6 +148,13 @@
         "checks": {
           "$ref": "#/definitions/OxyAppChecksManifest",
           "description": "What the platform's promote checks are told about this app: today, which screens it has (`screens`). Read from the manifest stored with the build, so it is documented here but not round-tripped through the dev-time manifest fetch."
+        },
+        "decisions": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/OxyAppDecisionUse"
+          },
+          "description": "The decisions this app uses, keyed by decision name, and the levers it owns. A decision belongs to no app: it is published on its own (`oxyc decision publish`), and every app that lists it may start and read its runs (`ctx.math`); whoever can open the app may run it.\n\n```json \"decisions\": {   \"ads_replenishment\": { \"levers\": [\"spend_scale\", \"pause_below_cover\"] } } ```\n\n`levers` are the parameters whose live values and hand overrides only this app may write (`PUT …/decisions/{name}/live-parameters`, `ctx.math.setLiveParameters`). A lever has one owner per environment: publish and promote refuse a lever another app's build in that environment already owns. Read by the platform from the build each environment serves."
         }
       },
       "required": ["schemaVersion", "slug"],
@@ -305,6 +312,10 @@
         "platform": {
           "$ref": "#/definitions/OxyAppPlatformCapability",
           "description": "Capability for `ctx.platform.facts()` — ids and counts about every org on the deployment, for an internal app (fail-closed: omit → the call is rejected). Necessary, not sufficient: the host also requires the app's org to be one of the deployment's internal orgs (`OXY_INTERNAL_ORGS`), so declaring it in any other org's app opens nothing."
+        },
+        "decisions": {
+          "$ref": "#/definitions/OxyAppDecisionsCapability",
+          "description": "Capability for `ctx.math` — start this app's decision runs and read them back (fail-closed: omit → every `ctx.math` call rejected, in staging and sandboxes too). A run is started as the app: only decisions whose `app:` names this app, and only this app's runs. Its results are the run's own rows, and with `detail: true` per-step detail in the platform-owned `oxy_decision.run_detail` table of the workspace's Airhouse; it writes none of the app's own data."
         },
         "oxygen": {
           "$ref": "#/definitions/OxyAppOxygenCapability",
@@ -530,6 +541,17 @@
       },
       "additionalProperties": false,
       "description": "`functions.<name>.platform`."
+    },
+    "OxyAppDecisionsCapability": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Allow `ctx.math.simulate`, `ctx.math.optimize`, `ctx.math.run`, `ctx.math.latestRun`, `ctx.math.detail`, `ctx.math.liveParameters` and `ctx.math.setLiveParameters`."
+        }
+      },
+      "additionalProperties": false,
+      "description": "`functions.<name>.decisions`."
     },
     "OxyAppOxygenCapability": {
       "type": "object",
@@ -1163,6 +1185,20 @@
       },
       "additionalProperties": false,
       "description": "The `checks` block of `oxy-app.json`: what the promote checks are told about the app."
+    },
+    "OxyAppDecisionUse": {
+      "type": "object",
+      "properties": {
+        "levers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The decision parameters this app owns: only it writes their live values."
+        }
+      },
+      "additionalProperties": false,
+      "description": "One entry of `decisions` in `oxy-app.json`."
     }
   }
 }

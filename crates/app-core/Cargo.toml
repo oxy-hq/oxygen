@@ -12,6 +12,7 @@ edition.workspace = true
 test-fixtures = []
 
 [dependencies]
+oxy-decision-wire = { workspace = true }   # the backtest window `ctx.math` takes
 # `NotificationsSeam::install` takes the kernel `RunQueue` (domain R2); `seams`' tests
 # build a `TaskExecutor` (`agentic_core::delegation::TaskAssignment`).
 agentic-core = { workspace = true }

@@ -310,6 +310,14 @@ pub(crate) fn query_executor(drivers: &AgenticDrivers) -> Arc<dyn FunctionQueryE
     ))
 }
 
+/// Opens a decision run's module on its own V8 isolate; its loaders read
+/// through the shared data-plane query executor, as a function does.
+pub(crate) fn decision_host(
+    drivers: &AgenticDrivers,
+) -> Option<Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>> {
+    oxy_api_custom_apps::function_runtime::decision_host(query_executor(drivers))
+}
+
 /// The staff console's publish and unpublish, for the partner console to call.
 pub(crate) fn app_lifecycle() -> Arc<dyn oxy_app_core::app_lifecycle::AppLifecycle> {
     Arc::new(oxy_api_custom_apps::app_lifecycle::Lifecycle)

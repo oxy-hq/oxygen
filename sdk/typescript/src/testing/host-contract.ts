@@ -71,6 +71,7 @@ export const SURFACES = {
   orgPlaces: "ctx.org.places",
   orgAssignments: "ctx.org.assignments",
   platformFacts: "ctx.platform.facts",
+  math: "ctx.math",
   oxygen: "ctx.oxygen",
   semanticQuery: "ctx.semantic.query",
   airwayRun: "ctx.airway.run",
@@ -90,7 +91,7 @@ export interface RefusalTemplate {
  */
 export const REFUSALS = {
   secretsWrite: {
-    source: "host.rs",
+    source: "host/capability_refusals.rs",
     // The host method embeds its own surface, and `reply_json` prefixes it
     // again, so a function sees `ctx.secrets.set: ctx.secrets.set: this …`.
     // Reproduced, not corrected: the context throws what production throws.
@@ -98,7 +99,7 @@ export const REFUSALS = {
       "ctx.secrets.set: this function has not declared the `secrets.write` capability (add it to oxy-app.json to permit writes)"
   },
   emailSend: {
-    source: "host.rs",
+    source: "host/capability_refusals.rs",
     refusal:
       'EmailCapabilityMissing: this function has not declared the `email.send` capability (add "email": { "send": true } to its oxy-app.json entry)'
   },
@@ -108,7 +109,7 @@ export const REFUSALS = {
       'NotifyCapabilityMissing: this function has not declared the `notify` capability (add "notify": { "kinds": { "<kind>": {} } } to its oxy-app.json entry)'
   },
   eventsCapability: {
-    source: "host.rs",
+    source: "host/capability_refusals.rs",
     refusal:
       'EventsCapabilityMissing: this function has not declared the `events` capability (add "events": { "publish": ["<name>"] } to its oxy-app.json entry)'
   },
@@ -174,6 +175,16 @@ export const REFUSALS = {
     source: "host/platform_facts/serve.rs",
     refusal:
       'PlatformCapabilityMissing: this function has not declared the `platform.facts` capability (add "platform": { "facts": true } to its oxy-app.json entry)'
+  },
+  decisions: {
+    source: "host/math_op.rs",
+    refusal:
+      'DecisionsCapabilityMissing: this function has not declared the `decisions` capability (add "decisions": { "enabled": true } to its oxy-app.json entry)'
+  },
+  // `ctx.math.run` of a run that is not this app's, or no run at all.
+  decisionRunNotFound: {
+    source: "host/math_op.rs",
+    refusal: "DecisionNotFound: decision run `{run_id}` not found"
   },
   frontlineDevices: {
     source: "host/app_access_op.rs",
@@ -343,6 +354,7 @@ const GATE_MANIFEST = {
   notify_kinds: "notify",
   org_read: "org.read",
   platform_facts: "platform.facts",
+  decisions: "decisions.enabled",
   storage_read: "storage.read",
   storage_write: "storage.write",
   oltp: "oltp.enabled",

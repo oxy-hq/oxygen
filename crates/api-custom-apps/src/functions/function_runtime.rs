@@ -48,6 +48,25 @@ impl FunctionRuntime for Runtime {
     }
 }
 
+/// Opens decision modules for `oxy-app`'s decision runs
+/// (`SurfaceSeams::decision_host`), their loaders reading through `executor`
+/// as a function's host does. `None` on a build without the V8 runtime.
+pub fn decision_host(
+    executor: Arc<dyn FunctionQueryExecutor>,
+) -> Option<Arc<dyn oxy_app_core::decision_seam::DecisionModuleHost>> {
+    #[cfg(feature = "custom-app-functions")]
+    {
+        Some(Arc::new(
+            crate::custom_apps_functions::decision::DecisionHost::new(executor),
+        ))
+    }
+    #[cfg(not(feature = "custom-app-functions"))]
+    {
+        let _ = executor;
+        None
+    }
+}
+
 /// Resolve the function concurrency ceilings and the isolate heap limit at boot.
 ///
 /// Each of these is a `OnceLock` that also PUBLISHES a gauge as a side effect of

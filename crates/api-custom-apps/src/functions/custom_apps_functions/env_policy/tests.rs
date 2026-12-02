@@ -51,6 +51,18 @@ const fn write(op: HostOp, staging: Decision) -> Row {
     }
 }
 
+/// Compute whose writes are only run bookkeeping, labelled with the
+/// environment that started it: a decision run's rows, and with `detail` the
+/// platform-owned `oxy_decision.run_detail` table in the workspace's Airhouse.
+/// No app state is written, so it runs as production does.
+const fn compute(op: HostOp) -> Row {
+    Row {
+        op,
+        writes: false,
+        staging: ALLOW,
+    }
+}
+
 /// An op refused outside production whatever it does: the org's kiosks and a
 /// workspace's landing zone have no copy per environment.
 const fn production_only(op: HostOp, writes: bool) -> Row {
@@ -121,6 +133,18 @@ const ROWS: &[Row] = &[
     read(HostOp::OrgPlaces),
     read(HostOp::OrgAssignments),
     read(HostOp::PlatformFacts),
+    compute(HostOp::MathSimulate),
+    compute(HostOp::MathOptimize),
+    read(HostOp::MathRun),
+    read(HostOp::MathLatestRun),
+    read(HostOp::MathDetail),
+    read(HostOp::MathLiveParameters),
+    write(
+        HostOp::MathSetLiveParameters,
+        Decision::Refuse {
+            fix: registry::LIVE_PARAMETERS_FIX,
+        },
+    ),
     write(HostOp::EventsPublish, HOLD),
     write(HostOp::TxPublish, HOLD),
     read(HostOp::AppsCall),
@@ -337,6 +361,13 @@ fn a_production_run_reading_a_branch_decides_as_staging_and_refuses_airway() {
                 on_branch,
                 Decision::Refuse {
                     fix: BRANCH_AIRWAY_FIX
+                }
+            );
+        } else if matches!(*op, HostOp::MathSimulate | HostOp::MathOptimize) {
+            assert_eq!(
+                on_branch,
+                Decision::Refuse {
+                    fix: BRANCH_DECISION_FIX
                 }
             );
         } else if let Decision::Isolate(_) = staging().decide(*op) {
@@ -584,4 +615,26 @@ fn production_never_takes_a_sandbox_home() {
         assert_eq!(production.oltp_home(), &OltpHome::Production);
         assert_eq!(production.decide(HostOp::OltpExec), Decision::Allow);
     }
+}
+
+/// A production run reading a branch must not start a decision run: the run would be
+/// labelled production and computed on the production build at the promoted revision,
+/// whatever the branch the preview reads. Reading a run back is still allowed.
+#[test]
+fn math_starts_are_refused_when_production_reads_a_branch() {
+    let pinned = EnvPolicy::production().within_scope_pin(Some(uuid::Uuid::from_u128(9)));
+    for op in [HostOp::MathSimulate, HostOp::MathOptimize] {
+        let refused = Decision::Refuse {
+            fix: BRANCH_DECISION_FIX,
+        };
+        assert_eq!(
+            EnvPolicy::production().decide_on_branch(op),
+            refused,
+            "{op:?}"
+        );
+        assert_eq!(pinned.decide(op), refused, "{op:?}: a pin in scope");
+        assert_eq!(EnvPolicy::production().decide(op), Decision::Allow);
+        assert_eq!(staging().decide_on_branch(op), Decision::Allow, "{op:?}");
+    }
+    assert_eq!(pinned.decide(HostOp::MathRun), Decision::Allow);
 }

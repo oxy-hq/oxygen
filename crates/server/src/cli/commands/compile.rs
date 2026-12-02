@@ -224,6 +224,20 @@ fn print_human_summary(outcome: &CompileOutcome) {
             );
         }
     }
+    if !outcome.problems.is_empty() {
+        println!(
+            "\n{}",
+            "Not compiled (the revision is not failed for these):".warning()
+        );
+        for problem in &outcome.problems {
+            println!(
+                "  {} {} — {}",
+                kind_label(&problem.kind).tertiary(),
+                problem.path,
+                problem.message
+            );
+        }
+    }
 }
 
 fn kind_label(kind: &FailureKind) -> &'static str {

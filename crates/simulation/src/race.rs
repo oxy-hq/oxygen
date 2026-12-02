@@ -199,6 +199,15 @@ fn summarize(arm: PolicyKind, values: &[f64]) -> ArmSummary {
     }
 }
 
+/// The two-sided paired t-test on per-scenario `differences`, or the reason
+/// there is none. A thin public wrapper over the crate's own test, for callers
+/// that hold differences rather than two [`ArmProfits`].
+///
+/// `confidence` must be a proportion in (0, 1).
+pub fn paired_test(differences: &[f64], confidence: f64) -> Inference {
+    paired::test(differences, confidence)
+}
+
 /// One arm against one baseline at [`DEFAULT_CONFIDENCE`].
 pub fn compare(treatment: &ArmProfits, baseline: &ArmProfits) -> PairedComparison {
     compare_at_confidence(treatment, baseline, DEFAULT_CONFIDENCE)

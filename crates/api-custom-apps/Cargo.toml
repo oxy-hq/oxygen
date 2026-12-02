@@ -20,6 +20,7 @@ default = ["custom-app-functions"]
 custom-app-functions = ["deno_core", "deno_error"]
 
 [dependencies]
+oxy-decision-wire = { workspace = true }   # the decision module's columnar wire, the backtest window
 # The data plane's query routes (and their OpenAPI operations), the metric
 # tree's twins, the agent ask and the automation run are
 # `oxy-api-custom-apps-agent`'s since domain CA3 (2026-12-02), with the
@@ -178,6 +179,9 @@ serial_test = { workspace = true }
 # The in-source DB tests' harness (`oxy_test_utils::db`).
 oxy-test-utils = { workspace = true }
 oxy-compile = { workspace = true }
+# `decision::seed`'s unit tests check the isolate's stream against the engine's.
+oxy-decision = { path = "../decision" }
+agentic-automation = { workspace = true }
 # `sentry::test::with_captured_events` for the custom-app surface tag tests.
 sentry = { workspace = true, features = ["test"] }
 wiremock = { workspace = true }

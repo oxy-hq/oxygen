@@ -26,6 +26,9 @@
 //!   by Postgres. Not one that notifies or takes an advisory lock: `READ ONLY`
 //!   allows both (see `env_policy::oltp_sql`). Each held entry, and the error,
 //!   names how to get a branch.
+//! - **A reading-only host** (a decision model's loaders): the held rule, its
+//!   three layers, in every environment, production included — on whatever
+//!   database the environment reads (production's, or the staging branch).
 //! - **An event publish** goes where an OLTP write would: production's store,
 //!   or the branch the run — or, on a handle, its `begin` — was admitted to.
 //!   Held (with how to get a branch) or refused anywhere else, before
@@ -308,6 +311,9 @@ fn spells_schema(text: &str, schema: &str) -> bool {
 /// statement classifier never sends.
 const READ_ONLY_SESSION: &str = "-cdefault_transaction_read_only%3Don";
 
+/// What a reading-only host's refused OLTP statement throws.
+pub(crate) const DECISION_READ_ONLY: &str = "decision models read only";
+
 impl ProjectFunctionHost {
     /// `Ok` when an OLTP statement may be sent: always in production; on the
     /// org's staging branch, anything that stays inside that database;
@@ -322,6 +328,10 @@ impl ProjectFunctionHost {
         sql: &str,
         namespace: &str,
     ) -> Result<(), String> {
+        if self.reads_only {
+            return env_policy::admit_oltp_statement(sql)
+                .map_err(|held| format!("{DECISION_READ_ONLY}: {}", held.why));
+        }
         let decided = self.policy.decide_on_handle(op, opened_into);
         if decided == Decision::Isolate(Target::OltpBranch) {
             return self.admit_on_oltp_branch(op, sql, namespace).await;
@@ -472,6 +482,12 @@ impl ProjectFunctionHost {
         }
     }
 
+    /// Whether an OLTP op runs held: the environment holds it, or this host
+    /// reads only.
+    fn holds_oltp(&self, op: HostOp) -> bool {
+        self.reads_only || self.holds(op)
+    }
+
     /// Whether this is a staging run whose org has no OLTP staging branch —
     /// the one case a held OLTP call names how to get one.
     fn lacks_a_branch(&self) -> bool {
@@ -504,7 +520,7 @@ impl ProjectFunctionHost {
     /// The DSN an OLTP connection opens with. Outside production, held, the
     /// session defaults every transaction to read-only.
     pub(super) fn oltp_dsn(&self, op: HostOp, dsn: &str) -> String {
-        if self.holds(op) {
+        if self.holds_oltp(op) {
             read_only_session(dsn)
         } else {
             dsn.to_string()
@@ -520,7 +536,7 @@ impl ProjectFunctionHost {
         tx: &mut dyn SqlTransaction,
         namespace: &str,
     ) -> Result<(), String> {
-        if !self.holds(op) {
+        if !self.holds_oltp(op) {
             return Ok(());
         }
         with_db_timeout("read-only", async {
@@ -546,8 +562,11 @@ impl ProjectFunctionHost {
         namespace: &str,
         summary: &QuerySummary,
     ) -> String {
-        if !self.holds(op) || !env_policy::is_read_only_violation(&err) {
+        if !self.holds_oltp(op) || !env_policy::is_read_only_violation(&err) {
             return err;
+        }
+        if self.reads_only {
+            return format!("{DECISION_READ_ONLY}: Postgres refused a write ({err})");
         }
         self.note_held_oltp(op, ("oltp", namespace, &summary.verb, &summary.table))
             .await;

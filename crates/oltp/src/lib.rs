@@ -56,6 +56,7 @@ pub mod changes;
 pub mod config;
 pub mod confinement_audit;
 pub mod connect;
+pub mod decision_live;
 pub mod entity;
 pub mod env_branches;
 mod envelope;

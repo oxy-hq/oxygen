@@ -132,6 +132,16 @@
         "default": "./dist/manifest.cjs"
       }
     },
+    "./decision": {
+      "import": {
+        "types": "./dist/decision.d.mts",
+        "default": "./dist/decision.mjs"
+      },
+      "require": {
+        "types": "./dist/decision.d.cts",
+        "default": "./dist/decision.cjs"
+      }
+    },
     "./schema/oxy-app.schema.json": "./schema/oxy-app.schema.json"
   },
   "files": [

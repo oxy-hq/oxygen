@@ -42,6 +42,8 @@ const CHARTER: &[(&str, Kind)] = &[
     ("audit", Service),
     ("compiled_reader", Service),
     ("config", Request),
+    ("decision_ports", Seam),
+    ("decision_seam", Seam),
     ("default_branch", Request),
     ("fleet_claim", Service),
     ("forwarded", Request),

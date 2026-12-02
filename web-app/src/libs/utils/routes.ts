@@ -70,6 +70,12 @@ function workspaceRoutes(wsBase: string, root: string) {
         ROOT: `${wsBase}/ide/experiments`,
         DETAIL: (name: string) => `${wsBase}/ide/experiments/${encodeURIComponent(name)}`
       },
+      DECISIONS: {
+        ROOT: `${wsBase}/ide/decisions`,
+        RUN: (runId: string) => `${wsBase}/ide/decisions/runs/${encodeURIComponent(runId)}`,
+        CANDIDATE: (runId: string, ordinal: number) =>
+          `${wsBase}/ide/decisions/runs/${encodeURIComponent(runId)}/candidates/${ordinal}`
+      },
       EDGE: {
         ROOT: `${wsBase}/ide/edge`,
         DASHBOARD: `${wsBase}/ide/edge`,

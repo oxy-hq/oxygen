@@ -61,7 +61,7 @@ pub use airlayer::{
     DatabaseConfig, DatasourceDialectMap, Dialect, Dimension, Entity, Measure, RefreshKey,
     SemanticEngine, SemanticLayer, Topic, View,
 };
-pub use airlayer::{dialect, engine, preagg, schema};
+pub use airlayer::{dialect, engine, executor, preagg, schema};
 
 /// Error from parsing or validating oxy semantic files.
 #[derive(Debug, thiserror::Error)]

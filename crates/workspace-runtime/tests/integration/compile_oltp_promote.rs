@@ -114,6 +114,7 @@ fn deferred_outcome(revision_id: Uuid, count: u32) -> CompileOutcome {
         file_count_compiled: 1,
         file_count_failed: 0,
         failures: Vec::new(),
+        problems: Vec::new(),
         promotion: Promotion::Deferred {
             schema_migration_count: count,
         },

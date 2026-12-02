@@ -50,6 +50,8 @@ struct SeamJobs {
     background: Vec<BackgroundSeam>,
     fleet_jobs: Vec<FleetJobSeam>,
     global_ticks: Vec<GlobalTickSeam>,
+    /// `ctx.math`'s starts and reads, installed process-wide.
+    decision_runs: Option<Arc<dyn oxy_app_core::function_seam::DecisionRuns>>,
 }
 
 impl SeamJobs {
@@ -59,6 +61,7 @@ impl SeamJobs {
             background: std::mem::take(&mut seams.background),
             fleet_jobs: std::mem::take(&mut seams.fleet_jobs),
             global_ticks: std::mem::take(&mut seams.global_ticks),
+            decision_runs: seams.decision_runs.take(),
         }
     }
 }
@@ -112,17 +115,25 @@ struct ServeBoot {
 impl ServeBoot {
     /// Every boot job, in the order `api_router` started them.
     fn start(self, jobs: SeamJobs) {
-        self.start_drivers(jobs.global_ticks, jobs.tasks);
+        self.start_drivers(jobs.global_ticks, jobs.tasks, jobs.decision_runs);
         self.start_maintenance();
         self.start_surface_jobs(&jobs.background, &jobs.fleet_jobs);
         self.start_camera_loops();
     }
 
-    fn start_drivers(&self, global_ticks: Vec<GlobalTickSeam>, tasks: Vec<TaskSeam>) {
+    fn start_drivers(
+        &self,
+        global_ticks: Vec<GlobalTickSeam>,
+        tasks: Vec<TaskSeam>,
+        decision_runs: Option<Arc<dyn oxy_app_core::function_seam::DecisionRuns>>,
+    ) {
         // The surfaces' singleton ticks (`SurfaceSeams::global_ticks`), read by the
         // global driver each pass. Installed whether or not this process runs the
         // driver: the list is the composition's, not the role's.
         oxy_app_core::seams::install_global_ticks(&global_ticks);
+        // `ctx.math`'s starts and reads (`SurfaceSeams::decision_runs`), which the project
+        // context a function runs with reaches.
+        oxy_app_core::seams::install_decision_runs(decision_runs);
 
         if self.disable_inprocess_workers {
             tracing::info!(
@@ -147,7 +158,8 @@ impl ServeBoot {
                 crate::agentic_surface::CustomTasks::new(
                     std::sync::Arc::from(tasks),
                     &self.agentic_state,
-                ),
+                )
+                .with_production_decision_host(),
                 StartupPass::Run,
             );
         }

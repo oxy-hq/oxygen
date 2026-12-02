@@ -30,7 +30,7 @@ use crate::schema::{SchemaError, analyst_role_for, validate_name};
 ///
 /// Recorded on `oltp_tenants.platform_schema_version`. A tenant below this is
 /// reconciled the next time anything touches it.
-pub const PLATFORM_SCHEMA_VERSION: i32 = 10;
+pub const PLATFORM_SCHEMA_VERSION: i32 = 12;
 
 /// Table recording which workspace migrations a tenant has applied.
 ///
@@ -60,6 +60,20 @@ pub const INBOX_SCHEMA: &str = "oxy_inbox";
 /// The inbox content table, schema-qualified.
 pub const INBOX_MESSAGES_TABLE: &str = "oxy_inbox.messages";
 
+/// Schema holding the live values of decision parameters, per entity.
+///
+/// Oxy-owned and no writer's, like [`INBOX_SCHEMA`]: a decision can be shared by several
+/// apps (`shares:`), each owning some of its levers, and each writer owns only its own
+/// `app_<slug>` schema, so no app could read another's levers there. The platform writes a
+/// row only for the app that owns the lever, and reads them all when a run starts. Design:
+/// `internal-docs/2026-11-11-decision-engine-joint-levers-design.md` §3.
+pub const DECISION_SCHEMA: &str = "oxy_decision";
+
+/// The live-parameter table, schema-qualified.
+pub const DECISION_LIVE_TABLE: &str = "oxy_decision.live_parameters";
+
+/// The hand-override table, schema-qualified (platform step 12).
+pub const DECISION_OVERRIDES_TABLE: &str = "oxy_decision.live_overrides";
 /// Schema holding the org's events outbox — events apps published, waiting
 /// for the relay, and once relayed the log their bodies are read from.
 ///
@@ -203,6 +217,7 @@ pub fn platform_steps(provider: &str, database: &str) -> Result<Vec<PlatformStep
     let db = quote(database);
     let meta = quote(META_SCHEMA);
     let inbox = quote(INBOX_SCHEMA);
+    let decision = quote(DECISION_SCHEMA);
     let analyst_name = analyst_role_for(provider, database);
     let analyst = quote(&analyst_name);
 
@@ -404,6 +419,54 @@ $$"
         changes::changes_step(&analyst),
         changes::relay_step(),
         changes::baselines_step(),
+        PlatformStep {
+            // The decision live-parameter table: after `main`'s steps up to the changes
+            // baselines (10), which shipped first, so tenants already at 10 get only this.
+            version: 11,
+            description: "decision live parameters",
+            // One row per (workspace, decision, entity, parameter): an org's workspaces each
+            // compile their own decisions, so a name is only unique within one. The value
+            // the owning app has live now, as the JSON `currentParameters` answers with (a number, a bool, an enum
+            // value's string). `owner_app` is the app slug that wrote it, the only one the
+            // platform lets write it. Written and read as the owner; the analyst does not
+            // see it.
+            statements: vec![
+                format!("CREATE SCHEMA IF NOT EXISTS {decision}"),
+                format!(
+                    "CREATE TABLE IF NOT EXISTS {decision}.live_parameters (
+                     workspace_id UUID       NOT NULL,
+                     decision    TEXT        NOT NULL,
+                     entity      TEXT        NOT NULL,
+                     parameter   TEXT        NOT NULL,
+                     value       JSONB       NOT NULL,
+                     owner_app   TEXT        NOT NULL,
+                     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                     PRIMARY KEY (workspace_id, decision, entity, parameter)
+                 )"
+                ),
+                format!("REVOKE ALL ON SCHEMA {decision} FROM {analyst}"),
+            ],
+        },
+        PlatformStep {
+            // Hand overrides of decision levers, apart from the live values (step 11): an
+            // override holds a lever at a value for an entity, and clearing it brings back
+            // the live value it held, so the two are separate rows, not a flag on one.
+            // Same shape and owner rules as `live_parameters`.
+            version: 12,
+            description: "decision live overrides",
+            statements: vec![format!(
+                "CREATE TABLE IF NOT EXISTS {decision}.live_overrides (
+                     workspace_id UUID       NOT NULL,
+                     decision    TEXT        NOT NULL,
+                     entity      TEXT        NOT NULL,
+                     parameter   TEXT        NOT NULL,
+                     value       JSONB       NOT NULL,
+                     owner_app   TEXT        NOT NULL,
+                     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+                     PRIMARY KEY (workspace_id, decision, entity, parameter)
+                 )"
+            )],
+        },
     ])
 }
 

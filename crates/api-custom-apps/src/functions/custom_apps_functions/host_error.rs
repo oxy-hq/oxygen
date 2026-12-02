@@ -55,6 +55,7 @@ pub enum CapabilityArea {
     Storage,
     Oltp,
     Airhouse,
+    Decisions,
     Events,
     /// `calls` — `ctx.apps.call` and `ctx.apps.send`.
     Apps,
@@ -63,7 +64,7 @@ pub enum CapabilityArea {
 }
 
 impl CapabilityArea {
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 12] = [
         Self::Secrets,
         Self::Email,
         Self::Notify,
@@ -72,6 +73,7 @@ impl CapabilityArea {
         Self::Storage,
         Self::Oltp,
         Self::Airhouse,
+        Self::Decisions,
         Self::Events,
         Self::Apps,
         Self::Oxygen,
@@ -88,6 +90,7 @@ impl CapabilityArea {
             Self::Storage => Some("Storage"),
             Self::Oltp => Some("Oltp"),
             Self::Airhouse => Some("Airhouse"),
+            Self::Decisions => Some("Decisions"),
             Self::Events => Some("Events"),
             Self::Apps => Some("Apps"),
             Self::Oxygen => Some("Oxygen"),

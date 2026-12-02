@@ -53,6 +53,7 @@ mod broker;
 mod call_label;
 #[cfg(test)]
 mod call_label_tests;
+mod decision_bridge;
 mod engine;
 mod function_host;
 mod host_call;
@@ -74,13 +75,19 @@ mod warm_pool;
 #[cfg(test)]
 mod warm_pool_tests;
 
+/// For the decision isolate (`custom_apps_functions::decision`), which runs on
+/// `deno_core` directly rather than through the function warm pool.
+pub(crate) use decision_bridge::{HostCallSender, serve_host_calls};
+pub(crate) use engine::{DecisionCtx, oxy_decision_ext, terminate_near_heap_limit};
+pub(crate) use isolate_limits::{MIN_SESSION_HEAP_MB, TIMEOUT_GRACE, session_heap_limit_bytes};
+
 use super::LogLine;
 use crate::custom_apps_telemetry::InvocationMeters;
 #[cfg(test)]
 use host_call::{dispatch_host_call, host_call_span, host_call_target};
 
 use broker::run_in;
-pub use function_host::FunctionHost;
+pub use function_host::{FunctionHost, MathHost};
 pub use isolate_limits::{HEAP_LIMIT_MB_ENV, abandoned_isolates, heap_limit_bytes};
 use isolate_thread::{IsolateRun, execute_on_engine, spawn_cold};
 pub use types::{

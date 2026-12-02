@@ -185,6 +185,8 @@ export interface ExperimentDefinition {
     power: number;
     mde_at_proposal: number | null;
     prior_coefficient: { value: number; source: "declared" | "fitted" } | null;
+    /** The decision run whose suggestion this tests, with its frozen prediction. Absent = none. */
+    decision?: DecisionPrediction;
   };
   substitution_check: { sibling: string; filter?: MeasureFilter[] } | null;
   guardrails: {
@@ -208,6 +210,45 @@ export interface ExperimentDefinition {
  */
 export type ExperimentDesignInput = Partial<ExperimentDefinition> &
   Pick<ExperimentDefinition, "experiment">;
+
+/**
+ * `outcome.decision`: a decision's predicted gain from its candidate over the
+ * then-live parameters, in the target's units per unit-period. Frozen with the design.
+ */
+export interface DecisionPrediction {
+  name: string;
+  run_id: string;
+  /** The candidate's ordinal in the run; never 0 (the baseline). */
+  candidate: number;
+  /** The decision metric the prediction was taken from. */
+  metric: string;
+  predicted: number;
+  predicted_low?: number;
+  predicted_high?: number;
+  /**
+   * The parameters the candidate changes, live value to candidate value. The
+   * lever is handed them as `{{ parameters }}`: every `to` on, every `from` off.
+   */
+  parameters?: Record<string, { from: DecisionParameterValue; to: DecisionParameterValue }>;
+}
+
+export type DecisionParameterValue = number | string | boolean;
+
+export type DecisionVerdict = "agrees" | "contradicts" | "cannot_tell";
+
+/** A decision's frozen prediction against the measurement. Rendered from `statement`. */
+export interface DecisionCheck {
+  decision: string;
+  run_id: string;
+  candidate: number;
+  metric: string;
+  predicted: number;
+  predicted_interval: Interval;
+  measured: number;
+  measured_interval: Interval;
+  verdict: DecisionVerdict;
+  statement: string;
+}
 
 /** One item per experiment record. */
 export interface ExperimentListItem {
@@ -243,6 +284,8 @@ export type ReportGlance = Pick<
     NonNullable<ReportView["headline"]>,
     "estimate" | "significant" | "verdict"
   > | null;
+  /** Present when the design tests a decision and the report compared it. */
+  decision_check?: Pick<DecisionCheck, "verdict" | "predicted" | "measured" | "measured_interval">;
 };
 
 // ---- GET /run (PR 4 Task 13), POST /abort ------------------------------------
@@ -588,6 +631,10 @@ export interface ReportView {
   prediction: Prediction | null;
   /** Why a frozen prior could not be compared (no first stage, refused, aborted); server-worded. */
   prediction_note: string | null;
+  /** A decision's frozen prediction against the measurement; absent when the design tests none. */
+  decision_check?: DecisionCheck;
+  /** Why a frozen decision prediction could not be compared; server-worded. */
+  decision_check_note?: string;
   write_back:
     | {
         status: "proposed";

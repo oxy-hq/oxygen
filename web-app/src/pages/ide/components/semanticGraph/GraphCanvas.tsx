@@ -26,6 +26,9 @@ interface GraphCanvasProps {
   nodeTypes: NodeTypes;
   onNodeClick?: (event: React.MouseEvent, node: RFNode) => void;
   onEdgeClick?: (event: React.MouseEvent, edge: RFEdge) => void;
+  /** Hover, for a surface that lights a node's neighbourhood while the pointer is on it. */
+  onNodeMouseEnter?: (event: React.MouseEvent, node: RFNode) => void;
+  onNodeMouseLeave?: (event: React.MouseEvent, node: RFNode) => void;
   /** Clearing the selection by clicking empty canvas. Every semantic graph
    *  should support it — a graph you can select in but not deselect in is the
    *  kind of small inconsistency users feel without being able to name. */
@@ -53,6 +56,8 @@ export function GraphCanvas({
   nodeTypes,
   onNodeClick,
   onEdgeClick,
+  onNodeMouseEnter,
+  onNodeMouseLeave,
   onPaneClick,
   flowKey,
   minZoom = 0.3,
@@ -76,6 +81,8 @@ export function GraphCanvas({
         forceColorMode={theme as ColorMode}
         onNodeClick={onNodeClick}
         onEdgeClick={onEdgeClick}
+        onNodeMouseEnter={onNodeMouseEnter}
+        onNodeMouseLeave={onNodeMouseLeave}
         onPaneClick={onPaneClick}
         nodesDraggable={false}
         nodesConnectable={false}

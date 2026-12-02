@@ -17,6 +17,7 @@
 
 mod airway;
 mod custom_apps;
+mod decision;
 mod documents;
 mod experiment;
 mod frontline;
