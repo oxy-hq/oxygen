@@ -9,8 +9,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tempfile::TempDir;
-
 use crate::semantic_files::SemanticFile;
 
 /// A compiled revision's semantic files, in the order the directory loader
@@ -115,31 +113,35 @@ pub enum SemanticEntity {
 /// The tempdir is `Arc`-held and cached per (workspace, revision): cloning a
 /// `MaterialisedContext` shares the same dir, which survives until both the
 /// cache entry and every in-flight clone have dropped (Arc refcount).
+///
+/// The guard is opaque (`dyn Send + Sync`): it only has to live, and its drop
+/// removes the directory. The caller in `oxy` passes a `tempfile::TempDir`,
+/// which keeps `tempfile` out of this crate's shipped dependencies.
 #[derive(Clone)]
 pub struct MaterialisedContext {
-    _dir: Arc<TempDir>,
+    _dir: Arc<dyn Send + Sync>,
     pub root: PathBuf,
 }
 
 impl MaterialisedContext {
     /// `root` inside `dir`, which lives as long as any clone does.
-    pub fn new(dir: Arc<TempDir>, root: PathBuf) -> Self {
+    pub fn new(dir: Arc<dyn Send + Sync>, root: PathBuf) -> Self {
         Self { _dir: dir, root }
     }
 }
 
 /// Tempdir + path to a materialised `.monitor.yml`. Drop the wrapper
-/// to clean up.
+/// to clean up. The guard is opaque, as for [`MaterialisedContext`].
 pub struct MaterialisedMonitorConfig {
-    _dir: TempDir,
+    _dir: Box<dyn Send + Sync>,
     pub config_path: PathBuf,
 }
 
 impl MaterialisedMonitorConfig {
-    /// `config_path` inside `dir`, removed when this drops.
-    pub fn new(dir: TempDir, config_path: PathBuf) -> Self {
+    /// `config_path` inside `dir` (a tempdir guard), removed when this drops.
+    pub fn new(dir: impl Send + Sync + 'static, config_path: PathBuf) -> Self {
         Self {
-            _dir: dir,
+            _dir: Box::new(dir),
             config_path,
         }
     }
