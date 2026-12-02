@@ -9,7 +9,8 @@
 //! the file tree; both code paths pick it up. The registry is in
 //! `registry.rs`; this module owns rendering.
 
-pub mod registry;
+/// The registry: `oxy-custom-apps`' since domain CA3, at its old path.
+pub use oxy_custom_apps::app_templates as registry;
 
 use include_dir::Dir;
 

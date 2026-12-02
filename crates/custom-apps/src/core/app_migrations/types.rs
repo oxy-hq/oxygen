@@ -2,9 +2,9 @@
 
 /// `custom_app_migrations.store` for a file applied to the app's OLTP schema —
 /// `oxy_oltp`'s own constant, since a branch cut copies and clears these rows.
-pub(crate) const STORE_OLTP: &str = oxy_oltp::branches::LEDGER_STORE_OLTP;
+pub const STORE_OLTP: &str = oxy_oltp::branches::LEDGER_STORE_OLTP;
 /// `custom_app_migrations.store` for a file applied to the app's Airhouse schema.
-pub(crate) const STORE_AIRHOUSE: &str = "airhouse";
+pub const STORE_AIRHOUSE: &str = "airhouse";
 
 /// Which database of a store a migration is applied to — the
 /// `custom_app_migrations.target` column, part of the ledger key.
@@ -183,7 +183,7 @@ pub struct Applied {
 impl Applied {
     /// One line for the publish log. Empty when the app declares nothing, so a
     /// caller can log it unconditionally.
-    pub(crate) fn summary(&self) -> String {
+    pub fn summary(&self) -> String {
         if self.applied.is_empty() && self.already_applied == 0 && self.deferred.is_empty() {
             return String::new();
         }

@@ -32,7 +32,7 @@ static ALIAS: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Every string-literal key `source` passes to `ctx.secrets.set`.
-pub(crate) fn written_secret_keys(source: &str) -> BTreeSet<String> {
+pub fn written_secret_keys(source: &str) -> BTreeSet<String> {
     let mut calls: Vec<usize> = DIRECT.find_iter(source).map(|m| m.end()).collect();
     let aliases: BTreeSet<&str> = ALIAS
         .captures_iter(source)

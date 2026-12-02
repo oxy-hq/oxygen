@@ -11,7 +11,12 @@ pub mod agent_built;
 /// The platform checker on a custom app's staging (`Action::AppCheck`) and
 /// its production (`Action::AppCheckProduction`).
 pub mod app_check;
+/// A custom app's declared migrations: the vocabulary, the plan, the Airhouse
+/// rules and a build's declarations (domain CA3).
+pub mod app_migrations;
 pub mod app_names;
+/// The baked-in custom-app templates: the registry the gallery lists (domain CA3).
+pub mod app_templates;
 pub mod auth;
 pub mod authenticate;
 pub mod automation_run;
@@ -47,8 +52,12 @@ pub mod sandbox_own;
 pub mod sandbox_reach;
 pub mod sandbox_retention;
 pub mod secret_audit;
+/// The secrets a build's `oxy-app.json` declares (domain CA3).
+pub mod secret_declared;
 pub mod secret_grants;
 pub mod secret_scope;
+/// The manifest's `"shared": true` env keys and their conflict rule (domain CA3).
+pub mod shared_env;
 pub mod source;
 /// The build staging now serves, as a move hands it on.
 pub mod staging_build;

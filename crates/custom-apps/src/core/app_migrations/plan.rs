@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use sha2::{Digest, Sha256};
 
 use super::types::{DeclaredMigration, MigrationError};
-use crate::custom_apps_manifest::migrations_config;
+use crate::manifest::migrations_config;
 
 fn sha256_hex(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
@@ -39,7 +39,7 @@ fn normalize_dir(dir: &str) -> Result<String, MigrationError> {
 /// testable without a tenant. Ordering is by the path relative to `dir`, which
 /// for the ordinary flat directory is filename order; a nested layout sorts
 /// deterministically too rather than by whatever order tar happened to emit.
-pub(crate) fn collect(
+pub fn collect(
     files: &[(String, Vec<u8>)],
     dir: &str,
 ) -> Result<Vec<DeclaredMigration>, MigrationError> {
@@ -90,7 +90,7 @@ pub(crate) fn collect(
 ///
 /// A file in the ledger but absent from the bundle is **ignored**: it ran, and
 /// deleting the file from the repo cannot un-run it.
-pub(crate) fn plan<'a>(
+pub fn plan<'a>(
     declared: &'a [DeclaredMigration],
     ledger: &HashMap<String, String>,
 ) -> Result<Vec<&'a DeclaredMigration>, MigrationError> {
@@ -141,7 +141,7 @@ pub(crate) fn plan<'a>(
 /// It also keeps the SQL alive past the point where `publish` moves the whole
 /// bundle into the object store: these files are kilobytes, so holding the
 /// subset costs nothing.
-pub(crate) fn declare(
+pub fn declare(
     manifest_json: Option<&serde_json::Value>,
     files: &[(String, Vec<u8>)],
 ) -> Result<Vec<DeclaredMigration>, MigrationError> {
@@ -159,15 +159,15 @@ pub fn declare_airhouse(
     files: &[(String, Vec<u8>)],
     app_slug: &str,
 ) -> Result<Vec<DeclaredMigration>, MigrationError> {
-    let Some(cfg) = crate::custom_apps_manifest::airhouse_migrations_config(manifest_json)
+    let Some(cfg) = crate::manifest::airhouse_migrations_config(manifest_json)
         .map_err(MigrationError::BadManifest)?
     else {
         return Ok(Vec::new());
     };
     let declared = collect(files, &cfg.dir)?;
-    let schema = super::airhouse_home::airhouse_schema_for(app_slug)?;
+    let schema = super::airhouse_rules::airhouse_schema_for(app_slug)?;
     for m in &declared {
-        super::airhouse_home::check_file(m, &schema)?;
+        super::airhouse_rules::check_file(m, &schema)?;
     }
     Ok(declared)
 }

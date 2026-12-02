@@ -308,3 +308,8 @@ pub async fn unlist<C: ConnectionTrait>(
     crate::cache::invalidate_app_resolution_cache_for_app(app_id);
     Ok(Ok(Some(existing)))
 }
+
+/// The error code of a publish that failed to install a catalog app
+/// (`oxy-api-custom-apps`' `PublishError::CatalogInstall`), which the
+/// functions' pipeline answers with too.
+pub const CATALOG_INSTALL_CODE: &str = "catalog_install";

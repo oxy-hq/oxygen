@@ -64,7 +64,8 @@
 mod agent;
 mod copy;
 mod declarations;
-pub(crate) mod declared;
+/// What a build declares: `oxy-custom-apps`' since domain CA3, at its old path.
+pub(crate) use oxy_custom_apps::secret_declared as declared;
 pub mod environment;
 mod ops;
 pub(crate) use oxy_custom_apps::secret_audit as project_routes;

@@ -28,7 +28,7 @@ use uuid::Uuid;
 /// committed to a public repo.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct OxyAppEnvDecl {
+pub struct OxyAppEnvDecl {
     /// Surfaced as **Missing** rather than merely absent when unset.
     ///
     /// Defaults to false: a declaration is documentation first, and defaulting
@@ -47,7 +47,7 @@ pub(crate) struct OxyAppEnvDecl {
     ///
     /// Only for a key nothing writes: a publish refuses `shared` on a key a
     /// function sets with `ctx.secrets.set` or names as a `webhook.secretVar`
-    /// ([`super::shared_env::shared_key_conflicts`]).
+    /// ([`crate::shared_env::shared_key_conflicts`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shared: bool,
 }
@@ -69,7 +69,7 @@ pub enum EnvSource {
 
 /// A declaration after merging both sources.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct DeclaredKey {
+pub struct DeclaredKey {
     pub key: String,
     pub required: bool,
     pub description: Option<String>,
@@ -81,7 +81,7 @@ pub(crate) struct DeclaredKey {
 /// A secret that actually exists under `apps/<app_id>/`, with the prefix already
 /// stripped.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct StoredSecret {
+pub struct StoredSecret {
     pub key: String,
     pub secret_id: Uuid,
     pub updated_at: chrono::DateTime<chrono::Utc>,
@@ -160,9 +160,9 @@ impl AppSecretEntry {
 /// the tuple and is rendered in the UI, so a misspelled block is diagnosable
 /// rather than looking like an app that declares nothing.
 ///
-/// [`retention_policy_from_build_manifest`]: crate::custom_apps_manifest::retention_policy_from_build_manifest
-/// [`migrations_config`]: crate::custom_apps_manifest::migrations_config
-pub(crate) fn declared_env(
+/// [`retention_policy_from_build_manifest`]: crate::manifest::retention_policy_from_build_manifest
+/// [`migrations_config`]: crate::manifest::migrations_config
+pub fn declared_env(
     manifest_json: Option<&serde_json::Value>,
     app_id: Uuid,
 ) -> (BTreeMap<String, OxyAppEnvDecl>, Option<String>) {
@@ -193,7 +193,7 @@ pub(crate) fn declared_env(
 /// **Comma-split**, because `secretVar` may hold two live signing keys during a
 /// provider rotation (Uber's `BASIC_HMAC` issues a pair). Both halves are real
 /// keys someone has to set, so both belong in the view.
-pub(crate) fn webhook_secret_vars<'a>(
+pub fn webhook_secret_vars<'a>(
     function_manifests: impl IntoIterator<Item = &'a serde_json::Value>,
 ) -> BTreeSet<String> {
     function_manifests
@@ -210,7 +210,7 @@ pub(crate) fn webhook_secret_vars<'a>(
 /// `required` / `description`; a webhook-only key is required by construction —
 /// a declared `webhook:` with no resolvable secret is a 401 on every delivery,
 /// which is exactly the "must be set" case.
-pub(crate) fn merge_declared(
+pub fn merge_declared(
     env: BTreeMap<String, OxyAppEnvDecl>,
     webhook_vars: BTreeSet<String>,
 ) -> BTreeMap<String, DeclaredKey> {
@@ -257,7 +257,7 @@ pub(crate) fn merge_declared(
 /// need action come first — missing-required, then missing-optional, then the
 /// rest — because a fresh deploy's whole question is "what do I still have to
 /// fill in".
-pub(crate) fn reconcile(
+pub fn reconcile(
     declared: BTreeMap<String, DeclaredKey>,
     stored: Vec<StoredSecret>,
 ) -> Vec<AppSecretEntry> {
@@ -308,7 +308,7 @@ pub(crate) fn reconcile(
 }
 
 /// Action first: missing-required, then missing-optional, then the rest.
-pub(crate) fn sort_entries(entries: &mut [AppSecretEntry]) {
+pub fn sort_entries(entries: &mut [AppSecretEntry]) {
     entries.sort_by(|a, b| {
         sort_rank(a)
             .cmp(&sort_rank(b))
@@ -327,5 +327,5 @@ fn sort_rank(e: &AppSecretEntry) -> u8 {
 }
 
 #[cfg(test)]
-#[path = "declared_tests.rs"]
+#[path = "secret_declared_tests.rs"]
 mod tests;

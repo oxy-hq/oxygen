@@ -22,7 +22,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Que
 use uuid::Uuid;
 
 use airhouse::sql_retarget::check_retargeted;
-use airhouse::sql_rules::{self, Access};
+use airhouse::sql_rules::Access;
 
 use super::types::{DeclaredMigration, MigrationError, MigrationTarget};
 
@@ -125,31 +125,9 @@ pub(crate) async fn schema_owner<C: ConnectionTrait>(
         .find(|slug| airhouse_schema_for(slug).is_ok_and(|own| own == schema)))
 }
 
-/// `app_<writer>` for this slug — the same derivation `ctx.airhouse` uses.
-pub(super) fn airhouse_schema_for(app_slug: &str) -> Result<String, MigrationError> {
-    let writer = oxy_oltp::schema::app_writer_name(app_slug).ok_or_else(|| {
-        MigrationError::BadManifest(format!(
-            "oxy-app.json declares airhouseMigrations, but the app's slug '{app_slug}' cannot name \
-             a schema: a slug must start with a letter, be at most {max} characters, and use only \
-             lowercase letters, digits and hyphens",
-            max = oxy_oltp::schema::MAX_NAME_LEN,
-        ))
-    })?;
-    oxy_oltp::schema::WriterRef::app(&writer)
-        .map(|w| w.schema_name())
-        .map_err(|e| MigrationError::BadManifest(e.to_string()))
-}
-
-/// Check one file against the schema and DuckLake's rules.
-pub(super) fn check_file(
-    m: &DeclaredMigration,
-    schema: &str,
-) -> Result<Vec<String>, MigrationError> {
-    sql_rules::check(&m.sql, schema, Access::Ddl).map_err(|e| MigrationError::AirhouseRule {
-        filename: m.filename.clone(),
-        message: e.to_string(),
-    })
-}
+// The schema a slug names and the rules a file is held to: `oxy-custom-apps`'
+// since domain CA3 (the plan declares with them).
+pub(super) use oxy_custom_apps::app_migrations::airhouse_rules::{airhouse_schema_for, check_file};
 
 #[cfg(test)]
 mod tests {

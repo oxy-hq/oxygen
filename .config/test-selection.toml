@@ -113,10 +113,11 @@ post-rule = "skip-rules"
 # ── Files outside any package ────────────────────────────────────────────────
 
 # api-custom-apps include_str!s the create-oxy-app templates and the TS SDK
-# contracts it checks for drift.
+# contracts it checks for drift; oxy-custom-apps embeds the templates
+# (`app_templates`, domain CA3).
 [[determinator.path-rule]]
 globs = ["sdk/**"]
-mark-changed = ["oxy-api-custom-apps"]
+mark-changed = ["oxy-api-custom-apps", "oxy-custom-apps"]
 
 # web-app is the `oxy-web` package (changelog only), but its built dist/ is
 # embedded into oxy-server by include_dir! (`static_assets`), so a frontend

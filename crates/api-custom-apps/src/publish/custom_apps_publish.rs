@@ -598,8 +598,9 @@ impl PublishError {
     }
 }
 
-/// The code of [`PublishError::CatalogInstall`].
-pub const CATALOG_INSTALL_CODE: &str = "catalog_install";
+/// The code of [`PublishError::CatalogInstall`]: `oxy-custom-apps`' since
+/// domain CA3, where the functions' pipeline can name it too.
+pub use oxy_custom_apps::catalog::CATALOG_INSTALL_CODE;
 
 /// Decompression ceilings. The request body is capped at 64 MiB **compressed**
 /// (`router/global.rs`), but gzip ratios turn that into tens of GB decompressed,

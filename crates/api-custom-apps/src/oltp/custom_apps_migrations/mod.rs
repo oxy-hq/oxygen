@@ -109,11 +109,12 @@ mod airhouse_home;
 mod apply;
 mod branch;
 mod install;
-mod plan;
 pub(crate) mod promote_nudge;
 mod sandbox_schema;
 mod stored;
-mod types;
+// The vocabulary and the plan: `oxy-custom-apps`' since domain CA3, named at
+// their old paths so every `super::{plan, types}` here still resolves.
+use oxy_custom_apps::app_migrations::{plan, types};
 
 pub(crate) use airhouse::connect_as_app;
 pub(crate) use airhouse::{AirhouseRun, apply_airhouse_on_promote, apply_airhouse_to_environment};
