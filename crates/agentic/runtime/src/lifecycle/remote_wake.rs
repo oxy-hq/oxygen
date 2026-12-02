@@ -25,22 +25,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use dashmap::DashMap;
 use tokio::sync::Notify;
 
-/// The Postgres NOTIFY channel an append to `agentic_run_events` rings, with
-/// the run id as its payload. Owned by the lifecycle layer because the write
-/// path is here; the router re-exports it next to its task channel.
-pub const RUN_EVENTS_CHANNEL: &str = "oxy_run_events";
-
-/// What a LISTEN connection calls when a run id arrives on
-/// [`RUN_EVENTS_CHANNEL`]. Implemented by [`RemoteWakes`]; a trait so the
-/// listener, which is built before the runtime state exists, can be bound to
-/// it late and tested against a stand-in.
-pub trait RunEventWaker: Send + Sync {
-    /// Ring the subscribers of `run_id`. `false` when none are parked here.
-    fn wake_run(&self, run_id: &str) -> bool;
-    /// Ring every subscriber: the listener reconnected and may have missed
-    /// notifications, so each stream reads once to catch up.
-    fn wake_all_runs(&self);
-}
+pub use agentic_core::airconductor::{RUN_EVENTS_CHANNEL, RunEventWaker};
 
 /// Per-run wakes for streams whose driver may be in another process.
 #[derive(Default)]

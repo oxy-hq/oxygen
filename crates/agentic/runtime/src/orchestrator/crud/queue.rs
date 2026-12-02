@@ -10,31 +10,7 @@ use sea_orm::{
 use crate::lifecycle::crud::now;
 use crate::orchestrator::entity::task_queue;
 
-/// Ownership regime for a queued task — decides whether the global recovery
-/// selections may hand its run to another driver.
-///
-/// Stamped onto `agentic_task_queue.scope_owned` at INSERT and preserved
-/// across `claimed -> queued` reaping. A `queued` [`TaskScope::Scoped`] row
-/// keeps its run out of [`super::recovery::find_stuck_runs`] and is not what
-/// [`super::recovery::find_pending_global_runs`] selects, so the run is never
-/// poached out from under the co-located coordinator that owns its tree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TaskScope {
-    /// A co-located scoped coordinator owns this task's tree (every
-    /// interactive HTTP/CLI run today). The global recovery path must skip it.
-    Scoped,
-    /// No in-process driver owns this task — scheduler-seeded or
-    /// crash-orphaned. The global/recovery loop is responsible for it.
-    Global,
-}
-
-impl TaskScope {
-    /// `true` for [`TaskScope::Scoped`] — the value written to
-    /// `agentic_task_queue.scope_owned`.
-    pub fn is_owned(self) -> bool {
-        matches!(self, TaskScope::Scoped)
-    }
-}
+pub use agentic_core::airconductor::TaskScope;
 
 /// Insert a new task into the durable queue with status `queued`.
 pub async fn enqueue_task(
@@ -340,35 +316,7 @@ pub async fn heartbeat_queue_task(
     )
 }
 
-/// What an ownership-scoped terminal write actually did.
-///
-/// A plain `bool` conflated four genuinely different situations, and the one
-/// that matters operationally — "a peer owns this row, so this process's work
-/// is orphaned" — is the *rarest* of them. Callers that logged every `false`
-/// as a lost claim warned on two routine, entirely healthy paths (an ordinary
-/// user cancel, and any externally-driven root task), which is how a warning
-/// stops being read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TerminalWrite {
-    /// The row was live and owned by this worker; it now carries the requested
-    /// status. The overwhelmingly common case.
-    Stamped,
-    /// The row is **already terminal and still owned by this worker** — most
-    /// often because the requester cancelled it (`cancel_queued_task` leaves
-    /// `worker_id` in place) a moment before the worker reported its own
-    /// outcome. The first terminal status wins and this write is a no-op.
-    /// Nothing is wrong and nothing is lost.
-    AlreadyTerminal,
-    /// No queue row exists for this task at all. Normal for root tasks
-    /// registered via `Coordinator::register_root`, which publishes no
-    /// assignment and therefore no queue row — every interactive
-    /// analytics/builder run reports its outcome this way.
-    NoRow,
-    /// A **different** worker holds the row. This is the hazard the ownership
-    /// predicate exists for: this process's outcome is being discarded by the
-    /// queue, and it is the only variant worth a warning.
-    NotOwned,
-}
+pub use agentic_core::airconductor::TerminalWrite;
 
 /// Stamp a terminal `queue_status` on a task **this worker still holds**.
 ///

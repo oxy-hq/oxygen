@@ -9,7 +9,6 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome};
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::transport::{WorkerMessage, WorkerTransport};
 use async_trait::async_trait;
-use serde_json::Value;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
@@ -54,16 +53,7 @@ pub const MAX_INFLIGHT_ENV: &str = "OXY_WORKER_MAX_INFLIGHT";
 /// [`MAX_INFLIGHT_ENV`].
 pub const DEFAULT_MAX_INFLIGHT: usize = 32;
 
-/// How often a worker re-stamps `agentic_task_queue.last_heartbeat` for a task
-/// it holds.
-///
-/// **Must stay well under `visibility_timeout_secs`** (default 60s, set in
-/// `crud::queue::enqueue_task`): that ratio is the entire liveness contract
-/// between a worker and the reaper. Every driver that claims a task — the
-/// pooled [`Worker`] here and the two virtual workers in `agentic-pipeline` —
-/// uses this same value, so the relationship is stated once rather than
-/// re-derived per call site.
-pub const HEARTBEAT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);
+pub use agentic_core::airconductor::HEARTBEAT_INTERVAL;
 
 fn read_max_inflight() -> usize {
     std::env::var(MAX_INFLIGHT_ENV)
@@ -107,24 +97,7 @@ pub fn process_slots(pool: SlotPool) -> &'static Arc<Semaphore> {
 
 // ── ExecutingTask ────────────────────────────────────────────────────────────
 
-/// Handle to a running task, returned by [`TaskExecutor::execute`].
-///
-/// Events are pre-serialized `(event_type, payload)` pairs — the worker
-/// forwards them to the coordinator without inspecting domain-specific content.
-pub struct ExecutingTask {
-    /// Pre-serialized events from the running task.
-    pub events: mpsc::Receiver<(String, Value)>,
-    /// Outcomes from the task. A pipeline may produce multiple outcomes
-    /// (e.g. `Suspended` followed by `Done` after resume).
-    pub outcomes: mpsc::Receiver<TaskOutcome>,
-    /// Cancel the task.
-    pub cancel: CancellationToken,
-    /// Send an answer to resume a suspended task.
-    ///
-    /// For pipelines, this feeds the orchestrator's internal suspend/resume
-    /// loop.  For automations and other tasks that don't suspend, this is `None`.
-    pub answers: Option<mpsc::Sender<String>>,
-}
+pub use agentic_core::airconductor::ExecutingTask;
 
 // ── TaskExecutor ─────────────────────────────────────────────────────────────
 

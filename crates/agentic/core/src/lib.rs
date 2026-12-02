@@ -19,6 +19,10 @@
 //! [`DomainSolver`] to provide the async logic for each stage.  Then wrap
 //! everything in an [`Orchestrator`] and call [`Orchestrator::run`].
 
+/// [`airconductor`], the job orchestrator's plain vocabulary: a running
+/// task's handle, a queue row's scope and terminal-write outcome, the
+/// heartbeat and delegation timeout, the run-event wake (domain AC1a).
+pub mod airconductor;
 /// [`airway_request::StartAirwayRequest`], the inputs to start an airway run,
 /// and [`airway_request::ResolvedPipelineDestination`] (domain R1, from
 /// `agentic-runtime`, which re-exports this and the other vocabulary modules).
@@ -33,6 +37,10 @@ pub mod app_function_task;
 /// R5, from `agentic-ports`).
 pub mod automation_runs;
 pub mod back_target;
+/// [`completion_policy::CompletionPolicy`] and
+/// [`completion_policy::DelegationResolver`], what the coordinator asks a
+/// domain when a task finishes or a delegation names a target (domain AC1a).
+pub mod completion_policy;
 /// The warehouse connector contract (domain wave R3); backends in `agentic-connector`.
 pub mod connector;
 /// [`customer_runs::exclude_daemon_runs`] and [`customer_runs::customer_run_sql`],
@@ -90,6 +98,9 @@ pub mod task_kind;
 /// the crate that runs the kind (domain AC0a part 2), and the door between it
 /// and the stored [`delegation::TaskSpec`].
 pub mod task_payload;
+/// [`task_router::TaskRouter`], how a worker is woken when work may be
+/// waiting (domain AC1a).
+pub mod task_router;
 /// [`thinking_mode::ThinkingMode`], a run's thinking preset (domain R5, from
 /// `agentic-ports`).
 pub mod thinking_mode;
