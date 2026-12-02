@@ -220,6 +220,7 @@ pub async fn api_router_with_state(
         previews: preview_routes,
         public: extra_public_routes,
         external: extra_external_routes,
+        admin,
         admin_nests,
     } = crate::state_seams::STATE_SEAMS.merged_into(
         &app_state,
@@ -229,6 +230,7 @@ pub async fn api_router_with_state(
             previews: preview_routes,
             public: extra_public_routes,
             external: extra_external_routes,
+            admin,
             admin_nests,
         },
     );
@@ -457,6 +459,7 @@ pub async fn internal_api_router(
         previews: preview_routes,
         public: extra_public_routes,
         external: _,
+        admin,
         admin_nests,
     } = crate::state_seams::STATE_SEAMS.merged_into(
         &app_state,
@@ -466,6 +469,7 @@ pub async fn internal_api_router(
             previews: preview_routes,
             public: extra_public_routes,
             external: Router::new(),
+            admin,
             admin_nests,
         },
     );

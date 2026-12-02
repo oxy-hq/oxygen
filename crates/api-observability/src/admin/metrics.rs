@@ -27,11 +27,11 @@ use uuid::Uuid;
 
 use super::metrics_pricing::{build_org_detail, build_overview};
 use super::metrics_rollup::{fetch_day_model_rows, fetch_org_model_rows, fetch_org_usage_day_rows};
-use oxy_app_core::AppState;
+use crate::ObservabilityState;
 use oxy_app_core::admin_db::{connect, db_err};
 use oxy_server_authz::staff::scope::list_scope;
 
-pub(crate) fn router() -> Router<AppState> {
+pub(crate) fn router() -> Router<ObservabilityState> {
     Router::new()
         .route("/metrics/llm-usage", get(llm_usage))
         .route("/metrics/orgs/{org_id}/llm-usage", get(org_llm_usage))

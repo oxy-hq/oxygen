@@ -53,10 +53,10 @@ mod rates;
 mod resources;
 mod storage_rollup;
 
+use crate::ObservabilityState;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::{connect, error_body};
 use oxy_app_core::seams::AdminSection;
 use oxy_auth::AuthenticatedUser;
@@ -79,22 +79,27 @@ pub const CAPABILITY: Action = Action::PlatformOperate;
 /// `oxy-app` applies the capability guard with `route_layer`, so a route added
 /// to [`routes`] is behind it automatically — a section cannot mount an admin
 /// route that skips its own gate.
-pub fn admin_sections() -> Vec<AdminSection> {
+///
+/// Over `state`, the product store's handle: `oxy-server` builds the section
+/// from `AppState` once it exists (`state_seams`), and the applied router is
+/// lifted into the console's tree with the unit state.
+pub fn admin_sections(state: ObservabilityState) -> Vec<AdminSection> {
     vec![AdminSection {
         capability: CAPABILITY,
-        routes: routes(),
+        routes: routes(state).with_state(()),
         decls: route_roles().to_vec(),
     }]
 }
 
 /// Relative to `/admin`. Its own function so the route catalog can seed it.
-pub fn routes() -> Router<AppState> {
+pub fn routes(state: ObservabilityState) -> Router {
     Router::new()
         .merge(fleet::router())
         .merge(cost::router())
         .merge(apps::router())
         .merge(resources::router())
         .merge(metrics::router())
+        .with_state(state)
 }
 
 /// Pod placement, relative to `/admin`.
@@ -230,20 +235,7 @@ mod tests {
     /// one, without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = routes(crate::test_state());
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,
@@ -300,7 +292,7 @@ mod tests {
     /// every tenant's spend to an App Operator, who holds nothing else.
     #[test]
     fn the_section_is_gated_on_platform_operate() {
-        let sections = admin_sections();
+        let sections = admin_sections(crate::test_state());
         assert_eq!(sections.len(), 1);
         assert_eq!(sections[0].capability, Action::PlatformOperate);
     }

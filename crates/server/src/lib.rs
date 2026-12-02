@@ -205,9 +205,9 @@ fn workspace_seam_routes(platform: &oxy_server_authz::PlatformDatabase) -> SeamR
         .merge(oxy_api_custom_apps::workspace_routes())
         .merge(oxy_api_experiment::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_world_model::workspace_routes())
-        // Metric monitoring, the staging compile (`oxy-api-previews`) and the
-        // eval runs are built over the state: `state_seams`.
-        .merge(oxy_api_observability::workspace_routes())
+        // Metric monitoring, the staging compile (`oxy-api-previews`), the
+        // eval runs and the observability console are built over the state:
+        // `state_seams`.
         .merge(oxy_api_identity::workspace_routes(platform.clone()).with_state(()))
         .merge(oxy_api_threads::workspace_routes(platform.clone()).with_state(()))
     // The semantic surface is built over the state too: `state_seams`.
@@ -467,7 +467,7 @@ pub fn surface_seams() -> SurfaceSeams {
             .chain(oxy_api_workspace_health::admin_sections())
             .chain(oxy_api_airway::admin_sections())
             .chain(oxy_api_identity::admin_sections())
-            .chain(oxy_api_observability::admin_sections())
+            // Admin → Observability is built over the state: `state_seams`.
             .chain(oxy_api_threads::admin_sections())
             .chain(oxy_api_custom_apps::admin_sections())
             // The platform audit log (`/admin/audit*`, `PlatformAudit`) and

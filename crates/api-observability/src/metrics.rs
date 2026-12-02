@@ -18,7 +18,7 @@ use serde::Deserialize;
 use utoipa::IntoParams;
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use crate::ObservabilityState;
 use oxy_observability::WorkspaceScope;
 
 /// Custom error type for metrics endpoints
@@ -91,12 +91,12 @@ pub struct MetricDetailQuery {
     )
 )]
 pub async fn get_analytics(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<MetricsAnalyticsQuery>,
 ) -> Result<Json<MetricAnalyticsResponse>, MetricsError> {
     let storage = state
-        .observability()
+        .store()
         .ok_or_else(|| MetricsError::QueryFailed("Observability not configured".into()))?;
 
     let data = storage
@@ -137,12 +137,12 @@ pub async fn get_analytics(
     )
 )]
 pub async fn get_metrics_list(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<MetricsListQuery>,
 ) -> Result<Json<MetricsListResponse>, MetricsError> {
     let storage = state
-        .observability()
+        .store()
         .ok_or_else(|| MetricsError::QueryFailed("Observability not configured".into()))?;
 
     let data = storage
@@ -186,12 +186,12 @@ pub async fn get_metrics_list(
     )
 )]
 pub async fn get_metric_detail(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path((workspace_id, metric_name)): Path<(Uuid, String)>,
     Query(params): Query<MetricDetailQuery>,
 ) -> Result<Json<MetricDetailResponse>, MetricsError> {
     let storage = state
-        .observability()
+        .store()
         .ok_or_else(|| MetricsError::QueryFailed("Observability not configured".into()))?;
 
     let data = storage
@@ -255,7 +255,7 @@ pub async fn get_metric_detail(
     }))
 }
 
-pub fn metrics_routes() -> Router<AppState> {
+pub fn metrics_routes() -> Router<ObservabilityState> {
     Router::new()
         .route("/analytics", get(get_analytics))
         .route("/list", get(get_metrics_list))

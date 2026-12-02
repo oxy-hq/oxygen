@@ -28,8 +28,12 @@
 //! working copy, which `oxy-app`'s `undeclared_mounts_stay_diskless` checks by
 //! scanning this crate.
 //!
-//! Nothing here depends on `oxy-app`. The tenant handlers take `AppState`
-//! (`oxy-app-core`). [`admin`] takes the `AdminSection` seam and the console's
+//! Every router here is concrete over [`ObservabilityState`] (domain S1): the
+//! product store's handle, nothing else, applied inside the crate. `oxy-server`
+//! builds it from `AppState` at the mount (its `state_seams`), so no handler
+//! names `AppState`.
+//!
+//! Nothing here depends on `oxy-app`. [`admin`] takes the `AdminSection` seam and the console's
 //! connect-on-demand DB handle from `oxy-app-core` too, and the staff-scope
 //! fence from `oxy-server-authz`, never deciding a bounded grant's reach by
 //! hand. That dependency on `oxy-app` (2026-11-16) went away in decompose R1
@@ -44,10 +48,12 @@
 pub mod admin;
 pub mod execution_analytics;
 pub mod metrics;
+mod state;
 pub mod traces;
 
+pub use state::ObservabilityState;
+
 use axum::Router;
-use oxy_app_core::AppState;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The staff-console section this crate contributes under `/api/admin`, for
@@ -59,13 +65,13 @@ pub use admin::{admin_sections, route_roles as admin_route_roles};
 /// `pub use … as admin_routes`: the route catalog's seed (`admin_routes` in
 /// this module) resolves functions only, so the re-export left every route of
 /// this section out of `oxyc routes` with only a build warning to say so.
-pub fn admin_routes() -> Router<AppState> {
-    admin::routes()
+pub fn admin_routes(state: ObservabilityState) -> Router {
+    admin::routes(state)
 }
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`. Nested,
 /// as `oxy-app` nested them, so each prefix answers exactly what it did.
-pub fn workspace_routes() -> Router<AppState> {
+pub fn workspace_routes(state: ObservabilityState) -> Router {
     Router::new()
         .nest("/traces", traces::traces_routes())
         .nest("/metrics", metrics::metrics_routes())
@@ -73,6 +79,7 @@ pub fn workspace_routes() -> Router<AppState> {
             "/execution-analytics",
             execution_analytics::execution_analytics_routes(),
         )
+        .with_state(state)
 }
 
 const fn fleet(path: &'static str) -> RouteRoleDecl {
@@ -188,20 +195,7 @@ mod tests {
     /// one, without running a handler.
     #[tokio::test]
     async fn every_route_is_mounted() {
-        let router = workspace_routes().with_state(oxy_app_core::app_state::bare_app_state(
-            oxy_app_core::app_state::BareAppStateParts {
-                authz: oxy_server_authz::enforcer(),
-                compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-                compile_dispatcher: crate::no_compiles::factory(),
-                monitoring: crate::no_monitoring::adapters(),
-                compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
-                workspace_opener: crate::workspace_ports::workspace_opener(),
-                local_duckdb: crate::workspace_ports::local_duckdb(),
-                feature_flags: crate::workspace_ports::feature_flags(),
-                tenancy: crate::workspace_ports::tenancy_membership(),
-                platform_db: crate::workspace_ports::platform_db(),
-            },
-        ));
+        let router = workspace_routes(test_state());
         for uri in MOUNTED {
             assert_eq!(
                 trace(&router, uri).await,
@@ -219,6 +213,30 @@ mod tests {
                 "{uri} must stay unmounted"
             );
         }
+    }
+}
+
+/// A test's [`ObservabilityState`]: the handle a `bare_app_state` carries (no
+/// store), built the way `oxy-server` builds it, since the handle is only ever
+/// made from `AppState`.
+#[cfg(test)]
+pub(crate) fn test_state() -> ObservabilityState {
+    use axum::extract::FromRef;
+    let app_state =
+        oxy_app_core::app_state::bare_app_state(oxy_app_core::app_state::BareAppStateParts {
+            authz: oxy_server_authz::enforcer(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_dispatcher: crate::no_compiles::factory(),
+            monitoring: crate::no_monitoring::adapters(),
+            compiled_revisions: oxy_app_core::app_state::compiled_revisions(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
+            tenancy: crate::workspace_ports::tenancy_membership(),
+            platform_db: crate::workspace_ports::platform_db(),
+        });
+    ObservabilityState {
+        observability: oxy_app_core::sub_states::ObservabilityHandle::from_ref(&app_state),
     }
 }
 

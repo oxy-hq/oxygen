@@ -15,10 +15,10 @@
 //! variables, and only LLM is instrumented". The app meters that *are*
 //! per-org appear on the Performance panel as quantities, not dollars.
 
+use crate::ObservabilityState;
 use axum::extract::{Path, Query};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::db_err;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_usage_report::llm_usage::price;
@@ -118,7 +118,7 @@ pub struct OrgCost {
     pub by_attendance: Vec<CostBucket>,
 }
 
-pub(super) fn router() -> Router<AppState> {
+pub(super) fn router() -> Router<ObservabilityState> {
     Router::new().route("/observability/orgs/{org_id}/cost", get(org_cost))
 }
 

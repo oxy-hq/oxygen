@@ -643,7 +643,8 @@ async fn the_workspace_tree_mounts_the_observability_console() {
 }
 
 /// A GET of the trace list, through the composition `serve` uses, reaches the
-/// moved handler with the router state it reads (`AppState::observability`).
+/// moved handler with the router state it reads (the observability handle
+/// `state_seams` builds from `AppState`).
 /// The handler answers 200 when a store is configured and its own
 /// `Failed to query traces` 500 when not; anything else (the router's 404, the
 /// workspace middleware's 503) means the request never got there.
@@ -2487,11 +2488,13 @@ async fn the_admin_seam_mounts_the_first_split_sections_behind_the_staff_layers(
 }
 
 /// The composition hands the admin seam each split section behind the
-/// capability `admin::router` gave it in `oxy-app`.
+/// capability `admin::router` gave it in `oxy-app`. With the state seams'
+/// sections in: Admin → Observability's LLM usage is built over the state.
 #[test]
 fn the_composition_carries_the_first_split_sections() {
     use oxy_server_authz::Action;
-    let seams = surface_seams();
+    let seams =
+        crate::state_seams::with_state_routes(surface_seams(), &crate::router::bare_app_state());
     let section_of = |path: &str| {
         seams
             .admin

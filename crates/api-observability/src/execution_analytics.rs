@@ -20,7 +20,7 @@ use serde::Deserialize;
 use utoipa::IntoParams;
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use crate::ObservabilityState;
 use oxy_observability::WorkspaceScope;
 
 #[derive(Debug)]
@@ -122,11 +122,11 @@ fn default_agent_limit() -> usize {
     )
 )]
 pub async fn get_summary(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<SummaryQuery>,
 ) -> Result<Json<ExecutionSummary>, ExecutionAnalyticsError> {
-    let storage = state.observability().ok_or_else(|| {
+    let storage = state.store().ok_or_else(|| {
         ExecutionAnalyticsError::QueryFailed("Observability not configured".into())
     })?;
 
@@ -195,11 +195,11 @@ pub async fn get_summary(
     )
 )]
 pub async fn get_time_series(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<TimeSeriesQuery>,
 ) -> Result<Json<Vec<ExecutionTimeBucket>>, ExecutionAnalyticsError> {
-    let storage = state.observability().ok_or_else(|| {
+    let storage = state.store().ok_or_else(|| {
         ExecutionAnalyticsError::QueryFailed("Observability not configured".into())
     })?;
 
@@ -238,11 +238,11 @@ pub async fn get_time_series(
     )
 )]
 pub async fn get_agent_stats(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<AgentStatsQuery>,
 ) -> Result<Json<Vec<AgentExecutionStats>>, ExecutionAnalyticsError> {
-    let storage = state.observability().ok_or_else(|| {
+    let storage = state.store().ok_or_else(|| {
         ExecutionAnalyticsError::QueryFailed("Observability not configured".into())
     })?;
 
@@ -297,11 +297,11 @@ pub async fn get_agent_stats(
     )
 )]
 pub async fn get_executions(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<ExecutionsQuery>,
 ) -> Result<Json<ExecutionListResponse>, ExecutionAnalyticsError> {
-    let storage = state.observability().ok_or_else(|| {
+    let storage = state.store().ok_or_else(|| {
         ExecutionAnalyticsError::QueryFailed("Observability not configured".into())
     })?;
 
@@ -369,11 +369,11 @@ fn non_empty(s: String) -> Option<String> {
     responses((status = 200, body = LatencyPercentilesResponse), (status = 500))
 )]
 pub async fn get_percentiles(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<DaysQuery>,
 ) -> Result<Json<LatencyPercentilesResponse>, ExecutionAnalyticsError> {
-    let storage = state.observability().ok_or_else(|| {
+    let storage = state.store().ok_or_else(|| {
         ExecutionAnalyticsError::QueryFailed("Observability not configured".into())
     })?;
 
@@ -409,11 +409,11 @@ pub async fn get_percentiles(
     responses((status = 200, body = LatencyHistogramResponse), (status = 500))
 )]
 pub async fn get_histogram(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<DaysQuery>,
 ) -> Result<Json<LatencyHistogramResponse>, ExecutionAnalyticsError> {
-    let storage = state.observability().ok_or_else(|| {
+    let storage = state.store().ok_or_else(|| {
         ExecutionAnalyticsError::QueryFailed("Observability not configured".into())
     })?;
 
@@ -445,11 +445,11 @@ pub async fn get_histogram(
     responses((status = 200, body = ExecutionCostResponse), (status = 500))
 )]
 pub async fn get_cost(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<DaysQuery>,
 ) -> Result<Json<ExecutionCostResponse>, ExecutionAnalyticsError> {
-    let storage = state.observability().ok_or_else(|| {
+    let storage = state.store().ok_or_else(|| {
         ExecutionAnalyticsError::QueryFailed("Observability not configured".into())
     })?;
 
@@ -484,7 +484,7 @@ pub async fn get_cost(
     }))
 }
 
-pub fn execution_analytics_routes() -> Router<AppState> {
+pub fn execution_analytics_routes() -> Router<ObservabilityState> {
     Router::new()
         .route("/summary", get(get_summary))
         .route("/time-series", get(get_time_series))

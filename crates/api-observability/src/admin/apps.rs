@@ -14,10 +14,10 @@
 //! nothing' and 'we never asked'". So the response says which it is, once, and
 //! the page names it instead of rendering a dash per row.
 
+use crate::ObservabilityState;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::db_err;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use oxy_observability::types::OrgAppTraffic;
@@ -121,7 +121,7 @@ pub struct OrgApps {
     pub routes: Vec<AppRoute>,
 }
 
-pub(super) fn router() -> Router<AppState> {
+pub(super) fn router() -> Router<ObservabilityState> {
     Router::new().route("/observability/orgs/{org_id}/apps", get(org_apps))
 }
 
@@ -182,7 +182,7 @@ async fn app_names(
 }
 
 async fn org_apps(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Path(org_id): Path<Uuid>,
     Query(q): Query<WindowQuery>,
@@ -191,7 +191,7 @@ async fn org_apps(
     let db = connect_scoped(&actor, org_id).await?;
 
     // No store configured: say so rather than reporting a quiet org.
-    let Some(store) = state.observability.as_ref() else {
+    let Some(store) = state.store() else {
         return Ok(Json(OrgApps {
             window_days: days as u32,
             measured: false,

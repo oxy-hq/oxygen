@@ -22,11 +22,11 @@
 //! own doc calls GB-months "the billable quantity" — had been sitting unused by
 //! any cost surface. This panel is that correction.
 
+use crate::ObservabilityState;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
 use chrono::{DateTime, FixedOffset, Utc};
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::db_err;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::FromQueryResult;
@@ -95,7 +95,7 @@ pub struct OrgResources {
     pub partial: bool,
 }
 
-pub(super) fn router() -> Router<AppState> {
+pub(super) fn router() -> Router<ObservabilityState> {
     Router::new().route("/observability/orgs/{org_id}/resources", get(org_resources))
 }
 
@@ -144,8 +144,8 @@ fn window_bounds(days: i32) -> (DateTime<FixedOffset>, DateTime<FixedOffset>) {
 /// the struct two lines later. The apportioned class stayed unreachable, the
 /// panel went on telling operators to set `OXY_FLEET_COMPUTE_USD_MONTH`, and
 /// setting it changed nothing. With no local there is nothing left to drop.
-async fn read_fleet_wall_ms(state: &AppState, days: i32) -> Option<f64> {
-    let store = state.observability.as_ref()?;
+async fn read_fleet_wall_ms(state: &ObservabilityState, days: i32) -> Option<f64> {
+    let store = state.store()?;
     match store.get_fleet_wall_ms(days.max(0) as u32, 0).await {
         Ok(ms) => Some(ms as f64),
         Err(e) => {
@@ -156,7 +156,7 @@ async fn read_fleet_wall_ms(state: &AppState, days: i32) -> Option<f64> {
 }
 
 async fn org_resources(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Path(org_id): Path<Uuid>,
     Query(q): Query<WindowQuery>,
@@ -195,7 +195,7 @@ async fn org_resources(
 
     // App traffic: the same ClickHouse aggregate the Performance panel reads,
     // so the two panels cannot report different request counts.
-    let traffic = match state.observability.as_ref() {
+    let traffic = match state.store() {
         None => None,
         Some(store) => Some(
             store

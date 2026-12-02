@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use oxy_app_core::AppState;
+use crate::ObservabilityState;
 use oxy_observability::WorkspaceScope;
 
 /// Custom error type for trace endpoints
@@ -194,12 +194,12 @@ fn extract_event_names(json: &str) -> Vec<String> {
     params(TraceListQuery)
 )]
 pub async fn list_traces(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path(workspace_id): Path<Uuid>,
     Query(params): Query<TraceListQuery>,
 ) -> Result<extract::Json<PaginatedTraceResponse>, TracesError> {
     let storage = state
-        .observability()
+        .store()
         .ok_or_else(|| TracesError::QueryFailed("Observability not configured".into()))?;
 
     let (traces, total) = storage
@@ -258,11 +258,11 @@ pub async fn list_traces(
     )
 )]
 pub async fn get_trace_detail(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     Path((workspace_id, trace_id)): Path<(Uuid, String)>,
 ) -> Result<extract::Json<Vec<TraceDetailSpan>>, TracesError> {
     let storage = state
-        .observability()
+        .store()
         .ok_or_else(|| TracesError::QueryFailed("Observability not configured".into()))?;
 
     let rows = storage
@@ -299,7 +299,7 @@ pub async fn get_trace_detail(
     Ok(extract::Json(spans))
 }
 
-pub fn traces_routes() -> Router<AppState> {
+pub fn traces_routes() -> Router<ObservabilityState> {
     Router::new()
         .route("/", get(list_traces))
         .route("/{trace_id}", get(get_trace_detail))

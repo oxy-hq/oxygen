@@ -16,10 +16,10 @@
 //! — and the rules for comparing it with the window before live in
 //! `cost_to_serve`. This module reads, folds the rows, and serializes.
 
+use crate::ObservabilityState;
 use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::{Json, Router, routing::get};
-use oxy_app_core::AppState;
 use oxy_app_core::admin_db::db_err;
 use oxy_auth::extractor::AuthenticatedUserExtractor;
 use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
@@ -135,7 +135,7 @@ impl Fleet {
     }
 }
 
-pub(super) fn router() -> Router<AppState> {
+pub(super) fn router() -> Router<ObservabilityState> {
     Router::new().route("/observability/fleet", get(fleet))
 }
 
@@ -204,13 +204,13 @@ fn bounds(
 /// The app-store reads for one window. `Ok(None)` when the deployment has no
 /// observability store; the fleet's wall time only when a bill needs it.
 async fn read_traffic(
-    state: &AppState,
+    state: &ObservabilityState,
     org_ids: &[String],
     days: u32,
     offset_days: u32,
     priced: bool,
 ) -> Result<TrafficRead, oxy_shared::errors::OxyError> {
-    let Some(store) = state.observability.as_ref() else {
+    let Some(store) = state.store() else {
         return Ok(None);
     };
     let traffic = store
@@ -234,7 +234,7 @@ async fn read_traffic(
 
 /// What every read of one request shares.
 struct Reader<'a> {
-    state: &'a AppState,
+    state: &'a ObservabilityState,
     db: &'a sea_orm::DatabaseConnection,
     scope: Option<&'a [Uuid]>,
     org_ids: &'a [Uuid],
@@ -299,14 +299,14 @@ fn storage_or_unread(
 }
 
 async fn fleet(
-    State(state): State<AppState>,
+    State(state): State<ObservabilityState>,
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     Query(q): Query<WindowQuery>,
 ) -> Result<Json<Fleet>, Response> {
     let days = q.days();
     let window = days.max(0) as u32;
     let (db, scope) = connect_fleet(&actor).await?;
-    let apps_measured = state.observability.is_some();
+    let apps_measured = state.measured();
 
     // A bounded grant that reaches no org sees an empty list, and no statement
     // runs: an empty `IN ()` would either fail to parse or, read the other way,

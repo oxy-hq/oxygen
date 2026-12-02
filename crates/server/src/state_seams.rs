@@ -21,7 +21,7 @@
 //! state too.
 
 use axum::extract::FromRef;
-use oxy_app_core::seams::AdminNest;
+use oxy_app_core::seams::{AdminNest, AdminSection};
 use oxy_app_core::sub_states::{AgenticHandle, ObservabilityHandle, SemanticCaches, ServeProfile};
 use oxy_compile::CompileHost;
 use oxy_server_authz::PlatformDatabase;
@@ -33,6 +33,9 @@ pub type StateRoutes = fn(&AppState) -> axum::Router<AppState>;
 
 /// A surface's staff-console nests, built over the router state.
 pub type StateNests = fn(&AppState) -> Vec<AdminNest>;
+
+/// A surface's staff-console sections, built over the router state.
+pub type StateSections = fn(&AppState) -> Vec<AdminSection>;
 
 /// The builders, by the seam their router merges into.
 pub struct StateSeams {
@@ -48,6 +51,9 @@ pub struct StateSeams {
     /// Merged with `SurfaceSeams::external`, the curated
     /// `/external/api/{workspace_id}` tree.
     pub external: &'static [StateRoutes],
+    /// Appended to `SurfaceSeams::admin`, after the seam's own. Each section
+    /// takes its own capability layer, so its place in the list is free.
+    pub admin: &'static [StateSections],
     /// Appended to `SurfaceSeams::admin_nests`, after the seam's own.
     pub admin_nests: &'static [StateNests],
 }
@@ -66,6 +72,7 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
         metric_monitoring_workspace_routes,
         previews_workspace_routes,
         eval_workspace_routes,
+        observability_workspace_routes,
         tenancy_onboarding_workspace_routes,
         workspace_config_workspace_routes,
         workspaces_workspace_routes,
@@ -79,6 +86,8 @@ pub const STATE_SEAMS: StateSeams = StateSeams {
     // The anomaly inbox, and the SQL execute and the semantic compile and
     // execute, for standalone apps.
     external: &[metric_monitoring_external_routes, semantic_external_routes],
+    // Admin → Observability, over the product store.
+    admin: &[observability_admin_sections],
     // The compile console (`/admin/compiles`), after `oxy-api-admin`'s task
     // fleet console, the order `oxy-app` nested them in.
     admin_nests: &[previews_admin_nests],
@@ -153,6 +162,24 @@ fn github_public_routes(state: &AppState) -> axum::Router<AppState> {
     oxy_api_github::public_routes(CompileHost::from_ref(state)).with_state(())
 }
 
+/// `oxy-api-observability`'s state: the product observability store's handle
+/// (the tenant Traces console's ClickHouse, not platform telemetry), which
+/// resolves the store per call, so a store the boot retry registers later is
+/// still seen.
+fn observability_state(state: &AppState) -> oxy_api_observability::ObservabilityState {
+    oxy_api_observability::ObservabilityState {
+        observability: ObservabilityHandle::from_ref(state),
+    }
+}
+
+fn observability_workspace_routes(state: &AppState) -> axum::Router<AppState> {
+    oxy_api_observability::workspace_routes(observability_state(state)).with_state(())
+}
+
+fn observability_admin_sections(state: &AppState) -> Vec<AdminSection> {
+    oxy_api_observability::admin_sections(observability_state(state))
+}
+
 /// The seam routers [`StateSeams::merged_into`] adds to: the ones
 /// `SurfaceSeams` carried in.
 pub struct SeamRouters {
@@ -161,6 +188,7 @@ pub struct SeamRouters {
     pub previews: axum::Router<AppState>,
     pub public: axum::Router<AppState>,
     pub external: axum::Router<AppState>,
+    pub admin: Vec<AdminSection>,
     pub admin_nests: Vec<AdminNest>,
 }
 
@@ -174,6 +202,8 @@ impl StateSeams {
                 .iter()
                 .fold(router, |router, build| router.merge(build(state)))
         };
+        let mut admin = seams.admin;
+        admin.extend(self.admin.iter().flat_map(|build| build(state)));
         let mut admin_nests = seams.admin_nests;
         admin_nests.extend(self.admin_nests.iter().flat_map(|build| build(state)));
         SeamRouters {
@@ -182,6 +212,7 @@ impl StateSeams {
             previews: merged(seams.previews, self.previews),
             public: merged(seams.public, self.public),
             external: merged(seams.external, self.external),
+            admin,
             admin_nests,
         }
     }
@@ -204,6 +235,7 @@ pub(crate) fn with_state_routes(
             previews: take(&mut seams.previews.routes),
             public: take(&mut seams.public.routes),
             external: take(&mut seams.external),
+            admin: std::mem::take(&mut seams.admin),
             admin_nests: std::mem::take(&mut seams.admin_nests),
         },
     );
@@ -212,6 +244,7 @@ pub(crate) fn with_state_routes(
     seams.previews.routes = built.previews;
     seams.public.routes = built.public;
     seams.external = built.external;
+    seams.admin = built.admin;
     seams.admin_nests = built.admin_nests;
     seams
 }
