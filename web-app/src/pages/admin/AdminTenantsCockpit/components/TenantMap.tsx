@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/shadcn/badge";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { useAdminPartnerDetail, useAdminPartners } from "@/hooks/api/adminPartners";
 import { useAdminOrgDetail, useAdminOrgsList } from "@/hooks/api/adminTenants/index";
-import type { TenantType } from "../useTenantSelection";
+import type { TenantType } from "../tenantBrowserModel";
 
 /**
  * The relationship map: Partner ▸ Orgs ▸ Members as a lazily-expanded tree, plus

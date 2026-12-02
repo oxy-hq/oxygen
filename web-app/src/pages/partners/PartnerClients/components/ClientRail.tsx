@@ -7,7 +7,7 @@ import type { ChildOrg } from "@/types/partners";
 import CreateClientDialog from "../../components/CreateClientDialog";
 
 /**
- * The client list — the partner-scoped mirror of the admin `TenantRail`. Dense,
+ * The client list — the partner-scoped mirror of the admin tenants browser's Organizations column. Dense,
  * searchable, one click to select. "New client" lives here when the partner may
  * onboard (`create_orgs`).
  */

@@ -121,7 +121,7 @@ settings:
   max_steps: 15
 
 setup:
-  - "goto:/admin/tenants"
+  - "goto:/admin/tenants?type=partners"
 
 cases:
   - name: staff assumes Acme and the Apps tab shows its own apps
@@ -130,18 +130,14 @@ cases:
       # data-testid='admin-tenants-cockpit' — AdminTenantsCockpit/index.tsx:33
       - wait_for: "selector:[data-testid=admin-tenants-cockpit]"
 
-      # data-testid='tenant-type-partners' — TenantHeader's entity switcher.
-      - act: |
-          Click [data-testid=tenant-type-partners] to switch the tenant
-          registry to Partners.
+      # The Partners column of the tenants browser — TenantBrowser/components/
+      # EntityColumns.tsx. Rows are `admin-tenants-browser-row-partners-<org id>`;
+      # two exist (Acme Consulting, Initech), so disambiguate by name.
+      - wait_for: "selector:[data-testid=admin-tenants-browser-column-partners]"
 
-      - wait_for: network_idle
-
-      # data-testid='tenant-rail-row' — TenantRail.tsx:130. Two rows exist
-      # (Acme Consulting, Initech); disambiguate by name.
       - act: |
-          Click the [data-testid=tenant-rail-row] whose text is "Acme
-          Consulting" to open its detail pane.
+          In the Partners column [data-testid=admin-tenants-browser-column-partners],
+          click the row whose text is "Acme Consulting" to open its detail pane.
 
       # The pane's "Act as" button (PartnerPane.tsx) has no testid; role+name
       # is unambiguous once the pane has loaded.

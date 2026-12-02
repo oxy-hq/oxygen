@@ -1,9 +1,4 @@
-/** Tabs on the org-360 surface. */
-export type OrgTabId =
-  | "overview"
-  | "members"
-  | "workspaces"
-  | "activity"
-  | "compiles"
-  | "oltp"
-  | "settings";
+import type { OrgPageId } from "../../AdminTenantsCockpit/tenantBrowserModel";
+
+/** The pages of one org in the tenants browser (`ORG_PAGES` lists them in order). */
+export type OrgTabId = OrgPageId;

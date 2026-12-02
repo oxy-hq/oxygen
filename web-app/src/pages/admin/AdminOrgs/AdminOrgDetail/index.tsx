@@ -1,138 +1,63 @@
-import {
-  BuildingsIcon,
-  CircleNotchIcon,
-  CurrencyDollarIcon,
-  FolderOpenIcon,
-  HandshakeIcon,
-  PencilSimpleIcon,
-  PulseIcon,
-  ShieldWarningIcon,
-  TrashIcon,
-  UsersIcon
-} from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { AssumeRoleDialog } from "@/components/admin/AssumeRoleDialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from "@/components/ui/shadcn/alert-dialog";
-import { Button } from "@/components/ui/shadcn/button";
-import { Input } from "@/components/ui/shadcn/input";
-import { Label } from "@/components/ui/shadcn/label";
-import { useAdminOrgUsage } from "@/hooks/api/adminMetrics/useAdminOrgUsage";
-import {
-  useAdminOrgDetail,
-  useDeleteAdminOrg,
-  useRenameAdminOrg
-} from "@/hooks/api/adminTenants/useAdminOrgs";
-import { cn } from "@/libs/shadcn/utils";
-import ROUTES from "@/libs/utils/routes";
-import GrantPartnershipDialog from "@/pages/admin/AdminTenantsCockpit/components/GrantPartnershipDialog";
-import { CopyableId } from "@/pages/admin/components/CopyableId";
+import { useAdminOrgDetail } from "@/hooks/api/adminTenants/useAdminOrgs";
+import AdminUserDetail from "@/pages/admin/AdminUsers/AdminUserDetail";
+import AdminWorkspaceDetail from "@/pages/admin/AdminWorkspaces/AdminWorkspaceDetail";
 import { OltpTenantPanel } from "@/pages/admin/components/OltpTenantPanel";
-import { OrgLogoEditor } from "@/pages/admin/components/OrgLogoEditor";
+import type { AdminOrgDetail as OrgDetail } from "@/services/api/adminTenants";
 import { AdminAsync } from "../../components/AdminAsync";
-import { AdminDetailHeader } from "../../components/AdminDetailHeader";
-import { AdminDetailStats } from "../../components/AdminDetailStats";
-import { AdminEmptyState } from "../../components/AdminEmptyState";
-import { AdminLinkedList, AdminLinkedRow } from "../../components/AdminLinkedRow";
 import { AdminSectionLabel } from "../../components/AdminSectionLabel";
-import { AdminStatusPill } from "../../components/AdminStatusPill";
-import { ADMIN_TONE } from "../../components/adminTone";
 import { OrgActivityTab } from "./components/OrgActivityTab";
 import { OrgCompilesTab } from "./components/OrgCompilesTab";
-import { OrgOverviewTab } from "./components/OrgOverviewTab";
-import { RoleBadge, WorkspaceStatusPill } from "./components/StatusBadges";
-import { compactInt, usd } from "./format";
-import { OrgSubdomainSettings } from "./OrgSubdomainSettings";
+import { OrgHeader } from "./components/OrgHeader";
+import { OrgMembersPage, OrgWorkspacesPage } from "./components/OrgListPages";
+import { OrgOverviewPage } from "./components/OrgOverviewPage";
+import { OrgSettingsPage } from "./components/OrgSettingsPage";
 import type { OrgTabId } from "./tabs";
 
-const USAGE_DAYS = 30;
-const ageDays = (iso: string) =>
-  Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+/** Where the pane's links go, so the page never builds a browser URL itself. */
+export interface OrgPageLinks {
+  page: (page: OrgTabId) => string;
+  member: (userId: string) => string;
+  workspace: (workspaceId: string) => string;
+  selectPage: (page: OrgTabId) => void;
+}
 
 /**
- * `/admin/orgs/:orgId` — the **Tenant 360**: the operator's single surface for
- * investigating one organization. Spine of the unified tenants console — the
- * org page IS the org's user list, workspace list, activity feed, cost
- * snapshot, all cross-linked. The active tab is
- * mirrored to `?tab=` so the command palette and the overview's "needs
- * attention" feed can deep-link straight to the right section.
+ * One page of an organization — the **Tenant 360**, one page at a time — as the tenants
+ * browser's pane draws it.
+ *
+ * It was one scrolling page of seven sections, 1,376px tall, reached by `?section=`
+ * scroll anchors. Each section is now a page of its own, selected from the Pages tier
+ * beside it, so moving from one org's Compiles to the next org's Compiles is one ↓ in
+ * the Organizations tier rather than a scroll, a search and another scroll.
+ *
+ * Under Members and Workspaces a selected `item` is a member or a workspace, drawn by
+ * the user and workspace detail pages in their embedded form — the same pages, not a
+ * second copy of them.
  */
 export default function AdminOrgDetail({
-  orgId: orgIdProp,
-  embedded = false
+  orgId,
+  page,
+  item,
+  links
 }: {
-  orgId?: string;
-  embedded?: boolean;
-} = {}) {
-  const { orgId: orgIdParam = "" } = useParams<{ orgId: string }>();
-  const orgId = orgIdProp ?? orgIdParam;
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [assumeOpen, setAssumeOpen] = useState(false);
-  const [grantOpen, setGrantOpen] = useState(false);
-
+  orgId: string;
+  page: OrgTabId;
+  item: string | null;
+  links: OrgPageLinks;
+}) {
   const org = useAdminOrgDetail(orgId);
+
+  // An item is its own page with its own header; the org's header would name the wrong
+  // thing above it. The path bar keeps the org on screen.
+  if (item && page === "members") return <AdminUserDetail userId={item} embedded />;
+  if (item && page === "workspaces") return <AdminWorkspaceDetail workspaceId={item} embedded />;
+
+  // Nothing below renders without the org, so the gate is the whole pane. `AdminAsync`
+  // tells a failed fetch from a slow one and offers a Retry.
   const detail = org.data;
-  const usage = useAdminOrgUsage(orgId, USAGE_DAYS);
-  const rename = useRenameAdminOrg();
-  const remove = useDeleteAdminOrg();
-
-  // De-tabbed: every section is on one scrolling page, so an operator sees (and
-  // acts on) everything without a single tab click. The overview's triage alerts
-  // and quick-links scroll to the relevant section instead of switching a tab. A
-  // `?section=` param deep-links + scrolls (palette, attention feed).
-  const scrollToSection = (id: OrgTabId) => {
-    document
-      .getElementById(`org-section-${id}`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    setSearchParams(
-      (prev) => {
-        prev.set("section", id);
-        return prev;
-      },
-      { replace: true }
-    );
-  };
-
-  const deepLinkSection = searchParams.get("section");
-  useEffect(() => {
-    if (!deepLinkSection) return;
-    const t = setTimeout(() => {
-      document
-        .getElementById(`org-section-${deepLinkSection}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 50);
-    return () => clearTimeout(t);
-  }, [deepLinkSection]);
-
-  useEffect(() => {
-    if (detail) {
-      setName(detail.name);
-      setSlug(detail.slug);
-    }
-  }, [detail]);
-
-  // Nothing below renders without the org, so the gate is the whole page. It used to be
-  // `isLoading || !detail` around a spinner, so a *failed* fetch spun forever — an
-  // outage and a slow network looked identical, with no way back but a page reload.
-  // `AdminAsync` tells them apart and offers a Retry; the guard covers every
-  // non-success state, so its render callback is unreachable.
   if (!detail) {
     return (
-      <div className={embedded ? "p-4" : "mx-auto max-w-7xl p-6 lg:px-10 lg:py-10"}>
+      <div className='p-6'>
         <AdminAsync query={org} noun='this organization' rows={4}>
           {() => null}
         </AdminAsync>
@@ -140,383 +65,55 @@ export default function AdminOrgDetail({
     );
   }
 
-  const ownerCount = detail.owners.filter((m) => m.role === "owner").length;
-  const adminCount = detail.owners.filter((m) => m.role === "admin").length;
-  const readyWorkspaces = detail.workspaces.filter((w) => w.status === "ready").length;
-  // Compile rows carry only workspace_id; map to names for the Compiles tab.
-  const workspaceNames = Object.fromEntries(detail.workspaces.map((w) => [w.id, w.name]));
-  // The managing partner (if this is a client org) — powers the "Managed by" jump.
-  const partner = detail.partner;
-
-  const handleSave = () => {
-    rename.mutate(
-      {
-        orgId: detail.id,
-        body: {
-          name: name !== detail.name ? name : undefined,
-          slug: slug !== detail.slug ? slug : undefined
-        }
-      },
-      { onSuccess: () => setEditing(false) }
-    );
-  };
-
-  const handleDelete = () => {
-    remove.mutate(detail.id, {
-      onSuccess: () => {
-        setConfirmDelete(false);
-        navigate(ROUTES.ADMIN.TENANTS_OF("orgs"));
-      }
-    });
-  };
-
   return (
-    <div
-      className={embedded ? "space-y-6 p-4" : "mx-auto max-w-7xl space-y-6 p-6 lg:px-10 lg:py-10"}
-    >
-      <AdminDetailHeader
-        icon={BuildingsIcon}
-        title={detail.name}
-        subtitle={
-          <>
-            <span className='font-mono text-xs'>/{detail.slug}</span>
-            <span aria-hidden>·</span>
-            <CopyableId value={detail.id} />
-            <span aria-hidden>·</span>
-            <span>Owner {detail.owner_email ?? "—"}</span>
-            <span aria-hidden>·</span>
-            <span>{ageDays(detail.created_at).toLocaleString()}d old</span>
-          </>
-        }
-        status={
-          <AdminStatusPill
-            tone={detail.member_count > 0 ? "ok" : "muted"}
-            label={detail.member_count > 0 ? "Active" : "Empty"}
-          />
-        }
-        actions={
-          <>
-            {/* Entering a tenant is deliberate: without a live session an operator
-                has no synthetic Owner membership and 403s like anyone else. */}
-            <Button
-              variant='outline'
-              size='sm'
-              className={cn("border-warning/40", ADMIN_TONE.warn.text)}
-              onClick={() => setAssumeOpen(true)}
-            >
-              <ShieldWarningIcon className='size-3.5' />
-              Act as
-            </Button>
-            {/* On a managed org, jump to the managing partner; on an unmanaged one,
-                offer to grant a partnership (the only partner-creation entry point). */}
-            {partner ? (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => navigate(`${ROUTES.ADMIN.TENANTS}?type=partners&id=${partner.id}`)}
-              >
-                <HandshakeIcon className='size-3.5' />
-                Managed by {partner.name}
-              </Button>
-            ) : (
-              <Button variant='outline' size='sm' onClick={() => setGrantOpen(true)}>
-                <HandshakeIcon className='size-3.5' />
-                Grant partnership
-              </Button>
-            )}
-            <Button variant='outline' size='sm' onClick={() => setEditing(true)}>
-              <PencilSimpleIcon className='size-3.5' />
-              Edit
-            </Button>
-            <Button
-              variant='outline'
-              size='sm'
-              className='text-destructive hover:bg-destructive/10 hover:text-destructive'
-              onClick={() => setConfirmDelete(true)}
-            >
-              <TrashIcon className='size-3.5' />
-              Delete
-            </Button>
-          </>
-        }
-      />
-
-      <AdminDetailStats
-        items={[
-          {
-            label: "Members",
-            value: detail.member_count.toLocaleString(),
-            sub: `${ownerCount} owner${ownerCount === 1 ? "" : "s"} · ${adminCount} admin${adminCount === 1 ? "" : "s"}`,
-            icon: UsersIcon
-          },
-          {
-            label: "Workspaces",
-            value: detail.workspace_count.toLocaleString(),
-            sub: detail.workspaces.length > 0 ? `${readyWorkspaces} ready` : "—",
-            icon: FolderOpenIcon
-          },
-          {
-            label: `LLM cost · ${USAGE_DAYS}d`,
-            value: usage.isLoading ? "—" : usd(usage.data?.total.cost_usd ?? 0),
-            sub: usage.isLoading
-              ? "loading…"
-              : usage.data && usage.data.total.run_count > 0
-                ? `${compactInt(usage.data.total.run_count)} runs`
-                : "no activity",
-            icon: CurrencyDollarIcon
-          },
-          {
-            label: `Runs · ${USAGE_DAYS}d`,
-            value: usage.isLoading ? "—" : compactInt(usage.data?.total.run_count ?? 0),
-            sub: "agent runs",
-            icon: PulseIcon
-          }
-        ]}
-      />
-
-      <OrgOverviewTab
-        detail={detail}
-        usage={usage.data}
-        usageLoading={usage.isLoading}
-        usageDays={USAGE_DAYS}
-        onSelectTab={scrollToSection}
-      />
-
-      <section id='org-section-members' className='scroll-mt-4 space-y-3'>
-        <AdminSectionLabel
-          trailing={
-            <span className='tabular-nums'>{detail.owners.length.toLocaleString()} total</span>
-          }
-        >
-          Members
-        </AdminSectionLabel>
-        {detail.owners.length === 0 ? (
-          <AdminEmptyState size='inline' icon={UsersIcon} title='No members yet' />
-        ) : (
-          <AdminLinkedList>
-            {detail.owners.map((m) => (
-              <AdminLinkedRow
-                key={m.user_id}
-                to={ROUTES.ADMIN.USER_DETAIL(m.user_id)}
-                icon={UsersIcon}
-                primary={m.name || m.email}
-                secondary={m.email}
-                meta={<RoleBadge role={m.role} />}
-              />
-            ))}
-          </AdminLinkedList>
-        )}
-      </section>
-
-      <section id='org-section-workspaces' className='scroll-mt-4 space-y-3'>
-        <AdminSectionLabel
-          trailing={
-            <span className='tabular-nums'>{detail.workspaces.length.toLocaleString()} total</span>
-          }
-        >
-          Workspaces
-        </AdminSectionLabel>
-        {detail.workspaces.length === 0 ? (
-          <AdminEmptyState size='inline' icon={FolderOpenIcon} title='No workspaces yet' />
-        ) : (
-          <AdminLinkedList>
-            {detail.workspaces.map((w) => (
-              <AdminLinkedRow
-                key={w.id}
-                to={ROUTES.ADMIN.WORKSPACE_DETAIL(w.id)}
-                icon={FolderOpenIcon}
-                primary={w.name}
-                secondary={`Created ${new Date(w.created_at).toLocaleDateString()}`}
-                meta={<WorkspaceStatusPill status={w.status} />}
-              />
-            ))}
-          </AdminLinkedList>
-        )}
-      </section>
-
-      <section id='org-section-activity' className='scroll-mt-4 space-y-3'>
-        <AdminSectionLabel>Activity</AdminSectionLabel>
-        <OrgActivityTab orgId={detail.id} />
-      </section>
-
-      <section id='org-section-compiles' className='scroll-mt-4 space-y-3'>
-        <AdminSectionLabel>Compiles</AdminSectionLabel>
-        <OrgCompilesTab orgId={detail.id} workspaceNames={workspaceNames} />
-      </section>
-
-      <section id='org-section-oltp' className='scroll-mt-4 space-y-3'>
-        <AdminSectionLabel>OLTP database</AdminSectionLabel>
-        <OltpTenantPanel orgId={detail.id} />
-      </section>
-
-      <section id='org-section-settings' className='scroll-mt-4 space-y-4'>
-        <AdminSectionLabel>Settings</AdminSectionLabel>
-        <section className='space-y-4 border border-border/60 bg-card p-6'>
-          <div className='space-y-1'>
-            <h3 className='font-semibold text-md'>Branding</h3>
-            <p className='text-muted-foreground text-xs'>
-              The org logo white-labels the workspace HQ chrome for every member.
-            </p>
-          </div>
-          <OrgLogoEditor orgId={detail.id} name={detail.name} />
-        </section>
-
-        <section className='space-y-4 border border-border/60 bg-card p-6'>
-          <div className='space-y-1'>
-            <h3 className='font-semibold text-md'>Identity</h3>
-            <p className='text-muted-foreground text-xs'>
-              The slug appears in every workspace URL for this organization. Changing it rewrites
-              every link.
-            </p>
-          </div>
-          <div className='grid gap-4 sm:grid-cols-2'>
-            <div className='space-y-1.5'>
-              <Label htmlFor='org-name'>Name</Label>
-              <Input
-                id='org-name'
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder='Acme Corp'
-              />
-            </div>
-            <div className='space-y-1.5'>
-              <Label htmlFor='org-slug'>Slug</Label>
-              <Input
-                id='org-slug'
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                placeholder='acme'
-                className='font-mono'
-              />
-            </div>
-          </div>
-          <div className='flex justify-end gap-2 border-border/60 border-t pt-4'>
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() => {
-                setName(detail.name);
-                setSlug(detail.slug);
-              }}
-              disabled={rename.isPending}
-            >
-              Reset
-            </Button>
-            <Button
-              size='sm'
-              onClick={handleSave}
-              disabled={rename.isPending || (name === detail.name && slug === detail.slug)}
-            >
-              {rename.isPending ? <CircleNotchIcon className='size-3 animate-spin' /> : null}
-              Save changes
-            </Button>
-          </div>
-        </section>
-
-        <OrgSubdomainSettings orgId={detail.id} />
-
-        <section className='space-y-4 border border-destructive/40 bg-destructive/5 p-6'>
-          <div className='space-y-1'>
-            <h3 className='font-semibold text-destructive text-md'>Danger zone</h3>
-            <p className='text-destructive/80 text-xs'>
-              Removing this organization deletes every workspace, member, and history. This cannot
-              be undone.
-            </p>
-          </div>
-          <Button
-            variant='outline'
-            size='sm'
-            className='border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive'
-            onClick={() => setConfirmDelete(true)}
-          >
-            <TrashIcon className='size-3.5' />
-            Delete organization
-          </Button>
-        </section>
-      </section>
-
-      {/* Edit dialog — kept simple; opens from the header Edit button too. */}
-      <AlertDialog
-        open={editing}
-        onOpenChange={(o) => !o && !rename.isPending && setEditing(false)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Edit organization</AlertDialogTitle>
-            <AlertDialogDescription>
-              Update the public-facing name and URL slug.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className='space-y-3'>
-            <div className='space-y-1.5'>
-              <Label htmlFor='edit-org-name'>Name</Label>
-              <Input id='edit-org-name' value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div className='space-y-1.5'>
-              <Label htmlFor='edit-org-slug'>Slug</Label>
-              <Input
-                id='edit-org-slug'
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                className='font-mono'
-              />
-            </div>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={rename.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={rename.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                handleSave();
-              }}
-            >
-              {rename.isPending ? "Saving…" : "Save"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={confirmDelete}
-        onOpenChange={(o) => !o && !remove.isPending && setConfirmDelete(false)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete organization?</AlertDialogTitle>
-            <AlertDialogDescription>
-              <strong>{detail.name}</strong> and all of its workspaces and members will be removed.
-              This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={remove.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                handleDelete();
-              }}
-              className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
-            >
-              {remove.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AssumeRoleDialog
-        open={assumeOpen}
-        onOpenChange={setAssumeOpen}
-        org={{ id: detail.id, name: detail.name }}
-      />
-
-      <GrantPartnershipDialog
-        open={grantOpen}
-        onOpenChange={setGrantOpen}
-        org={{ id: detail.id, name: detail.name }}
-        suggestedAdminEmail={detail.owner_email ?? undefined}
-      />
+    <div className='space-y-6 p-6' data-testid='admin-org-detail'>
+      <OrgHeader detail={detail} />
+      <OrgPageBody detail={detail} page={page} links={links} />
     </div>
   );
 }
+
+const OrgPageBody = ({
+  detail,
+  page,
+  links
+}: {
+  detail: OrgDetail;
+  page: OrgTabId;
+  links: OrgPageLinks;
+}) => {
+  switch (page) {
+    case "members":
+      return <OrgMembersPage detail={detail} itemHref={links.member} />;
+    case "workspaces":
+      return <OrgWorkspacesPage detail={detail} itemHref={links.workspace} />;
+    case "activity":
+      return (
+        <section className='space-y-3' data-testid='admin-org-page-activity'>
+          <AdminSectionLabel>Activity</AdminSectionLabel>
+          <OrgActivityTab orgId={detail.id} />
+        </section>
+      );
+    case "compiles":
+      return (
+        <section className='space-y-3' data-testid='admin-org-page-compiles'>
+          <AdminSectionLabel>Compiles</AdminSectionLabel>
+          <OrgCompilesTab
+            orgId={detail.id}
+            workspaceNames={Object.fromEntries(detail.workspaces.map((w) => [w.id, w.name]))}
+          />
+        </section>
+      );
+    case "oltp":
+      return (
+        <section className='space-y-3' data-testid='admin-org-page-oltp'>
+          <AdminSectionLabel>OLTP database</AdminSectionLabel>
+          <OltpTenantPanel orgId={detail.id} />
+        </section>
+      );
+    case "settings":
+      return <OrgSettingsPage detail={detail} />;
+    default:
+      return <OrgOverviewPage detail={detail} links={links} />;
+  }
+};

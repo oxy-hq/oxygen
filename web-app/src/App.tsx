@@ -153,12 +153,19 @@ const AppsPreviewStage = React.lazy(() => import("./pages/admin/AdminCustomApps/
 // the rest of admin since most users never visit /admin/* at all.
 const AdminTenantsCockpit = React.lazy(() => import("./pages/admin/AdminTenantsCockpit"));
 const AdminOltp = React.lazy(() => import("./pages/admin/AdminOltp"));
-const AdminOrgDetail = React.lazy(() => import("./pages/admin/AdminOrgs/AdminOrgDetail"));
-const AdminUserDetail = React.lazy(() => import("./pages/admin/AdminUsers/AdminUserDetail"));
-const AdminWorkspaces = React.lazy(() => import("./pages/admin/AdminWorkspaces"));
-const AdminWorkspaceDetail = React.lazy(
-  () => import("./pages/admin/AdminWorkspaces/AdminWorkspaceDetail")
+// The org, user and workspace pages live inside the tenants browser; their old routes
+// land there (`AdminTenantsCockpit/redirects.tsx`).
+const tenantRedirects = () => import("./pages/admin/AdminTenantsCockpit/redirects");
+const OrgRouteRedirect = React.lazy(() =>
+  tenantRedirects().then((m) => ({ default: m.OrgRouteRedirect }))
 );
+const UserRouteRedirect = React.lazy(() =>
+  tenantRedirects().then((m) => ({ default: m.UserRouteRedirect }))
+);
+const WorkspaceRouteRedirect = React.lazy(() =>
+  tenantRedirects().then((m) => ({ default: m.WorkspaceRouteRedirect }))
+);
+const AdminWorkspaces = React.lazy(() => import("./pages/admin/AdminWorkspaces"));
 const AdminWorkspaceHealth = React.lazy(() => import("./pages/admin/AdminWorkspaceHealth"));
 const AdminAirway = React.lazy(() => import("./pages/admin/AdminAirway"));
 const AdminDataFlow = React.lazy(() => import("./pages/admin/AdminDataFlow"));
@@ -707,19 +714,21 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
                 events, releases, data, secrets, settings. Static tails above
                 (`preview`, and `panel` outside the layout) outrank this. */}
             <Route path='admin/apps/:orgSlug/:appSlug/:consolePage' element={<AdminCustomApps />} />
-            {/* Tenant-management surfaces — list + master/detail via :id tail. */}
+            {/* Tenant management: one column browser for orgs, partners and users. */}
             <Route path='admin/tenants' element={<AdminTenantsCockpit />} />
             {/* The operator overview's findings moved onto the console home. */}
             <Route path='admin/tenants/overview' element={<AdminRedirect to='/admin' />} />
             <Route path='admin/oltp' element={<AdminOltp />} />
-            {/* The flat org and user lists repeated the tenants rail; their detail
-                pages stay, which is what every org and user link points at. */}
+            {/* The flat org and user lists repeated the tenants rail, and their detail
+                pages are now the browser's panes: every old link lands in the browser
+                on the same org, user or workspace. */}
             <Route path='admin/orgs' element={<AdminRedirect to='/admin/tenants?type=orgs' />} />
-            <Route path='admin/orgs/:orgId' element={<AdminOrgDetail />} />
+            <Route path='admin/orgs/:orgId' element={<OrgRouteRedirect />} />
             <Route path='admin/users' element={<AdminRedirect to='/admin/tenants?type=users' />} />
-            <Route path='admin/users/:userId' element={<AdminUserDetail />} />
+            <Route path='admin/users/:userId' element={<UserRouteRedirect />} />
+            {/* Every workspace across every org: a fleet-wide escape hatch, not a tier. */}
             <Route path='admin/workspaces' element={<AdminWorkspaces />} />
-            <Route path='admin/workspaces/:workspaceId' element={<AdminWorkspaceDetail />} />
+            <Route path='admin/workspaces/:workspaceId' element={<WorkspaceRouteRedirect />} />
             <Route path='admin/workspace-health' element={<AdminWorkspaceHealth />} />
             {/* Airway admission policy — Global Owner only (see AdminSidebar's
                 ownerOnly gate and AdminLayout's APP_ADMIN_ROUTE_PREFIXES, which

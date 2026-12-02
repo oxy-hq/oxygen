@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import {
@@ -22,7 +22,10 @@ export const useAdminUsersList = (
   useQuery({
     queryKey: queryKeys.adminUsers.list(query.search, query.status, query.role),
     queryFn: () => AdminUsersService.list(query),
-    enabled: options.enabled ?? true
+    enabled: options.enabled ?? true,
+    // A search box drives this list: keep the last answer on screen while the next
+    // keystroke's arrives, rather than blanking the list on every character.
+    placeholderData: keepPreviousData
   });
 
 export const useAdminUserDetail = (userId: string | undefined) =>

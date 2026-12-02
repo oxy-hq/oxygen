@@ -1,15 +1,12 @@
 # yaml-language-server: $schema=../../../../json-schemas/flow-test.json
 #
-# Verify the admin Tenants Cockpit mounts and its four tenant registries
-# (Orgs / Users / Workspaces / Partners) resolve without white-screening —
-# the regression risk for a large new operator surface. Targets the
+# Verify the admin tenants browser mounts and its registries resolve without
+# white-screening — the regression risk for a large operator surface. Targets the
 # OXY_OWNER operator path:
-#   1. Navigate to /admin/tenants.
-#   2. The cockpit shell (rail + type switcher + detail stage) renders.
-#   3. Switching the rail to "Partners" resolves the partner registry
-#      (AdminPartnersService.list -> /admin/partners) to a list or the
-#      empty state — never an error or blank screen.
-#   4. Selecting the first tenant in the rail opens its inline detail pane.
+#   1. Navigate to /admin/tenants?type=partners (the rail's Partners entry).
+#   2. The browser renders: the Partners column, a pane, the path bar.
+#   3. The partner registry (AdminPartnersService.list -> /admin/partners)
+#      resolves to rows or the column's empty line — never an error or blank.
 #
 # Backend: `--enterprise` (cloud) with OXY_OWNER set, exactly like
 # admin-workspace-health — the admin surface + partner endpoints require the
@@ -34,45 +31,30 @@ settings:
   max_steps: 15
 
 setup:
-  - "goto:/admin/tenants"
+  - "goto:/admin/tenants?type=partners"
 
 cases:
-  - name: cockpit mounts and the partner registry resolves
+  - name: browser mounts and the partner registry resolves
     tags: [admin, tenants, partners, regression]
     steps:
       - wait_for: "selector:[data-testid=admin-tenants-cockpit]"
 
-      - act: |
-          Confirm the Tenants surface has loaded:
-          1. The header shows a three-way entity switcher with the tabs
-             "Organizations", "Partners", and "Users"
-             ([data-testid=tenant-type-orgs], [data-testid=tenant-type-partners],
-             [data-testid=tenant-type-users]).
-          2. The rail list region [data-testid=tenant-rail-list] is present.
-          Do not click anything yet — just confirm the shell rendered.
-
-      - act: |
-          Click the "Partners" tab in the header entity switcher
-          ([data-testid=tenant-type-partners]) to switch the registry to
-          partners. This triggers the partner list fetch.
-
       - wait_for: network_idle
 
       - act: |
-          Confirm the partner registry resolved: the rail list region
-          [data-testid=tenant-rail-list] shows EITHER at least one partner
-          row ([data-testid=tenant-rail-row]) OR the empty state
-          [data-testid=tenant-rail-empty] reading "No matches." — not a
-          loading skeleton that never resolves, and not an error.
+          Confirm the tenants browser has loaded on Partners:
+          1. The Partners column [data-testid=admin-tenants-browser-column-partners]
+             is present.
+          2. The path bar [data-testid=admin-tenants-browser-path] reads "Partners".
+          Do not click anything — just confirm the browser rendered.
 
     expect:
       - assert: selector [data-testid=admin-tenants-cockpit] is visible
-      - assert: selector [data-testid=tenant-type-partners] is visible
-      - assert: selector [data-testid=tenant-rail-list] is visible
+      - assert: selector [data-testid=admin-tenants-browser-column-partners] is visible
+      - assert: selector [data-testid=admin-tenants-browser-path] is visible
       - judge: |
-          The page is at /admin/tenants and shows the Tenants surface: a
-          header with a three-way entity switcher (Organizations / Partners /
-          Users) and a List/Map view toggle, above a left rail with a search
-          box beside a detail stage. The "Partners" tab is the active/selected
-          tab, and the rail list shows either partner rows or a "No matches"
-          empty state. There is no error banner and no blank white screen.
+          The page is at /admin/tenants?type=partners and shows the tenants column
+          browser: a "Partners" column on the left listing either partner rows or
+          the line "No partners yet.", a pane beside it, and a path bar along the
+          bottom reading "Partners". There is no error banner and no blank white
+          screen.

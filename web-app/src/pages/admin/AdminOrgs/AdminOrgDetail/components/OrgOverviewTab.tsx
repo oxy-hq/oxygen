@@ -47,13 +47,18 @@ export const OrgOverviewTab = ({
   usage,
   usageLoading,
   usageDays,
-  onSelectTab
+  onSelectTab,
+  memberHref,
+  workspaceHref
 }: {
   detail: AdminOrgDetail;
   usage: OrgUsageDetail | null | undefined;
   usageLoading: boolean;
   usageDays: number;
   onSelectTab: (tab: OrgTabId) => void;
+  /** Where a member or workspace row leads: under the org in the browser, or its page. */
+  memberHref: (userId: string) => string;
+  workspaceHref: (workspaceId: string) => string;
 }) => {
   const recentRuns = useExplorerRuns({ orgId: detail.id, pageSize: RECENT_LIMIT });
   const compiles = useCompiles({ org_id: detail.id, limit: 100 }, { paused: true });
@@ -153,7 +158,7 @@ export const OrgOverviewTab = ({
               {detail.workspaces.slice(0, 4).map((w) => (
                 <AdminLinkedRow
                   key={w.id}
-                  to={ROUTES.ADMIN.WORKSPACE_DETAIL(w.id)}
+                  to={workspaceHref(w.id)}
                   icon={FolderOpenIcon}
                   primary={w.name}
                   secondary={`Created ${new Date(w.created_at).toLocaleDateString()}`}
@@ -186,7 +191,7 @@ export const OrgOverviewTab = ({
               {detail.owners.slice(0, 4).map((m) => (
                 <AdminLinkedRow
                   key={m.user_id}
-                  to={ROUTES.ADMIN.USER_DETAIL(m.user_id)}
+                  to={memberHref(m.user_id)}
                   icon={UsersIcon}
                   primary={m.name || m.email}
                   secondary={m.email}
