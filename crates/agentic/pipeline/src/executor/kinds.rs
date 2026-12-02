@@ -206,38 +206,28 @@ fn automation_decision(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture
 
 fn airway(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started> {
     Box::pin(async move {
-        let TaskSpec::Airway {
-            pipeline_ref,
-            variables,
-            resources,
-            backfill_from,
-            backfill_to,
-            contract_policy,
-            environment,
-        } = &a.spec
-        else {
+        if a.spec.kind() != TaskKind::AIRWAY {
             return misrouted(TaskKind::AIRWAY, &a);
-        };
-        // Parsed here, at the decode site, so an unknown spelling surfaces
-        // with this run's context rather than deep inside the worker.
+        }
+        // Decoded here, at the decode site, so a stored form that is not an
+        // airway run's, or an unknown admission spelling, surfaces with this
+        // run's context rather than deep inside the worker. The payload is
+        // `agentic-airway`'s (domain AC0a part 2).
         //
         // The explicit `match` rather than `?` is load-bearing: this runs
         // BEFORE `execute_airway`, so an early return would skip the release
         // below and strand the single-flight lease for its full TTL — the
         // exact failure that release exists to prevent.
-        let admission = match agentic_airway::AirwayAdmission::from_strings(
-            contract_policy.as_deref(),
-            environment.as_deref(),
-        ) {
-            Ok(admission) => admission,
+        let (task, admission) = match decode_airway(&a) {
+            Ok(decoded) => decoded,
             Err(err) => {
                 tracing::warn!(
                     run_id = %a.run_id, error = %err,
-                    "airway admission decode failed; releasing any \
+                    "airway task decode failed; releasing any \
                      single-flight lease held by this run"
                 );
                 crate::airway_run::release_airway_lease(&e.db, &a.run_id).await;
-                return Err(err.to_string());
+                return Err(err);
             }
         };
         // The lease is taken inside `execute_airway`, at claim time, and
@@ -257,11 +247,11 @@ fn airway(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
         let started = e
             .execute_airway(
                 &a.run_id,
-                pipeline_ref,
-                variables.as_ref(),
-                resources,
-                backfill_from.as_deref(),
-                backfill_to.as_deref(),
+                &task.pipeline_ref,
+                task.variables.as_ref(),
+                &task.resources,
+                task.backfill_from.as_deref(),
+                task.backfill_to.as_deref(),
                 admission,
             )
             .await;
@@ -278,6 +268,29 @@ fn airway(e: &PipelineTaskExecutor, a: TaskAssignment) -> BoxFuture<'_, Started>
         }
         started
     })
+}
+
+/// An airway task's payload and the admission it is run under: the payload
+/// is `agentic-airway`'s ([`agentic_airway::task_spec::AirwayTaskSpec`]), and
+/// the admission strings are parsed here, so either failing is one error the
+/// route releases the lease on.
+fn decode_airway(
+    a: &TaskAssignment,
+) -> Result<
+    (
+        agentic_airway::task_spec::AirwayTaskSpec,
+        agentic_airway::AirwayAdmission,
+    ),
+    String,
+> {
+    let task = agentic_airway::task_spec::AirwayTaskSpec::from_task_spec(&a.spec)
+        .map_err(|e| format!("airway: {e}"))?;
+    let admission = agentic_airway::AirwayAdmission::from_strings(
+        task.contract_policy.as_deref(),
+        task.environment.as_deref(),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok((task, admission))
 }
 
 /// A compile's payload is `oxy-compile-runtime`'s, not this crate's (domain

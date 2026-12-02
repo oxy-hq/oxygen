@@ -2,7 +2,7 @@
 //!
 //! Mirrors [`crate::automation_run::start_automation_run`]: seeds a fresh
 //! `agentic_runs` row, populates the airway-specific extension row,
-//! and enqueues a [`TaskSpec::Airway`] for the coordinator to claim.
+//! and enqueues a [`TaskSpec::Airway`](agentic_core::delegation::TaskSpec::Airway) for the coordinator to claim.
 //! HTTP, CLI, MCP, and eval all converge on this primitive.
 //!
 //! [`start_airway_run`] only seeds the DB; the runtime's existing
@@ -14,7 +14,6 @@ use std::sync::Arc;
 use agentic_airway::AirwayPipelineSpec;
 use agentic_airway::extension::run_extension;
 use agentic_automation::WorkspaceContext;
-use agentic_core::delegation::TaskSpec;
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::coordinator::Coordinator;
@@ -48,7 +47,7 @@ pub(crate) fn airway_error(e: agentic_airway::AirwayError) -> AirwayRunError {
 }
 
 /// Insert an `agentic_runs` row + `airway_run_extensions` row and
-/// enqueue a [`TaskSpec::Airway`] for the coordinator to drive.
+/// enqueue a [`TaskSpec::Airway`](agentic_core::delegation::TaskSpec::Airway) for the coordinator to drive.
 ///
 /// Returns the fresh `run_id`. The caller is responsible for any
 /// runtime-state side effects (registering cancel watches, spawning
@@ -283,7 +282,7 @@ async fn seed_airway_run_rows(
     )
     .await?;
 
-    let task_spec = TaskSpec::Airway {
+    let task_spec = agentic_airway::task_spec::AirwayTaskSpec {
         pipeline_ref: request.pipeline_ref.clone(),
         variables: request.variables.clone(),
         resources: request.resources.clone(),
@@ -291,7 +290,9 @@ async fn seed_airway_run_rows(
         backfill_to: request.backfill_to.clone(),
         contract_policy: admission.contract_policy.clone(),
         environment: admission.environment.clone(),
-    };
+    }
+    .into_task_spec()
+    .map_err(|e| AirwayRunError::InvalidInput(format!("the airway task does not store: {e}")))?;
     crud::enqueue_task(&txn, &run_id, &run_id, None, &task_spec, None, scope).await?;
     txn.commit().await?;
 
