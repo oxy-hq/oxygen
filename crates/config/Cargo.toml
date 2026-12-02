@@ -23,7 +23,6 @@ chrono = { workspace = true }
 http = { workspace = true }
 garde = { workspace = true, features = ["full"] }
 humantime = { workspace = true }
-indoc = { workspace = true }
 itertools = { workspace = true }
 minijinja = { workspace = true, features = ["loader"] }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
@@ -44,6 +43,8 @@ utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Oracle for the prompt literals that replaced `indoc!` (prompt_literal_tests.rs).
+indoc = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

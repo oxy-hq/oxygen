@@ -1,6 +1,5 @@
 use crate::semantic_query::SemanticQueryParams;
 use garde::Validate;
-use indoc::indoc;
 use itertools::Itertools;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -2906,65 +2905,65 @@ fn default_solvers() -> Vec<SolverKind> {
     })]
 }
 
-fn default_consistency_prompt() -> String {
-    indoc! {"
-    You are comparing a pair of submitted answers on a given question. Here is the data:
-    [BEGIN DATA]
-    ************
-    [Question]: {{ task_description }}
-    ************
-    [Submission 1]: {{submission_1}}
-    ************
-    [Submission 2]: {{submission_2}}
-    ************
-    [END DATA]
+pub(crate) fn default_consistency_prompt() -> String {
+    "\
+You are comparing a pair of submitted answers on a given question. Here is the data:
+[BEGIN DATA]
+************
+[Question]: {{ task_description }}
+************
+[Submission 1]: {{submission_1}}
+************
+[Submission 2]: {{submission_2}}
+************
+[END DATA]
 
-    Compare the factual content of the submitted answers. Ignore any differences in style, grammar, punctuation. Answer the question by selecting one of the following options:
-    A. The submitted answers are either a superset or contains each other and is fully consistent with it.
-    B. There is a disagreement between the submitted answers.
+Compare the factual content of the submitted answers. Ignore any differences in style, grammar, punctuation. Answer the question by selecting one of the following options:
+A. The submitted answers are either a superset or contains each other and is fully consistent with it.
+B. There is a disagreement between the submitted answers.
 
-    - First, highlight the disagreements between the two submissions.
-    Following is the syntax to highlight the differences:
+- First, highlight the disagreements between the two submissions.
+Following is the syntax to highlight the differences:
 
-    (1) <factual_content>
-    +++ <submission_1_factual_content_diff>
-    --- <submission_2_factual_content_diff>
+(1) <factual_content>
++++ <submission_1_factual_content_diff>
+--- <submission_2_factual_content_diff>
 
-    [BEGIN EXAMPLE]
-    Here are the key differences between the two submissions:
-    (1) Capital of France
-    +++ Paris
-    --- France
-    [END EXAMPLE]
+[BEGIN EXAMPLE]
+Here are the key differences between the two submissions:
+(1) Capital of France
++++ Paris
+--- France
+[END EXAMPLE]
 
-    - Then reason about the highlighted differences. The submitted answers may either be a subset or superset of each other, or it may conflict. Determine which case applies.
-    - At the end, print only a single choice from AB (without quotes or brackets or punctuation) on its own line corresponding to the correct answer. e.g A
+- Then reason about the highlighted differences. The submitted answers may either be a subset or superset of each other, or it may conflict. Determine which case applies.
+- At the end, print only a single choice from AB (without quotes or brackets or punctuation) on its own line corresponding to the correct answer. e.g A
 
-    Reasoning:
-    "}.to_string()
+Reasoning:
+".to_string()
 }
 
 pub fn default_correctness_prompt() -> String {
-    indoc! {"
-    You are evaluating an AI agent's response to a business question.
+    "\
+You are evaluating an AI agent's response to a business question.
 
-    [Question]: {{ prompt }}
-    [Expected Answer]: {{ expected }}
-    [Agent's Answer]: {{ actual }}
+[Question]: {{ prompt }}
+[Expected Answer]: {{ expected }}
+[Agent's Answer]: {{ actual }}
 
-    Think step by step:
-    1. What are the key facts/claims in the expected answer?
-    2. Does the agent's answer contain these facts?
-    3. Are there any contradictions or significant omissions?
+Think step by step:
+1. What are the key facts/claims in the expected answer?
+2. Does the agent's answer contain these facts?
+3. Are there any contradictions or significant omissions?
 
-    Ignore differences in formatting, style, phrasing, and level of detail.
-    The agent may include additional correct information beyond the expected answer — this is fine.
-    Mark as PASS if the agent's answer contains the core factual content of the expected answer.
+Ignore differences in formatting, style, phrasing, and level of detail.
+The agent may include additional correct information beyond the expected answer — this is fine.
+Mark as PASS if the agent's answer contains the core factual content of the expected answer.
 
-    Reasoning:
+Reasoning:
 
-    Verdict: PASS or FAIL
-    "}
+Verdict: PASS or FAIL
+"
     .to_string()
 }
 
